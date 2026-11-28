@@ -149,8 +149,13 @@ docs/dev/
 # package; not public, not in runtests). Kept local-only — see dev/loscubes/README.md.
 dev/
 
-# JOSS paper draft — kept local/offline until the maintainer decides to publish it
-paper/
+# JOSS paper: only the submitted files are published, drafts and scripts stay local
+paper/*
+!paper/paper.md
+!paper/paper.bib
+!paper/avalon_offaxis.png
+!paper/software_design.png
+!paper/type_hierarchy.png
 
 # Internal planning docs and AI-assistant instructions — kept local, never published
 AREPO_ROADMAP.md
