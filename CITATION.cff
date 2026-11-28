@@ -32,7 +32,7 @@ url: "https://manuelbehrendt.github.io/Mera.jl/stable/"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.3675254   # the Zenodo CONCEPT DOI ("Cite all versions"), not the
-                                    # per-version DOI the latestdoi badge resolves to
+                                    # DOI of a single version
     description: Zenodo archive of Mera.jl
 keywords:
   - Julia
