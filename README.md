@@ -9,7 +9,8 @@
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/where_to_start/">Where to start</a> ·
   <a href="#installation">Install</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/gallery/">Gallery</a> ·
-  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your code</a>
+  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your code</a> ·
+  <a href="https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf">📄 Paper (JOSS draft)</a>
 </h3>
 
 [![Version](https://img.shields.io/github/v/release/ManuelBehrendt/Mera.jl)](https://github.com/ManuelBehrendt/Mera.jl/releases)
