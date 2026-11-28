@@ -13,8 +13,9 @@ abstract: >-
   share of the cell that lies inside, for example a third of its volume and mass, in every later
   sum, profile and map. This keeps results accurate, especially for small regions. Its numerical
   core is tested against exact solutions and against the reference values of the RAMSES test
-  suite. Saved results record the snapshot, code and package versions behind them. The analysis is
-  written for two kinds of table, cells on a grid and particles. With register_reader!, a reader
+  suite. Saved results record the snapshot, the versions of Julia and the packages, and checksums
+  of the run's input files. The analysis is written for two kinds of table, cells on a grid and
+  particles. With register_reader!, a reader
   for another astrophysical code fills these tables, and the analysis functions then work on its
   data. Readers for further codes, from grid codes to the moving mesh of AREPO, are in development.
 type: software
