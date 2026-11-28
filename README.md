@@ -1,6 +1,6 @@
 <img src="assets/logo.svg" alt="Mera.jl" width="260">
 
-# MERA.jl
+# Mera.jl
 
 **Analyze RAMSES simulations at scale, in pure Julia.**
 
@@ -26,7 +26,7 @@
 [the badge for your own project](#get-involved). How the suite is built and run:
 [Testing Framework](https://manuelbehrendt.github.io/Mera.jl/stable/advanced_features/testing_guide/).</sub>
 
-**MERA** is an analysis framework for astrophysical simulations, written in Julia. It covers the
+**Mera** is an analysis framework for astrophysical simulations, written in Julia. It covers the
 whole path from raw simulation output to a result you can publish: selecting regions, computing
 physics in any unit, projecting from any viewing angle, profiles, phase diagrams, clump finding,
 time series and movies. It reads [RAMSES](https://github.com/ramses-organisation/ramses) adaptive
@@ -35,7 +35,7 @@ transfer, and handles cosmological runs throughout.
 
 <table><tr><td>
 
-**📑 On this page:** &nbsp;[Why MERA?](#why-mera) · [First look](#first-look) · [Quickstart](#quickstart) · [Core capabilities](#core-capabilities) · [Installation](#installation) · [Multiple dispatch](#one-name-many-types-multiple-dispatch) · [Recipes](#recipes-and-shared-workflows) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Testing](#testing) · [Study music](#ambient-study-music) · [Staying up to date](#staying-up-to-date) · [Get involved](#get-involved) · [License](#license)
+**📑 On this page:** &nbsp;[Why Mera?](#why-mera) · [First look](#first-look) · [Quickstart](#quickstart) · [Core capabilities](#core-capabilities) · [Installation](#installation) · [Multiple dispatch](#one-name-many-types-multiple-dispatch) · [Recipes](#recipes-and-shared-workflows) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Testing](#testing) · [Study music](#ambient-study-music) · [Staying up to date](#staying-up-to-date) · [Get involved](#get-involved) · [License](#license)
 
 </td></tr></table>
 
@@ -100,7 +100,7 @@ Every quantity comes in the unit you name. The same calls work on particles and 
 GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
 [Testing Framework](https://manuelbehrendt.github.io/Mera.jl/stable/advanced_features/testing_guide/) guide.*
 
-## Why MERA?
+## Why Mera?
 
 - **When you select a region, Mera cuts the cells as well.** Pick a sphere, and some cells lie
   half inside it and half outside. Mera counts half of such a cell, not all of it and not none of
@@ -309,10 +309,10 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   several look-back windows, gas depletion time and efficiency per free-fall time
 
 ### Saving and exporting
-- **`savedata` / `loaddata`**: compressed MERA-file archive (LZ4/Zlib/Bzip2): smaller and faster to
+- **`savedata` / `loaddata`**: compressed Mera file archive (LZ4/Zlib/Bzip2): smaller and faster to
   read than raw RAMSES. `convertdata` and `batch_convert_mera` convert a whole run
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
-- **`upgrade_merafile`**: bring a MERA file written by an older version up to date
+- **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt
 - **`exportdata`**: a map, profile, phase diagram, table or movie as HDF5, CSV,
   NumPy (`.npy`/`.npz`), JSON or FITS, for Python and other tools.
@@ -497,14 +497,14 @@ the same API, developed openly on the `multicode` branch until they are released
 [Other Simulation Codes](https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/), and readers
 are credited to the people who wrote them.
 
-**Data storage.** MERA's data tables (one column per field) are planned to move from
+**Data storage.** Mera's data tables (one column per field) are planned to move from
 IndexedTables.jl to [StructArrays.jl](https://github.com/JuliaArrays/StructArrays.jl), the package
 IndexedTables is built on. Columns will then no longer have to sit in memory: memory-mapped arrays
 will allow data larger than RAM, and Arrow or HDF5 columns can be read straight from file. Function
-names and arguments will stay the same, and **every MERA file saved with an earlier version will
+names and arguments will stay the same, and **every Mera file saved with an earlier version will
 stay readable**.
 
-MERA is actively developed and its priorities are driven by user needs. Have a feature request, a
+Mera is actively developed and its priorities are driven by user needs. Have a feature request, a
 RAMSES variant to support, or a gap to report? Please
 [open an issue](https://github.com/ManuelBehrendt/Mera.jl/issues) or start a
 [discussion](https://github.com/ManuelBehrendt/Mera.jl/discussions), and contributions and ideas are welcome.
@@ -517,7 +517,7 @@ To discuss an extension for your own project in private, write to
 > simulations and how to download them, what each block of tests proves, the CI workflows, and how
 > coverage is measured.
 
-MERA ships a tiered suite: data-free **smoke/oracle** tests that run on the full CI Julia matrix
+Mera ships a tiered suite: data-free **smoke/oracle** tests that run on the full CI Julia matrix
 (1.10 / 1.11 / 1.12 / 1.13), and **data-backed** integration tests run locally against real RAMSES output.
 
 The data-free tier needs **no simulation data at all**, and includes every analytic correctness
@@ -615,7 +615,7 @@ when a new version ships and what moved in it.
 
 - **Collaborate**: if your research needs a feature or extension that Mera does not have yet, write
   to [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to work on it together.
-- **Cite & star**: if MERA helps your research, please cite the
+- **Cite & star**: if Mera helps your research, please cite the
   [Zenodo DOI](https://zenodo.org/badge/latestdoi/229728152) and ⭐ the
   [repository](https://github.com/ManuelBehrendt/Mera.jl); it helps measure impact and sustain development.
   `citation()` prints the BibTeX for the exact version you use.
