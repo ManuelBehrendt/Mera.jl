@@ -42,7 +42,7 @@ defaults are the box corner and code units, so pass `center=[:bc], range_unit=:k
 
 To keep loaded data for later work in Mera, save the object itself, not an export:
 
-    mkpath("mera_files")                            # Mera 1.11 and older need the folder
+    mkpath("mera_files")                            # Mera 1.11.0 and older need the folder
     savedata(gas, :write; path="mera_files/")       # output_00400.jld2, LZ4-compressed
     savedata(part, :append; path="mera_files/")     # a further data type into the same file
     gas = loaddata(400, "mera_files/", :hydro; xrange=[-10,10], center=[:bc], range_unit=:kpc)
@@ -317,6 +317,13 @@ round-off.
 - Clumps found with `clumpfind` go into a table with `clumptable(cat)` (ready for `DataFrame`).
 - `synthetic_clumps()` builds real Mera objects with a known answer and no simulation files, for
   testing code before it meets data.
+- Long runs: when a script takes more than a few minutes (`convertdata` over many outputs, a loop
+  over a time series, a movie, a large load on a server), end it with `notifyme("…")`, or `bell()`
+  at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
+  (`mera_config_example()` prints a template). Without a configuration it sends nothing. Never
+  write addresses or API keys into the script. `safe_execute("task") do … end` also reports a
+  failure, and `timed_notify("task", () -> …)` adds the run time. Suggest it for long runs only,
+  not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight
 cubes, kinematic mock observations and their FITS export, a fly-through renderer, and a
@@ -341,7 +348,7 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 
 ## The multicode build: other simulation codes
 
-This part applies to the `multicode` branch (Mera 1.11.0+multicode, installed with
+This part applies to the `multicode` branch (Mera 1.11.1+multicode, installed with
 `] add https://github.com/ManuelBehrendt/Mera.jl#multicode`). It replaces two statements above:
 here `getinfo` is not RAMSES-only, and Mera reads more than RAMSES. Everything else above holds for
 every code.

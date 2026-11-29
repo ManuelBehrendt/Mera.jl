@@ -154,3 +154,49 @@ html.theme--documenter-dark .mera-tab-btn-active:hover {
 .content p:has(> strong:first-child) {
     margin-top: 1.4em;
 }
+
+/* "Ask AI about Mera" under the package name in the sidebar (custom.js) */
+.mera-ai-link {
+    display: block;
+    width: fit-content;
+    margin: 0.2rem auto 0.8rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: #0E9F95;
+    color: #fff !important;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.mera-ai-link:hover { background: #0B7F77; }
+
+/* label next to the Context7 chat button (custom.js); the button sits 20px from the
+   bottom right corner and is 56px wide */
+.mera-ai-hint {
+    position: fixed;
+    right: 88px;
+    bottom: 32px;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.8rem;
+    border-radius: 999px;
+    background: #0E9F95;
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.mera-ai-hint button {
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.3rem;
+}
+@media (max-width: 700px) {
+    .mera-ai-hint { display: none; }
+}
