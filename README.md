@@ -9,7 +9,7 @@
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/where_to_start/">Where to start</a> ·
   <a href="#installation">Install</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/gallery/">Gallery</a> ·
-  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your code</a> ·
+  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your hydro code</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf">📄 Paper (submitted to JOSS)</a>
 </h3>
 
