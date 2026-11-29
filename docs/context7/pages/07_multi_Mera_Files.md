@@ -208,9 +208,6 @@ cvd["size"]
 
 ```julia
 factor = cvd["size"]["folder"][1] / cvd["size"]["ondisc"][1]
-println("==============================================================================")
-println("In this example, the disk space is reduced by a factor of $factor !!")
-println("==============================================================================")
 ```
 
 ### Selected Datatypes

@@ -4,7 +4,8 @@
 # A quarter of docs/src is output that the notebooks printed: banners, tables, logs. It teaches
 # an assistant nothing and pushed Mera over Context7's size limit for refreshing. This keeps the
 # text and every code block, and drops output blocks, raw HTML, Documenter's @docs placeholders
-# (api_reference.md holds the docstrings), images and lines marked `# hide`.
+# (api_reference.md holds the docstrings), images, lines marked `# hide` and the print statements
+# with which the notebooks report their results.
 #
 # Run it whenever docs/src changes, from the repository root, and commit the result:
 #
@@ -20,10 +21,10 @@ const SITE   = "https://manuelbehrendt.github.io/Mera.jl/stable/"
 
 # pages that are not about Mera, or only for its maintainers
 const SKIP_DIRS  = ["assets", "quickreference", "benchmarks"]
-const SKIP_FILES = ["testing_guide.md"]
-# Loading and first inspection work the same for every data type, and the hydro pages show it.
-# Leaving the other types out keeps Mera under Context7's size limit for refreshing.
-const SKIP_PATTERN = r"^0[12]_(gravity|particles|clumps|sinks|rt)_"
+const SKIP_FILES = ["testing_guide.md", "07_2_multi_RAMSES_Restart.md"]
+# Loading, first inspection and subregions work the same for every data type, and the hydro pages
+# show it. Leaving the other types out keeps Mera under Context7's size limit for refreshing.
+const SKIP_PATTERN = r"^0[123]_(gravity|particles|clumps|sinks|rt)_"
 
 # code blocks that are kept, and the language they are written out as
 const KEEP = Dict("julia" => "julia", "@example" => "julia", "@repl" => "julia", "@setup" => "julia",
@@ -34,6 +35,44 @@ function block_language(info)
     word = first(split(strip(info) * " ", ' '))
     word = first(split(word, ';'))
     return get(KEEP, word, nothing)
+end
+
+# How far a line opens parentheses, not counting those inside strings.
+function paren_depth(line)
+    depth, instring, escaped = 0, false, false
+    for c in line
+        if escaped
+            escaped = false
+        elseif c == '\\'
+            escaped = instring
+        elseif c == '"'
+            instring = !instring
+        elseif !instring
+            depth += (c == '(') - (c == ')')
+        end
+    end
+    return depth
+end
+
+# Drops print statements that stand on their own, also those that run over several lines; inside
+# a loop or a function they are often the point and stay. They show what a notebook
+# printed, which the docs site shows anyway.
+function drop_prints(body)
+    kept = String[]
+    i = 1
+    while i <= length(body)
+        if occursin(r"^(println|print|@printf)\(", body[i])
+            depth = paren_depth(body[i])
+            while depth > 0 && i < length(body)
+                i += 1
+                depth += paren_depth(body[i])
+            end
+        else
+            push!(kept, body[i])
+        end
+        i += 1
+    end
+    return kept
 end
 
 function strip_page(text)
@@ -50,6 +89,7 @@ function strip_page(text)
             end
             if lang !== nothing
                 body = filter(l -> !endswith(rstrip(l), "# hide"), lines[i+1:j-1])
+                lang == "julia" && (body = drop_prints(body))
                 isempty(body) || println(io, "```", lang, "\n", join(body, '\n'), "\n```")
             end
             i = j + 1

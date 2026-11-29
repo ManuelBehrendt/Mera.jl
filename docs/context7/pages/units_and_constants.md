@@ -125,12 +125,6 @@ info.scale.cm_3    # Number density [cm⁻³]
 ```julia
 # Get list of available scaling factors
 scale_fields = propertynames(info.scale)
-println("Available scaling factors (total: $(length(scale_fields))):")
-println("First 10 examples: $(scale_fields[1:min(10, end)])")
-println()
-println("To see all scaling factors, use:")
-println("  propertynames(info.scale)   # Get field names")
-println("  viewfields(info.scale)      # Hierarchical view")
 ```
 
 ### Complete Unit Conversion Reference
@@ -291,10 +285,8 @@ Where:
 # Example: Convert velocity from code units to km/s
 velocity_code_units = 1.0  # Some velocity in code units
 velocity_physical = velocity_code_units * info.scale.km_s
-println("Velocity: $velocity_physical km/s")
 
 # Display the scaling factor value
-println("Velocity scaling factor: $(info.scale.km_s) km/s per code unit")
 ```
 
 ```julia
@@ -303,14 +295,9 @@ scale = info.scale;
 
 ```julia
 # Now you can use the shortcut directly
-println("Velocity scale: $(scale.km_s) km/s")
-println("Length scale: $(scale.kpc) kpc")
-println("Mass scale: $(scale.Msun) M☉")
-println("Time scale: $(scale.Myr) Myr")
 
 # Practical example: convert simulation time to Myr
 sim_time_myr = info.time * scale.Myr
-println("Simulation time: $(sim_time_myr) Myr")
 ```
 
 ### Creating Independent Scale and Constants Objects
@@ -332,46 +319,16 @@ These functions extract the scaling factors and constants from an InfoType objec
 scales = createscales(info)
 consts = createconstants()
 
-println("=== Independent Objects Created ===")
-println("Type of scales object: $(typeof(scales))")
-println("Type of constants object: $(typeof(consts))")
-println()
-
 # These objects work identically to info.scale and info.constants
-println("=== Comparison: Different Access Methods ===")
-println("Using info.scale.kpc:     $(info.scale.kpc)")
-println("Using scales.kpc:         $(scales.kpc)")
-println("Using info.constants.G:   $(info.constants.G)")
-println("Using consts.G:           $(consts.G)")
-println()
 
 # Practical example: Memory-efficient workflow
-println("=== Memory-Efficient Workflow Example ===")
-println("1. Extract needed scaling factors and constants")
-println("2. Clear large InfoType object")
-println("3. Continue calculations with lightweight objects")
-println()
 
 # Demonstrate independence
-println("✓ Scales object is independent of InfoType")
-println("✓ Constants object is independent of InfoType")
-println("✓ Useful for passing to custom functions")
-println("✓ Enables memory optimization in large workflows")
 ```
 
 ```julia
 # Examine the InfoType object structure
 info_type = typeof(info)
-println("Object type: $info_type")
-println()
-println("This InfoType object contains:")
-println("- Simulation metadata and parameters")
-println("- Scaling factors for unit conversion")
-println("- Physical constants")
-println("- File organization information")
-println("- AMR grid structure details")
-println()
-println("Use viewfields(info) to explore the complete structure.")
 ```
 
 ### Physical Constants Access
@@ -424,45 +381,21 @@ G = consts.G              # Same value, independent object
 
 ```julia
 # Demonstrate both methods for accessing constants
-println("=== Method 1: Direct shortcut ===")
 constants = info.constants
 
-println("=== Method 2: Independent object ===")
 consts = createconstants()
 
 # Display all available constants
-println("\n=== Available Constants Structure ===")
 viewfields(constants)
 
 # Compare both methods
-println("\n=== Comparison of Access Methods ===")
-println("info.constants.G:    $(info.constants.G)")
-println("constants.G:         $(constants.G)")
-println("consts.G:            $(consts.G)")
-println("All identical:       $(info.constants.G == constants.G == consts.G)")
 
 # Example usage of physical constants in astrophysical calculations
-println("\n=== Key Physical Constants for Astrophysics ===")
-println("- Gravitational constant: $(consts.G) cm³ g⁻¹ s⁻²")
-println("- Boltzmann constant: $(consts.kB) erg K⁻¹")
-println("- Speed of light: $(consts.c) cm s⁻¹")
-println("- Solar mass: $(consts.Msol) g")
-println("- Proton mass: $(consts.mp) g")
 
 # Practical example: Calculate Jeans length scale
 # Jeans length = sqrt(π * k_B * T / (G * μ * m_H * ρ))
 # (the isothermal Jeans length; for every cell at once use getvar(gas, :jeanslength_iso, :pc))
-println("\n=== Example: Jeans length calculation components ===")
-println("✓ Gravitational constant G = $(consts.G)")
-println("✓ Boltzmann constant k_B = $(consts.kB)")
-println("✓ Proton mass (for μ * m_H calculation) = $(consts.mp)")
-println("✓ Temperature and density from scaling factors")
 
-println("\n=== Benefits of createconstants() ===")
-println("✓ Memory optimization: Independent of InfoType object")
-println("✓ Function arguments: Easy to pass to custom functions")
-println("✓ Multi-simulation: Compare constants between simulations")
-println("✓ Persistence: Maintain constants after clearing InfoType")
 ```
 
 ### Additional Analysis Tools
@@ -492,30 +425,6 @@ end
 
 ```julia
 # Explore available methods for different functions (simplified for documentation)
-println("=== Available exploration methods ===")
-println()
-println("1. viewfields methods:")
-println("   - viewfields(info)     # View InfoType object structure")
-println("   - viewfields(scale)    # View scaling factors")
-println("   - viewfields(constants) # View physical constants")
-println()
-println("2. Object creation utilities:")
-println("   - createscales(info)   # Create independent scaling factors object")
-println("   - createconstants() # Create independent constants object")
-println()
-println("3. Additional utility functions:")
-println("   - namelist(info)       # Display RAMSES namelist parameters")
-println("   - makefile(info)       # View compilation information")
-println("   - timerfile(info)      # Performance timing data")
-println("   - patchfile(info)      # AMR patch information")
-println("   - viewallfields(info)  # Complete field hierarchy")
-println()
-println("4. Data management:")
-println("   - checkoutputs(path)   # Check simulation output availability")
-println("   - storageoverview(info) # Analyze storage requirements")
-println()
-println("Note: Use 'methods(function_name)' in interactive sessions")
-println("      to see detailed method signatures.")
 ```
 
 #### Complete Field Overview
@@ -530,20 +439,10 @@ output = viewallfields(info)
 
 ```julia
 # Example: Use viewallfields to explore complete structure
-println("=== Complete InfoType Structure Overview ===")
-println("This will show ALL available fields and sub-fields:")
-println()
 
 # Uncomment the line below to see the complete structure
 # viewallfields(info)
 
-println("Note: viewallfields(info) produces extensive output.")
-println("Use it when you need to discover all available data fields.")
-println()
-println("For selective exploration, use:")
-println("- viewfields(info)        # Main structure")
-println("- viewfields(info.scale)  # Scaling factors only")
-println("- viewfields(info.constants) # Physical constants only")
 ```
 
 ## Accuracy of the scale factors

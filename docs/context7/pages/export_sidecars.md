@@ -99,16 +99,6 @@ The sidecar is plain JSON, with these parts:
 
 Each part can be read directly:
 
-```julia
-println("output      : ", r["source"]["output"])
-println("time        : ", round(r["source"]["time_myr"], sigdigits=5), " Myr")
-println("sd unit     : ", r["result"]["arrays"]["sd"]["unit"])
-println("map extent  : ", round.(Float64.(r["result"]["attributes"]["extent"]), sigdigits=6), " ",
-        r["result"]["attributes"]["length_unit"])
-println("namelist    : ", r["input_files"]["namelist.txt"]["sha256"])
-println("julia       : ", r["environment"]["julia_version"], ", ", r["environment"]["julia_threads"], " threads")
-```
-
 **What is not recorded.** The host name of the machine is left out on purpose. The simulation
 path is kept in full, because it is what traces the data; `anonymize=true` keeps only its last
 two parts, for a sidecar you publish:
@@ -227,7 +217,6 @@ simulation, so they are written once per run.
 meta = datacite(run; creators=["Behrendt, Manuel"], title="Isolated Milky-Way-like disc galaxy",
                 license="CC-BY-4.0", keywords=["galaxy", "interstellar medium"],
                 file="datacite.json")
-print(read("datacite.json", String))
 ```
 
 ## What to cite
@@ -335,7 +324,6 @@ sidecar; the movie itself does.
 ```julia
 sidecar(false)
 exportdata(m, "scratch.npz"; verbose=false)
-println("sidecar written: ", isfile("scratch.npz.meta.json"))
 sidecar(nothing);
 ```
 

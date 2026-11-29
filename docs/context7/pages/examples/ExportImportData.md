@@ -30,11 +30,6 @@ hydro = gethydro(info, :rho, smallr=1e-5, lmax=10)
 particles = getparticles(info, :mass);
 ```
 
-```julia
-println("Cells: ", length(hydro.data))
-println("Particles: ", length(particles.data))
-```
-
 Define a function to preview the first lines of the created ASCII files:
 
 ```julia

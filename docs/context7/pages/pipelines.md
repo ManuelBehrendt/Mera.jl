@@ -379,7 +379,6 @@ args = ArgumentsType(lmax=10,
 
 # 3. a number: total gas mass in the region
 mass = msum(hydro, :Msol)
-println("gas mass in the slab: ", round(mass, sigdigits=4), " Msol")
 
 # 4. maps in physical units, bound to names
 @project hydro sd=>:Msol_pc2 T=>:K myargs=args

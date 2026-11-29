@@ -61,7 +61,6 @@ ctr = [:bc]                         # box centre; [50.,50.,50.] with range_unit=
 # One true/false per particle: `mask=mstars` restricts any profile to the stars, `mask=mdm` to the dark matter.
 mstars = getparticlemask(parts, :stars; verbose=false)
 mdm    = getparticlemask(parts, :dm;    verbose=false)
-println("gas cells = ", length(gas.data), "   stars = ", count(mstars), "   dark matter = ", count(mdm))
 
 # Plot style for the whole page (figure code only, no Mera concepts).
 update_theme!(fontsize=15, Lines=(linewidth=2.5,), Legend=(framevisible=false,),
@@ -144,7 +143,6 @@ pl  = profile(gas, :r_cylinder; binsize=1.0,       xrange=(0,Rmax), kwr...)    #
 pbs = profile(gas, :r_cylinder; binsize=(500,:pc), xrange=(0,Rmax), kwr...)    # width in its own unit
 plg = profile(gas, :r_cylinder; nbins=15, scale=:log, xrange=(1,Rmax), kwr...) # a log axis cannot start at 0
 pcu = profile(gas, :r_cylinder; edges=[0.,1,2,4,8,12,16,20], kwr...)
-println("binsize=(500,:pc): ", length(pbs.edges)-1, " bins of ", round(diff(pbs.edges)[1], digits=3), " kpc")
 
 # The same 1 kpc bins for the particles: `mask=` keeps only the stars, or only the dark matter.
 pls = profile(parts, :r_cylinder; binsize=1.0, xrange=(0,Rmax), mask=mstars, kwr...)
@@ -530,8 +528,6 @@ sig  = mask(psd.std); sig[sig .<= 0] .= NaN   # a log colour scale needs strictl
 
 # How many cells stand behind each bin? The same bins with weight=:none: then `H` counts cells.
 nc = phase(gas, :rho, :T; kw..., weight=:none, xedges=ph.xedges, yedges=ph.yedges).H
-println("cells in the plane: ", Int(sum(nc)), "   filled bins: ", count(nc .> 0),
-        "   cells in the bins kept for the colour panels: ", Int(sum(nc[keep])))
 
 # ── figure code from here ──
 # A heatmap wants one coordinate per bin: the midpoints of the 141 edges, in log10 like the axes.
@@ -621,7 +617,6 @@ kb = (weight=:mass, unit=:km_s, scale=:equal, nbins=18, xrange=(0,Rmax), center=
       xunit=:kpc, bootstrap=800, confidence_level=0.95)
 pb  = profile(gas,   :r_cylinder, :vz; kb...)
 pbs = profile(parts, :r_cylinder, :vz; mask=mstars, kb...)     # the same for the stars
-println("cells per bin (min, max): ", extrema(pb.count), "   stars per bin: ", extrema(pbs.count))
 # Each result holds: x (bin centres), mean, mean_ci (nbins×2: lower and upper end of the interval),
 # skewness (asymmetry, 0 = symmetric) and kurtosis (EXCESS kurtosis, tail weight, 0 = Gaussian).
 

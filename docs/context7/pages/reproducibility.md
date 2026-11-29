@@ -127,11 +127,9 @@ info = getinfo(300, "/data/sim/mw_L10")
 gas  = gethydro(info, lmax=10)
 
 m = msum(gas, :Msol)
-println("total gas mass: ", m, " Msol")
 
 # record what produced that number, next to the number itself
 p = provenance(gas)
-println(p)
 ```
 
 `provenance` returns the Mera version and build, the simulation code and output, the units in use

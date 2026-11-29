@@ -109,7 +109,6 @@ to bound memory with a level cap and/or a spatial window:
 # 148M cells, ~12 GB, a few minutes off a Mera file, the full-resolution ISM.
 gas = loaddata(390, AVALON, :hydro; xrange=[-12,12], yrange=[-12,12], zrange=[-3,3],
                center=[:bc], range_unit=:kpc, verbose=false)
-println(length(gas.data), " cells in memory, levels ", gas.lmin, "-", gas.lmax)
 usedmemory(gas)
 ```
 
@@ -122,8 +121,6 @@ symbols (every available scale is listed by `viewfields(info.scale)`):
 ```julia
 T  = getvar(gas, :T, :K)               # temperature, Kelvin
 cs = getvar(gas, :cs, :km_s)           # sound speed, km/s
-println("T  range: ", round.(extrema(T), sigdigits=3), " K")
-println("cs range: ", round.(extrema(cs), sigdigits=3), " km/s")
 ```
 
 Geometric and value-based selection compose, and each result is again a full Mera
@@ -133,8 +130,6 @@ object, `getvar`, `projection`, `profile` all work on it unchanged:
 disk = subregion(gas, :cylinder; radius=8., height=2., center=[:bc],
                  range_unit=:kpc, verbose=false)             # inner disk, physical units
 cold = filterdata(disk, Below(:T, 2e4; unit=:K), verbose=false)  # value-space cut on a DERIVED quantity
-println("disk: ", length(disk.data), " cells;  cold disk: ", length(cold.data), " cells")
-println("cold gas mass: ", round(msum(cold, :Msol), sigdigits=4), " Msol")
 ```
 
 Maps and profiles close the loop, a face-on surface-density map of the cold disk and
@@ -164,8 +159,6 @@ nout = round(Int, info.output)                      # the file is named after th
 savedata(cold, out; fmode=:write, verbose=false)    # writes output_00300.jld2 (JLD2)
 back = loaddata(nout, out, :hydro, verbose=false)   # instant reload — no raw-snapshot re-read
 fn = joinpath(out, "output_" * lpad(nout, 5, '0') * ".jld2")
-println("round-trip ok: ", length(back.data) == length(cold.data), "  (",
-        round(filesize(fn) / 1024^2, digits=1), " MB on disk)")
 ```
 
 ## Differences to expect, honestly

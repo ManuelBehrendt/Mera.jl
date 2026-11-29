@@ -71,12 +71,6 @@ and nearly uniform pressure, so all the structure is in **B**, which is what we 
 ```julia
 gas = gethydro(info, verbose=false, show_progress=false);
 
-println("cells            : ", length(gas.data))
-println("density  rho     : ", extrema(getvar(gas, :rho)))
-println("pressure p       : ", extrema(getvar(gas, :p)))
-println("Bx               : ", extrema(getvar(gas, :bx)))
-println("By               : ", extrema(getvar(gas, :by)))
-println("Bz               : ", extrema(getvar(gas, :bz)))
 ```
 
 ## Derived magnetic quantities
@@ -92,11 +86,6 @@ beta = getvar(gas, :beta)          # plasma beta = p_thermal / p_magnetic
 va   = getvar(gas, :v_alfven)      # Alfven speed
 mA   = getvar(gas, :mach_alfven)   # Mach numbers are ratios, dimensionless in any unit system
 
-println("|B|           : ", extrema(bmag))
-println("plasma beta   : ", extrema(beta))
-println("  spanning    : ", round(log10(maximum(beta)/minimum(beta)), digits=1), " decades")
-println("Alfven speed  : ", extrema(va))
-println("Mach_alfven   : ", extrema(mA))
 ```
 
 Plasma beta runs over nearly six decades here, from magnetically dominated (β < 1) to strongly
@@ -198,9 +187,6 @@ effective count per bin come back in the same pass, so a spread band costs nothi
 
 ```julia
 m, s = pr.fields[:bmag].mean, pr.fields[:bmag].std
-println("bins                : ", length(m))
-println("cells in the first  : ", Int(round(pr.count[1])))
-println("spread/mean, bin 1  : ", round(s[1]/m[1], digits=3))
 ```
 
 ## Selecting part of the box
@@ -215,11 +201,6 @@ inside the sphere, not the energy of every cell the sphere touches.
 region = sphere(0.3; center=[:bc], range_unit=:standard)
 
 sph = subregion(gas, region, verbose=false)
-println("cells in the sphere   : ", length(sph.data))
-println("magnetic energy       : ", round(sum(getvar(sph, :e_magnetic)), sigdigits=6))
-println("  counting whole cells: ",
-        round(sum(getvar(subregion(gas, region, split=false, verbose=false), :e_magnetic)),
-              sigdigits=6))
 ```
 
 ## Checking the reader against a known answer
@@ -244,12 +225,8 @@ tube = gethydro(getinfo(27, "$MERA_EXAMPLES/RAMSES/ramses_mhd_128", verbose=fals
                 verbose=false, show_progress=false)
 
 bx = getvar(tube, :bx)
-println("Bx constant (div B = 0 in 1-D) : ", all(bx .== first(bx)))
-println("Bz identically zero            : ", all(iszero, getvar(tube, :bz)))
 
 xc = getvar(tube, :x, center=[:bc])
-println("nothing varies across the tube : ",
-        std(getvar(tube, :rho)[xc .< -0.9]) < 1e-12)
 ```
 
 Three `true` values. The same check is part of the test suite, run against RAMSES's own published

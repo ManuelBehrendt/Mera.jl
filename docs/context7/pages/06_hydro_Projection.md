@@ -358,9 +358,6 @@ code-unit extent would mislabel the axes.
 
 ```julia
 # physical-unit extent for plot axes (robust regardless of the sim's code-length convention)
-println("kpc           : ", getextent(proj1_z, :kpc))
-println("pc            : ", getextent(proj1_z, :pc))                 # ×1000 — raw .extent (code units) is NOT physical in general
-println("kpc, centered : ", getextent(proj1_z, :kpc; center=true))  # like .cextent; pass straight to imshow(extent=…)
 ```
 
 ```julia
@@ -376,7 +373,6 @@ cheapest way to confirm that a projection did what you think it did.
 ```julia
 # The pixels of an extensive map add up to the mass they came from.
 mcheck = projection(gas, :mass, :Msol, verbose=false)
-println("map sum / msum = ", sum(mcheck.maps[:mass]) / msum(gas, :Msol))
 ```
 
 ## Visualization and Plotting

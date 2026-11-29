@@ -21,7 +21,6 @@ using Mera
 info = getinfo(300, joinpath(MERA_EXAMPLES, "RAMSES/mw_L10"))
 gas  = gethydro(info);
 
-println("cells loaded : ", length(gas.data))
 ```
 
 ## Finding the centre
@@ -33,9 +32,6 @@ c_com     = center_of(gas)                    # mass-weighted CoM (box fraction)
 c_densest = center_of(gas, method=:densest)   # densest hydro cell
 c_kpc     = center_of(gas, unit=:kpc)         # CoM in physical units
 
-println("center_of (:com,  fraction) : ", round.(c_com,     digits=5))
-println("center_of (:densest)        : ", round.(c_densest, digits=5))
-println("center_of (:com,  kpc)      : ", round.(c_kpc,     digits=4))
 ```
 
 For `:standard` the result is a **box fraction (0 to 1)**, the convention that
@@ -53,23 +49,12 @@ centre and return a [`GalaxyFrame`](@ref):
 ```julia
 fr = face_on(gas)
 
-println(fr)                       # GalaxyFrame pretty-print
-println()
-println("los    : ", round.(fr.los,    digits=4))   # line of sight, pointing toward the camera
-println("up     : ", round.(fr.up,     digits=4))   # camera up
-println("center : ", round.(fr.center, digits=5), "  [", fr.center_unit, "]")
-println("angmom : ", round.(fr.angmom, sigdigits=4))
 ```
 
 ```julia
 eo = edge_on(gas)
 
-println(eo)
-println()
-println("edge-on los : ", round.(eo.los, digits=4))
-println("edge-on up  : ", round.(eo.up,  digits=4))
 # face-on and edge-on lines of sight are orthogonal:
-println("los_faceon · los_edgeon = ", round(sum(fr.los .* eo.los), digits=6))
 ```
 
 Why it works without subtracting the bulk velocity: angular momentum measured about the
@@ -101,19 +86,12 @@ angle_between(a, b) = round(acosd(clamp(abs(dot(unitv(a), unitv(b))), -1, 1)), d
 L_all = angmom(gas; center=[:bc], range_unit=:kpc)
 L_in  = angmom(gas; center=[:bc], range_unit=:kpc, radius=[10, :kpc])
 
-println("about the box centre, everything loaded : ", round.(unitv(L_all), digits=5))
-println("about the box centre, inside 10 kpc     : ", round.(unitv(L_in),  digits=5))
-println("angle between them                      : ", angle_between(L_all, L_in), " deg")
-
 # `center` is the origin of the lever arm, so it changes the answer too. `face_on` centres on
 # the centre of mass by default, which is NOT the box centre, so its vector is a third one.
 c_com  = center_of(gas)                                  # box fraction
 L_com  = angmom(gas; center=c_com, range_unit=:standard)
 fr     = face_on(gas)
 
-println("\nabout the centre of mass               : ", round.(unitv(L_com), digits=5))
-println("angle, box centre vs centre of mass     : ", angle_between(L_all, L_com), " deg")
-println("face_on(gas).angmom is that same vector : ", angle_between(fr.angmom, L_com) < 1e-8)
 ```
 
 Two things move the answer, and the cell separates them. **What you sum over**: a whole-box L
@@ -151,9 +129,6 @@ p_face = projection(gas, :sd, :Msol_pc2; los=fr.los, up=fr.up,
                     center=fr.center, range_unit=fr.center_unit)
 p_edge = projection(gas, :sd, :Msol_pc2; los=eo.los, up=eo.up,
                     center=eo.center, range_unit=eo.center_unit)
-
-println("face-on Sigma extrema : ", extrema(p_face.maps[:sd]))
-println("edge-on Sigma extrema : ", extrema(p_edge.maps[:sd]))
 
 fig = Figure(size=(900, 420))
 ax1 = Axis(fig[1,1]; title="face-on  Sigma [Msol/pc^2]", aspect=DataAspect()); hidedecorations!(ax1)
@@ -197,8 +172,6 @@ fig
 ```julia
 fr_ap = face_on(gas; center=:densest, aperture=30, range_unit=:kpc)
 
-println(fr_ap)
-println("aperture-framed center [kpc] : ", round.(fr_ap.center, digits=4))
 ```
 
 ## Options

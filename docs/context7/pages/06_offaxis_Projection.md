@@ -103,11 +103,6 @@ gas  = loaddata(390, AVALON, :hydro; verbose=false)
 part = loaddata(390, AVALON, :particles; verbose=false)   # the same snapshot's star particles
 info = gas.info
 
-println("cells loaded : ", length(gas.data))
-println("stars loaded : ", length(part.data))
-println("box length   : ", info.boxlen, " kpc")
-println("levels       : ", gas.lmin, " to ", gas.lmax)
-println("threads      : ", Threads.nthreads())
 ```
 
 ```julia
@@ -219,11 +214,6 @@ up as a `los` vector like the one above, and you can print it to see which one. 
 fo = projection(gas, :sd, :Msol_pc2; direction=:faceon, win...)
 eo = projection(gas, :sd, :Msol_pc2; direction=:edgeon, win...)
 
-println("line of sight  ŵ = ", round.(fo.los, digits=3))
-println("image up       û = ", round.(fo.up,  digits=3))
-println("projection centre (box fraction) = ", round.(fo.center, digits=3))
-println("frame: ", size(fo.maps[:sd]), "  and  ", size(eo.maps[:sd]))
-
 cr = sharedrange([fo, eo], :sd)
 display(maprow([fo, eo], :sd, ["direction=:faceon", "direction=:edgeon"]; crange=cr))
 
@@ -295,8 +285,6 @@ native = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=[:bc],
                     fov=16, fov_unit=:kpc, aperture=:square,
                     pxsize=[gas.boxlen * gas.scale.kpc / 2^gas.lmax, :kpc],
                     verbose=false, show_progress=false)
-println("native pixel : ", round(native.pixsize * native.scale.pc, digits=2), " pc")
-println("map          : ", size(native.maps[:sd]))
 
 # ── figure code from here: drawing only, nothing new about Mera ──
 # The stars at the SAME pixel, which is the one place the comparison is unkind to them on purpose.
@@ -308,10 +296,6 @@ snative = projection(part, :sd, :Msol_pc2; direction=:faceon, center=[:bc],
                      fov=16, fov_unit=:kpc, aperture=:square,
                      pxsize=[gas.boxlen * gas.scale.kpc / 2^gas.lmax, :kpc],
                      verbose=false, show_progress=false)
-println("stars in the frame : ", length(part.data),
-        "   pixels : ", prod(size(snative.maps[:sd])),
-        "   occupied : ", round(100 * count(>(0), snative.maps[:sd]) /
-                                length(snative.maps[:sd]), digits=1), " %")
 
 fig = Figure(size=(1180, 640))
 ax  = Axis(fig[1,1], title="gas: Σ at the finest cell size in the run",
@@ -401,13 +385,8 @@ lad60 = projection(gas, :sd, :Msol_pc2; inclination=60, axis=:angmom, win...)
 
 # Is `direction=:faceon` the same as `inclination=0, axis=:angmom`? Separate the two halves of
 # that question, the LINE OF SIGHT and the ROLL, because the answer differs for each.
-println("max |ŵ_faceon − ŵ_inc0|     = ", maximum(abs, fo.los .- lad0.los))
-println("angle(û_faceon, û_inc0)     = ",
-        round(rad2deg(acos(clamp(sum(fo.up .* lad0.up), -1, 1))), digits=2), "°")
-println("max |Σ_faceon − Σ_inc0|     = ", round(maximum(abs, lad0.maps[:sd] .- fo.maps[:sd]), digits=1))
 # ... and the roll is recoverable exactly:
 lad0_pa = projection(gas, :sd, :Msol_pc2; inclination=0, axis=:angmom, position_angle=-90, win...)
-println("max |Σ_faceon − Σ_inc0,PA=-90| = ", maximum(abs, lad0_pa.maps[:sd] .- fo.maps[:sd]))
 
 # "Exactly one view specifier" and "direction implies :angmom" are promises about behaviour:
 for (lbl, kw) in (("inclination + los", (inclination=35, los=[1,1,1])),
@@ -427,8 +406,6 @@ display(maprow(ladder, :sd, ["i = 0°", "i = 30°", "i = 60°", "i = 90°"]; cra
 sladder = [projection(part, :sd, :Msol_pc2; inclination=i, axis=:angmom, star_win...)
            for i in (0, 30, 60)]
 push!(sladder, hero_seo)                   # i = 90 is the edge-on star map from Chapter 1
-println("angle between the gas and star angular-momentum axes = ",
-        round(rad2deg(acos(clamp(abs(sum(lad0.los .* sladder[1].los)), -1, 1))), digits=2), "°")
 maprow(sladder, :sd, ["stars, i = 0°", "stars, i = 30°", "stars, i = 60°", "stars, i = 90°"];
        crange=sharedrange(sladder, :sd))
 ```
@@ -547,7 +524,6 @@ end
 # frame, so both `fov` rows have the same window as the gas rows above, with empty sky around the
 # disc. The square window matches pixel for pixel; the circle frame on gas is one coarse cell
 # wider. That is what makes gas and star maps directly comparable.
-println()
 star_frames = NamedTuple[]
 for (nm, kw) in (("xrange/yrange ±16 kpc", (xrange=[-16,16], yrange=[-16,16], range_unit=:kpc)),
                  ("fov=16 :square",        (fov=16, fov_unit=:kpc, aperture=:square)),
@@ -687,8 +663,6 @@ fkw = (los=[1.,2,3], center=[:bc], fov_unit=:kpc, aperture=:square, pxsize=[0.25
 sweep = [projection(gas, :sd, :Msol_pc2; fov=f, fkw...) for f in (4, 8, 16, 23)]
 # The delivered half-width, not the requested one: `fov` is capped silently, and the depth
 # follows what you GOT. Reading the requested number here would overstate the last row.
-println(rpad("fov asked", 11), rpad("delivered", 11), rpad("frame [px]", 13),
-        rpad("extent [kpc]", 20), "central depth [kpc]")
 for (f, m) in zip((4, 8, 16, 23), sweep)
     ex = getextent(m, :kpc)
     got = (ex[2] - ex[1]) / 2                       # half-width actually delivered
@@ -736,7 +710,6 @@ for (lbl, ctr) in pans
     push!(panmaps, (label=lbl, map=m, secs=t))
 end
 
-println(rpad("center", 22), rpad("t [s]", 8), rpad("extent [kpc]", 30), "mass in frame [Msol]")
 for (p, (lbl, ctr)) in zip(panmaps, pans)
     println(rpad(lbl, 22), rpad(round(p.secs, digits=1), 8),
             rpad(string(round.(getextent(p.map, :kpc), digits=1)), 30),
@@ -775,8 +748,6 @@ record(figp, "assets/offaxis/pan_movie.gif", eachindex(panseq); framerate=20) do
     empty!(axp)
     showmap!(axp, panseq[k], :sd; crange=crp)
 end
-println("wrote assets/offaxis/pan_movie.gif  (", length(panseq), " frames, ",
-        round(filesize("assets/offaxis/pan_movie.gif")/1024, digits=1), " KB)")
 ```
 
 **What the pan is good for.** Finding things. A simulation box is mostly empty and an object you
@@ -804,8 +775,6 @@ for (lbl, m) in (("fov=16", sq), ("fov=[16,4]", rect))
             " pixels ", rpad(npx, 9),
             " extent ", round.(getextent(m, :kpc), digits=1))
 end
-println("the rectangle uses ", round(100*prod(size(rect.maps[:sd]))/prod(size(sq.maps[:sd])), digits=1),
-        " % of the square's pixels for the same disc")
 
 maprow([sq, rect], :sd, ["fov=16, a square frame", "fov=[16,4], the same disc"];
        crange=sharedrange([sq, rect], :sd))
@@ -851,7 +820,6 @@ depths = [(nothing, "no cut, the whole box"),
           (5.0,     "depth = ±5 kpc"),
           (2.0,     "depth = ±2 kpc")]
 dmaps = NamedTuple[]
-println(rpad("window", 26), rpad("mass in map [Msol]", 22), "fraction of the object")
 for (d, lbl) in depths
     m = d === nothing ? projection(gas, [:mass, :sd], [:Msol, :Msol_pc2]; dkw...) :
                         projection(gas, [:mass, :sd], [:Msol, :Msol_pc2]; depth=d, depth_unit=:kpc, dkw...)
@@ -901,12 +869,9 @@ slabmass(m) = sum(m.maps[:mass])
 # The relative error, in powers of ten: an error near 1e-15 is round-off, so the answer is exact.
 rel_err(a, ref) = @sprintf("%+.1e", (a - ref) / ref)
 cell_min = minimum(getvar(gas, :cellsize, :kpc))
-println("smallest cell in the data: ", round(1000 * cell_min, digits=1), " pc\n")
 
 # 1. ADDITIVITY. Cut one slab into N adjacent pieces and add the pieces back up. Each cell must
 #    be counted once in total, however many faces cross it.
-println("ADDITIVITY: a [-20,20] kpc slab cut into N pieces, error of the summed pieces")
-println(rpad("", 16), rpad("N=2", 12), "N=4")
 for sp in (false, true)
     ref = slabmass(projection(gas, :mass, :Msol; depth=[-20.,20.], depth_unit=:kpc, split=sp, skw...))
     print(rpad(sp ? "  split" : "  whole cells", 16))
@@ -921,8 +886,6 @@ end
 
 # 2. A SMALL APERTURE, against the mass of the sphere it selected. `msum` on a split subregion is
 #    the independent answer: it never goes near the projection code.
-println("\nAPERTURE: error of the map's mass against the sphere it selected")
-println(rpad("  fov [kpc]", 12), rpad("whole cells", 14), rpad("split", 14), "sphere mass (msum) [Msol]")
 for R in (1, 3, 6, 12)
     truth = msum(subregion(gas, sphere(float(R); center=[:bc], range_unit=:kpc);
                            split=true, verbose=false), :Msol)
@@ -1004,8 +967,6 @@ full pass over the data, and the presets recompute it on every call.
 akw = (center=[:bc], range_unit=:kpc, fov=16, fov_unit=:kpc, aperture=:circle,
        pxsize=[0.3,:kpc], verbose=false, show_progress=false)
 whole = projection(gas, :sd, :Msol_pc2; direction=:faceon, akw...)
-println(rpad("orientation from", 24), rpad("cells in the sum", 18), "angle to the whole-box axis")
-println(rpad("everything loaded", 24), rpad(length(gas.data), 18), "0 (by definition)")
 for r in (10, 5, 2)
     m = projection(gas, :sd, :Msol_pc2; direction=:faceon, angmom_radius=[r,:kpc], akw...)
     n = length(subregion(gas, :sphere, radius=r, center=[:bc], range_unit=:kpc, verbose=false).data)
@@ -1023,11 +984,6 @@ end
 # That the axis CAN move is easy to show, because L belongs to whatever you summed: the stars of
 # this same snapshot give their own axis, and it is not the gas one.
 star_face = projection(part, :sd, :Msol_pc2; direction=:faceon, akw...)
-println("\ngas axis  : ", round.(whole.los, digits=5))
-println("star axis : ", round.(star_face.los, digits=5))
-println("angle between them: ",
-        round(acosd(clamp(abs(sum(star_face.los .* whole.los)), -1, 1)) * 60, digits=2), " arcmin")
-println("so `:faceon` on the gas and `:faceon` on the stars are two different cameras.")
 ```
 
 ### One axis from several components
@@ -1045,13 +1001,9 @@ L_gas  = angmom(gas;  ctr...)
 L_star = angmom(part; ctr...)
 L_both = angmom([gas, part]; ctr...)
 
-println(rpad("component", 14), rpad("|L| (code units)", 22), "axis")
 for (nm, L) in (("gas", L_gas), ("stars", L_star), ("gas + stars", L_both))
     println(rpad(nm, 14), rpad(round(norm(L), sigdigits=6), 22), round.(normalize(L), digits=5))
 end
-println("\nthe joint vector is the exact sum of the parts: ", L_both ≈ L_gas .+ L_star)
-println(rpad("\nangle gas to stars", 26), round(axisangle(L_gas, L_star) * 60, digits=2), " arcmin")
-println(rpad("angle gas to gas+stars", 25), round(axisangle(L_gas, L_both) * 60, digits=2), " arcmin")
 
 # And the vector drives any camera. One axis, two datasets, so the two maps are comparable.
 # `fov` fixes the frame, so the gas map and the star map share one pixel grid even though the
@@ -1060,9 +1012,6 @@ jkw = (center=[:bc], range_unit=:kpc, fov=16, fov_unit=:kpc, aperture=:circle,
        pxsize=[0.2,:kpc], verbose=false, show_progress=false)
 g_joint = projection(gas,  :sd, :Msol_pc2; axis=L_both, inclination=90, jkw...)
 s_joint = projection(part, :sd, :Msol_pc2; axis=L_both, inclination=90, jkw...)
-println("\nboth maps on the joint axis: ",
-        "gas ", size(g_joint.maps[:sd]), "  stars ", size(s_joint.maps[:sd]),
-        "   same camera: ", g_joint.los ≈ s_joint.los)
 # Both panels on the SAME axes, so the thin stellar disc is shown at its true size.
 # The figure must be the LAST expression in the cell, or Jupyter renders the println instead.
 maprow([g_joint, s_joint], :sd, ["gas, edge-on to the JOINT axis", "stars, the same camera"];
@@ -1150,8 +1099,6 @@ k_ngp, k_cic, k_ovl = kern[:ngp], kern[:cic], kern[:overlap]
 
 # :exact is the analytic reference, measure the others against it rather than asserting.
 E = Float64.(kern[:exact].maps[:sd])
-println()
-println(rpad("binning", 10), rpad("empty px", 11), rpad("time [s]", 10), "median |Δ| vs :exact [dex]")
 for k in (:ngp, :cic, :overlap, :exact)
     A = Float64.(kern[k].maps[:sd]); both = (A .> 0) .& (E .> 0)
     d = k === :exact ? 0.0 : median(abs.(log10.(A[both]) .- log10.(E[both])))
@@ -1179,16 +1126,11 @@ spv = projection(part, :sd, :Msol_pc2; inclination=60, axis=:angmom, binning=:ci
                  center=[:bc], fov=1.5, fov_unit=:kpc, aperture=:square,
                  pxsize=[PXPREV,:kpc], verbose=false, show_progress=false)
 
-println()
-println(rpad("stars", 10), rpad("empty px", 11), rpad("time [s]", 10), "what it does")
 for (k, what) in ((:ngp, "whole star in the nearest pixel"), (:cic, "bilinear over 2x2"))
     A = Float64.(skern[k].maps[:sd])
     println(rpad(k, 10), rpad(string(round(100*count(iszero, A)/length(A), digits=1), " %"), 11),
             rpad(round(ssecs[k], digits=2), 10), what)
 end
-println("stars in this window: ",
-        round(Int, sum(spv.maps[:sd]) * (spv.pixsize*spv.scale.pc)^2 /
-                   mean(getvar(part, :mass, :Msol))))
 
 # And the fallback is a fallback, not an approximation of one: asking for a footprint kernel on
 # points returns the :cic map bit for bit. Checked rather than asserted.
@@ -1211,8 +1153,6 @@ A = Float64.(kern[:overlap].maps[:sd]); B = Float64.(kern[:exact].maps[:sd])
 both = (A .> 0) .& (B .> 0)
 d = abs.(log10.(A[both]) .- log10.(B[both])); v = B[both]; peak = maximum(v)
 
-@printf("total flux  overlap/exact = %.6f\n\n", sum(A)/sum(B))
-println(rpad("pixels", 26), rpad("count", 8), rpad("median", 10), rpad("p99", 10), "max  [dex]")
 for (lo, hi, lbl) in ((0.0, 1e-3, "faint   (<0.1% of peak)"),
                       (1e-3, 1e-1, "mid     (0.1-10%)"),
                       (1e-1, Inf,  "bright  (>10% of peak)"))
@@ -1362,13 +1302,10 @@ mv = projection(gas, [:mass, :T], [:Msol, :K];
                 weighting=[:mass, missing], verbose=false, show_progress=false)
 
 # a mass-weighted call ships a free :sd map you did not ask for, expect it when you iterate keys
-println("maps returned : ", collect(keys(mv.maps)))
-println("units         : ", mv.maps_unit)
 
 # ── the conservation guarantee, measured once, on the WHOLE box (no fov, no window) ──
 mtot = projection(gas, :mass, :Msol; los=[1,1,1], center=[:bc],
                   pxsize=[0.25,:kpc], verbose=false, show_progress=false)
-println("Σ(map) / msum(gas) − 1  =  ", sum(mtot.maps[:mass]) / msum(gas, :Msol) - 1)
 
 # The table above is a claim about which variables exist on which path. Check it rather than
 # trust it: the dispersions must WORK, the pixel-geometry maps must refuse and say why.
@@ -1468,9 +1405,6 @@ gas_sd_img = projection(gas, :sd, :Msol_pc2; pxsize=[0.1,:kpc], merge(ckw, (; bi
 
 # How well sampled is a typical pixel? Median count over the filled pixels, and the share of
 # filled pixels fed by exactly one object (no spread, and a mean that is just that one object).
-println()
-println(rpad("data", 8), rpad("pixel", 10), rpad("filled pixels", 16), rpad("median count", 15),
-        "pixels with one object")
 for who in (:gas, :stars), px in PXC
     ck = who === :gas ? :ncell : :npart
     c  = filter(>(0), vec(Float64.(cnt[(who, px)].maps[ck])))
@@ -1565,9 +1499,6 @@ end
 # to count cells; a picture wants the cell spread over the area it covers, finely enough.
 sig_eo = projection(gas, [:σz, :σlos], :km_s; axis=L, inclination=90,
                     merge(dkw, (; binning=:overlap, pxsize=[0.1, :kpc]))...)
-println("\nmedian km/s over pixels fed by more than one cell.")
-println(":σz is the SIMULATION z in both rows, so it barely moves when the camera does.")
-println(":σlos follows the camera, which is what a spectrum would see.")
 ```
 
 ```julia
@@ -1576,7 +1507,6 @@ println(":σlos follows the camera, which is what a spectrum would see.")
 # It has to hold pixel by pixel, at any angle, with any kernel.
 tkw = (center=[:bc], fov=15, fov_unit=:kpc, aperture=:square, pxsize=[0.3,:kpc],
        los=[1.,2,3], verbose=false, show_progress=false)
-println(rpad("binning", 12), rpad("pixels used", 14), rpad("median rel. diff", 20), "p99")
 for b in (:ngp, :cic, :overlap, :exact)
     t = projection(gas, [:σcamx,:σcamy,:σlos,:σx,:σy,:σz,:ncell], :km_s; binning=b, tkw...)
     cam = t.maps[:σcamx].^2 .+ t.maps[:σcamy].^2 .+ t.maps[:σlos].^2
@@ -1586,8 +1516,6 @@ for b in (:ngp, :cic, :overlap, :exact)
     println(rpad(":$(b)", 12), rpad(count(ok), 14),
             rpad(round(median(r), sigdigits=3), 20), round(quantile(r, 0.99), sigdigits=3))
 end
-println("\n`:ncell` is how the single-cell pixels are excluded: their spread is exactly zero,")
-println("so the ratio of two round-off values there says nothing about the identity.")
 
 # The edge-on maps side by side: one camera, one pixel, two different questions,
 # drawn from the `:overlap` maps made above. `maprow` shares
@@ -1640,9 +1568,6 @@ keo = projection(gas, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction
 kfo = projection(gas, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:faceon, kin...)
 
 finite(A) = filter(isfinite, vec(Float64.(A)))
-println("edge-on   max |v_LOS| = ", round(maximum(abs, finite(keo.maps[:vlos])), digits=1), " km/s")
-println("face-on   max |v_LOS| = ", round(maximum(abs, finite(kfo.maps[:vlos])), digits=1), " km/s")
-println("median σ_LOS edge-on  = ", round(median(finite(keo.maps[:σlos])), digits=1), " km/s")
 
 # THE SAME TWO MAPS ON THE STARS. `:vlos` and `:σlos` are not gas-only: a particle carries a
 # velocity, so the same call works on points, and it is a mass-weighted mean over the stars in the
@@ -1664,15 +1589,8 @@ star_kin = (center=[:bc], fov=15, fov_unit=:kpc, aperture=:circle,
 skeo = projection(part, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:edgeon, star_kin...)
 skfo = projection(part, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:faceon, star_kin...)
 
-println()
-println("stars edge-on   max |v_LOS| = ", round(maximum(abs, finite(skeo.maps[:vlos])), digits=1), " km/s")
-println("stars face-on   max |v_LOS| = ", round(maximum(abs, finite(skfo.maps[:vlos])), digits=1), " km/s")
 sσ = filter(>(0), finite(skeo.maps[:σlos]))       # star pixels holding more than one star
 gσ = filter(>(0), finite(keo.maps[:σlos]))
-println("stars: pixels with σ > 0    = ", length(sσ), " of ", length(finite(skeo.maps[:σlos])),
-        "   (", round(100 * length(sσ) / length(finite(skeo.maps[:σlos])), digits=1), " %)")
-println("stars median σ_LOS edge-on  = ", round(median(sσ), digits=1), " km/s   (over those pixels)")
-println("  gas median σ_LOS edge-on  = ", round(median(gσ), digits=1), " km/s   (same measure)")
 ```
 
 ```julia
@@ -1741,7 +1659,6 @@ fig2
 # (cells here run from 48/2^12 = 0.012 kpc at lmax to 48/2^6 = 0.75 kpc at lmin, so this
 #  sweep sits at and above the coarse end of the hierarchy)
 med(A) = median(filter(x -> isfinite(x) && x > 0, vec(Float64.(A))))
-println(rpad("pxsize [kpc]", 15), rpad("median σ_LOS", 16), "mean σ_LOS")
 for px in (0.15, 0.6, 2.4)
     p = projection(gas, :σlos, :km_s; direction=:edgeon, center=[:bc], fov=15, fov_unit=:kpc,
                    aperture=:square, pxsize=[px, :kpc], verbose=false, show_progress=false)
@@ -1805,8 +1722,6 @@ gdisc = subregion(gas, :cuboid, zrange=[-2.,2.],   center=[:bc], range_unit=:kpc
 
 # Report the removed fraction as a fraction of the VARIANCE. Variances add, widths do not.
 res = Dict{String,NTuple{2,Float64}}()
-println(rpad("selection", 26), rpad("σ_LOS before", 14), rpad("after", 10),
-        rpad("removed, variance", 19), "width ratio")
 for (label, g, nb) in (("all gas", gall, 100),
                        ("disc, |z| < 2 kpc", gdisc, 100),
                        ("disc, nbins = 400", gdisc, 400))
@@ -1824,8 +1739,6 @@ end
 fA = projection(gdisc, :σlos, :km_s; direction=:faceon, sig...)
 fB = projection(restframe(gdisc; vcenter=rotation_frame(gdisc; center=:bc), center=:bc),
                 :σlos, :km_s; los=fA.los, sig...)
-println("\nnull test, disc face-on: σ_LOS ", round(median(good(fA.maps[:σlos])), digits=2),
-        " → ", round(median(good(fB.maps[:σlos])), digits=2), " km/s")
 ```
 
 The first line goes the opposite way from the other two, and that is the point of the table.
@@ -1886,12 +1799,9 @@ line profile is a convolution:
 
 ```julia
 th = getvar(gas, :σ_thermal, :km_s)
-println("σ_thermal per cell : ", round(minimum(th), digits=2), " .. ",
-        round(maximum(th), digits=2), " km/s   (whole box, so the top end is halo gas)")
 
 # the two equivalent forms, as a check rather than an assertion
 γ = info.gamma
-println("equals cs/√γ       : ", isapprox(th, getvar(gas, :cs, :km_s) ./ sqrt(γ); rtol=1e-12))
 
 # Combine with the bulk dispersion. Two rules, both easy to break:
 #   1. BOTH numbers have to come from the SAME gas. The bulk figure above is the disc cutout, so
@@ -1903,14 +1813,7 @@ thd = getvar(gdisc, :σ_thermal, :km_s)          # SAME cutout as the bulk numbe
 mmd = getvar(gdisc, :mass, :Msol)
 σ_therm = sqrt(sum(mmd .* thd .^ 2) / sum(mmd))
 
-println("\nσ_bulk  (disc, rotation removed)  = ", round(σ_bulk_disc, digits=2), " km/s")
-println("σ_therm (disc, mass-weighted rms) = ", round(σ_therm, digits=2), " km/s")
-println("σ_total = √(σ_bulk² + σ_therm²)   = ",
-        round(sqrt(σ_bulk_disc^2 + σ_therm^2), digits=2), " km/s")
-
 # for contrast, the number the wrong recipe would have handed you
-println("\na median over the whole box instead would read ",
-        round(median(filter(isfinite, th)), digits=2), " km/s")
 ```
 
 One caveat if you are comparing against an observed line. `:σ_thermal` is the width of the
@@ -1985,18 +1888,6 @@ sum_m  = projection(part, :mass, :Msol; mode=:sum, wkw...)
 sd_m   = projection(part, :sd,   :Msol_pc2; wkw...)
 
 sd_mass = sum(sd_m.maps[:sd]) * (sd_m.pixsize * sd_m.scale.pc)^2
-println(rpad("map", 34), rpad("sum over pixels", 22), "maps_mode")
-println(rpad(":mass, mode=:standard (default)", 34),
-        rpad(round(sum(filter(isfinite, mean_m.maps[:mass])), sigdigits=6), 22),
-        mean_m.maps_mode[:mass])
-println(rpad(":mass, mode=:sum", 34), rpad(round(sum(sum_m.maps[:mass]), sigdigits=6), 22),
-        sum_m.maps_mode[:mass])
-println(rpad(":sd x pixel area", 34), rpad(round(sd_mass, sigdigits=6), 22), "(derived)")
-println("\nstars inside the aperture, from the data: ",
-        round(msum(subregion(part, :sphere, radius=16., center=[:bc], range_unit=:kpc,
-                             verbose=false), :Msol), sigdigits=6))
-println(":sum and :sd x area agree: ", isapprox(sum(sum_m.maps[:mass]), sd_mass; rtol=1e-9))
-println("the default is a MEAN particle mass, so its sum is not a mass at all.")
 ```
 
 ## 10. Masking
@@ -2034,15 +1925,12 @@ hot_g  = projection(gas, :sd, :Msol_pc2; mask=hot,  mkw...)
 
 area = (all_g.pixsize * all_g.scale.pc)^2
 framemass(m) = sum(m.maps[:sd]) * area
-println(rpad("selection", 16), rpad("cells", 14), rpad("mass in frame [Msol]", 24), "frame")
 for (nm, sel, m) in (("everything", trues(length(cold)), all_g),
                      ("T < 1e4 K",  cold,  cold_g),
                      ("T > 1e4 K",  hot,   hot_g))
     println(rpad(nm, 16), rpad(count(sel), 14),
             rpad(round(framemass(m), sigdigits=6), 24), size(m.maps[:sd]))
 end
-println("\nthe two parts add back to the whole: ",
-        round(100*(framemass(cold_g) + framemass(hot_g)) / framemass(all_g), digits=6), " %")
 maprow([all_g, cold_g, hot_g], :sd, ["all gas", "cold, T < 1e4 K", "hot, T > 1e4 K"];
        crange=sharedrange([all_g, cold_g, hot_g], :sd))
 ```
@@ -2080,7 +1968,6 @@ no RT output; see the [radiative transfer page](10_multi_RadiativeTransfer.md).)
 ps = projection(part, :sd, :Msol_pc2; direction=:edgeon, center=[:bc],
                 xrange=[-20,20], yrange=[-20,20], zrange=[-20,20], range_unit=:kpc,
                 pxsize=[0.15,:kpc], verbose=false, show_progress=false)
-println("stars   : frame ", size(ps.maps[:sd]), "   los = ", round.(ps.los, digits=3))
 
 grav = loaddata(390, AVALON, :gravity; verbose=false)
 pe = projection(gas, grav, :epot; direction=:faceon, center=[:bc],
@@ -2089,9 +1976,6 @@ pe = projection(gas, grav, :epot; direction=:faceon, center=[:bc],
 # NB the raw extrema of an off-axis potential map include an exact 0.0, and that 0.0 is EMPTY
 # pixels, not a physical potential. Report the filled pixels, and say how many were empty.
 epot = pe.maps[:epot]; filled = filter(<(0), epot)
-println("gravity : maps ", collect(keys(pe.maps)))
-println("          epot over filled pixels ", round.(extrema(filled), sigdigits=4),
-        "   (", count(iszero, epot), " of ", length(epot), " pixels empty)")
 ```
 
 ### A slab instead of a slice, for particles
@@ -2111,15 +1995,12 @@ S = (direction=:edgeon, center=[:bc], fov=15, fov_unit=:kpc, aperture=:circle,
      pxsize=[0.15,:kpc], verbose=false, show_progress=false)
 full = projection(part, :sd, :Msol_pc2; S...)
 T = sum(full.maps[:sd])
-println(rpad("thickness [kpc]", 18), rpad("total", 12), "fraction of the full column")
 for th in (20.0, 5.0, 1.0)
     m = projection(part, :sd, :Msol_pc2; thickness=th, thickness_unit=:kpc, S...)
     println(rpad(th, 18), rpad(round(sum(m.maps[:sd]), sigdigits=6), 12),
             round(sum(m.maps[:sd])/T, digits=4))
 end
 
-println()
-println(rpad("offset [kpc]", 18), "total in a 2 kpc slab")
 for off in (-6.0, -2.0, 0.0, 2.0, 6.0)
     m = projection(part, :sd, :Msol_pc2; thickness=2.0, thickness_unit=:kpc,
                    offset=off, offset_unit=:kpc, S...)
@@ -2151,10 +2032,6 @@ pot_eo  = projection(gas, grav, :epot, :km2_s2; shot...)
 # The stars take the same call. `fov` fixes the frame, so the thin edge-on star disc gets the
 # same frame as the gas, with empty sky above and below it.
 star_eo = projection(part, :sd, :Msol_pc2; shot...)
-println("gas   frame ", size(gas_eo.maps[:sd]),
-        "   stars ", size(star_eo.maps[:sd]),
-        "   potential ", size(pot_eo.maps[:epot]))
-println("φ along the line of sight: ", round.(extrema(pot_eo.maps[:epot]), sigdigits=4), " km²/s²")
 
 # ── figure code from here: drawing only, nothing new about Mera ──
 # separate colour ranges: gas and stars differ by orders of magnitude in surface density,
@@ -2234,17 +2111,13 @@ face_kw = (axis=L_both, inclination=0, center=[:bc], fov=16, fov_unit=:kpc, aper
            pxsize=[0.2, :kpc], verbose=false, show_progress=false)
 gas_fo  = projection(gas,  :sd, :Msol_pc2; face_kw...)
 star_fo = projection(part, :sd, :Msol_pc2; face_kw...)
-println("gas frame   ", size(gas_fo.maps[:sd]), "   stars ", size(star_fo.maps[:sd]))
 
 # The star map on the gas frame. Only zeros are added, so the star mass is unchanged.
 star_on_gas = matchframe(star_fo, gas_fo)
-println("stars, now  ", size(star_on_gas.maps[:sd]), "   star mass kept: ",
-        isapprox(sum(star_on_gas.maps[:sd]), sum(star_fo.maps[:sd]); rtol=1e-12))
 
 # Now the arrays line up, so a ratio is one line. Where there is no gas, there is no ratio.
 Σgas  = Float64.(gas_fo.maps[:sd]); Σstar = Float64.(star_on_gas.maps[:sd])
 ratio_sg = ifelse.((Σgas .> 0) .& (Σstar .> 0), Σstar ./ Σgas, NaN)
-println("Σ★/Σgas over pixels with both: median ", round(median(filter(isfinite, ratio_sg)), sigdigits=3))
 
 # ── figure code from here: drawing only, nothing new about Mera ──
 ext = getextent(gas_fo, :kpc)
@@ -2298,10 +2171,6 @@ same(a, b) = maximum(abs, a.maps[:sd] .- b.maps[:sd]) == 0
 raises(f)  = try (f(); "NO ERROR") catch e; string(typeof(e).name.name) end
 
 pc = projection(part, :sd, :Msol_pc2; direction=:edgeon, binning=:cic, W...)
-println("particle binning=:overlap falls back to :cic : ",
-        same(projection(part, :sd, :Msol_pc2; direction=:edgeon, binning=:overlap, W...), pc))
-println("particle binning=:exact   falls back to :cic : ",
-        same(projection(part, :sd, :Msol_pc2; direction=:edgeon, binning=:exact, W...), pc))
 # :sph/:voronoi now work off-axis too: both are rotation-invariant, so the same samplers run
 # on camera-frame coordinates. (They need a :volume column, which star particles lack.)
 for w in (:sph, :voronoi)
@@ -2312,23 +2181,10 @@ end
 # is only a few hundred pc thick, still gets the full frame. Print both apertures beside the gas.
 apw = (direction=:edgeon, center=[:bc], fov=15, fov_unit=:kpc, pxsize=[0.3,:kpc],
        verbose=false, show_progress=false)
-println("fov on particles, aperture=:circle           : ",
-        size(projection(part, :sd, :Msol_pc2; aperture=:circle, apw...).maps[:sd]))
-println("fov on particles, aperture=:square           : ",
-        size(projection(part, :sd, :Msol_pc2; aperture=:square, apw...).maps[:sd]))
-println("same, for the gas that fills the sphere      : ",
-        size(projection(gas, :sd, :Msol_pc2; aperture=:square, apw...).maps[:sd]))
-println("slice(part, …)                               : ",
-        raises(() -> slice(part, :sd; direction=:edgeon, center=[:bc], xrange=[-15,15],
-                           yrange=[-15,15], range_unit=:kpc, pxsize=[1.0,:kpc], verbose=false)))
 for kw in (:nmax, :max_threads)
     println(rpad(string("particle ", kw), 45), ": ",
             raises(() -> projection(part, :sd, :Msol_pc2; direction=:edgeon, (; kw => 8)..., W...)))
 end
-println("data_center ignored on off-axis hydro        : ",
-        same(projection(gas, :sd, :Msol_pc2; inclination=35, axis=:angmom, W...),
-             projection(gas, :sd, :Msol_pc2; inclination=35, axis=:angmom,
-                        data_center=[0.4,0.4,0.4], data_center_unit=:standard, W...)))
 ```
 
 Nothing above is hydro-specific. The camera keywords, the framing keywords and the binning
@@ -2373,13 +2229,6 @@ mp   = getvar(part, :mass, :Msol)
 age  = getvar(part, :age, :Myr)
 Mtot = msum(part, :Msol)
 
-println("particles        : ", length(part.data))
-println("families present : ", sort(unique(fam)), "   (1 = dark matter, 2 = star)")
-println("stellar mass     : ", round(Mtot, sigdigits=4), " Msol")
-println("particle mass    : ", round(minimum(mp), digits=1), " .. ", round(maximum(mp), digits=1),
-        " Msol   (all equal: ", minimum(mp) ≈ maximum(mp), ")")
-println("age              : median ", round(median(age), digits=1),
-        " Myr, oldest ", round(maximum(age), digits=1), " Myr")
 ```
 
 ```julia
@@ -2520,13 +2369,6 @@ function blanked(m, key)
 end
 alive(A) = filter(isfinite, vec(A))
 
-println("median stellar age over filled pixels : ",
-        round(median(alive(blanked(sage, :age))), digits=1), " Myr")
-println("max |v_LOS| edge-on                 : ",
-        round(maximum(abs, alive(blanked(skin, :vlos))), digits=1), " km/s")
-println("median σ_LOS edge-on                : ",
-        round(median(filter(>(0), alive(blanked(skin, :σlos)))), digits=1), " km/s")
-
 # ── figure code from here: drawing only, nothing new about Mera ──
 function panel!(ax, m, key, cmap; crange=Makie.automatic)
     A = blanked(m, key); e = getextent(m, :kpc)
@@ -2621,8 +2463,6 @@ function axisratio(m; cut=0.05)
     sqrt((t - d) / (t + d))
 end
 
-println(rpad("i [deg]", 9), rpad("in frame", 11), rpad("axis ratio q", 15),
-        rpad("cos i", 9), rpad("v_amp [km/s]", 14), "v_amp / sin i")
 for i in (0, 15, 30, 45, 60, 75, 90)
     m   = projection(part, [:sd, :vlos], [:Msol_pc2, :km_s]; inclination=i, aview...)
     a   = (m.pixsize * m.scale.pc)^2
@@ -2709,9 +2549,6 @@ sl = slice(gas, :rho, :nH; view..., xrange=[-15,15], yrange=[-15,15],
 pr = projection(gas, :rho, :nH; view..., fov=15, fov_unit=:kpc, aperture=:square,
                 pxsize=[0.1,:kpc], verbose=false, show_progress=false)
 
-println("slice frame      ", size(sl.map), "   ", round(100*count(isnan, sl.map)/length(sl.map), digits=1), " % NaN")
-println("projection frame ", size(pr.maps[:rho]))
-println("slice extent [kpc] = ", round.(sl.extent .* gas.scale.kpc, digits=1))
 ```
 
 ### Moving the plane: `offset`
@@ -2727,7 +2564,6 @@ Sweeping it is how you build a slice movie: compute one map per offset and hand 
 
 ```julia
 using Statistics
-println(rpad("offset [kpc]", 14), rpad("filled px", 12), "median nH [cm^-3]")
 for off in (-15.0, -5.0, 0.0, 5.0, 15.0)
     slo = slice(gas, :rho, :nH; view..., xrange=[-15,15], yrange=[-15,15], range_unit=:kpc,
                 pxsize=[0.1,:kpc], offset=off, offset_unit=:kpc, verbose=false)
@@ -2753,8 +2589,6 @@ them is which cells the plane passes through, not where the plane sits in the pi
 offs = (-4.0, 0.0, 4.0)
 cuts = [slice(gas, :rho, :nH; view..., xrange=[-15,15], yrange=[-15,15], range_unit=:kpc,
               pxsize=[0.1,:kpc], offset=o, offset_unit=:kpc, verbose=false) for o in offs]
-println("filled pixels per panel: ",
-        [count(isfinite, c.map) for c in cuts], " of ", length(cuts[1].map))
 
 # ── figure code from here: drawing only, nothing new about Mera ──
 # These three DO share one colour range, unlike the pair above: they are the same quantity,
@@ -2800,11 +2634,6 @@ travelling = [slice(gas, :rho, :nH; view..., mwin..., offset=o, offset_unit=:kpc
               for o in toffsets]
 rotating   = [slice(gas, :rho, :nH; inclination=a, azimuth=30, axis=:angmom,
                     center=[:bc], mwin...).map for a in rangles]
-
-println("travelling: ", length(travelling), " frames, all ",
-        all(size(m) == size(travelling[1]) for m in travelling) ? "the same size" : "DIFFERENT sizes")
-println("rotating  : ", length(rotating), " frames, all ",
-        all(size(m) == size(rotating[1]) for m in rotating) ? "the same size" : "DIFFERENT sizes")
 
 # ── figure code from here: drawing only, nothing new about Mera ──
 # One colour range per movie, fixed over all its frames, so a change in brightness is a change in
@@ -2910,7 +2739,6 @@ slabmaps = [projection(part, :sd, :Msol_pc2; direction=:faceon, center=[:bc],
                        pxsize=[0.2,:kpc], verbose=false, show_progress=false)
             for (lo, hi) in slabs]
 mstar_tot = msum(part, :Msol)
-println(rpad("slab [kpc]", 16), rpad("thickness", 12), rpad("share of stellar mass", 24), "filled px")
 for ((lo, hi), m) in zip(slabs, slabmaps)
     frac = sum(m.maps[:sd]) * (m.pixsize * m.scale.pc)^2 / mstar_tot
     println(rpad("$(lo) … $(hi)", 16), rpad("$(round(Int,(hi-lo)*1000)) pc", 12),
@@ -3041,10 +2869,6 @@ record(fig, "assets/offaxis/orbit_movie.gif", eachindex(smooth); framerate=30) d
     empty!(ax)
     showmap!(ax, smooth[k], :sd; crange=cr)
 end
-println("wrote assets/offaxis/orbit_movie.gif  (", length(smooth), " frames, ",
-        round(filesize("assets/offaxis/orbit_movie.gif") / 1024, digits=1), " KB)")
-println("map size: ", size(smooth[1].maps[:sd]), "   every frame the same size: ",
-        all(size(f.maps[:sd]) == size(smooth[1].maps[:sd]) for f in smooth))
 
 # THE SAME ORBIT ON THE STARS. Same sweep, same angles, same framerate, so the two GIFs are frame
 # for frame comparable: whatever differs between them is the data, not the camera.
@@ -3059,8 +2883,6 @@ sstar = rotation_sequence(part, :sd, :Msol_pc2; sweep=:azimuth, angles=0:3:357,
                           inclination=55, axis=:angmom, center=[:bc],
                           fov=16, fov_unit=:kpc, aperture=:circle,
                           pxsize=[0.1,:kpc], parallel_frames=true)
-println("star frame sizes over the orbit: ", length(unique(size.(getindex.(getfield.(sstar, :maps), :sd)))),
-        " distinct, as for the gas movie above")
 
 Mstar_orbit = msum(part, :Msol)           # reference for the in-frame fraction printed below
 crs_star  = sharedrange(sstar, :sd)        # one colour range across the whole orbit, as for the gas
@@ -3072,8 +2894,6 @@ record(figs, "assets/offaxis/orbit_movie_stars.gif", eachindex(sstar); framerate
     empty!(axs)
     showmap!(axs, sstar[k], :sd; crange=crs_star)
 end
-println("wrote assets/offaxis/orbit_movie_stars.gif  (", length(sstar), " frames, ",
-        round(filesize("assets/offaxis/orbit_movie_stars.gif") / 1024, digits=1), " KB)")
 
 # What the mass does over the orbit. The circular aperture at fov=16 selects a sphere of radius
 # 16 kpc, and on this run every star is inside it, so nothing is cropped: the printed fraction is
@@ -3082,9 +2902,6 @@ println("wrote assets/offaxis/orbit_movie_stars.gif  (", length(sstar), " frames
 # while the aperture contains everything; point it at a run with stars beyond 16 kpc and the same
 # line would report a crop. The test suite runs the version that does not depend on framing.
 tot = [sum(m.maps[:sd]) * (m.pixsize * m.scale.pc)^2 for m in sstar]
-println("stellar mass in frame over the orbit: ", round(100*(maximum(tot)-minimum(tot))/mean(tot), sigdigits=3),
-        " % peak-to-peak of the mean, and ", round(100*mean(tot)/Mstar_orbit, digits=2),
-        " % of the total stellar mass is inside the frame")
 ```
 
 The same orbit, gas on the left and stars on the right. The camera is identical; only the data
@@ -3123,10 +2940,6 @@ mapfile = joinpath(mktempdir(), "faceon_sd.jld2")   # a fresh folder for the map
 savemap(fo, mapfile, verbose=false)
 fo2 = loadmap(mapfile, verbose=false)
 
-println("camera survives the round trip : ", fo2.los == fo.los && fo2.up == fo.up)
-println(".center (box fraction)         : ", round.(fo.center, digits=3))
-println(".maps_lmax off-axis            : ", isempty(fo.maps_lmax) ? "empty (by design)" : "populated")
-println(".direction                     : ", fo.direction)
 ```
 
 **Troubleshooting**, the symptoms that send people looking for a bug:

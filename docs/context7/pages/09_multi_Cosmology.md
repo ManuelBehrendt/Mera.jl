@@ -224,7 +224,6 @@ do not have to reimplement them.
 ```julia
 a(z) = 1 / (1 + z)                       # redshift to scale factor
 
-println("age of the universe now : ", round(age_of_universe(info), digits=3), " Gyr")
 for z in (0.0, 1.0, 2.0, 6.0)
     t  = cosmic_time(info, a(z))
     lb = lookback_time(info, a(z))
@@ -233,9 +232,6 @@ for z in (0.0, 1.0, 2.0, 6.0)
             "  lookback ", round(lb, digits=3), " Gyr")
 end
 
-println()
-println("critical density    : ", round(critical_density(info), sigdigits=4), " g/cm^3")
-println("mean matter density : ", round(mean_matter_density(info), sigdigits=4), " g/cm^3")
 ```
 
 ### When each star formed
@@ -252,10 +248,6 @@ star  = birth .!= 0.0                     # the RAMSES sentinel: non-stars have 
 ages = stellar_age(info, birth, unit=:Myr)
 zf   = formation_redshift(info, birth)
 
-println("stars: ", count(star))
-println("  age at formation [Myr] : ", round.(ages[star][1:3], digits=1))
-println("  formation redshift     : ", round.(zf[star][1:3], digits=3))
-println("  oldest star            : ", round(maximum(ages[star]) / 1000, digits=2), " Gyr")
 ```
 
 

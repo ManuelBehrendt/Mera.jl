@@ -28,9 +28,6 @@ using Mera
 F = synthetic_clumps()
 gas, particles, truth = F.gas, F.particles, F.truth
 
-println("gas cells      : ", length(gas.data))
-println("particles      : ", length(particles.data))
-println("ground-truth clumps : ", length(truth))
 ```
 
 ```julia
@@ -85,10 +82,6 @@ build the candidate points once, attach the true label of each, then label with 
 ll, thr = 2.0/2^7, 5.0
 P    = Mera._make_points(gas, :rho; threshold=thr, threshold_unit=:standard)
 tlab = [F.true_label(P.x[i], P.y[i], P.z[i]) for i in eachindex(P.x)]
-println("candidate cells above threshold : ", length(P.x))
-println("ground-truth clumps             : ", length(unique(filter(>(0), tlab))))
-println()
-println(rpad("finder", 18), rpad("clumps", 8), rpad("ARI", 8), rpad("completeness", 14), "purity")
 
 for fdr in (ThresholdFoF(:rho;     threshold=thr, linking_length=ll),
             DensityWatershed(:rho; threshold=thr, linking_length=ll, persistence=30.0),
@@ -126,13 +119,9 @@ near(c) = 0.40 < c.com[1] < 0.62 && 0.45 < c.com[2] < 0.60 && 0.68 < c.com[3] < 
 n_fof = count(near, clumpfind(gas, ThresholdFoF(:rho; threshold=thr, linking_length=ll)).clumps)
 n_ws  = count(near, clumpfind(gas, DensityWatershed(:rho; threshold=thr, linking_length=ll,
                                                     persistence=30.0)).clumps)
-println("ThresholdFoF clumps near G1/G2     : ", n_fof, "   (merged)")
-println("DensityWatershed clumps near G1/G2 : ", n_ws,  "   (split)")
 
 # the same two cores appear as bound substructure of the single FoF clump:
 csub = clumpfind(gas, :rho; threshold=thr, linking_length=ll, substructure=true)
-println("a FoF clump with 2 bound subclumps : ",
-        any(get(c, :n_subclumps, 0) == 2 for c in csub.clumps))
 ```
 
 ## Accuracy, boundedness and the mass function
@@ -144,12 +133,9 @@ finder labels it `bound=false`. Right: the recovered cumulative clump mass funct
 ```julia
 cat = clumpfind(gas, ThresholdFoF(:rho; threshold=thr, linking_length=ll);
                 boundedness=true, egrav=:tree)
-println("clumps (incl. unbound Fhot) : ", cat.nclumps)
 
 bound = clumpfind(gas, ThresholdFoF(:rho; threshold=thr, linking_length=ll);
                   validators=[Bound(:tree), VirialBelow(2.0)])
-println("clumps after virial filter  : ", bound.nclumps)
-println("Fhot removed                : ", bound.nclumps == cat.nclumps - 1)
 ```
 
 ## Backgrounds & noise, telling clumps from the ISM floor
@@ -185,8 +171,6 @@ n_fof = ndet(clumpfind(gasg, ThresholdFoF(:rho; threshold=thr2, linking_length=l
                        min_members=20))
 n_ws  = ndet(clumpfind(gasg, DensityWatershed(:rho; threshold=thr2, linking_length=ll2,
                                               persistence=20.0); min_members=20))
-println("ThresholdFoF on ISM disk     : ", n_fof, "/8  (disk fuses)")
-println("DensityWatershed on ISM disk : ", n_ws,  "/8  (contrast wins)")
 ```
 
 The lesson: on a structured background, prefer a **density-contrast** finder

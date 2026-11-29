@@ -71,8 +71,6 @@ info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14", verbose=false)
 gas  = gethydro(info, :rho, lmax=12, smallr=1e-11, verbose=false, show_progress=false);
 
 kpc = info.scale.kpc   # code length -> kpc
-println("cells loaded : ", length(gas.data))
-println("box size     : ", round(gas.boxlen * kpc, sigdigits=4), " kpc, centre [:bc] at (24, 24, 24) kpc")
 ```
 
 One helper draws every map on this page. All maps share **one colour scale** for surface
@@ -140,10 +138,6 @@ circle and not the steps of the cells. Step 4 explains it in detail.
 ```julia
 hello = subregion(gas, sphere(10.), verbose=false)   # center=[:bc], range_unit=:kpc are the defaults
 
-println("returned type       : ", typeof(hello).name.name, "  (same as gas: fully chainable)")
-println("cells selected      : ", length(hello.data), "  of ", length(gas.data))
-println("gas mass, r < 10 kpc: ", round(msum(hello, :Msol), sigdigits=5), " Msol")
-
 frame  = (xrange=[-11, 11], yrange=[-11, 11], pxsize=[0.1, :kpc])
 p_all  = proj(gas;   frame...)                            # the full box, for comparison
 ph     = proj(hello; frame...)                            # the cut
@@ -151,7 +145,6 @@ ph     = proj(hello; frame...)                            # the cut
 p_top  = proj(hello; direction=:x, yrange=[-4, 4], zrange=[6, 11], pxsize=[0.05, :kpc])
 cs_top = maximum(getvar(subregion(hello, cuboid(xrange=[-4, 4], yrange=[-4, 4], zrange=[9, 11]),
                                   verbose=false), :cellsize, :kpc))
-println("largest cell at the top of the sphere: ", round(cs_top, digits=2), " kpc")
 
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(1180, 430))
@@ -275,14 +268,10 @@ data, here from the centre of mass of the gas:
 ```julia
 s_kpc = subregion(gas, sphere(10.;     center=[13., :bc, :bc]), verbose=false)
 s_pc  = subregion(gas, sphere(10_000.; center=[13_000., :bc, :bc], range_unit=:pc), verbose=false)
-println("sphere in kpc    : ", round(msum(s_kpc, :Msol), sigdigits=8), " Msol")
-println("same sphere in pc: ", round(msum(s_pc,  :Msol), sigdigits=8), " Msol")
 s_kpc = s_pc = nothing
 
 com  = center_of_mass(gas, :kpc)              # (x, y, z) in kpc, measured from the box corner
 core = subregion(gas, sphere(3.; center=collect(com)), verbose=false)
-println("centre of mass   : ", round.(com, digits=2), " kpc")
-println("gas within 3 kpc : ", round(msum(core, :Msol), sigdigits=5), " Msol")
 core = nothing
 ```
 
@@ -408,12 +397,6 @@ m_upper = msum(sph_whole,  :Msol)
 m_lower = msum(sph_centre, :Msol)
 m_exact = msum(sph,        :Msol)
 
-println("gas mass inside r = 10 kpc:")
-println("  whole cells  (no :fraction) : ", round(m_upper, sigdigits=6), " Msol   +",
-        round(100*(m_upper/m_exact - 1), sigdigits=3), " % vs split")
-println("  centre test  (split=false)  : ", round(m_lower, sigdigits=6), " Msol   ",
-        round(100*(m_lower/m_exact - 1), sigdigits=3), " % vs split")
-println("  split        (:fraction)    : ", round(m_exact, sigdigits=6), " Msol   reference")
 ```
 
 The two differences are of different kinds. Whole cells are a **strict upper bound**: they hold
@@ -448,7 +431,6 @@ for n in nsubs, (name, reg, R) in spheres
     R == 10.0 && push!(tsec, t)
 end
 
-println(rpad("nsub", 6), rpad("points/cell", 13), lpad("r = 10 kpc", 13), lpad("r = 1.5 kpc", 14), lpad("time, r = 10", 15))
 for (k, n) in enumerate(nsubs)
     println(rpad(n, 6), rpad(n^3, 13),
             lpad(string(round(err[spheres[1][1]][k], sigdigits=2), " %"), 13),
@@ -591,12 +573,6 @@ cols_c = Tuple(filter(!=(:fraction), propertynames(Mera.columns(sph_c.data))))
 sph_cw = construct_datatype(Mera.select(sph_c.data, cols_c), sph_c)
 
 mc_u, mc_l, mc_e = msum(sph_cw, :Msol), msum(sph_cc, :Msol), msum(sph_c, :Msol)
-println("gas mass inside r = 1.5 kpc, 8 kpc above the plane:")
-println("  whole cells : +", round(100*(mc_u/mc_e - 1), sigdigits=3), " % vs split")
-println("  centre test : ", round(100*(mc_l/mc_e - 1), sigdigits=3), " % vs split")
-println("  split       : ", round(mc_e, sigdigits=5), " Msol   reference   (",
-        length(sph_c.data), " cells, largest ",
-        round(maximum(getvar(sph_c, :cellsize, :kpc)), digits=3), " kpc)")
 ```
 
 Here the surface crosses a few dozen cells that are about as large as the region itself, and
@@ -625,10 +601,6 @@ nucleus = subregion(gas, nucleus_region, verbose=false)
 anti    = subregion(gas, nucleus_region; inverse=true, verbose=false)
 
 m_nuc, m_anti, m_tot = msum(nucleus, :Msol), msum(anti, :Msol), msum(gas, :Msol)
-println("nucleus zone          : ", round(m_nuc,  sigdigits=6), " Msol")
-println("nucleus + inverse     : ", round(m_nuc + m_anti, sigdigits=8), " Msol")
-println("whole box             : ", round(m_tot,          sigdigits=8), " Msol")
-println("relative imbalance    : ", round((m_nuc + m_anti)/m_tot - 1, sigdigits=2))
 
 pn = proj(nucleus; xrange=[-13, 13], yrange=[-13, 13], zrange=[-2, 2], pxsize=[0.1, :kpc])
 pa = proj(anti;    xrange=[-13, 13], yrange=[-13, 13], zrange=[-2, 2], pxsize=[0.1, :kpc])
@@ -655,8 +627,6 @@ combinations (Step 6):
 
 ```julia
 anti2 = subregion(gas, !nucleus_region, verbose=false)
-println("!region      : ", round(msum(anti2, :Msol), sigdigits=8), " Msol")
-println("inverse=true : ", round(m_anti,           sigdigits=8), " Msol")
 anti2 = nothing
 ```
 
@@ -690,11 +660,6 @@ overlap    = subregion(gas, disc_region ∩ bulge_sphere, verbose=false)
 m_clean = msum(clean_disc, :Msol)
 m_olap  = msum(overlap,    :Msol)
 
-println("disc \\ sphere : ", round(m_clean, sigdigits=6), " Msol")
-println("disc ∩ sphere : ", round(m_olap,  sigdigits=6), " Msol")
-println("sum           : ", round(m_clean + m_olap, sigdigits=8),
-        "   vs disc: ", round(m_disc, sigdigits=8), " Msol")
-
 pc1 = proj(clean_disc; xrange=[-13, 13], yrange=[-13, 13], pxsize=[0.1, :kpc])
 pc2 = proj(clean_disc; direction=:x, xrange=[-3, 3], yrange=[-13, 13], zrange=[-4, 4],
            pxsize=[0.1, :kpc])                    # depth-restricted: the bite is visible
@@ -727,7 +692,6 @@ sculpture = (disc_region ∪ sphere(5.; center=[33., :bc, :bc], range_unit=:kpc)
              sphere(2.5; center=[30., :bc, :bc], range_unit=:kpc))
 
 carve = subregion(gas, sculpture, verbose=false)
-println("sculpture gas mass: ", round(msum(carve, :Msol), sigdigits=6), " Msol")
 
 ps = proj(carve; xrange=[-16, 16], yrange=[-16, 16], pxsize=[0.1, :kpc])
 
@@ -765,7 +729,6 @@ sculpture2 = @region unit=:kpc center=[:bc] begin
 end
 
 carve2 = subregion(gas, sculpture2, verbose=false)
-println("identical to the operator form : ", msum(carve2, :Msol) == msum(carve, :Msol))
 ```
 
 Because the fractions pass through every operator, the rules of set algebra also hold for the
@@ -779,8 +742,6 @@ B = sphere(5.; center=[33., :bc, :bc], range_unit=:kpc)
 volk(r) = sum(getvar(subregion(gas, r, verbose=false), :volume, :kpc3))
 
 vA, vB, vAB, vAuB = volk(A), volk(B), volk(A ∩ B), volk(A ∪ B)
-println("vol(A) + vol(B) − vol(A ∩ B) = ", round(vA + vB - vAB, sigdigits=6), " kpc³")
-println("vol(A ∪ B)                   = ", round(vAuB, sigdigits=6), " kpc³")
 ```
 
 **Cutting a cut.** `subregion` also works on an object that was already cut by a region. The
@@ -793,9 +754,6 @@ disc_then_ball = subregion(disc, bulge_sphere, verbose=false)       # a cut of a
 disc_and_ball  = subregion(gas, disc_region ∩ bulge_sphere, verbose=false)
 
 m_chain, m_and = msum(disc_then_ball, :Msol), msum(disc_and_ball, :Msol)
-println("disc, then sphere : ", round(m_chain, sigdigits=8), " Msol")
-println("disc ∩ sphere     : ", round(m_and,   sigdigits=8), " Msol")
-println("relative diff.    : ", round(m_chain / m_and - 1, sigdigits=2))
 disc_then_ball = disc_and_ball = nothing
 ```
 
@@ -854,9 +812,6 @@ tilted = subregion(gas, tilt_region, verbose=false)
 
 v_tilt = sum(getvar(tilted, :volume, :kpc3))
 v_ana  = π * 10.0^2 * 2.0
-println("tilted-cylinder gas mass : ", round(msum(tilted, :Msol), sigdigits=6), " Msol")
-println("volume                   : ", round(v_tilt, sigdigits=6), " kpc³   vs  πR²·2h = ",
-        round(v_ana, sigdigits=6), " kpc³   (", round(100*(v_tilt/v_ana - 1), sigdigits=2), " %)")
 
 pt1 = proj(tilted; xrange=[-13, 13], yrange=[-13, 13], pxsize=[0.1, :kpc])
 pt2 = proj(tilted; direction=:y, xrange=[-13, 13], zrange=[-7, 7], pxsize=[0.1, :kpc])
@@ -891,14 +846,9 @@ tshell = subregion(gas, tshell_region, verbose=false)
 v_ts   = sum(getvar(tshell, :volume, :kpc3))
 v_up   = sum(getvar(subregion(gas, cylindricalshell(6., 10., 1.; center=[:bc], range_unit=:kpc),
                               verbose=false), :volume, :kpc3))
-println("tilted shell volume : ", round(v_ts, sigdigits=6), " kpc³   upright: ",
-        round(v_up, sigdigits=6), " kpc³   analytic π(R²−r²)·2h = ",
-        round(π*(100-36)*2, sigdigits=6), " kpc³")
 
 bar_region = cylinder(4., 1.2; axis=[cosd(25.), sind(25.), 0.], center=[:bc], range_unit=:kpc)
 bar = subregion(gas, bar_region, verbose=false)
-println("in-plane bar volume : ", round(sum(getvar(bar, :volume, :kpc3)), sigdigits=6),
-        " kpc³   analytic πR²·2h = ", round(π*16*2.4, sigdigits=6), " kpc³")
 
 pt_f = proj(tshell; xrange=[-12, 12], yrange=[-12, 12], pxsize=[0.1, :kpc])
 pt_a = projection(tshell, :sd, :Msol_pc2; los=[1., 0., 2.], center=[:bc], range_unit=:kpc,
@@ -984,10 +934,6 @@ disc_whole = subregion(gas, disc_region; split=false, verbose=false)    # centre
 
 m_disc  = msum(disc,       :Msol)
 m_discw = msum(disc_whole, :Msol)
-println("disc gas mass (r < 12 kpc, |z| < 2 kpc):")
-println("  split       : ", round(m_disc,  sigdigits=6), " Msol")
-println("  split=false : ", round(m_discw, sigdigits=6), " Msol   (",
-        round(100*(m_discw/m_disc - 1), sigdigits=3), " %)")
 ```
 
 The difference is tiny here: the mid-plane of the disc is highly refined, so the surface crosses
@@ -1045,14 +991,8 @@ ring_ctr = subregion(gas, ring_region; split=false, verbose=false)
 
 m_ring  = msum(ring,     :Msol)
 m_ringc = msum(ring_ctr, :Msol)
-println("ring gas mass (6 < r < 10 kpc, |z| < 2 kpc):")
-println("  split       : ", round(m_ring,  sigdigits=6), " Msol")
-println("  split=false : ", round(m_ringc, sigdigits=6), " Msol   (",
-        round(100*(m_ringc/m_ring - 1), sigdigits=3), " %, net of two rims' cancelling errors)")
 
 ring_inv = subregion(gas, ring_region; inverse=true, verbose=false)
-println("ring + inverse = box?  ",
-        round((msum(ring, :Msol) + msum(ring_inv, :Msol))/msum(gas, :Msol), digits=10))
 
 pr  = proj(ring;     xrange=[-11, 11], yrange=[-11, 11], pxsize=[0.1, :kpc])
 pri = proj(ring_inv; xrange=[-11, 11], yrange=[-11, 11], zrange=[-2, 2], pxsize=[0.1, :kpc])
@@ -1085,10 +1025,6 @@ env    = subregion(gas, env_region, verbose=false)
 sph20  = subregion(gas, sphere(20.), verbose=false)
 
 m_env, m_hello, m_20 = msum(env, :Msol), msum(hello, :Msol), msum(sph20, :Msol)
-println("envelope (10–20 kpc)      : ", round(m_env,   sigdigits=6), " Msol")
-println("enclosed sphere (< 10)    : ", round(m_hello, sigdigits=6), " Msol")
-println("sum                       : ", round(m_env + m_hello, sigdigits=8), " Msol")
-println("plain sphere(20) directly : ", round(m_20,            sigdigits=8), " Msol")
 sph20 = nothing
 
 pe1 = proj(env;   direction=:x, yrange=[-22, 22], zrange=[-22, 22], pxsize=[0.15, :kpc])
@@ -1128,16 +1064,10 @@ zones = [("nucleus: cylinder(4, ±2 kpc)",             m_nuc),
          ("ring   : cylindricalshell(6–10, ±2 kpc)",  m_ring),
          ("rim    : cylindricalshell(10–12, ±2 kpc)", m_rim)]
 
-println(rpad("disc zone", 44), "gas mass [Msol]")
-println("-"^60)
 for (name, m) in zones
     println(rpad(name, 44), round(m, sigdigits=5))
 end
 m_sum = sum(last.(zones))
-println("-"^60)
-println(rpad("sum of the four zones", 44), round(m_sum,  sigdigits=8))
-println(rpad("disc, measured directly (Step 2)", 44), round(m_disc, sigdigits=8))
-println(rpad("relative residual", 44), round(m_sum/m_disc - 1, sigdigits=2))
 ```
 
 The ledger balances to floating-point accuracy. The numbers were not tuned: with split regions,
@@ -1153,15 +1083,12 @@ stars, with no new geometry. We load the star particles here; Step 10 uses them 
 part = getparticles(info, verbose=false, show_progress=false)
 pcols = propertynames(Mera.columns(part.data))
 :birth in pcols && (part = construct_datatype(filter(p -> p.birth > 0., part.data), part))
-println("star particles: ", length(part.data))
 
 zones_all = [("nucleus", nucleus_region, m_nuc),
              ("inner",   inner_zone,     m_inner),
              ("ring",    ring_region,    m_ring),
              ("rim",     rim_zone,       m_rim)]
 
-println(rpad("disc zone", 12), lpad("gas [Msol]", 14), lpad("stars [Msol]", 15))
-println("-"^41)
 ms_zones = Float64[]
 for (name, reg, mgas) in zones_all
     ms = msum(subregion(part, reg, verbose=false), :Msol)
@@ -1170,11 +1097,6 @@ for (name, reg, mgas) in zones_all
             lpad(string(round(ms, sigdigits=4)), 15))
 end
 ms_disc = msum(subregion(part, disc_region, verbose=false), :Msol)
-println("-"^41)
-println(rpad("sum", 12), lpad(string(round(m_disc, sigdigits=6)), 14),
-        lpad(string(round(sum(ms_zones), sigdigits=6)), 15))
-println(rpad("disc direct", 12), lpad(string(round(m_disc, sigdigits=6)), 14),
-        lpad(string(round(ms_disc, sigdigits=6)), 15))
 
 p_gasd = proj(disc; xrange=[-13, 13], yrange=[-13, 13], pxsize=[0.1, :kpc])
 stars_d = subregion(part, disc_region, verbose=false)
@@ -1259,14 +1181,6 @@ fringe(p) = maximum(maximum(abs.(zs)[p.maps[:sd][i, :] .> 1e-2]; init=0.0)
 fr  = Mera.select(d_s0.data, :fraction)
 csb = getvar(d_s0, :cellsize, :kpc)[0.0 .< fr .< 1.0]             # boundary cells only
 
-println("largest boundary cell in the cut     : ", round(maximum(csb), digits=3), " kpc")
-println("rendered fringe beyond |z| = 2 kpc   :")
-println("  refine=0 : ", round(fringe(pe_s0), digits=3), " kpc   (bound: cell + pixel = ",
-        round(maximum(csb) + 0.02, digits=3), " kpc)")
-println("  refine=2 : ", round(fringe(pe_r),  digits=3), " kpc")
-println("mass invariance, refine=2 / refine=0 : ",
-        round(msum(d_ref, :Msol) / msum(d_s0, :Msol), digits=5))
-
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(920, 440))
 Lf  = (6, 14, -4, 4)
@@ -1299,11 +1213,6 @@ pe_px = projection(d_px, :sd, :Msol_pc2; direction=:y, center=[:bc], range_unit=
                    verbose=false, show_progress=false)
 frx = Mera.select(d_px.data, :fraction)
 csx = getvar(d_px, :cellsize, :kpc)[0.0 .< frx .< 1.0]
-println("largest straddling cell after refine_to : ", round(maximum(csx), digits=3),
-        " kpc   (was ", round(maximum(csb), digits=3), " kpc)")
-println("rendered fringe beyond |z| = 2 kpc      : ", round(fringe(pe_px), digits=3), " kpc")
-println("mass invariance vs refine=0             : ",
-        round(msum(d_px, :Msol) / msum(d_s0, :Msol), digits=5))
 ```
 
 **Or simply clip the map.** For a publication figure, the soft band can also be cut off at the
@@ -1316,8 +1225,6 @@ clipped = copy(pe_s0.maps[:sd])
 zmask   = abs.(zs) .> 2.0
 clipped[:, zmask] .= 0.0                                       # DISPLAY clip only
 frac_clipped = sum(pe_s0.maps[:sd][:, zmask]) / sum(pe_s0.maps[:sd])
-println("map mass removed by the display clip : ",
-        round(100*frac_clipped, sigdigits=2), " %  (cosmetic only: msum is untouched)")
 
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(920, 440))
@@ -1351,9 +1258,6 @@ cap = subregion(gas, capstone, verbose=false)
 
 mAB  = msum(subregion(gas, disc_region ∪ blister, verbose=false), :Msol)
 mC   = msum(subregion(gas, (disc_region ∪ blister) ∩ chimney, verbose=false), :Msol)
-println("(disc ∪ blister) \\ chimney : ", round(msum(cap, :Msol), sigdigits=6), " Msol")
-println("identity  m(A∪B) − m((A∪B)∩C) = ", round(mAB - mC, sigdigits=8),
-        "   vs  ", round(msum(cap, :Msol), sigdigits=8))
 
 pcf = proj(cap; xrange=[-14, 14], yrange=[-14, 14], zrange=[-2, 2], pxsize=[0.1, :kpc])
 pce = proj(cap; direction=:y, yrange=[-1, 1], xrange=[-14, 14], zrange=[-4, 6], pxsize=[0.1, :kpc])
@@ -1385,8 +1289,6 @@ crescent_region = (sphere(5.; center=[28., :bc, :bc], range_unit=:kpc) \
                   cuboid(xrange=[-12, 12], yrange=[-12, 12], zrange=[-1.5, 1.5],
                          center=[:bc], range_unit=:kpc)
 cres = subregion(gas, crescent_region, verbose=false)
-println("chimneys: ", round(msum(chim, :Msol), sigdigits=5), " Msol   crescent: ",
-        round(msum(cres, :Msol), sigdigits=5), " Msol")
 
 pch_f = proj(chim; xrange=[-13, 13], yrange=[-13, 13], pxsize=[0.1, :kpc])
 pch_e = proj(chim; direction=:y, yrange=[-0.9, 0.9], xrange=[-13, 13], zrange=[-3, 3], pxsize=[0.1, :kpc])
@@ -1428,12 +1330,10 @@ for (k, m) in sort(collect(bins); by=last, rev=true)
     all(hypot(c[1]-s[1], c[2]-s[2]) >= 3. for s in sites) && push!(sites, c)
     length(sites) == 3 && break
 end
-println("cluster sites [kpc, centre-relative]: ", [round.(s, digits=1) for s in sites])
 
 holes  = reduce(∪, [sphere(1.3; center=[24. + s[1], 24. + s[2], :bc], range_unit=:kpc)
                     for s in sites])
 cheese = subregion(gas, disc_region \ holes, verbose=false)
-println("swiss-cheese disc: ", round(msum(cheese, :Msol), sigdigits=5), " Msol")
 
 pw = proj(cheese; xrange=[-13, 13], yrange=[-13, 13], zrange=[-1.3, 1.3], pxsize=[0.1, :kpc])
 
@@ -1471,8 +1371,6 @@ for k in 1:length(waypoints)-1
     push!(segs, cylinder(1.2, sqrt(sum(abs2, d))/2 + 0.3; axis=d, center=mid, range_unit=:kpc))
 end
 fil = subregion(gas, reduce(∪, segs), verbose=false)
-println("bows: ", round(msum(bows, :Msol), sigdigits=5), " Msol   filament tube: ",
-        round(msum(fil, :Msol), sigdigits=5), " Msol")
 
 pbw = proj(bows; xrange=[-8, 8], yrange=[-8, 8], pxsize=[0.05, :kpc])
 pfl = proj(fil;  xrange=[-11, 9], yrange=[-6, 8], pxsize=[0.05, :kpc])
@@ -1538,17 +1436,10 @@ shl_c = shellregion(gas, :sphere; radius=[10., 20.], center=[:bc], range_unit=:k
                     verbose=false)
 
 m_cylc = msum(cyl_c, :Msol)
-println("classic cylinder (whole cells) : ", round(m_cylc, sigdigits=6), " Msol   +",
-        round(100*(m_cylc/m_disc - 1), sigdigits=2),
-        " % vs split disc: whole boundary cells, as in Step 4")
 
 m_shlc = msum(shl_c, :Msol)
-println("classic shellregion (cell=true) : ", round(m_shlc, sigdigits=6), " Msol   ",
-        round(100*(m_shlc/m_env - 1), sigdigits=2),
-        " % vs split envelope sphericalshell(10, 20), Step 8")
 
 xr_c, yr_c, zr_c = Mera.get_filtered_ranges(cyl_c)   # normalised [0,1] box fractions of the cut
-println("cut spans x ∈ ", round.(xr_c .* (gas.boxlen * kpc), sigdigits=4), " kpc (absolute)")
 ```
 
 **Periodic boxes.** In a periodic run, an object near a face continues on the opposite side. A
@@ -1561,14 +1452,10 @@ Our galaxy is an isolated disc, so wrapping is not physical here. The mechanics 
 sphere on the box corner keeps an eighth of itself when clipped, and all of it when wrapped.
 
 ```julia
-println("boundaries of this run: ", info.boundaries)
 
 corner = (radius=3., center=[0., 0., 0.], range_unit=:kpc, verbose=false)
 v_clip = sum(getvar(subregion(gas, :sphere; corner...), :volume, :kpc3))
 v_wrap = sum(getvar(subregion(gas, :sphere; corner..., periodic=true), :volume, :kpc3))
-println("volume, clipped at the faces : ", round(v_clip, sigdigits=4), " kpc³")
-println("volume, wrapped (periodic)   : ", round(v_wrap, sigdigits=4), " kpc³   ratio ",
-        round(v_wrap / v_clip, sigdigits=3))
 ```
 
 The ratio is eight: a sphere on the corner reaches into all eight corners of the box, and the
@@ -1598,9 +1485,6 @@ savedata(win, tmpdir; fmode=:write, verbose=false)
 back = loaddata(400, tmpdir, :hydro, verbose=false)
 
 fsz = sum(filesize, filter(endswith(".jld2"), readdir(tmpdir; join=true))) / 1024^2
-println("working file  : ", round(fsz, digits=1), " MB   (", length(back.data), " cells)")
-println("mass, window  : ", round(msum(win,  :Msol), sigdigits=8), " Msol")
-println("mass, reloaded: ", round(msum(back, :Msol), sigdigits=8), " Msol")
 ```
 
 The round trip loses nothing, and everything on this page (regions, algebra, budgets, `refine`)

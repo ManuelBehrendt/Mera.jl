@@ -22,9 +22,6 @@ gas  = gethydro(info, verbose=false);
 ```julia
 P  = pdf(gas, :rho)                    # mass-weighted (default)
 Pv = pdf(gas, :rho; weight=:volume)   # volume-weighted
-println("nbins                 : ", length(P.pdf))
-println("sum P dln(rho) (logbins) ≈ 1 : ", sum(P.pdf .* diff(log10.(P.edges))))
-println("rho range             : ", extrema(P.centers))
 ```
 
 ## What it returns
@@ -97,15 +94,12 @@ by `:area` (default, every pixel equal), `:value`, or another map key; a raw mat
 ```julia
 parts = getparticles(info, verbose=false)
 Pp = pdf(parts, :vx; weight=:mass, logbins=false)        # particle velocity PDF
-println("particle vx PDF bins  : ", length(Pp.pdf))
 
 grav = getgravity(info, verbose=false)
 Pe = pdf(grav, :epot; weight=:volume, logbins=false)     # potential PDF
-println("epot PDF bins         : ", length(Pe.pdf))
 
 p = projection(gas, :sd; verbose=false)
 N = pdf(p, :sd)                                          # area-weighted N-PDF of the map
-println("map N-PDF bins        : ", length(N.pdf))
 ```
 
 !!! note "Name clash"
@@ -141,7 +135,6 @@ for thr in (1.0, 10.0)
     println("above ", thr, " cm^-3 : PDF ", round(100*f_pdf, digits=2), " %",
             "   cells ", round(100*f_cell, digits=2), " %")
 end
-println("bin width: ", round(log10(P.edges[2]/P.edges[1]), digits=3), " dex")
 ```
 
 The two do not agree exactly, and the reason is worth knowing rather than worrying about:
@@ -166,8 +159,6 @@ outer = subregion(gas, sphere(20.; center=[:bc], range_unit=:kpc) \
 
 Pi = pdf(inner, :rho; unit=:nH, weight=:volume)
 Po = pdf(outer, :rho; unit=:nH, weight=:volume)
-println("inner  r < 5 kpc : ", length(inner.data), " cells")
-println("outer 5 - 20 kpc : ", length(outer.data), " cells")
 
 fig = Figure(size=(560,400))
 ax = Axis(fig[1,1], xlabel="log10 nH  [cm⁻³]", ylabel="PDF per dex",
@@ -195,10 +186,6 @@ rho0 = sum(rho .* V) / sum(V)          # volume-weighted mean density
 s    = log.(rho ./ rho0)
 
 w = wstat(s; weight=V)                 # mean, median, std, skewness, kurtosis, extrema
-println("sigma_s  = ", round(w.std, digits=3))
-println("mean s   = ", round(w.mean, digits=3),
-        "   a log-normal would give -sigma^2/2 = ", round(-w.std^2/2, digits=3))
-println("skewness = ", round(w.skewness, digits=3), "   (0 for a log-normal)")
 ```
 
 **And it is not**, which is the useful answer. A log-normal has

@@ -44,7 +44,6 @@ level range, and the scale type.
 
 ```julia
 p = provenance(gas)
-println(p)
 ```
 
 ## Which build ran
@@ -85,8 +84,6 @@ local copy of the registry is older than the version.
 
 ```julia
 mi = mera_install()
-println("source     : ", mi.source)
-println("registered : ", mi.registered)
 ```
 
 This page is built from a checkout of the repository, so it says `:checkout`; on a normal
@@ -127,22 +124,12 @@ is. Only its metadata is read.
 ```julia
 cinfo = getinfo(80, joinpath(MERA_EXAMPLES, "RAMSES/yt_cosmo"), verbose=false)
 pc = provenance(cinfo)
-println(pc)
-println()
-println("iscosmological : ", iscosmological(cinfo), "   (the galaxy: ", iscosmological(info), ")")
-println("redshift       : ", pc.redshift)
-println("aexp           : ", pc.aexp)
 ```
 
 ## Stamping a figure or a log
 
 `provenance_string` gives the record as one line. Put it in a figure caption, a log file or the
 header of a file you write. The time is in Myr or Gyr, or `z=…` for a cosmological run.
-
-```julia
-println(provenance_string(gas))
-println(provenance_string(cinfo))
-```
 
 ## Where it applies
 
@@ -157,18 +144,13 @@ The record describes the **snapshot**, not the selection. A subregion, or a read
 variable up to a lower level, gives the same record as the full read.
 
 ```julia
-println("InfoType   : ", provenance_string(gas.info))
 
 sd = projection(gas, :sd, :Msol_pc2; center=[:bc], verbose=false, show_progress=false)
-println("map        : ", provenance_string(sd))
-println("pdf        : ", provenance_string(pdf(gas, :rho)))
 
 parts = getparticles(info, verbose=false, show_progress=false)
-println("particles  : ", provenance_string(parts))
 
 # one variable up to level 8 is enough: the record still says levels 6 to 10
 grav = getgravity(info, :epot, lmax=8, verbose=false, show_progress=false)
-println("gravity    : ", provenance_string(grav))
 ```
 
 A plain value cannot know its snapshot: a [`getvar`](@ref) array, a [`timeseries`](@ref) table,
@@ -183,8 +165,6 @@ try
 catch err
     println(sprint(showerror, err))
 end
-println()
-println("use the source instead : ", provenance_string(gas))
 ```
 
 ## Deterministic
@@ -196,7 +176,6 @@ compare in a test.
 ```julia
 # read the metadata of the same output again, from disk
 p2 = provenance(getinfo(300, joinpath(MERA_EXAMPLES, "RAMSES/mw_L10"), verbose=false))
-println("identical to the first read : ", p2 == p)
 ```
 
 ## See also

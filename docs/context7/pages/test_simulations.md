@@ -305,7 +305,6 @@ the reader and the plots, which happens once per Julia session.
 
 ```julia
 human(s) = s < 60 ? "$(round(s, sigdigits=2)) s" : "$(floor(Int, s / 60)) min $(round(Int, s % 60)) s"
-println(rpad("simulation", 22), rpad("cells read", 13), "quicklook")
 for (name, t, n) in TIMES
     println(rpad(name, 22), rpad(n, 13), human(t))
 end

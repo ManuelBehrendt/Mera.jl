@@ -56,14 +56,6 @@ A few derived quantities carry physical assumptions worth stating explicitly:
 
 Each derived quantity knows which **raw** variables it is built from. That graph is queryable:
 
-```julia
-println("T [K] range           : ", extrema(getvar(gas, :T, :K)))
-println("Mach range            : ", extrema(getvar(gas, :mach)))
-println("ekin [erg] (sum)      : ", sum(getvar(gas, :ekin, :erg)))
-println("requirements :ekin    : ", getvar_requirements(:hydro, :ekin))
-println("requirements [:sd,:T] : ", getvar_requirements(:hydro, [:sd, :T]))
-```
-
 This is what lets the one-call verbs read **only what they need** instead of the whole hydro
 state. `project(info, :sd)` reads just `:rho`; `project(info, :sd; direction=:edgeon)` also
 pulls the velocities required to orient the disk; [`quicklook`](@ref) reads only `:rho` and
@@ -79,9 +71,7 @@ inside `projection` and `profile`.
 add_field(:vmag2, (obj, deps) -> deps[:vx].^2 .+ deps[:vy].^2 .+ deps[:vz].^2;
           depends_on = [:vx, :vy, :vz])
 
-println(":vmag2 via getvar     : ", extrema(getvar(gas, :vmag2)))
 m = projection(gas, :vmag2; verbose=false)         # works in projection too
-println(":vmag2 projection map : ", size(m.maps[:vmag2]))
 ```
 
 ### The compute kernel
@@ -100,7 +90,6 @@ fields, they are resolved recursively:
 ```julia
 add_field(:mach_custom, (o, d) -> sqrt.(d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2) ./ d[:cs];
           depends_on = [:vx, :vy, :vz, :cs])
-println(":mach_custom range    : ", extrema(getvar(gas, :mach_custom)))
 ```
 
 A registered field is a first-class citizen: it flows through [`getvar`](@ref), [`projection`](@ref),
