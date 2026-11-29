@@ -45,8 +45,8 @@ specific things that are otherwise guessed wrong.
 
 ## Connect a coding assistant
 
-Pasting a file works in any chat. Coding assistants such as Claude Code, Cursor or VS Code with
-Copilot can instead look the documentation up themselves while they work, through
+Pasting a file works in any chat. Coding assistants such as Claude Code, Codex, Cursor or VS Code
+with Copilot can instead look the documentation up themselves while they work, through
 [Context7](https://context7.com), a separate service that indexes library documentation. Mera is
 indexed there as [`/manuelbehrendt/mera.jl`](https://context7.com/manuelbehrendt/mera.jl): the
 documentation pages, the docstrings of every exported function and the gallery recipes, together
@@ -55,7 +55,9 @@ with the rules from `llms.txt`.
 Connect it once (this needs Node.js):
 
 ```
-npx ctx7 setup --claude     # Claude Code; --cursor for Cursor, --opencode for OpenCode
+npx ctx7 setup --claude                                # Claude Code
+codex mcp add context7 -- npx -y @upstash/context7-mcp # OpenAI Codex
+npx ctx7 setup --cursor                                # Cursor; --opencode for OpenCode
 ```
 
 Other tools connect to the MCP server `https://mcp.context7.com/mcp`, and

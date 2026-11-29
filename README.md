@@ -39,7 +39,7 @@ time series and movies. It reads [RAMSES](https://github.com/ramses-organisation
 mesh refinement output natively, with hydro and MHD, particles, gravity, clumps, sinks and radiative
 transfer, and handles cosmological runs throughout.
 
-**🤖 Working with an AI assistant?** Claude Code, Cursor and Copilot can look up Mera's documentation
+**🤖 Working with an AI assistant?** Claude Code, Codex, Cursor and Copilot can look up Mera's documentation
 while they write your code, through [Context7](https://context7.com/manuelbehrendt/mera.jl)
 ([how to connect](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Connect-a-coding-assistant)),
 and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
