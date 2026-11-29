@@ -13,13 +13,13 @@ authors:
     orcid: 0000-0002-8759-941X
     affiliation: "1, 2, 3"
 affiliations:
-  - name: Center for Astrophysics and Planetary Science, Racah Institute of Physics, The Hebrew University of Jerusalem, Jerusalem, Israel
+  - name: Center for Astrophysics and Planetary Science, Racah Institute of Physics, The Hebrew University of Jerusalem, Israel
     index: 1
     ror: 03qxff017
   - name: Max Planck Institute for Extraterrestrial Physics, Garching, Germany
     index: 2
     ror: 00e4bwe12
-  - name: University Observatory Munich, Faculty of Physics, Ludwig-Maximilians-Universität München, Munich, Germany
+  - name: University Observatory Munich, Faculty of Physics, Ludwig-Maximilians-Universität München, Germany
     index: 3
     ror: 05591te55
 date: 28 November 2026
