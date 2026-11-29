@@ -9,7 +9,6 @@ on:
     branches:
       - master
     paths:
-      - 'docs/src/**'
       - 'docs/context7/**'
       - 'context7.json'
     tags: '*'

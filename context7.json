@@ -3,17 +3,12 @@
   "projectTitle": "Mera.jl",
   "description": "Julia package for analysing astrophysical simulations. Reads RAMSES adaptive-mesh-refinement output (hydro and MHD, particles, gravity, radiative transfer, clumps, sinks) into tables and computes derived quantities in physical units, regions with exact sharing of cut cells, projections from any angle, profiles, phase diagrams, volume renderings and clump catalogues. Saved results carry a provenance record.",
   "folders": [
-    "docs/src",
     "docs/context7"
   ],
-  "excludeFolders": [
-    "docs/src/assets",
-    "docs/src/quickreference"
-  ],
   "excludeFiles": [
-    "llms-full.txt",
-    "testing_guide.md",
-    "make_api_reference.jl"
+    "make_api_reference.jl",
+    "make_gallery.jl",
+    "make_pages.jl"
   ],
   "rules": [
     "Always pass a unit: getvar(gas, :T, :K), msum(gas, :Msol), projection(gas, :sd, :Msol_pc2). Without a unit the values are in code units.",
