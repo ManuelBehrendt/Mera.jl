@@ -141,6 +141,27 @@ console.log('MERA.jl documentation loaded successfully');
             'a separate service. Check the code before you trust a number.');
         s.async = true;
         document.body.appendChild(s);
+        addHint();
+    }
+    // A label next to the chat button, so it is not mistaken for decoration. It goes away
+    // for good once the visitor opens the chat or closes the label.
+    function addHint() {
+        const KEY = 'mera-ai-hint-seen';
+        try { if (localStorage.getItem(KEY)) return; } catch (e) { }
+        const hint = document.createElement('div');
+        hint.className = 'mera-ai-hint';
+        hint.innerHTML = '<span>Ask AI about Mera</span><span class="mera-ai-hint-arrow">→</span>' +
+                         '<button type="button" aria-label="Hide">×</button>';
+        function hide() {
+            hint.remove();
+            try { localStorage.setItem(KEY, '1'); } catch (e) { }
+        }
+        hint.querySelector('button').addEventListener('click', hide);
+        // clicks inside the chat arrive with the widget's host element as target
+        document.addEventListener('click', e => {
+            if (e.target && e.target.id === 'context7-widget') hide();
+        });
+        document.body.appendChild(hint);
     }
     function init() { addSidebarLink(); addChat(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
