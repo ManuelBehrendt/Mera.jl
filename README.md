@@ -25,7 +25,7 @@
 [![coverage, full suite](https://img.shields.io/codecov/c/github/ManuelBehrendt/Mera.jl?flag=local-full&label=coverage%3A%20full%20suite)](https://codecov.io/gh/ManuelBehrendt/Mera.jl?flags[0]=local-full)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)
-[![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl)
+[![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl?tab=chat)
 
 <sub>What the badges mean: [the two coverage numbers](#the-two-coverage-numbers),
 [what Aqua checks](#package-hygiene-the-aqua-badge), and
@@ -42,7 +42,7 @@ transfer, and handles cosmological runs throughout.
 <table><tr><td>
 
 **🤖 Ask AI about Mera.** A chat answers questions from Mera's documentation: on
-[Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl), and as the chat button at the
+[Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat), and as the chat button at the
 bottom right of every page of the [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/).
 
 Claude Code, Codex, Cursor and Copilot can look up the documentation themselves while they write
@@ -52,7 +52,7 @@ and any chat assistant can be given the short [grounding file](https://manuelbeh
 
 </td><td width="230">
 
-<a href="https://context7.com/manuelbehrendt/mera.jl"><img src="docs/src/assets/ai_chat.png" alt="The Mera chat: ask a question, get an answer from the documentation" width="210"></a>
+<a href="https://context7.com/manuelbehrendt/mera.jl?tab=chat"><img src="docs/src/assets/ai_chat.png" alt="The Mera chat: ask a question, get an answer from the documentation" width="210"></a>
 
 </td></tr></table>
 

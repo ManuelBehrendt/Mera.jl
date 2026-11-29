@@ -64,7 +64,7 @@ guessing:
 > Make a face-on surface density map of the gas within 15 kpc. use library /manuelbehrendt/mera.jl
 
 To try it without installing anything, use the chat button at the bottom right of every page of
-this documentation, or the [chat on Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl).
+this documentation, or the [chat on Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat).
 Context7 is run by a separate company, not by Mera, so what you type there goes to them (see
 [Privacy](privacy.md)). The checks below apply to its
 answers as much as to any other.
