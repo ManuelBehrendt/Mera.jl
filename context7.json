@@ -1,0 +1,18 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Mera.jl",
+  "description": "Julia package for analysing astrophysical simulations. Reads RAMSES adaptive-mesh-refinement output (hydro and MHD, particles, gravity, radiative transfer, clumps, sinks) into tables and computes derived quantities in physical units, regions with exact sharing of cut cells, projections from any angle, profiles, phase diagrams, volume renderings and clump catalogues. Saved results carry a provenance record.",
+  "folders": ["docs/src"],
+  "excludeFolders": ["docs/src/assets"],
+  "excludeFiles": ["llms-full.txt"],
+  "rules": [
+    "Always pass a unit: getvar(gas, :T, :K), msum(gas, :Msol), projection(gas, :sd, :Msol_pc2). Without a unit the values are in code units.",
+    "Load RAMSES data with info = getinfo(400, path), then gethydro(info), getparticles(info), getgravity(info), getclumps(info) or getsinks(info). loadall(path, 400; components=[:hydro, :particles]) reads RAMSES folders and Mera files alike.",
+    "Limit a read while loading with xrange, yrange, zrange together with center=[:bc] and range_unit=:kpc, instead of trimming afterwards.",
+    "Regions are values built with the lowercase constructors sphere, cuboid, cylinder, sphericalshell and cylindricalshell. Combine them with ∩ ∪ \\ ! (ASCII: &, |, setdiff, !) and apply them with subregion(obj, region).",
+    "Select by value with filterdata(obj, Above(:T, 1e4, unit=:K)); Below and InRange work the same way and combine with & | !.",
+    "In projection use pxsize=[value, :unit] rather than res.",
+    "savedata writes nothing without :write or :append. Reload with loaddata; for a folder of Mera files use infodata, not getinfo.",
+    "The compact grounding for assistants is https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt"
+  ]
+}
