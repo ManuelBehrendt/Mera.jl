@@ -196,9 +196,10 @@ and edited the text, and take full responsibility for the content.
 # Acknowledgements
 
 I thank the users whose questions and requests shaped `Mera.jl`, in particular Andreas Burkert, Marc Schartmann, Kevin Baz, Andrei Antipov, Diego Calderón,
-Rupsa Dasgupta, Mingyu Hu, Hans-Christian Poosch, Leonard Romano, Valentin Thoss and Stefanie Walch, and ChongChong He for the
-AMReX/Quokka reader. I thank members of the `yt` developer community, in particular Tom Abel,
-Michael Norman and John Wise, for helpful discussions and for encouraging me to continue this project. I also thank the RAMSES developers and the Julia and
+Rupsa Dasgupta, Mingyu Hu, Hans-Christian Poosch, Leonard Romano and Valentin Thoss, and ChongChong He for the
+AMReX/Quokka reader. I thank Stefanie Walch and Guang-Xing Li, and members of the `yt` developer
+community, in particular Tom Abel, Michael Norman and John Wise, for helpful discussions and for
+encouraging this work in one way or another. I also thank the RAMSES developers and the Julia and
 JuliaAstro communities. Development was supported by the Max Planck
 Institute for Extraterrestrial Physics, the Excellence Cluster Universe, the German-Israeli
 Foundation (GIF I-1341-303.7/2016) and the Excellence Cluster ORIGINS, funded by the Deutsche
