@@ -9,6 +9,9 @@
 #
 #     julia --project=. docs/context7/make_api_reference.jl
 #
+# An optional argument writes elsewhere; the docs workflow uses it to check that the
+# committed file is current.
+#
 # Docstrings from the git-ignored src/dev folder are left out: they are not part of the
 # published package.
 
@@ -17,7 +20,7 @@ using Markdown
 
 const ROOT   = normpath(joinpath(@__DIR__, "..", ".."))
 const APIDIR = joinpath(ROOT, "docs", "src", "api")
-const OUT    = joinpath(@__DIR__, "api_reference.md")
+const OUT    = isempty(ARGS) ? joinpath(@__DIR__, "api_reference.md") : ARGS[1]
 const DEVDIR = joinpath(ROOT, "src", "dev")
 
 # Docstrings of one name, without those defined in src/dev.
