@@ -43,12 +43,11 @@ transfer, and handles cosmological runs throughout.
 
 **🤖 Ask AI about Mera.** A chat answers questions from Mera's documentation: on
 [Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl), and as the chat button at the
-bottom right of the documentation (on the [dev pages](https://manuelbehrendt.github.io/Mera.jl/dev/)
-until the next release).
+bottom right of every page of the [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/).
 
 Claude Code, Codex, Cursor and Copilot can look up the documentation themselves while they write
 your code, through Context7
-([how to connect](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Connect-a-coding-assistant)),
+([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)),
 and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
 
 </td><td width="230">
@@ -412,12 +411,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0 | Julia 1.13.2 | 8 threads
+Mera v1.11.1 | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.0` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.1` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -510,7 +509,7 @@ including what the attribution block should contain and what makes a recipe usab
 - **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/)
   has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
   assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
-  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Connect-a-coding-assistant)). Experimental
+  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)). Experimental
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 
