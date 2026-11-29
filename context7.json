@@ -2,9 +2,17 @@
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "Mera.jl",
   "description": "Julia package for analysing astrophysical simulations. Reads RAMSES adaptive-mesh-refinement output (hydro and MHD, particles, gravity, radiative transfer, clumps, sinks) into tables and computes derived quantities in physical units, regions with exact sharing of cut cells, projections from any angle, profiles, phase diagrams, volume renderings and clump catalogues. Saved results carry a provenance record.",
-  "folders": ["docs/src"],
-  "excludeFolders": ["docs/src/assets"],
-  "excludeFiles": ["llms-full.txt"],
+  "folders": [
+    "docs/src"
+  ],
+  "excludeFolders": [
+    "docs/src/assets",
+    "docs/src/quickreference"
+  ],
+  "excludeFiles": [
+    "llms-full.txt",
+    "testing_guide.md"
+  ],
   "rules": [
     "Always pass a unit: getvar(gas, :T, :K), msum(gas, :Msol), projection(gas, :sd, :Msol_pc2). Without a unit the values are in code units.",
     "Load RAMSES data with info = getinfo(400, path), then gethydro(info), getparticles(info), getgravity(info), getclumps(info) or getsinks(info). loadall(path, 400; components=[:hydro, :particles]) reads RAMSES folders and Mera files alike.",
