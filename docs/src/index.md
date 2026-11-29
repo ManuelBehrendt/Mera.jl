@@ -120,7 +120,9 @@ at your own simulation, and is where to share the analysis behind a paper.
 
 If you are working with an AI assistant, [Using an AI Assistant](assistant.md) has a short file to
 give it so that it writes Mera that runs, and the three checks worth keeping in any script it
-produces. It is an experiment rather than a policy.
+produces. Coding assistants can also look Mera up themselves on
+[Context7](https://context7.com/manuelbehrendt/mera.jl), and the same page shows how to
+[connect one](assistant.md#Connect-a-coding-assistant). It is an experiment rather than a policy.
 
 [Where to start](where_to_start.md) is the other way in: one table from "I want to …" to the
 function that does it, for the twenty things people reach for first.

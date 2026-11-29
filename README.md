@@ -38,6 +38,11 @@ time series and movies. It reads [RAMSES](https://github.com/ramses-organisation
 mesh refinement output natively, with hydro and MHD, particles, gravity, clumps, sinks and radiative
 transfer, and handles cosmological runs throughout.
 
+**🤖 Working with an AI assistant?** Claude Code, Cursor and Copilot can look up Mera's documentation
+while they write your code, through [Context7](https://context7.com/manuelbehrendt/mera.jl)
+([how to connect](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Connect-a-coding-assistant)),
+and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
+
 <table><tr><td>
 
 **📑 On this page:** &nbsp;[Why Mera?](#why-mera) · [First look](#first-look) · [Quickstart](#quickstart) · [Core capabilities](#core-capabilities) · [Installation](#installation) · [Multiple dispatch](#one-name-many-types-multiple-dispatch) · [Recipes](#recipes-and-shared-workflows) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Testing](#testing) · [Study music](#ambient-study-music) · [Staying up to date](#staying-up-to-date) · [Get involved](#get-involved) · [License](#license)
@@ -489,7 +494,9 @@ including what the attribution block should contain and what makes a recipe usab
   [Coming from Other Tools](https://manuelbehrendt.github.io/Mera.jl/stable/switching_to_mera/), and
   [Julia for Simulation Analysis](https://manuelbehrendt.github.io/Mera.jl/stable/julia_for_simulation_analysis/)
 - **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/)
-  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Experimental
+  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
+  assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
+  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Connect-a-coding-assistant)). Experimental
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 
