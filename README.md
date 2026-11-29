@@ -1,32 +1,38 @@
 <img src="assets/logo.svg" alt="Mera.jl" width="260">
 
-# MERA.jl
+# Mera.jl
 
 **Analyze RAMSES simulations at scale, in pure Julia.**
+
+<h3 align="center">
+  <a href="https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf">📄 Paper (submitted to JOSS)</a>
+</h3>
 
 <h3>
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/">📖 Documentation</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/where_to_start/">Where to start</a> ·
   <a href="#installation">Install</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/gallery/">Gallery</a> ·
-  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your code</a>
+  <a href="https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/">Add a reader for your hydro code</a>
 </h3>
 
 [![Version](https://img.shields.io/github/v/release/ManuelBehrendt/Mera.jl)](https://github.com/ManuelBehrendt/Mera.jl/releases)
 [![CI](https://github.com/ManuelBehrendt/Mera.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ManuelBehrendt/Mera.jl/actions/workflows/CI.yml)
 [![Documentation](https://img.shields.io/badge/docs-stable%20release-blue.svg)](https://manuelbehrendt.github.io/Mera.jl/stable/)
-[![DOI](https://zenodo.org/badge/229728152.svg)](https://zenodo.org/badge/latestdoi/229728152)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3675254.svg)](https://doi.org/10.5281/zenodo.3675254)
+[![JOSS status](https://joss.theoj.org/papers/aa59d867d483cc266a94a2468bcc579d/status.svg)](https://joss.theoj.org/papers/aa59d867d483cc266a94a2468bcc579d)
 [![coverage, CI tests](https://img.shields.io/codecov/c/github/ManuelBehrendt/Mera.jl?flag=ci-smoke&label=coverage%3A%20CI%20tests&color=blue)](https://codecov.io/gh/ManuelBehrendt/Mera.jl?flags[0]=ci-smoke)
 [![coverage, full suite](https://img.shields.io/codecov/c/github/ManuelBehrendt/Mera.jl?flag=local-full&label=coverage%3A%20full%20suite)](https://codecov.io/gh/ManuelBehrendt/Mera.jl?flags[0]=local-full)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)
+[![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl?tab=chat)
 
 <sub>What the badges mean: [the two coverage numbers](#the-two-coverage-numbers),
 [what Aqua checks](#package-hygiene-the-aqua-badge), and
 [the badge for your own project](#get-involved). How the suite is built and run:
 [Testing Framework](https://manuelbehrendt.github.io/Mera.jl/stable/advanced_features/testing_guide/).</sub>
 
-**MERA** is an analysis framework for astrophysical simulations, written in Julia. It covers the
+**Mera** is an analysis framework for astrophysical simulations, written in Julia. It covers the
 whole path from raw simulation output to a result you can publish: selecting regions, computing
 physics in any unit, projecting from any viewing angle, profiles, phase diagrams, clump finding,
 time series and movies. It reads [RAMSES](https://github.com/ramses-organisation/ramses) adaptive
@@ -35,7 +41,24 @@ transfer, and handles cosmological runs throughout.
 
 <table><tr><td>
 
-**📑 On this page:** &nbsp;[Why MERA?](#why-mera) · [First look](#first-look) · [Quickstart](#quickstart) · [Core capabilities](#core-capabilities) · [Installation](#installation) · [Multiple dispatch](#one-name-many-types-multiple-dispatch) · [Recipes](#recipes-and-shared-workflows) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Testing](#testing) · [Study music](#ambient-study-music) · [Staying up to date](#staying-up-to-date) · [Get involved](#get-involved) · [License](#license)
+**🤖 Ask AI about Mera.** A chat answers questions from Mera's documentation: on
+[Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat), and as the chat button at the
+bottom right of every page of the [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/).
+
+Claude Code, Codex, Cursor and Copilot can look up the documentation themselves while they write
+your code, through Context7
+([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)),
+and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
+
+</td><td width="230">
+
+<a href="https://context7.com/manuelbehrendt/mera.jl?tab=chat"><img src="docs/src/assets/ai_chat.png" alt="The Mera chat: ask a question, get an answer from the documentation" width="210"></a>
+
+</td></tr></table>
+
+<table><tr><td>
+
+**📑 On this page:** &nbsp;[Why Mera?](#why-mera) · [First look](#first-look) · [Quickstart](#quickstart) · [Core capabilities](#core-capabilities) · [Installation](#installation) · [Multiple dispatch](#one-name-many-types-multiple-dispatch) · [Recipes](#recipes-and-shared-workflows) · [Documentation](#documentation) · [Roadmap](#roadmap) · [Testing](#testing) · [Study music](#ambient-study-music) · [Staying up to date](#staying-up-to-date) · [Get involved](#get-involved) · [License](#license)
 
 </td></tr></table>
 
@@ -70,7 +93,7 @@ Every quantity comes in the unit you name. The same calls work on particles and 
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.11.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.11.1+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -109,7 +132,7 @@ a first result, and where it is likely to be thin.
 GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
 [Testing Framework](https://manuelbehrendt.github.io/Mera.jl/stable/advanced_features/testing_guide/) guide.*
 
-## Why MERA?
+## Why Mera?
 
 - **When you select a region, Mera cuts the cells as well.** Pick a sphere, and some cells lie
   half inside it and half outside. Mera counts half of such a cell, not all of it and not none of
@@ -318,10 +341,10 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   several look-back windows, gas depletion time and efficiency per free-fall time
 
 ### Saving and exporting
-- **`savedata` / `loaddata`**: compressed MERA-file archive (LZ4/Zlib/Bzip2): smaller and faster to
+- **`savedata` / `loaddata`**: compressed Mera file archive (LZ4/Zlib/Bzip2): smaller and faster to
   read than raw RAMSES. `convertdata` and `batch_convert_mera` convert a whole run
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
-- **`upgrade_merafile`**: bring a MERA file written by an older version up to date
+- **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt
 - **`exportdata`**: a map, profile, phase diagram, table or movie as HDF5, CSV,
   NumPy (`.npy`/`.npz`), JSON or FITS, for Python and other tools.
@@ -397,12 +420,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.13.2 | 8 threads
+Mera v1.11.1+multicode | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.0+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.1+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -493,7 +516,9 @@ including what the attribution block should contain and what makes a recipe usab
   [Coming from Other Tools](https://manuelbehrendt.github.io/Mera.jl/stable/switching_to_mera/), and
   [Julia for Simulation Analysis](https://manuelbehrendt.github.io/Mera.jl/stable/julia_for_simulation_analysis/)
 - **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/)
-  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Experimental
+  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
+  assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
+  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)). Experimental
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 
@@ -506,14 +531,14 @@ the same API, developed openly on the `multicode` branch until they are released
 [Other Simulation Codes](https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/), and readers
 are credited to the people who wrote them.
 
-**Data storage.** MERA's data tables (one column per field) are planned to move from
+**Data storage.** Mera's data tables (one column per field) are planned to move from
 IndexedTables.jl to [StructArrays.jl](https://github.com/JuliaArrays/StructArrays.jl), the package
 IndexedTables is built on. Columns will then no longer have to sit in memory: memory-mapped arrays
 will allow data larger than RAM, and Arrow or HDF5 columns can be read straight from file. Function
-names and arguments will stay the same, and **every MERA file saved with an earlier version will
+names and arguments will stay the same, and **every Mera file saved with an earlier version will
 stay readable**.
 
-MERA is actively developed and its priorities are driven by user needs. Have a feature request, a
+Mera is actively developed and its priorities are driven by user needs. Have a feature request, a
 RAMSES variant to support, or a gap to report? Please
 [open an issue](https://github.com/ManuelBehrendt/Mera.jl/issues) or start a
 [discussion](https://github.com/ManuelBehrendt/Mera.jl/discussions), and contributions and ideas are welcome.
@@ -526,7 +551,7 @@ To discuss an extension for your own project in private, write to
 > simulations and how to download them, what each block of tests proves, the CI workflows, and how
 > coverage is measured.
 
-MERA ships a tiered suite: data-free **smoke/oracle** tests that run on the full CI Julia matrix
+Mera ships a tiered suite: data-free **smoke/oracle** tests that run on the full CI Julia matrix
 (1.10 / 1.11 / 1.12 / 1.13), and **data-backed** integration tests run locally against real RAMSES output.
 
 The data-free tier needs **no simulation data at all**, and includes every analytic correctness
@@ -624,8 +649,8 @@ when a new version ships and what moved in it.
 
 - **Collaborate**: if your research needs a feature or extension that Mera does not have yet, write
   to [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to work on it together.
-- **Cite & star**: if MERA helps your research, please cite the
-  [Zenodo DOI](https://zenodo.org/badge/latestdoi/229728152) and ⭐ the
+- **Cite & star**: if Mera helps your research, please cite the
+  [Zenodo DOI](https://doi.org/10.5281/zenodo.3675254) and ⭐ the
   [repository](https://github.com/ManuelBehrendt/Mera.jl); it helps measure impact and sustain development.
   `citation()` prints the BibTeX for the exact version you use.
 - **Ask**: [Discussions](https://github.com/ManuelBehrendt/Mera.jl/discussions) for questions and show-and-tell.

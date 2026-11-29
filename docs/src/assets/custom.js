@@ -110,3 +110,60 @@ console.log('MERA.jl documentation loaded successfully');
         console.log('📊 GoatCounter analytics loaded for documentation tracking');
     }
 })();
+// ===========================================================================
+// AI assistants: Context7's chat button at the bottom right, and a link under
+// the logo to the page that explains it. The chat answers from Mera's indexed
+// documentation; Context7 runs it, so it loads on the published site only.
+// ===========================================================================
+(function () {
+    function addSidebarLink() {
+        const logo = document.querySelector('.docs-sidebar .docs-logo');
+        if (!logo || document.querySelector('.mera-ai-link')) return;
+        const base = typeof documenterBaseURL !== 'undefined' ? documenterBaseURL : '.';
+        // the published site has pretty URLs (assistant/), a local build has assistant.html
+        const page = window.location.pathname.endsWith('.html') ? 'assistant.html' : 'assistant/';
+        const link = document.createElement('a');
+        link.className = 'mera-ai-link';
+        link.href = base.replace(/\/$/, '') + '/' + page;
+        link.textContent = '🤖 Ask AI about Mera';
+        link.title = 'Chat at the bottom right, or connect your coding assistant';
+        logo.insertAdjacentElement('afterend', link);
+    }
+    function addChat() {
+        if (window.location.hostname !== 'manuelbehrendt.github.io') return;
+        const s = document.createElement('script');
+        s.src = 'https://context7.com/widget.js';
+        s.setAttribute('data-library', '/manuelbehrendt/mera.jl');
+        s.setAttribute('data-color', '#0E9F95');
+        s.setAttribute('data-placeholder', 'How do I make a face-on surface density map?');
+        s.setAttribute('data-welcome-message',
+            'Ask about Mera.jl. Answers come from the Mera documentation through Context7, ' +
+            'a separate service. Check the code before you trust a number.');
+        s.async = true;
+        document.body.appendChild(s);
+        addHint();
+    }
+    // A label next to the chat button, so it is not mistaken for decoration. It goes away
+    // for good once the visitor opens the chat or closes the label.
+    function addHint() {
+        const KEY = 'mera-ai-hint-seen';
+        try { if (localStorage.getItem(KEY)) return; } catch (e) { }
+        const hint = document.createElement('div');
+        hint.className = 'mera-ai-hint';
+        hint.innerHTML = '<span>Ask AI about Mera</span><span class="mera-ai-hint-arrow">→</span>' +
+                         '<button type="button" aria-label="Hide">×</button>';
+        function hide() {
+            hint.remove();
+            try { localStorage.setItem(KEY, '1'); } catch (e) { }
+        }
+        hint.querySelector('button').addEventListener('click', hide);
+        // clicks inside the chat arrive with the widget's host element as target
+        document.addEventListener('click', e => {
+            if (e.target && e.target.id === 'context7-widget') hide();
+        });
+        document.body.appendChild(hint);
+    }
+    function init() { addSidebarLink(); addChat(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+})();

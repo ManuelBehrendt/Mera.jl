@@ -1,0 +1,504 @@
+
+# Hydro Data: First Inspection
+
+!!! tip "Run it yourself"
+    This page is also an executable **Jupyter notebook**: [open / download `01_hydro_First_Inspection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/01_hydro_First_Inspection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
+
+This notebook provides a comprehensive introduction to loading and analyzing hydrodynamic simulation data using Mera.jl. You'll learn the fundamentals of working with RAMSES hydro data and AMR (Adaptive Mesh Refinement) structures.
+
+## Learning Objectives
+
+- Load and inspect hydrodynamic simulation data
+- Understand AMR (Adaptive Mesh Refinement) grid structures
+- Analyze basic properties and statistics of hydro data
+- Handle different variable types and unit conversions
+- Work with IndexedTables data structures
+- Apply memory management best practices
+
+## Quick Reference: Essential Hydro Functions
+
+This section provides a comprehensive reference of key Mera.jl functions for hydro data analysis.
+
+### Data Loading Functions
+```julia
+# Load simulation metadata with hydro information
+info = getinfo(output_number, "path/to/simulation")
+info = getinfo(300, "/path/to/sim")                    # Specific output
+info = getinfo("/path/to/sim")                         # First output
+
+# Load hydro data - basic usage
+gas = gethydro(info)                                   # Load all variables, all levels
+
+```
+
+### Data Exploration Functions
+```julia
+# Analyze data structure and properties
+overview_amr = amroverview(gas)                        # AMR grid structure analysis
+data_overview = dataoverview(gas)                     # Statistical overview of variables
+usedmemory(gas)                                        # Memory usage analysis
+
+# Explore object structure
+viewfields(gas)                                        # View HydroDataType structure
+viewfields(info.descriptor)                           # View descriptor properties
+propertynames(gas)                                     # List all available fields
+```
+
+### Variable and Descriptor Management
+```julia
+# Access and modify variable descriptors
+info.descriptor.hydro                                  # Current hydro variable names
+propertynames(info.descriptor)                        # All descriptor properties
+
+# Access predefined variables (always available)
+# :rho, :vx, :vy, :vz, :p, :var6, :var7, ...
+```
+
+### IndexedTables Operations
+```julia
+# Work with data tables
+using Mera.IndexedTables
+
+# Select specific columns
+select(gas.data, (:level, :cx, :cy, :cz, :rho))      # View spatial coordinates + density
+select(data_overview, (:level, :mass, :rho_min, :rho_max)) # Statistical summary (table from before)
+
+# Extract column data
+column(data_overview, :mass)                          # Extract mass column as array
+column(data_overview, :mass) * info.scale.Msol       # Convert to solar masses
+
+# Transform data in-place
+transform(data_overview, :mass => :mass => value->value * info.scale.Msol)
+```
+
+### Unit Conversion
+```julia
+# Access scaling factors
+scale = gas.scale                                      # Shortcut to scaling factors
+constants = gas.info.constants                        # Physical constants
+
+```
+
+### Memory Management
+```julia
+# Monitor and optimize memory usage
+usedmemory(gas)                                        # Check current memory usage
+gas = nothing; GC.gc()                                # Clear variable and garbage collect
+
+```
+
+### Common Analysis Workflow
+```julia
+# Standard hydro data analysis workflow
+info = getinfo(300, "/path/to/simulation")            # Load simulation metadata
+gas = gethydro(info)                                  # Load hydro data
+usedmemory(gas)                                        # Check memory usage
+
+# Analyze structure and properties
+amr_overview = amroverview(gas)                        # AMR grid analysis
+data_overview = dataoverview(gas)                     # Variable statistics
+viewfields(gas)                                        # Explore data structure
+
+# Convert units and extract specific data
+scale = gas.scale                                      # Create scaling shortcut
+density_gcm3 = select(gas.data, :rho) * scale.g_cm3   # Physical density
+mass_dist = select(data_overview, (:level, :mass))    # Mass distribution by level
+```
+
+### Data Quality and Constraints
+```julia
+# Set physical constraints during loading
+gas = gethydro(info, smallr=1e-11)                    # Minimum density floor
+gas = gethydro(info, smallc=1e5)                      # Minimum sound speed
+
+# Check data integrity
+data_overview = dataoverview(gas)                     # Look for unrealistic values
+select(data_overview, (:rho_min, :rho_max))          # Check density ranges
+```
+
+## Getting Started
+
+This tutorial section will walk you through practical examples of hydro data analysis. We'll start with basic setup and progress through increasingly sophisticated analysis techniques.
+
+### Initial Setup and Data Loading
+
+We'll begin by loading simulation data and exploring its properties to understand:
+
+- Basic simulation parameters and hydro configuration
+- Available hydrodynamic variables and their organization
+- File structure and data layout
+- AMR grid properties and refinement levels
+
+### Package Import and Initial Setup
+
+Let's start by importing Mera.jl and loading simulation information for output 300:
+
+```julia
+# Example-data root. Point this at your own simulation folder, or set the
+# MERA_EXAMPLES environment variable; every path below is built from it.
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+
+using Mera
+info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
+```
+
+### Understanding Hydro Properties
+
+The output above provides a comprehensive overview of the loaded hydro data properties:
+
+- **Hydro files status** - Confirms existence and accessibility of hydro data files
+- **Variable count** - Shows the number of predefined and available hydro variables
+- **Variable names** - Lists the variable names from the RAMSES descriptor file
+- **Adiabatic index** - Displays the thermodynamic properties used in the simulation
+- **Data organization** - Reveals how the hydro data is structured and stored
+
+## Variable Names and Descriptors
+
+Mera addresses hydro variables by canonical names, `:rho`, `:vx`, `:vy`, `:vz`, `:p` and the
+derived quantities built on them, regardless of what the simulation called them.
+
+`info.descriptor.hydro` shows what the RAMSES descriptor file actually declared, which is
+useful for checking that a run wrote the variables you expect and in what order:
+
+```julia
+info.descriptor.hydro
+```
+
+!!! note "Renaming is not wired up yet"
+    You can assign into `info.descriptor.hydro`, but nothing reads it: `usehydro` is set to
+    `false` when the simulation is read, and the branch that would honour custom names is not
+    active. Use the canonical names; descriptor-driven naming is reserved for a future release.
+
+### Exploring Descriptor Properties
+
+Let's examine the complete structure of the descriptor object to understand all available configuration options:
+
+```julia
+viewfields(info.descriptor)
+```
+
+For a simple list of all available descriptor fields:
+
+```julia
+propertynames(info.descriptor)
+```
+
+## Loading Hydro Data
+
+Now that we understand our simulation's structure and variable organization, let's load the actual hydrodynamic data. We'll use Mera's powerful data loading capabilities to read both the AMR grid structure and the hydrodynamic variables.
+
+### Data Loading Overview
+
+The `gethydro()` function is the primary tool for loading hydrodynamic data from RAMSES simulations. It provides extensive options for:
+- **Variable selection** - Choose specific hydro quantities
+- **Spatial filtering** - Focus on regions of interest
+- **AMR level control** - Select refinement levels
+- **Physical constraints** - Set minimum values (e.g., density floors)
+
+### Resetting Simulation Information
+
+First, let's reload the simulation information to reset any changes we made to the descriptor:
+
+```julia
+info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10", verbose=false); # here, used to overwrite the previous changes
+```
+
+## What AMR means for your analysis
+
+RAMSES does not use one uniform grid. Where the flow demands resolution it splits a cell into
+eight, repeatedly, so each cell carries a `level`, and its size is `boxlen / 2^level`. In this
+simulation that spans **750 pc at level 6 down to 46.9 pc at level 10**, a factor of 16 in
+length and roughly 4000 in volume.
+
+Mera stores only **leaf cells**, the finest cell covering each point, never its parents. The
+rows therefore tile the box exactly once, with no double counting, which is why you can sum
+masses straight from the table.
+
+!!! warning "Rows are not equal-volume, never take a plain `mean()`"
+    Because a level-6 cell occupies ~4000× the volume of a level-10 cell, an unweighted
+    average over rows silently weights the coarse, mostly-empty regions as heavily as the
+    dense refined ones. `mean(getvar(gas, :rho))` is not the mean density of the box, on
+    this snapshot it comes out **6.1× too high**.
+
+    Use a weight that reflects what you are averaging over:
+
+    ```julia
+    wstat(getvar(gas, :T, :K), weight=getvar(gas, :mass))     # mass-weighted temperature
+    wstat(getvar(gas, :rho, :g_cm3), weight=getvar(gas, :volume))  # volume-weighted density
+    ```
+
+    The same applies to projections, which is why `weighting=[:mass]` is the default there.
+
+### Loading Complete Hydro Dataset
+
+Now let's load the AMR and hydro data from all files. This will read:
+- **Full simulation box** - All spatial regions
+- **All available variables** - All hydro quantities present in the files
+- **All AMR levels** - Complete refinement hierarchy
+- **Cell positions** - Only leaf cells (actual data cells, not parent cells)
+
+!!! warning "This loads the whole box"
+    `gethydro(info)` with no keywords reads every leaf cell at every refinement level. That is
+    fine for the tutorial fixture, but a production output can exhaust memory. Cap the level or
+    the region and the selection happens *during* the read, so the memory is never allocated:
+
+    ```julia
+    gas = gethydro(info, lmax=10)                                  # cap refinement
+    gas = gethydro(info, xrange=[-10,10], yrange=[-10,10],
+                   zrange=[-2,2], center=[:bc], range_unit=:kpc)   # or a spatial window
+    ```
+
+    `usedmemory(gas)` reports what an object costs. See
+    [Load by Selection](02_hydro_Load_Selections.md).
+
+```julia
+gas = gethydro(info);
+```
+
+### Memory Usage Analysis
+
+The memory consumption of the loaded data is displayed automatically. For detailed memory analysis of any object, Mera.jl provides the `usedmemory()` function:
+
+```julia
+usedmemory(gas);
+```
+
+## Understanding Data Types
+
+The loaded data object is now of type `HydroDataType`, which is specifically defined for hydro simulation data:
+
+```julia
+typeof(gas)
+```
+
+### Type Hierarchy
+
+`HydroDataType` is part of a well-organized type hierarchy. It's a sub-type of `ContainMassDataSetType`:
+
+```julia
+# Which in turn is a subtype of the general `DataSetType`.
+supertype( ContainMassDataSetType )
+```
+
+```julia
+# HydroDataType is a subtype of the combined HydroPartType, useful for functions that can handle hydro and particle data
+supertype( HydroDataType )
+```
+
+```julia
+supertype( HydroPartType )
+```
+
+## Data Organization and Structure
+
+The hydro data is stored in an **IndexedTables** format, with user-selected variables and parameters organized into accessible fields. Let's explore the structure:
+
+```julia
+viewfields(gas)
+```
+
+### Convenient Data Access
+
+For convenience, all fields from the original `InfoType` object are now accessible through:
+- **`gas.info`** - All simulation metadata and parameters
+- **`gas.scale`** - Scaling relations for converting from code units to physical units
+
+The data object also retains important structural information:
+- Minimum and maximum AMR levels of the loaded data
+- Box dimensions and coordinate ranges
+- Selected spatial regions and filtering parameters
+- Number and names of loaded hydro variables
+
+### Setting Physical Constraints
+
+You can set minimum values for density and sound speed when loading data. This is useful for:
+- **Overwriting negative densities** that may arise from numerical errors
+- **Setting physical floors** to prevent unphysical values
+
+The constraints are stored in the `smallr` (density) and `smallc` (sound speed) fields. Example:
+
+```julia
+gas = gethydro(info, smallr=1e-11);
+```
+
+### Quick Field Reference
+
+For a simple list of all available fields in the hydro data object:
+
+```julia
+propertynames(gas)
+```
+
+## Data Analysis and Exploration
+
+Now that we have loaded our hydro data, let's explore its structure and properties in detail. This section demonstrates the key analysis functions available in Mera.jl.
+
+### Analysis Overview
+
+We'll cover two main types of analysis:
+
+- **AMR Structure Analysis** - Understanding the adaptive mesh refinement hierarchy, analyzing refinement level distribution, and examining grid properties and spatial organization
+
+- **Statistical Data Overview** - Computing basic statistical properties of hydro variables, understanding data ranges and distributions, and assessing data quality
+
+### AMR Grid Structure Analysis
+
+The `amroverview()` function provides detailed information about the adaptive mesh refinement structure associated with our hydro data. The analysis includes:
+
+- **Level distribution** - Number of cells at each refinement level
+
+The results are returned as an **IndexedTables** in code units, ready for further analysis:
+
+```julia
+overview_amr = amroverview(gas)
+```
+
+#### Visual overview
+
+`overviewplot` is the visual companion to `amroverview`/`dataoverview`: a one-figure summary computed in
+a single pass, cells and mass per AMR level, the mass-weighted density PDF, and the ρ to T phase diagram.
+It needs a Makie backend (`using CairoMakie`).
+
+```julia
+using CairoMakie
+overviewplot(gas)
+```
+
+### Statistical Data Analysis
+
+The `dataoverview()` function computes comprehensive statistics for all hydro variables in our dataset. This analysis provides:
+
+- **Variable ranges** - Minimum and maximum values for each quantity
+
+The calculated information is stored in code units and can be accessed for further analysis:
+
+```julia
+data_overview = dataoverview(gas)
+```
+
+### Working with IndexedTables
+
+When dealing with tables containing many columns, only a summary view is typically displayed. To access specific columns, use the `select()` function.
+
+**Important Notes:**
+- Column names are specified as quoted Symbols (`:column_name`)
+- For more details, see the [Julia documentation on Symbols](https://docs.julialang.org/en/v1/manual/metaprogramming/#Symbols-1)
+- The `select()` function maintains data order and relationships
+
+Let's select specific columns to examine level-wise mass and density statistics:
+
+```julia
+using Mera.IndexedTables # to import the IndexedTables package, which is a dependency of Mera
+```
+
+```julia
+select(data_overview, (:level,:mass, :rho_min, :rho_max ) )
+```
+
+### Unit Conversion Example
+
+Extract mass data from a specific column and convert it to solar masses. The `column()` function retrieves data from a specific table column, maintaining the order consistent with the table structure:
+
+```julia
+column(data_overview, :mass) * info.scale.Msol
+```
+
+### In-Place Unit Conversion
+
+Alternatively, you can directly convert the data within the table using the `transform()` function. This modifies the table in-place, converting the `:mass` column to solar mass units:
+
+```julia
+data_overview = transform(data_overview, :mass => :mass => value->value * info.scale.Msol);
+```
+
+```julia
+select(data_overview, (:level, :mass, :rho_min, :rho_max ) )
+```
+
+## Data Structure Deep Dive
+
+Now let's examine the detailed structure of our hydro data. Understanding this organization is crucial for effective data manipulation and analysis.
+
+### IndexedTables Storage Format
+
+The data is stored in `gas.data` as an **IndexedTables** table (in code units), which provides several key advantages:
+
+- **Row-based organization**: Each row represents a single cell in the simulation
+- **Column-based access**: Each column represents a specific physical property
+- **Efficient operations**: Built-in support for filtering, mapping, and aggregation
+- **Memory efficiency**: Optimized storage and access patterns
+- **Functional interface**: Clean, composable operations for data manipulation
+
+For comprehensive information on working with this data structure:
+- Mera.jl documentation and tutorials
+- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
+- IndexedTables.jl documentation
+
+### Understanding the Data Layout
+
+The table structure reflects the AMR grid organization:
+
+**Spatial Coordinates**
+- **Integer cell positions** (cx, cy, cz) form a uniform 3D array within each refinement level
+- **Level-specific ranges**: Each refinement level has its own coordinate system
+  - Level 8: coordinates range from 1-256
+  - Level 14: coordinates range from 1-16384
+- **Sparse occupancy**: Not all coordinate positions exist due to adaptive refinement
+
+**Critical Data Integrity Notes**
+- **Coordinate preservation**: The integers cx, cy, cz are essential for grid reconstruction
+- **Do not modify**: These coordinates maintain the AMR spatial relationships
+- **Unique identifiers**: Each (level, cx, cy, cz) combination uniquely identifies a cell
+
+Let's examine the complete data table:
+
+```julia
+gas.data
+```
+
+### Focused Data Examination
+
+For a more detailed view of specific columns, we can select key fields to understand the data organization better:
+
+```julia
+select(gas.data, (:level,:cx, :cy, :cz, :rho) )
+```
+
+## Summary and Next Steps
+
+### What You've Learned
+
+In this tutorial, you've mastered the fundamentals of working with hydrodynamic data in Mera.jl:
+
+1. **Data Loading**: How to load hydro data using `gethydro()` with various options
+2. **Structure Understanding**: The organization of AMR grids and IndexedTables
+3. **Variable Management**: Working with predefined and custom variable names
+4. **Data Analysis**: Using `amroverview()` and `dataoverview()` for comprehensive analysis
+5. **Unit Handling**: Converting between code units and physical units
+6. **Memory Management**: Monitoring and optimizing memory usage
+7. **Data Manipulation**: Using IndexedTables operations for efficient data processing
+
+### Key Takeaways
+
+- Hydro data is stored in IndexedTables format for efficient access and manipulation
+- AMR coordinates (level, cx, cy, cz) are critical for spatial relationships
+- Always be conscious of units - raw data is in code units
+- Memory management is crucial for large datasets
+- Mera.jl provides powerful tools for statistical analysis and data exploration
+
+### Continue Your Learning
+
+Now that you understand hydro data fundamentals, you can explore:
+
+- **Advanced hydro analysis**: Spatial filtering, custom calculations, and derived quantities
+- **Data visualization**: Creating plots and visualizations of your hydro data
+- **Multi-physics analysis**: Combining hydro data with gravity and particle data
+- **Time series analysis**: Working with multiple simulation outputs
+- **Performance optimization**: Advanced techniques for large-scale data processing
+
+---
+
+**The same steps on the other data types:** [Gravity](01_gravity_First_Inspection.md) · [Particles](01_particles_First_Inspection.md) · [Clumps](01_clumps_First_Inspection.md) · [Sinks](01_sinks_First_Inspection.md) · [RT](01_rt_First_Inspection.md)
+
+
+Online with figures and output: https://manuelbehrendt.github.io/Mera.jl/stable/01_hydro_First_Inspection

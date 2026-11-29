@@ -36,6 +36,18 @@ The page layout, fonts, math rendering and search are loaded from
 fetch these files, so Cloudflare receives your IP address. See the
 [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/).
 
+## AI chat
+
+The chat button at the bottom right of every page is run by [Context7](https://context7.com), a
+service of Upstash, not by Mera. It answers from Mera's documentation, which Context7 indexes. To
+show the button, your browser loads it from Context7, so Context7 receives your IP address. What
+you type into the chat is sent to Context7 and answered there with an AI model. Do not type
+personal data or unpublished results into it. See the
+[Upstash privacy policy](https://upstash.com/privacy).
+
+The button loads only on the published site, not on a local build, and browser blockers that block
+it leave the rest of the site working.
+
 ## Links
 
 Links to other websites, such as GitHub, Zenodo or the Julia website, are plain links. Nothing is

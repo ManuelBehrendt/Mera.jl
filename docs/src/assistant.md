@@ -51,6 +51,38 @@ are mostly printed output, which fills an assistant's context without teaching i
 Start with `llms.txt`. It is short enough to include in every conversation, and it carries the
 specific things that are otherwise guessed wrong.
 
+## Connect a coding assistant
+
+Pasting a file works in any chat. Coding assistants such as Claude Code, Codex, Cursor or VS Code
+with Copilot can instead look the documentation up themselves while they work, through
+[Context7](https://context7.com), a separate service that indexes library documentation. Mera is
+indexed there as [`/manuelbehrendt/mera.jl`](https://context7.com/manuelbehrendt/mera.jl): the
+documentation pages, the docstrings of every exported function and the gallery recipes, together
+with the rules from `llms.txt`.
+
+Connect it once (this needs Node.js):
+
+```
+npx ctx7 setup --claude                                # Claude Code
+codex mcp add context7 -- npx -y @upstash/context7-mcp # OpenAI Codex
+npx ctx7 setup --cursor                                # Cursor; --opencode for OpenCode
+```
+
+Other tools connect to the MCP server `https://mcp.context7.com/mcp`, and
+[Context7's list of clients](https://context7.com/docs/resources/all-clients) has the setup for
+each. A free API key from Context7 raises the rate limit but is not required.
+
+Then name the library in the question, so the assistant reads Mera's documentation instead of
+guessing:
+
+> Make a face-on surface density map of the gas within 15 kpc. use library /manuelbehrendt/mera.jl
+
+To try it without installing anything, use the chat button at the bottom right of every page of
+this documentation, or the [chat on Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat).
+Context7 is run by a separate company, not by Mera, so what you type there goes to them (see
+[Privacy](privacy.md)). The checks below apply to its
+answers as much as to any other.
+
 ## Ask for code you can read
 
 Work produced this way is read by a supervisor, a referee, or by the author six months later. It is

@@ -1,0 +1,65 @@
+name: Paper draft
+
+# Builds the JOSS paper with the journal's own toolchain whenever paper/ changes. On master the
+# PDF is also copied to gh-pages, so the README can link a fixed address:
+#   https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf
+# Documenter only replaces its own folders on gh-pages, so paper/ stays. The push retries
+# instead of joining the docs concurrency group: a newer run in that group would replace a
+# waiting docs build.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - paper/**
+      - .github/workflows/draft-pdf.yml
+  pull_request:
+    paths:
+      - paper/**
+  workflow_dispatch:
+
+concurrency:
+  group: paper-draft-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  paper:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build draft PDF
+        uses: openjournals/openjournals-draft-action@master
+        with:
+          journal: joss
+          paper-path: paper/paper.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper
+          path: paper/paper.pdf
+      - name: Publish to gh-pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: |
+          cp paper/paper.pdf "$RUNNER_TEMP/paper.pdf"
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin gh-pages
+          git worktree add --detach "$RUNNER_TEMP/pages" FETCH_HEAD
+          cd "$RUNNER_TEMP/pages"
+          # a docs deploy may land in between: start again from the new gh-pages each time
+          for i in 1 2 3 4 5; do
+            mkdir -p paper
+            cp "$RUNNER_TEMP/paper.pdf" paper/paper.pdf
+            git add paper/paper.pdf
+            git diff --cached --quiet && exit 0
+            git commit -q -m "paper draft PDF from ${GITHUB_SHA::9}"
+            git push origin HEAD:gh-pages && exit 0
+            sleep 20
+            git fetch --depth 1 origin gh-pages
+            git checkout -q -f --detach FETCH_HEAD
+          done
+          exit 1

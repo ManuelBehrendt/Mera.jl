@@ -13,8 +13,9 @@ abstract: >-
   share of the cell that lies inside, for example a third of its volume and mass, in every later
   sum, profile and map. This keeps results accurate, especially for small regions. Its numerical
   core is tested against exact solutions and against the reference values of the RAMSES test
-  suite. Saved results record the snapshot, code and package versions behind them. The analysis is
-  written for two kinds of table, cells on a grid and particles. With register_reader!, a reader
+  suite. Saved results record the snapshot, the versions of Julia and the packages, and checksums
+  of the run's input files. The analysis is written for two kinds of table, cells on a grid and
+  particles. With register_reader!, a reader
   for another astrophysical code fills these tables, and the analysis functions then work on its
   data. This development line also reads AREPO, GADGET, PLUTO, Athena++, FLASH, Chombo and
   AMReX/Quokka through the same interface. The AMReX/Quokka reader was contributed by
@@ -25,7 +26,7 @@ authors:
     given-names: Manuel
     orcid: "https://orcid.org/0000-0002-8759-941X"
     email: mera@manuelbehrendt.com
-version: 1.11.0+multicode
+version: 1.11.1+multicode
 date-released: "2026-06-16"   # TODO: unreleased development line; set on a 2.0 release
 license: MIT
 repository-code: "https://github.com/ManuelBehrendt/Mera.jl"
@@ -33,7 +34,7 @@ url: "https://manuelbehrendt.github.io/Mera.jl/stable/"
 identifiers:
   - type: doi
     value: 10.5281/zenodo.3675254   # the Zenodo CONCEPT DOI ("Cite all versions"), not the
-                                    # per-version DOI the latestdoi badge resolves to
+                                    # DOI of a single version
     description: Zenodo archive of Mera.jl
 keywords:
   - Julia

@@ -1,10 +1,10 @@
-# MERA.jl
+# Mera.jl
 
 *High-performance analysis of astrophysical simulations in pure Julia: RAMSES natively and in full, plus AREPO, GADGET, PLUTO, Athena++, FLASH and Chombo through one unified API*
 
-[![DOI](https://zenodo.org/badge/229728152.svg)](https://zenodo.org/badge/latestdoi/229728152)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3675254.svg)](https://doi.org/10.5281/zenodo.3675254)
 
-**MERA** reads and analyzes astrophysical simulation output natively in Julia. Built for **RAMSES**, multi-resolution AMR grids, particles, gravity, clumps and radiative-transfer fields loaded into memory-efficient tables, and now reading **AREPO, GADGET, PLUTO, Athena++, FLASH** and **Chombo** through the same API. It computes 170+ physics-derived quantities on demand (across hydro, particles, gravity, RT and clumps) and provides conservation-correct projections, profiles, flux budgets and structure finding, all through one unified, multiple-dispatch API.
+**Mera** reads and analyzes astrophysical simulation output natively in Julia. Built for **RAMSES**, multi-resolution AMR grids, particles, gravity, clumps and radiative-transfer fields loaded into memory-efficient tables, and now reading **AREPO, GADGET, PLUTO, Athena++, FLASH** and **Chombo** through the same API. It computes 170+ physics-derived quantities on demand (across hydro, particles, gravity, RT and clumps) and provides conservation-correct projections, profiles, flux budgets and structure finding, all through one unified, multiple-dispatch API.
 
 Formats are read through a registry rather than hard-wired, so the analysis works on the data and
 never learns which code produced it. `quicklook` is the quickest way in: point it at a snapshot you
@@ -13,7 +13,7 @@ have never seen and it reports what is there and draws it.
 Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO and GADGET add particles and FoF group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
-    This is the `multicode` branch, version 1.11.0+multicode. It is `master` plus the frontends for
+    This is the `multicode` branch, version 1.11.1+multicode. It is `master` plus the frontends for
     **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
     registered, so it is installed by URL:
 
@@ -34,9 +34,9 @@ rather than core work, because the analysis layer is code-blind, so
     Mera does not have yet, write to [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com).
     I am happy to collaborate on extensions.
 
-![MERA.jl Computational Astrophysics Workflow](assets/representative_mera_60.webp)
+![Mera.jl Computational Astrophysics Workflow](assets/representative_mera_60.webp)
 
-*Computational astrophysicist analyzing AMR simulation data with MERA.jl's powerful visualization and analysis capabilities*
+*Computational astrophysicist analyzing AMR simulation data with Mera.jl's powerful visualization and analysis capabilities*
 
 ## Start here
 
@@ -58,12 +58,12 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.13.2 | 8 threads
+Mera v1.11.1+multicode | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.0+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.1+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -96,7 +96,7 @@ gas  = gethydro(info)
 ```
 
 Loading several components means writing the same selection on each call. One call does all of
-it, and the same line works on a converted MERA file:
+it, and the same line works on a converted Mera file:
 
 ```julia
 (; hydro, particles, info) = loadall("/path/to/simulation", 300;
@@ -112,7 +112,10 @@ at your own simulation, and is where to share the analysis behind a paper.
 
 If you are working with an AI assistant, [Using an AI Assistant](assistant.md) has a short file to
 give it so that it writes Mera that runs, and the three checks worth keeping in any script it
-produces. It is an experiment rather than a policy.
+produces. The chat button at the bottom right of every page answers questions from this
+documentation, and coding assistants can look Mera up themselves on
+[Context7](https://context7.com/manuelbehrendt/mera.jl); the same page shows how to
+[connect one](assistant.md#Connect-a-coding-assistant). It is an experiment rather than a policy.
 
 [Where to start](where_to_start.md) is the other way in: one table from "I want to …" to the
 function that does it, for the twenty things people reach for first.
@@ -204,7 +207,7 @@ conversions.
 numbers are measured rather than assumed. Convert a snapshot once with `savedata` and reading it
 back is the same data, far cheaper:
 
-| reading one snapshot, all components | from the RAMSES output | from the MERA file |
+| reading one snapshot, all components | from the RAMSES output | from the Mera file |
 |---|---:|---:|
 | time | 514.9 s | **22.7 s** |
 | memory allocated | 665.4 GB | **47.4 GB** |
@@ -325,7 +328,7 @@ If you already know what you want to compute:
 | load only part of a large output | [Load by Selection](02_hydro_Load_Selections.md) |
 | cut out a spatial region | [Get Subregions](03_hydro_Get_Subregions.md) |
 | compute masses and other quantities | [Basic Calculations](04_multi_Basic_Calculations.md) |
-| store or share a snapshot | [MERA Files](07_multi_Mera_Files.md) |
+| store or share a snapshot | [Mera Files](07_multi_Mera_Files.md) |
 | hand a map or profile to Python or another tool | [Exporting Data](exporting_data.md) |
 | publish results with the record of where they came from | [Sharing Results & Sidecars](export_sidecars.md) |
 | make it faster | [Multi-Threading](multi-threading/multi-threading_intro.md) |
@@ -343,7 +346,7 @@ Coming from another analysis tool, or new to Julia:
 
 ## Citation
 
-If you use MERA in your research, please cite it. This supports continued development and helps
+If you use Mera in your research, please cite it. This supports continued development and helps
 other researchers discover the tool. `citation()` prints the BibTeX for the exact Mera version you
 use, and `citation(gas)` adds the RAMSES papers your run needs, such as the RT or MHD paper. The
 DOI badge above leads to the same record on Zenodo. Please also star the

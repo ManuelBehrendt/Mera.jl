@@ -1,0 +1,41 @@
+name: Context7 refresh
+
+# Context7 indexes Mera's docs (context7.json) for coding assistants. A public library is
+# re-read only every few weeks, so ask for a refresh when what it reads has changed, and at
+# every release. Needs the repository secret CONTEXT7_API_KEY (a key from
+# context7.com/dashboard); without it the job does nothing.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'docs/context7/**'
+      - 'context7.json'
+    tags: '*'
+  workflow_dispatch:
+
+concurrency:
+  group: context7-refresh
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Context7 to re-read Mera
+        env:
+          CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
+        run: |
+          if [ -z "$CONTEXT7_API_KEY" ]; then
+            echo "::notice::CONTEXT7_API_KEY is not set, no refresh"
+            exit 0
+          fi
+          status=$(curl -s -o response.json -w '%{http_code}' -X POST "https://context7.com/api/v1/refresh" \
+            -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"libraryName": "/manuelbehrendt/mera.jl"}')
+          cat response.json; echo
+          # a refresh that is refused or rate limited is not a broken build: warn and move on
+          [ "$status" = 200 ] || echo "::warning::Context7 refresh answered $status, refresh by hand on context7.com"
