@@ -40,3 +40,25 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # If authenticating with GitHub Actions token
           DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }} # If authenticating with SSH deploy key
         run: julia --project=docs/ docs/make.jl
+      # AI tools look for llms.txt at the root of a site, not under stable/. Mirror the
+      # stable copies there, so the root always describes the current release.
+      - name: Mirror llms.txt of stable at the site root
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin gh-pages
+          git worktree add --detach "$RUNNER_TEMP/pages" FETCH_HEAD
+          cd "$RUNNER_TEMP/pages"
+          # another deploy may land in between: start again from the new gh-pages each time
+          for i in 1 2 3 4 5; do
+            cp stable/llms.txt stable/llms-full.txt .
+            git add llms.txt llms-full.txt
+            git diff --cached --quiet && exit 0
+            git commit -q -m "llms.txt at the site root, from stable"
+            git push origin HEAD:gh-pages && exit 0
+            sleep 20
+            git fetch --depth 1 origin gh-pages
+            git checkout -q -f --detach FETCH_HEAD
+          done
+          exit 1
