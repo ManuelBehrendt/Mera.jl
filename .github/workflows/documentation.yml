@@ -50,8 +50,8 @@ jobs:
         continue-on-error: true
         run: |
           # the pages without output are a plain text transform, so they must match exactly
-          julia docs/context7/make_pages.jl "$RUNNER_TEMP/pages"
-          if ! diff -rq docs/context7/pages "$RUNNER_TEMP/pages"; then
+          julia docs/context7/make_pages.jl "$RUNNER_TEMP/context7_pages"
+          if ! diff -rq docs/context7/pages "$RUNNER_TEMP/context7_pages"; then
             echo "::warning file=docs/context7/pages::out of date. Run 'julia docs/context7/make_pages.jl', commit, and push"
           fi
           fresh="$RUNNER_TEMP/api_reference.md"
