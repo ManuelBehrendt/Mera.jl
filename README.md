@@ -515,6 +515,9 @@ including what the attribution block should contain and what makes a recipe usab
   has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
   assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
   ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)). Experimental
+- **How is a quantity computed?** [How Quantities Are Computed](https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/)
+  gives the formulas. [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) shows where they live in the source code and answers
+  questions about it. An AI writes it from the code, so the documentation stays the reference.
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 
@@ -655,7 +658,7 @@ when a new version ships and what moved in it.
   algorithms are all welcome.
 - **Add a reader for your simulation code**: the analysis never looks at the file format, so a
   reader is the only piece a new code needs. [How to add a reader](https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/) walks
-  through it.
+  through it, and [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) gives an overview of the code to find your way around.
 - **Show that your project works with Mera**: paste the badge into your own README.
 
   [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)

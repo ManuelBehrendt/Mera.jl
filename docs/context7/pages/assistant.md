@@ -88,8 +88,10 @@ the details.
 Two more free services read Mera's public repository, and both connect as an MCP server:
 
 - [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) builds a wiki from the source code
-  itself. It helps with questions about how a function works inside, which the documentation does
-  not cover. MCP server: `https://mcp.deepwiki.com/mcp`.
+  itself and answers questions about it: how a quantity is computed, how a special case is
+  treated, where a function lives. That helps anyone who wants to look inside Mera, not only
+  developers. An AI writes it without review, so the documentation stays the reference. MCP
+  server: `https://mcp.deepwiki.com/mcp`.
 - [GitMCP](https://gitmcp.io) serves the repository and its `llms.txt` without any setup. MCP
   server: `https://gitmcp.io/ManuelBehrendt/Mera.jl`.
 
