@@ -96,6 +96,15 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
     savedata. Gives the data model, units, regions, selections and the common traps.
     ---
 
+    ## Keeping this skill current
+
+    This copy was made for Mera $(pkgversion(Mera)). A user's copy does not update itself. When the
+    project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
+    https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
+    (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
+    skill again updates it:
+    https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
+
     """
     write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
     @info "wrote mera_skill.txt"
@@ -103,7 +112,7 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
     if Sys.which("zip") === nothing
         @warn "zip not found, mera_skill.zip not written"
     else
-        zipfile = joinpath(@__DIR__, "src", "mera_skill.zip")
+        zipfile = abspath(joinpath(@__DIR__, "src", "mera_skill.zip"))
         rm(zipfile; force=true)
         mktempdir() do tmp
             mkpath(joinpath(tmp, "mera"))
