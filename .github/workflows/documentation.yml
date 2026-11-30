@@ -64,7 +64,9 @@ jobs:
             echo "::warning file=docs/context7/api_reference.md::out of date. Run 'julia --project=. docs/context7/make_api_reference.jl', commit, and refresh Mera on context7.com"
           fi
       # AI tools look for llms.txt at the root of a site, not under stable/. Mirror the
-      # stable copies there, so the root always describes the current release.
+      # stable copies there, so the root always describes the current release. .nojekyll stops
+      # GitHub Pages from running Jekyll, which strips the header of any file starting with ---
+      # and so broke mera_skill.txt.
       - name: Mirror llms.txt of stable at the site root
         if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
         run: |
@@ -76,7 +78,8 @@ jobs:
           # another deploy may land in between: start again from the new gh-pages each time
           for i in 1 2 3 4 5; do
             cp stable/llms.txt stable/llms-full.txt .
-            git add llms.txt llms-full.txt
+            touch .nojekyll
+            git add llms.txt llms-full.txt .nojekyll
             git diff --cached --quiet && exit 0
             git commit -q -m "llms.txt at the site root, from stable"
             git push origin HEAD:gh-pages && exit 0
