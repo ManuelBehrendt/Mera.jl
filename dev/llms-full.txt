@@ -983,6 +983,10 @@ the implementation; the code lives in `src/functions/getvar/getvar_hydro.jl`,
 (which raw variables each derived field needs) and the `add_field` extension API, see
 [Derived Fields & `add_field`](derived_fields.md).
 
+To follow a formula into the source code, or to ask how the code treats a case this page does not
+cover, [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) explains Mera's code and answers questions about it. An AI writes it
+from the code and nobody reviews it, so where the two differ, this page and the code are right.
+
 !!! note "Code units in, physical units out"
     Each derived quantity is computed in **code units** and then multiplied by a single
     `selected_unit` scale factor (`info.scale.<unit>`) when you request a unit, e.g.
