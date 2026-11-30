@@ -26,7 +26,7 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)
 [![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl?tab=chat)
-[![Mera skill for AI assistants](https://img.shields.io/badge/Agent%20Skill-install%20Mera-0E9F95)](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill)
+[![Mera skill for AI assistants](https://img.shields.io/badge/Agent%20Skill-install%20Mera-0E9F95)](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Install-the-Mera-skill)
 
 <sub>What the badges mean: [the two coverage numbers](#the-two-coverage-numbers),
 [what Aqua checks](#package-hygiene-the-aqua-badge), and
@@ -51,7 +51,7 @@ your code, through Context7
 ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)),
 and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
 
-Or [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill),
+Or [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Install-the-Mera-skill),
 so your assistant knows Mera's rules in every session: one line in Claude Code or Codex, a ZIP upload
 in the Claude app.
 

@@ -85,9 +85,9 @@ skills folder:
 
 ```
 # Claude Code
-mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/dev/mera_skill.txt
 # Codex
-mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/dev/mera_skill.txt
 ```
 
 Restart the assistant afterwards. In the Claude app (web or desktop), download
