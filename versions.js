@@ -15,5 +15,5 @@ var DOC_VERSIONS = [
   "dev",
   "multicode",
 ];
-var DOCUMENTER_NEWEST = "v1.11.1";
+var DOCUMENTER_NEWEST = "v1.11.2";
 var DOCUMENTER_STABLE = "stable";
