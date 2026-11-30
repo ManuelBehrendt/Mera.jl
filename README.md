@@ -26,7 +26,6 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)
 [![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl?tab=chat)
-[![Mera skill for AI assistants](https://img.shields.io/badge/Agent%20Skill-install%20Mera-0E9F95)](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Install-the-Mera-skill)
 
 <sub>What the badges mean: [the two coverage numbers](#the-two-coverage-numbers),
 [what Aqua checks](#package-hygiene-the-aqua-badge), and
@@ -42,18 +41,23 @@ transfer, and handles cosmological runs throughout.
 
 <table><tr><td>
 
-**🤖 Ask AI about Mera.** A chat answers questions from Mera's documentation: on
-[Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat), and as the chat button at the
-bottom right of every page of the [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/).
+**🤖 Mera with AI**
 
-Claude Code, Codex, Cursor and Copilot can look up the documentation themselves while they write
-your code, through Context7
-([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)),
-and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
+- **Ask a quick question:** use the chat button at the bottom right of every
+  [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/) page, or the [chat on Context7](https://context7.com/manuelbehrendt/mera.jl?tab=chat).
+  Nothing to install.
+- **Let your coding assistant write Mera code** (Claude Code, Codex, Cursor, Copilot):
+  [connect Context7](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant) once, and it looks up Mera's
+  documentation by itself.
+- **Teach your assistant Mera's rules for good:**
+  [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Install-the-Mera-skill),
+  one line in a terminal or a ZIP for the Claude app.
+- **See how the code computes something:** [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl),
+  a wiki of Mera's source code with its own chat for questions about the code.
+- **Any other chat:** paste the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt) into it.
 
-Or [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/dev/assistant/#Install-the-Mera-skill),
-so your assistant knows Mera's rules in every session: one line in Claude Code or Codex, a ZIP upload
-in the Claude app.
+<sub>All of it in one place, with the checks worth doing on AI answers:
+[Using Mera with an AI assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/).</sub>
 
 </td><td width="230">
 
@@ -511,13 +515,11 @@ including what the attribution block should contain and what makes a recipe usab
 - **New here?** Start with the Getting Started track: [First Steps](https://manuelbehrendt.github.io/Mera.jl/stable/00_multi_FirstSteps/),
   [Coming from Other Tools](https://manuelbehrendt.github.io/Mera.jl/stable/switching_to_mera/), and
   [Julia for Simulation Analysis](https://manuelbehrendt.github.io/Mera.jl/stable/julia_for_simulation_analysis/)
-- **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/)
-  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
-  assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
-  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)). Experimental
-- **How is a quantity computed?** [How Quantities Are Computed](https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/)
-  gives the formulas. [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) shows where they live in the source code and answers
-  questions about it. An AI writes it from the code, so the documentation stays the reference.
+- **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/): the chat, Context7,
+  the Mera skill, DeepWiki, and the checks worth keeping in whatever it writes
+- **How is a quantity computed?** [How Quantities Are Computed](https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/) gives
+  the formulas, and [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) (written by an AI) shows
+  where they are in the code
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 

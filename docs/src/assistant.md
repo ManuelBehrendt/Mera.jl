@@ -27,7 +27,29 @@ worse, runs and returns a plausible number. The failures are specific and repeat
 
 None of these are exotic. They are what anyone infers from the function names alone.
 
-## Two files to give it
+## What you can use
+
+| you want to | use | what it takes |
+|---|---|---|
+| ask a quick question | [the chat](#Ask-the-chat) | nothing, it is on every page |
+| work in ChatGPT, Claude, Gemini or another chat | [the grounding file](#Give-a-chat-the-grounding-file) | paste one file |
+| let a coding assistant look up the documentation | [Context7](#Connect-a-coding-assistant) | one setup line |
+| teach a coding assistant Mera's rules for every session | [the Mera skill](#Install-the-Mera-skill) | one line, or a ZIP |
+| see how the code computes something | [DeepWiki](#Look-inside-the-code-with-DeepWiki) | nothing (website), or one line |
+| look up the documentation without Context7 | [GitMCP](#Use-GitMCP-instead-of-Context7) | one setup line |
+
+Context7, DeepWiki and GitMCP are free services run by other companies, not by Mera: what you type
+there goes to them (see [Privacy](privacy.md)). The checks further down apply to their answers as
+much as to any other.
+
+## Ask the chat
+
+The chat button at the bottom right of every page of this documentation answers questions from
+Mera's documentation, and so does the
+[chat on Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat). Nothing to
+install: type a question, as you would ask a colleague.
+
+## Give a chat the grounding file
 
 Both are published with the documentation, and the links below always open the copies that match
 the docs version you are reading:
@@ -56,7 +78,7 @@ Connect it once (this needs Node.js):
 
 ```
 npx ctx7 setup --claude                                # Claude Code
-codex mcp add context7 -- npx -y @upstash/context7-mcp # OpenAI Codex
+codex mcp add context7 -- npx -y @upstash/context7-mcp # Codex
 npx ctx7 setup --cursor                                # Cursor; --opencode for OpenCode
 ```
 
@@ -69,19 +91,15 @@ guessing:
 
 > Make a face-on surface density map of the gas within 15 kpc. use library /manuelbehrendt/mera.jl
 
-To try it without installing anything, use the chat button at the bottom right of every page of
-this documentation, or the [chat on Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat).
-Context7 is run by a separate company, not by Mera, so what you type there goes to them (see
-[Privacy](privacy.md)). The checks below apply to its
-answers as much as to any other.
+## Install the Mera skill
 
-### Install the Mera skill
+A skill is a small instruction file that a coding assistant keeps on your computer. It knows the
+skill in every session and reads it whenever the work is about Mera, so it gets Mera's data model,
+units and common traps right without looking anything up, even offline. The Mera skill is the
+text of [`llms.txt`](llms.txt) in the skill format, published as [`mera_skill.txt`](mera_skill.txt).
 
-A skill is a file that a coding assistant reads at the start of every session, so it knows Mera's
-data model, units and traps without looking anything up and without a network connection. The Mera
-skill is [`llms.txt`](llms.txt) in the skill format, published as
-[`mera_skill.txt`](mera_skill.txt). Save it as `SKILL.md` in a folder `mera` in the assistant's
-skills folder:
+**Install it** with one line in a terminal (the shell, not the Julia REPL), then restart the
+assistant:
 
 ```
 # Claude Code
@@ -90,23 +108,66 @@ mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md h
 mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/dev/mera_skill.txt
 ```
 
-Restart the assistant afterwards. In the Claude app (web or desktop), download
-[`mera_skill.zip`](mera_skill.zip) instead and upload it where the settings list your skills.
+**In the Claude app** (web or desktop) no terminal is needed: download
+[`mera_skill.zip`](mera_skill.zip) and upload it in the app's settings, where it lists your skills.
 
-The skill describes the latest release, so install it again after you update Mera. It works well together with Context7: the skill gives the rules, Context7
-the details.
+**Check that it worked** by asking the assistant *"Which skills do you have?"*: `mera` should be in
+the list. From then on, ask Mera questions as usual, and the assistant uses the skill by itself:
 
-### Other services
+> Load output 400 from /data/sim and compute the gas mass hotter than 10⁴ K within 10 kpc of the
+> box centre.
 
-Two more free services read Mera's public repository, and both connect as an MCP server:
+**Keep it current.** Your copy does not update itself, so run the same line again after you update
+Mera. If you forget, the skill notices that it is older than the Mera you use, tells the assistant
+to read the current rules online, and reminds you to update it.
 
-- [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) builds a wiki from the source code
-  itself and answers questions about it: how a quantity is computed, how a special case is
-  treated, where a function lives. That helps anyone who wants to look inside Mera, not only
-  developers. An AI writes it without review, so the documentation stays the reference. MCP
-  server: `https://mcp.deepwiki.com/mcp`.
-- [GitMCP](https://gitmcp.io) serves the repository and its `llms.txt` without any setup. MCP
-  server: `https://gitmcp.io/ManuelBehrendt/Mera.jl`.
+The skill and Context7 work well together: the skill gives the rules, Context7 the details.
+
+## Look inside the code with DeepWiki
+
+The documentation says what Mera computes. Sometimes you want to see *how* the code does it: which
+formula `:T` uses, how a projection treats a cell that is only partly inside the map, where a
+function lives. [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) answers that kind of
+question from Mera's source code.
+
+**Try it without installing anything.** Open
+[deepwiki.com/ManuelBehrendt/Mera.jl](https://deepwiki.com/ManuelBehrendt/Mera.jl). On the left is
+a wiki of Mera's parts (loading, `getvar`, regions, projections, export, …), each page with links
+to the lines of code it describes. At the bottom is a box where you ask a question in plain
+language, for example:
+
+> How does getvar compute the gas temperature, and which mean molecular weight does it use?
+
+**Connect it to a coding assistant**, so the assistant can ask DeepWiki by itself while it works
+(this uses MCP, the standard way an assistant connects to an outside service):
+
+```
+claude mcp add --transport http deepwiki https://mcp.deepwiki.com/mcp     # Claude Code
+codex mcp add deepwiki -- npx -y mcp-remote https://mcp.deepwiki.com/mcp  # Codex (needs Node.js)
+```
+
+Then name the repository in the question: *"Ask DeepWiki about ManuelBehrendt/Mera.jl: how does
+`projection` weight cells at the edge of the map?"*
+
+An AI writes the wiki from the code, and nobody reviews it. It is good for finding your way and for
+pointing to the right lines; for a number that goes into a paper, the documentation and the code
+are the reference.
+
+## Use GitMCP instead of Context7
+
+[GitMCP](https://gitmcp.io) does a similar job to Context7 with no account and no indexing: it
+reads Mera's `llms.txt` and searches the documentation and the code straight from the GitHub
+repository, so it is always current. Use it if Context7 is not available to you, or as a second
+source.
+
+```
+claude mcp add --transport http mera-docs https://gitmcp.io/ManuelBehrendt/Mera.jl     # Claude Code
+codex mcp add mera-docs -- npx -y mcp-remote https://gitmcp.io/ManuelBehrendt/Mera.jl  # Codex
+```
+
+Other tools take the same address, `https://gitmcp.io/ManuelBehrendt/Mera.jl`, wherever they list
+their MCP servers. Then ask as usual and add *"use the Mera docs"*, so the assistant knows to look
+them up.
 
 ## Ask for code you can read
 
