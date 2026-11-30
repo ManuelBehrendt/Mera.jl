@@ -76,7 +76,7 @@ with the rules from `llms.txt`.
 
 Connect it once (this needs Node.js):
 
-```
+```bash
 npx ctx7 setup --claude                                # Claude Code
 codex mcp add context7 -- npx -y @upstash/context7-mcp # Codex
 npx ctx7 setup --cursor                                # Cursor; --opencode for OpenCode
@@ -101,7 +101,7 @@ text of [`llms.txt`](llms.txt) in the skill format, published as [`mera_skill.tx
 **Install it** with one line in a terminal (the shell, not the Julia REPL), then restart the
 assistant:
 
-```
+```bash
 # Claude Code
 mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
 # Codex
@@ -141,7 +141,7 @@ language, for example:
 **Connect it to a coding assistant**, so the assistant can ask DeepWiki by itself while it works
 (this uses MCP, the standard way an assistant connects to an outside service):
 
-```
+```bash
 claude mcp add --transport http deepwiki https://mcp.deepwiki.com/mcp     # Claude Code
 codex mcp add deepwiki -- npx -y mcp-remote https://mcp.deepwiki.com/mcp  # Codex (needs Node.js)
 ```
@@ -160,7 +160,7 @@ reads Mera's `llms.txt` and searches the documentation and the code straight fro
 repository, so it is always current. Use it if Context7 is not available to you, or as a second
 source.
 
-```
+```bash
 claude mcp add --transport http mera-docs https://gitmcp.io/ManuelBehrendt/Mera.jl     # Claude Code
 codex mcp add mera-docs -- npx -y mcp-remote https://gitmcp.io/ManuelBehrendt/Mera.jl  # Codex
 ```

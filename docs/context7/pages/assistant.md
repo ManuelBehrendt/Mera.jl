@@ -76,6 +76,12 @@ with the rules from `llms.txt`.
 
 Connect it once (this needs Node.js):
 
+```bash
+npx ctx7 setup --claude                                # Claude Code
+codex mcp add context7 -- npx -y @upstash/context7-mcp # Codex
+npx ctx7 setup --cursor                                # Cursor; --opencode for OpenCode
+```
+
 Other tools connect to the MCP server `https://mcp.context7.com/mcp`, and
 [Context7's list of clients](https://context7.com/docs/resources/all-clients) has the setup for
 each. A free API key from Context7 raises the rate limit but is not required.
@@ -94,6 +100,13 @@ text of [`llms.txt`](llms.txt) in the skill format, published as [`mera_skill.tx
 
 **Install it** with one line in a terminal (the shell, not the Julia REPL), then restart the
 assistant:
+
+```bash
+# Claude Code
+mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+# Codex
+mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+```
 
 **In the Claude app** (web or desktop) no terminal is needed: download
 [`mera_skill.zip`](mera_skill.zip) and upload it in the app's settings, where it lists your skills.
@@ -128,6 +141,11 @@ language, for example:
 **Connect it to a coding assistant**, so the assistant can ask DeepWiki by itself while it works
 (this uses MCP, the standard way an assistant connects to an outside service):
 
+```bash
+claude mcp add --transport http deepwiki https://mcp.deepwiki.com/mcp     # Claude Code
+codex mcp add deepwiki -- npx -y mcp-remote https://mcp.deepwiki.com/mcp  # Codex (needs Node.js)
+```
+
 Then name the repository in the question: *"Ask DeepWiki about ManuelBehrendt/Mera.jl: how does
 `projection` weight cells at the edge of the map?"*
 
@@ -141,6 +159,11 @@ are the reference.
 reads Mera's `llms.txt` and searches the documentation and the code straight from the GitHub
 repository, so it is always current. Use it if Context7 is not available to you, or as a second
 source.
+
+```bash
+claude mcp add --transport http mera-docs https://gitmcp.io/ManuelBehrendt/Mera.jl     # Claude Code
+codex mcp add mera-docs -- npx -y mcp-remote https://gitmcp.io/ManuelBehrendt/Mera.jl  # Codex
+```
 
 Other tools take the same address, `https://gitmcp.io/ManuelBehrendt/Mera.jl`, wherever they list
 their MCP servers. Then ask as usual and add *"use the Mera docs"*, so the assistant knows to look
