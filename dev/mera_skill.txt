@@ -3,6 +3,15 @@ name: mera
 description: Analyse astrophysical simulation output with the Julia package Mera.jl (RAMSES hydro, particles, gravity, clumps, sinks, radiative transfer). Use when loading or analysing RAMSES data in Julia, or when writing code that calls Mera functions such as getinfo, gethydro, getparticles, getvar, subregion, filterdata, projection, profile, phase, msum or savedata. Gives the data model, units, regions, selections and the common traps.
 ---
 
+## Keeping this skill current
+
+This copy was made for Mera 1.11.1. A user's copy does not update itself. When the
+project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
+https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
+(`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
+skill again updates it:
+https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
+
 # Mera.jl
 
 > Analysis of astrophysical simulation output in Julia. Reads RAMSES adaptive-mesh-refinement
