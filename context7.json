@@ -18,6 +18,7 @@
     "Select by value with filterdata(obj, Above(:T, 1e4, unit=:K)); Below and InRange work the same way and combine with & | !.",
     "In projection use pxsize=[value, :unit] rather than res.",
     "savedata writes nothing without :write or :append. Reload with loaddata; for a folder of Mera files use infodata, not getinfo.",
+    "The current release is Mera 1.11.1 (pkg> add Mera); version numbers in docstring examples are illustrations.",
     "The compact grounding for assistants is https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt"
   ]
 }
