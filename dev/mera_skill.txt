@@ -5,7 +5,7 @@ description: Analyse astrophysical simulation output with the Julia package Mera
 
 ## Keeping this skill current
 
-This copy was made for Mera 1.11.1. A user's copy does not update itself. When the
+This copy was made for Mera 1.11.2. A user's copy does not update itself. When the
 project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
 https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
 (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
@@ -22,7 +22,7 @@ https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skil
 
 This file is a compact grounding for an AI assistant. It is not a tutorial. It states the data
 model, the vocabulary, the mistakes that are easy to make, and how to check that an answer is
-right. The current release is Mera 1.11.1 (`pkg> add Mera`); version numbers in docstring
+right. The current release is Mera 1.11.2 (`pkg> add Mera`); version numbers in docstring
 examples are illustrations. Everything below holds for Mera 1.11. Versions before 1.8 have none of
 the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
 Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
