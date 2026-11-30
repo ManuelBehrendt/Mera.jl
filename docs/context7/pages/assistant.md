@@ -69,6 +69,28 @@ Context7 is run by a separate company, not by Mera, so what you type there goes 
 [Privacy](privacy.md)). The checks below apply to its
 answers as much as to any other.
 
+### Install the Mera skill
+
+A skill is a file that a coding assistant reads at the start of every session, so it knows Mera's
+data model, units and traps without looking anything up and without a network connection. The Mera
+skill is [`llms.txt`](llms.txt) in the skill format, published as
+[`mera_skill.txt`](mera_skill.txt). Save it as `SKILL.md` in a folder `mera` in the assistant's
+skills folder:
+
+Restart the assistant afterwards. The skill describes the latest release, so run the line again
+after you update Mera. It works well together with Context7: the skill gives the rules, Context7
+the details.
+
+### Other services
+
+Two more free services read Mera's public repository, and both connect as an MCP server:
+
+- [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) builds a wiki from the source code
+  itself. It helps with questions about how a function works inside, which the documentation does
+  not cover. MCP server: `https://mcp.deepwiki.com/mcp`.
+- [GitMCP](https://gitmcp.io) serves the repository and its `llms.txt` without any setup. MCP
+  server: `https://gitmcp.io/ManuelBehrendt/Mera.jl`.
+
 ## Ask for code you can read
 
 Work produced this way is read by a supervisor, a referee, or by the author six months later. It is

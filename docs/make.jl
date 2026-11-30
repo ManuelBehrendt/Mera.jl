@@ -82,6 +82,25 @@ let conceptual = ["index.md", "where_to_start.md", "first_look.md", "computation
     @info "wrote llms-full.txt"
 end
 
+# mera_skill.txt: llms.txt as an Agent Skill, the SKILL.md format that coding assistants load from
+# their skills folder (docs/src/assistant.md says where). Generated like llms-full.txt, so it never
+# drifts from llms.txt. Not named .md, or Documenter would render it as a page.
+let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
+    head = """
+    ---
+    name: mera
+    description: Analyse astrophysical simulation output with the Julia package Mera.jl (RAMSES \
+    hydro, particles, gravity, clumps, sinks, radiative transfer). Use when loading or analysing \
+    RAMSES data in Julia, or when writing code that calls Mera functions such as getinfo, \
+    gethydro, getparticles, getvar, subregion, filterdata, projection, profile, phase, msum or \
+    savedata. Gives the data model, units, regions, selections and the common traps.
+    ---
+
+    """
+    write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
+    @info "wrote mera_skill.txt"
+end
+
 makedocs(modules = [Mera],
          sitename = "Mera.jl",
          doctest = false,
