@@ -90,8 +90,10 @@ mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md h
 mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
 ```
 
-Restart the assistant afterwards. The skill describes the latest release, so run the line again
-after you update Mera. It works well together with Context7: the skill gives the rules, Context7
+Restart the assistant afterwards. In the Claude app (web or desktop), download
+[`mera_skill.zip`](mera_skill.zip) instead and upload it where the settings list your skills.
+
+The skill describes the latest release, so install it again after you update Mera. It works well together with Context7: the skill gives the rules, Context7
 the details.
 
 ### Other services

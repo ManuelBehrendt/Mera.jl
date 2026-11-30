@@ -37,6 +37,7 @@ src/benchmarks/Projections/downloads/run_test.jl
 docs/build/
 docs/src/llms-full.txt
 docs/src/mera_skill.txt
+docs/src/mera_skill.zip
 docs/site/
 docs/themp/
 docs/*.key

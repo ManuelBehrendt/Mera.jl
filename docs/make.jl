@@ -99,6 +99,19 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
     """
     write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
     @info "wrote mera_skill.txt"
+    # the same as a ZIP with the folder layout a chat app expects when a skill is uploaded
+    if Sys.which("zip") === nothing
+        @warn "zip not found, mera_skill.zip not written"
+    else
+        zipfile = joinpath(@__DIR__, "src", "mera_skill.zip")
+        rm(zipfile; force=true)
+        mktempdir() do tmp
+            mkpath(joinpath(tmp, "mera"))
+            write(joinpath(tmp, "mera", "SKILL.md"), head * llms)
+            run(Cmd(`zip -q -r $zipfile mera`; dir=tmp))
+        end
+        @info "wrote mera_skill.zip"
+    end
 end
 
 makedocs(modules = [Mera],
