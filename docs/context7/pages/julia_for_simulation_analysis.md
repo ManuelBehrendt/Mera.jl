@@ -44,7 +44,6 @@ gas  = gethydro(info, verbose=false, show_progress=false)
 proj() = projection(gas, :sd; pxsize=[0.4, :kpc], verbose=false, show_progress=false)
 t1 = @elapsed proj()      # includes compilation
 t2 = @elapsed proj()      # pure runtime
-println("first call: ", round(t1, digits=2), " s   second call: ", round(t2, digits=3), " s")
 ```
 
 Keep one session alive while you work (REPL, Jupyter, VS Code) instead of re-launching
@@ -69,8 +68,6 @@ function mwT(rho, T, vol; thresh=1e-24)
 end
 mwT(rho, T, vol)                                   # compile
 t = @elapsed mwT(rho, T, vol)
-println("mass-weighted T (ρ>1e-24 g/cm³): ", round(mwT(rho, T, vol), sigdigits=4),
-        " K   —   ", length(rho), " cells in ", round(1e3 * t, digits=2), " ms")
 ```
 
 ## 4. Other packages work on Mera's tables
@@ -139,8 +136,6 @@ answer for your workload, `benchmark_report` gives it in one call per version.
 ```julia
 small = gethydro(info; lmax=6, xrange=[-8., 8.], yrange=[-8., 8.], zrange=[-2., 2.],
                  center=[:bc], range_unit=:kpc, vars=[:rho], verbose=false, show_progress=false)
-println(length(small.data), " cells (windowed, lmax=6, :rho only)  vs  ",
-        length(gas.data), " full (lmax=", gas.lmax, ")")
 usedmemory(small)
 ```
 
@@ -168,7 +163,6 @@ the last one. **Illustrative, not a benchmark**, your times will differ:
 # Sweep only up to the threads this session actually has: max_threads is clamped to
 # Threads.nthreads() internally, so asking for more silently repeats the last point.
 nts = [n for n in (1, 2, 4, 8, 16, 24) if n <= Threads.nthreads()]
-println("Julia threads: ", Threads.nthreads(), "  ->  testing ", nts)
 # compute-heavy workload: off-axis projection with the analytic :exact deposit kernel
 heavy(nt) = projection(gas, :sd; inclination=60, azimuth=30, pxsize=[0.05, :kpc],
                        binning=:exact, max_threads=nt, verbose=false, show_progress=false)

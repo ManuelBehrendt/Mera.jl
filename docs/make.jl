@@ -112,6 +112,50 @@ let conceptual = ["index.md", "where_to_start.md", "first_look.md", "computation
     @info "wrote llms-full.txt"
 end
 
+# mera_skill.txt: llms.txt as an Agent Skill, the SKILL.md format that coding assistants load from
+# their skills folder (docs/src/assistant.md says where). Generated like llms-full.txt, so it never
+# drifts from llms.txt. Not named .md, or Documenter would render it as a page.
+let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
+    # on multicode the skill also carries the part about the other readers, as llms.txt does
+    mc = joinpath(@__DIR__, "src", "llms_multicode.txt")
+    isfile(mc) && (llms *= read(mc, String))
+    head = """
+    ---
+    name: mera
+    description: Analyse astrophysical simulation output with the Julia package Mera.jl (RAMSES \
+    hydro, particles, gravity, clumps, sinks, radiative transfer). Use when loading or analysing \
+    RAMSES data in Julia, or when writing code that calls Mera functions such as getinfo, \
+    gethydro, getparticles, getvar, subregion, filterdata, projection, profile, phase, msum or \
+    savedata. Gives the data model, units, regions, selections and the common traps.
+    ---
+
+    ## Keeping this skill current
+
+    This copy was made for Mera $(pkgversion(Mera)). A user's copy does not update itself. When the
+    project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
+    https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
+    (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
+    skill again updates it:
+    https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
+
+    """
+    write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
+    @info "wrote mera_skill.txt"
+    # the same as a ZIP with the folder layout a chat app expects when a skill is uploaded
+    if Sys.which("zip") === nothing
+        @warn "zip not found, mera_skill.zip not written"
+    else
+        zipfile = abspath(joinpath(@__DIR__, "src", "mera_skill.zip"))
+        rm(zipfile; force=true)
+        mktempdir() do tmp
+            mkpath(joinpath(tmp, "mera"))
+            write(joinpath(tmp, "mera", "SKILL.md"), head * llms)
+            run(Cmd(`zip -q -r $zipfile mera`; dir=tmp))
+        end
+        @info "wrote mera_skill.zip"
+    end
+end
+
 makedocs(modules = [Mera],
          sitename = "Mera.jl",
          doctest = false,

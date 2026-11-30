@@ -145,7 +145,7 @@ Every sidecar stores this record. [`mera_build`](@ref) gives the short form.
 
 ```julia
 mera_install()
-# (version = v"1.8.3", source = :registry, registered = true, branch = nothing, ...)
+# (version = v"1.2.3", source = :registry, registered = true, branch = nothing, ...)
 ```
 
 Never throws; anything that cannot be read is `nothing`.
@@ -184,12 +184,12 @@ end
 Which Mera actually ran, as a short string. `pkgversion` alone reports the same version for every
 kind of install, so this adds where the code came from:
 
-| install | string |
+| install | string, for a Mera version 1.2.3 |
 |:--|:--|
-| registered release, `pkg> add Mera` | `"1.8.3"` |
-| a branch from GitHub, `pkg> add Mera#master` | `"1.8.3 (repo master @ tree 62c57b9)"` |
-| a git checkout, `pkg> dev Mera` | `"1.8.3 (dev master @ 3a91f2c +uncommitted)"` |
-| a local folder without git | `"1.8.3 (local path)"` |
+| registered release, `pkg> add Mera` | `"1.2.3"` |
+| a branch from GitHub, `pkg> add Mera#master` | `"1.2.3 (repo master @ tree 62c57b9)"` |
+| a git checkout, `pkg> dev Mera` | `"1.2.3 (dev master @ 3a91f2c +uncommitted)"` |
+| a local folder without git | `"1.2.3 (local path)"` |
 
 Use it when you share a script or a notebook, so a reader knows what produced the result. It is
 the version field of [`provenance_string`](@ref); [`mera_install`](@ref) gives the full record,

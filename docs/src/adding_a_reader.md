@@ -11,6 +11,9 @@ none there. You write two functions, and the existing readers are each a few hun
 larger ones are larger because they do more than read gas: GADGET also handles particles, halo
 catalogues and cosmological units.
 
+To find your way around the rest of the code, [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) has an overview of Mera's modules,
+written by an AI from the source, and answers questions about it.
+
 ## What you get for those two functions
 
 The moment your reader returns a valid object:

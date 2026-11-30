@@ -68,8 +68,6 @@ using Mera
 run  = joinpath(MERA_EXAMPLES, "RAMSES/timeseries_sedov3d")   # RAMSES outputs output_00001 … output_00013
 
 jld_dir = mktempdir()                          # all .jld2 output goes here
-println("RAMSES source : ", run)
-println("JLD2 target   : ", jld_dir)
 ```
 
 ## Step 1, convert a RAMSES output to a Mera file
@@ -81,8 +79,6 @@ writes `output_<n>.jld2` into `fpath`. The Sedov run is hydro-only, so we reques
 convertdata(1, datatypes=[:hydro], path=run, fpath=jld_dir)
 
 jld_file = joinpath(jld_dir, "output_00001.jld2")
-println("wrote          : ", jld_file)
-println("size           : ", round(filesize(jld_file)/1024^2, digits=2), " MB")
 ```
 
 Inspect the written file with `viewdata` and read it back with `loaddata`, the round-trip
@@ -92,8 +88,6 @@ gives back an ordinary Mera hydro object.
 viewdata(1, jld_dir)
 
 gas = loaddata(1, jld_dir, :hydro)
-println("cells loaded   : ", length(gas.data))
-println("total mass     : ", round(msum(gas, :Msol), sigdigits=4), " Msol")
 ```
 
 ### Convert a few outputs (a small loop)
@@ -106,7 +100,6 @@ for n in 1:3
     convertdata(n, datatypes=[:hydro], path=run, fpath=jld_dir, verbose=false)
 end
 made = sort(filter(f -> endswith(f, ".jld2"), readdir(jld_dir)))
-println("mera files     : ", made)
 ```
 
 ## Step 2, `batch_convert_mera`: re-save an archive in the current format
@@ -176,9 +169,6 @@ results = batch_convert_mera(
     show_confirmation = false,
 )
 
-println()
-println("return dict    : ", results)
-println("converted dir  : ", sort(readdir(converted_dir)))
 ```
 
 Next to each converted file the listing shows its sidecar, such as `output_00001.jld2.meta.json`:
@@ -201,10 +191,6 @@ Confirm the re-saved files load identically to the originals.
 ```julia
 g0 = loaddata(1, jld_dir,        :hydro)
 g1 = loaddata(1, converted_dir,  :hydro)
-println("cells  (orig / converted) : ", length(g0.data), " / ", length(g1.data))
-println("mass   (orig / converted) : ",
-        round(msum(g0, :Msol), sigdigits=6), " / ",
-        round(msum(g1, :Msol), sigdigits=6))
 ```
 
 That is the full converter workflow, `convertdata` to turn RAMSES outputs into compact

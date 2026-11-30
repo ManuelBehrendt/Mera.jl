@@ -75,24 +75,16 @@ For programmatic access to field names (useful for scripting and automation), yo
 
 ```julia
 # Explore the InfoType structure
-println("=== InfoType Object Exploration ===")
 viewfields(info)
 
-println("\n=== Scaling Factors Available ===")
 viewfields(info.scale)
 
-println("\n=== Physical Constants Available ===")
 viewfields(info.constants)
 
 # Get field names programmatically
-println("\n=== Programmatic Field Access ===")
 scale_fields = propertynames(info.scale)
 constant_fields = propertynames(info.constants)
 
-println("Number of scaling factors: $(length(scale_fields))")
-println("Number of physical constants: $(length(constant_fields))")
-println("First 5 scaling factors: $(scale_fields[1:5])")
-println("First 5 constants: $(constant_fields[1:5])")
 ```
 
 ## Your first map
@@ -143,22 +135,10 @@ The `storageoverview()` function provides detailed information about data usage 
 
 ```julia
 # Example: Analyze storage requirements
-println("=== Storage Analysis ===")
 
 # Get storage overview for the current simulation
 storage_info = storageoverview(info)
 
-println("Storage overview provides information about:")
-println("- Data size for each component (hydro, gravity, particles, etc.)")
-println("- Number of CPU files per component")
-println("- Total disk space usage")
-println("- Memory requirements for loading")
-println()
-println("Use this information to:")
-println("✓ Plan data transfers and storage allocation")
-println("✓ Optimize memory usage during analysis")
-println("✓ Select appropriate data subsets")
-println("✓ Monitor storage costs in cloud environments")
 ```
 
 ### Output Inventory and Management
@@ -196,8 +176,6 @@ The `checkoutputs()` function returns a structured object that helps you underst
 
 ```julia
 # Available (complete) outputs
-println("Available outputs: $(length(co.outputs)) snapshots")
-println("Output numbers: $(co.outputs)")
 
 # Analyze temporal coverage
 if length(co.outputs) > 1
@@ -213,10 +191,8 @@ end
 
 ```julia
 # Complete analysis of output inventory
-println("=== Complete Output Analysis ===")
 
 # Missing or incomplete outputs
-println("Missing outputs: $(length(co.miss)) snapshots")
 if length(co.miss) > 0
     println("Missing output numbers: $(co.miss)")
     println("⚠️  These outputs may be incomplete, corrupted, or not yet computed")
@@ -227,13 +203,8 @@ end
 # Summary statistics
 total_expected = length(co.outputs) + length(co.miss)
 completeness = length(co.outputs) / total_expected * 100
-println("\nData completeness: $(round(completeness, digits=1))%")
 
 # Final summary
-println("\n=== Output Inventory Summary ===")
-println("✓ Available outputs: $(length(co.outputs))")
-println("⚠️  Missing outputs: $(length(co.miss))")
-println("📊 Completeness: $(round(completeness, digits=1))%")
 ```
 
 ## Make your results repeatable from the start
@@ -337,7 +308,6 @@ GC.gc()                                                # Force garbage collectio
 ```julia
 # Standard workflow for new simulation inspection
 info = getinfo(300, "/path/to/simulation")             # Load metadata
-println("Time: $(gettime(info, :Myr)) Myr")           # Check simulation time
 scale = info.scale; constants = info.constants         # Create shortcuts
 viewfields(info)                                       # Explore structure
 co = checkoutputs("/path/to/simulation")               # Check all outputs

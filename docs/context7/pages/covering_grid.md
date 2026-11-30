@@ -29,8 +29,6 @@ info = getinfo(400, joinpath(MERA_EXAMPLES, "RAMSES/manu_sim_sf_L14"))
 # the covering grid targets level 8, the sub-box and slice cap at 9.
 gas  = gethydro(info, lmax=10);
 
-println("AMR levels      : lmin ", gas.lmin, " … lmax ", gas.lmax)
-println("AMR cells loaded: ", length(gas.data))
 ```
 
 ## Estimate the memory first
@@ -44,13 +42,6 @@ println("AMR cells loaded: ", length(gas.data))
 L = min(gas.lmax, 8)
 mem = covering_grid_memory(gas, [:rho, :T]; lmax=L)
 
-println("target level : ", L)
-println("dims         : ", mem.dims)
-println("ncells       : ", mem.ncells)
-println("per array    : ", round(mem.bytes_per_array/1e6, digits=2), " MB")
-println("result bytes : ", round(mem.result_bytes/1e6, digits=2), " MB")
-println("peak build   : ", round(mem.peak_bytes/1e6, digits=2), " MB")
-println("blow-up x    : ", mem.blowup)
 ```
 
 ## Build the 3-D grid
@@ -61,12 +52,6 @@ with `cg.cellsize` and `cg.extent` carrying the physical geometry.
 ```julia
 cg = covering_grid(gas, [:rho, :T], [:nH, :K]; lmax=L)
 
-println(cg)
-println("rho array size : ", size(cg[:rho]))
-println("cellsize       : ", round(cg.cellsize, sigdigits=4), " [", cg.pos_unit, "]")
-println("extent         : ", round.(cg.extent, sigdigits=4))
-println("n_H  extrema   : ", extrema(filter(!isnan, cg[:rho])))
-println("T    extrema   : ", extrema(filter(!isnan, cg[:T])))
 ```
 
 ### Restrict to a sub-box
@@ -78,8 +63,6 @@ cheaper, so you can afford a finer `lmax`.
 cgsub = covering_grid(gas, :rho; lmax=min(gas.lmax,9), center=[:bc],
                       xrange=[-0.2,0.2], yrange=[-0.2,0.2], zrange=[-0.1,0.1], range_unit=:kpc)
 
-println("sub-box dims : ", cgsub.dims)
-println("sub-box rho  : ", extrema(filter(!isnan, cgsub[:rho])))
 ```
 
 ## 2-D slice (FRB)
@@ -91,10 +74,6 @@ keeps all six bounds so you always know where the cut sits in 3-D.
 ```julia
 sl = slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5, lmax=min(gas.lmax,9))
 
-println(sl)
-println("slice axis  : ", sl.slice_axis)
-println("slice dims  : ", size(sl[:rho]), "  (2-D)")
-println("n_H extrema : ", extrema(filter(!isnan, sl[:rho])))
 ```
 
 ### Plot the mid-plane slice

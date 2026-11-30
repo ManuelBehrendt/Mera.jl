@@ -176,22 +176,10 @@ The `msum()` function calculates the total mass of data assigned to any MERA obj
 **Manual Unit Conversion:**
 The traditional approach requires manual scaling using `info.scale.Msol` (or equivalent):
 
-```julia
-println( "Gas Mtot:       ", msum(gas)       * info.scale.Msol, " Msol" )
-println( "Particles Mtot: ", msum(particles) * info.scale.Msol, " Msol" )
-println( "Clumps Mtot:    ", msum(clumps)    * info.scale.Msol, " Msol" )
-```
-
 ### Automatic Unit Conversion
 
 **Recommended Approach:**
 The modern approach uses built-in unit conversion by providing a unit argument directly to the function:
-
-```julia
-println( "Gas Mtot:       ", msum(gas, :Msol)       , " Msol" )
-println( "Particles Mtot: ", msum(particles, :Msol) , " Msol" )
-println( "Clumps Mtot:    ", msum(clumps, :Msol)    , " Msol" )
-```
 
 The following methods are defined on the function `msum`:
 
@@ -212,53 +200,23 @@ methods(msum)
 ## Center-Of-Mass
 The function `center_of_mass` or `com` calculates the center-of-mass of the data that is assigned to the provided object.
 
-```julia
-println( "Gas COM:       ", center_of_mass(gas)       .* info.scale.kpc, " kpc" )
-println( "Particles COM: ", center_of_mass(particles) .* info.scale.kpc, " kpc" )
-println( "Clumps COM:    ", center_of_mass(clumps)    .* info.scale.kpc, " kpc" );
-```
-
 The units for the results can be calculated by the function itself by providing a unit-argument:
 
-```julia
-println( "Gas COM:       ", center_of_mass(gas, :kpc)       , " kpc" )
-println( "Particles COM: ", center_of_mass(particles, :kpc) , " kpc" )
-println( "Clumps COM:    ", center_of_mass(clumps, :kpc)    , " kpc" );
-```
-
 A shorter name for the function `center_of_mass` is defined as `com` :
-
-```julia
-println( "Gas COM:       ", com(gas, :kpc)       , " kpc" )
-println( "Particles COM: ", com(particles, :kpc) , " kpc" )
-println( "Clumps COM:    ", com(clumps, :kpc)    , " kpc" );
-```
 
 The result of the coordinates (x, y, z) can be assigned e.g. to a tuple or to three single variables:
 
 ```julia
 # return coordinates in a tuple
 com_gas = com(gas, :kpc)
-println( "Tuple:      ", com_gas, " kpc" )
 
 # return coordinates into variables
 x_pos, y_pos, z_pos = com(gas, :kpc);  #create variables
-println("Single vars: ", x_pos, "  ", y_pos, "  ", z_pos, "  kpc")
 ```
 
 Calculate the joint centre-of-mass from the hydro and particle data. Provide the hydro and particle data with an array (independent order):
 
-```julia
-println( "Joint COM (Gas + Particles): ", center_of_mass([gas,particles], :kpc) , " kpc" )
-println( "Joint COM (Particles + Gas): ", center_of_mass([particles,gas], :kpc) , " kpc" )
-```
-
 Use the shorter name `com` that is defined as the function `center_of_mass` :
-
-```julia
-println( "Joint COM (Gas + Particles): ", com([gas,particles], :kpc) , " kpc" )
-println( "Joint COM (Particles + Gas): ", com([particles,gas], :kpc) , " kpc" )
-```
 
 ```julia
 methods(center_of_mass)
@@ -300,29 +258,9 @@ methods(com)
 
 The function `bulk_velocity` or `average_velocity` calculates the average velocity (with and without mass-weight) of the data that is assigned to the provided object. It can also be used for the clump data if it has velocity components: vx, vy, vz. The default is with mass-weighting:
 
-```julia
-println( "Gas:       ", bulk_velocity(gas, :km_s)       , " km/s" )
-println( "Particles: ", bulk_velocity(particles, :km_s) , " km/s" )
-```
-
-```julia
-println( "Gas:       ", average_velocity(gas, :km_s)       , " km/s" )
-println( "Particles: ", average_velocity(particles, :km_s) , " km/s" )
-```
-
 Without mass-weighting:
 - gas: volume or :no weighting
 - particles: no weighting
-
-```julia
-println( "Gas:       ", bulk_velocity(gas, :km_s, weighting=:volume)       , " km/s" )
-println( "Particles: ", bulk_velocity(particles, :km_s, weighting=:no) , " km/s" )
-```
-
-```julia
-println( "Gas:       ", average_velocity(gas, :km_s, weighting=:volume)       , " km/s" )
-println( "Particles: ", average_velocity(particles, :km_s, weighting=:no) , " km/s" )
-```
 
 ```julia
 methods(bulk_velocity)
@@ -597,9 +535,6 @@ stats = wstat(getvar(data, :variable, :unit))
 stats = wstat(getvar(data, :variable, :unit), weight=getvar(data, :mass))
 
 # Access results
-println("Mean: ", stats.mean)
-println("Std:  ", stats.std)
-println("Range: ", stats.min, " to ", stats.max)
 ```
 
 ```julia
@@ -620,22 +555,7 @@ stats_clumps    = wstat( getvar(clumps,    :rho_av, :Msol_pc3) );
 The result is an object that contains several fields with the statistical quantities:
 
 ```julia
-println( typeof(stats_gas) )
-println( typeof(stats_particles) )
-println( typeof(stats_clumps) )
 propertynames(stats_gas)
-```
-
-```julia
-println( "Gas        <vx>_allcells     : ",  stats_gas.mean,       " km/s" )
-println( "Particles  <vx>_allparticles : ",  stats_particles.mean, " km/s" )
-println( "Clumps <rho_av>_allclumps    : ",  stats_clumps.mean,    " Msol/pc^3" )
-```
-
-```julia
-println( "Gas        min/max_allcells     : ",  stats_gas.min,      "/", stats_gas.max,       " km/s" )
-println( "Particles  min/max_allparticles : ",  stats_particles.min,"/", stats_particles.max, " km/s" )
-println( "Clumps     min/max_allclumps    : ",  stats_clumps.min,   "/", stats_clumps.max,    " Msol/pc^3" )
 ```
 
 ## Weighted Statistics
@@ -659,26 +579,10 @@ stats_clumps    = wstat( getvar(clumps,    :peak_x, :kpc ), getvar(clumps,    :m
 propertynames(stats_gas)
 ```
 
-```julia
-println( "Gas        <vx>_allcells     : ",  stats_gas.mean,       " km/s (mass weighted)" )
-println( "Particles  <vx>_allparticles : ",  stats_particles.mean, " km/s (mass weighted)" )
-println( "Clumps <peak_x>_allclumps    : ",  stats_clumps.mean,    " kpc  (mass weighted)" )
-```
-
-```julia
-println( "Gas        min/max_allcells     : ",  stats_gas.min,      "/", stats_gas.max,       " km/s" )
-println( "Particles  min/max_allparticles : ",  stats_particles.min,"/", stats_particles.max, " km/s" )
-println( "Clumps     min/max_allclumps    : ",  stats_clumps.min,   "/", stats_clumps.max,    " Msol/pc^3" )
-```
-
 For the average of the gas-density use volume weighting:
 
 ```julia
 stats_gas = wstat( getvar(gas, :rho, :g_cm3), weight=getvar(gas, :volume) );
-```
-
-```julia
-println( "Gas  <rho>_allcells : ",  stats_gas.mean,  " g/cm^3 (volume weighted)" )
 ```
 
 ## Helpful Functions

@@ -8,15 +8,24 @@
 
 This file is a compact grounding for an AI assistant. It is not a tutorial. It states the data
 model, the vocabulary, the mistakes that are easy to make, and how to check that an answer is
-right. Everything below holds for Mera 1.11. Versions before 1.8 have none of the region values,
-`filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
-`exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10.
+right. The current release is Mera 1.11.2 (`pkg> add Mera`); version numbers in docstring
+examples are illustrations. Everything below holds for Mera 1.11. Versions before 1.8 have none of
+the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
+Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
+(1.10) need 1.10.
 
 ## Data model
 
 A snapshot is a table: one row per AMR cell, one column per quantity, and every row carries its
 refinement `:level`. Nothing is resampled onto a uniform grid unless you ask with `covering_grid`.
-Particles, clumps and sinks are separate objects with the same shape of interface.
+Particles, clumps and sinks are separate objects with the same shape of interface. RAMSES star and
+dark-matter particles carry no temperature: for the gas around stars, read the hydro data of the
+same region.
+
+The registered release reads RAMSES only. Readers for GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo
+and AMReX/Quokka are in development on the `multicode` branch
+(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`). There AREPO and GADGET gas comes as
+particles, and `getvar(gas, :T)` works on it.
 
 Selections return **objects of the same type**, so calls chain: `subregion` into `filterdata`, and
 the result goes to `getvar`, `msum`, `profile` or `projection`.

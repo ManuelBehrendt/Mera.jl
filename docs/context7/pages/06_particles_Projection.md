@@ -304,8 +304,6 @@ pixel area has to give back the mass it came from. `:mass` cannot be used for th
 ```julia
 # :sd is the conserving particle map: pixels x pixel area = mass.
 pcheck = projection(particles, :sd, :Msol_pc2, verbose=false)
-println("map total / msum = ",
-        sum(pcheck.maps[:sd]) * (pcheck.pixsize * pcheck.scale.pc)^2 / msum(particles, :Msol))
 ```
 
 ## Plot Maps with PyPlot

@@ -65,23 +65,12 @@ gas       = loaddata(390, AVALON, :hydro;     verbose=false)
 particles = loaddata(390, AVALON, :particles; verbose=false)
 info      = gas.info
 
-println("gas cells      : ", length(gas.data))
-println("star particles : ", length(particles.data))
-println("box            : ", round(gas.boxlen * info.scale.kpc, sigdigits=4),
-        " kpc, levels ", gas.lmin, " to ", gas.lmax)
 ```
 
 ```julia
 # the two verbs, on the same condition
 hot  = filterdata(gas, Above(:T, 1e6, unit=:K), verbose=false)   # -> a HydroDataType
 mask = getmask(gas,    Above(:T, 1e6, unit=:K))                   # -> a Vector{Bool}
-
-println("filterdata → ", typeof(hot).name.name, ", ", length(hot.data), " cells")
-println("getmask    → ", typeof(mask), ", ", count(mask), " true of ", length(mask))
-println()
-println("mass of hot gas, via the object : ", round(msum(hot, :Msol), sigdigits=6), " Msol")
-println("            ... via the mask    : ", round(msum(gas, :Msol, mask=mask), sigdigits=6), " Msol")
-println("identical                       : ", msum(hot, :Msol) == msum(gas, :Msol, mask=mask))
 
 # `hot` stays alive to the end of §6, which draws it; `mask` is a BitVector, a few MB
 ```
@@ -116,8 +105,6 @@ conds = [
     ("Equals(:level, gas.lmax)",       Equals(:level, gas.lmax),                NamedTuple()),
 ]
 m_all = msum(gas, :Msol)
-println(rpad("condition", 32), rpad("frame", 16), rpad("cells", 12), "mass share")
-println("-"^72)
 for (name, c, kw) in conds
     s     = filterdata(gas, c; verbose=false, kw...)
     frame = isempty(kw) ? "-" : join([string(k, "=", repr(v)) for (k, v) in pairs(kw)], " ")
@@ -160,11 +147,6 @@ end
 
 # a condition and its complement partition the object exactly
 cold = filterdata(gas, Below(:T, 1e3, unit=:K), verbose=false)
-println()
-println("cold + not-cold cells : ", length(cold.data) + length(not_cold.data),
-        "   of ", length(gas.data))
-println("cold + not-cold mass  : ", round(msum(cold, :Msol) + msum(not_cold, :Msol), sigdigits=10))
-println("whole box mass        : ", round(m_all, sigdigits=10))
 
 # `cold` stays for §6; the other selections are finished with
 cold_dense = nothing; either = nothing; not_cold = nothing; disc_cold = nothing; GC.gc()
@@ -182,13 +164,6 @@ dense10 = filterdata(gas, AbovePercentile(:rho, 90), verbose=false)   # densest 
 faint   = filterdata(gas, BelowPercentile(:rho, 10), verbose=false)   # the most diffuse 10 %
 core    = filterdata(gas, Equals(:level, gas.lmax) &
                           AbovePercentile(:rho, 99), verbose=false)   # finest AND densest
-
-println("densest 10 % of cells : ", rpad(length(dense10.data), 9),
-        round(100*msum(dense10, :Msol)/m_all, digits=1), " % of the mass")
-println("faintest 10 %         : ", rpad(length(faint.data), 9),
-        round(100*msum(faint, :Msol)/m_all, digits=3), " %")
-println("finest level & top 1 %: ", rpad(length(core.data), 9),
-        round(100*msum(core, :Msol)/m_all, digits=1), " %")
 
 dense10 = nothing; faint = nothing; core = nothing; GC.gc()
 ```
@@ -217,21 +192,12 @@ cond = Below(:rho, 1, unit=:nH)      # the diffuse gas: under one hydrogen atom 
 sel = filterdata(gas, cond, verbose=false)
 p   = projection(sel, :sd, :Msol_pc2; pxsize=[0.5, :kpc], center=[:bc],
                  verbose=false, show_progress=false)
-println("object route : ", length(sel.data), " cells, map max Σ = ",
-        round(maximum(p.maps[:sd]), sigdigits=4), " Msol/pc²")
 
 # the mask route: the object stays whole, the statistic is restricted
 m = getmask(gas, cond)
-println("mask route   : ", count(m), " cells, mass = ",
-        round(msum(gas, :Msol, mask=m), sigdigits=6), " Msol")
-println("same mass    : ", msum(sel, :Msol) == msum(gas, :Msol, mask=m))
 
 # masks are plain Bool vectors: combine them with the usual operators
 m2 = getmask(gas, Above(:T, 1e4, unit=:K))
-println()
-println("cells satisfying both : ", count(m .& m2))
-println("... same as one combined condition : ",
-        count(m .& m2) == count(getmask(gas, cond & Above(:T, 1e4, unit=:K))))
 
 # `m` stays, §5 reuses it; the filtered copy and its map are done with
 sel = nothing; p = nothing; m2 = nothing; GC.gc()
@@ -246,27 +212,9 @@ reducing. One condition, four statistics, gas and particles side by side:
 mg = m                                                   # the §4 condition, already masked
 mp = getmask(particles, Below(:age, 100, unit=:Myr))     # young stars
 
-println(rpad("statistic", 34), rpad("all", 20), "masked")
-println("-"^70)
-println(rpad("gas  msum [Msol]", 34),
-        rpad(round(msum(gas, :Msol), sigdigits=6), 20),
-        round(msum(gas, :Msol, mask=mg), sigdigits=6))
-println(rpad("gas  centre of mass x [kpc]", 34),
-        rpad(round(center_of_mass(gas, :kpc)[1], digits=4), 20),
-        round(center_of_mass(gas, :kpc, mask=mg)[1], digits=4))
-println(rpad("gas  bulk velocity x [km/s]", 34),
-        rpad(round(bulk_velocity(gas, :km_s)[1], digits=3), 20),
-        round(bulk_velocity(gas, :km_s, mask=mg)[1], digits=3))
-println(rpad("part msum [Msol]", 34),
-        rpad(round(msum(particles, :Msol), sigdigits=6), 20),
-        round(msum(particles, :Msol, mask=mp), sigdigits=6))
-
 # wstat takes the mask the same way
 s_all = wstat(getvar(gas, :vx, :km_s), weight=getvar(gas, :mass))
 s_msk = wstat(getvar(gas, :vx, :km_s), weight=getvar(gas, :mass), mask=mg)
-println()
-println("gas ⟨vx⟩ mass-weighted [km/s] : all ", round(s_all.mean, digits=3),
-        "   masked ", round(s_msk.mean, digits=3))
 
 mp = nothing; s_all = nothing; s_msk = nothing; GC.gc()   # the masks are BitVectors, a few MB
 ```
@@ -301,14 +249,6 @@ object all pick the same rows:
 
 ```julia
 # three routes to the same particles, on this page's own data
-println("families present             : ", Int.(sort(unique(getvar(particles, :family)))))
-println("getparticlemask(:stars)      : ", count(getparticlemask(particles, :stars, verbose=false)))
-println("getmask(:family, ==(2.0))    : ", count(getmask(particles, :family, ==(2.0))))
-println("filterdata(:family, ==(2.0)) : ",
-        length(filterdata(particles, :family, ==(2.0), verbose=false).data), " rows")
-println("dark matter / tracers here   : ",
-        count(getparticlemask(particles, :dm, verbose=false)), " / ",
-        count(getparticlemask(particles, :tracer, verbose=false)))
 ```
 
 Every particle in this galaxy is a star, so `:dm` and `:tracer` select nothing. One case is
@@ -420,14 +360,8 @@ cold_d = filterdata(disc, Below(:T, 1e3, unit=:K), verbose=false)
 rest_d = filterdata(disc, !Below(:T, 1e3, unit=:K), verbose=false)
 
 m_c, m_r, m_d = msum(cold_d, :Msol), msum(rest_d, :Msol), msum(disc, :Msol)
-println("cold (< 1e3 K) in the disc : ", round(m_c, sigdigits=5), " Msol")
-println("rest (≥ 1e3 K) in the disc : ", round(m_r, sigdigits=5), " Msol")
-println("cold + rest  vs  disc      : ", round(m_c + m_r, sigdigits=9), "  vs  ",
-        round(m_d, sigdigits=9), " Msol")
-println()
 # the other order gives the same rows
 other = subregion(filterdata(gas, Below(:T, 1e3, unit=:K), verbose=false), disc_reg, verbose=false)
-println("filter→region == region→filter cells : ", length(other.data) == length(cold_d.data))
 
 # `cold_d` and `m_c` stay for the next two cells
 disc = nothing; rest_d = nothing; other = nothing; GC.gc()
@@ -466,9 +400,6 @@ cold_px = filterdata(disc_px, Below(:T, 1e3, unit=:K), verbose=false)
 
 fr = Mera.select(cold_px.data, :fraction)
 cs = getvar(cold_px, :cellsize, :kpc)
-println("largest straddling cell on the rim : ",
-        round(maximum(cs[0.0 .< fr .< 1.0]), digits=3), " kpc   (map-ready)")
-println("cold mass, refine_to vs plain      : ", round(msum(cold_px, :Msol) / m_c, digits=5))
 
 disc_px = nothing; cold_px = nothing; fr = nothing; cs = nothing; GC.gc()
 ```
@@ -491,15 +422,11 @@ using Mera.IndexedTables      # the table verbs (transform, select, Not, columns
 # one value per cell, in the gas rest frame: :mach is velocity-derived, so it needs a frame
 mach = getvar(gas, :mach; vcenter=:auto)
 gas.data = transform(gas.data, :mach => mach)   # push it onto the table (IndexedTables)
-println("columns now: ", propertynames(Mera.columns(gas.data)))
 
 # it behaves like any other column from here on, and a stored column needs no frame
 supersonic = filterdata(gas, Above(:mach, 1), verbose=false)
-println("supersonic cells : ", length(supersonic.data), "  = ",
-        round(100*length(supersonic.data)/length(gas.data), digits=1), " % of the box")
 
 gas.data = select(gas.data, Not(:mach))         # and take it away again
-println("columns after removal: ", propertynames(Mera.columns(gas.data)))
 
 mach = nothing; supersonic = nothing; GC.gc()
 ```
@@ -524,12 +451,10 @@ hand, and the result is a *table*, not a Mera object.
 r1 = select(gas.data, :rho)                # IndexedTables
 r2 = getvar(gas, :rho)                     # Mera (same array, and unit-aware on request)
 vt = columns(gas.data, (:rho, :level))     # a NamedTuple of columns
-println("select == getvar : ", r1 == r2, "   columns() gives ", propertynames(vt))
 
 # ---- filtering rows: a predicate on the table ------------------------------------------
 density = 3. / gas.scale.Msol_pc3          # threshold in CODE units, no unit= here
 filtered_db = filter(p -> p.rho >= density, gas.data)
-println("rows kept: ", length(filtered_db), " of ", length(gas.data))
 
 # ---- using a filtered table ------------------------------------------------------------
 #  (a) pass it to getvar via `filtered_db`
@@ -539,8 +464,6 @@ gas_new = construct_datatype(filtered_db, gas)
 m_b = sum(getvar(gas_new, :mass, :Msol))
 #  (c) the value-space equivalent of the whole thing
 m_c2 = msum(filterdata(gas, Above(:rho, 3, unit=:Msol_pc3), verbose=false), :Msol)
-println("mass via filtered_db / construct_datatype / filterdata : ",
-        round(m_a, sigdigits=8), "  ", round(m_b, sigdigits=8), "  ", round(m_c2, sigdigits=8))
 
 r1 = nothing; r2 = nothing; vt = nothing; gas_new = nothing; GC.gc()
 ```
@@ -557,14 +480,10 @@ filtered_db = filter(p -> p.rho >= density &&
                      sqrt(((p.cx - 0.5) * boxlen/2^p.level - cv)^2 +
                           ((p.cy - 0.5) * boxlen/2^p.level - cv)^2) <= radius &&
                      abs((p.cz - 0.5) * boxlen/2^p.level - cv) <= height, gas.data)
-println("hand-built cylinder + density : ", length(filtered_db), " rows, ",
-        round(sum(getvar(gas, :mass, :Msol, filtered_db=filtered_db)), sigdigits=6), " Msol")
 
 # the same thing as a region and a condition, units, exact boundary, and no geometry by hand
 reg = cylinder(3., 2.; center=[:bc], range_unit=:kpc)
 sel = filterdata(subregion(gas, reg, verbose=false), Above(:rho, 3, unit=:Msol_pc3), verbose=false)
-println("region × condition            : ", length(sel.data), " rows, ",
-        round(msum(sel, :Msol), sigdigits=6), " Msol   (split boundary)")
 
 sel = nothing; GC.gc()
 ```
@@ -582,15 +501,12 @@ object and understands derived quantities:
 ```julia
 finest   = @filter gas :level == gas.lmax          # Mera object → HydroDataType
 tbl_only = @filter gas.data :rho >= density        # raw table → IndexedTable
-println("@filter on the object : ", typeof(finest).name.name, ", ", length(finest.data), " cells")
-println("@filter on the table  : ", typeof(tbl_only).name.name, ", ", length(tbl_only), " rows")
 
 # @apply chains several table-level conditions
 filtered_db = @apply gas.data begin
     @where :rho >= density
     @where abs((:cz - 0.5) * boxlen/2^:level - cv) <= height
 end
-println("@apply pipeline       : ", length(filtered_db), " rows")
 
 finest = nothing; tbl_only = nothing; filtered_db = nothing; GC.gc()
 ```
@@ -609,12 +525,6 @@ whenever the threshold is physical, say the unit and let `Above` or `Below` do t
 macro_hot = @filter gas :T > 1e4                             # 1e4 in CODE units, not Kelvin
 unit_hot  = filterdata(gas, Above(:T, 1e4, unit=:K), verbose=false)
 
-println("@filter gas :T > 1e4        : ", length(macro_hot.data), " cells")
-println("Above(:T, 1e4, unit=:K)     : ", length(unit_hot.data), " cells   of ", length(gas.data))
-println("1e4 code units is really    : ", round(1e4 * gas.info.scale.K, sigdigits=4), " K")
-println("this run's gas spans        : ", round(minimum(getvar(gas, :T, :K)), sigdigits=3),
-        " .. ", round(maximum(getvar(gas, :T, :K)), sigdigits=3), " K")
-
 macro_hot = nothing; unit_hot = nothing; GC.gc()
 ```
 
@@ -624,9 +534,6 @@ thr = 4. / gas.scale.Msol_pc3
 mask_a = map(row -> row.rho < thr, gas.data)             # predicate over rows
 mask_b = getvar(gas, :rho, :Msol_pc3) .< 4.              # broadcast over a getvar array
 mask_c = getmask(gas, Below(:rho, 4, unit=:Msol_pc3))    # the value-space verb
-
-println("all three agree : ", mask_a == mask_b == mask_c, "   (", count(mask_c), " cells)")
-println("type            : ", typeof(mask_c))
 
 mask_a = nothing; mask_b = nothing; mask_c = nothing; GC.gc()
 ```

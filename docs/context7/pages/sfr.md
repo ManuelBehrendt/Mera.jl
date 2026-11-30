@@ -27,8 +27,6 @@ using Mera
 info  = getinfo(300, joinpath(MERA_EXAMPLES, "RAMSES/mw_L10"))
 parts = getparticles(info)
 gas   = gethydro(info)
-println("particles loaded : ", length(parts.data))
-println("hydro cells      : ", length(gas.data))
 ```
 
 ## Star-formation history
@@ -44,10 +42,6 @@ line saying so. The next section covers that.
 ```julia
 t, s = sfr(parts; tbinsize=20.0)     # t = left bin edges [Myr], s = SFR [M☉/yr]
 
-println("number of time bins  : ", length(t))
-println("time range     [Myr] : ", (first(t), last(t)))
-println("peak SFR     [M☉/yr] : ", maximum(s))
-println("mean SFR     [M☉/yr] : ", sum(s)/length(s))
 @show sum(s) * 20.0 * 1e6            # ≈ total stellar mass formed [M☉]
 ```
 
@@ -63,13 +57,10 @@ integrate the current mass exactly as stored. It is ignored, with a warning, whe
 column is in use, since that is already the birth mass.
 
 ```julia
-println("this run recorded eta_sn = ", info.part_info.eta_sn)
 
 t0, s0 = sfr(parts; tbinsize=20.0, eta_sn=0)     # off: the current mass, as stored
 t2, s2 = sfr(parts; tbinsize=20.0)               # default: the run's own eta_sn
 
-println("peak SFR, correction off [M☉/yr] : ", maximum(s0))
-println("peak SFR, run's eta_sn   [M☉/yr] : ", maximum(s2))
 ```
 
 ## Current SFR from one snapshot
@@ -80,19 +71,11 @@ lifetime-averaged rate. For each window Δt, `SFR(Δt) = M⋆(age ≤ Δt) / Δt
 ```julia
 snap = sfr_snapshot(parts)        # default windows [5, 10, 100] Myr
 
-println("windows         [Myr] : ", snap.windows)
-println("SFR per window [M☉/yr]: ", snap.sfr)
-println("lifetime mean  [M☉/yr]: ", snap.sfr_mean)
-println("n_stars               : ", snap.n_stars)
-println("stellar mass    [M☉]  : ", snap.stellar_mass_Msol)
-println("mass field used       : ", snap.mass_field)
 ```
 
 ```julia
 # custom look-back windows
 snap2 = sfr_snapshot(parts; windows=[5.0, 10.0, 50.0, 100.0])
-println("custom windows  [Myr] : ", snap2.windows)
-println("SFR per window [M☉/yr]: ", snap2.sfr)
 ```
 
 ## Depletion time & star-formation efficiency
@@ -105,11 +88,6 @@ println("SFR per window [M☉/yr]: ", snap2.sfr)
 sfr_now = snap.sfr[2]                                  # current SFR from the 10 Myr window [M☉/yr]
 d = depletion_time(gas, sfr_now; mask = getvar(gas, :rho, :nH) .> 27)   # dense star-forming gas
 
-println("SFR used        [M☉/yr] : ", d.sfr)
-println("M_gas (dense)   [M☉]    : ", d.M_gas_Msol)
-println("depletion time  [Gyr]   : ", d.t_depl_Gyr)
-println("⟨t_ff⟩ (mass-w)  [Myr]   : ", d.t_ff_mw_Myr)
-println("epsilon_ff (KM)         : ", d.eps_ff)
 ```
 
 The per-cell free-fall time is itself a `getvar` field `:freefall_time` (= √(3π/32Gρ)),
@@ -117,7 +95,6 @@ correct in any time unit.
 
 ```julia
 tff = getvar(gas, :freefall_time, :Myr)
-println("per-cell t_ff [Myr] range : ", extrema(tff))
 ```
 
 ## Plot: the star-formation history

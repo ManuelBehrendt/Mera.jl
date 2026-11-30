@@ -41,14 +41,23 @@ transfer, and handles cosmological runs throughout.
 
 <table><tr><td>
 
-**🤖 Ask AI about Mera.** A chat answers questions from Mera's documentation: on
-[Mera's Context7 page](https://context7.com/manuelbehrendt/mera.jl?tab=chat), and as the chat button at the
-bottom right of every page of the [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/).
+**🤖 Mera with AI**
 
-Claude Code, Codex, Cursor and Copilot can look up the documentation themselves while they write
-your code, through Context7
-([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)),
-and any chat assistant can be given the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt).
+- **Ask a quick question:** use the chat button at the bottom right of every
+  [documentation](https://manuelbehrendt.github.io/Mera.jl/stable/) page, or the [chat on Context7](https://context7.com/manuelbehrendt/mera.jl?tab=chat).
+  Nothing to install.
+- **Let your coding assistant write Mera code** (Claude Code, Codex, Cursor, Copilot):
+  [connect Context7](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant) once, and it looks up Mera's
+  documentation by itself.
+- **Teach your assistant Mera's rules for good:**
+  [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill),
+  one line in a terminal or a ZIP for the Claude app.
+- **See how the code computes something:** [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl),
+  a wiki of Mera's source code with its own chat for questions about the code.
+- **Any other chat:** paste the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt) into it.
+
+<sub>All of it in one place, with the checks worth doing on AI answers:
+[Using Mera with an AI assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/).</sub>
 
 </td><td width="230">
 
@@ -93,7 +102,7 @@ Every quantity comes in the unit you name. The same calls work on particles and 
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.11.1+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.11.2+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -420,12 +429,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.1+multicode | Julia 1.13.2 | 8 threads
+Mera v1.11.2+multicode | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.1+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.2+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -515,10 +524,11 @@ including what the attribution block should contain and what makes a recipe usab
 - **New here?** Start with the Getting Started track: [First Steps](https://manuelbehrendt.github.io/Mera.jl/stable/00_multi_FirstSteps/),
   [Coming from Other Tools](https://manuelbehrendt.github.io/Mera.jl/stable/switching_to_mera/), and
   [Julia for Simulation Analysis](https://manuelbehrendt.github.io/Mera.jl/stable/julia_for_simulation_analysis/)
-- **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/)
-  has a short grounding file to give it, and the checks worth keeping in whatever it writes. Coding
-  assistants can look Mera up on [Context7](https://context7.com/manuelbehrendt/mera.jl)
-  ([how to connect](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Connect-a-coding-assistant)). Experimental
+- **Working with an AI assistant?** [Using an AI Assistant](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/): the chat, Context7,
+  the Mera skill, DeepWiki, and the checks worth keeping in whatever it writes
+- **How is a quantity computed?** [How Quantities Are Computed](https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/) gives
+  the formulas, and [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) (written by an AI) shows
+  where they are in the code
 - **[Tutorials](https://github.com/ManuelBehrendt/Notebooks/tree/master/Mera-Docs)**: step-by-step Jupyter notebooks
 - In the REPL, `?getvar` shows the docstring and `getvar()` (no args) prints the full derived-quantity catalogue
 
@@ -659,7 +669,7 @@ when a new version ships and what moved in it.
   algorithms are all welcome.
 - **Add a reader for your simulation code**: the analysis never looks at the file format, so a
   reader is the only piece a new code needs. [How to add a reader](https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/) walks
-  through it.
+  through it, and [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl) gives an overview of the code to find your way around.
 - **Show that your project works with Mera**: paste the badge into your own README.
 
   [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)

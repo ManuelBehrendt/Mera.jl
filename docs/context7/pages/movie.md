@@ -26,14 +26,10 @@ MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera
 using Mera
 run  = joinpath(MERA_EXAMPLES, "RAMSES/timeseries_sedov3d")
 tmp  = mktempdir()
-println("temp output dir : ", tmp)
 
 # one column-density frame per output (numeric maps, no files written).
 # `outputs` picks a subset; leave it out and every output in the run is used.
 m = getmovie(run, :sd; outputs=1:36, res=256)
-println("frames          : ", length(m.frames))
-println("frame size      : ", size(m.frames[1]))
-println("output numbers  : ", m.outputs)
 ```
 
 ## How it works (no scratch images)
@@ -114,15 +110,10 @@ override.
 # orbit, then step time: a turn at every snapshot
 orbit = getmovie(run, :sd; angles=0:120:240, fov=0.3, fov_unit=:standard,
                  aperture=:square, inclination=50, res=64, verbose=false)
-println("angles : ", length(orbit.frames), " frames from ",
-        length(unique(orbit.outputs)), " outputs")
 
 # orbit while time passes: one frame per snapshot, at a moving angle
 turning = getmovie(run, :sd; sweep=(0, 180), fov=0.3, fov_unit=:standard,
                    aperture=:square, inclination=50, res=64, verbose=false)
-println("sweep  : ", length(turning.frames), " frames, each a different time and angle")
-println("every frame the same size: ",
-        all(size(f) == size(orbit.frames[1]) for f in orbit.frames))
 ```
 
 The same call works on particles. The weighting differs between the two paths (particles take a
@@ -134,8 +125,6 @@ gravity-plus-particle series.
 ```julia
 prun = joinpath(MERA_EXAMPLES, "RAMSES-PUBLIC/sedov3d_grav_part")
 pm   = getmovie(prun, :sd; datatype=:particles, res=64, verbose=false)
-println("particle frames : ", length(pm.frames), "  size ", size(pm.frames[1]))
-println("outputs         : ", pm.outputs)
 ```
 
 ## Save to a GIF
@@ -146,7 +135,6 @@ single animated GIF. `tags=:output` burns the output number onto each frame.
 ```julia
 gif = joinpath(tmp, "density.gif")
 savemovie(m, gif; tags=:output)
-println("wrote GIF       : ", gif, "  (", filesize(gif), " bytes)")
 ```
 
 ## Saving: colormap, scaling, steady brightness
@@ -160,7 +148,6 @@ savemovie(m, gif2;
           clip       = (0.0, 0.999),
           tags       = :time,        # "t = … Myr" on each frame
           fps        = 8)
-println("wrote          : ", gif2, "  (", filesize(gif2), " bytes)")
 ```
 
 - **`colorrange=:global`** (default) computes a single range over *all* frames, so the movie
@@ -198,11 +185,9 @@ savemovie(m, gif3;
           tags = (:output, :time),          # two stacked lines
           tag_position = :bottomright,
           tag_color    = :yellow)
-println("two-line tags  : ", basename(gif3))
 
 gif4 = joinpath(tmp, "density_custom.gif")
 savemovie(m, gif4; tags = captions)         # custom per-frame strings
-println("custom tags    : ", basename(gif4))
 ```
 
 Set `annotate=false` to print the labels without drawing them on the frames.
@@ -218,7 +203,6 @@ without re-running [`getmovie`](@ref):
 jld = joinpath(tmp, "density.jld2")
 savemovie(m, jld)                           # .jld2 ⇒ persists the object
 m2 = loadmovie(jld)
-println("reloaded frames: ", length(m2.frames), "  (identical: ", length(m2.frames) == length(m.frames), ")")
 ```
 
 `savemovie` switches on the extension: `.gif` encodes a movie, `.jld2` persists the object.
@@ -259,7 +243,6 @@ for (k, A) in enumerate(m.frames)
 end
 out_gif = joinpath(tmp, "from_frames.gif")
 moviefromframes(framedir, out_gif; fps = 10)
-println("assembled      : ", out_gif, "  (", filesize(out_gif), " bytes)")
 ```
 
 …or feed the PNGs to `ffmpeg` for an MP4:

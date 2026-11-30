@@ -76,7 +76,6 @@ Everything below varies *what* we put through this same pipeline.
 the object's fields).
 
 ```julia
-println("RT run? ", info.rt, "    nvarrt = ", info.nvarrt, "  (= 4 × nGroups)")
 info.rt_variable_list      # the per-group symbols Mera exposes: :Np1, :Fx1, :Fy1, :Fz1, …
 ```
 
@@ -394,11 +393,6 @@ nH   = mean(getvar(gas, :n_HII) .+ getvar(gas, :n_HI))        # total H [cm^-3]
 R_S  = (3Ndot / (4π * alpha_B * nH^2))^(1/3) / kpc            # asymptotic Strömgren radius [kpc]
 t    = info.time * info.scale.s; t_rec = 1 / (alpha_B * nH)
 r_I  = R_S * (1 - exp(-t / t_rec))^(1/3)                      # time-dependent I-front [kpc]
-println("n_H              = ", round(nH, sigdigits=3), " cm^-3")
-println("R_S (asymptotic) = ", round(R_S, digits=2), " kpc")
-println("r_I(t=", round(info.time*info.scale.Myr, digits=0), " Myr) = ", round(r_I, digits=2),
-        " kpc   (t_rec = ", round(t_rec/3.156e13, digits=0), " Myr)")
-println("measured front   = ", round(r_front, digits=2), " kpc   → still expanding toward R_S")
 ```
 
 ## Summary, RT calls at a glance

@@ -74,8 +74,6 @@ info = getinfo(400, joinpath(MERA_EXAMPLES, "RAMSES/manu_sim_sf_L14"))
 # cap the refinement (lmax=10) and load only the central box, so the finders run in seconds
 gas  = gethydro(info; lmax=10, xrange=[-5,5], yrange=[-5,5], zrange=[-5,5],
                 center=[:bc], range_unit=:kpc);
-println("cells loaded : ", length(gas.data))
-println("box length   : ", gas.boxlen, " kpc")
 ```
 
 Select cells above 100 cm⁻³, link within 0.2 kpc, and keep clumps with ≥ 5 cells:
@@ -86,15 +84,11 @@ cat = clumpfind(gas, :rho;
                 linking_length=0.2, pos_unit=:kpc,    # link within 0.2 kpc
                 mass_unit=:Msol, min_members=5)       # keep clumps with >= 5 cells
 
-println("number of clumps : ", length(cat))
-println()
-println(cat)                       # ClumpCatalog summary
 ```
 
 ```julia
 # the most massive clump is a NamedTuple
 c1 = cat[1]
-println("largest clump:")
 @show c1.id
 @show c1.n_members
 @show c1.mass
@@ -147,8 +141,6 @@ fof   = clumpfind(gas, ThresholdFoF(:rho; threshold=1e2, threshold_unit=:nH, lin
 cores = clumpfind(gas, DensityWatershed(:rho; threshold=1e2, threshold_unit=:nH,
                                         linking_length=0.4, persistence=0.3))
 
-println("ThresholdFoF     : ", length(fof),   " clumps")
-println("DensityWatershed : ", length(cores), " clumps (saddle-split)")
 ```
 
 ### Gravitational boundedness
@@ -192,7 +184,6 @@ regardless of the order listed. A non-empty `validators` overrides the
 ```julia
 big = clumpfind(gas, ThresholdFoF(:rho; threshold=1e2, threshold_unit=:nH, linking_length=0.2);
                 validators=[MinMembers(10), Custom(c -> c.mass > 1e4)])
-println("clumps passing the validator chain: ", length(big))
 ```
 
 ```julia
@@ -209,8 +200,6 @@ The same call works on particles (e.g. cluster-finding on stars):
 stars = getparticles(info; xrange=[-5,5], yrange=[-5,5], zrange=[-5,5],
                      center=[:bc], range_unit=:kpc);
 cats  = clumpfind(stars, :mass; threshold=0.0, linking_length=0.5, min_members=10)
-println("stellar groups found : ", length(cats))
-println(cats)
 ```
 
 **Choosing parameters.** `linking_length` should be a few times the local resolution, comparable to
@@ -303,11 +292,8 @@ present), ready for `DataFrame` / `CSV.write`:
 
 ```julia
 masses = [c.mass for c in cat]
-println("mass range [Msol] : ", extrema(masses))
 
 tbl = clumptable(cat)
-println("table columns     : ", keys(tbl))
-println("search meta       : ", cat.meta)
 ```
 
 See also [`getclumps`](@ref) to load a RAMSES-produced clump catalog instead of finding clumps
@@ -317,8 +303,6 @@ yourself, and [Off-axis Projection](06_offaxis_Projection.md) for tilted maps to
 
 ```julia
 m, Ngt = clump_massfunction(cat; cumulative=true)
-println("cumulative mass-function bins : ", length(m))
-println("N(>= M_min)                   : ", first(Ngt))
 ```
 
 ```julia
@@ -356,7 +340,6 @@ Run it on any [`projection`](@ref) result to segment a map above a threshold:
 ```julia
 sd2  = projection(gas, :sd, :Msol_pc2; pxsize=[0.1, :kpc], center=[:bc])
 cat2 = clumpfind(sd2, :sd; threshold=50.0, connectivity=8)   # regions >= 50 Msol/pc^2
-println("2D regions found : ", length(cat2))
 length(cat2) > 0 && println("largest region   : ", cat2[1].n_members, " pixels, mass ",
                             round(cat2[1].mass, sigdigits=4))
 ```

@@ -40,7 +40,6 @@ run  = joinpath(MERA_EXAMPLES, "RAMSES/timeseries_sedov3d")
 
 # discover the outputs available in the run
 co = checkoutputs(run)
-println("outputs found : ", co.outputs)
 ```
 
 ## A real example: a 3-D Sedov blast
@@ -55,7 +54,6 @@ ts = timeseries(run, d -> (
         ncells  = length(d.data),
      ); time_unit = :standard)
 
-println(ts)
 ```
 
 The result is an `IndexedTables` table, one row per output, with `output` and `time`
@@ -126,9 +124,6 @@ movie = timeseries(run,
                    outputs = [1, 7, 13], time_unit = :standard)
 
 frames = columns(movie).value      # a vector of 2-D maps, one per output
-println("number of frames : ", length(frames))
-println("frame size       : ", size(frames[1]))
-println("peak Sigma/frame : ", round.(maximum.(frames), sigdigits=4))
 ```
 
 That stack of maps is what a movie is made of. Two ways to go from here:
@@ -176,7 +171,6 @@ tssel = timeseries(run, d -> length(d.data);
                    xrange = [0.4, 0.6], yrange = [0.4, 0.6], zrange = [0.4, 0.6],
                    time_unit = :standard, verbose = false)
 
-println(tssel)
 ```
 
 Snapshots are processed **sequentially**, so the loop never multiplies memory across

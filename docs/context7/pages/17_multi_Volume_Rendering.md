@@ -84,7 +84,6 @@ function show_image!(pos, m; title="")
     image!(ax, x0..x1, y0..y1, m.image)     # the image is indexed [ix, iy], like a map
     return ax
 end
-println("gas cells = ", length(gas.data), ",  threads = ", Threads.nthreads())
 ```
 
 ## 3. The first picture
@@ -95,8 +94,6 @@ from the data unless you set it.
 ```julia
 t = @elapsed m = volumerender(gas, :rho; unit=:nH, colorrange=(1e-2, 1e2), colormap=:inferno,
                               opacity_gamma=2.5, tau_unit_length=[120, :pc], exposure=2.5, view...)
-println(m, "   (", round(t, digits=1), " s)")
-println(m.look)
 
 fig = Figure(size=(820, 520))
 show_image!(fig[1, 1], m; title="density, volume rendered")
@@ -418,8 +415,6 @@ moviefromframes("frames", "orbit.gif"; fps=25)
 orbit = volumeorbit(gas, :rho; unit=:nH, angles=0:60:300, inclination=70, fov=16, fov_unit=:kpc,
                     center=[:bc], pxsize=[60, :pc], colorrange=(1e-2, 1e2), colormap=:inferno,
                     opacity_gamma=2.5, tau_unit_length=[120, :pc], exposure=2.5, verbose=false)
-println(length(orbit), " frames of ", size(orbit[1].image), " pixels, one look: ",
-        all(f -> f.look === orbit[1].look, orbit))
 
 fig = Figure(size=(1150, 800))
 for (k, f) in enumerate(orbit)
@@ -445,7 +440,6 @@ path = volumepath(gas, :rho; unit=:nH, colorrange=(1e-2, 1e2), colormap=:inferno
                              (inclination=80, azimuth=120, fov=16),    # tilt and turn
                              (inclination=80, azimuth=240, fov=5)],    # turn on and move in
                   frames=6, res=440, fov_unit=:kpc, verbose=false)
-println("pixel size per frame [pc]: ", round.([f.pixsize * gas.scale.pc for f in path], digits=1))
 
 fig = Figure(size=(1150, 800))
 for (k, f) in enumerate(path)
@@ -508,8 +502,6 @@ for radius in (4, 8, 16)
 end
 
 slope(x, y) = (log(y[end]) - log(y[1])) / (log(x[end]) - log(x[1]))
-println("\ntime ~ pixels^", round(slope(pix, tpix), digits=2),
-        "   and   time ~ cells^", round(slope(ncell, tcell), digits=2))
 
 fig = Figure(size=(1000, 380))
 ax1 = Axis(fig[1, 1], xscale=log10, yscale=log10, xlabel="megapixels", ylabel="time [s]",

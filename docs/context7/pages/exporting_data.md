@@ -130,7 +130,6 @@ become one column each.
 prof = profile(gas, :r_cylinder, :rho; center=[:bc], xunit=:kpc, unit=:nH, nbins=20)
 exportdata(prof, "fig4_profile.csv"; note="Figure 4: radial density profile")
 
-println(split(readline("fig4_profile.csv"), ','))
 ```
 
 ## Plain values
