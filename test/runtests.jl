@@ -125,6 +125,7 @@ if isempty(_focus)
         tinclude("75_mask_equivalence_tests.jl")     # data-free metamorphic: getvar(mask=m) == getvar()[m] on every data type
         tinclude("76_public_fixtures_tests.jl")     # analytic oracles on the reproducible public RAMSES fixtures (self-guarded)
         tinclude("77_sinks_tests.jl")            # data-free: the sink-particle reader (synthetic csv is the oracle)
+        tinclude("93_checking_claims_tests.jl")   # every block of docs/src/checking_claims.md runs and its checks are true (public data)
         tinclude("38_report_tests.jl")           # report cards, units, colormaps; the engine tests self-gate on data
 
         # The analytic correctness oracles. These were included in the data-dependent tier below,

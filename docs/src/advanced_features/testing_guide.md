@@ -25,9 +25,9 @@ There are four ways to run the suite:
 # 1. Data-free only (what CI runs):
 MERA_SMOKE_ONLY=1 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
-# 2. With the public test simulations, every test they can back:
-MERA_TEST_DATA="$(testdata/fetch_fixtures.sh --quiet)" MERA_SMOKE_ONLY=1 \
-    julia --project -e 'using Pkg; Pkg.test("Mera")'
+# 2. With the public test simulations, every test they can back. Download them once with
+#    download_testdata() in Julia or testdata/fetch_fixtures.sh; the suite finds them:
+julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # 3. Everything, with all data (the maintainer's machine):
 julia --project -e 'using Pkg; Pkg.test("Mera")'
@@ -36,8 +36,9 @@ julia --project -e 'using Pkg; Pkg.test("Mera")'
 UPLOAD=1 ./scripts/run_local_coverage.sh
 ```
 
-Set `MERA_SMOKE_ONLY=1` in mode 2. Without it, the suite treats the data as complete and also looks
-for the maintainer's unpublished runs, which then fail as missing.
+Modes 2 and 3 are the same command: the suite runs the tests of the data it finds. The tests for
+the maintainer's research simulations run only when their folder (`RAMSES/` under the data root)
+is there, so with the public simulations alone they skip themselves.
 
 Measured in October 2026 on an Apple-silicon laptop, Julia 1.12: mode 3 runs about 8000 tests in
 about 25 minutes. Mode 1 runs about 2170 tests in four to seven minutes, on GitHub Actions too.
@@ -49,7 +50,7 @@ When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are 
 
 | variable | effect |
 |---|---|
-| `MERA_TEST_DATA` | the data root. If it is not set, the suite uses the maintainer's drive and then `testdata/fixtures/` (where `fetch_fixtures.sh` downloads to), whichever holds a `RAMSES-PUBLIC` folder |
+| `MERA_TEST_DATA` | the data root. If it is not set, the suite uses the maintainer's drive, then `testdata/fixtures/` (where `fetch_fixtures.sh` downloads to), then `~/.julia/mera_testdata` (where `download_testdata()` downloads to), whichever holds a `RAMSES-PUBLIC` folder |
 | `MERA_SMOKE_ONLY=1` | run only the always-run block: Aqua, units, types, the analytic oracles, region algebra, kernels, the reader registry, and the public-fixture oracles when that data is present. CI sets it |
 | `MERA_FOCUS=a.jl,b.jl` | run only the listed files, useful for one file or for mutation testing |
 | `MERA_QUIET_PROGRESS=1` | hide the per-file progress lines (`[suite +2m10s] (12) file.jl`) |
@@ -138,7 +139,7 @@ Five workflows live in `.github/workflows/`:
 | workflow | trigger | purpose |
 |---|---|---|
 | `CI.yml` | push and pull request to `master` and `multicode` | the data-free block (`MERA_SMOKE_ONLY=1`) on Julia 1.10, 1.11, 1.12 and 1.13, each on Ubuntu, macOS and Windows: twelve jobs. Uploads the `ci-smoke` coverage from the 1.12 Ubuntu job |
-| `fixtures.yml` | manual (`workflow_dispatch`) | downloads the public simulations and runs their oracles. Manual for now: it can run on every push once each data-backed file checks for its own simulation |
+| `fixtures.yml` | manual (`workflow_dispatch`) | downloads the public simulations and runs their oracles. Started by hand for now |
 | `documentation.yml` | push, pull request, tags | builds this site and deploys it to <https://manuelbehrendt.github.io/Mera.jl>. Deploys run one at a time, so pushing `master` and `multicode` together is safe |
 | `CompatHelper.yml` | daily | opens pull requests that raise the `[compat]` bounds in `Project.toml` |
 | `TagBot.yml` | registry comment | creates the GitHub release and tag once a version is registered |
@@ -245,12 +246,16 @@ branch, a region bound, and confirming that the matching test fails.
 
 ## For JOSS reviewers
 
+Each claim of the paper is checked in a few lines on [Checking Mera's Claims](../checking_claims.md),
+which also maps the review checklist to the places that answer it.
+
 1. **Without any data**: `MERA_SMOKE_ONLY=1 julia --project -e 'using Pkg; Pkg.test("Mera")'`
    passes. Aqua.jl runs seven static checks (undefined exports, unbound type parameters, method
    ambiguities among Mera's own methods, project extras, stale dependencies, compat bounds, type
    piracy); `test/README.md` lists the three deliberate exemptions.
-2. **With the public data**: `download_testdata()` fetches the fifteen simulations, and mode 2
-   above runs every check they can back, including RAMSES's own reference solutions.
+2. **With the public data**: `download_testdata()` fetches the fifteen simulations, and
+   `Pkg.test("Mera")` then runs every check they can back, including RAMSES's own reference
+   solutions and every check on [Checking Mera's Claims](../checking_claims.md).
 3. **Coverage**: see the two badges and the section above.
 4. **Reproducibility**: every public simulation can be regenerated from its namelist in
    `testdata/namelists/`, and each has a known answer.

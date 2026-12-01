@@ -8,6 +8,10 @@
   <a href="https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf">📄 Paper (submitted to JOSS)</a>
 </h3>
 
+<p align="center">
+  👉 <a href="https://manuelbehrendt.github.io/Mera.jl/dev/checking_claims/"><img src="https://img.shields.io/badge/reviewers-check%20every%20claim%20of%20the%20paper-red?style=for-the-badge" alt="For reviewers: check every claim of the paper"></a> 👈
+</p>
+
 <h3>
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/">📖 Documentation</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/where_to_start/">Where to start</a> ·
@@ -564,9 +568,10 @@ means in each, and which simulation backs which test.
 # smoke/oracle tests only (what CI runs)
 MERA_SMOKE_ONLY=1 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
-# with the public test simulations (downloaded once, 307 MB): every test they can back
-MERA_TEST_DATA="$(testdata/fetch_fixtures.sh --quiet)" MERA_SMOKE_ONLY=1 \
-    julia --project -e 'using Pkg; Pkg.test("Mera")'
+# with the public test simulations (downloaded once, 307 MB), which the suite finds by itself:
+# every test they can back
+julia --project -e 'using Mera; download_testdata()'
+julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # full suite (requires the maintainer's research simulations as well)
 MERA_TEST_DATA=/path/to/Mera-Tests julia --project -e 'using Pkg; Pkg.test("Mera")'
@@ -604,11 +609,8 @@ therefore exercised only in the second number.
 
 The gap is closing. The public test simulations are published as release assets, and
 `.github/workflows/fixtures.yml` downloads them and runs the physics oracles and the RAMSES
-reference checks. That job is manual for now: the suite decides from one flag whether simulation
-data is present, so once it is told yes it also reaches for the runs that are not published, and a
-hosted runner fails on missing data instead of on a defect. Wiring it to every push needs those
-tests to check for the one fixture they use. Until then the oracles run before each release, on
-the machine where every simulation is mounted.
+reference checks. That job is still started by hand, so the oracles also run before each release,
+on the machine where every simulation is mounted.
 
 ## Ambient Study Music
 

@@ -229,14 +229,14 @@ simulations, each with a known answer, either a law that follows from its own se
 values published by the RAMSES developers:
 
 ```julia
-ENV["MERA_TEST_DATA"] = download_testdata()
-ENV["MERA_SMOKE_ONLY"] = "1"      # the tier the public simulations can back
+download_testdata()               # the fifteen simulations, about 300 MB
 using Pkg; Pkg.test("Mera")
 ```
 
-`MERA_SMOKE_ONLY` matters here. Setting `MERA_TEST_DATA` alone tells the suite that simulation data
-is present, and it then also reaches for runs that are not published, so it would fail on something
-you never had. With the flag you get every test the public simulations can actually support.
+The suite finds the downloaded simulations by itself and runs every test they can back. Tests that
+need the maintainer's research simulations, which are not published, skip themselves.
+[Checking Mera's Claims](checking_claims.md) shows the claims of the paper checked in a few lines
+each.
 
 What each tier of that suite proves, and which simulation backs which test, is set out in
 the [Testing Framework](advanced_features/testing_guide.md).
