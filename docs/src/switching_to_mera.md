@@ -232,12 +232,16 @@ round-trip ok: true  (4060.3 MB on disk)
 
 [JuliaCall](https://juliapy.github.io/PythonCall.jl/stable/juliacall/) runs Julia inside a Python
 session, so a Python script can call Mera and get NumPy arrays back. Install it with
-`pip install juliacall`; the first import sets up Julia by itself. Then install Mera once:
+`pip install juliacall numpy`, then add Mera once, before Julia starts:
 
 ```python
-from juliacall import Main as jl
-jl.seval('import Pkg; Pkg.add("Mera")')    # once
+import juliapkg
+juliapkg.add("Mera", "02f895e8-fdb1-4346-8fe6-c721699f5126")   # once
 ```
+
+The first `import juliacall` then sets up Julia and Mera together. Add packages this way rather
+than with `Pkg.add` inside a running session: a package that is replaced while it is loaded can
+break the compilation of the packages that depend on it.
 
 Mera's functions are attributes of `jl`. A Julia symbol such as `:g` is written `jl.Symbol("g")`:
 

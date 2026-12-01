@@ -8,13 +8,16 @@
 import os
 import sys
 
-from juliacall import Main as jl
+import juliapkg
 
 root = os.path.abspath(sys.argv[1])
 checkout = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-jl.seval("import Pkg")
-jl.Pkg.develop(path=checkout)        # the docs use Pkg.add("Mera")
+# the docs add the registered Mera; here it is this checkout. Either way juliapkg sets up the
+# environment before Julia starts, so no package is replaced while it is loaded
+juliapkg.add("Mera", "02f895e8-fdb1-4346-8fe6-c721699f5126", dev=True, path=checkout)
+
+from juliacall import Main as jl
 jl.seval("using Mera")
 
 # the code of the docs page, on the Sedov blast instead of "/path/to/simulation"
