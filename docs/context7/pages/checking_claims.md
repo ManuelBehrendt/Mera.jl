@@ -9,7 +9,9 @@ laptop, with test simulations of a few MB each.
 !!! note "This page checks itself"
     Every code block on this page runs in Mera's test suite, in order, and each check must return
     `true` ([test 93](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/93_checking_claims_tests.jl)).
-    A change to Mera that breaks a claim breaks the tests.
+    The continuous integration runs it on every push
+    ([fixtures workflow](https://github.com/ManuelBehrendt/Mera.jl/actions/workflows/fixtures.yml)),
+    so a change to Mera that breaks a claim breaks the tests.
 
 ## For reviewers of the paper
 
@@ -402,6 +404,16 @@ There is no second code in the release to show this on. Test
 [62](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/62_reader_registry_tests.jl)
 registers a small reader for a made-up code and checks that `getinfo` and `gethydro` reach it.
 Page: [Adding a Reader](adding_a_reader.md).
+
+### 2.16 Calling Mera from Python
+
+> Python users can call it through JuliaCall.
+
+[Calling Mera from Python](switching_to_mera.md#Calling-Mera-from-Python) shows how: Mera's
+functions are called from a Python session, and columns and maps come back as NumPy arrays. The
+example is Python, so test 93 cannot run it; the continuous integration runs it on every push
+instead, on the same Sedov blast
+([`test/python/juliacall_example.py`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/python/juliacall_example.py)).
 
 ## 3. More evidence in the documentation
 
