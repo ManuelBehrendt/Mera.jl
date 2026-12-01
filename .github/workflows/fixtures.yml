@@ -91,6 +91,18 @@ jobs:
           JULIA_NUM_THREADS: "4"
         run: julia --project -e 'using Pkg; Pkg.test("Mera")'
 
+      # The Python example of docs/src/switching_to_mera.md, through JuliaCall. JuliaCall finds
+      # the Julia that setup-julia installed and makes its own environment with this checkout.
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true' && matrix.set == 'small'
+        with:
+          python-version: '3.12'
+      - name: Mera from Python
+        if: steps.gate.outputs.run == 'true' && matrix.set == 'small'
+        run: |
+          pip install juliacall
+          python test/python/juliacall_example.py testdata/fixtures
+
       # The measured diagnostics: what each oracle actually got, next to what theory says.
       # Useful on a failure, and the artifact a reviewer can inspect without running anything.
       - name: Upload diagnostics
