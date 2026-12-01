@@ -8,7 +8,7 @@
 
 This file is a compact grounding for an AI assistant. It is not a tutorial. It states the data
 model, the vocabulary, the mistakes that are easy to make, and how to check that an answer is
-right. The current release is Mera 1.11.2 (`pkg> add Mera`); version numbers in docstring
+right. The current release is Mera 1.11.3 (`pkg> add Mera`); version numbers in docstring
 examples are illustrations. Everything below holds for Mera 1.11. Versions before 1.8 have none of
 the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
 Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
