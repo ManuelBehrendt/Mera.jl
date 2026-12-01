@@ -607,10 +607,10 @@ They differ because the data-backed tier reads real RAMSES output, and that data
 a hosted runner can hold. The readers, projections, region selection and mera-file round trips are
 therefore exercised only in the second number.
 
-The gap is closing. The public test simulations are published as release assets, and
-`.github/workflows/fixtures.yml` downloads them and runs the physics oracles and the RAMSES
-reference checks. That job is still started by hand, so the oracles also run before each release,
-on the machine where every simulation is mounted.
+The gap is closing. The public test simulations are published as release assets, and on every
+push `.github/workflows/fixtures.yml` downloads them and runs the physics oracles, the RAMSES
+reference checks and every check on
+[Checking Mera's Claims](https://manuelbehrendt.github.io/Mera.jl/dev/checking_claims/).
 
 ## Ambient Study Music
 
