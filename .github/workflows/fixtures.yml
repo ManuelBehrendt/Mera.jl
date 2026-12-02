@@ -16,13 +16,10 @@ on:
   # maintainer's complete set and reached for private runs a runner cannot have. The private
   # tests now run only when RAMSES/ is present (test/test_config.jl), so the public data alone
   # gives a clean run.
-  #
-  # multicode is not listed yet: its test_config.jl gets the same fix with the next merge from
-  # master. Add it then.
   push:
-    branches: [master, main]
+    branches: [master, main, multicode]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, multicode]
   schedule:
     - cron: '0 4 * * 1'
   workflow_dispatch:
