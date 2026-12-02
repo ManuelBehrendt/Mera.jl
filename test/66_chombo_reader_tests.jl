@@ -74,6 +74,21 @@ _rho_of(level, cx, cy, cz) = level * 1.0e6 + cx * 1.0e4 + cy * 1.0e2 + cz
         @test getinfo(7, dir, verbose=false).simcode == "CHOMBO"
     end
 
+    @testset "an .hdf5 file beside RAMSES outputs stays RAMSES" begin
+        mktempdir() do run
+            cp(joinpath(dir, only(filter(f -> endswith(f, ".hdf5"), readdir(dir)))),
+               joinpath(run, "my_map.hdf5"))
+            @test Mera.detect_simcode(run) === :chombo            # no RAMSES output yet
+            mkpath(joinpath(run, "output_00001"))
+            touch(joinpath(run, "output_00001", "info_00001.txt"))
+            @test Mera.detect_simcode(run) === :ramses
+            rm(joinpath(run, "output_00001", "info_00001.txt"))   # IO groups: info in group_00001/
+            mkpath(joinpath(run, "output_00001", "group_00001"))
+            touch(joinpath(run, "output_00001", "group_00001", "info_00001.txt"))
+            @test Mera.detect_simcode(run) === :ramses
+        end
+    end
+
     @testset "leaf extraction + exact tiling + value mapping" begin
         info = getinfo_chombo(7, dir, verbose=false)
         gas = gethydro_chombo(info, verbose=false)

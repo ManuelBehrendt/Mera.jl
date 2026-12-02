@@ -72,6 +72,9 @@ function detect_simcode(path::String)
     for rdr in _detect_hooks()
         rdr.detect(path) && return rdr.code
     end
+    # RAMSES before the other codes: a file the user saved next to the outputs (a map as .hdf5,
+    # say) must not make a RAMSES run look like a Chombo or FLASH one
+    _is_ramses_run(path) && return :ramses
     (isfile(path) && endswith(lowercase(path), ".athdf")) && return :athena
     (isfile(path) && _is_gadget_snapshot(path)) && return :gadget
     (isfile(path) && _is_flash_h5(path)) && return :flash
@@ -107,6 +110,19 @@ function detect_simcode(path::String)
         end
     end
     return :ramses
+end
+
+# A RAMSES run folder: some output_NNNNN/ holds info_NNNNN.txt, directly or in group_00001/
+# (IO groups).
+function _is_ramses_run(path::String)
+    isdir(path) || return false
+    for d in readdir(path)
+        m = match(r"^output_(\d+)$", d)
+        m === nothing && continue
+        isfile(joinpath(_iogroup_dir(joinpath(path, d), "info_$(m[1]).txt"), "info_$(m[1]).txt")) &&
+            return true
+    end
+    return false
 end
 
 # First *.hdf5 file in a directory (the Chombo/PLUTO-AMR snapshot).
