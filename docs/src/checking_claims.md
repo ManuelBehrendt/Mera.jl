@@ -246,8 +246,7 @@ Test [51](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/51_movie_te
 
 > For a region given as a value, such as `sphere(10)`, `Mera.jl` keeps the share of each cell that
 > lies inside, also when regions are combined and filtered, so a region and the rest of the volume
-> add up exactly. For a single box the share is exact. For other shapes `Mera.jl` counts how many of
-> 8 × 8 × 8 points in the cell lie inside, only in the cells that the edge cuts.
+> add up exactly. The share is exact for a box and sampled for other shapes.
 
 ```julia
 ball    = sphere(0.1; center=[:bc], range_unit=:cm)
@@ -256,7 +255,8 @@ outside = msum(subregion(gas, !ball), :g)
 isapprox(inside + outside, msum(gas, :g); rtol=1e-12)   # true
 ```
 
-The volume of a box is exact, and that of a sphere is right to the sampling:
+For other shapes `Mera.jl` counts how many of 8 × 8 × 8 points lie inside, only in the cells
+that the edge cuts. So the volume of a box is exact, and that of a sphere is right to the sampling:
 
 ```julia
 box = cuboid(xrange=[-0.1, 0.1], yrange=[-0.1, 0.1], zrange=[-0.1, 0.1],
@@ -348,8 +348,10 @@ Tests [89](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/89_export_
 
 ### 2.13 RAMSES restarts on any number of processes
 
-> `repartition` rewrites an output for any other number and copies every value bit for bit, and
-> `writeramses` writes one from the Mera data of a complete output.
+> `repartition` rewrites an output bit for bit so that RAMSES can restart on any number of MPI
+> processes, and `writeramses` writes one from Mera data.
+
+RAMSES itself stops when the number of processes differs from the one that wrote the output.
 
 ```julia
 three = mktempdir()
