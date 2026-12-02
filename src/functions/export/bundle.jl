@@ -202,7 +202,8 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
             sid = "#mera-" * replace(string(v), r"[^0-9A-Za-z.+-]" => "_")
             haskey(software, sid) || (software[sid] = OrderedDict{String,Any}(
                 "@id" => sid, "@type" => "SoftwareApplication", "name" => "Mera.jl", "version" => string(v),
-                "softwareVersion" => string(something(_sc_get(d, "environment", "mera_version"), v)), "url" => "https://github.com/ManuelBehrendt/Mera.jl", "identifier" => "https://doi.org/" * _MERA_CONCEPT_DOI))
+                "softwareVersion" => string(something(_sc_get(d, "environment", "mera_version"), v)), "url" => "https://github.com/ManuelBehrendt/Mera.jl", "identifier" => "https://doi.org/" * _MERA_CONCEPT_DOI,
+                "license" => _rocrate_ref(_spdx_license("MIT")["@id"])))
             instruments = Any[_rocrate_ref(sid)]
             script = _sc_get(d, "analysis", "script", "name")
             if script !== nothing
@@ -237,11 +238,12 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
     # RO-Crate 1.3 asks every root dataset for a description
     root["description"] = description === nothing ?
         "Files of an analysis made with Mera.jl, each with a record of how it was made." : string(description)
-    # the license as an entity of its own, so a reader of the crate sees its name, not only a link
-    lic = license === nothing ? Any[] :
-          Any[OrderedDict{String,Any}("@id" => "https://spdx.org/licenses/$(license)", "@type" => "CreativeWork",
-                                      "name" => string(license), "identifier" => string(license))]
+    # the licenses as entities of their own, so a reader of the crate sees their names, not only a
+    # link: the analysis license, and Mera's own (MIT) when a file was made by Mera
+    lic = license === nothing ? Any[] : Any[_spdx_license(license)]
     isempty(lic) || (root["license"] = _rocrate_ref(lic[1]["@id"]))
+    mit = _spdx_license("MIT")
+    isempty(software) || any(l -> l["@id"] == mit["@id"], lic) || push!(lic, mit)
     isempty(keywords) || (root["keywords"] = join(string.(keywords), ", "))
     isempty(people) || (root["author"] = [_rocrate_ref(p["@id"]) for p in people])
     isempty(actions) || (root["mentions"] = [_rocrate_ref(a["@id"]) for a in actions])
@@ -261,6 +263,10 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
     end
     return out
 end
+
+# a license named by its SPDX identifier, as an RO-Crate entity
+_spdx_license(id) = OrderedDict{String,Any}("@id" => "https://spdx.org/licenses/$(id)", "@type" => "CreativeWork",
+                                            "name" => string(id), "identifier" => string(id))
 
 """
     meraproject(dir; title=nothing, verbose=true) -> String
