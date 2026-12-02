@@ -139,7 +139,7 @@ Five workflows live in `.github/workflows/`:
 | workflow | trigger | purpose |
 |---|---|---|
 | `CI.yml` | push and pull request to `master` and `multicode` | the data-free block (`MERA_SMOKE_ONLY=1`) on Julia 1.10, 1.11, 1.12 and 1.13, each on Ubuntu, macOS and Windows: twelve jobs. Uploads the `ci-smoke` coverage from the 1.12 Ubuntu job |
-| `fixtures.yml` | push and pull request to `master`, weekly, and by hand | downloads the public simulations and runs every test they back, including their oracles and every check on [Checking Mera's Claims](../checking_claims.md). The weekly and manual runs include the largest simulation |
+| `fixtures.yml` | push and pull request to `master` and `multicode`, weekly, and by hand | downloads the public simulations and runs every test they back, including their oracles and every check on [Checking Mera's Claims](../checking_claims.md). The weekly and manual runs include the largest simulation |
 | `documentation.yml` | push, pull request, tags | builds this site and deploys it to <https://manuelbehrendt.github.io/Mera.jl>. Deploys run one at a time, so pushing `master` and `multicode` together is safe |
 | `CompatHelper.yml` | daily | opens pull requests that raise the `[compat]` bounds in `Project.toml` |
 | `TagBot.yml` | registry comment | creates the GitHub release and tag once a version is registered |
