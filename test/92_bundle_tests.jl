@@ -83,6 +83,8 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         @test mera["@type"] == "SoftwareApplication" && mera["identifier"] == "https://doi.org/10.5281/zenodo.3675254"
         @test mera["softwareVersion"] == string(pkgversion(Mera))      # plain, machine-readable
         @test startswith(mera["version"], mera["softwareVersion"])       # may name the dev build
+        @test mera["license"]["@id"] == "https://spdx.org/licenses/MIT"   # Mera's own license
+        @test g["https://spdx.org/licenses/MIT"]["name"] == "MIT"
         # every entity a reference points to is in the graph
         refs = String[]
         walk(x) = x isa AbstractDict ? (haskey(x, "@id") && length(x) == 1 ? push!(refs, string(x["@id"])) :
@@ -99,6 +101,10 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         @test_logs (:warn, r"changed after their sidecar") bundle(dir; title="Other", verbose=false)
         @test _crate(dir)["./"]["name"] == "Other"
         @test_logs bundle(dir; verify=false, verbose=false)                 # not checked: no warning
+        # an analysis under MIT too: the license entity is there once
+        bundle(dir; license="MIT", verify=false, verbose=false)
+        mitcrate = _J92.read(read(joinpath(dir, "ro-crate-metadata.json"), String))["@graph"]
+        @test count(e -> e["@id"] == "https://spdx.org/licenses/MIT", mitcrate) == 1
         @test length(_crate(dir)["./"]["hasPart"]) == 7                     # re-running adds nothing
         @test "figures/fig 3.png" ∉ Mera._bundle_files(dir, false)          # recursive=false: top folder only
     end
