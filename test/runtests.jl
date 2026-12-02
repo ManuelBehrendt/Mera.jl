@@ -10,8 +10,10 @@
 #        MERA_SMOKE_ONLY=1 julia --project -e 'using Pkg; Pkg.test("Mera")'
 #      Runs only the always-run block: Aqua, units, types, analytic oracles, the reader
 #      registry, the IO layer, and the public-fixture oracles when RAMSES-PUBLIC is present.
-#      With MERA_TEST_DATA pointing at the public simulations (download_testdata()), this is
-#      every test that data can back.
+#
+#   Public test simulations: after `using Mera; download_testdata()` a plain Pkg.test("Mera")
+#   finds them in ~/.julia/mera_testdata and runs their tests, no variables needed. The tests
+#   that need the maintainer's private simulations (RAMSES/) skip themselves.
 #
 #   3. Full run + coverage (laptop, for Codecov upload):
 #        ./scripts/run_local_coverage.sh
@@ -131,6 +133,7 @@ if isempty(_focus)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (synthetic snapshots + stdin-driven batch flows)
         tinclude("66_chombo_reader_tests.jl")  # data-free: Chombo/PLUTO-AMR reader contract (synthetic 2-level HDF5; leaf extraction + Orion mapping)
         tinclude("83_amrex_reader_tests.jl")          # data-free: AMReX/BoxLib container + Quokka layer (synthetic 2-level plotfile; geometry, leaves, temperature cascade, particles)
+        tinclude("93_checking_claims_tests.jl")   # every block of docs/src/checking_claims.md runs and its checks are true (public data)
         tinclude("38_report_tests.jl")           # report cards, units, colormaps; the engine tests self-gate on data
 
         # The analytic correctness oracles. These were included in the data-dependent tier below,

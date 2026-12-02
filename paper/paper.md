@@ -33,10 +33,8 @@ simulations. The released version reads RAMSES [@Teyssier2002], a widely used co
 on an adaptive mesh, refined where more detail is needed, together with gravity, radiation,
 particles, sinks and clumps. `Mera.jl` reads all of it into Julia tables. It selects regions,
 derives quantities in any unit, and makes maps from any angle, volume renderings, profiles,
-clump catalogues and movies (\autoref{fig:avalon}). When one of its regions
-cuts through a cell, `Mera.jl` counts only the share of the cell inside it. Saved results record
-the snapshot, the versions of Julia and the packages, and checksums of the run's input files. Readers for other codes can be added and then use
-the same analysis.
+clump catalogues and movies (\autoref{fig:avalon}). Readers for other codes can be added and
+then use the same analysis.
 
 ![Gas surface density at 62° inclination and edge-on, velocity along the line of sight, temperature weighted by
 mass and stellar surface density of a simulated galaxy like the Milky Way from the AVALON project
@@ -95,7 +93,8 @@ region, levels and quantities. Columns that stay on disk until they are needed a
 ![Design of `Mera.jl`. Readers fill one data object per kind of data, a table with the metadata of
 the simulation. Saved results get a JSON
 record beside them. Labels in code font name the `Mera.jl` functions for each step. Dashed: readers in
-development.
+development [@Mignone2007; @Stone2020; @Fryxell2000; @Adams2015; @Zhang2019; @Wibking2022;
+@Springel2005; @Springel2021; @Springel2010].
 \label{fig:design}](software_design.png){ width=100% }
 
 **Each kind of data has its own type.** Gas cells, particles, gravity, radiation, clumps and sinks
@@ -114,20 +113,19 @@ snap  = loadall("path/to/run", 390; components=(:hydro, :particles))
 gas, stars = snap.hydro, snap.particles
 disc  = face_on(gas; aperture=12, range_unit=:kpc)   # centre and spin axis
 
-# maps like those of Fig. 1, any quantity in any unit: gas and stars share
-# one function and one camera, a view about 32 kpc wide with 35 pc pixels
+# one camera for gas and stars, any quantity in any unit
 cam   = (axis=disc.angmom, inclination=62, center=disc.center,
          fov=16, fov_unit=:kpc, pxsize=[35, :pc])
 maps  = projection(gas,   [:sd, :vlos, :T], [:Msol_pc2, :km_s, :K]; cam...)
 smap  = projection(stars, :sd, :Msol_pc2; cam...)
 
-# a ring in the disc: regions combine, cut cells count by their share
+# cold gas in a ring, cut cells count by their share
 cyl   = (axis=disc.angmom, center=disc.center, range_unit=:kpc)
 ring  = cylinder(10, 0.5; cyl...) \ cylinder(5, 0.5; cyl...)
 cold  = filterdata(subregion(gas, ring), Below(:T, 1e4; unit=:K))
-msum(cold, :Msol)                  # cold gas mass in the ring
-T     = getvar(cold, :T, :K)       # a plain array for any Julia package
-exportdata(maps, "maps.h5")        # maps with units and a FAIR record
+msum(cold, :Msol)
+T     = getvar(cold, :T, :K)       # a plain array
+exportdata(maps, "maps.h5")        # with a FAIR record
 ```
 
 ![Types of `Mera.jl`. White boxes are the objects a user works with, for example the results of
@@ -140,34 +138,28 @@ cell gives too much, and counting a cell only if its centre is inside can give t
 little. Both errors grow with the size of the cells at the edge, and in AMR these cells can be
 large. For a region given as a value, such as `sphere(10)`, `Mera.jl` keeps the share of each cell
 that lies inside, also when regions are combined and filtered, so a region and the rest of the
-volume add up exactly. For a single box the share is exact. For other shapes `Mera.jl` counts how
-many of 8 × 8 × 8 points in the cell lie inside, only in the cells that the edge cuts.
+volume add up exactly. The share is exact for a box and sampled for other shapes.
 
 **A record beside every result.** Mera files, exported maps and tables, clump catalogues and movies
-get a small JSON file beside them. Figures and renderings saved with a plotting package get the
-same record with one call to `writesidecar`. The record holds the snapshot, the units, the package
+get a small JSON file beside them. The record holds the snapshot, the units, the package
 versions, the thread count and checksums of the file, of the run's input files and, when Julia
 knows it, of the script. It is written by default, because a record that must be switched on is
 rarely switched on. Because the record sits beside the file and not inside it, this works for any
 file format and can be read without Julia. The price is that a file can be copied without its
 record, or changed after the record was written. `bundle` therefore checks each file against the checksum in its record and describes
 the folder as one RO-Crate [@SoilandReyes2022], a standard package for research data.
-`datacite` prepares the metadata of a run for a DOI.
 
 **Leaf cells are enough.** For the gas, each leaf cell implies its parent cells, so `Mera.jl` reads only the
 leaf cells, while a RAMSES output also stores every parent cell. A Mera file stores these tables, compressed in one JLD2 file [@JLD2]. It can be much smaller than
-the original and reloads much faster, but it is read whole. RAMSES restarts only on as many
-processes as wrote an output. `repartition` rewrites an output for any other number and copies
-every value bit for bit, and `writeramses` writes one from the Mera data of a complete output.
+the original and reloads much faster, but it is read whole. `repartition` rewrites an output bit
+for bit so that RAMSES can restart on any number of MPI processes, and `writeramses` writes one from Mera data.
 
 **The reader depends on the hydro code, the analysis on the kind of data.** A reader for another code
 needs two functions, one for the basic information of a snapshot and one that fills a table with the simulation data. `register_reader!` connects it to `getinfo`, `gethydro` and `getparticles`,
-and the analysis then works on the new data without further code. The price shows for a moving mesh
-such as AREPO. Its cells are currently stored as particles, so at region edges their share is only
-approximated. Readers for PLUTO [@Mignone2007], Athena++ [@Stone2020], FLASH [@Fryxell2000],
-Chombo [@Adams2015], AMReX [@Zhang2019]/Quokka [@Wibking2022], GADGET [@Springel2005;
-@Springel2021] and AREPO [@Springel2010] already use this function on a development branch and are
-not released yet.
+and the analysis then works on the new data without further code. Readers for several other hydro codes
+use this interface on a development branch and are not released yet. The price shows for the moving
+mesh of AREPO [@Springel2010]: its cells are currently stored as particles, so at region edges their
+share is only approximated.
 
 # Research impact statement
 
@@ -181,17 +173,16 @@ analysis tool of the AVALON simulation project (in preparation), which includes 
 
 # AI usage disclosure
 
-**Software.** All versions up to 1.7 (2018 to 2025) were written without generative AI. From the end
-of July 2025, during the work on version 1.8, I used Claude Code (Anthropic) extensively, with
-Claude Opus models from Opus 4 to Opus 5.5, to find bugs, extend the tests, optimise and parallelise
-functions, add features and draft documentation. The scientific goals, data model, numerical
-methods, public interface and design decisions are mine. I reviewed every change made with AI, and
+**Software.** Versions up to 1.7 (2018 to 2025) were written without generative AI. Since July 2025
+(version 1.8) I have used Claude Code (Anthropic) with Claude Opus 4 to 5.5 extensively to find bugs,
+extend tests, optimise and parallelise code, add features and draft documentation. The scientific
+goals, data model, methods, interface and design are mine. I reviewed every change made with AI, and
 each must pass the test suite.
 
-**Paper.** Claude Code with Claude Opus 5.5 was used to check this paper against the journal's
-guidelines and the released code, to draft and revise sections, to write the plotting scripts for
-\autoref{fig:design} and \autoref{fig:types}, and to edit the language. I checked all statements against the code, chose
-and edited the text, and take full responsibility for the content.
+**Paper.** I used Claude Code with Claude Opus 5.5 to check the paper against the guidelines and the
+code, draft and revise sections, write the plotting scripts for \autoref{fig:design} and
+\autoref{fig:types} and edit the language. I checked all statements against the code and take full
+responsibility for the content.
 
 # Acknowledgements
 
@@ -206,8 +197,7 @@ Foundation (GIF I-1341-303.7/2016) and the Excellence Cluster ORIGINS, funded by
 Forschungsgemeinschaft (DFG) under Germany's Excellence Strategy, EXC-2094-390783311. I am currently supported by an independent postdoctoral
 fellowship of the Center for Astrophysics and Planetary Science, Racah Institute of Physics, The
 Hebrew University of Jerusalem. The simulations used to develop and test the package were run on HPC
-systems of the Max Planck Computing and Data Facility (MPCDF). The funders had no role in the
-design of the software or in this paper.
+systems of the Max Planck Computing and Data Facility (MPCDF).
 
 
 # References

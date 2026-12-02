@@ -12,6 +12,8 @@
 #                                      silently replaced by some other directory
 #   2. the maintainer's external drive
 #   3. testdata/fixtures/            — inside this checkout, where fetch_fixtures.sh downloads to
+#   4. ~/.julia/mera_testdata/       — where download_testdata() puts them, so a reviewer who
+#                                      downloaded the public simulations only has to run the tests
 #
 # A candidate only counts if it actually contains RAMSES-PUBLIC; an empty directory left behind
 # by an interrupted download must not shadow a working one.
@@ -22,14 +24,20 @@ function _resolve_simulation_path()
     isempty(explicit) || return explicit
     for cand in (_EXTERNAL_ROOT,
                  normpath(joinpath(@__DIR__, "..", "testdata", "fixtures")),
-                 normpath(joinpath(pwd(), "testdata", "fixtures")))
+                 normpath(joinpath(pwd(), "testdata", "fixtures")),
+                 joinpath(DEPOT_PATH[1], "mera_testdata"))
         isdir(joinpath(cand, "RAMSES-PUBLIC")) && return cand
     end
     return _EXTERNAL_ROOT      # nothing found: report against the documented default
 end
 
 const SIMULATION_PATH = _resolve_simulation_path()
-const DATA_AVAILABLE = isdir(SIMULATION_PATH)
+
+# DATA_AVAILABLE means the maintainer's PRIVATE simulations (RAMSES/), not just any data folder.
+# It used to be isdir(SIMULATION_PATH), so a folder holding only the public simulations switched
+# on every test that reaches for spiral_clumps or spiral_ugrid, and 26 of them errored on missing
+# files. The public simulations have their own flag, PUBLIC_AVAILABLE, below.
+const DATA_AVAILABLE = isdir(joinpath(SIMULATION_PATH, "RAMSES"))
 
 # Smoke-only mode: run only data-independent tiers (Aqua + units).
 # Set MERA_SMOKE_ONLY=1 in CI so GitHub Actions runners skip data tests.
@@ -37,18 +45,25 @@ const SMOKE_ONLY = get(ENV, "MERA_SMOKE_ONLY", "0") == "1"
 
 # For CI: warn but don't error when data is unavailable
 if !DATA_AVAILABLE
-    @warn """
-    ========================================================================
-    SIMULATION DATA NOT FOUND
-    ========================================================================
-    Tests require simulation data at: $SIMULATION_PATH
+    if isdir(joinpath(SIMULATION_PATH, "RAMSES-PUBLIC"))
+        @info """
+        Public test simulations found at $SIMULATION_PATH: their tests run.
+        The maintainer's private simulations are not there: those tests are skipped.
+        """
+    else
+        @warn """
+        ========================================================================
+        TEST SIMULATIONS NOT FOUND
+        ========================================================================
+        Only the data-free tests will run. To run the tests on the public test
+        simulations as well (about 300 MB):
 
-    Running in CI mode: Only data-independent tests will execute.
-    Full test coverage requires local simulation data.
+            using Mera; download_testdata()
 
-    Override the path with: ENV["MERA_TEST_DATA"] = "/your/path"
-    ========================================================================
-    """
+        Or point the tests at a copy: ENV["MERA_TEST_DATA"] = "/your/path"
+        ========================================================================
+        """
+    end
 end
 
 # Test datasets configuration

@@ -18,8 +18,10 @@ MERA_TEST_DATA=/path/to/Mera-Tests julia --project -e 'using Pkg; Pkg.test("Mera
 ```
 
 Form 1 is the important one: **the suite runs and passes with no simulation data at all.** Missing
-data is detected (`DATA_AVAILABLE = isdir(SIMULATION_PATH)`), announced with a banner, and the
-data-backed tier is skipped — it is never an error and never a hang.
+data is detected, announced at the start, and the data-backed tier is skipped, which is never an
+error and never a hang. `DATA_AVAILABLE` is true only when the maintainer's research simulations
+(`RAMSES/` under the data root) are present; the public simulations have their own flag,
+`PUBLIC_AVAILABLE`.
 
 Form 3 is run on one configuration: **Julia 1.12 on macOS (Apple Silicon)**, with the fixtures on
 an external drive. CI never runs it (`MERA_SMOKE_ONLY=1`), so a regression that appears only on
@@ -117,7 +119,7 @@ reported, only ambiguities among Mera's own methods.
 
 ### Tier 2 — data-backed: integration against real RAMSES output
 
-Skipped unless `MERA_TEST_DATA` points at an existing directory. These are end-to-end tests:
+Skipped unless the data root holds the maintainer's research simulations (`RAMSES/`). These are end-to-end tests:
 read a real simulation from disk, compute, and check against reference values or invariants.
 They cover the reader → `getvar` → projection → region → export chain that synthetic data cannot
 fully exercise, notably the on-disk RAMSES formats and their historical variants.
@@ -160,8 +162,8 @@ It resolves in this order and downloads only as a last resort — `$MERA_TEST_DA
 maintainer's external drive (override with `FIXTURE_EXTERNAL_ROOT`), then `testdata/fixtures/`
 inside this checkout, which is also where downloads land. A damaged download already stops on its
 own: `curl -f` fails on a bad response and gzip carries its own CRC, so there is no checksum file to
-keep in step. `test_config.jl` resolves the same three locations, so the suite finds whatever the
-script left.
+keep in step. `test_config.jl` resolves the same three locations, and then `~/.julia/mera_testdata`, where
+`download_testdata()` puts them, so the suite finds whatever was downloaded.
 
 The fixtures are release **assets**, not repository files: Mera is a registered package, so
 anything committed to the tree would be downloaded by every `Pkg.add("Mera")` and would remain in
@@ -304,7 +306,7 @@ first baseline exists.
 
 | variable | effect |
 |---|---|
-| `MERA_TEST_DATA` | root of the simulation datasets. Absent or non-existent → Tier 2 skips |
+| `MERA_TEST_DATA` | root of the simulation datasets. Tier 2 runs only when `RAMSES/` is under it; the public-fixture tests run when `RAMSES-PUBLIC/` is |
 | `MERA_SMOKE_ONLY=1` | force Tier-1-only, regardless of what data is present (this is what CI sets) |
 | `MERA_FOCUS=a.jl,b.jl` | run only the named test files, in isolation — for spot-checking one file |
 | `MERA_BUFFER_SIZE`, `MERA_LARGE_BUFFERS`, `MERA_CACHE_ENABLED` | exercise the IO layer's tuning paths |

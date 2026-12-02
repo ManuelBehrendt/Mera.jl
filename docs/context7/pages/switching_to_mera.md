@@ -174,9 +174,50 @@ fn = joinpath(out, "output_" * lpad(nout, 5, '0') * ".jld2")
 - **Units are explicit, not attached.** Quantities are plain arrays; units enter as scale
   factors or unit symbols. This keeps everything zero-overhead but means *you* choose the unit
   at each call.
-- **Getting results back to Python takes a step.** `savedata` writes a Julia-side format, so
-  plan the handoff (`export_vtk`, your own column dump, or JuliaCall) rather than assuming
-  h5py can read it.
+- **Getting results back to Python takes a step.** `savedata` writes a Julia-side format that
+  h5py cannot rebuild. Use [`exportdata`](@ref) for HDF5, NumPy, FITS or CSV, or call Mera from
+  Python, as in the next section.
+
+## Calling Mera from Python
+
+[JuliaCall](https://juliapy.github.io/PythonCall.jl/stable/juliacall/) runs Julia inside a Python
+session, so a Python script can call Mera and get NumPy arrays back. Install it with
+`pip install juliacall numpy`, then add Mera once, before Julia starts:
+
+```python
+import juliapkg
+juliapkg.add("Mera", "02f895e8-fdb1-4346-8fe6-c721699f5126")   # once
+```
+
+The first `import juliacall` then sets up Julia and Mera together. Add packages this way rather
+than with `Pkg.add` inside a running session: a package that is replaced while it is loaded can
+break the compilation of the packages that depend on it.
+
+Mera's functions are attributes of `jl`. A Julia symbol such as `:g` is written `jl.Symbol("g")`:
+
+```python
+from juliacall import Main as jl
+jl.seval("using Mera")
+
+info = jl.getinfo(7, "/path/to/simulation")
+gas  = jl.gethydro(info)
+jl.msum(gas, jl.Symbol("Msol"))
+
+# a column as a NumPy array
+rho = jl.getvar(gas, jl.Symbol("rho"), jl.Symbol("g_cm3")).to_numpy()
+
+# longer Julia code as a function, called from Python
+surface_density = jl.seval("g -> projection(g, :sd, :Msol_pc2; pxsize=[100, :pc]).maps[:sd]")
+sd = surface_density(gas).to_numpy()
+```
+
+Use a Python with OpenSSL 3, such as one from conda or python.org. The Python that macOS ships
+uses an older SSL library, and the setup of JuliaCall stops with "Unsatisfiable requirements
+detected for package OpenSSL_jll". JuliaCall starts Julia with one thread unless
+`PYTHON_JULIACALL_THREADS` or `JULIA_NUM_THREADS` says otherwise; with more than one, also set
+`PYTHON_JULIACALL_HANDLE_SIGNALS=yes`, as JuliaCall recommends. The continuous integration runs
+this example on every push
+([`test/python/juliacall_example.py`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/python/juliacall_example.py)).
 
 **Next:** [Julia for Simulation Analysis](julia_for_simulation_analysis.md), environments,
 compile-time latency, memory habits and measured multithreading.

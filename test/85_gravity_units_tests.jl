@@ -124,7 +124,7 @@ function _poisson_slope(info, lev)
 end
 
 @testset "gravity units: a == -grad(phi)" begin
-    if !DATA_AVAILABLE
+    if !PUBLIC_AVAILABLE
         @info "85_gravity_units_tests: skipped, no simulation data"
     else
         # ── control: boxlen == 1, where a boxlen error cannot show ───────────────────────────
@@ -184,7 +184,7 @@ end
 
 @testset "gravity units: cosmological run, Poisson in physical units" begin
     pc = joinpath(SIMULATION_PATH, "RAMSES-PUBLIC/cosmo3d")
-    if !DATA_AVAILABLE || !isdir(pc)
+    if !PUBLIC_AVAILABLE || !isdir(pc)
         @info "85_gravity_units_tests: cosmo3d fixture not present, skipped"
     else
         # RAMSES solves for the peculiar potential in supercomoving units. Converting with the

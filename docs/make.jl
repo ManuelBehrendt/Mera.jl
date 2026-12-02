@@ -228,6 +228,7 @@ makedocs(modules = [Mera],
 		              "First Look"             => "first_look.md",
 		              "Composable Reports"     => "report.md",
 		              "Test Simulations & Testing" => Any[
+		                  "Checking Mera's Claims" => "checking_claims.md",
 		                  "The Test Simulations"   => "test_simulations.md",
 		                  "Testing Framework"      => "advanced_features/testing_guide.md"],
 		              "Getting Started"        => Any[

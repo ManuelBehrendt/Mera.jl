@@ -8,6 +8,10 @@
   <a href="https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf">📄 Paper (submitted to JOSS)</a>
 </h3>
 
+<p align="center">
+  👉 <a href="https://manuelbehrendt.github.io/Mera.jl/stable/checking_claims/"><img src="https://img.shields.io/badge/reviewers-check%20every%20claim%20of%20the%20paper-red?style=for-the-badge" alt="For reviewers: check every claim of the paper"></a> 👈
+</p>
+
 <h3>
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/">📖 Documentation</a> ·
   <a href="https://manuelbehrendt.github.io/Mera.jl/stable/where_to_start/">Where to start</a> ·
@@ -102,7 +106,7 @@ Every quantity comes in the unit you name. The same calls work on particles and 
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.11.2+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.11.3+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -429,12 +433,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.2+multicode | Julia 1.13.2 | 8 threads
+Mera v1.11.3+multicode | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.2+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.3+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -573,9 +577,10 @@ means in each, and which simulation backs which test.
 # smoke/oracle tests only (what CI runs)
 MERA_SMOKE_ONLY=1 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
-# with the public test simulations (downloaded once, 307 MB): every test they can back
-MERA_TEST_DATA="$(testdata/fetch_fixtures.sh --quiet)" MERA_SMOKE_ONLY=1 \
-    julia --project -e 'using Pkg; Pkg.test("Mera")'
+# with the public test simulations (downloaded once, 307 MB), which the suite finds by itself:
+# every test they can back
+julia --project -e 'using Mera; download_testdata()'
+julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # full suite (requires the maintainer's research simulations as well)
 MERA_TEST_DATA=/path/to/Mera-Tests julia --project -e 'using Pkg; Pkg.test("Mera")'
@@ -611,13 +616,10 @@ They differ because the data-backed tier reads real RAMSES output, and that data
 a hosted runner can hold. The readers, projections, region selection and mera-file round trips are
 therefore exercised only in the second number.
 
-The gap is closing. The public test simulations are published as release assets, and
-`.github/workflows/fixtures.yml` downloads them and runs the physics oracles and the RAMSES
-reference checks. That job is manual for now: the suite decides from one flag whether simulation
-data is present, so once it is told yes it also reaches for the runs that are not published, and a
-hosted runner fails on missing data instead of on a defect. Wiring it to every push needs those
-tests to check for the one fixture they use. Until then the oracles run before each release, on
-the machine where every simulation is mounted.
+The gap is closing. The public test simulations are published as release assets, and on every
+push `.github/workflows/fixtures.yml` downloads them and runs the physics oracles, the RAMSES
+reference checks and every check on
+[Checking Mera's Claims](https://manuelbehrendt.github.io/Mera.jl/stable/checking_claims/).
 
 ## Ambient Study Music
 

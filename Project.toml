@@ -1,6 +1,6 @@
 name = "Mera"
 uuid = "02f895e8-fdb1-4346-8fe6-c721699f5126"
-version = "1.11.2+multicode"
+version = "1.11.3+multicode"
 authors = ["Manuel Behrendt"]
 
 [deps]
@@ -49,6 +49,7 @@ WriteVTK = "64499a7a-5c06-52f2-abe2-ccb03c286192"
 
 [weakdeps]
 FITSIO = "525bcba6-941b-5504-bd06-fd0dc1a4d2eb"
+ImageMagick_jll = "c73af94c-d91f-53ed-93a7-00f77d67a9d7"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 
 [extensions]
@@ -74,6 +75,7 @@ HTTP = "1, 2"
 ImageTransformations = "0.9, 0.10"
 ImageIO = "0.6"
 ImageMagick = "1"
+ImageMagick_jll = "7.1.2002"
 IndexedTables = "1.0"
 JLD2 = "0.6"
 JLD2Lz4 = "0.1"
