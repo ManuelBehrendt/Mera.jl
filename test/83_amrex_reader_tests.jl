@@ -454,4 +454,10 @@ end
     end
 
     rm(tmp; recursive=true, force=true)
+    # a plotfile does not record γ: the keyword, then metadata.yaml, then 5/3 (with a note)
+    @testset "adiabatic index: keyword, metadata, default" begin
+        @test Mera._amrex_gamma(1.3, Dict("gamma" => 1.4), false) == 1.3
+        @test Mera._amrex_gamma(nothing, Dict("gamma" => 1.4), false) == 1.4
+        @test Mera._amrex_gamma(nothing, nothing, false) ≈ 5 / 3
+    end
 end

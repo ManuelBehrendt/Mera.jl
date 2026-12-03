@@ -351,7 +351,7 @@ end
 # ------------------------------------------------------------------------------------
 
 """
-    getinfo_quokka(output::Int, path::String; gamma=5/3, mu=1.0, prefix="plt",
+    getinfo_quokka(output::Int, path::String; gamma=nothing, mu=1.0, prefix="plt",
                    unit_length=nothing, unit_mass=nothing, unit_time=nothing,
                    unit_temperature=nothing, verbose=true) -> InfoType
 
@@ -371,7 +371,8 @@ CGS (`unit_* = 1`) the field is already kelvin. The `unit_length` / `unit_mass` 
 (`:kpc`, `:Msol`, `:Myr`, …) follows from the length/mass/time factors.
 
 **`gamma` and `mu`** are ASSUMPTIONS, not file contents: a plotfile records neither.
-`gamma` (default 5/3) sets the derived pressure; `mu` (default 1.0 atomic mass units) is
+`gamma` sets the derived pressure: pass the run's value (the problem's `EOS_Traits`); a `gamma`
+entry in `metadata.yaml` is used if present, else Mera assumes 5/3 and says so. `mu` (default 1.0 atomic mass units) is
 used only when `:temperature` has to be reconstructed from an energy density. Both are
 echoed in the summary and kept in [`amrex_provenance`](@ref). Derived temperature uses
 `info.constants.kB` / `amu` (after the metadata overlay).
@@ -379,7 +380,7 @@ echoed in the summary and kept in [`amrex_provenance`](@ref). Derived temperatur
 Feed the result to [`gethydro`](@ref) and [`getparticles`](@ref); `supports(info, …)` and
 [`amrex_extent`](@ref) tell you the rest.
 """
-function getinfo_quokka(output::Int, path::String; gamma::Real=5/3, mu::Real=1.0,
+function getinfo_quokka(output::Int, path::String; gamma=nothing, mu::Real=1.0,
                         prefix::String="plt",
                         unit_length::Union{Nothing,Real}=nothing,
                         unit_mass::Union{Nothing,Real}=nothing,
@@ -404,7 +405,8 @@ function getinfo_quokka(output::Int, path::String; gamma::Real=5/3, mu::Real=1.0
     _quokka_apply_constants!(consts, file_constants)
 
     info = InfoType()
-    info.gamma = Float64(gamma)
+    gamma = _amrex_gamma(gamma, meta, verbose)
+    info.gamma = gamma
     info.unit_l = L; info.unit_t = T; info.unit_m = M
     info.unit_d = M / L^3
     info.unit_v = L / T

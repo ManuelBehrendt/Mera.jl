@@ -294,6 +294,12 @@ if isempty(_focus)
         tinclude("73_arepo_realdata_validation.jl")
     end
 
+    # Five public codes on one Sedov explosion. Outside the gate for the same reason: the file
+    # guards itself on MERA_CODECOMPARE_DATA and is cheap to skip.
+    @testset "Sedov Code-Comparison Real-Data Validation" begin
+        tinclude("95_sedov_codecompare_realdata.jl")
+    end
+
 end
 end  # if isempty(_focus)
 

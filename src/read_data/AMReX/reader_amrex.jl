@@ -740,9 +740,22 @@ function amrex_extrema(info::InfoType)
     return out
 end
 
+# A plotfile does not record the adiabatic index. The keyword wins, then a `gamma` entry in
+# Quokka's metadata.yaml (if a version writes one), else 5/3 with a note: a wrong γ changes the
+# derived pressure, temperature and sound speed and nothing else shows it (a γ = 1.4 Sedov run
+# read as 5/3 had 67 % too much pressure while its total energy still came out right).
+function _amrex_gamma(gamma, meta, verbose::Bool)
+    gamma === nothing || return Float64(gamma)
+    g = meta isa AbstractDict ? get(meta, "gamma", nothing) : nothing
+    g isa Real && return Float64(g)
+    verbose && println("[Mera]: the plotfile does not record its adiabatic index; assuming " *
+                       "gamma = 5/3. Pass gamma= to getinfo if the run used another value.")
+    return 5 / 3
+end
+
 """
     getinfo_amrex(output::Int, path::String; unit_length=1.0, unit_density=1.0,
-                  unit_velocity=1.0, gamma=5/3, mu=1.0, varmap=AMREX_VARMAP,
+                  unit_velocity=1.0, gamma=nothing, mu=1.0, varmap=AMREX_VARMAP,
                   prefix="plt", verbose=true) -> InfoType
 
 Read an AMReX/BoxLib plotfile's metadata into a Mera `InfoType` (`simcode = "AMReX"`).
@@ -752,8 +765,10 @@ header of `read_data/AMReX/reader_amrex.jl` for the geometry mapping, and
 [`amrex_extent`](@ref) / [`amrex_domain`](@ref) for the two consequences of a non-cubic
 domain that does not start at the origin.
 
-`mu` (mean molecular weight, atomic mass units) is used only where `:temperature` has to
-be reconstructed from an energy density — see [`amrex_field_spec`](@ref) for the cascade.
+`gamma`, the adiabatic index, is not in a plotfile: pass the run's value. Without it Mera assumes
+5/3 and says so; it sets the derived pressure. `mu` (mean molecular weight, atomic mass units) is
+used only where `:temperature` has to be reconstructed from an energy density — see
+[`amrex_field_spec`](@ref) for the cascade.
 
 **Units.** A bare AMReX plotfile records no units, so the run is treated as dimensionless
 (`unit_* = 1`) unless you pass the run's CGS `unit_length` / `unit_density` /
@@ -762,13 +777,14 @@ Quokka runs carry their units in `metadata.yaml`; [`getinfo_quokka`](@ref) reads
 """
 function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
                        unit_density::Real=1.0, unit_velocity::Real=1.0,
-                       gamma::Real=5/3, mu::Real=1.0, varmap::AbstractDict=AMREX_VARMAP,
+                       gamma=nothing, mu::Real=1.0, varmap::AbstractDict=AMREX_VARMAP,
                        prefix::String="plt", verbose::Bool=true)
     plotdir = amrex_plotfile(output, path; prefix=prefix)
     pf = read_amrex_header(plotdir)
     _amrex_check_geometry(pf)
     info = InfoType()
-    info.gamma = Float64(gamma)
+    gamma = _amrex_gamma(gamma, nothing, verbose)
+    info.gamma = gamma
     info.unit_l = Float64(unit_length); info.unit_d = Float64(unit_density)
     info.unit_v = Float64(unit_velocity); info.unit_t = info.unit_l / info.unit_v
     info.unit_m = info.unit_d * info.unit_l^3
