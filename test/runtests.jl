@@ -298,6 +298,7 @@ if isempty(_focus)
     # guards itself on MERA_CODECOMPARE_DATA and is cheap to skip.
     @testset "Sedov Code-Comparison Real-Data Validation" begin
         tinclude("95_sedov_codecompare_realdata.jl")
+        tinclude("96_sedov_function_matrix_realdata.jl")
     end
 
 end
