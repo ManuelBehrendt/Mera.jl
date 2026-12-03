@@ -286,6 +286,12 @@ if isempty(_focus)
         tinclude("73_arepo_realdata_validation.jl")
     end
 
+    # The AGORA CosmoRun release, four codes on one halo. Outside the gate for the same reason:
+    # the file guards itself on MERA_AGORA_DATA and is cheap to skip.
+    @testset "AGORA CosmoRun Real-Data Validation" begin
+        tinclude("94_agora_realdata_validation.jl")
+    end
+
 end
 end  # if isempty(_focus)
 
