@@ -127,6 +127,27 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         @test_throws ArgumentError bundle(dir; simulation=42)
     end
 
+    @testset "citation and bundle: every code of every figure" begin
+        dir = mktempdir()
+        ramses = deepcopy(gas); ramses.info.simcode = "RAMSES"
+        arepo  = deepcopy(gas); arepo.info.simcode  = "AREPO"
+        keys_of(bib) = [m.captures[1] for m in eachmatch(r"@\w+\{([^,]+),", bib)]
+        # one figure, one panel per code: both codes are cited
+        two = joinpath(dir, "two_codes.png"); write(two, "png")
+        writesidecar(two, [ramses, arepo]; verbose=false)
+        k = keys_of(string(citation(two)))
+        @test "Teyssier2002" in k && "Springel2010" in k
+        @test count(startswith("Mera_"), k) == 1
+        # a folder of figures from different codes: bundle cites all of them, each once
+        d2 = mktempdir()
+        for (name, obj) in (("a.png", ramses), ("b.png", arepo), ("c.png", ramses))
+            write(joinpath(d2, name), "png"); writesidecar(joinpath(d2, name), obj; verbose=false)
+        end
+        bundle(d2; verify=false, verbose=false)
+        kb = keys_of(read(joinpath(d2, "software.bib"), String))
+        @test "Teyssier2002" in kb && "Springel2010" in kb && length(kb) == length(unique(kb))
+    end
+
     if !DATA_AVAILABLE
         @test_skip "Simulation data not available"
     else

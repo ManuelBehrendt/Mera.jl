@@ -78,12 +78,20 @@ function _citation_facts(rec::SimulationRecord)
     return (string(pkgversion(@__MODULE__)), _sc_get(d, "simulation", "code"), _sc_get(d, "physics"))
 end
 
+# A saved file: every code its sidecar names. A figure made from several simulations, one panel
+# per code, cites all of them; taking only the first left the others out.
 function _citation_facts(file::AbstractString)
     d = readsidecar(file; verify=false).data
     v = something(_sc_get(d, "environment", "mera_version"), string(pkgversion(@__MODULE__)))
-    srcs = _sc_sources(d)
-    code = isempty(srcs) ? nothing : _sc_get(first(srcs), "simcode")
-    return (string(v), code, nothing)
+    codes = unique(filter(!isnothing, [_sc_get(s, "simcode") for s in _sc_sources(d)]))
+    return (string(v), codes, nothing)
+end
+
+# Several saved files (an analysis folder): the Mera version of the first, the codes of all
+function _citation_facts(files::AbstractVector{<:AbstractString})
+    isempty(files) && return _citation_facts(nothing)
+    facts = [_citation_facts(f) for f in files]
+    return (first(facts)[1], unique(reduce(vcat, [f[2] for f in facts])), nothing)
 end
 
 function _citation_facts(x)
@@ -114,8 +122,9 @@ when the run has them).
 
 # Arguments
 - `source`: `nothing` for Mera alone; a data object, projection, profile or `InfoType`; a
-  [`SimulationRecord`](@ref); or a saved file with a sidecar (`"fig3.png"`), which gives the Mera
-  version that wrote it.
+  [`SimulationRecord`](@ref); a saved file with a sidecar (`"fig3.png"`), which gives the Mera
+  version that wrote it and every code it was made from; or a vector of such files, which cites
+  the codes of all of them.
 
 # Keywords
 - `file::String = nothing`: also write the BibTeX to this file, e.g. `"mera.bib"`.
@@ -138,7 +147,8 @@ See also [`provenance`](@ref), [`readsidecar`](@ref), [`datacite`](@ref).
 """
 function citation(source=nothing; file::Union{Nothing,AbstractString}=nothing)
     version, code, physics = _citation_facts(source)
-    entries = [_mera_bibtex(version); _code_papers(code, physics)]
+    codes = code isa AbstractVector ? code : [code]
+    entries = unique([_mera_bibtex(version); reduce(vcat, [_code_papers(c, physics) for c in codes]; init=String[])])
     bib = join(entries, "\n\n") * "\n"
     file === nothing || write(file, bib)
     return Text(bib)
