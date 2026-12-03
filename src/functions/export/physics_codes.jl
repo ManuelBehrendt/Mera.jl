@@ -15,71 +15,8 @@
 #   FLASH     the runtime parameters and the setup call stored in the file
 #   AMReX     the fields of the plotfile and the inputs in its job_info; Quokka's metadata.yaml
 #   GADGET    the Header flags, and AREPO's and GADGET-4's Config and Parameters groups
+#             (codes_gadget.jl)
 # ====================================================================================
-
-# the summary with every cross-code key; a key no source names stays `nothing` (unknown)
-function _physics_summary(pairs::Pair...)
-    s = OrderedDict{String,Any}(k => nothing for k in _PHYSICS_KEYS)
-    for (k, v) in pairs
-        haskey(s, k) || error("[Mera]: \"$k\" is not a physics summary key.")
-        s[k] = v
-    end
-    return s
-end
-
-# a process that is on: its settings, without the unknown ones; `true` when none are known
-function _on(pairs::Pair...)
-    d = OrderedDict{String,Any}(k => v for (k, v) in pairs if v !== nothing)
-    return isempty(d) ? true : d
-end
-
-# the physics record: the summary and the parameters behind it, without the empty ones
-function _physics_record(summary, extras::Pair...)
-    d = OrderedDict{String,Any}("summary" => summary)
-    for (k, v) in extras
-        (v === nothing || isempty(v)) || (d[k] = v)
-    end
-    return d
-end
-
-# the first value that is known
-_known(xs...) = (i = findfirst(!isnothing, xs); i === nothing ? nothing : xs[i])
-
-# a parameter value from text: yes/no and true/false, integers, floats (also 1d-3), else the text
-function _param_value(raw::AbstractString)
-    s = strip(raw)
-    l = lowercase(s)
-    l in ("yes", "true", ".true.") && return true
-    l in ("no", "false", ".false.") && return false
-    v = tryparse(Int, s)
-    v === nothing || return v
-    v = tryparse(Float64, replace(s, r"(?<=[0-9.])[dD](?=[-+]?\d)" => "e"))
-    return v === nothing ? String(s) : v
-end
-
-# the first of these files that exists
-_first_file(dirs, name) = (fs = filter(isfile, _files_named(dirs, (name,))); isempty(fs) ? nothing : first(fs))
-
-# `key value value ...` or `key = value` lines, under `[Section]` headers when there are any:
-# PLUTO's pluto.ini, ORION2's orion2.ini, GADGET's parameter files. `#` and `%` start comments.
-function _ini_sections(file)
-    (file === nothing || !isfile(file)) && return nothing
-    out = OrderedDict{String,Any}()
-    dest = out
-    for line in eachline(file)
-        s = strip(first(split(line, ('#', '%'))))
-        isempty(s) && continue
-        m = match(r"^\[(.+)\]$", s)
-        if m !== nothing
-            dest = out[strip(m.captures[1])] = OrderedDict{String,Any}()
-            continue
-        end
-        parts = split(s, (' ', '\t', '='); keepempty=false)
-        vals = _param_value.(parts[2:end])
-        dest[parts[1]] = length(vals) == 1 ? only(vals) : vals
-    end
-    return out
-end
 
 # ---- PLUTO and Chombo --------------------------------------------------------------
 
@@ -293,48 +230,4 @@ function _amrex_physics(info::InfoType)
     return _physics_record(summary, "fields" => fields,
                            "inputs" => _amrex_job_inputs(joinpath(m[:plotfile], "job_info")),
                            "metadata" => meta isa AbstractDict ? meta : nothing)
-end
-
-# ---- GADGET family -----------------------------------------------------------------
-
-# the attributes of an HDF5 group as a dictionary; `nothing` when the file has none of the groups
-function _gadget_group_attrs(f, groups)
-    g = findfirst(n -> haskey(f, n), groups)
-    g === nothing && return nothing
-    a = attributes(f[groups[g]])
-    return OrderedDict{String,Any}(k => read(a[k]) for k in sort!(collect(keys(a))))
-end
-
-_truthy(v) = v isa Number ? v != 0 : nothing
-
-function _gadget_physics(info::InfoType)
-    file = _gadget_file(info.output, info.path)
-    hdr, cfg, par, gasb = _gadget_open(file) do f
-        h = attributes(f["Header"])
-        hdr = OrderedDict{String,Any}(k => read(h[k]) for k in sort!(collect(keys(h))))
-        hdr["NumPart_Total"] = _gadget_npart_total(h)
-        gasb = haskey(f, "PartType0") && haskey(f["PartType0"], "MagneticField")
-        (hdr, _gadget_group_attrs(f, _AREPO_CONFIG_GROUPS), _gadget_group_attrs(f, ("Parameters",)), gasb)
-    end
-    # a parameters-usedvalues file next to the snapshot stands in for a missing Parameters group
-    par === nothing && (par = _ini_sections(_first_file(_snapshot_dirs(info.path), _GADGET_PARAMFILE)))
-    n = hdr["NumPart_Total"]
-    flag(k) = _truthy(get(hdr, k, nothing))
-    param(k) = par === nothing ? nothing : _truthy(get(par, k, nothing))
-    option(k...) = cfg === nothing ? nothing : any(o -> haskey(cfg, o), k)
-    method = info.simcode == "AREPO" ? "moving mesh" : info.simcode == "GADGET" ? "SPH" : nothing
-    summary = _physics_summary(
-        "hydro"              => n[1] > 0 ? _on("method" => method) : false,
-        "mhd"                => gasb || option("MHD"),
-        "gravity"            => _known(option("SELFGRAVITY") === true ? _on("pm_grid" => get(cfg, "PMGRID", nothing)) :
-                                       option("SELFGRAVITY"),
-                                       info.simcode == "GADGET" ? true : nothing),   # GADGET-2 always has gravity
-        "particles"          => any(>(0), n[2:end]),
-        "radiative_transfer" => cfg === nothing ? nothing : any(k -> k == "MRT" || startswith(k, "RT_"), keys(cfg)),
-        "cooling"            => _known(param("CoolingOn"), flag("Flag_Cooling"), option("COOLING")),
-        "star_formation"     => _known(param("StarformationOn"), flag("Flag_Sfr"), option("USE_SFR")),
-        "feedback"           => _known(flag("Flag_Feedback"), option("GFM_WINDS", "GFM_STELLAR_EVOLUTION")),
-        "sinks"              => _known(option("BLACK_HOLES", "SINK_PARTICLES"), n[6] > 0 ? true : nothing))
-    flags = OrderedDict{String,Any}(k => v for (k, v) in hdr if startswith(k, "Flag_"))
-    return _physics_record(summary, "header_flags" => flags, "config" => cfg, "parameters" => par)
 end

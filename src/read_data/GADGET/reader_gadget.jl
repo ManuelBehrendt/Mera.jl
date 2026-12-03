@@ -114,6 +114,31 @@ end
 # a GADGET snapshot in either format: HDF5 (SnapFormat 3) or binary (SnapFormat 1 and 2)
 _is_gadget_snapshot(fn::AbstractString) = _is_gadget_h5(String(fn)) || _is_gadget_binary(fn)
 
+# A GADGET-format run: a snapshot file itself, or a folder holding one. In a folder the first
+# .hdf5 that is not a group catalogue decides (a catalogue sorts before `snap_NNN.hdf5`), so a
+# Chombo or FLASH run with many .hdf5 files costs one open. GADGET-4 and AREPO keep the chunks
+# one level down in `snapdir_NNN/`, AGORA's GADGET-3 in `snapshot_NNN/`; without looking there,
+# `getinfo(32, path)` on an AREPO zoom looked for `output_00032/info_00032.txt`. GADGET-2 binary
+# snapshots have no extension (`snapshot_005`, `snapshot_005.0`): only files named like that are
+# opened, and only their first eight bytes are read.
+function _is_gadget_run(path::String)
+    isfile(path) && return _is_gadget_snapshot(path)
+    isdir(path) || return false
+    fs = readdir(path)
+    h5 = filter(f -> endswith(lowercase(f), ".hdf5") && !_is_groupcat_name(f), fs)
+    isempty(h5) || return _is_gadget_h5(joinpath(path, first(h5)))
+    for d in filter(f -> occursin(r"^snap(dir|shot)_\d+$", f) && isdir(joinpath(path, f)), fs)
+        for c in filter(f -> endswith(lowercase(f), ".hdf5"), readdir(joinpath(path, d)))
+            _is_gadget_h5(joinpath(path, d, c)) && return true
+        end
+        for c in filter(f -> occursin(r"_\d+(\.\d+)?$", f), readdir(joinpath(path, d)))
+            _is_gadget_binary(joinpath(path, d, c)) && return true
+        end
+    end
+    return any(f -> occursin(r"_\d+(\.\d+)?$", f) && isfile(joinpath(path, f)) &&
+                    _is_gadget_binary(joinpath(path, f)), fs)
+end
+
 # The GADGET HDF5 layout is shared by several codes; name the actual producer from header/group
 # markers so getinfo reports the real code (AREPO ≠ plain GADGET). AREPO (incl. IllustrisTNG) writes
 # a compile-time-flags group; SWIFT sets a `Header/Code` attribute. Falls back to GADGET.
@@ -136,8 +161,35 @@ const _GADGET_KNOWN_SUBCODES = ("GADGET", "AREPO", "SWIFT", "GIZMO")
 # holes. Types 2 and 3 depend on the run: the low-resolution dark matter of a cosmological zoom, or
 # the disk and bulge stars of an isolated galaxy (GADGET-2's convention). quicklook and the census
 # read this.
-_gadget_family_codes(info) = iscosmological(info) ? (stars=[4], dm=[1, 2, 3]) : (stars=[2, 3, 4], dm=[1])
-_gadget_type_name(p, info) = p in (2, 3) && iscosmological(info) ? "low-res DM ($p)" : _GADGET_FAMILY[p]
+_gadget_family_codes(info) = !iscosmological(info) ? (stars=[2, 3, 4], dm=[1]) :
+    (stars=[4], dm=_gadget_type5_is_dm(info) ? [1, 2, 3, 5] : [1, 2, 3])
+_gadget_type_name(p, info) = iscosmological(info) && (p in (2, 3) || (p == 5 && _gadget_type5_is_dm(info))) ?
+    "low-res DM ($p)" : _GADGET_FAMILY[p]
+
+# In a cosmological run PartType5 is not always black holes: AGORA's GADGET-3 run keeps its
+# outermost low-resolution dark matter there. Black holes carry their own fields (BH_Mass, …),
+# so a PartType5 with none of them is dark matter. Decided once per snapshot, from the first
+# chunk that holds the type; a binary snapshot names no fields and keeps the black-hole reading.
+const _GADGET_TYPE5_DM = Dict{Tuple{String,Int},Bool}()
+function _gadget_type5_is_dm(info)
+    # an info built in memory (no snapshot behind it) has no path to look at
+    (iscosmological(info) && isdefined(info, :path) && isdefined(info, :output)) || return false
+    output = round(Int, info.output)
+    get!(_GADGET_TYPE5_DM, (info.path, output)) do
+        try
+            for fn in _gadget_files(output, info.path)
+                r = _gadget_open(fn) do f
+                    haskey(f, "PartType5") || return nothing
+                    return !any(k -> startswith(k, "BH_"), keys(f["PartType5"]))
+                end
+                r === nothing || return r
+            end
+            return false
+        catch
+            return false
+        end
+    end
+end
 for code in _GADGET_KNOWN_SUBCODES                     # GADGET, AREPO, SWIFT, GIZMO
     _FAMILY_CODES[code] = _gadget_family_codes
 end
@@ -374,10 +426,10 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
                                       unit_density=unit_density, unit_velocity=unit_velocity)
         time = info.time
         # particle census from the header, by PartType (what types 2 and 3 are depends on the run,
-        # see _gadget_family_codes); 5 are black holes
+        # see _gadget_family_codes); 5 are black holes, or boundary dark matter
         fc = _gadget_family_codes(info)
         pinfo = _blankval(PartInfoType)
-        pinfo.Npart = sum(npart); pinfo.Nsinks = npart[6]
+        pinfo.Npart = sum(npart); pinfo.Nsinks = 5 in fc.dm ? 0 : npart[6]
         pinfo.Ndm = sum(npart[t + 1] for t in fc.dm); pinfo.Nstars = sum(npart[t + 1] for t in fc.stars)
         info.part_info = pinfo
         info.hydro = false; info.gravity = false; info.particles = true

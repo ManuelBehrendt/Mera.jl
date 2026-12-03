@@ -5,6 +5,8 @@
 # read on this branch add their own paper here, so those two files stay the same on both branches.
 # Every entry was checked against its Crossref record.
 #
+# The GADGET family (GADGET, AREPO, GIZMO, SWIFT) registers its papers in codes_gadget.jl.
+#
 # Keys: `_CODE_PAPERS` is looked up with the code name in upper case, `_CODE_CITATIONS` with the
 # name exactly as the reader stores it in `info.simcode`. Chombo itself has no journal paper with
 # a DOI; a Chombo file cites the code that wrote it (the `written_by` of its physics record):
@@ -61,68 +63,12 @@ const _MULTICODE_PAPERS = Dict(
       pages   = {1370},
       year    = {2019},
       doi     = {10.21105/joss.01370}
-    }""",
-    "AREPO" => """
-    @article{Springel2010,
-      author  = {Springel, Volker},
-      title   = {E pur si muove: Galilean-invariant cosmological hydrodynamical simulations on a moving mesh},
-      journal = {Monthly Notices of the Royal Astronomical Society},
-      volume  = {401},
-      pages   = {791--851},
-      year    = {2010},
-      doi     = {10.1111/j.1365-2966.2009.15715.x}
-    }""",
-    "GIZMO" => """
-    @article{Hopkins2015,
-      author  = {Hopkins, Philip F.},
-      title   = {A new class of accurate, mesh-free hydrodynamic simulation methods},
-      journal = {Monthly Notices of the Royal Astronomical Society},
-      volume  = {450},
-      pages   = {53--110},
-      year    = {2015},
-      doi     = {10.1093/mnras/stv195}
-    }""",
-    "SWIFT" => """
-    @article{Schaller2024,
-      author  = {Schaller, Matthieu and Borrow, Josh and Draper, Peter W. and Ivkovic, Mladen and McAlpine, Stuart and others},
-      title   = {Swift: a modern highly parallel gravity and smoothed particle hydrodynamics solver for astrophysical and cosmological applications},
-      journal = {Monthly Notices of the Royal Astronomical Society},
-      volume  = {530},
-      pages   = {2378--2419},
-      year    = {2024},
-      doi     = {10.1093/mnras/stae922}
     }""")
-
-# GADGET files do not say which GADGET wrote them, so a GADGET run lists both papers; keep the
-# one for your version.
-const _GADGET_PAPERS = ["""
-    @article{Springel2005,
-      author  = {Springel, Volker},
-      title   = {The cosmological simulation code GADGET-2},
-      journal = {Monthly Notices of the Royal Astronomical Society},
-      volume  = {364},
-      pages   = {1105--1134},
-      year    = {2005},
-      doi     = {10.1111/j.1365-2966.2005.09655.x}
-    }""", """
-    @article{Springel2021,
-      author  = {Springel, Volker and Pakmor, R{\\"u}diger and Zier, Oliver and Reinecke, Martin},
-      title   = {Simulating cosmic structure formation with the GADGET-4 code},
-      journal = {Monthly Notices of the Royal Astronomical Society},
-      volume  = {506},
-      pages   = {2871--2949},
-      year    = {2021},
-      doi     = {10.1093/mnras/stab1855}
-    }"""]
-
-_bibtex_doi(b::AbstractString) = match(r"doi\s*=\s*\{([^}]+)\}", b).captures[1]
 
 for (code, bib) in _MULTICODE_PAPERS
     _CODE_PAPERS[uppercase(code)] = [(when = nothing, bibtex = bib)]
     _CODE_CITATIONS[code] = _bibtex_doi(bib)
 end
-_CODE_PAPERS["GADGET"] = [(when = nothing, bibtex = b) for b in _GADGET_PAPERS]
-_CODE_CITATIONS["GADGET"] = _bibtex_doi(last(_GADGET_PAPERS))
 
 # Chombo files: the papers of the code that wrote them
 const _CHOMBO_PAPERS = (

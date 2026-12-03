@@ -536,6 +536,7 @@ include("read_data/RAMSES/hilbert3d.jl")
 # Data reader
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")
+include("read_data/external_readers.jl")      # shared by the frontends of the other codes
 include("read_data/PLUTO/reader_pluto.jl")   # PLUTO frontend (static uniform Cartesian grid)
 include("read_data/PLUTO/reader_chombo.jl")  # Chombo / PLUTO-AMR frontend (HDF5)
 include("read_data/Athena/reader_athena.jl") # Athena++ frontend (HDF5 .athdf MeshBlocks)
@@ -630,6 +631,8 @@ include("functions/export/sidecar.jl")
 include("functions/export/sidecar_read.jl")
 include("functions/export/simulation_record.jl")
 include("functions/export/citation.jl")
+include("functions/export/codes_shared.jl")     # shared by the FAIR records of the other codes
+include("functions/export/codes_gadget.jl")     # the GADGET family: papers, input files, physics
 include("functions/export/citation_codes.jl")   # multicode: the other codes' papers
 include("functions/export/input_files_codes.jl")   # multicode: the other codes' input files
 include("functions/export/physics_codes.jl")       # multicode: the other codes' physics

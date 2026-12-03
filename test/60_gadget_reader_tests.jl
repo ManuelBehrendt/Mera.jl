@@ -748,6 +748,27 @@ end
         info = getinfo_gadget(9, d2, verbose=false)
         @test info.unit_l ≈ 3.085678e24 / 0.7                         # Mpc/h, from `Units`
         @test sort(getvar(getparticles_gadget(info, verbose=false), :x, :Mpc)) ≈ [10.0, 50.0] ./ 0.7 rtol=1e-5
+
+        # PartType5 without black hole fields is boundary dark matter in a cosmological run
+        for (bh, d) in ((false, mktempdir()), (true, mktempdir()))
+            h5open(joinpath(d, "snap_003.hdf5"), "w") do f
+                hg = attributes(create_group(f, "Header"))
+                hg["BoxSize"] = 100.0; hg["Time"] = 0.5; hg["Redshift"] = 1.0; hg["HubbleParam"] = 0.7
+                hg["Omega0"] = 0.3; hg["OmegaLambda"] = 0.7
+                hg["NumPart_Total"] = UInt32[0, 2, 0, 0, 0, 1]
+                hg["MassTable"] = [0.0, 1.0, 0.0, 0.0, 0.0, 8.0]
+                for (t, n) in ((1, 2), (5, 1))
+                    g = create_group(f, "PartType$t")
+                    g["Coordinates"] = 50.0 .* ones(3, n); g["Velocities"] = zeros(Float32, 3, n)
+                    g["ParticleIDs"] = UInt32.(t .+ (1:n))
+                    (t == 5 && bh) && (g["BH_Mass"] = Float32[0.1])
+                end
+            end
+            i5 = getinfo_gadget(3, d, verbose=false)
+            @test (5 in Mera._gadget_family_codes(i5).dm) == !bh
+            @test i5.part_info.Nsinks == (bh ? 1 : 0)
+            @test (5 in Mera._collisionless_families(i5)) == !bh       # contamination follows
+        end
     end
 
     @testset "64-bit particle counts (NumPart_Total_HighWord)" begin

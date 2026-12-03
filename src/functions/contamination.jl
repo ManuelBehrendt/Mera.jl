@@ -31,10 +31,17 @@ end
 #
 # `candidates` is which PartTypes may be collisionless at all. In the GADGET-HDF5 family that
 # Mera reads, 0 is gas, 4 is stars and 5 is black holes — the same convention the reader itself
-# relies on to map GFM_* fields. They are excluded because they are baryonic, NOT because of
+# relies on to map GFM_* fields. A run that keeps boundary dark matter in PartType5 instead
+# (AGORA's GADGET-3) has no black hole fields there, and the reader then counts 5 as dark
+# matter; `candidate_families=:auto` follows it. They are excluded because they are baryonic, NOT because of
 # their mass: a black hole seed is heavier than a high-resolution DM particle and would
 # otherwise be flagged as boundary. Which of the remaining types is high-res versus boundary
 # is what gets derived.
+# the dark matter PartTypes of a GADGET-format run: 1, 2, 3, and 5 when it holds boundary DM
+_collisionless_families(info::InfoType) =
+    string(info.simcode) in _GADGET_KNOWN_SUBCODES && iscosmological(info) ?
+        Tuple(_gadget_family_codes(info).dm) : (1, 2, 3)
+
 function _classify_families(fam::AbstractVector, mass::AbstractVector;
                             ratio::Real=2.0, candidates=(1, 2, 3))
     fams = sort!(unique(Int.(fam)))
@@ -80,9 +87,10 @@ Returns a NamedTuple:
 | `distinct_masses` | number of distinct high-resolution masses inside `radius`; must be 1 |
 | `families` | `(highres, lowres, derived, masses, stats)` — `lowres` is what was **used** (so an explicit override is reflected), `derived` what the automatic rule found |
 
-Families are **derived, not assumed**. Among `candidate_families` (default `(1,2,3)` — the
-collisionless types in the GADGET-HDF5 convention Mera's reader already follows, so gas, stars
-and black holes are excluded as *baryonic* rather than by mass), the family with the lightest
+Families are **derived, not assumed**. Among `candidate_families` (default `:auto`: the dark
+matter types of the run, `(1,2,3)` in the GADGET-HDF5 convention Mera's reader follows, plus 5
+where the run keeps boundary dark matter there rather than black holes; gas, stars and black
+holes are excluded as *baryonic* rather than by mass), the family with the lightest
 median mass is the high-resolution one, and any family whose **lightest** member exceeds
 `ratio ×` that median is boundary.
 
@@ -112,7 +120,7 @@ See also [`getparticles`](@ref).
 function contamination(dataobject::PartDataType, center::Array{<:Any,1}, radius::Real;
                        range_unit::Symbol=:standard,
                        lowres_families=:auto,
-                       candidate_families=(1, 2, 3),
+                       candidate_families=:auto,
                        ratio::Real=2.0,
                        verbose::Bool=true)
 
@@ -133,6 +141,7 @@ function contamination(dataobject::PartDataType, center::Array{<:Any,1}, radius:
 
     fam  = collect(IndexedTables.select(dataobject.data, :family))
     mass = collect(getvar(dataobject, :mass))
+    candidate_families === :auto && (candidate_families = _collisionless_families(dataobject.info))
     cls  = _classify_families(fam, mass; ratio=ratio, candidates=candidate_families)
 
     lowfams = lowres_families === :auto ? cls.lowres : sort!(collect(Int, lowres_families))
@@ -211,7 +220,7 @@ function contamination(info::InfoType, center::Array{<:Any,1}, radius::Real;
                        range_unit::Symbol=:standard,
                        search_radius::Union{Nothing,Real}=nothing,
                        lowres_families=:auto,
-                       candidate_families=(1, 2, 3),
+                       candidate_families=:auto,
                        ratio::Real=2.0,
                        verbose::Bool=true)
 

@@ -6,8 +6,8 @@
 # their native body for :ramses), but registering it keeps supports/capabilities and
 # the docs capability matrix derived from one mechanism for every code.
 #
-# Detection: the built-in codes are recognised by detect_simcode's signature-file
-# chain (reader_pluto.jl); only NEW external codes need a `detect=` hook here.
+# Detection: GADGET, Quokka and AMReX claim their outputs with a `detect=` hook here, the
+# other built-in codes through detect_simcode's signature-file chain (reader_pluto.jl).
 # ====================================================================================
 
 function register_builtin_readers!()
@@ -103,6 +103,8 @@ function register_builtin_readers!()
         simcodes = ["GADGET", "AREPO", "SWIFT", "GIZMO"],
         name = "GADGET HDF5 snapshot layout",
         note = "Gas in this layout is particle data: load it with getparticles(info).",
+        # a RAMSES run stays RAMSES, even with a GADGET file (initial conditions, say) beside it
+        detect = path -> !_is_ramses_run(path) && _is_gadget_run(path), priority = 30,
         info = getinfo_gadget,
         particles = getparticles_gadget,
         groups = getgroups_gadget,

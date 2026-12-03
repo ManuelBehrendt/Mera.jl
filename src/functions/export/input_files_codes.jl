@@ -9,22 +9,9 @@
 # Where to look: the folder of the snapshot, then the folder above it. Codes often write their
 # snapshots into a subfolder of the run (PLUTO's `output_dir`, AREPO's `OutputDir`, a TNG
 # `snapdir_NNN/`), while the parameter file stays in the run folder. The first file of a name
-# wins, so a file next to the snapshot is preferred to one above it.
+# wins, so a file next to the snapshot is preferred to one above it. The helpers live in
+# codes_shared.jl, the GADGET family in codes_gadget.jl.
 # ====================================================================================
-
-# the folder of the snapshot (`info.path` may name the folder or the file itself) and its parent
-function _snapshot_dirs(dir::AbstractString)
-    dir = rstrip(isfile(dir) ? dirname(dir) : String(dir), '/')
-    parent = dirname(dir)
-    return parent == dir ? [dir] : [dir, parent]
-end
-
-# the files of these names in these folders, in that order
-_files_named(dirs, names) = [joinpath(d, n) for d in dirs for n in names]
-
-# the files in these folders whose names match `pattern`, e.g. Athena++'s athinput.<problem>
-_files_matching(dirs, pattern::Regex) =
-    [joinpath(d, f) for d in dirs if isdir(d) for f in sort(readdir(d)) if occursin(pattern, f)]
 
 # PLUTO and PLUTO-AMR (Chombo output): the runtime parameters and the compile-time setup
 _pluto_input_files(info::InfoType) =
@@ -48,9 +35,3 @@ function _amrex_input_files(info::InfoType)
     plotdir = amrex_meta(info)[:plotfile]
     return [joinpath(plotdir, "job_info"), joinpath(plotdir, "metadata.yaml")]
 end
-
-# GADGET family: the parameters the run used and the build options. AREPO and GADGET-4 write
-# parameters-usedvalues into the output folder; param.txt and Config.sh are the names their
-# examples use for the parameter file and the build options.
-_gadget_input_files(info::InfoType) =
-    _files_named(_snapshot_dirs(info.path), (_GADGET_PARAMFILE, "param.txt", "Config.sh"))
