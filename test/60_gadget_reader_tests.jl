@@ -788,6 +788,104 @@ end
         end
     end
 
+    # GADGET-3, GIZMO and AGORA's AREPO name the star and metal fields without the GFM_ prefix;
+    # StellarFormationTime is a scale factor only in a cosmological run
+    @testset "StellarFormationTime, Metallicity and InitialStellarMass (GADGET-3, GIZMO)" begin
+        function write_stars(fn; cosmo)
+            h5open(fn, "w") do f
+                hg = attributes(create_group(f, "Header"))
+                hg["BoxSize"] = 100.0; hg["HubbleParam"] = 0.7
+                hg["Time"] = cosmo ? 0.25 : 1.0; hg["Redshift"] = cosmo ? 3.0 : 0.0
+                hg["Omega0"] = cosmo ? 0.3 : 0.0; hg["OmegaLambda"] = cosmo ? 0.7 : 0.0
+                hg["NumPart_Total"] = UInt32[2, 0, 0, 0, 2, 0]; hg["MassTable"] = zeros(6)
+                g0 = create_group(f, "PartType0")
+                g0["Coordinates"] = 50.0 .* ones(3, 2); g0["Velocities"] = zeros(Float32, 3, 2)
+                g0["ParticleIDs"] = UInt32[1, 2]; g0["Masses"] = Float32[1, 1]
+                g0["Metallicity"] = Float32[0.02 0.01; 0.5 0.5; 0.5 0.5]   # (3, N): row 1 is the total
+                g4 = create_group(f, "PartType4")
+                g4["Coordinates"] = 50.0 .* ones(3, 2); g4["Velocities"] = zeros(Float32, 3, 2)
+                g4["ParticleIDs"] = UInt32[3, 4]; g4["Masses"] = Float32[1, 1]
+                g4["Metallicity"] = Float32[0.004, 0.008]
+                g4["StellarFormationTime"] = Float32[0.125, 0.2]
+                g4["InitialStellarMass"] = Float32[1.5, 1.5]
+            end
+        end
+        dc = mktempdir(); write_stars(joinpath(dc, "snap_007.hdf5"); cosmo=true)
+        ic = getinfo_gadget(7, dc, verbose=false)
+        @test all(in(ic.particles_variable_list), (:aform, :age, :zform, :metallicity, :minit))
+        @test count(==(:metallicity), ic.particles_variable_list) == 1
+        pc = getparticles_gadget(ic, verbose=false)
+        @test getvar(pc, :metallicity) ≈ [0.02, 0.01, 0.004, 0.008] rtol=1e-6      # stored as Float32
+        st = getparticles_gadget(ic; families=[4], verbose=false)
+        @test getvar(st, :zform) ≈ [7.0, 4.0]                          # 1/a - 1
+        @test all(getvar(st, :age, :Gyr) .> 0) && getvar(st, :minit) ≈ [1.5, 1.5]
+        di = mktempdir(); write_stars(joinpath(di, "snap_007.hdf5"); cosmo=false)
+        ii = getinfo_gadget(7, di, verbose=false)
+        @test !(:aform in ii.particles_variable_list) && !(:age in ii.particles_variable_list)
+        @test :minit in ii.particles_variable_list
+        @test !(:aform in propertynames(getparticles_gadget(ii; families=[4], verbose=false).data.columns))
+    end
+
+    # GADGET-4: per-type Header arrays are NTYPES long, the cosmology lives in Parameters, and
+    # the Config group that AREPO also writes carries NSOFTCLASSES
+    @testset "GADGET-4 layout (short Header arrays, cosmology in Parameters)" begin
+        d4 = mktempdir(); sd4 = mkpath(joinpath(d4, "snapdir_002"))
+        for k in 0:1
+            h5open(joinpath(sd4, "snapshot_002.$k.hdf5"), "w") do f
+                hg = attributes(create_group(f, "Header"))
+                hg["BoxSize"] = 50.0; hg["Time"] = 0.5; hg["Redshift"] = 1.0
+                hg["NumPart_Total"] = UInt64[0, 2]; hg["NumPart_ThisFile"] = UInt64[0, 1]
+                hg["MassTable"] = [0.0, 4.0]; hg["NumFilesPerSnapshot"] = 2
+                pa = attributes(create_group(f, "Parameters"))
+                pa["HubbleParam"] = 0.678; pa["Omega0"] = 0.308; pa["OmegaLambda"] = 0.692
+                pa["OmegaBaryon"] = 0.0482; pa["ComovingIntegrationOn"] = 1
+                pa["UnitLength_in_cm"] = 3.085678e24; pa["UnitMass_in_g"] = 1.989e43
+                pa["UnitVelocity_in_cm_per_s"] = 1.0e5
+                cf = attributes(create_group(f, "Config"))
+                cf["NTYPES"] = 2; cf["NSOFTCLASSES"] = 1; cf["PMGRID"] = 64
+                g1 = create_group(f, "PartType1")
+                g1["Coordinates"] = Float64[10.0 + 20k; 20.0; 30.0][:, :]
+                g1["Velocities"] = zeros(Float32, 3, 1); g1["ParticleIDs"] = UInt32[k + 1]
+            end
+        end
+        i4 = getinfo(2, d4, verbose=false)
+        @test i4.simcode == "GADGET"                                   # not AREPO
+        @test iscosmological(i4) && i4.aexp ≈ 0.5 && i4.H0 ≈ 67.8 && i4.omega_b ≈ 0.0482
+        @test i4.unit_l ≈ 3.085678e24 * 0.5 / 0.678                    # a/h from Parameters
+        @test i4.part_info.Npart == 2 && i4.part_info.Ndm == 2
+        p4 = getparticles(i4, verbose=false)
+        @test sort(getvar(p4, :x)) == [10.0, 30.0] && all(getvar(p4, :mass) .== 4.0)
+    end
+
+    # a real GADGET-4 run (64^3 dark matter, FoF + SUBFIND, z = 0, two files per snapshot):
+    # Mera's R200c and M200c from the particles against GADGET-4's own catalogue
+    @testset "real GADGET-4 run against its SUBFIND catalogue (data-backed)" begin
+        g4 = joinpath(SIMULATION_PATH, "GADGET", "gadget4_dm64")
+        if !isdir(g4)
+            @test_skip "GADGET-4 fixture not present (MERA_TEST_DATA/GADGET/gadget4_dm64/)"
+        else
+            info = getinfo(2, g4, verbose=false)
+            @test Mera.detect_simcode(g4) == :gadget && info.simcode == "GADGET"
+            @test iscosmological(info) && info.H0 ≈ 67.8
+            gc = getgroups(info; verbose=false)
+            @test gc.n == 529
+            part = getparticles(info; verbose=false, show_progress=false)
+            x = getvar(part, :x, :kpc); y = getvar(part, :y, :kpc); z = getvar(part, :z, :kpc)
+            m = getvar(part, :mass, :Msol)
+            ρc = 3 * (info.H0 * 1e5 / 3.0857e24)^2 / (8π * 6.674e-8) / 1.989e33 * 3.0857e21^3
+            L = info.boxlen * info.scale.kpc
+            for g in 1:3
+                c = gc.GroupPos[g, :] .* info.scale.kpc
+                d = @. sqrt((mod(x - c[1] + L/2, L) - L/2)^2 + (mod(y - c[2] + L/2, L) - L/2)^2 +
+                            (mod(z - c[3] + L/2, L) - L/2)^2)
+                o = sortperm(d); mc = cumsum(m[o])
+                i = findlast(mc ./ (4π/3 .* d[o].^3) .>= 200ρc)
+                @test d[o][i] ≈ gc.Group_R_Crit200[g] * info.scale.kpc rtol=2e-3
+                @test mc[i] ≈ gc.Group_M_Crit200[g] * info.unit_m / 1.989e33 rtol=2e-3
+            end
+        end
+    end
+
     # the GADGET family's papers live in export/codes_gadget.jl, beside the reader
     @testset "citation: the GADGET family's papers" begin
         keyof(code) = [m.captures[1] for m in eachmatch(r"@article\{(\w+),", join(Mera._code_papers(code, nothing)))]
