@@ -34,6 +34,16 @@ const ST_PATH = joinpath(SIMULATION_PATH, "RAMSES/spiral_clumps")
     @test_throws ArgumentError Mera._weighted_pdf([1.0, 2.0], [1.0])   # length mismatch
 end
 
+# values a few ulps below the maximum (equal cells of a symmetric run, as in a 3-D Sedov blast)
+# used to round into bin bins + 1, beyond the array; every weight must land in a bin
+@testset "values just below the maximum stay in the last bin (data-free)" begin
+    for hi in (3.0, 3.082880452956163, 7.0), bins in (37, 50, 60), logbins in (true, false)
+        x = [0.0110709; hi; [prevfloat(hi, k) for k in 1:20]]
+        r = Mera._weighted_pdf(x, ones(length(x)); bins=bins, logbins=logbins, norm=:count)
+        @test sum(r.pdf) == length(x)
+    end
+end
+
 @testset "normalizations (data-free)" begin
     v = collect(LinRange(0, 10, 10_001)); w = ones(length(v))
     kw = (; bins=10, valrange=(0, 10), logbins=false)
