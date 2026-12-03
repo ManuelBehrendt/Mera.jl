@@ -169,7 +169,9 @@ _gadget_type_name(p, info) = iscosmological(info) && (p in (2, 3) || (p == 5 && 
 # In a cosmological run PartType5 is not always black holes: AGORA's GADGET-3 run keeps its
 # outermost low-resolution dark matter there. Black holes carry their own fields (BH_Mass, …),
 # so a PartType5 with none of them is dark matter. Decided once per snapshot, from the first
-# chunk that holds the type; a binary snapshot names no fields and keeps the black-hole reading.
+# chunk that holds the type. A binary snapshot in SnapFormat 2 names its blocks, and black holes
+# have their own (BHMA, BHMD, …); SnapFormat 1 names nothing, and there type 5 is GADGET-2's
+# boundary type.
 const _GADGET_TYPE5_DM = Dict{Tuple{String,Int},Bool}()
 function _gadget_type5_is_dm(info)
     # an info built in memory (no snapshot behind it) has no path to look at
@@ -180,6 +182,7 @@ function _gadget_type5_is_dm(info)
             for fn in _gadget_files(output, info.path)
                 r = _gadget_open(fn) do f
                     haskey(f, "PartType5") || return nothing
+                    f isa _GBinFile && return !any(l -> startswith(l, "BH"), f.labels)
                     return !any(k -> startswith(k, "BH_"), keys(f["PartType5"]))
                 end
                 r === nothing || return r
@@ -255,13 +258,40 @@ end
 _gadget_file(output::Int, path::String) = first(_gadget_files(output, path))
 
 # Where a snapshot keeps its unit attributes: the Header (GADGET-4, GIZMO, AREPO), else a `Units`
-# group (GADGET-3 as run by AGORA), else `Parameters` (AREPO writes them there too).
-function _gadget_unit_source(f, h)
-    haskey(h, "UnitLength_in_cm") && return h
+# group (GADGET-3 as run by AGORA), else `Parameters` (AREPO writes them there too), else the
+# run's parameter file. A binary snapshot records no units at all, so for those the parameter
+# file is the only source. Returns the attributes and the parameter file they came from, if any.
+function _gadget_unit_source(f, h, path::String)
+    haskey(h, "UnitLength_in_cm") && return h, nothing
     for g in ("Units", "Parameters")
-        haskey(f, g) && haskey(attributes(f[g]), "UnitLength_in_cm") && return attributes(f[g])
+        haskey(f, g) && haskey(attributes(f[g]), "UnitLength_in_cm") && return attributes(f[g]), nothing
     end
-    return h
+    p, pd = _gadget_unit_paramfile(path)
+    p === nothing && return h, nothing
+    d = Dict{String,Any}()
+    for k in ("UnitLength_in_cm", "UnitMass_in_g", "UnitVelocity_in_cm_per_s")
+        # a value may carry a comment after it: `3.085678e24   ;  Mpc / h`
+        v = haskey(pd, k) ? tryparse(Float64, first(split(pd[k]))) : nothing
+        v === nothing || (d[k] = v)
+    end
+    return _GBinAttrs(d), p
+end
+
+# The parameter file that sets the units: `parameters-usedvalues`, which GADGET and AREPO write
+# into the output folder, else the one `param.txt` or `*.param` beside the snapshot that sets
+# UnitLength_in_cm (GADGET-2 runs name their parameter file freely). With several, none is
+# taken: guessing between two runs' files would be worse than the warning about defaults.
+function _gadget_unit_paramfile(path::String)
+    p, pd = _read_gadget_paramfile(path)
+    pd !== nothing && haskey(pd, "UnitLength_in_cm") && return p, pd
+    dir = isfile(path) ? dirname(path) : path
+    isdir(dir) || return nothing, nothing
+    found = Tuple{String,Dict{Any,Any}}[]
+    for fn in filter(f -> f == "param.txt" || endswith(f, ".param"), readdir(dir))
+        d = _parse_gadget_paramfile(joinpath(dir, fn))
+        d !== nothing && haskey(d, "UnitLength_in_cm") && push!(found, (joinpath(dir, fn), d))
+    end
+    return length(found) == 1 ? only(found) : (nothing, nothing)
 end
 
 # a SUBFIND/FoF group catalogue (`fof_subhalo_tab_NNN.hdf5`, `groups_NNN.K.hdf5`), not a snapshot
@@ -364,9 +394,9 @@ function _gadget_header_cosmology!(info::InfoType, h; units=h, unit_length::Real
           elseif hum > 0 && hul > 0;  hum / hul^3
           else;                       GADGET_UM / GADGET_UL^3 end
     if defaulted && verbose
-        println("[Mera]: this snapshot records no unit attributes; using GADGET's defaults " *
-                "(1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= " *
-                "or unit_velocity= if your run used others.")
+        println("[Mera]: neither this snapshot nor a parameter file beside it records " *
+                "units; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with " *
+                "unit_length=, unit_density= or unit_velocity= if your run used others.")
     end
     info.unit_l = ul0 * a / hfac
     info.unit_v = uv0
@@ -394,7 +424,9 @@ derived fields when `Density` and `InternalEnergy` are stored.
 
 **Units.** Read from the header (`UnitLength_in_cm`, `UnitMass_in_g`,
 `UnitVelocity_in_cm_per_s`), or from a `Units` or `Parameters` group when the header has none
-(GADGET-3 as run by AGORA writes them to `Units`), and corrected for `h` and the scale factor `a`, so a standard
+(GADGET-3 as run by AGORA writes them to `Units`), or from the run's parameter file next to the
+snapshot (`parameters-usedvalues`, else a single `param.txt` or `*.param` that sets the units; the
+only source for a binary snapshot), and corrected for `h` and the scale factor `a`, so a standard
 cosmological snapshot is dimensionally correct without any keyword. The `unit_length`,
 `unit_density` and `unit_velocity` keywords (in **CGS**) override the header, for the runs that
 do not record it:
@@ -421,7 +453,9 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
             "chunks but $(length(fns)) file(s) were found — reading what is present."
         info.output = output; info.path = abspath(path); info.simcode = _gadget_subcode(f)
         info.Narraysize = 0
-        a = _gadget_header_cosmology!(info, h; units=_gadget_unit_source(f, h), verbose=verbose,
+        units, ufile = _gadget_unit_source(f, h, path)
+        ufile !== nothing && verbose && println("[Mera]: units from the parameter file ", basename(ufile))
+        a = _gadget_header_cosmology!(info, h; units=units, verbose=verbose,
                                       unit_length=unit_length,
                                       unit_density=unit_density, unit_velocity=unit_velocity)
         time = info.time

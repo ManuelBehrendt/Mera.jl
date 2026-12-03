@@ -58,6 +58,7 @@ struct _GBinFile
     swap::Bool                                        # file byte order differs from ours
     header::Dict{String,Any}
     groups::Dict{String,Dict{String,_GBinSlice}}      # "PartType0" => "Density" => slice
+    labels::Vector{String}                            # SnapFormat 2 block labels, in file order
 end
 
 struct _GBinGroup;   attrs::Dict{String,Any}; sets::Dict{String,_GBinSlice}; file::_GBinFile; end
@@ -206,6 +207,7 @@ function _gbin_scan(fn::AbstractString)
         header["Flag_Metals"] != 0 && push!(expected, "Z")
         push!(expected, "POT")
         # ---- walk the records ----
+        labels = String[]
         while position(io) + 8 <= fsize
             label = ""
             if kind == 2
@@ -213,6 +215,7 @@ function _gbin_scan(fn::AbstractString)
                 label = strip(String(read(io, 4)))
                 _gbin_int(io, swap)                 # size of the next block (redundant)
                 _gbin_int(io, swap) == 8 || error("GADGET binary: corrupt label record in $fn.")
+                push!(labels, label)
             end
             nbytes = Int64(_gbin_int(io, swap)); datapos = Int64(position(io))
             datapos + nbytes + 4 <= fsize || error("GADGET binary: truncated block in $fn.")
@@ -237,7 +240,7 @@ function _gbin_scan(fn::AbstractString)
                 get!(groups["PartType$t"], _GBIN_DATASET[label], s)
             end
         end
-        return _GBinFile(io, swap, header, groups)
+        return _GBinFile(io, swap, header, groups, labels)
     catch
         close(io); rethrow()
     end

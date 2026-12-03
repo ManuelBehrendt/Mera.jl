@@ -731,6 +731,12 @@ end
 function _read_gadget_paramfile(path::String)
     p = _find_log(path, _GADGET_PARAMFILE)
     p === nothing && return nothing, nothing
+    d = _parse_gadget_paramfile(p)
+    return d === nothing ? (nothing, nothing) : (p, d)
+end
+
+# `Name value` lines of a GADGET/AREPO parameter file as strings; `%` and `#` start comments
+function _parse_gadget_paramfile(p::String)
     d = Dict{Any,Any}()
     try
         open(p, "r") do io
@@ -743,7 +749,7 @@ function _read_gadget_paramfile(path::String)
             end
         end
     catch
-        return nothing, nothing
+        return nothing
     end
-    return p, d
+    return d
 end
