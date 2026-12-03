@@ -32,7 +32,9 @@ function _weighted_pdf(values::AbstractVector{<:Real}, weights::AbstractVector{<
     @inbounds for i in eachindex(ax)
         a = ax[i]
         (a < lo || a > hi) && continue
-        k = a == hi ? bins : floor(Int, (a - lo) / Δ) + 1
+        # a value a few ulps below hi can still round to (a - lo)/Δ == bins; without the min it
+        # was written past the end of `counts` (inside @inbounds) and its weight was lost
+        k = min(floor(Int, (a - lo) / Δ) + 1, bins)
         counts[k] += ww[i]
     end
     tot = sum(counts)
