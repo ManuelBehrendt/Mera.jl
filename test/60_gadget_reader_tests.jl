@@ -749,6 +749,23 @@ end
         @test info.unit_l ≈ 3.085678e24 / 0.7                         # Mpc/h, from `Units`
         @test sort(getvar(getparticles_gadget(info, verbose=false), :x, :Mpc)) ≈ [10.0, 50.0] ./ 0.7 rtol=1e-5
 
+        # no units in the snapshot (a binary one never has them): the run's parameters-usedvalues
+        # beside it gives them, comments and all; units in the file still win
+        d3 = mktempdir()
+        _write_gadget(joinpath(d3, "snap_004.hdf5"))
+        write(joinpath(d3, "parameters-usedvalues"), """
+            UnitLength_in_cm         3.085678e24        ;  Mpc / h
+            UnitMass_in_g            1.989e43           ;  1.0e10 Msun / h
+            UnitVelocity_in_cm_per_s 1e5                ;  1 km/sec
+            """)
+        @test getinfo_gadget(4, d3, verbose=false).unit_l ≈ 3.085678e24 / 0.7
+        @test getinfo_gadget(9, d2, verbose=false).unit_l ≈ 3.085678e24 / 0.7      # `Units` group
+        cp(joinpath(d3, "parameters-usedvalues"), joinpath(sd, "parameters-usedvalues"))
+        h5open(joinpath(sd, "snapshot_009.0.hdf5"), "r+") do f
+            attributes(f["Header"])["UnitLength_in_cm"] = 3.085678e21           # kpc/h in the file
+        end
+        @test getinfo_gadget(9, d2, verbose=false).unit_l ≈ 3.085678e21 / 0.7      # the file wins
+
         # PartType5 without black hole fields is boundary dark matter in a cosmological run
         for (bh, d) in ((false, mktempdir()), (true, mktempdir()))
             h5open(joinpath(d, "snap_003.hdf5"), "w") do f
@@ -769,6 +786,17 @@ end
             @test i5.part_info.Nsinks == (bh ? 1 : 0)
             @test (5 in Mera._collisionless_families(i5)) == !bh       # contamination follows
         end
+    end
+
+    # the GADGET family's papers live in export/codes_gadget.jl, beside the reader
+    @testset "citation: the GADGET family's papers" begin
+        keyof(code) = [m.captures[1] for m in eachmatch(r"@article\{(\w+),", join(Mera._code_papers(code, nothing)))]
+        @test keyof("AREPO") == ["Springel2010"]
+        @test keyof("GIZMO") == ["Hopkins2015"]
+        @test keyof("SWIFT") == ["Schaller2024"]
+        @test keyof("GADGET") == ["Springel2005", "Springel2021"]    # the files do not say which
+        @test Mera._CODE_CITATIONS["GADGET"] == "10.1093/mnras/stab1855"
+        @test Mera._CODE_CITATIONS["AREPO"] == "10.1111/j.1365-2966.2009.15715.x"
     end
 
     @testset "64-bit particle counts (NumPart_Total_HighWord)" begin
@@ -1414,7 +1442,8 @@ end
         ne  = Float32[1.1, 0.5, 0.0]; nh = Float32[0.0, 0.5, 1.0]
 
         function write_gadget2(fn, npart_file, blocks; format=1, swap=false, cooling=0,
-                               nfiles=1, npart_total=npart_file, masstable=mt)
+                               nfiles=1, npart_total=npart_file, masstable=mt,
+                               time=1.0, z=0.0, om=0.0, ol=0.0)
             cv(x) = swap ? bswap(x) : x
             open(fn, "w") do io
                 wint(v) = write(io, cv(Int32(v)))
@@ -1426,9 +1455,9 @@ end
                 end
                 h = IOBuffer(); w(x) = write(h, cv(x))
                 foreach(n -> w(Int32(n)), npart_file); foreach(m -> w(Float64(m)), masstable)
-                w(1.0); w(0.0); w(Int32(0)); w(Int32(0))                  # time, z, sfr, feedback
+                w(time); w(z); w(Int32(0)); w(Int32(0))                   # time, z, sfr, feedback
                 foreach(n -> w(UInt32(n)), npart_total)
-                w(Int32(cooling)); w(Int32(nfiles)); w(100.0); w(0.0); w(0.0); w(1.0)
+                w(Int32(cooling)); w(Int32(nfiles)); w(100.0); w(om); w(ol); w(1.0)
                 w(Int32(0)); w(Int32(0)); foreach(_ -> w(UInt32(0)), 1:6); w(Int32(0))
                 write(h, zeros(UInt8, 256 - position(h)))
                 record("HEAD", take!(h))
@@ -1503,6 +1532,29 @@ end
                       Pair{String,Any}["POS" => pos[:, 4:5], "VEL" => vel[:, 4:5], "ID" => ids[4:5]])
         dm = getparticles(getinfo(0, d6; verbose=false); verbose=false)
         @test getvar(dm, :mass) == [1.5, 1.5] && getvar(dm, :id) == [201, 202]
+
+        # PartType5 in a cosmological binary run: SnapFormat 2 names a black hole block (BHMA),
+        # SnapFormat 1 names nothing and type 5 is GADGET-2's boundary type
+        n5 = [0, 2, 0, 0, 0, 1]; m5 = [0.0, 1.5, 0.0, 0.0, 0.0, 9.0]
+        b5 = Pair{String,Any}["POS" => pos[:, 1:3], "VEL" => vel[:, 1:3], "ID" => ids[1:3]]
+        cosmo = (masstable=m5, time=0.5, z=1.0, om=0.3, ol=0.7)
+        for (fmt, extra, isdm) in ((2, Pair{String,Any}[], true),
+                                   (2, Pair{String,Any}["BHMA" => Float32[0.1]], false),
+                                   (1, Pair{String,Any}[], true))
+            d5b = mktempdir()
+            write_gadget2(joinpath(d5b, "snapshot_002"), n5, vcat(b5, extra); format=fmt, cosmo...)
+            i5 = getinfo(2, d5b; verbose=false)
+            @test (5 in Mera._gadget_family_codes(i5).dm) == isdm
+            @test i5.part_info.Nsinks == (isdm ? 0 : 1)
+        end
+
+        # a binary snapshot has no units; a freely named parameter file beside it gives them,
+        # but only when it is the only one: two candidates are not guessed between
+        dp = mkpath(joinpath(bdir, "fp")); write_gadget2(joinpath(dp, "snapshot_003"), npart, blocks)
+        write(joinpath(dp, "run.param"), "UnitLength_in_cm  3.085678e24  % Mpc/h\nUnitMass_in_g 1.989e43\n")
+        @test getinfo(3, dp; verbose=false).unit_l ≈ 3.085678e24
+        write(joinpath(dp, "other.param"), "UnitLength_in_cm  3.085678e21\n")
+        @test getinfo(3, dp; verbose=false).unit_l ≈ 3.085678e21           # GADGET's default
 
         # a broken record marker is reported, not read as garbage
         bad = joinpath(mkpath(joinpath(bdir, "bad")), "snapshot_000")
