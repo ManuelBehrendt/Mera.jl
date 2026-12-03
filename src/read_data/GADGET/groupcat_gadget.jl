@@ -29,8 +29,7 @@ function _groupcat_files(output::Int, path::String)
     parent = dirname(rstrip(path, ['/']))
     for d in (joinpath(path, "groups_$tag"), joinpath(parent, "groups_$tag"), path)
         isdir(d) || continue
-        fs = filter(f -> endswith(lowercase(f), ".hdf5") &&
-                         (occursin("fof_subhalo_tab", f) || occursin("groups_", f)), readdir(d))
+        fs = filter(f -> endswith(lowercase(f), ".hdf5") && _is_groupcat_name(f), readdir(d))
         isempty(fs) && continue
         return [joinpath(d, f) for f in sort(fs, by=_gadget_chunknum)]
     end

@@ -163,7 +163,8 @@ end
 # ALL files of snapshot `output`, in chunk order. Large runs (IllustrisTNG, …) split one
 # snapshot into `snap_NNN.0.hdf5 … snap_NNN.K.hdf5`, often inside a `snapdir_NNN/` directory;
 # reading only chunk 0 silently drops most of the box. Supports: a direct file (a chunk path
-# gathers its siblings), a `snapdir_NNN/` under `path`, chunked sets and single files in `path`.
+# gathers its siblings), a `snapdir_NNN/` or `snapshot_NNN/` under `path`, chunked sets and
+# single files in `path`. A group catalogue beside the snapshot is never taken for it.
 function _gadget_files(output::Int, path::String)
     if isfile(path) && endswith(lowercase(path), ".hdf5")
         m = match(r"^(.*\.)\d+\.hdf5$"i, basename(path))
@@ -181,16 +182,17 @@ function _gadget_files(output::Int, path::String)
     end
     isdir(path) || error("GADGET: $path is neither a snapshot file nor a directory.")
     tag = lpad(output, 3, '0')
-    snapdir = joinpath(path, "snapdir_$tag")                # TNG-style chunk directory
-    isdir(snapdir) && return _gadget_files(output, snapdir)
-    cands = filter(f -> endswith(lowercase(f), ".hdf5") &&
-                        (occursin("_$tag.", f) || occursin("_$tag", f)), readdir(path))
+    for d in ("snapdir_$tag", "snapshot_$tag")                 # chunk directory (TNG, AGORA)
+        isdir(joinpath(path, d)) && return _gadget_files(output, joinpath(path, d))
+    end
+    hdf5 = filter(f -> endswith(lowercase(f), ".hdf5") && !_is_groupcat_name(f), readdir(path))
+    cands = filter(f -> occursin("_$tag.", f) || occursin("_$tag", f), hdf5)
     # GADGET-2 binary snapshots carry no extension: `snapshot_005`, or `snapshot_005.0 … .K`
     if isempty(cands)
         bins = _gadget_bin_files(output, path)
         isempty(bins) || return bins
     end
-    isempty(cands) && (cands = filter(f -> endswith(lowercase(f), ".hdf5"), readdir(path)))
+    isempty(cands) && (cands = hdf5)
     isempty(cands) && error("GADGET: no snapshot for output $output in $path " *
                             "(looked for HDF5 `*_$tag.hdf5` and binary `*_$tag` / `*_$tag.K`)")
     chunks = filter(f -> _gadget_chunknum(f) >= 0, cands)
@@ -200,17 +202,31 @@ end
 
 _gadget_file(output::Int, path::String) = first(_gadget_files(output, path))
 
+# Where a snapshot keeps its unit attributes: the Header (GADGET-4, GIZMO, AREPO), else a `Units`
+# group (GADGET-3 as run by AGORA), else `Parameters` (AREPO writes them there too).
+function _gadget_unit_source(f, h)
+    haskey(h, "UnitLength_in_cm") && return h
+    for g in ("Units", "Parameters")
+        haskey(f, g) && haskey(attributes(f[g]), "UnitLength_in_cm") && return attributes(f[g])
+    end
+    return h
+end
+
+# a SUBFIND/FoF group catalogue (`fof_subhalo_tab_NNN.hdf5`, `groups_NNN.K.hdf5`), not a snapshot
+_is_groupcat_name(f) = occursin("fof_subhalo_tab", f) || occursin("groups_", f)
+
 # Output numbers of the snapshots in a folder: HDF5 `snap*_NNN.hdf5` (or its chunks
-# `snap*_NNN.K.hdf5`), TNG-style `snapdir_NNN/`, and GADGET-2 binary `snap*_NNN` / `snap*_NNN.K`.
+# `snap*_NNN.K.hdf5`), the chunk directories `snapdir_NNN/` and `snapshot_NNN/`, and GADGET-2
+# binary `snap*_NNN` / `snap*_NNN.K`.
 function _gadget_output_numbers(path::String)
     nums = Set{Int}()
     isdir(path) || return Int[]
     for f in readdir(path)
-        m = match(r"^snapdir_(\d+)$", f)
+        fn = joinpath(path, f)
+        m = isdir(fn) ? match(r"^snap(?:dir|shot)_(\d+)$", f) : nothing
         m === nothing && (m = match(r"^snap\w*_(\d+)(\.\d+)?\.hdf5$"i, f))
         # GADGET-2 binary: a name without extension; only its first bytes are read to confirm it
         bin = m === nothing ? match(r"^snap\w*_(\d+)(\.\d+)?$", f) : nothing
-        fn = joinpath(path, f)
         (bin !== nothing && isfile(fn) && _is_gadget_binary(fn)) && (m = bin)
         m === nothing || push!(nums, parse(Int, m.captures[1]))
     end
@@ -245,7 +261,7 @@ end
 # Cosmology and unit scales from a GADGET/AREPO HDF5 `Header`. Factored out of the snapshot
 # reader because the GROUP CATALOGUE files carry the same Header fields — which is exactly what
 # lets `getgroups(path, snap)` work on a snapshot-free output. Returns the scale factor `a`.
-function _gadget_header_cosmology!(info::InfoType, h; unit_length::Real=1.0,
+function _gadget_header_cosmology!(info::InfoType, h; units=h, unit_length::Real=1.0,
                                    unit_density::Real=1.0, unit_velocity::Real=1.0,
                                    verbose::Bool=true)
     boxlen = Float64(_gadget_attr(h, "BoxSize", 1.0))
@@ -276,9 +292,9 @@ function _gadget_header_cosmology!(info::InfoType, h; unit_length::Real=1.0,
     #   length ∝ a/h,  density ∝ h²/a³,  mass = ρ·l³ ∝ 1/h.
     # The velocity √a factor is applied to the velocity columns at read instead — InternalEnergy
     # is also a velocity² but is stored a-free, so it must not inherit an a from unit_v here.
-    hul = Float64(_gadget_attr(h, "UnitLength_in_cm", 0.0))
-    huv = Float64(_gadget_attr(h, "UnitVelocity_in_cm_per_s", 0.0))
-    hum = Float64(_gadget_attr(h, "UnitMass_in_g", 0.0))
+    hul = Float64(_gadget_attr(units, "UnitLength_in_cm", 0.0))
+    huv = Float64(_gadget_attr(units, "UnitVelocity_in_cm_per_s", 0.0))
+    hum = Float64(_gadget_attr(units, "UnitMass_in_g", 0.0))
     hfac = hub > 0 ? hub : 1.0
     # Many snapshots omit the unit attributes entirely. Falling back to the kwarg default of 1.0
     # made one code unit one centimetre, so a disk galaxy weighed 1e-27 solar masses and nothing
@@ -325,7 +341,8 @@ without magnetic fields simply does not offer `:bx`/`:by`/`:bz`. `:volume` and `
 derived fields when `Density` and `InternalEnergy` are stored.
 
 **Units.** Read from the header (`UnitLength_in_cm`, `UnitMass_in_g`,
-`UnitVelocity_in_cm_per_s`) and corrected for `h` and the scale factor `a`, so a standard
+`UnitVelocity_in_cm_per_s`), or from a `Units` or `Parameters` group when the header has none
+(GADGET-3 as run by AGORA writes them to `Units`), and corrected for `h` and the scale factor `a`, so a standard
 cosmological snapshot is dimensionally correct without any keyword. The `unit_length`,
 `unit_density` and `unit_velocity` keywords (in **CGS**) override the header, for the runs that
 do not record it:
@@ -352,7 +369,8 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
             "chunks but $(length(fns)) file(s) were found — reading what is present."
         info.output = output; info.path = abspath(path); info.simcode = _gadget_subcode(f)
         info.Narraysize = 0
-        a = _gadget_header_cosmology!(info, h; verbose=verbose, unit_length=unit_length,
+        a = _gadget_header_cosmology!(info, h; units=_gadget_unit_source(f, h), verbose=verbose,
+                                      unit_length=unit_length,
                                       unit_density=unit_density, unit_velocity=unit_velocity)
         time = info.time
         # particle census from the header, by PartType (what types 2 and 3 are depends on the run,

@@ -711,6 +711,45 @@ end
         @test getinfo(7, dir2, verbose=false).simcode == "GADGET"      # no code=:gadget needed
     end
 
+    # The AGORA CosmoRun layouts (arXiv:2408.00432): AREPO with its SUBFIND catalogue beside the
+    # snapshot, GADGET-3 with its chunks in `snapshot_NNN/` and its units in a `Units` group.
+    @testset "AGORA layouts: catalogue beside the snapshot, snapshot_NNN/, Units group" begin
+        # a catalogue sorts before snap_NNN.hdf5 and must not be taken for the snapshot
+        d1 = mktempdir()
+        snap = joinpath(d1, "snap_005.hdf5"); _write_gadget(snap)
+        h5open(joinpath(d1, "fof_subhalo_tab_005.hdf5"), "w") do f
+            hg = attributes(create_group(f, "Header"))
+            hg["BoxSize"] = 100.0; hg["Time"] = 1.0; hg["Ngroups_Total"] = Int32(0)
+        end
+        @test Mera._gadget_files(5, d1) == [snap]
+        @test Mera.detect_simcode(d1) == :gadget                      # not :chombo
+        @test getinfo_gadget(5, d1, verbose=false).part_info.Npart == 5
+        @test Mera._groupcat_files(5, d1) == [joinpath(d1, "fof_subhalo_tab_005.hdf5")]
+
+        # chunks in snapshot_NNN/, units only in a `Units` group (Mpc/h, not GADGET's kpc/h)
+        d2 = mktempdir(); sd = joinpath(d2, "snapshot_009"); mkpath(sd)
+        for (k, xpos) in ((0, 10.0), (1, 50.0))
+            h5open(joinpath(sd, "snapshot_009.$k.hdf5"), "w") do f
+                hg = attributes(create_group(f, "Header"))
+                hg["BoxSize"] = 60.0; hg["Time"] = 1.0; hg["HubbleParam"] = 0.7
+                hg["NumPart_Total"] = UInt32[0, 2, 0, 0, 0, 0]; hg["NumFilesPerSnapshot"] = Int32(2)
+                hg["MassTable"] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+                u = attributes(create_group(f, "Units"))
+                u["UnitLength_in_cm"] = 3.085678e24; u["UnitMass_in_g"] = 1.989e43
+                u["UnitVelocity_in_cm_per_s"] = 1.0e5
+                g1 = create_group(f, "PartType1")
+                g1["Coordinates"] = Float64[xpos; 30.0; 30.0][:, :]
+                g1["Velocities"] = zeros(Float32, 3, 1); g1["ParticleIDs"] = UInt32[k + 1]
+            end
+        end
+        @test length(Mera._gadget_files(9, d2)) == 2
+        @test Mera._gadget_output_numbers(d2) == [9]
+        @test Mera.detect_simcode(d2) == :gadget
+        info = getinfo_gadget(9, d2, verbose=false)
+        @test info.unit_l ≈ 3.085678e24 / 0.7                         # Mpc/h, from `Units`
+        @test sort(getvar(getparticles_gadget(info, verbose=false), :x, :Mpc)) ≈ [10.0, 50.0] ./ 0.7 rtol=1e-5
+    end
+
     @testset "64-bit particle counts (NumPart_Total_HighWord)" begin
         fn = joinpath(dir, "snap_011.hdf5")
         h5open(fn, "w") do f

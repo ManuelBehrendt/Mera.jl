@@ -85,16 +85,18 @@ function detect_simcode(path::String)
         for c in filter(f -> occursin("_hdf5_plt_cnt_", f) || occursin("_hdf5_chk_", f), readdir(path))
             _is_flash_h5(joinpath(path, c)) && return :flash
         end
-        for c in filter(f -> endswith(lowercase(f), ".hdf5"), readdir(path))
+        # a SUBFIND catalogue sorts before `snap_NNN.hdf5` and is not a snapshot: skip it, or an
+        # AREPO run with its catalogue beside it is called Chombo
+        for c in filter(f -> endswith(lowercase(f), ".hdf5") && !_is_groupcat_name(f), readdir(path))
             fn = joinpath(path, c)                          # an .hdf5 could be GADGET, FLASH, or Chombo
             _is_gadget_h5(fn) && return :gadget
             return _is_flash_h5(fn) ? :flash : :chombo
         end
-        # GADGET-4 / AREPO keep the chunks one level down in `snapdir_NNN/`, so the scan above
-        # finds only directories and the run would fall through to :ramses — which is what a
-        # user hit: `getinfo(32, path)` looked for `output_00032/info_00032.txt` on an AREPO
+        # GADGET-4 / AREPO keep the chunks one level down in `snapdir_NNN/` (AGORA's GADGET-3 in
+        # `snapshot_NNN/`), so the scan above finds only directories and the run would fall
+        # through to :ramses — which is what a user hit: `getinfo(32, path)` looked for `output_00032/info_00032.txt` on an AREPO
         # zoom. `_gadget_files` already resolves this layout; detection has to see it too.
-        for d in filter(f -> occursin(r"^snapdir_\d+$", f) && isdir(joinpath(path, f)), readdir(path))
+        for d in filter(f -> occursin(r"^snap(dir|shot)_\d+$", f) && isdir(joinpath(path, f)), readdir(path))
             for c in filter(f -> endswith(lowercase(f), ".hdf5"), readdir(joinpath(path, d)))
                 _is_gadget_h5(joinpath(path, d, c)) && return :gadget
             end
