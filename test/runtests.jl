@@ -121,10 +121,11 @@ if isempty(_focus)
         tinclude("68_offaxis_api_tests.jl")  # data-free: off-axis API surface (slice alias, view-specifier error)
         tinclude("69_config_tests.jl")  # data-free: ~/.mera.toml resolution, env precedence, legacy fallback
         tinclude("70_scales_complete_tests.jl")  # data-free: every scale field is assigned; getunit rejects impossible factors
-        tinclude("74_kinematics_derived_tests.jl")   # data-free: :cellsize, vcenter=, getmask, clumping, cosmic_time
+        tinclude("74_zoom_kinematics_tests.jl")   # data-free: :cellsize, vcenter=, getmask, clumping, cosmic_time
         tinclude("75_mask_equivalence_tests.jl")     # data-free metamorphic: getvar(mask=m) == getvar()[m] on every data type
         tinclude("76_public_fixtures_tests.jl")     # analytic oracles on the reproducible public RAMSES fixtures (self-guarded)
         tinclude("77_sinks_tests.jl")            # data-free: the sink-particle reader (synthetic csv is the oracle)
+        tinclude("60_gadget_reader_tests.jl")  # data-free: GADGET HDF5 particle reader contract (synthetic HDF5)
         tinclude("93_checking_claims_tests.jl")   # every block of docs/src/checking_claims.md runs and its checks are true (public data)
         tinclude("38_report_tests.jl")           # report cards, units, colormaps; the engine tests self-gate on data
 
@@ -181,6 +182,7 @@ if isempty(_focus)
         tinclude("07_regions.jl")
         tinclude("63_region_coverage_tests.jl")       # RT/gravity/particle sub- & shellregion paths (cell modes, inverse partitions, uniform-grid branch)
         tinclude("71_info_initialization_tests.jl")   # every reader fills InfoType/scale/constants — no field left holding uninitialized memory
+        tinclude("72_gadget_logs_tests.jl")           # data-free: AREPO/GADGET run-time ASCII logs (sfr.txt, info.txt, …)
     end
 
     # ------------------------------------------------------------------------
@@ -281,6 +283,7 @@ if isempty(_focus)
     # what happened with `using Printf` (caught only by a full local run, not by CI).
     # ------------------------------------------------------------------------
     @testset "AREPO Real-Data Validation" begin
+        tinclude("73_arepo_realdata_validation.jl")
     end
 
 end

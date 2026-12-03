@@ -114,6 +114,16 @@ export
 # data reader
     getunit,
     getinfo,
+    getinfo_gadget,
+    getparticles_gadget,
+    getgroups_gadget,
+    getgroups,
+    getlogs,
+    getlogs_gadget,
+    loglist,
+    configflags,
+    groupfields,
+    sf_threshold,
     createpath,
     gethydro,
     getgravity,
@@ -240,10 +250,12 @@ export
     phase,
     profile3d,
     velocitydispersion,
+    contamination,
     clumping,
     cosmic_time,
     lookback_time,
     age_of_universe,
+    groupinfo,
     localdispersion,
     profiletimeseries,
     quicklook,
@@ -493,6 +505,11 @@ include("read_data/RAMSES/hilbert3d.jl")
 # Data reader
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")
+include("read_data/external_readers.jl")      # shared by the frontends of the other codes
+include("read_data/GADGET/binary_gadget.jl")   # GADGET-2 binary snapshots (SnapFormat 1/2)
+include("read_data/GADGET/reader_gadget.jl")
+include("read_data/GADGET/groupcat_gadget.jl") # GADGET/GIZMO/… frontend (HDF5 particles)
+include("read_data/GADGET/logs_gadget.jl")   # run-time ASCII logs (sfr.txt, …)
 
 include("read_data/RAMSES/getgravity.jl")
 include("read_data/RAMSES/reader_gravity.jl")
@@ -552,6 +569,7 @@ include("functions/regions/shellregion_particles.jl")
 include("functions/regions/shellregion_clumps.jl")
 include("functions/regions/shellregion_sinks.jl")
 include("functions/restframe.jl")
+include("functions/contamination.jl")
 include("functions/clumping.jl")
 include("functions/profile.jl")
 include("functions/quicklook.jl")
@@ -576,6 +594,8 @@ include("functions/export/sidecar.jl")
 include("functions/export/sidecar_read.jl")
 include("functions/export/simulation_record.jl")
 include("functions/export/citation.jl")
+include("functions/export/codes_shared.jl")     # shared by the FAIR records of the other codes
+include("functions/export/codes_gadget.jl")     # the GADGET family: papers, input files, physics
 include("functions/export/bundle.jl")
 include("functions/export/npy.jl")
 include("functions/export/exportdata.jl")

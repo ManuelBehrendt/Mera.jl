@@ -261,10 +261,11 @@ end
 # ------------------------------------------------------------------------------------
 # Which code wrote this output?
 #
-# `getinfo(...; code=:auto)` and the time-series discovery both ask this. On this branch the
-# answer is RAMSES unless a REGISTERED frontend claims the path first — which is exactly the
-# seam the other-code readers use. Each of them adds its own signature test (a `.athdf` file,
-# a GADGET-flavoured HDF5, `grid.out` + `dbl.out`, …) on the `multicode` branch:
+# `getinfo(...; code=:auto)` and the time-series discovery both ask this. The answer is RAMSES
+# unless a REGISTERED frontend claims the path first — which is exactly the seam the other-code
+# readers use. GADGET claims its snapshots this way (register_readers.jl); the other codes add
+# their own signature tests (a `.athdf` file, `grid.out` + `dbl.out`, …) on the `multicode`
+# branch:
 #
 #     ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 #

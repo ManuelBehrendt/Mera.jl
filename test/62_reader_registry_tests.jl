@@ -14,10 +14,11 @@ end
 @testset "Reader registry" begin
 
     @testset "built-in registrations" begin
-        # RAMSES is the only built-in on this branch; the other frontends register through the
-        # same mechanism on `multicode`, which is why the registry is tested even with one entry.
+        # RAMSES and the GADGET-HDF5 family are built in on this branch; the other frontends
+        # register through the same mechanism on `multicode`.
         @test haskey(Mera._READERS, :ramses)
         @test Mera._READERS[:ramses].simcodes == ["RAMSES"]
+        @test Mera._READERS[:gadget].simcodes == ["GADGET", "AREPO", "SWIFT", "GIZMO"]
         # every registered simcode string resolves back to its reader
         for (s, code) in Mera._SIMCODE_TO_READER
             @test Mera._reader_by_simcode(s).code === code
@@ -28,15 +29,28 @@ end
         @test capabilities(_registry_stub_info("RAMSES")) ==
               [:info, :hydro, :particles, :gravity, :rt, :clumps, :physics, :input_files,
                :outputs, :output_files]
-        # :logs / :groups belong to the GADGET-HDF5 family and are registered on `multicode`.
-        # RAMSES must report false rather than pretend: its run-time files are a different set.
+        # the GADGET-HDF5 family has :groups (SUBFIND/FoF catalogue) and :logs (the run-time
+        # ASCII files: sfr.txt, blackholes.txt, info.txt, …). RAMSES must report false rather
+        # than pretend: its run-time files are a different set.
+        @test capabilities(_registry_stub_info("AREPO")) == [:info, :particles, :groups, :logs, :physics, :input_files, :outputs, :output_files]
+        @test supports(_registry_stub_info("AREPO"), :logs)
         @test !supports(_registry_stub_info("RAMSES"), :logs)
         @test !supports(_registry_stub_info("RAMSES"), :groups)
+        @test !supports(_registry_stub_info("GADGET"), :hydro)
         # unknown simcode (e.g. from an old mera-file) falls back to RAMSES-native
         @test capabilities(_registry_stub_info("UNKNOWN_LEGACY")) ==
               capabilities(_registry_stub_info("RAMSES"))
         @test supports(_registry_stub_info("RAMSES"), :hydro)
         @test_throws ErrorException supports(_registry_stub_info("RAMSES"), :nonsense)
+    end
+
+    @testset "fail-fast guards" begin
+        # gethydro on a particle-family code errors with the getparticles hint
+        arepo = _registry_stub_info("AREPO")
+        err = try; gethydro(arepo); nothing; catch e; e; end
+        @test err isa ErrorException
+        @test occursin("gethydro is not available", err.msg)
+        @test occursin("getparticles", err.msg)   # the reader's note
     end
 
     @testset "dummy reader: routing, detection hook, cleanup" begin

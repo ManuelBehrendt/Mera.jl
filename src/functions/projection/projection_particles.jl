@@ -3,8 +3,12 @@
 
 # Smoothing lengths for `weighting=:sph`, in code units, floored at one pixel.
 #
-# THREE SOURCES, in order:
+# FOUR SOURCES, in order:
 #
+#   :hsml          — SPH gas (GADGET, GIZMO): the smoothing length the simulation itself used.
+#                    GADGET's kernel reaches zero at r = h (Springel 2005, eq. 4), Mera's M4
+#                    kernel at r = 2h (`_m4kernel(q)` is zero from q = 2), so Mera's h is half
+#                    of the stored value. Preferred over :volume, which only estimates it.
 #   :volume        — gas cells. h = α·(3V/4π)^⅓ resolves each Voronoi cell's own footprint.
 #   :subfind_hsml  — COLLISIONLESS particles, which have no volume. SUBFIND already computed a
 #                    local smoothing length for its density estimate, and Mera reads it for all
@@ -26,31 +30,36 @@
 # low-resolution boundary particles of a zoom run trace the initial lattice, not structure
 # (see the "Zoom Simulations" page).
 function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5)
-    # A particle file can hold gas cells and collisionless particles together (AREPO): only the
-    # cells have a volume, the others carry NaN there. SUBFIND leaves its length at 0 for the
-    # particles it did not reach, all the low-resolution dark matter of a zoom. So each particle
-    # takes the first source that gives it a valid length, not the first source that exists.
+    # A particle file can hold several kinds together (AREPO: gas cells and collisionless
+    # particles; GADGET: SPH gas and the rest). Each particle takes the first source that gives it
+    # a valid length: GADGET's own :hsml (the kernel support radius, so halved), the gas cell
+    # :volume, SUBFIND's :subfind_hsml, then its nearest neighbours. Missing values are NaN, and
+    # SUBFIND leaves 0 for the particles it did not reach, all the low-resolution dark matter of a
+    # zoom: a source that exists does not yet give every particle a length.
     valid(x) = isfinite(x) && x > 0
     sources = Function[]
+    :hsml in cols && push!(sources, () -> 0.5 .* Float64.(getcol(:hsml)))
     :volume in cols && push!(sources, () -> α .* (3.0 .* Float64.(getcol(:volume)) ./ (4 * pi)) .^ (1/3))
     :subfind_hsml in cols && push!(sources, () -> Float64.(getcol(:subfind_hsml)))
     all(in(cols), (:x, :y, :z)) && push!(sources, () -> _neighbour_lengths(getcol, pixsize))
     isempty(sources) && throw(ArgumentError(
-        "projection (particles): weighting=:sph needs a smoothing length: a :volume column " *
-        "(gas cells), a :subfind_hsml column, or the positions :x, :y, :z to measure one from " *
+        "projection (particles): weighting=:sph needs a smoothing length: an :hsml or :volume " *
+        "column (gas), a :subfind_hsml column, or the positions :x, :y, :z to measure one from " *
         "the nearest neighbours. Without them, use weighting=:mass."))
     h = nothing
     for source in sources
-        cand = source()
-        if h === nothing
-            h = cand
-        else
-            bad = .!valid.(h)
-            h[bad] .= cand[bad]
-        end
+        h = _fill_invalid(h, source())
         all(valid, h) && break
     end
     return max.(h, pixsize)
+end
+
+# `new` where `h` has no valid length (or all of `new` when there is no `h` yet)
+function _fill_invalid(h, new)
+    h === nothing && return new
+    bad = .!(isfinite.(h) .& (h .> 0))
+    h[bad] .= new[bad]
+    return h
 end
 
 # neighbour-based lengths from the positions, clamped to one pixel .. the largest kernel
