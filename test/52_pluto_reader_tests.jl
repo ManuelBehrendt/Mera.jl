@@ -44,6 +44,27 @@ const CH_PATH = joinpath(SIMULATION_PATH, "CHOMBO/chombo_3d", "IsothermalSphere"
     end
 end
 
+# PLUTO does not write γ into its output: the keyword, pluto.ini, the problem's init source, 5/3
+@testset "PLUTO adiabatic index (data-free)" begin
+    mktempdir() do d
+        gline(n) = "$n\n" * join([" $i  $((i-1)/n)  $(i/n)" for i in 1:n], "\n") * "\n"
+        write(joinpath(d, "grid.out"), "# GEOMETRY:   CARTESIAN\n" * gline(4) * gline(4) * gline(4))
+        write(joinpath(d, "dbl.out"), "0 0.0 1e-9 0 single_file little rho vx1 vx2 vx3 prs\n")
+        write(joinpath(d, "data.0000.dbl"), zeros(UInt8, 4^3 * 5 * 8))
+        g() = getinfo_pluto(0, d; verbose=false).gamma
+        @test g() ≈ 5 / 3                                              # nothing says otherwise
+        write(joinpath(d, "init.cpp"), "  run_config.gamma = 1.4;\n")   # gPLUTO's init.cpp
+        @test g() == 1.4
+        write(joinpath(d, "pluto.ini"), "[Grid]\n\n[Parameters]\n\nGAMMA   1.3\n")
+        @test g() == 1.3                                               # pluto.ini before the source
+        @test getinfo_pluto(0, d; gamma=1.1, verbose=false).gamma == 1.1   # the keyword wins
+        @test getinfo(0, d; gamma=1.1, verbose=false).gamma == 1.1         # through getinfo too
+        rm(joinpath(d, "pluto.ini")); rm(joinpath(d, "init.cpp"))
+        write(joinpath(d, "init.c"), "  g_gamma = 1.6667e0;\n  g_gamma = g_inputParam[GAMMA];\n")
+        @test g() ≈ 1.6667                                             # a plain number only
+    end
+end
+
 @testset "PLUTO particles (synthetic, data-free)" begin
     # a minimal PLUTO run with a particle file, written in the documented format
     mktempdir() do d

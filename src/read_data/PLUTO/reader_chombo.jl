@@ -86,15 +86,19 @@ function _covered(coarse::_Level, fine::_Level, ref::Int)
 end
 
 """
-    getinfo_chombo(output, path; verbose=true)
+    getinfo_chombo(output, path; gamma=nothing, verbose=true)
 
 Read the metadata of a Chombo HDF5 output: component names, level count and grid layout,
 returned as an `InfoType`.
 
+The adiabatic index, which ORION2 files need to turn their energy density into pressure, is not
+in the file: Mera takes the `gamma` keyword, else a `gamma` entry in `pluto.ini` or `orion2.ini`
+beside the output, else a number assigned in the problem's `init.c`/`init.cpp`, else 5/3.
+
 The Chombo-specific entry point behind [`getinfo`](@ref), which dispatches here when it
 detects a Chombo file. Prefer `getinfo`, which keeps your script code-agnostic.
 """
-function getinfo_chombo(output::Int, path::String; verbose::Bool=true)
+function getinfo_chombo(output::Int, path::String; gamma=nothing, verbose::Bool=true)
     fn = _chombo_file(output, path)
     h5open(fn, "r") do f
         a = attributes(f)
@@ -121,7 +125,7 @@ function getinfo_chombo(output::Int, path::String; verbose::Bool=true)
         info.Narraysize = 0; info.ndim = 3
         info.levelmin = base; info.levelmax = base + nlev - 1
         info.boxlen = n0 * dx0                       # physical domain (code length = cm)
-        info.time = time; info.gamma = 5/3
+        info.time = time; info.gamma = _pluto_gamma(path, gamma, verbose)
         info.aexp = 1.0; info.H0 = 1.0; info.omega_m = 1.0; info.omega_l = 0.0; info.omega_k = 0.0; info.omega_b = 0.0
         info.unit_l = 1.0; info.unit_d = 1.0; info.unit_t = 1.0; info.unit_v = 1.0; info.unit_m = 1.0
         info.hydro = true; info.gravity = false; info.particles = false

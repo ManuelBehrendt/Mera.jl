@@ -159,13 +159,45 @@ _ilog2(n::Integer) = (l = round(Int, log2(n)); 2^l == n ? l :
     error("PLUTO reader (v1) needs a power-of-two cell count per axis; got $n. " *
           "Re-run PLUTO with e.g. 64³, or extend the reader for arbitrary sizes."))
 
+# The adiabatic index of a PLUTO (or PLUTO-AMR / ORION2) run. The output does not record it, so
+# take, in order: the `gamma` keyword; a `gamma` entry in pluto.ini or orion2.ini beside the output
+# (the [Parameters] block of many setups); a plain number assigned to it in the problem's
+# init.c / init.cpp (`g_gamma = 1.4;`, gPLUTO's `run_config.gamma = 1.4;`); else 5/3, with a note.
+# Assuming 5/3 for a γ = 1.4 run made the thermal energy of a 3-D Sedov run 0.6 times too small.
+function _pluto_gamma(path::AbstractString, gamma, verbose::Bool)
+    gamma === nothing || return Float64(gamma)
+    dirs = _snapshot_dirs(path)
+    for ini in _files_named(dirs, ("pluto.ini", "orion2.ini"))
+        secs = _ini_sections(ini)
+        secs === nothing && continue
+        for (_, block) in secs
+            block isa AbstractDict || continue
+            for (k, v) in block
+                lowercase(string(k)) == "gamma" && v isa Real && return Float64(v)
+            end
+        end
+    end
+    for src in _files_named(dirs, ("init.c", "init.cpp"))
+        isfile(src) || continue
+        m = match(r"\b(?:g_gamma|run_config\.gamma)\s*=\s*([0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)\s*;", read(src, String))
+        m === nothing || return parse(Float64, m.captures[1])
+    end
+    verbose && println("[Mera]: the run does not say its adiabatic index; assuming gamma = 5/3. " *
+                       "Pass gamma= to getinfo if it used another value.")
+    return 5 / 3
+end
+
 """
     getinfo_pluto(output::Int, path::String; unit_length=1.0, unit_density=1.0,
-                  unit_velocity=1.0, verbose=true) -> InfoType
+                  unit_velocity=1.0, gamma=nothing, verbose=true) -> InfoType
 
 Read PLUTO static-grid metadata (`grid.out` + `dbl.out`) for snapshot `output` in `path`
 into a Mera `InfoType` (`simcode = "PLUTO"`). Uniform 3-D Cartesian grid → `levelmin ==
 levelmax`. Feed the result to [`gethydro`](@ref).
+
+**Adiabatic index.** PLUTO does not write γ into its output. Mera takes the `gamma` keyword, else
+a `gamma` entry in `pluto.ini`, else a number assigned in the problem's `init.c`/`init.cpp`
+(`g_gamma = 1.4;`), else 5/3 with a note.
 
 **Units.** PLUTO writes data in **code units** and does not store its `UNIT_*` constants in
 the output, so by default the run is treated as dimensionless (`unit_* = 1`) — Mera's scale
@@ -181,7 +213,8 @@ getvar(gethydro(info), :x, :kpc)        # now physically correct
 ```
 """
 function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
-                       unit_density::Real=1.0, unit_velocity::Real=1.0, verbose::Bool=true)
+                       unit_density::Real=1.0, unit_velocity::Real=1.0, gamma=nothing,
+                       verbose::Bool=true)
     geometry, (n1, n2, n3), (xc1, xc2, xc3) = _pluto_read_grid(joinpath(path, "grid.out"))
     geometry == "CARTESIAN" ||
         error("PLUTO reader (v1) supports CARTESIAN geometry only; got $geometry.")
@@ -196,7 +229,7 @@ function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
     info.output = output;          info.path = abspath(path); info.simcode = "PLUTO"
     info.Narraysize = 0;           info.ndim = 3
     info.levelmin = level;         info.levelmax = level;     info.boxlen = boxlen
-    info.time = time;              info.gamma = 5/3
+    info.time = time;              info.gamma = _pluto_gamma(path, gamma, verbose)
     info.aexp = 1.0; info.H0 = 1.0; info.omega_m = 1.0; info.omega_l = 0.0
     info.omega_k = 0.0; info.omega_b = 0.0
     # PLUTO CGS units (UNIT_LENGTH/DENSITY/VELOCITY); unit_t = L/v, unit_m = ρ·L³. Defaults
