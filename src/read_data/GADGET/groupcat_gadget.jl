@@ -163,7 +163,7 @@ function groupinfo(path::String, snap::Int; unit_length::Real=1.0, unit_density:
         info.output = snap; info.path = abspath(path)
         info.simcode = "AREPO"
         info.Narraysize = 0
-        _gadget_header_cosmology!(info, h; unit_length=unit_length,
+        _gadget_header_cosmology!(info, h; params=_gadget_params(f), unit_length=unit_length,
                                   unit_density=unit_density, unit_velocity=unit_velocity)
         info.hydro = false; info.gravity = false; info.particles = false
         info.rt = false; info.clumps = false; info.sinks = false

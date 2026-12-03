@@ -36,6 +36,12 @@ const _GADGET_STAR_FIELDS = (("GFM_StellarFormationTime", :aform),
                              # every star-formation-history bin older than ~100 Myr came out
                              # biased low. Mapping it makes that existing preference work.
                              ("GFM_InitialMass", :minit),
+                             # the same two under the names GADGET-3 and GIZMO use (AGORA's
+                             # AREPO too). StellarFormationTime is the scale factor only in a
+                             # cosmological run; in an isolated one it is a time and is not read
+                             # as :aform. When a file has both names, the first one listed wins.
+                             ("StellarFormationTime", :aform),
+                             ("InitialStellarMass", :minit),
                              )
 
 const _GADGET_GAS_FIELDS = (("Density", :rho), ("InternalEnergy", :u), ("ElectronAbundance", :ne),
@@ -68,6 +74,10 @@ const _GADGET_ANY_FIELDS = (("Potential", :gpot),
                             # an option — it produces a duplicate NamedTuple field — so it
                             # belongs here, exactly like Potential, which had the same bug.
                             ("GFM_Metallicity", :metallicity),
+                            # GADGET-3, GIZMO and AGORA's AREPO: the metal mass fraction. GIZMO
+                            # runs with species tracking store a (11, N) array whose first row is
+                            # the total; that row is read.
+                            ("Metallicity", :metallicity),
                             # SUBFIND writes per-PARTICLE quantities back into the snapshot
                             # (distinct from the group catalogue, which is per halo): the local
                             # velocity dispersion, the local total/DM density and the smoothing
@@ -205,8 +215,14 @@ function _gadget_subcode(f)
         code in _GADGET_KNOWN_SUBCODES && return code
         return "GADGET"                       # unknown producer: still GADGET-HDF5, still readable
     end
-    any(g -> haskey(f, g), _AREPO_CONFIG_GROUPS) && return "AREPO"          # AREPO / IllustrisTNG
-    return "GADGET"
+    cfg = findfirst(g -> haskey(f, g), _AREPO_CONFIG_GROUPS)
+    cfg === nothing && return "GADGET"
+    # GADGET-4 writes a Config group too. It always sets NSOFTCLASSES, which AREPO does not
+    # know, and it keeps the cosmology in Parameters rather than in the Header.
+    haskey(attributes(f[_AREPO_CONFIG_GROUPS[cfg]]), "NSOFTCLASSES") && return "GADGET"
+    !haskey(h, "Omega0") && haskey(f, "Parameters") && haskey(attributes(f["Parameters"]), "Omega0") &&
+        return "GADGET"
+    return "AREPO"                                                          # AREPO / IllustrisTNG
 end
 
 # chunk index of a multi-file snapshot piece (`snap_099.K.hdf5` → K), -1 for single files
@@ -335,20 +351,31 @@ _gadget_attr(h, k, default) = haskey(h, k) ? read(h[k]) : default
 # 64-bit total particle counts: GADGET stores them as two 32-bit halves
 # (NumPart_Total + NumPart_Total_HighWord·2³²); >2³² particles overflow the low word.
 function _gadget_npart_total(h)
-    lo = Int64.(_gadget_attr(h, "NumPart_Total", zeros(Int64, 6)))
-    hi = Int64.(_gadget_attr(h, "NumPart_Total_HighWord", zeros(Int64, 6)))
+    lo = _gadget_pertype(h, "NumPart_Total", Int64)
+    hi = _gadget_pertype(h, "NumPart_Total_HighWord", Int64)
     return lo .+ hi .* Int64(2)^32
+end
+
+# A per-type Header array, always six long. GADGET-2/3 and AREPO write six entries; GADGET-4
+# writes NTYPES of them (two in a dark-matter-only run), and may leave out the high words.
+function _gadget_pertype(h, key, ::Type{T}) where {T}
+    v = T.(vec(_gadget_attr(h, key, T[])))
+    return length(v) >= 6 ? v[1:6] : vcat(v, zeros(T, 6 - length(v)))
 end
 
 # Cosmology and unit scales from a GADGET/AREPO HDF5 `Header`. Factored out of the snapshot
 # reader because the GROUP CATALOGUE files carry the same Header fields — which is exactly what
 # lets `getgroups(path, snap)` work on a snapshot-free output. Returns the scale factor `a`.
-function _gadget_header_cosmology!(info::InfoType, h; units=h, unit_length::Real=1.0,
+# GADGET-4 keeps the cosmology (HubbleParam, Omega0, OmegaLambda, ComovingIntegrationOn) in the
+# `Parameters` group instead; `params` are those attributes, read where the Header has none.
+function _gadget_header_cosmology!(info::InfoType, h; units=h, params=nothing, unit_length::Real=1.0,
                                    unit_density::Real=1.0, unit_velocity::Real=1.0,
                                    verbose::Bool=true)
+    cosmoval(k, d) = haskey(h, k) ? Float64(read(h[k])) :
+                     (params !== nothing && haskey(params, k)) ? Float64(read(params[k])) : d
     boxlen = Float64(_gadget_attr(h, "BoxSize", 1.0))
     time   = Float64(_gadget_attr(h, "Time", 0.0))
-    hub    = Float64(_gadget_attr(h, "HubbleParam", 1.0))
+    hub    = cosmoval("HubbleParam", 1.0)
     info.ndim = 3
     info.levelmin = 1; info.levelmax = 1               # particle code: no grid levels
     info.boxlen = boxlen == 0 ? 1.0 : boxlen
@@ -359,16 +386,19 @@ function _gadget_header_cosmology!(info::InfoType, h; units=h, unit_length::Real
     # cosmological? — real cosmological runs carry ΩΛ > 0 and use Time as the scale factor a;
     # idealised/non-cosmological AREPO runs set Ω = 0 and use Time as a physical time (a = 1).
     # ΩΛ = 0 cosmology (Einstein–de-Sitter) is caught by Time ≡ 1/(1+z) self-consistency.
-    om = Float64(_gadget_attr(h, "Omega0", 0.0)); ol = Float64(_gadget_attr(h, "OmegaLambda", 0.0))
+    om = cosmoval("Omega0", 0.0); ol = cosmoval("OmegaLambda", 0.0)
     cosmo = ol > 0.0
     if !cosmo && om > 0.0 && haskey(h, "Redshift") && time > 0.0
         zred = Float64(read(h["Redshift"]))
         cosmo = zred > 0.0 && isapprox(time, 1.0 / (1.0 + zred); rtol=1e-3)
     end
+    # where the run says so itself (GADGET-4's Parameters), that decides
+    params !== nothing && haskey(params, "ComovingIntegrationOn") &&
+        (cosmo = read(params["ComovingIntegrationOn"]) != 0)
     a = cosmo ? (time == 0.0 ? 1.0 : time) : 1.0
     info.aexp = a
     info.H0 = hub * 100; info.omega_m = om; info.omega_l = ol
-    info.omega_k = 0.0; info.omega_b = Float64(_gadget_attr(h, "OmegaBaryon", 0.0))
+    info.omega_k = 0.0; info.omega_b = cosmoval("OmegaBaryon", 0.0)
     # base CGS units from the Header (UnitLength/Mass/Velocity_in_*; a kwarg ≠ 1.0 overrides),
     # then apply the comoving→physical factors so getvar returns *physical* quantities:
     #   length ∝ a/h,  density ∝ h²/a³,  mass = ρ·l³ ∝ 1/h.
@@ -455,7 +485,7 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
         info.Narraysize = 0
         units, ufile = _gadget_unit_source(f, h, path)
         ufile !== nothing && verbose && println("[Mera]: units from the parameter file ", basename(ufile))
-        a = _gadget_header_cosmology!(info, h; units=units, verbose=verbose,
+        a = _gadget_header_cosmology!(info, h; units=units, params=_gadget_params(f), verbose=verbose,
                                       unit_length=unit_length,
                                       unit_density=unit_density, unit_velocity=unit_velocity)
         time = info.time
@@ -484,15 +514,17 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
         if haskey(f, "PartType4")                       # stars: formation scale factor + derived
             g4 = f["PartType4"]
             for (ds, sym) in _GADGET_STAR_FIELDS
+                _gadget_star_field(ds, info) || continue
                 haskey(g4, ds) && push!(info.particles_variable_list, sym)
             end
-            haskey(g4, "GFM_StellarFormationTime") && append!(info.particles_variable_list, [:age, :zform])
+            :aform in info.particles_variable_list && append!(info.particles_variable_list, [:age, :zform])
         end
         # fields written for every family: advertise if ANY PartTypeN carries them
         for (ds, sym) in _GADGET_ANY_FIELDS
             any(pt -> haskey(f, "PartType$pt") && haskey(f["PartType$pt"], ds), 0:5) &&
                 push!(info.particles_variable_list, sym)
         end
+        unique!(info.particles_variable_list)           # two names of one field list it once
         info.rt_variable_list = Symbol[]; info.clumps_variable_list = Symbol[]; info.sinks_variable_list = Symbol[]
         info.ncpu = 1
         info.mtime = Dates.unix2datetime(round(Int, mtime(fn))); info.ctime = info.mtime
@@ -570,6 +602,19 @@ function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_d
     end
     return info
 end
+
+# A stored field as one value per particle: a (k, N) array (GIZMO's metal species) gives its
+# first row, the total.
+function _gadget_column(d)
+    v = read(d)
+    return v isa AbstractMatrix ? v[1, :] : v
+end
+
+# the Parameters group's attributes, or nothing (a binary snapshot, or a file without it)
+_gadget_params(f) = (!(f isa _GBinFile) && haskey(f, "Parameters")) ? attributes(f["Parameters"]) : nothing
+
+# StellarFormationTime is a scale factor only in a cosmological run (see _GADGET_STAR_FIELDS)
+_gadget_star_field(ds, info) = ds != "StellarFormationTime" || iscosmological(info)
 
 # read selected columns of a (3,N) row (function barrier: HDF5 read is boxed `Any`)
 _gadget_row(a::AbstractArray{<:Real,2}, r::Int, keep) = Float64.(@view a[r, keep])
@@ -723,6 +768,7 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
             found = _gadget_open(fn) do f
                 haskey(f, "PartType4") || return false
                 for (ds, sym) in _GADGET_STAR_FIELDS
+                    (_gadget_star_field(ds, info) && !haskey(gas, sym)) || continue
                     haskey(f["PartType4"], ds) && _wanted(sym) &&
                         (push!(starcols, (ds, sym)); gas[sym] = Float64[])
                 end
@@ -738,6 +784,7 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
         found = _gadget_open(fn) do f
             hit = false
             for (ds, sym) in _GADGET_ANY_FIELDS
+                haskey(gas, sym) && continue                      # a second name of one field
                 any(pt -> pt in want && haskey(f, "PartType$pt") && haskey(f["PartType$pt"], ds), 0:5) || continue
                 _wanted(sym) || continue
                 push!(anycols, (ds, sym)); gas[sym] = Float64[]; hit = true
@@ -767,8 +814,8 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
            nothing
     for fn in fns
     _gadget_open(fn) do f
-        masstable = Float64.(_gadget_attr(attributes(f["Header"]), "MassTable", zeros(6)))
-        nthis = Int64.(_gadget_attr(attributes(f["Header"]), "NumPart_ThisFile", zeros(Int64, 6)))
+        masstable = _gadget_pertype(attributes(f["Header"]), "MassTable", Float64)
+        nthis = _gadget_pertype(attributes(f["Header"]), "NumPart_ThisFile", Int64)
         for pt in want
             grp = "PartType$pt"
             (haskey(f, grp) && haskey(f[grp], "Coordinates")) || continue
@@ -806,7 +853,7 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
             # star fields: real values on PartType4 rows, NaN elsewhere (columns stay aligned)
             for (ds, sym) in starcols
                 if pt == 4 && haskey(f[grp], ds)
-                    _fill_col!(gas[sym], off, read(f[grp][ds]), keep)
+                    _fill_col!(gas[sym], off, _gadget_column(f[grp][ds]), keep)
                 else
                     _fill_const!(gas[sym], off, NaN, nkeep)
                 end
@@ -823,7 +870,7 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
             # that is the whole point, and its absence is what made :gpot all-NaN off the gas.
             for (ds, sym) in anycols
                 if haskey(f[grp], ds)
-                    _fill_col!(gas[sym], off, read(f[grp][ds]), keep)
+                    _fill_col!(gas[sym], off, _gadget_column(f[grp][ds]), keep)
                 else
                     _fill_const!(gas[sym], off, NaN, nkeep)
                 end
@@ -869,8 +916,8 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
     # deterministic column order: base columns, then gas fields in catalogue order, then :volume
     gasnames = Symbol[]
     for (_, sym) in _GADGET_GAS_FIELDS; haskey(gas, sym) && push!(gasnames, sym); end
-    for (_, sym) in _GADGET_STAR_FIELDS; haskey(gas, sym) && push!(gasnames, sym); end
-    for (_, sym) in _GADGET_ANY_FIELDS; haskey(gas, sym) && push!(gasnames, sym); end
+    for (_, sym) in _GADGET_STAR_FIELDS; haskey(gas, sym) && !(sym in gasnames) && push!(gasnames, sym); end
+    for (_, sym) in _GADGET_ANY_FIELDS; haskey(gas, sym) && !(sym in gasnames) && push!(gasnames, sym); end
     for s in (:bx, :by, :bz); haskey(gas, s) && push!(gasnames, s); end
     haskey(gas, :volume) && push!(gasnames, :volume)
     cols  = Any[x, y, z, vx, vy, vz, mass, id, fam]; append!(cols, (gas[s] for s in gasnames))
