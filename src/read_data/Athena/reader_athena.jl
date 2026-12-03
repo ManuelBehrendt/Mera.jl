@@ -58,6 +58,19 @@ function _athena_file(output::Int, path::String)
     return joinpath(path, sort(cands)[1])
 end
 
+# The adiabatic index of the run. Athena++ writes it into the input file (`<hydro> gamma` in
+# athinput.<problem>), not into the .athdf; without it the thermal energy of a γ = 1.4 run came out
+# 0.6 times too small. Read from the athinput beside the output or in the folder above, else 5/3.
+function _athena_gamma(path::AbstractString, verbose::Bool)
+    for f in _files_matching(_snapshot_dirs(path), r"^athinput\.")
+        g = get(something(_athinput(f), Dict()) |> d -> get(d, "hydro", Dict()), "gamma", nothing)
+        g isa Real && return Float64(g)
+    end
+    verbose && println("[Mera]: no athinput file with <hydro> gamma beside the output; assuming " *
+                       "gamma = 5/3. Set info.gamma if the run used another value.")
+    return 5 / 3
+end
+
 """
     getinfo_athena(output::Int, path::String; unit_length=1.0, unit_density=1.0,
                    unit_velocity=1.0, verbose=true) -> InfoType
@@ -66,6 +79,9 @@ Read Athena++ HDF5 (`.athdf`) snapshot metadata for `output` in `path` (a direct
 `…NNNNN.athdf` file, or the file itself) into a Mera `InfoType` (`simcode = "Athena++"`). The
 AMR level range maps to `levelmin`/`levelmax` (`levelmin == levelmax` ⇒ uniform grid). Feed the
 result to [`gethydro`](@ref).
+
+**Adiabatic index.** Read from `<hydro> gamma` in the run's `athinput.<problem>` beside the output
+(or in the folder above); the `.athdf` does not record it. Without that file γ = 5/3 is assumed.
 
 **Units.** Athena++ data is in **code units**; supply the run's CGS `unit_length`/`unit_density`/
 `unit_velocity` for physical `:kpc`/`:Msol`/… conversions (defaults treat the run as
@@ -90,7 +106,7 @@ function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_d
         info.Narraysize = 0; info.ndim = 3
         info.levelmin = rootlevel; info.levelmax = rootlevel + maxlevel
         info.boxlen = rx1[2] - rx1[1]
-        info.time = Float64(read(a["Time"])); info.gamma = 5/3
+        info.time = Float64(read(a["Time"])); info.gamma = _athena_gamma(path, verbose)
         info.aexp = 1.0; info.H0 = 1.0; info.omega_m = 1.0; info.omega_l = 0.0
         info.omega_k = 0.0; info.omega_b = 0.0
         info.unit_l = Float64(unit_length); info.unit_d = Float64(unit_density)

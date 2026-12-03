@@ -65,6 +65,25 @@ end
         @test length(gethydro(info2, verbose=false).data) == 64
     end
 
+    # γ lives in the run's athinput, not in the .athdf: 5/3 without it, the run's value with it
+    @testset "adiabatic index from athinput.<problem>" begin
+        d = mktempdir()
+        _write_athdf(joinpath(d, "blast.out1.00000.athdf"))
+        @test getinfo_athena(0, d, verbose=false).gamma ≈ 5 / 3
+        write(joinpath(d, "athinput.blast"), """
+            <hydro>
+            gamma = 1.4        # adiabatic index
+            <problem>
+            radius = 0.1
+            """)
+        info = getinfo_athena(0, d, verbose=false)
+        @test info.gamma == 1.4
+        gas = gethydro_athena(info, verbose=false)
+        # the thermal energy p V / (γ - 1) uses it
+        @test sum(getvar(gas, :p) .* getvar(gas, :volume)) / (info.gamma - 1) ≈
+              sum(Mera.select(gas.data, :p) .* getvar(gas, :volume)) / 0.4
+    end
+
     @testset "AMR: per-block levels map to the level lattice" begin
         fn = joinpath(dir, "amr.out1.00001.athdf")
         _write_athdf(fn; blocks=[(0,(0,0,0)), (1,(0,0,0)), (1,(1,1,1))])   # one coarse + two fine blocks
