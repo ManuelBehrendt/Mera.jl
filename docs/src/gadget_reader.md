@@ -373,6 +373,12 @@ projection(gas, :T, weighting=:volume)                   # volume-weighted ⟨T�
 projection(gas, :T, weighting=:voronoi)                  # sharp, cell-respecting ⟨T⟩ (slower)
 ```
 
+`:sph` uses each particle's own smoothing length, so it adapts to the local density by itself.
+Three keywords tune it: `sph_kernel` sets the kernel shape (`:cubic`, `:quintic`, `:wendland2`,
+`:wendland4`, `:wendland6`; by default the kernel a GADGET-4 snapshot records in its Config, else
+the cubic spline of GADGET-2/3), `sph_scale` multiplies every smoothing length, and
+`sph_neighbours` sets how many neighbours define the length of particles that carry none.
+
 !!! note "Moving-mesh projection"
     AREPO is a **Voronoi moving-mesh** code, gas lives in irregular polyhedral cells, not on a grid
     and not as SPH particles. `weighting=:mass` deposits each cell at its mesh-generating point

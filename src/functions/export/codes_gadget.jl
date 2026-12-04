@@ -80,6 +80,19 @@ end
 
 _truthy(v) = v isa Number ? v != 0 : nothing
 
+# The SPH kernel a GADGET-4 build was compiled with, from its Config options (GADGET-4 user guide,
+# "Kernel"); `nothing` when the file does not say (GADGET-2/3 and GIZMO write no Config). projection
+# reads it for sph_kernel=:auto and falls back to the cubic spline.
+const _GADGET_KERNEL_OPTIONS = ("CUBIC_SPLINE_KERNEL" => "cubic", "WENDLAND_C2_KERNEL" => "wendland2",
+                                "WENDLAND_C4_KERNEL" => "wendland4", "WENDLAND_C6_KERNEL" => "wendland6")
+function _gadget_kernel(cfg)
+    cfg === nothing && return nothing
+    for (opt, kernel) in _GADGET_KERNEL_OPTIONS
+        haskey(cfg, opt) && return kernel
+    end
+    return nothing
+end
+
 function _gadget_physics(info::InfoType)
     file = _gadget_file(info.output, info.path)
     hdr, cfg, par, gasb = _gadget_open(file) do f
@@ -97,7 +110,8 @@ function _gadget_physics(info::InfoType)
     option(k...) = cfg === nothing ? nothing : any(o -> haskey(cfg, o), k)
     method = info.simcode == "AREPO" ? "moving mesh" : info.simcode == "GADGET" ? "SPH" : nothing
     summary = _physics_summary(
-        "hydro"              => n[1] > 0 ? _on("method" => method) : false,
+        "hydro"              => n[1] > 0 ? _on("method" => method,
+                                               "kernel" => method == "SPH" ? _gadget_kernel(cfg) : nothing) : false,
         "mhd"                => gasb || option("MHD"),
         "gravity"            => _known(option("SELFGRAVITY") === true ? _on("pm_grid" => get(cfg, "PMGRID", nothing)) :
                                        option("SELFGRAVITY"),

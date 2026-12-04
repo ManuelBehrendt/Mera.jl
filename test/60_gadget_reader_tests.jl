@@ -583,6 +583,24 @@ end
         @test s2["cooling"] === true && s2["star_formation"] === false
     end
 
+    @testset "GADGET-4: the SPH kernel from Config reaches projection(sph_kernel=:auto)" begin
+        d = mktempdir(); fn = joinpath(d, "snap_000.hdf5"); _write_gadget_gas(fn)
+        @test Mera._run_sph_kernel(getinfo(0, d, verbose=false)) === :cubic     # nothing recorded
+        h5open(fn, "r+") do f
+            c = create_group(f, "Config")
+            attributes(c)["NSOFTCLASSES"] = 1                 # a GADGET-4 build, not AREPO
+            attributes(c)["WENDLAND_C4_KERNEL"] = 1
+        end
+        info = getinfo(0, d, verbose=false)
+        @test info.simcode == "GADGET"
+        @test simulationrecord(info)["physics"]["summary"]["hydro"]["kernel"] == "wendland4"
+        @test Mera._run_sph_kernel(info) === :wendland4
+        gas = getparticles(info; verbose=false, show_progress=false)
+        sd(; kw...) = projection(gas, :sd; weighting=:sph, res=32, verbose=false,
+                                 show_progress=false, kw...).maps[:sd]
+        @test sd() == sd(sph_kernel=:wendland4)
+    end
+
     @testset "outputs of a run: HDF5 snapshots, snapdir_NNN/ and their sizes" begin
         run = mktempdir()
         _write_gadget_gas(joinpath(run, "snap_000.hdf5")); _write_gadget_gas(joinpath(run, "snap_002.hdf5"))
