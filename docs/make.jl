@@ -172,7 +172,15 @@ makedocs(modules = [Mera],
 		                  "Troubleshooting"                => "troubleshooting.md",
                   # one authoritative status page for the 2.0 frontends, so master never
                   # repeats an install line or implies a capability it does not ship
-                  "Other Simulation Codes"         => "other_codes.md" ],
+                  "Other Simulation Codes"         => Any[
+                      "Overview" => "other_codes.md",
+                      "GADGET"   => Any["First Inspection" => "44_gadget_First_Inspection.md",
+                                        "Reader"           => "gadget_reader.md"],
+                      "AREPO"    => Any["First Inspection" => "45_arepo_First_Inspection.md",
+                                        "Reader"           => "arepo_reader.md"],
+                      "AREPO/GADGET Run-time Logs" => "gadget_logs.md",
+                      "Cosmological Units"         => "cosmological_units.md",
+                      "Zoom Simulations"           => "zoom_simulations.md"] ],
 
                       # --- Tutorials (API moved to its own top-level section, below) ---
                       "Core Workflows" => Any[

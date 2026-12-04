@@ -23,13 +23,20 @@ getgravity
 getclumps
 getsinks
 getrt
+getgroups
 ```
 
 ## Other simulation codes
 
-Frontends for PLUTO, Chombo, Athena++, FLASH and the GADGET-HDF5 family (GADGET, AREPO),
-together with their code-specific entry points, the FoF/SUBFIND catalogue
-reader `getgroups`, and the run-time-log readers, live on the `multicode` branch, see
+The loaders above also read the GADGET HDF5 family (GADGET, GIZMO, AREPO), see
+[Reading GADGET Data](../gadget_reader.md); [`getgroups`](@ref) reads its FoF/SUBFIND catalogues.
+The code-specific entry points, which the loaders dispatch to by themselves:
+
+```@docs; canonical=false
+getgroups_gadget
+```
+
+Frontends for PLUTO, Chombo, Athena++, FLASH and AMReX/Quokka live on the `multicode` branch, see
 [Other Simulation Codes](../other_codes.md):
 
 ```julia
