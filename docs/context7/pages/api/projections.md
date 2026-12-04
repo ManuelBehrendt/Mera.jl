@@ -140,12 +140,20 @@ off-axis `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:npart`
 
 #### Weighting particles and gas cells: `:mass`, `:volume`, `:sph`, `:voronoi`
 
-`:mass` (the default) and `:volume` deposit each particle at its position. For gas cells of
-moving-mesh and SPH codes, which carry a `:volume`, two further choices spread them out:
+`:mass` and `:volume` deposit each particle at its position. For gas cells of moving-mesh and
+SPH codes, which carry a `:volume` or an `:hsml`, two further choices spread them out. The
+default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other particles.
 
-- `:sph` smears each cell over an M4 kernel with ``h = \alpha\,(3V/4\pi)^{1/3}``, `sph_alpha`
-  (default 1.5), at least one pixel. Collisionless particles can use it through `:subfind_hsml`,
-  which is used as it is. The deposit is renormalised on the pixel grid, so the mass is conserved
+- `:sph` spreads each particle over the column through its kernel along the line of sight
+  (Monaghan 1992; Price 2007), so the map shows what the particle contributes to a column, not
+  the 3-D kernel laid flat. Its size ``h`` comes from the data: the code's own `:hsml`, or
+  ``h = \alpha\,(3V/4\pi)^{1/3}`` for a cell, `sph_alpha` (default 1.5), at least one pixel.
+  Collisionless particles use `:subfind_hsml` as it is, or their nearest neighbours
+  (`sph_neighbours`, default 32). `sph_scale` multiplies every length. `sph_kernel` sets the kernel:
+  `:cubic` (the M4 spline of Monaghan & Lattanzio 1985), `:quintic` (Morris 1996), `:wendland2`,
+  `:wendland4`, `:wendland6` (Wendland 1995; Dehnen & Aly 2012), or a kernel of your own, an
+  [`SPHKernel`](@ref) subtype with one [`kernel_shape`](@ref) method. By default it is the kernel
+  the run recorded, else the cubic spline. The deposit is renormalised on the pixel grid, so the mass is conserved
   for any ``h``, but only the part that lands on the frame is kept. The same data in a tighter frame
   therefore holds less mass: on one test field ``\int\Sigma\,dA/M`` was 1.000000 at half-widths of
   0.50, 0.40 and 0.33 of the box, 0.9934 at 0.31 and 0.9604 at 0.30, as the frame started to clip
@@ -224,6 +232,8 @@ its own. See [Pipelines](../pipelines.md).
 *For complete function documentation: see the [Complete API Reference](../api.md).*
 
 ## Function Reference
+
+SPH kernels for `weighting=:sph`:
 
 
 Online with figures and output: https://manuelbehrendt.github.io/Mera.jl/stable/api/projections
