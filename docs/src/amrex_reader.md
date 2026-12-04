@@ -149,6 +149,11 @@ Discovered from the field list, not hard-coded: `radEnergy-GroupN` → `:Erad_N`
 A run with four groups and three scalars needs no change. `Mera.quokka_radiation_groups(fields)`
 and `Mera.quokka_scalars(fields)` count them.
 
+From these columns `getvar` derives the radiation fields RAMSES-RT has: `:rad_energy_density`,
+`:photon_energy_density<g>` (group `g` is column `N = g - 1`), `:reducedflux<g>` and
+`:rad_temperature`. Quokka stores the true flux even with a reduced speed of light, so the reduced
+flux divides by c. See [Differences between Codes](differences_between_codes.md#Radiation).
+
 ## Units
 
 A **bare AMReX plotfile records no units**, so a run is treated as dimensionless

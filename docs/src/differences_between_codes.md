@@ -106,6 +106,20 @@ density whatever wrote it.
 A name a reader does not know passes through unchanged. [`list_fields`](@ref) shows what an
 object holds.
 
+## Radiation
+
+| Code | What the run stores | Read with |
+|---|---|---|
+| RAMSES-RT | photon number density and photon flux per group, in their own files | `getrt` |
+| Quokka | radiation energy density and energy flux per group, in the gas (`:Erad_<n>`, `:Fradx_<n>`, ...) | `gethydro` |
+| other codes | no radiation fields | |
+
+On both, `getvar` gives the same names: `:rad_energy_density` and `:photon_energy_density<g>` in
+erg cm⁻³, `:reducedflux<g>` between 0 (isotropic) and 1 (a free beam), and `:rad_temperature`,
+(u/a)^¼ in K. Both codes run with a reduced speed of light. RAMSES-RT scales the stored density
+and flux by it; Quokka stores the true flux, so Mera divides by c there. Photon counts, ionisation
+rates and `:Fmag<g>` need photon numbers and exist for RAMSES-RT only.
+
 ## Limits
 
 - FLASH reads any box with cubic root cells: a brick such as SILCC's sits in the smallest cube of
