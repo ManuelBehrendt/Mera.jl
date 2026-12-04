@@ -46,7 +46,8 @@ end
 # spans a few lattice spacings and removes it. What smoothing cannot add is meaning: the
 # low-resolution boundary particles of a zoom run trace the initial lattice, not structure
 # (see the "Zoom Simulations" page).
-function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5)
+function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5, scale::Real=1.0,
+                                neighbours::Int=32)
     # A particle file can hold several kinds together (AREPO: gas cells and collisionless
     # particles; GADGET: SPH gas and the rest). Each particle takes the first source that gives it
     # a valid length: GADGET's own :hsml (the kernel support radius, so halved), the gas cell
@@ -58,7 +59,7 @@ function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5)
     :hsml in cols && push!(sources, () -> 0.5 .* Float64.(getcol(:hsml)))
     :volume in cols && push!(sources, () -> α .* (3.0 .* Float64.(getcol(:volume)) ./ (4 * pi)) .^ (1/3))
     :subfind_hsml in cols && push!(sources, () -> Float64.(getcol(:subfind_hsml)))
-    all(in(cols), (:x, :y, :z)) && push!(sources, () -> _neighbour_lengths(getcol, pixsize))
+    all(in(cols), (:x, :y, :z)) && push!(sources, () -> _neighbour_lengths(getcol, pixsize; k=neighbours))
     isempty(sources) && throw(ArgumentError(
         "projection (particles): weighting=:sph needs a smoothing length: an :hsml or :volume " *
         "column (gas), a :subfind_hsml column, or the positions :x, :y, :z to measure one from " *
@@ -68,7 +69,7 @@ function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5)
         h = _fill_invalid(h, source())
         all(valid, h) && break
     end
-    return max.(h, pixsize)
+    return max.(scale .* h, pixsize)          # sph_scale widens or narrows every kernel alike
 end
 
 # `new` where `h` has no valid length (or all of `new` when there is no `h` yet)
@@ -80,9 +81,9 @@ function _fill_invalid(h, new)
 end
 
 # neighbour-based lengths from the positions, clamped to one pixel .. the largest kernel
-function _neighbour_lengths(getcol, pixsize)
+function _neighbour_lengths(getcol, pixsize; k::Int=32)
     x = Float64.(getcol(:x)); y = Float64.(getcol(:y)); z = Float64.(getcol(:z))
-    return clamp.(_knn_smoothing(x, y, z), pixsize, _max_smoothing_px(length(x)) * pixsize)
+    return clamp.(_knn_smoothing(x, y, z; k=k), pixsize, _max_smoothing_px(length(x)) * pixsize)
 end
 
 # The largest kernel, in pixels. A kernel's cost grows with its area, and the sparse particles of a
@@ -147,6 +148,43 @@ _cellwidth(span::Float64, m::Int) = span > 0 ? span / m : 1.0
 # deposit loop vectorise.
 @inline _m4kernel(q::Float64) = 0.25 * max(2.0 - q, 0.0)^3 - max(1.0 - q, 0.0)^3
 
+# The other kernels of SPH codes, all scaled to the same support q = r/h < 2 that Mera's h means,
+# so a stored smoothing length gives the same footprint whatever the kernel. Shapes only: the
+# normalisation cancels as for M4. u = q/2 is the radius in units of the support.
+#   :quintic    M6 quintic spline (Morris 1996; Price 2012)
+#   :wendland2  Wendland C2, :wendland4 C4, :wendland6 C6 in 3-D (Wendland 1995; Dehnen & Aly 2012)
+@inline function _m6kernel(q::Float64)
+    u = 0.5 * q
+    return max(1.0 - u, 0.0)^5 - 6.0 * max(2/3 - u, 0.0)^5 + 15.0 * max(1/3 - u, 0.0)^5
+end
+@inline _wendland2(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^4 * (1.0 + 4.0 * u))
+@inline _wendland4(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^6 * (1.0 + 6.0 * u + 35/3 * u * u))
+@inline _wendland6(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^8 * (1.0 + 8.0 * u + 25.0 * u * u + 32.0 * u^3))
+
+const _SPH_KERNELS = (:cubic, :quintic, :wendland2, :wendland4, :wendland6)
+_sph_kernel_fn(k::Symbol) = k === :cubic ? _m4kernel : k === :quintic ? _m6kernel :
+                            k === :wendland2 ? _wendland2 : k === :wendland4 ? _wendland4 :
+                            k === :wendland6 ? _wendland6 :
+                            throw(ArgumentError("projection (particles): unknown sph_kernel=:$k; use :auto, :" *
+                                                join(_SPH_KERNELS, ", :") * "."))
+
+# The SPH kernel of the run, for sph_kernel=:auto: what its reader records in the physics record
+# (summary → hydro → "kernel"), else :cubic, the kernel of GADGET-2/3. RAMSES has no SPH.
+function _run_sph_kernel(info)
+    rdr = isdefined(info, :simcode) ? _reader_by_simcode(info.simcode) : nothing
+    (rdr === nothing || rdr.code === :ramses || !haskey(rdr.funcs, :physics)) && return :cubic
+    rec = try
+        rdr.funcs[:physics](info)
+    catch
+        nothing
+    end
+    summary = rec isa AbstractDict ? get(rec, "summary", nothing) : nothing
+    hydro = summary isa AbstractDict ? get(summary, "hydro", nothing) : nothing
+    k = hydro isa AbstractDict ? get(hydro, "kernel", nothing) : nothing
+    k === nothing && return :cubic
+    return Symbol(k) in _SPH_KERNELS ? Symbol(k) : :cubic
+end
+
 # Deposit each point's weight `ws[p]` onto the pixel grid, spread over an M4 kernel of size `hs[p]`
 # (code length, support 2h). The kernel is renormalised by the DISCRETE summed weight over its *full*
 # footprint (incl. off-grid pixels), and only the in-grid pixels receive a share — so a cell fully
@@ -176,7 +214,8 @@ function _hist2d(a, b, w, e1, e2, closed::Symbol; max_threads::Int=Threads.nthre
 end
 
 function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVector;
-                      max_threads::Int=Threads.nthreads())
+                      max_threads::Int=Threads.nthreads(), kernel::Symbol=:cubic)
+    kf = _sph_kernel_fn(kernel)
     n1 = length(edges1) - 1; n2 = length(edges2) - 1
     lo1 = Float64(first(edges1)); d1 = (Float64(last(edges1)) - lo1) / n1
     lo2 = Float64(first(edges2)); d2 = (Float64(last(edges2)) - lo2) / n2
@@ -184,7 +223,7 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
     nt = max(1, min(max_threads, Threads.nthreads(), np))
     if nt == 1
         grid = zeros(Float64, n1, n2)
-        _sph_deposit_chunk!(grid, xs, ys, ws, hs, 1:np, n1, n2, lo1, d1, lo2, d2)
+        _sph_deposit_chunk!(grid, xs, ys, ws, hs, 1:np, n1, n2, lo1, d1, lo2, d2, kf)
         return grid
     end
     # Particles smear over a footprint, so two threads can hit the same pixel — give each its own
@@ -195,7 +234,7 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
     parts = [zeros(Float64, n1, n2) for _ in 1:nt]
     Threads.@threads for t in 1:nt
         lo = bnds[t] + 1; hi = bnds[t+1]
-        lo <= hi && _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, lo:hi, n1, n2, lo1, d1, lo2, d2)
+        lo <= hi && _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, lo:hi, n1, n2, lo1, d1, lo2, d2, kf)
     end
     grid = parts[1]
     @inbounds for t in 2:nt
@@ -211,7 +250,8 @@ end
 # to deposit, with the inner loop across columns. Same result, but 1.3x slower at h = 1 pixel and
 # 2.9x slower at h = 10 pixels.
 function _sph_deposit_chunk!(grid, xs, ys, ws, hs, rng, n1::Int, n2::Int,
-                             lo1::Float64, d1::Float64, lo2::Float64, d2::Float64)
+                             lo1::Float64, d1::Float64, lo2::Float64, d2::Float64,
+                             kf::F=_m4kernel) where {F}
     kbuf = Float64[]                       # kernel values of one particle, row after row
     rows = NTuple{4,Int}[]                 # (j, first i, last i, offset into kbuf) per row
     @inbounds for p in rng
@@ -233,7 +273,7 @@ function _sph_deposit_chunk!(grid, xs, ys, ws, hs, rng, n1::Int, n2::Int,
             nr += 1; rows[nr] = (j, i0, i1, nk)
             @simd for i in i0:i1
                 dx = lo1 + (i - 0.5) * d1 - x
-                k = _m4kernel(sqrt(dx * dx + dy * dy) * ih)
+                k = kf(sqrt(dx * dx + dy * dy) * ih)
                 kbuf[nk + i - i0 + 1] = k; wsum += k
             end
             nk += i1 - i0 + 1
@@ -372,10 +412,18 @@ the output, with these differences:
 - `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own
   size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all
   other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
-  once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each
-  over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line
-  of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
+  once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its
+  position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
+  kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line of
+  sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
   particles with a `:subfind_hsml` column.
+- `sph_kernel::Symbol = :auto`: the kernel shape of `:sph`: `:cubic` (M4 spline, GADGET-2/3),
+  `:quintic`, `:wendland2`, `:wendland4` or `:wendland6`. `:auto` takes the kernel the run
+  recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Every kernel has the same
+  support, so a stored smoothing length keeps its meaning; the map keeps the mass with any of them.
+- `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`,
+  `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
+- `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
 - `mode::Symbol = :standard`: the mass-weighted mean per pixel; `:sum` gives the total, so
   `projection(part, :mass, :Msol; mode=:sum)` is a mass map.
 - `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the
@@ -427,6 +475,9 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -463,7 +514,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             thickness=thickness, thickness_unit=thickness_unit,
                             offset=offset, offset_unit=offset_unit,
                                 #plane_orientation=plane_orientation,
-                                weighting=weighting, sph_alpha=sph_alpha, mode=mode,
+                                weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode,
                                 nlos=nlos,
                                 max_threads=max_threads,
                                 xrange=xrange,
@@ -507,6 +558,9 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -543,7 +597,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             thickness=thickness, thickness_unit=thickness_unit,
                             offset=offset, offset_unit=offset_unit,
                                 #plane_orientation=plane_orientation,
-                                weighting=weighting, sph_alpha=sph_alpha, mode=mode,
+                                weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode,
                                 nlos=nlos,
                                 max_threads=max_threads,
                                 xrange=xrange,
@@ -587,6 +641,9 @@ function projection(   dataobject::PartDataType, var::Symbol;
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -623,7 +680,7 @@ function projection(   dataobject::PartDataType, var::Symbol;
                             thickness=thickness, thickness_unit=thickness_unit,
                             offset=offset, offset_unit=offset_unit,
                                 #plane_orientation=plane_orientation,
-                                weighting=weighting, sph_alpha=sph_alpha, mode=mode,
+                                weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode,
                                 nlos=nlos,
                                 max_threads=max_threads,
                                 xrange=xrange,
@@ -667,6 +724,9 @@ function projection(   dataobject::PartDataType, var::Symbol, unit::Symbol,;
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -703,7 +763,7 @@ function projection(   dataobject::PartDataType, var::Symbol, unit::Symbol,;
                             thickness=thickness, thickness_unit=thickness_unit,
                             offset=offset, offset_unit=offset_unit,
                                 #plane_orientation=plane_orientation,
-                                weighting=weighting, sph_alpha=sph_alpha, mode=mode,
+                                weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode,
                                 nlos=nlos,
                                 max_threads=max_threads,
                                 xrange=xrange,
@@ -746,6 +806,9 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, unit::Sy
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -782,7 +845,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, unit::Sy
                             thickness=thickness, thickness_unit=thickness_unit,
                             offset=offset, offset_unit=offset_unit,
                                 #plane_orientation=plane_orientation,
-                                weighting=weighting, sph_alpha=sph_alpha, mode=mode,
+                                weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode,
                                 nlos=nlos,
                                 max_threads=max_threads,
                                 xrange=xrange,
@@ -826,6 +889,9 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
+                            sph_kernel::Symbol=:auto,
+                            sph_scale::Real=1.0,
+                            sph_neighbours::Int=32,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
                             max_threads::Int=Threads.nthreads(),
@@ -888,7 +954,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                               theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
                               position_angle=position_angle, axis=axis, angle_unit=angle_unit,
                               angmom_radius=angmom_radius,
-                              binning=binning, weighting=weighting, sph_alpha=sph_alpha, mode=mode, nlos=nlos,
+                              binning=binning, weighting=weighting, sph_alpha=sph_alpha, sph_kernel=sph_kernel, sph_scale=sph_scale, sph_neighbours=sph_neighbours, mode=mode, nlos=nlos,
                               thickness=thickness, thickness_unit=thickness_unit,
                               offset=offset, offset_unit=offset_unit,
                               max_threads=max_threads, xrange=win, yrange=win,
@@ -985,6 +1051,10 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     weighting === :auto && (weighting = _auto_particle_weighting(dataobject; verbose=verbose))
     weighting in (:mass, :volume, :sph, :voronoi) || throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :auto (default), :mass, :volume, :sph, or :voronoi."))
     (isfinite(sph_alpha) && sph_alpha > 0) || throw(ArgumentError("projection (particles): sph_alpha must be a positive number, got $(sph_alpha)."))
+    (isfinite(sph_scale) && sph_scale > 0) || throw(ArgumentError("projection (particles): sph_scale must be a positive number, got $(sph_scale)."))
+    sph_neighbours >= 1 || throw(ArgumentError("projection (particles): sph_neighbours must be at least 1, got $(sph_neighbours)."))
+    sph_kernel === :auto && (sph_kernel = _run_sph_kernel(dataobject.info))
+    _sph_kernel_fn(sph_kernel)              # an unknown name fails here, before any work
     mode in (:standard, :sum) || throw(ArgumentError(
         "projection (particles): mode must be :standard (weighted mean) or :sum (per-pixel " *
         "total), got :$mode"))
@@ -1031,7 +1101,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                                             thickness=thickness, thickness_unit=thickness_unit,
                                             offset=offset, offset_unit=offset_unit,
                                             angmom_radius=angmom_radius, mode=mode,
-                                            fov_half=_fov_half, sph_alpha=sph_alpha)
+                                            fov_half=_fov_half, sph_alpha=sph_alpha, sph_kernel=sph_kernel,
+                                            sph_scale=sph_scale, sph_neighbours=sph_neighbours)
     end
 
     # Camera-frame kinematics have no meaning without a camera: :vlos/:σlos are along the line
@@ -1307,19 +1378,20 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                     # see `_sph_smoothing_lengths` at the top of this file, including the moiré
                     # caveat for lattice-born boundary particles. Mass-conserving either way.
                     hs = _sph_smoothing_lengths(propertynames(filtered_data.columns),
-                                                s -> select(filtered_data, s), pixsize; α=sph_alpha)
+                                                s -> select(filtered_data, s), pixsize; α=sph_alpha,
+                                                scale=sph_scale, neighbours=sph_neighbours)
                     xa = select(filtered_data, var_a); xb = select(filtered_data, var_b)
                     mw = length(mask) == 1 ? select(filtered_data, :mass) :
                                              select(filtered_data, :mass) .* select(filtered_data, :mask)
                     selected_unit, unit_name = getunit(dataobject, i_var, selected_vars, units, uname=true)
                     if in(i_var, sd_names)
-                        grid = _sph_deposit(xa, xb, mw, hs, newrange1, newrange2; max_threads=max_threads)      # Σmass per pixel (smoothed)
+                        grid = _sph_deposit(xa, xb, mw, hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)      # Σmass per pixel (smoothed)
                         sd = grid ./ pixsize^2                                          # → surface density [code]
                         maps[Symbol(i_var)] = selected_unit != 1. ? sd .* selected_unit : sd
                     else
                         q   = getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time)
-                        num = _sph_deposit(xa, xb, q .* mw, hs, newrange1, newrange2; max_threads=max_threads)   # Σ(q·m·W)
-                        den = _sph_deposit(xa, xb, mw,      hs, newrange1, newrange2; max_threads=max_threads)   # Σ(m·W)
+                        num = _sph_deposit(xa, xb, q .* mw, hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)   # Σ(q·m·W)
+                        den = _sph_deposit(xa, xb, mw,      hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)   # Σ(m·W)
                         m   = num ./ den                                               # mass-weighted ⟨q⟩
                         maps[Symbol(i_var)] = selected_unit != 1. ? m .* selected_unit : m
                     end
@@ -1552,7 +1624,8 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                                        thickness=nothing, thickness_unit=nothing,
                                        offset=nothing, offset_unit=nothing,
                                        angmom_radius=nothing, mode::Symbol=:standard,
-                                       fov_half=nothing, sph_alpha::Real=1.5)
+                                       fov_half=nothing, sph_alpha::Real=1.5, sph_kernel::Symbol=:cubic,
+                                       sph_scale::Real=1.0, sph_neighbours::Int=32)
 
     sd_names      = [:sd, :Σ, :surfacedensity]
     density_names = [:density, :rho, :ρ]
@@ -1749,7 +1822,8 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         Vc = :volume in cols ? Float64.(getvar(dataobject, :volume)[sel]) : Float64[]
         if weighting === :sph
             hs = _sph_smoothing_lengths(cols,
-                     s -> Float64.(getvar(dataobject, s)[sel]), pixsize; α=sph_alpha)
+                     s -> Float64.(getvar(dataobject, s)[sel]), pixsize; α=sph_alpha,
+                     scale=sph_scale, neighbours=sph_neighbours)
             for ivar in selected_vars
                 # camera-frame velocities (:vlos, :σlos, :vcamx, …) are not getvar fields; they
                 # come from `camvel` above. Kernel-weighted by mass, like any intensive field,
@@ -1758,12 +1832,12 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                     usym   = req_unit(ivar)
                     vscale = usym === :standard ? 1.0 : getunit(dataobject.info, usym)
                     q   = camvel[cam_axis_of[ivar]]
-                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads)
-                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads)
+                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
+                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
                     m = if ivar === :vlos || ivar === :vcamx || ivar === :vcamy
                         num ./ den
                     else
-                        num2 = _sph_deposit(xc, yc, q .^ 2 .* massv, hs, e1, e2; max_threads=max_threads)
+                        num2 = _sph_deposit(xc, yc, q .^ 2 .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
                         sqrt.(max.(num2 ./ den .- (num ./ den) .^ 2, 0.0))
                     end
                     maps[ivar] = m .* vscale; maps_unit[ivar] = usym; maps_mode[ivar] = :sph
@@ -1771,11 +1845,11 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                 end
                 su, un = getunit(dataobject, ivar, selected_vars, units, uname=true)
                 if ivar in sd_names
-                    m = _sph_deposit(xc, yc, massv, hs, e1, e2; max_threads=max_threads) ./ pixel_area
+                    m = _sph_deposit(xc, yc, massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel) ./ pixel_area
                 else
                     q   = Float64.(getvar(dataobject, ivar, center=data_centerm, ref_time=ref_time)[sel])
-                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads)
-                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads)
+                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
+                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
                     m   = num ./ den
                 end
                 maps[ivar] = su != 1. ? m .* su : m
