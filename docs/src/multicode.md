@@ -23,7 +23,7 @@ It is development work, not part of any 1.x release. Install it with:
 |---|---|---|---|---|---|
 | **RAMSES** | native binary | AMR | gas, gravity, particles, RT, clumps | real simulations, in depth | native |
 | **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | real run (gPLUTO, Sedov), format fixtures | [PLUTO](pluto_reader.md) |
-| **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real run (yt ORION2 IsothermalSphere), format fixtures | [Chombo](chombo_reader.md) |
+| **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real runs (yt ORION2 IsothermalSphere, TurbBoxLowRes), format fixtures | [Chombo](chombo_reader.md) |
 | **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
 | **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
 | **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |

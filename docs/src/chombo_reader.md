@@ -29,8 +29,11 @@ The reader flattens the levels to a **leaf-cell** list (a coarse cell is kept on
 refined by a finer level) and maps each cell to Mera's `(level, cx, cy, cz)` convention, Chombo
 level-0 of `N₀` cells per axis becomes Mera level `log₂N₀`, each finer level adds one
 (`ref_ratio = 2`). Variable names map per code: PLUTO (`rho`, `vx1…`, `prs`) directly; Orion
-(`density`, `X/Y/Z-momentum`, `energy-density`) with velocity = momentum/density and pressure derived
-from the energy. The suite covers leaf extraction on a synthetic multi-level file, so a cell
+(`density`, `X/Y/Z-momentum`, `X/Y/Z-magnfield`, `energy-density`) with velocity =
+momentum/density and pressure = (γ-1)(E - ½ρv² - ½B²). ORION2 stores B so that its energy density
+is B²/2, as RAMSES does, so `getvar(gas, :bx, :Gauss)` gives Gauss. ORION2 files do not record γ,
+and many ORION2 runs are isothermal: pass the run's value, for example `getinfo(5, path;
+gamma=1.0001)`, or the pressure and temperature are wrong by large factors. The suite covers leaf extraction on a synthetic multi-level file, so a cell
 covered by a finer level is checked to be dropped exactly once.
 
 A windowed load **prunes box I/O** here too: with `xrange`/`yrange`/`zrange` set, only the Chombo
