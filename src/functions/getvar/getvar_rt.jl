@@ -258,6 +258,14 @@ function get_data(dataobject::RtDataType,
             end
             vars_dict[:rad_energy_density] = total .* _rt_np_cgs(dataobject, masked_data, i)   # [erg cm^-3], fixed cgs
 
+        # Radiation temperature [K]: the temperature of black-body radiation with the same energy
+        # density, (u / a)^¼ with a = 4σ/c. The same field exists for gas that stores radiation
+        # as an energy density (Quokka), so it compares across codes.
+        elseif i == :rad_temperature
+            u = getvar(filtered_dataobject, :rad_energy_density, mask=use_mask_in_recursion)
+            c = dataobject.info.constants
+            vars_dict[:rad_temperature] = (max.(u, 0.0) ./ (4 * c.sigma_SB / c.c)) .^ 0.25
+
         # ── Radiation–matter rates ───────────────────────────────────────────────
         # Photoionization rate of HI for group g [s^-1] = c̃ · N_g · σ_csn,g(HI) = Np_g · unit_pf · σ
         # (the stored Np is c̃·N, see _rt_np_cgs; σ_csn from rtPhotonGroups[g][:csn_cm2][1] = HI).
