@@ -97,7 +97,7 @@ Describe a finished analysis folder in one record, ready to publish, for example
   profile, so RO-Crate tools such as the
   [rocrate-validator](https://github.com/crs4/rocrate-validator) read each "Mera wrote this file"
   as a run of a tool;
-- `software.bib`: the BibTeX from [`citation`](@ref);
+- `software.bib`: the BibTeX from [`citation`](@ref), for Mera and every code the sidecars name;
 - `simulation.json`: the [`simulationrecord`](@ref), when `simulation` is given.
 
 Nothing is copied, so the folder needs no extra disk space. Running it again replaces the three
@@ -159,7 +159,9 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
     files = _bundle_files(dir, recursive)
     sidecars = Dict(f => readsidecar(joinpath(dir, f); verify=verify)
                     for f in files if isfile(joinpath(dir, f) * ".meta.json"))
-    cite_from = rec !== nothing ? rec : isempty(sidecars) ? nothing : joinpath(dir, first(sort!(collect(keys(sidecars)))))
+    # every sidecar of the folder, not only the first: each may come from another simulation
+    cite_from = rec !== nothing ? rec : isempty(sidecars) ? nothing :
+                [joinpath(dir, f) for f in sort!(collect(keys(sidecars)))]
     citation(cite_from; file=joinpath(dir, "software.bib"))
     "software.bib" in files || (files = sort!([files; "software.bib"]))
     # the authors of the analysis are taken as the ones who ran it (the `agent` of each action)
