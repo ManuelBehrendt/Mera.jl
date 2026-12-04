@@ -204,7 +204,7 @@ function _movie_project(data, quantity, unit; direction, los, up, theta, phi, in
     # `weighting` is spelled differently by the two projection paths: hydro takes a
     # [quantity, unit] pair, particles take a bare Symbol. getmovie used to hardcode the hydro
     # form, so every particle movie died with a TypeError before a single frame was projected.
-    wdefault = datatype === :particles ? :mass : [:mass, missing]
+    wdefault = datatype === :particles ? :auto : [:mass, missing]
     w = weighting === nothing ? wdefault : weighting
     if datatype === :particles && w isa AbstractArray
         w = first(skipmissing(w))                       # accept the hydro spelling, use the Symbol

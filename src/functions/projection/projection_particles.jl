@@ -1,6 +1,23 @@
 
 # --- SPH-kernel deposition (for weighting=:sph: smooth Voronoi/SPH gas cells over their footprint) ---
 
+# `weighting=:auto`: gas that carries its own size (:hsml for SPH, :volume for moving-mesh cells)
+# is smoothed over it. `:sph` costs about what a point deposit costs and conserves the mass, while
+# point deposition leaves such gas speckled. Everything else (stars, dark matter, all RAMSES
+# particles) stays a point deposit, so maps of those do not change. `:voronoi` is never chosen
+# automatically: it is about ten times slower.
+function _auto_particle_weighting(dataobject; verbose::Bool=true)
+    cols = propertynames(dataobject.data.columns)
+    (:hsml in cols || :volume in cols) || return :mass
+    hint(:particle_auto_sph,
+         "projection: the gas carries its own size, so it is smoothed (weighting=:sph).",
+         "Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.",
+         "weighting=:mass deposits each at its position, weighting=:voronoi samples the",
+         "moving-mesh cells exactly (about ten times slower).";
+         verbose=verbose)
+    return :sph
+end
+
 # Smoothing lengths for `weighting=:sph`, in code units, floored at one pixel.
 #
 # THREE SOURCES, in order:
@@ -343,8 +360,10 @@ the output, with these differences:
 
 - `binning::Symbol = :cic`: point particles are deposited by `:cic` or `:ngp`; `:overlap` and
   `:exact` fall back to `:cic`.
-- `weighting::Symbol = :mass`: a symbol, not an array. `:mass` or `:volume` deposit each particle
-  at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each
+- `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own
+  size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all
+  other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
+  once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each
   over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line
   of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
   particles with a `:subfind_hsml` column.
@@ -397,7 +416,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -477,7 +496,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -557,7 +576,7 @@ function projection(   dataobject::PartDataType, var::Symbol;
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -637,7 +656,7 @@ function projection(   dataobject::PartDataType, var::Symbol, unit::Symbol,;
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -716,7 +735,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, unit::Sy
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -796,7 +815,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             offset=nothing, offset_unit=nothing,
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
-                            weighting::Symbol=:mass,
+                            weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
                             mode::Symbol=:standard,
                             nlos::Union{Nothing,Int}=nothing,
@@ -954,7 +973,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
              "    sum(p.maps[:sd]) * (p.pixsize * p.scale.pc)^2   # Msol, from :Msol_pc2";
              verbose=verbose)
     end
-    weighting in (:mass, :volume, :sph, :voronoi) || throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :mass (default), :volume, :sph, or :voronoi."))
+    weighting === :auto && (weighting = _auto_particle_weighting(dataobject; verbose=verbose))
+    weighting in (:mass, :volume, :sph, :voronoi) || throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :auto (default), :mass, :volume, :sph, or :voronoi."))
     (isfinite(sph_alpha) && sph_alpha > 0) || throw(ArgumentError("projection (particles): sph_alpha must be a positive number, got $(sph_alpha)."))
     mode in (:standard, :sum) || throw(ArgumentError(
         "projection (particles): mode must be :standard (weighted mean) or :sum (per-pixel " *

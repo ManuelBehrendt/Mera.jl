@@ -493,6 +493,34 @@ end
         @test occursin("volume", vout)
     end
 
+    @testset "weighting=:auto smooths gas with a size, leaves point particles alone" begin
+        info = _zoom_info(boxlen=1.0)
+        rng  = Random.MersenneTwister(7)
+        n    = 2000
+        x = 0.5 .+ 0.08 .* randn(rng, n); y = 0.5 .+ 0.08 .* randn(rng, n); z = 0.5 .+ 0.08 .* randn(rng, n)
+        V = fill(4π / 3 * 0.01^3, n)
+        mk(; kw...) = _zoom_particles(info; x=x, y=y, z=z, vx=zeros(n), vy=zeros(n), vz=zeros(n),
+                                      mass=fill(1.0, n), kw...)
+        gas = mk(rho=1.0 ./ V, volume=V)                    # moving-mesh cells
+        sph = mk(); sph.data = IndexedTables.transform(sph.data, :hsml => fill(0.04, n))   # SPH gas
+        pts = mk()                                          # stars, dark matter, RAMSES particles
+        map(p; kw...) = projection(p, :sd; res=64, verbose=false, show_progress=false, kw...).maps[:sd]
+        @test Mera._auto_particle_weighting(gas; verbose=false) === :sph
+        @test Mera._auto_particle_weighting(sph; verbose=false) === :sph
+        @test Mera._auto_particle_weighting(pts; verbose=false) === :mass
+        @test map(gas) == map(gas; weighting=:sph)          # the default smooths the gas
+        @test map(sph) == map(sph; weighting=:sph)
+        @test map(pts) == map(pts; weighting=:mass)         # point particles do not change
+        @test sum(map(gas)) * (1/64)^2 ≈ Float64(n) rtol=1e-10
+        # the choice is said once, and an explicit weighting overrides it
+        Mera.reset_hints()
+        msg = capture_stdout() do
+            projection(gas, :sd; res=16, show_progress=false); projection(gas, :sd; res=16, show_progress=false)
+        end
+        @test count("weighting=:sph", msg) >= 1 && count("[Mera] Hint", msg) == 1
+        @test map(gas; weighting=:mass) != map(gas)
+    end
+
     @testset "sph_alpha sets the :sph kernel size; the deposit matches a direct sum" begin
         info = _zoom_info(boxlen=1.0)
         rng  = Random.MersenneTwister(5)
