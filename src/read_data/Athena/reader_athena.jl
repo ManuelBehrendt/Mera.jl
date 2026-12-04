@@ -112,6 +112,7 @@ function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_d
         info.unit_l = Float64(unit_length); info.unit_d = Float64(unit_density)
         info.unit_v = Float64(unit_velocity); info.unit_t = info.unit_l / info.unit_v
         info.unit_m = info.unit_d * info.unit_l^3
+        _code_units_notice("Athena++", unit_length, unit_density, unit_velocity; verbose=verbose)
         info.hydro = true; info.gravity = false; info.particles = false
         info.rt = false; info.clumps = false; info.sinks = false
         info.variable_list = [get(_ATHENA_VARMAP, v, Symbol(v)) for v in varnames]

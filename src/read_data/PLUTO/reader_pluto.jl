@@ -237,6 +237,7 @@ function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
     info.unit_l = Float64(unit_length); info.unit_d = Float64(unit_density)
     info.unit_v = Float64(unit_velocity); info.unit_t = info.unit_l / info.unit_v
     info.unit_m = info.unit_d * info.unit_l^3
+    _code_units_notice("PLUTO", unit_length, unit_density, unit_velocity; verbose=verbose)
     # PLUTO Lagrangian particles, if a particles.NNNN.dbl is present for this output
     pfile = joinpath(path, "particles.$(lpad(output, 4, '0')).dbl")
     has_particles = isfile(pfile)

@@ -78,6 +78,9 @@ end
             """)
         info = getinfo_athena(0, d, verbose=false)
         @test info.gamma == 1.4
+        @test occursin("does not store physical units", capture_stdout(() -> getinfo_athena(0, d)))
+        @test !occursin("physical units",
+                        capture_stdout(() -> getinfo_athena(0, d; unit_density=1.67e-24)))
         gas = gethydro_athena(info, verbose=false)
         # the thermal energy p V / (γ - 1) uses it
         @test sum(getvar(gas, :p) .* getvar(gas, :volume)) / (info.gamma - 1) ≈

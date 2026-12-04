@@ -788,6 +788,7 @@ function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
     info.unit_l = Float64(unit_length); info.unit_d = Float64(unit_density)
     info.unit_v = Float64(unit_velocity); info.unit_t = info.unit_l / info.unit_v
     info.unit_m = info.unit_d * info.unit_l^3
+    _code_units_notice("This AMReX plotfile", unit_length, unit_density, unit_velocity; verbose=verbose)
     spec = amrex_field_spec(pf.fields; varmap=varmap, gamma=gamma, mu=mu, unit_v=info.unit_v)
     _amrex_fill_info!(info, pf, output, path, "AMReX", copy(spec.outputs))
     _amrex_finish_info!(info, pf, plotdir, spec,

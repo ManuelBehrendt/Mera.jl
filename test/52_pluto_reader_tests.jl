@@ -62,6 +62,10 @@ end
         rm(joinpath(d, "pluto.ini")); rm(joinpath(d, "init.cpp"))
         write(joinpath(d, "init.c"), "  g_gamma = 1.6667e0;\n  g_gamma = g_inputParam[GAMMA];\n")
         @test g() ≈ 1.6667                                             # a plain number only
+        # no units in the output: getinfo says so, and is quiet once units are given
+        @test occursin("does not store physical units", capture_stdout(() -> getinfo_pluto(0, d)))
+        @test !occursin("physical units", capture_stdout(() -> getinfo_pluto(0, d; unit_length=3.086e18)))
+        @test isempty(capture_stdout(() -> Mera._code_units_notice("X", 1, 1, 1; verbose=false)))
     end
 end
 
