@@ -227,6 +227,8 @@ export
 
 #
     projection,
+    SPHKernel, CubicKernel, QuinticKernel, WendlandC2Kernel, WendlandC4Kernel,
+    WendlandC6Kernel, kernel_shape,
     volumerender,
     volumelook,
     volumeorbit,
@@ -524,6 +526,7 @@ include("functions/data/mera_convert.jl")
 # projection, slice
 include("functions/projection/projection.jl")
 include("functions/projection/projection_hydro.jl")
+include("functions/projection/sph_kernels.jl")
 include("functions/projection/projection_particles.jl")
 include("functions/project.jl")
 

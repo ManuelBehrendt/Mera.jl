@@ -522,14 +522,33 @@ end
     end
 
     @testset "sph_kernel, sph_scale, sph_neighbours" begin
-        # every kernel: positive at the centre, falling, zero from the support q = 2 on
+        # every kernel: positive at the centre, falling, zero from the support q = 2 on; its
+        # column through the line of sight falls too and integrates to one over the plane
+        qs = collect(0.0:0.05:1.95)
         for k in Mera._SPH_KERNELS
-            f = Mera._sph_kernel_fn(k)
-            qs = collect(0.0:0.05:1.95)
+            K = Mera._sph_kernel(k)
+            f(q) = kernel_shape(K, q)
             @test f(0.0) > 0 && f(2.0) == 0 && f(2.5) == 0
             @test all(diff(f.(qs)) .< 0)
+            tab = Mera._column_table(K)
+            col = [Mera._column(tab, q^2) for q in qs]
+            @test all(diff(col) .< 0) && Mera._column(tab, 4.0) == 0 && Mera._column(tab, 9.0) == 0
+            b = range(0, 2; length=4001)                          # ∫ F 2πb db by Simpson
+            @test 2π * sum((iseven(i) ? 4 : i == 1 || i == length(b) ? 1 : 2) * b[i] *
+                           Mera._column(tab, b[i]^2) for i in eachindex(b)) * step(b) / 3 ≈ 1 rtol=1e-4
         end
-        @test_throws ArgumentError Mera._sph_kernel_fn(:gaussian)
+        # the cubic spline, normalised to 1/π: its central column is 1.5/π in closed form
+        @test Mera._column(Mera._column_table(CubicKernel()), 0.0) ≈ 1.5 / π rtol=1e-6
+        # a column keeps two of the three directions: on the map ⟨b²⟩ = ⅔ ⟨r²⟩ of the 3-D shape,
+        # for every kernel. The shape laid flat (what Mera did before) is about 3 % too wide.
+        qq = range(0, 2; length=20001)
+        for k in Mera._SPH_KERNELS
+            K = Mera._sph_kernel(k); tab = Mera._column_table(K)
+            r2 = sum(kernel_shape(K, q) * q^4 for q in qq) / sum(kernel_shape(K, q) * q^2 for q in qq)
+            b2 = sum(Mera._column(tab, q^2) * q^3 for q in qq) / sum(Mera._column(tab, q^2) * q for q in qq)
+            @test b2 ≈ 2 / 3 * r2 rtol=1e-4
+        end
+        @test_throws ArgumentError Mera._sph_kernel(:gaussian)
 
         info = _zoom_info(boxlen=1.0)
         rng  = Random.MersenneTwister(11)
@@ -551,6 +570,18 @@ end
         @test maps[:wendland2] != maps[:cubic]
         @test_throws ArgumentError projection(gas, :sd; weighting=:sph, sph_kernel=:gaussian,
                                               res=16, verbose=false, show_progress=false)
+        @test sd(gas; sph_kernel=WendlandC4Kernel()) == maps[:wendland4]   # type or name
+
+        # a kernel defined outside Mera: one method of kernel_shape is enough
+        @eval struct _TestConeKernel <: Mera.SPHKernel end
+        @eval Mera.kernel_shape(::_TestConeKernel, q) = max(1 - q / 2, 0.0)
+        cone = sd(gas; sph_kernel=_TestConeKernel())
+        @test sum(cone) * pa ≈ Float64(n) rtol=1e-10
+        @test cone != maps[:cubic]
+        # a shape that does not end at q = 2 is refused before any work
+        @eval struct _TestWideKernel <: Mera.SPHKernel end
+        @eval Mera.kernel_shape(::_TestWideKernel, q) = exp(-q^2)
+        @test_throws ArgumentError sd(gas; sph_kernel=_TestWideKernel())
 
         # sph_scale multiplies every length: on gas cells it acts like a larger sph_alpha
         @test sd(gas; sph_scale=2.0) ≈ sd(gas; sph_alpha=3.0) rtol=1e-12
@@ -631,8 +662,8 @@ end
         g = Mera._sph_deposit(xs, ys, ws, hs_, e, e; max_threads=1)
         ref = zeros(32, 32)
         for p in eachindex(xs)
-            k(i, j) = (q = hypot(e[1] + (i - 0.5)d - xs[p], e[1] + (j - 0.5)d - ys[p]) / hs_[p];
-                       q < 1 ? 1 - 1.5q^2 + 0.75q^3 : q < 2 ? 0.25(2 - q)^3 : 0.0)
+            k(i, j) = Mera._column(Mera._column_table(CubicKernel()),
+                                   (hypot(e[1] + (i - 0.5)d - xs[p], e[1] + (j - 0.5)d - ys[p]) / hs_[p])^2)
             r = ceil(Int, 2hs_[p] / d) + 2                   # full footprint, also off the grid
             ic = floor(Int, (xs[p] - e[1]) / d) + 1; jc = floor(Int, (ys[p] - e[1]) / d) + 1
             tot = sum(k(i, j) for i in ic-r:ic+r, j in jc-r:jc+r)
