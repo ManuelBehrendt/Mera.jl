@@ -299,6 +299,7 @@ if isempty(_focus)
     @testset "Sedov Code-Comparison Real-Data Validation" begin
         tinclude("95_sedov_codecompare_realdata.jl")
         tinclude("96_sedov_function_matrix_realdata.jl")
+        tinclude("97_quokka_radiation_realdata.jl")   # radiation fields on a Quokka run
     end
 
 end
