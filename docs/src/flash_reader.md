@@ -102,12 +102,19 @@ FLASH refinement level `L` is 1-based (level 1 = the `nblockx·nxb`-per-axis roo
 at level `L` contributes cells with
 
 ```
-level = log2(nblockx·nxb) + (L − 1)
+base  = smallest b with 2^b ≥ the root cells on every axis
+level = base + (L − 1)
 cx    = round((block_xlo − xmin) / dx) + a     # a = 1…nxb, 1-based on the level-L cell lattice
 ```
 
 (and likewise `cy`, `cz`, with `dx = boxlen / 2^level`), the same 1-based level-lattice indexing
-the RAMSES/PLUTO/Athena++ readers use. The mapping is verified two ways: a data-free contract test
+the RAMSES/PLUTO/Athena++ readers use. `boxlen = 2^base · Δx₀` with `Δx₀` the root cell size.
+
+**A brick-shaped domain** (SILCC runs 0.5 × 0.5 × 10 kpc) works the same way. The root cells must be
+cubes; the brick then sits in the smallest cube of Mera's lattice that holds it, from its lower
+corner, and the rest of that cube holds no cells. `getinfo` says so and prints the part of the box
+the data fill. A full-box projection frames the whole cube, so give `xrange`/`yrange`/`zrange` to
+frame the brick. Coordinates are measured from the domain's lower corner (`xmin`, `ymin`, `zmin`). The mapping is verified two ways: a data-free contract test
 (`test/58_flash_reader_tests.jl`) checks a value written at a known cell reads back at the right
 `(:level,:cx,:cy,:cz)`, and on the real sample the leaf cells **tile the box exactly**
 (`Σ cell volume = boxlen³`), proving there are no gaps or overlaps.

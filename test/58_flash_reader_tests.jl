@@ -8,7 +8,7 @@
 # mapping. PART B loads the real yt GasSloshing FLASH sample if present.
 # ==============================================================================
 
-import Mera.HDF5: h5open, FixedString
+import Mera.HDF5: h5open, FixedString, delete_object
 
 const _FLASH_FS = FixedString{80,0}
 _flash_fs(s) = _FLASH_FS(ntuple(i -> i <= ncodeunits(s) ? codeunits(s)[i] : 0x00, 80))
@@ -105,6 +105,53 @@ end
     end
 
     # PART B (data-backed): the real yt GasSloshing FLASH sample (3-D AMR, CGS).
+    # A brick, as SILCC runs one (0.5 × 0.5 × 10 kpc): here 1 × 1 × 2 in two root blocks of 2³
+    # cells, so 2 × 2 × 4 cubic cells of side 0.5. Mera places it in the 4-cell cube of side 2.
+    @testset "a brick-shaped domain sits in the enclosing cube" begin
+        bdir = mktempdir()
+        fn = joinpath(bdir, "brick_hdf5_plt_cnt_0000")
+        nb = 2; nblk = 2
+        bbox = zeros(Float64, 2, 3, nblk)
+        for m in 1:nblk
+            bbox[1, :, m] = [0.0, 0.0, m - 1.0]; bbox[2, :, m] = [1.0, 1.0, Float64(m)]
+        end
+        dens = zeros(Float64, nb, nb, nb, nblk)
+        for m in 1:nblk, c in 1:nb, b in 1:nb, a in 1:nb
+            dens[a, b, c, m] = a + 10b + 100 * ((m - 1) * nb + c)     # tags the global cell
+        end
+        h5open(fn, "w") do f
+            f["integer scalars"] = _flash_pr(["nxb"=>nb, "nyb"=>nb, "nzb"=>nb, "dimensionality"=>3], Int32)
+            f["integer runtime parameters"] = _flash_pr(
+                ["nblockx"=>1, "nblocky"=>1, "nblockz"=>2, "lrefine_min"=>1, "lrefine_max"=>1], Int32)
+            f["real runtime parameters"] = _flash_pr(
+                ["xmin"=>0.0, "xmax"=>1.0, "ymin"=>0.0, "ymax"=>1.0, "zmin"=>-1.0, "zmax"=>1.0], Float64)
+            f["real scalars"] = _flash_pr(["time"=>0.0], Float64)
+            f["unknown names"] = reshape(["dens", "pres"], 1, 2)
+            f["bounding box"] = bbox .+ reshape([0.0, 0.0, -1.0], 1, 3, 1)   # z from -1 to 1
+            f["refine level"] = Int32[1, 1]; f["node type"] = Int32[1, 1]
+            f["dens"] = dens; f["pres"] = ones(nb, nb, nb, nblk)
+        end
+        info = getinfo_flash(0, bdir, verbose=false)
+        @test info.levelmin == 2 && info.boxlen == 2.0              # 4 cells of 0.5: the cube side
+        @test occursin("not a cube", capture_stdout(() -> getinfo_flash(0, bdir)))
+        gas = gethydro_flash(info, verbose=false)
+        cx = Mera.select(gas.data, :cx); cy = Mera.select(gas.data, :cy); cz = Mera.select(gas.data, :cz)
+        @test length(gas.data) == 16 && extrema(cx) == (1, 2) && extrema(cz) == (1, 4)
+        @test getvar(gas, :rho) == cx .+ 10 .* cy .+ 100 .* cz         # each value at its cell
+        @test all(getvar(gas, :cellsize) .== 0.5)
+        @test sum(getvar(gas, :volume)) ≈ 2.0                        # the brick, not the cube
+        @test extrema(getvar(gas, :z)) == (0.25, 1.75)               # from the brick's lower corner
+        p = projection(gas, :sd; direction=:x, verbose=false, show_progress=false)
+        @test sum(p.maps[:sd]) * p.pixsize^2 ≈ msum(gas) rtol=1e-12    # the map keeps the mass
+        # root cells that are not cubes cannot sit on Mera's lattice
+        h5open(fn, "r+") do f
+            delete_object(f, "real runtime parameters")
+            f["real runtime parameters"] = _flash_pr(
+                ["xmin"=>0.0, "xmax"=>1.0, "ymin"=>0.0, "ymax"=>1.0, "zmin"=>0.0, "zmax"=>1.0], Float64)
+        end
+        @test_throws ErrorException getinfo_flash(0, bdir, verbose=false)
+    end
+
     @testset "real FLASH snapshot — yt GasSloshing (data-backed)" begin
         gd = joinpath(SIMULATION_PATH, "FLASH/flash_gassloshing", "GasSloshing")
         if isdir(gd) && any(f -> occursin("_hdf5_plt_cnt_", f), readdir(gd))
