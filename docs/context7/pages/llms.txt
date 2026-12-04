@@ -22,10 +22,11 @@ Particles, clumps and sinks are separate objects with the same shape of interfac
 dark-matter particles carry no temperature: for the gas around stars, read the hydro data of the
 same region.
 
-The registered release reads RAMSES only. Readers for GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo
-and AMReX/Quokka are in development on the `multicode` branch
-(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`). There AREPO and GADGET gas comes as
-particles, and `getvar(gas, :T)` works on it.
+The registered release reads RAMSES and the GADGET HDF5 family (GADGET, GIZMO, AREPO). AREPO and
+GADGET gas comes as particles, and `getvar(gas, :T)` works on it; `getgroups(info)` reads the FoF
+catalogue, `getlogs(info)` the run-time logs, and `contamination` checks a zoom region. Readers for
+PLUTO, Athena++, FLASH, Chombo and AMReX/Quokka are in development on the `multicode` branch
+(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`).
 
 Selections return **objects of the same type**, so calls chain: `subregion` into `filterdata`, and
 the result goes to `getvar`, `msum`, `profile` or `projection`.

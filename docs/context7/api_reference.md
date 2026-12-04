@@ -362,6 +362,49 @@ See also [`getvar`](@ref) for `:cellsize`, and the Zoom Simulations page.
 
 `max_bins = 5e7` is a guard against a grid that would not fit in memory: a request for more bins raises an error that names the likely cause (often a `grid_unit` mix-up).
 
+### `contamination`
+
+```julia
+contamination(dataobject::PartDataType, center, radius;
+              range_unit=:standard, lowres_families=:auto, ratio=2.0, verbose=true)
+contamination(info::InfoType, center, radius; kwargs...)
+```
+
+**Has the low-resolution boundary of a zoom reached your object?** Run this before quoting any mass, profile or dynamical quantity from a zoom simulation — if heavy boundary particles have entered the region, all of them are wrong, and nothing else will tell you.
+
+Returns a NamedTuple:
+
+|                  field |                                                                                                                                                               meaning |
+| ----------------------:| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
+|                `clean` | `true` only if no low-resolution particle lies inside `radius` **and** the high-resolution family has a single mass. **Check this one** — together with `conclusive`. |
+|           `conclusive` |                                  `false` if the loaded data contains **no** low-resolution particle at all. Then `clean=true` means "none found", not "none present". |
+|             `n_lowres` |                                                                                how many low-resolution particles are inside `radius` — nonzero invalidates the region |
+|        `n_lowres_seen` |                                                                                                                       how many were found anywhere in the loaded data |
+|            `d_nearest` |                                                                                    distance from `center` to the nearest low-resolution particle, **in `range_unit`** |
+|        `d_over_radius` |                                                                                        `d_nearest / radius` — the headline number, e.g. 2.85 means "cleared by 2.85×" |
+| `mass_fraction_lowres` |                                                                                                        low-resolution share of the collisionless mass inside `radius` |
+|      `distinct_masses` |                                                                                                  number of distinct high-resolution masses inside `radius`; must be 1 |
+|             `families` |           `(highres, lowres, derived, masses, stats)` — `lowres` is what was **used** (so an explicit override is reflected), `derived` what the automatic rule found |
+
+Families are **derived, not assumed**. Among `candidate_families` (default `:auto`: the dark matter types of the run, `(1,2,3)` in the GADGET-HDF5 convention Mera's reader follows, plus 5 where the run keeps boundary dark matter there rather than black holes; gas, stars and black holes are excluded as *baryonic* rather than by mass), the family with the lightest median mass is the high-resolution one, and any family whose **lightest** member exceeds `ratio ×` that median is boundary.
+
+Testing the minimum rather than a single table mass is deliberate: multi-level zoom ICs give successive boundary shells **different and varying** masses, so a per-particle-mass boundary family has no `MassTable` entry at all. Classifying on "has one mass" dropped a real 933 435-particle boundary family on a production run. Override with `lowres_families=[2,3]`, or widen `candidate_families` for a run that numbers its types differently.
+
+```julia
+part = getparticles(info, families=[1,2,3])          # collisionless only
+c = contamination(part, halo_pos, r200; range_unit=:kpc)
+c.clean          # false ⇒ do not quote anything from this region
+c.d_over_radius  # e.g. 2.85 — nearest boundary particle, in units of r200
+```
+
+Passing `info` instead loads the collisionless families for you, restricted to a cube of `search_radius` (default `10 × radius`) so a full-box read is not required. If nothing is found in that volume, `d_nearest` is `Inf` and the search extent is reported.
+
+!!! note "Gas has its own answer"
+    AREPO snapshots carry `HighResGasMass`, read by Mera as `:highresgasmass`. Where present, `getvar(gas, :highresgasmass) ./ getvar(gas, :mass)` is the same check for gas cells.
+
+
+See also [`getparticles`](@ref).
+
 ### `gettime`
 
 ```julia
@@ -427,7 +470,7 @@ cosmic_time(info::InfoType, a; unit=:Gyr)
 
 The **age of the universe** at scale factor `a`, for this run's own cosmology. Accepts a scalar or any array, and is vectorised over it.
 
-[`gettime`](@ref) answers for the snapshot; this answers for any epoch, which is what tracking across a set of outputs needs — an output tells you its scale factor, and `a` alone is not a time.
+[`gettime`](@ref) answers for the snapshot; this answers for any epoch, which is what tracking across a set of outputs needs — a catalogue-only output tells you its `a`, and `a` alone is not a time. Use it with [`getgroups`](@ref)`(path, snap)`, whose result carries `aexp`.
 
 ```julia
 cosmic_time(info, 0.2276)                     # Gyr at the snapshot's scale factor
@@ -1807,7 +1850,7 @@ The BibTeX to cite for a result: Mera at its exact version, and the papers of th
 
 **Arguments**
 
-  * `source`: `nothing` for Mera alone; a data object, projection, profile or `InfoType`; a [`SimulationRecord`](@ref); or a saved file with a sidecar (`"fig3.png"`), which gives the Mera version that wrote it.
+  * `source`: `nothing` for Mera alone; a data object, projection, profile or `InfoType`; a [`SimulationRecord`](@ref); a saved file with a sidecar (`"fig3.png"`), which gives the Mera version that wrote it and every code it was made from; or a vector of such files, which cites the codes of all of them.
 
 **Keywords**
 
@@ -2340,6 +2383,72 @@ info = getinfo(2, "…/rt_stromgren")
 rt   = getrt(info)                       # all RT variables
 rt   = getrt(info, vars=[:Np1, :Fx1])    # selected
 ```
+
+### `getgroups`
+
+```julia
+getgroups(path::String, snap::Int; fields=:all, verbose=true)
+```
+
+Read a group catalogue **without a snapshot**, for runs that kept more catalogues than snapshots. See [`groupinfo`](@ref) for why this case matters.
+
+The result additionally carries the **epoch** — `aexp`, `redshift`, `output`, and the `info` object itself — because this entry point exists for tracking across outputs, where the scale factor per snapshot is exactly what you cannot do without:
+
+```julia
+gc = getgroups("/path/to/output", 33)
+gc.aexp, gc.redshift                       # when this catalogue is from
+gc.Group_R_Crit200 .* gc.info.scale.kpc    # physical kpc
+```
+
+Values are otherwise **exactly as stored**, as with [`getgroups_gadget`](@ref) — `GroupPos` and `Group_R_Crit200` are comoving and carry `h`. Use `gc.info.scale.*` to convert.
+
+```julia
+getgroups(info::InfoType; kwargs...)
+```
+
+Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend registered for its `simcode` — for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is [`getgroups_gadget`](@ref).
+
+Prefer this over the frontend-specific name: it is the generic entry point, matching [`getinfo`](@ref) / [`getparticles`](@ref), and it does not ask you to know which reader serves your data. `getinfo` already reports the real producer (`simcode == "AREPO"` for IllustrisTNG), even though one frontend covers the whole shared format.
+
+```julia
+info = getinfo(33, "/path/to/TNG50-4")     # simcode = "AREPO"
+gc   = getgroups(info)                      # FoF catalogue
+gas  = getparticles(info; halo=0)           # that group's cells
+```
+
+### `getgroups_gadget`
+
+```julia
+getgroups_gadget(info::InfoType; fields=:all, verbose=true) -> NamedTuple
+```
+
+Read the **FoF group catalogue** of a SUBFIND run (AREPO / IllustrisTNG) into plain arrays.
+
+Returns a NamedTuple with one entry per catalogue field (e.g. `GroupMassType`, `GroupLenType`, `GroupPos`, `Group_M_Crit200`), each concatenated across all catalogue chunks, plus `:n` (the number of groups) — checked against the header's `Ngroups_Total`, so a partial download is an error rather than a silently short catalogue.
+
+Values come back **exactly as stored** — no unit conversion is applied, unlike snapshot quantities read through [`getvar`](@ref). That keeps the arrays checkable against `h5dump` or `illustris_python`, but it means converting is yours to do.
+
+**Use `info.scale`; do not hardcode the factors.** The catalogue's units *are* the run's code units, so the existing scale factors already convert them:
+
+```julia
+gc = getgroups(info)
+vec(sum(gc.GroupMassType, dims=2)) .* info.scale.Msol   # M⊙
+gc.Group_R_Crit200                  .* info.scale.kpc   # physical kpc
+gc.GroupPos                         .* info.scale.kpc
+```
+
+Writing `.* 1e10` instead is the common mistake and it is only **half** the conversion: the catalogue's mass unit is 10¹⁰ M⊙/**h**, so it leaves a factor `h` behind — 1.48× at h = 0.6774. `info.scale.Msol` is exactly `1e10/h` for a TNG-style run, derived from the header's own `UnitMass_in_g` and `HubbleParam` rather than assumed, so it is also right for a run that chose different base units.
+
+`fields` restricts which datasets are read.
+
+```julia
+info = getinfo(33, "/path/to/TNG50-4")
+gc   = getgroups_gadget(info)
+gc.n                                  # number of FoF groups
+gc.GroupMassType[1, 1]                # group 1, gas mass  [1e10 Msol/h]
+```
+
+See [`getparticles_gadget`](@ref) with `halo=` to load one group's particles.
 
 ### `download_testdata`
 
@@ -3035,7 +3144,7 @@ bundle(dir="."; title=nothing, description=nothing, creators=nothing, license=no
 Describe a finished analysis folder in one record, ready to publish, for example on Zenodo. `bundle` reads the sidecars in the folder and writes three files into it:
 
   * `ro-crate-metadata.json`: an [RO-Crate](https://www.researchobject.org/ro-crate/) 1.3 that lists every file with its size, type and SHA-256, and for each file written by Mera what made it: the Mera version, the script, the snapshot and who ran it (the `creators`), from its sidecar. It follows the [Process Run Crate](https://www.researchobject.org/workflow-run-crate/profiles/process_run_crate/) profile, so RO-Crate tools such as the [rocrate-validator](https://github.com/crs4/rocrate-validator) read each "Mera wrote this file" as a run of a tool;
-  * `software.bib`: the BibTeX from [`citation`](@ref);
+  * `software.bib`: the BibTeX from [`citation`](@ref), for Mera and every code the sidecars name;
   * `simulation.json`: the [`simulationrecord`](@ref), when `simulation` is given.
 
 Nothing is copied, so the folder needs no extra disk space. Running it again replaces the three files.
@@ -5132,6 +5241,53 @@ project(path::AbstractString, output::Integer, var [, unit]; kwargs...)  # getin
 
 `verbose=true` prints what is read and a note when the default resolution is coarser than the finest level.
 
+### `SPHKernel`
+
+```julia
+SPHKernel
+```
+
+The abstract type of the smoothing kernels that `projection(part; weighting=:sph)` spreads particles with. Mera ships [`CubicKernel`](@ref), [`QuinticKernel`](@ref), [`WendlandC2Kernel`](@ref), [`WendlandC4Kernel`](@ref) and [`WendlandC6Kernel`](@ref).
+
+A new kernel is a subtype with one method of [`kernel_shape`](@ref). Mera computes its column through the line of sight and normalises it, so the map keeps the mass with any kernel.
+
+**Examples**
+
+```julia
+julia> struct MyKernel <: Mera.SPHKernel end
+
+julia> Mera.kernel_shape(::MyKernel, q) = max(1 - q / 2, 0)^3      # zero from q = 2 on
+
+julia> projection(gas, :sd; weighting=:sph, sph_kernel=MyKernel());
+```
+
+### `kernel_shape`
+
+```julia
+kernel_shape(kernel::SPHKernel, q::Real) -> Real
+```
+
+The 3-D shape of an SPH kernel at q = r/h, without normalisation. Mera's h is half the support: every shape must be positive at q = 0 and zero from q = 2 on. Define a method for a new [`SPHKernel`](@ref) subtype to use it in `projection(...; sph_kernel=…)`.
+
+**Arguments**
+
+  * `kernel`: the kernel, e.g. `CubicKernel()`.
+  * `q`: the distance from the particle in units of h.
+
+**Returns**
+
+The unnormalised kernel value; Mera normalises the column it builds from it.
+
+**Examples**
+
+```julia
+julia> kernel_shape(CubicKernel(), 0.0)
+1.0
+
+julia> kernel_shape(WendlandC2Kernel(), 2.0)
+0.0
+```
+
 ## Writing RAMSES outputs
 
 ### `repartition`
@@ -6101,26 +6257,6 @@ SFRCard(kind=:particles; tbinsize=10.0, trange=[0.0,missing], unit=:Msol_yr, mod
 
 A star-formation-history card ([`sfr`](@ref)). `mode=:probability` gives the normalised SFH (a fraction); `mass=:auto` prefers a stored initial-mass field; `mask=obj->BitVector` subselects.
 
-### `SPHKernel`
-
-```julia
-SPHKernel
-```
-
-The abstract type of the smoothing kernels that `projection(part; weighting=:sph)` spreads particles with. Mera ships [`CubicKernel`](@ref), [`QuinticKernel`](@ref), [`WendlandC2Kernel`](@ref), [`WendlandC4Kernel`](@ref) and [`WendlandC6Kernel`](@ref).
-
-A new kernel is a subtype with one method of [`kernel_shape`](@ref). Mera computes its column through the line of sight and normalises it, so the map keeps the mass with any kernel.
-
-**Examples**
-
-```julia
-julia> struct MyKernel <: Mera.SPHKernel end
-
-julia> Mera.kernel_shape(::MyKernel, q) = max(1 - q / 2, 0)^3      # zero from q = 2 on
-
-julia> projection(gas, :sd; weighting=:sph, sph_kernel=MyKernel());
-```
-
 ### `ScalarCard`
 
 ```julia
@@ -6277,6 +6413,23 @@ clumptable(cat::ClumpCatalog) -> NamedTuple
 
 A columnar view of the catalog: a `NamedTuple` of equal-length vectors — `id`, `n_members`, `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts (`mass_gas`, `n_gas`, …). Drop straight into `DataFrame(clumptable(cat))` or `CSV.write`.
 
+### `configflags`
+
+```julia
+configflags(info::InfoType) -> Vector{String}
+```
+
+The **compile-time flags** the run was built with, read from the snapshot's `/Config` group (AREPO/IllustrisTNG write one; older GADGET builds may not). Returns an empty vector when the group is absent — that is normal, not an error.
+
+This is the only reliable way to know which optional fields a snapshot contains, and therefore how to interpret build-dependent data: `GFM` present means `GFM_Metallicity` is a metal mass fraction, `BH_ADIOS_WIND` means `blackholes.txt` will exist, and so on. Use it before trusting the guessed `colnames` of a [`getlogs`](@ref) table.
+
+```julia
+flags = configflags(info)
+"GFM" in flags          # metallicity fields are present
+```
+
+See also [`namelist`](@ref), which shows the run's `/Parameters` values.
+
 ### `createconstants!`
 
 ```julia
@@ -6349,6 +6502,137 @@ Pretty-print the dependency tree of a derived field down to its raw leaves (cycl
 
 Prints to `io` and returns `nothing`.
 
+### `getinfo_gadget`
+
+```julia
+getinfo_gadget(output::Int, path::String; unit_length=1.0, unit_density=1.0,
+               unit_velocity=1.0, verbose=true) -> InfoType
+```
+
+Read GADGET/AREPO HDF5 snapshot metadata (the `Header` group) for snapshot `output` in `path` into a Mera `InfoType`. `path` may be a directory holding the `snap…_NNN.hdf5` file — or its `snap…_NNN.K.hdf5` chunks, or a `snapdir_NNN/` chunk directory — or a snapshot file itself. `simcode` is set from the file (`"GADGET"` or `"AREPO"`). Feed the result to [`getparticles`](@ref) or [`getparticles_gadget`](@ref).
+
+Everything is particle data: `particles = true`, and hydro/gravity/RT/clumps are all `false` even for AREPO, whose gas cells arrive as `PartType0` rather than as an AMR grid. The advertised `particles_variable_list` is built from the fields actually present in the file, so a snapshot without magnetic fields simply does not offer `:bx`/`:by`/`:bz`. `:volume` and `:T` appear as derived fields when `Density` and `InternalEnergy` are stored.
+
+**Units.** Read from the header (`UnitLength_in_cm`, `UnitMass_in_g`, `UnitVelocity_in_cm_per_s`), or from a `Units` or `Parameters` group when the header has none (GADGET-3 as run by AGORA writes them to `Units`), or from the run's parameter file next to the snapshot (`parameters-usedvalues`, else a single `param.txt` or `*.param` that sets the units; the only source for a binary snapshot), and corrected for `h` and the scale factor `a`, so a standard cosmological snapshot is dimensionally correct without any keyword. The `unit_length`, `unit_density` and `unit_velocity` keywords (in **CGS**) override the header, for the runs that do not record it:
+
+```julia
+info = getinfo_gadget(99, path)              # header units, h- and a-corrected
+gas  = getparticles(info)
+getvar(gas, :mass, :Msol)
+```
+
+A multi-chunk snapshot is read as a whole; if the header's `NumFilesPerSnapshot` disagrees with the number of files found, Mera warns and reads what is present rather than failing.
+
+### `getlogs`
+
+```julia
+getlogs(info::InfoType, which=:physics; max_bytes=2e8, every=1, arange=nothing,
+        dedupe=:last, colnames=nothing, verbose=true) -> NamedTuple
+```
+
+Read the **run-time logs** of an AREPO/GADGET run. `which` is
+
+  * `:physics` (default) — every available physics log (`sfr`, `blackholes`, `sn`, `metals_*`, `energy`, `info`),
+  * `:config` — the small read-once tables (`eos`, `sfrrate`, the sub-grid bin tables),
+  * `:performance` — the bookkeeping logs. **Read only when asked for explicitly**; these run to many gigabytes and are excluded from every default,
+  * `:all` — physics + config (still not performance),
+  * a single name such as `:sfr`, which returns that one table.
+
+Each table is a `NamedTuple` of plain `Vector{Float64}` columns:
+
+```julia
+(name, path, cols, colnames, colnames_verified, ncols, nrows, truncated,
+ restarts, restart_events, restart_at, restart_a)
+```
+
+plus each column under its name, so `t.a` and `t.sfr_total` work directly and go straight into `lines!`, [`pdf`](@ref) or [`profile`](@ref).
+
+!!! warning "Column meanings are build-dependent"
+    How many columns a log has, and what they mean, depends on the compile-time flags the run was built with. Mera always gives you the raw columns and `ncols`; `colnames` is a best-effort guess for the common TNG-like layout and `colnames_verified` is `false` unless you supplied `colnames` yourself. Nothing is renamed or rescaled on a guess — check against your own `Config` group before trusting a name.
+
+
+Keywords:
+
+  * `max_bytes` — refuse to read a file larger than this (default 200 MB). The performance logs are far above it on purpose.
+  * `every=N` — keep every Nth row, applied **while streaming**, so a 179 MB `sfr.txt` can be down-sampled without ever being held in memory.
+  * `arange=(lo,hi)` — keep rows whose scale factor lies in `[lo, hi]`, inclusive, also applied while streaming.
+  * `dedupe` — `:last` (default) keeps the last occurrence of each time, which undoes the duplicated stretch a **restart** appends; `:none` returns the raw rows. Restarts are counted either way, in `restarts` and `restart_events` (below).
+  * `colnames` — override the guessed names, and mark them verified.
+
+!!! note "`every` samples the raw stream, and `dedupe` runs afterwards"
+    The order is: parse → `arange` → `every` → `dedupe`. So `every=100` keeps every hundredth **raw** row, and the deduplication then removes some of those — you do not get exactly a hundredth of what the default call returns. Measured on a real 175 MB `sfr.txt` (2 041 340 raw lines, 1 044 616 distinct scale factors):
+
+    |                                           call |      rows |
+    | ----------------------------------------------:| ---------:|
+    |                          `getlogs(info, :sfr)` | 1 044 614 |
+    |            `getlogs(info, :sfr; dedupe=:none)` | 2 041 339 |
+    |               `getlogs(info, :sfr; every=100)` |    19 538 |
+    | `getlogs(info, :sfr; every=100, dedupe=:none)` |    20 414 |
+
+    This order is deliberate: sampling before deduplication is what keeps `every=` O(1) in memory. Deduplicating first would mean holding the whole distinct set before sampling — for the file above, 47.8 MB instead of 0.9 MB, 51× more, and it would remove the only reason `every=` is cheap on a multi-gigabyte log. If you need exactly every Nth *distinct* time, sample the returned columns yourself.
+
+
+!!! note "The default row count is about half of `wc -l`"
+    AREPO writes several rows per scale factor, so `dedupe=:last` — the default — roughly halves the count on a real file (1 044 614 from 2 041 340 lines above). Rows were not lost; duplicated times were collapsed. Pass `dedupe=:none` to see the file as written.
+
+    `:last` means "keep the last row at each time" unconditionally — it collapses duplicates whether or not the run ever restarted. (It used to run only when a backward step had been seen, which made the same keyword mean two different things depending on an unrelated property of the file.)
+
+
+!!! note "`restarts` counts backward steps; `restart_events` counts turnarounds"
+    Both are reported because "how many restarts" stops being obvious once a descent covers more than one row:
+
+      * `restarts` — rows whose scale factor is **below the previous row**. One per backward step.
+      * `restart_events` — **maximal descending runs**. One per place the series turns around.
+
+    A restart that simply re-emits an earlier block produces one step and one event, so the two agree in the ordinary case; they diverge only when consecutive rows keep decreasing. Both count the rows Mera actually parsed, so a `wc -l`-style count over the raw file can read one higher — a truncated final row is dropped here but is still a line there.
+
+    Those two say a run *was* resumed. `restart_at` and `restart_a` say **where**:
+
+      * `restart_at` — the row indices at which the scale factor steps back, in the **parsed** rows, i.e. *before* `dedupe` removes anything. (After `dedupe=:last` the series is monotonic by construction, so there is nothing left to point at.)
+      * `restart_a` — the scale factor at each of those rows. This one stays meaningful after deduplication and is what you would mark on a plot.
+
+    This is the part worth having when a physics curve shows a discontinuity: a jump sitting exactly on a resume boundary is an artifact of the restart, a jump between them is not.
+
+    ```julia
+    t = getlogs(info, :sfr)
+    vlines!(ax, t.restart_a)            # where the run was resumed
+    t.restarts == length(t.restart_at)  # always true
+    ```
+
+
+Missing files are normal (they depend on the build) and are skipped, not an error. Use [`loglist`](@ref) to see what is there before reading.
+
+```julia
+logs = getlogs(info)                        # every physics log
+t    = getlogs(info, :sfr; every=100)       # one table, down-sampled 100x
+plot(t.a, t.sfr_total)
+```
+
+### `getlogs_gadget`
+
+```julia
+getlogs_gadget(info::InfoType; kwargs...)
+```
+
+GADGET/AREPO entry point for the run-time logs, registered in the reader dispatch table so the generic reader interface can reach it.
+
+Equivalent to `getlogs(info, :physics; kwargs...)`: it reads the physics log, which is the one wanted by default. For any other log, or to list what a run produced, call [`getlogs`](@ref) or [`loglist`](@ref) directly. All keyword arguments are passed straight through.
+
+### `getparticles_gadget`
+
+```julia
+getparticles_gadget(info::InfoType; families=:all, vars=:all, xrange, yrange, zrange,
+                    center, range_unit, verbose=true, show_progress=true) -> PartDataType
+```
+
+Read the particles of a GADGET HDF5 snapshot described by `info` (from [`getinfo_gadget`](@ref)) into a `PartDataType` with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`. `:family` is the GADGET particle type (0 gas, 1 halo/DM, 2 disk, 3 bulge, 4 stars, 5 boundary/BH). Restrict to a subset with `families` (e.g. `families=[4]` for stars, `[1,4]` for DM+stars).
+
+`xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time — particles outside it are dropped **per type as they are read**, so a sub-region of a large snapshot never accumulates in memory (the RAMSES/grid [`getparticles`](@ref) convention).
+
+`vars` limits which **stored gas columns** are read — the usual dominant memory cost on a large snapshot. The nine base columns above always load; `vars` selects among `:rho, :u, :ne, :metallicity, :sfr, :nh, :mach, :gpot, :bx, :by, :bz` and `:volume` (derived from `:rho`, which it pulls in automatically). On a 16-chunk CAMELS snapshot: 21 columns 120 MB, `vars=[:rho]` 61 MB, `vars=Symbol[]` 51 MB. Derived quantities need their inputs — `getvar(:T)`, `:p` and `:cs` come from `:u` — and say so clearly if it was not loaded. An unknown symbol is rejected immediately.
+
+Multi-file snapshots (`snap_NNN.0.hdf5 … snap_NNN.K.hdf5`, optionally inside `snapdir_NNN/` — the IllustrisTNG layout) are read chunk by chunk with the window applied per chunk. A particle type may be **absent from chunk 0**, so field discovery scans forward for a chunk that carries it; counts above 2³² are combined from `NumPart_Total` and `NumPart_Total_HighWord`. Without a spatial window the columns are sized from the header once, rather than grown per chunk.
+
 ### `getvar_requirements`
 
 ```julia
@@ -6364,32 +6648,54 @@ getvar_requirements(:hydro, [:sd, :T])    # [:rho, :p]   (:sd is an alias of sur
 
 With `include_optional=true` the optional columns are added too (see [`getvar_optional`](@ref)), for a caller that would rather read a little more than get the fallback result.
 
-### `kernel_shape`
+### `groupfields`
 
 ```julia
-kernel_shape(kernel::SPHKernel, q::Real) -> Real
+groupfields(info::InfoType) -> Vector{NamedTuple}
 ```
 
-The 3-D shape of an SPH kernel at q = r/h, without normalisation. Mera's h is half the support: every shape must be positive at q = 0 and zero from q = 2 on. Define a method for a new [`SPHKernel`](@ref) subtype to use it in `projection(...; sph_kernel=…)`.
+List the datasets in the **group catalogue** without reading any of them. Each entry is `(name, table, shape, eltype)`, where `table` is `:Group` (the FoF level, what [`getgroups`](@ref) reads) or `:Subhalo` (the SUBFIND substructure level).
 
-**Arguments**
+`getgroups(info; fields=[...])` needs the field names in advance, and which fields exist depends on the build — so this answers "what can I ask for?" cheaply, reading only the HDF5 metadata. Shapes are reported **as Mera returns them**, i.e. after the reader's `permutedims`: row = group, so a scalar is `(n,)`, a vector `(n, 3)`, a metal array `(n, 10)`.
 
-  * `kernel`: the kernel, e.g. `CubicKernel()`.
-  * `q`: the distance from the particle in units of h.
-
-**Returns**
-
-The unnormalised kernel value; Mera normalises the column it builds from it.
-
-**Examples**
+An absent catalogue gives an empty vector, not an error — a run without SUBFIND is normal.
 
 ```julia
-julia> kernel_shape(CubicKernel(), 0.0)
-1.0
-
-julia> kernel_shape(WendlandC2Kernel(), 2.0)
-0.0
+for f in groupfields(info)
+    f.table === :Group && println(rpad(f.name, 26), f.shape)
+end
+gc = getgroups(info; fields=[:GroupPos, :Group_M_Crit200])
 ```
+
+The header counts are on the returned entries' `n` fields; see also [`getgroups`](@ref).
+
+### `groupinfo`
+
+```julia
+groupinfo(path::String, snap::Int; unit_length=1.0, unit_density=1.0, unit_velocity=1.0,
+          verbose=true) -> InfoType
+```
+
+Build an [`InfoType`](@ref) from a **group catalogue's own header**, without a snapshot.
+
+Group catalogues are routinely complete when particle data is not — a run may keep 37 catalogues and only 10 snapshots, because catalogues are small and snapshots are not. Halo tracking and merger trees need exactly the missing case. The catalogue files carry `Time`, `Redshift`, `BoxSize`, `HubbleParam`, `Omega0` and `OmegaLambda` in their own `Header`, so nothing is actually absent — only the entry point was.
+
+The result carries the same unit scales [`getinfo`](@ref) would produce, so `info.scale.*` converts catalogue values exactly as it does for a snapshot-backed run.
+
+```julia
+info = groupinfo("/path/to/output", 33)
+gc   = getgroups(info)
+gc.Group_R_Crit200 .* info.scale.kpc
+```
+
+Fields that describe particle data (`particles_variable_list`, `levelmax`, …) are left at their defaults: there is no snapshot to describe.
+
+**Keywords**
+
+  * `unit_length`, `unit_density`, `unit_velocity`: the code units in CGS, overriding the header, as for [`getinfo_gadget`](@ref). With the default `1.0` the header's units are used, or GADGET's own defaults (1 kpc/h, 1e10 Msol/h, 1 km/s) when the header has none.
+  * `verbose::Bool = true`: print a summary.
+
+See also [`getgroups`](@ref).
 
 ### `list_fields`
 
@@ -6495,6 +6801,29 @@ Per the supplied region it returns the mass-weighted aggregate:
 `mu` is the tracer mean molecular weight in H-atom masses (`2.33` molecular, `1.0` atomic, `0.6` ionized).
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
+
+### `loglist`
+
+```julia
+loglist(info::InfoType) -> Vector{NamedTuple}
+```
+
+List the **run-time log files** an AREPO/GADGET run wrote beside its snapshots, without reading any of them. Each entry is `(name, path, bytes, rows_est, kind, available)` with `kind` one of
+
+  * `:physics` — one row per timestep (`sfr.txt`, `blackholes.txt`, `SN.txt`, `metals_*.txt`, `energy.txt`, `info.txt`). These are the science logs and are read by default.
+  * `:config` — small read-once tables (`eos.txt`, `sfrrate.txt`, the sub-grid bin tables).
+  * `:performance` — `cpu.txt`, `timebins.txt`, `timings.txt`, … These are bookkeeping, not science, and can be **many gigabytes**. [`getlogs`](@ref) never reads them unless you name one explicitly.
+
+Which files exist depends on the build's compile-time flags, so entries that are absent are reported with `available = false` rather than being an error. `rows_est` is estimated from the file size and the length of its first lines — it is an order of magnitude, not a count.
+
+```julia
+info = getinfo(32, "/path/to/run")
+for e in loglist(info)
+    e.available && println(e.name, "  ", e.bytes ÷ 1024, " KB  ", e.kind)
+end
+```
+
+See also [`getlogs`](@ref).
 
 ### `phase`
 
@@ -6679,6 +7008,32 @@ save_synthetic_clumps(path="."; seed=1) -> String
 ```
 
 Generate the synthetic field with [`synthetic_clumps`](@ref) and write it to `path/mera_synthetic_clumps.jld2` (LZ4-compressed). Returns the file path. Stores the `gas`, `particles` and `truth` objects; reload with [`load_synthetic_clumps`](@ref).
+
+### `sf_threshold`
+
+```julia
+sf_threshold(info::InfoType, data=nothing; method=:auto, unit=:nH)
+    -> (value, unit, method, note)
+```
+
+The **star-formation density threshold** of the run, together with *how it was obtained*. Never a silent guess: the returned `method` and `note` always say where the number came from.
+
+`method`:
+
+  * `:parameter` — `CritPhysDensity` from the run's parameters, **when it is greater than zero**. Then it really is the threshold, in code density units converted to `unit`.
+  * `:measured` — the minimum hydrogen number density among cells with `sfr > 0` in the `data` you pass. Exact for that snapshot, but needs the data loaded (and `:sfr`/`:rho` read).
+  * `:auto` (default) — `:parameter` when it is available and non-zero, else `:measured` when `data` is given, else an error explaining what to supply.
+
+!!! warning "`CritPhysDensity = 0` does not mean "no threshold""
+    When `CritPhysDensity` is zero, AREPO does not use a supplied physical threshold at all: it derives one at run time from the Springel & Hernquist self-regulation condition using `MaxSfrTimescale`, `FactorEVP`, `TempSupernova` and `TempClouds`. **That derived number is not stored in the snapshot.** Mera will not invent it — ask for `:measured` with data loaded, which recovers it exactly.
+
+    Two nearby values are *not* the threshold and are commonly mistaken for it: `CritOverDensity` is a separate comoving-overdensity floor (at z ≈ 3.4 it corresponds to n_H ≈ 9e-4 cm⁻³, three decades below the physical threshold, so it is not the binding criterion there), and `SelfShieldingDensity` is a different parameter that merely lands close. On the reference run the measured threshold was 0.1065 cm⁻³ while `SelfShieldingDensity` was 0.1295 and the commonly quoted TNG value 0.13 — both ~22 % high. Mera therefore defaults to neither.
+
+
+```julia
+sf_threshold(info)                              # :parameter, if the run supplies one
+sf_threshold(info, gas; method=:measured)       # exact, from cells with sfr > 0
+```
 
 ### `sfr`
 

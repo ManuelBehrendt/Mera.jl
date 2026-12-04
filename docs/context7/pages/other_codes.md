@@ -1,8 +1,8 @@
 # Other Simulation Codes (in development)
 
-The released versions of Mera read **RAMSES only**. Readers for other simulation codes are in
-active development and live on the `multicode` branch. This page is the single place that says what
-exists, what does not, and how to try it.
+Mera reads **RAMSES** and the **GADGET HDF5 family** (GADGET, GIZMO, AREPO). Readers for other
+simulation codes are in active development and live on the `multicode` branch. This page is the
+single place that says what exists, what does not, and how to try it.
 
 !!! note "Working on the frontends?"
     `docs/multicode_status.md` in the repository is the collaborator view: which reader supports
@@ -17,7 +17,7 @@ exists, what does not, and how to try it.
 | Chombo | `multicode` branch | in development |
 | Athena++ | `multicode` branch | in development |
 | FLASH | `multicode` branch | in development |
-| GADGET / AREPO | `multicode` branch | in development, one reader for the shared HDF5 family |
+| GADGET / GIZMO / AREPO | in every release | one reader for the shared HDF5 family, tested on real runs: [GADGET](gadget_reader.md), [AREPO](arepo_reader.md) |
 
 Coverage is deepest for RAMSES. It is the only code with dedicated `getgravity`, `getrt` and
 `getclumps` readers, because it writes those to separate files. Where another code stores the same
@@ -31,12 +31,12 @@ particles and FoF group catalogues through `getgroups`; subhalos are not read.
 ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
-That branch is `master` plus the frontends, so everything documented on this site behaves the same
-there. It is never registered, so this URL form is the only way to install it.
+That branch is the release plus the other frontends, so everything documented on this site
+behaves the same there. It is never registered, so this URL form is the only way to install it.
 
 !!! warning "What you are getting"
-    These readers are newer and narrower than the RAMSES one, and are tested mainly against
-    synthetic fixtures rather than a wide range of real snapshots. Treat results as provisional and
+    These readers are newer and narrower than the RAMSES one. Each is tested on format fixtures
+    and on real runs, but on far fewer snapshots than RAMSES. Treat results as provisional and
     check them against something you already trust. [Bug reports and
     contributions](https://github.com/ManuelBehrendt/Mera.jl/issues) move this forward quickly.
 
@@ -51,24 +51,22 @@ code is mostly reader work rather than core work.
 
 Two consequences:
 
-- Physics written for another code's data model is already present in the release. The
+- Physics written for another code's data model is part of the release. The
   [gas-particle thermodynamics](computation_reference.md#Gas-particle-thermodynamics-(GADGET/AREPO-family))
   used by the GADGET/AREPO family, computed from the specific internal energy `:u` rather than
-  `p/ρ`, is implemented and documented here. You simply cannot *read* such a snapshot without the
-  `multicode` branch.
+  `p/ρ`, is documented here, next to the reader that loads such snapshots.
 - Anything you learn from these pages transfers. There is no separate API to learn for another
   code, and no separate tutorial set.
 
 ## Detection
 
-On the `multicode` branch the code is detected from the folder contents. When detection fails,
-name it:
+The code is detected from the folder contents. When detection fails, name it:
 
 ```julia
 info = getinfo(path, code=:gadget)
 ```
 
-Those six symbols are the whole list, one per reader:
+One symbol per reader; the release has `:ramses` and `:gadget`, the `multicode` branch all six:
 
 | symbol | reads |
 |---|---|
@@ -90,8 +88,8 @@ See [Troubleshooting](troubleshooting.md) for what an unrecognised folder looks 
 
 ## For maintainers
 
-`master` is the 1.x release line and RAMSES only. `multicode` is `master` plus the frontends and is
-never registered. Work that is code-agnostic belongs on `master` and reaches `multicode` by merge;
+`master` is the 1.x release line: RAMSES and the GADGET family. `multicode` is `master` plus the
+other frontends and is never registered. Work that is code-agnostic belongs on `master` and reaches `multicode` by merge;
 only reader-specific work lands on `multicode` directly. The merge is one way.
 
 
