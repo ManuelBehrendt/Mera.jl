@@ -32,6 +32,39 @@ using Statistics
     @test Mera.RtDataType <: Mera.DataSetType
 end
 
+# Radiation that a code stores as energy density per group in the gas (Quokka: :Erad_<n>,
+# :Frad{x,y,z}_<n>) answers to the same field names as RAMSES-RT, in the same cgs units.
+@testset "radiation stored as energy density in the gas (data-free)" begin
+    c = createconstants()
+    info = Mera.InfoType(); info.constants = c; info.boxlen = 1.0
+    info.levelmin = 1; info.levelmax = 1; info.ndim = 3; info.gamma = 5/3
+    info.unit_l = c.pc; info.unit_d = c.mH; info.unit_t = c.Myr
+    info.unit_v = info.unit_l / info.unit_t; info.unit_m = info.unit_d * info.unit_l^3
+    info.scale = createscales(info.unit_l, info.unit_d, info.unit_t, info.unit_m, c)
+    info.hydro = true; info.amr = true
+    u_cgs = info.unit_d * info.unit_v^2                        # code energy density in erg cm⁻³
+    a_rad = 4c.sigma_SB / c.c
+    T = [1e3, 1e4]                                             # two cells
+    E0 = a_rad .* T .^ 4 ./ u_cgs                              # group 0 alone sets T
+    E1 = zeros(2)
+    ccode = c.c / info.unit_v
+    Fx0 = [0.5, 1.0] .* ccode .* E0                            # reduced flux 0.5 and 1
+    data = Mera.IndexedTables.table(fill(1, 2), [1, 2], [1, 1], [1, 1], ones(2), zeros(2), zeros(2),
+               zeros(2), ones(2), E0, E1, Fx0, zeros(2), zeros(2);
+               names=[:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p, :Erad_0, :Erad_1,
+                      :Fradx_0, :Frady_0, :Fradz_0], pkey=[:level, :cx, :cy, :cz])
+    g = HydroDataType(); g.data = data; g.info = info; g.lmin = 1; g.lmax = 1; g.boxlen = 1.0
+    g.ranges = [0., 1., 0., 1., 0., 1.]; g.selected_hydrovars = [1, 2, 3, 4, 5]
+    g.used_descriptors = Dict(); g.smallr = 0.0; g.smallc = 0.0; g.scale = info.scale
+    @test getvar(g, :rad_energy_density) ≈ a_rad .* T .^ 4
+    @test getvar(g, :photon_energy_density1) ≈ a_rad .* T .^ 4      # groups count from 1
+    @test getvar(g, :photon_energy_density2) == zeros(2)
+    @test getvar(g, :rad_temperature) ≈ T
+    @test getvar(g, :reducedflux1) ≈ [0.5, 1.0]
+    @test_throws ErrorException getvar(g, :reducedflux2)              # group 2 has no flux columns
+    @test_throws ErrorException getvar(g, :photon_energy_density3)
+end
+
 @testset "RT species layout / H2 detection (data-free)" begin
     # RAMSES-RT stores ionization fractions in the order [xHI? , xHII, xHeII?, xHeIII?]
     # (rt/rt_init.f90); the count fixes the layout: nIons = 1 + isH2 + 2·isHe, so
@@ -169,6 +202,9 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
                 # total equals the sum of the per-group densities (independent recompute)
                 usum = sum(getvar(rt, Symbol("photon_energy_density$g")) for g in 1:ng)
                 @test getvar(rt, :rad_energy_density) ≈ usum
+                # radiation temperature: black-body radiation of the same energy density
+                c = info.constants
+                @test getvar(rt, :rad_temperature) ≈ (max.(usum, 0.0) ./ (4c.sigma_SB / c.c)) .^ 0.25
             end
         end
 

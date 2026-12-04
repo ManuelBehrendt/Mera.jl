@@ -1084,6 +1084,13 @@ function get_data(  dataobject::HydroDataType,
             y = getvar(filtered_dataobject, :y, center=center, mask=use_mask_in_recursion)
             vars_dict[:ϕ] = @. atan(y, x) * selected_unit
 
+        # Radiation that a code stores as energy density per group, in the gas object (Quokka:
+        # :Erad_0, :Fradx_0, …). The names are those of the RAMSES-RT fields of an RtDataType,
+        # so one call reads the radiation of either code; see _rad_from_energy_columns.
+        elseif i == :rad_energy_density || i == :rad_temperature ||
+               occursin(r"^(photon_energy_density|reducedflux)\d+$", string(i))
+            vars_dict[i] = _rad_from_energy_columns(dataobject, masked_data, i)
+
         end
 
     end
@@ -1106,4 +1113,39 @@ function get_data(  dataobject::HydroDataType,
             return vars_dict
     end
 
+end
+
+
+# Radiation fields of a gas object that carries its radiation as an energy density per group,
+# :Erad_0, :Erad_1, … with the energy fluxes :Fradx_0, :Frady_0, :Fradz_0, …, in code units (as
+# Quokka writes them). The group numbers in the field names start at 1, as for RAMSES-RT:
+# :photon_energy_density1 is :Erad_0. Results are in fixed cgs units, like the RAMSES-RT fields:
+#   :rad_energy_density, :photon_energy_density<g>   u in erg cm⁻³
+#   :reducedflux<g>                                  |F| / (c u), dimensionless, 0 to 1
+#   :rad_temperature                                 (u / a)^¼ in K, with a = 4σ/c
+function _rad_from_energy_columns(dataobject, data, i::Symbol)
+    cols = propertynames(data.columns)
+    groups = sort!([parse(Int, m.captures[1]) for m in match.(r"^Erad_(\d+)$", string.(cols))
+                    if m !== nothing])
+    isempty(groups) && _unknown_var_error(dataobject, i)
+    info = dataobject.info
+    u_cgs = info.unit_d * info.unit_v^2                     # code energy density → erg cm⁻³
+    E(g) = Float64.(select(data, Symbol("Erad_", g)))
+    if i == :rad_energy_density || i == :rad_temperature
+        u = sum(E(g) for g in groups) .* u_cgs
+        i == :rad_energy_density && return u
+        a_rad = 4 * info.constants.sigma_SB / info.constants.c
+        return (max.(u, 0.0) ./ a_rad) .^ 0.25
+    end
+    m = match(r"^(photon_energy_density|reducedflux)(\d+)$", string(i))
+    g = parse(Int, m.captures[2]) - 1
+    g in groups || error("getvar :$i: this object has radiation groups 1 to $(length(groups)) " *
+                         "(:Erad_$(first(groups)) to :Erad_$(last(groups))).")
+    m.captures[1] == "photon_energy_density" && return E(g) .* u_cgs
+    # the flux is an energy flux, so its bound is c u with c the speed of light, in code units
+    fluxes = [Symbol("Frad", ax, "_", g) for ax in ("x", "y", "z")]
+    all(in(cols), fluxes) || error("getvar :$i needs the flux columns $(join(fluxes, ", ")).")
+    F = sqrt.(sum(Float64.(select(data, f)) .^ 2 for f in fluxes))
+    e = E(g); c_code = info.constants.c / info.unit_v
+    return @. ifelse(e > 0, F / (c_code * e), 0.0)
 end
