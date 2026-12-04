@@ -108,7 +108,10 @@ object holds.
 
 ## Limits
 
-- FLASH and Athena++: cubic root grids only. PLUTO: uniform cubic grids only.
+- FLASH reads any box with cubic root cells: a brick such as SILCC's sits in the smallest cube of
+  Mera's lattice that holds it, from its lower corner; the rest of that cube holds no cells.
+  AMReX and Quokka do the same.
+- Athena++: cubic root grids only. PLUTO: uniform cubic grids only.
 - Mera reads three-dimensional data only, for every code.
 
 See also: [Multi-code overview](multicode.md), [How the Readers Are Tested](validation.md).

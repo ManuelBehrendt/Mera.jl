@@ -24,8 +24,24 @@ const _FLASH_VARMAP = Dict(
     "magx"=>:bx, "magy"=>:by, "magz"=>:bz,
     "temp"=>:temp, "gpot"=>:gpot, "ener"=>:Etot, "eint"=>:eint)
 
-_flash_ilog2(n::Integer) = (l = round(Int, log2(n)); 2^l == n ? l :
-    error("FLASH reader: root grid nblock·nxb must be a power of two per axis; got $n."))
+# The root grid and Mera's box. FLASH can run in a brick (SILCC: 0.5 × 0.5 × 10 kpc), Mera's box
+# is a cube with 2^L cells per side on level L. A brick therefore sits in the smallest such cube
+# that holds it, anchored at the brick's lower corner, as the AMReX reader does: the rest of the
+# cube holds no cells, and a cubic domain is unchanged. The root cells must be cubes, the same size
+# on every axis. Returns the block size, the root cells per axis, the domain, the base level and
+# the side of the cube.
+function _flash_root(isc, ip, rp)
+    nxb = Int(isc["nxb"]); nyb = Int(isc["nyb"]); nzb = Int(isc["nzb"])
+    n = (Int(ip["nblockx"]) * nxb, Int(ip["nblocky"]) * nyb, Int(ip["nblockz"]) * nzb)
+    dom = (Float64(rp["xmin"]), Float64(rp["xmax"]), Float64(rp["ymin"]),
+           Float64(rp["ymax"]), Float64(rp["zmin"]), Float64(rp["zmax"]))
+    dx = ((dom[2] - dom[1]) / n[1], (dom[4] - dom[3]) / n[2], (dom[6] - dom[5]) / n[3])
+    (dx[1] ≈ dx[2] ≈ dx[3]) || error("FLASH reader: the root cells must have the same size on " *
+        "every axis; this run has $(dx[1]) × $(dx[2]) × $(dx[3]).")
+    base = 0
+    while 2^base < maximum(n); base += 1; end
+    return (nxb=nxb, nyb=nyb, nzb=nzb, n=n, dom=dom, base=base, boxlen=2.0^base * dx[1])
+end
 
 # coerce a FLASH HDF5 string (read as String, FixedString, or a byte-tuple compound) to a String
 function _flash_str(x)
@@ -110,22 +126,15 @@ function getinfo_flash(output::Int, path::String; unit_length::Real=1.0, unit_de
         ndim = Int(get(isc, "dimensionality", 3))
         ndim == 3 || error("FLASH reader (v1): 3-D only; got dimensionality $ndim.")
 
-        nxb = Int(isc["nxb"]); nyb = Int(isc["nyb"]); nzb = Int(isc["nzb"])
-        nbx = Int(ip["nblockx"]); nby = Int(ip["nblocky"]); nbz = Int(ip["nblockz"])
-        dom = (Float64(rp["xmin"]), Float64(rp["xmax"]), Float64(rp["ymin"]),
-               Float64(rp["ymax"]), Float64(rp["zmin"]), Float64(rp["zmax"]))
-        blx = dom[2]-dom[1]; bly = dom[4]-dom[3]; blz = dom[6]-dom[5]
-        (blx ≈ bly ≈ blz) || error("FLASH reader (v1): cubic domain only; got $blx × $bly × $blz.")
-        (nbx*nxb == nby*nyb == nbz*nzb) ||
-            error("FLASH reader (v1): equal base resolution per axis required.")
-        base = _flash_ilog2(nbx*nxb)
+        root = _flash_root(isc, ip, rp)
+        nxb = root.nxb; base = root.base
         lmin = Int(get(ip, "lrefine_min", 1)); lmax = Int(get(ip, "lrefine_max", 1))
 
         names = [_flash_str(s) for s in vec(read(f["unknown names"]))]
         info.output = output; info.path = abspath(path); info.simcode = "FLASH"
         info.Narraysize = 0; info.ndim = 3
         info.levelmin = base + lmin - 1; info.levelmax = base + lmax - 1
-        info.boxlen = blx
+        info.boxlen = root.boxlen
         info.time = Float64(get(rsc, "time", 0.0)); info.gamma = Float64(get(rp, "gamma", 5/3))
         info.aexp = 1.0; info.H0 = 1.0; info.omega_m = 1.0; info.omega_l = 0.0
         info.omega_k = 0.0; info.omega_b = 0.0
@@ -144,8 +153,12 @@ function getinfo_flash(output::Int, path::String; unit_length::Real=1.0, unit_de
             printtime("", verbose)
             println("Code: ", info.simcode)
             println("output: ", output, "  time: ", round(info.time, sigdigits=5), " [code units]")
-            println("root grid: ", nbx*nxb, "³ (level ", base, "), FLASH lrefine ", lmin, ":", lmax,
-                    " ⇒ levels ", info.levelmin, ":", info.levelmax, ", boxlen = ", info.boxlen)
+            println("root grid: ", join(root.n, "×"), " (level ", base, "), FLASH lrefine ", lmin, ":",
+                    lmax, " ⇒ levels ", info.levelmin, ":", info.levelmax, ", boxlen = ", info.boxlen)
+            if !(root.n[1] == root.n[2] == root.n[3] == 2^base)
+                println("the domain is not a cube: it fills [0, ", join(round.(root.n ./ 2^base,
+                        digits=4), "] × [0, "), "] of the box (cube side boxlen), from its lower corner")
+            end
             println("blocks: ", info.ncpu, " (", nxb, "³ cells each)   variables: (",
                     join(string.(info.variable_list), ", "), ")")
             println("-------------------------------------------------------")
@@ -229,10 +242,9 @@ function gethydro_flash(info::InfoType;
     h5open(fn, "r") do f
         isc = _flash_params(f, "integer scalars"); ip = _flash_params(f, "integer runtime parameters")
         rp  = _flash_params(f, "real runtime parameters")
-        nxb = Int(isc["nxb"]); nyb = Int(isc["nyb"]); nzb = Int(isc["nzb"])
-        base = _flash_ilog2(Int(ip["nblockx"]) * nxb); boxlen = info.boxlen
-        dom = (Float64(rp["xmin"]), Float64(rp["xmax"]), Float64(rp["ymin"]),
-               Float64(rp["ymax"]), Float64(rp["zmin"]), Float64(rp["zmax"]))
+        root = _flash_root(isc, ip, rp)
+        nxb = root.nxb; nyb = root.nyb; nzb = root.nzb
+        base = root.base; boxlen = info.boxlen; dom = root.dom
         bbox = read(f["bounding box"])              # (2, 3, nblk): [lo/hi, dim, block]
         rlev = read(f["refine level"])              # (nblk,) 1-based FLASH level
         ntyp = read(f["node type"])                 # (nblk,) 1 = leaf
