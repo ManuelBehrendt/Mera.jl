@@ -315,6 +315,8 @@ round-off.
   the ionised-fraction or `|B|` map of an RT or MHD run) and renders them as text or to a file.
 - (1.10) `projection(part, :sd; weighting=:sph)` smooths any particles, also those without a stored
   smoothing length (RAMSES stars and dark matter), from their nearest neighbours.
+  The particle default is `weighting=:auto`: `:sph` for gas with an `:hsml` or `:volume` column,
+  `:mass` (point deposit) for all other particles.
 - `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). It returns
   code units unless `unit` is given, so pass the result on with the same `range_unit`:
   `center=c, range_unit=:kpc`.
