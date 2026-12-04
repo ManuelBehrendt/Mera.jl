@@ -260,6 +260,11 @@ its own. See [Pipelines](../pipelines.md).
 ```@docs
 projection
 project
+```
+
+SPH kernels for `weighting=:sph`:
+
+```@docs; canonical=false
 SPHKernel
 kernel_shape
 ```
