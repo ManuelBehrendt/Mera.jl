@@ -151,11 +151,11 @@ end
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
              `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
-FLASH    γ = 1.4   31 s
-RAMSES   γ = 1.4   18 s
+FLASH    γ = 1.4   30 s
+RAMSES   γ = 1.4   17 s
 Athena++ γ = 1.4   7 s
 gPLUTO   γ = 1.4   7 s
-Quokka   γ = 1.4   27 s
+Quokka   γ = 1.4   26 s
 ```
 
 ## Mass, energy and the shock front
@@ -290,9 +290,13 @@ bib = read(joinpath(outdir, "software.bib"), String)
 ```
 
 ```
-2-element Vector{SubString{String}}:
+6-element Vector{SubString{String}}:
  "Mera_1_11_3_multicode"
  "Fryxell2000"
+ "Teyssier2002"
+ "Stone2020"
+ "Mignone2007"
+ "Wibking2022"
 ```
 
 gPLUTO is cited with the PLUTO paper (Mignone et al. 2007), as its output is PLUTO's.
