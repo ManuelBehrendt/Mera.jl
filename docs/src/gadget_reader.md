@@ -360,22 +360,24 @@ usual density–temperature diagram is one call rather than a hand-rolled 2-D hi
 returns `xedges`, `yedges` and the `H` weight grid ready to hand to `heatmap`. Pass a third
 field to get its per-bin weighted mean as well.
 
-Maps come from the particle projection, which deposits each Voronoi cell at its position. **Extensive**
+Maps come from the particle projection. Gas that carries its own size (`:volume` for AREPO cells,
+`:hsml` for SPH particles) is smoothed over it by default (`weighting=:auto` picks `:sph`; Mera
+says so once per session), all other particles are deposited at their position. **Extensive**
 maps (surface density) are mass-conserving to machine precision (`Σ pixel·area == msum`); **intensive**
 maps (temperature, metallicity) take a `weighting`:
 
 ```julia
-projection(gas, :sd, :Msol_pc2)                          # surface density (mass-conserving)
-projection(gas, :T, weighting=:mass)                     # mass-weighted  ⟨T⟩  (dense gas)
+projection(gas, :sd, :Msol_pc2)                          # surface density, smoothed (:sph by default)
+projection(gas, :T, weighting=:mass)                     # mass-weighted  ⟨T⟩, point deposit
 projection(gas, :T, weighting=:volume)                   # volume-weighted ⟨T⟩ (diffuse gas)
-projection(gas, :sd, :Msol_pc2, weighting=:sph)          # SPH-kernel: smear each cell over its footprint
+projection(gas, :T, weighting=:voronoi)                  # sharp, cell-respecting ⟨T⟩ (slower)
 ```
 
 !!! note "Moving-mesh projection"
     AREPO is a **Voronoi moving-mesh** code, gas lives in irregular polyhedral cells, not on a grid
-    and not as SPH particles. The default deposits each cell at its mesh-generating point (fast,
-    mass-conserving, but it ignores the cell's extent and can speckle in sparse regions).
-    `weighting=:sph` is the **moving-mesh conversion**: it smears every cell over an **M4
+    and not as SPH particles. `weighting=:mass` deposits each cell at its mesh-generating point
+    (fast, mass-conserving, but it ignores the cell's extent and can speckle in sparse regions).
+    `weighting=:sph`, which the default picks for gas, is the **moving-mesh conversion**: it smears every cell over an **M4
     cubic-spline kernel** sized from the cell volume (`h = α·(3V/4π)^⅓`, floored at one pixel),
     treating each Voronoi cell as an SPH-like blob ([Monaghan & Lattanzio
     1985](https://ui.adsabs.harvard.edu/abs/1985A%26A...149..135M)). It

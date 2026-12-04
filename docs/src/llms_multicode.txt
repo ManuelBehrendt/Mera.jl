@@ -37,7 +37,8 @@ the same columns, units and cell convention, so every function and every tutoria
    convention) unless the reader knows better; `getinfo` prints what it uses. Change it with
    `setcomposition!(info; X_frac=..., mu=...)`.
 4. **GADGET and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
-   `gethydro`. AREPO cells carry `:volume`; project them with `weighting=:voronoi` or `:sph`.
+   `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
+   (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower).
    `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs.
 5. **Chombo is a format, not a code.** The file does not say which code wrote it. Mera decides it
    as yt does: `pluto.ini` next to the file means PLUTO-AMR, `orion2.ini` or a `CeilVA_mass`

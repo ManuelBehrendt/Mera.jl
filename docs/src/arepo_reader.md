@@ -222,8 +222,8 @@ AREPO run (`Ω_Λ = 0`, e.g. an idealised cluster) is left in code units with `a
 A Voronoi cell is neither a grid cell nor an SPH particle, so [`projection`](@ref) offers three
 depositions (`weighting=`):
 
-- **`:mass`** (default), deposit each cell at its point; fast, mass-conserving, but speckly.
-- **`:sph`**: smear each cell over an **M4 cubic-spline kernel** ([Monaghan & Lattanzio
+- **`:mass`**: deposit each cell at its point; fast, mass-conserving, but speckly.
+- **`:sph`** (what the default `:auto` picks for gas cells, which carry `:volume`): smear each cell over an **M4 cubic-spline kernel** ([Monaghan & Lattanzio
   1985](https://ui.adsabs.harvard.edu/abs/1985A%26A...149..135M)) sized from its volume
   (`h = (3V/4π)^⅓`); smooth and mass-conserving, and the usual way moving-mesh data is rendered.
 - **`:voronoi`**: sample each line of sight through the **nearest cell** (KD-tree, capped at the
@@ -231,8 +231,8 @@ depositions (`weighting=`):
   surface density is approximate (use `:sph`/`:mass` for conserving column mass).
 
 ```julia
-projection(gas, :sd, :Msol_pc2)                 # surface density (mass-conserving)
-projection(gas, :T, weighting=:sph)             # smooth temperature
+projection(gas, :sd, :Msol_pc2)                 # surface density, smoothed (:sph), mass-conserving
+projection(gas, :T)                             # smooth temperature (:sph, chosen automatically)
 projection(gas, :T, weighting=:voronoi)         # sharp, cell-respecting temperature
 ```
 
