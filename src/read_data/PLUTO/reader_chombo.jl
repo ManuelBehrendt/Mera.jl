@@ -19,6 +19,10 @@ const _CHOMBO_MAP = Dict(
     "X-momentum"=>(:vx,:mom), "Y-momentum"=>(:vy,:mom), "Z-momentum"=>(:vz,:mom),
     "prs"=>(:p,:direct), "energy-density"=>(:p,:energy),
     "bx1"=>(:bx,:direct), "bx2"=>(:by,:direct), "bx3"=>(:bz,:direct),  # PLUTO-AMR MHD (untested: no MHD fixture yet)
+    # ORION2 MHD: B in units where the magnetic energy density is B²/2 (Gauss = √(4π)·B), as
+    # in RAMSES; checked on the TurbBoxLowRes sample, whose isothermal gas has a constant
+    # thermal energy per mass only once B²/2 is taken off the total energy (test 52)
+    "X-magnfield"=>(:bx,:direct), "Y-magnfield"=>(:by,:direct), "Z-magnfield"=>(:bz,:direct),
     "gravitational-potential"=>(:gpot,:direct),       # self-gravity potential → :gpot (code-blind)
 )
 
@@ -215,13 +219,18 @@ function gethydro_chombo(info::InfoType;
                     kind === :mom && (v = v ./ rho_here)        # momentum → velocity
                     append!(cols[s], v)
                 elseif s === :p && prs !== nothing
-                    # energy-density → gas pressure: (γ-1)(E - ½ρv²); B/grav terms omitted (approx.)
+                    # energy-density → gas pressure: (γ-1)(E - ½ρv² - ½B²); ORION2's total
+                    # energy holds no gravitational term
                     E = [lv.grids[prs][I] for I in idx]
                     vx = haskey(vel,:vx) ? [lv.grids[vel[:vx][1]][I] for I in idx] : zero(E)
                     vy = haskey(vel,:vy) ? [lv.grids[vel[:vy][1]][I] for I in idx] : zero(E)
                     vz = haskey(vel,:vz) ? [lv.grids[vel[:vz][1]][I] for I in idx] : zero(E)
                     vel[:vx][2] === :mom && (vx = vx ./ rho_here; vy = vy ./ rho_here; vz = vz ./ rho_here)
-                    append!(cols[s], (info.gamma-1) .* (E .- 0.5 .* rho_here .* (vx.^2 .+ vy.^2 .+ vz.^2)))
+                    B2 = zero(E)
+                    for b in (:bx, :by, :bz)
+                        haskey(vel, b) && (B2 .+= [lv.grids[vel[b][1]][I] for I in idx] .^ 2)
+                    end
+                    append!(cols[s], (info.gamma-1) .* (E .- 0.5 .* rho_here .* (vx.^2 .+ vy.^2 .+ vz.^2) .- 0.5 .* B2))
                 else
                     append!(cols[s], zeros(length(idx)))
                 end

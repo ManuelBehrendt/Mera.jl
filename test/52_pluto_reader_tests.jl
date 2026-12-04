@@ -11,6 +11,7 @@
 
 const PL_PATH = joinpath(SIMULATION_PATH, "PLUTO/pluto_sedov3d")
 const CH_PATH = joinpath(SIMULATION_PATH, "CHOMBO/chombo_3d", "IsothermalSphere")
+const TB_PATH = joinpath(SIMULATION_PATH, "CHOMBO/chombo_3d", "TurbBoxLowRes")
 
 @testset "PLUTO reader" begin
 
@@ -252,6 +253,40 @@ if DATA_AVAILABLE && isdir(CH_PATH)
 else
     @testset "Chombo reader (skipped: chombo_3d unavailable)" begin
         @test_skip "chombo_3d/IsothermalSphere not found under SIMULATION_PATH"
+    end
+end
+
+# ---- ORION2 isothermal MHD turbulence (yt TurbBoxLowRes): three levels, B in the energy ----
+if isdir(TB_PATH)
+    @testset "Chombo: ORION2 MHD turbulence (TurbBoxLowRes)" begin
+        info = getinfo(5, TB_PATH; gamma=1.0001, verbose=false)   # isothermal; the file has no γ
+        @test info.simcode == "CHOMBO"
+        @test simulationrecord(info)["physics"]["written_by"] == "ORION2"
+        @test (info.levelmin, info.levelmax) == (5, 7)
+        @test all(in(info.variable_list), (:rho, :vx, :vy, :vz, :bx, :by, :bz, :p))
+
+        g = gethydro(info; verbose=false, show_progress=false)
+        # level 0 (32³) is covered by level 1 (64³); 1 207 808 cells at level 2 cover 150 976
+        # of level 1, so the leaves are 1 207 808 + 262 144 - 150 976
+        @test length(g.data) == 1_318_976
+        @test sort(unique(getvar(g, :level))) == [6, 7]
+        @test sum(getvar(g, :volume)) ≈ info.boxlen^3 rtol=1e-12
+        pr = projection(g, :sd; verbose=false, show_progress=false)
+        @test sum(pr.maps[:sd]) * pr.pixsize^2 ≈ msum(g) rtol=1e-10
+
+        # B is stored with magnetic energy B²/2, so Gauss = √(4π)·B
+        @test getvar(g, :bx, :Gauss) ≈ sqrt(4π) .* getvar(g, :bx)
+        @test maximum(abs, getvar(g, :bz)) > 0
+        # isothermal gas: p/ρ is the same everywhere once B²/2 is taken off the total energy
+        # (without it, the spread is about 6 % and single cells are off by a factor of 2)
+        cs2 = getvar(g, :p) ./ getvar(g, :rho)
+        @test std(cs2) / mean(cs2) < 0.02
+        T = mean(cs2) * 2.33 * 1.6735575e-24 / 1.380649e-16        # μ = 2.33, CGS units
+        @test 9 < T < 11
+    end
+else
+    @testset "Chombo TurbBoxLowRes (skipped: not found)" begin
+        @test_skip "chombo_3d/TurbBoxLowRes not found under SIMULATION_PATH"
     end
 end
 
