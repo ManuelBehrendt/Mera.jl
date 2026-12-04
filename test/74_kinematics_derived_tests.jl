@@ -521,6 +521,63 @@ end
         @test map(gas; weighting=:mass) != map(gas)
     end
 
+    @testset "sph_kernel, sph_scale, sph_neighbours" begin
+        # every kernel: positive at the centre, falling, zero from the support q = 2 on
+        for k in Mera._SPH_KERNELS
+            f = Mera._sph_kernel_fn(k)
+            qs = collect(0.0:0.05:1.95)
+            @test f(0.0) > 0 && f(2.0) == 0 && f(2.5) == 0
+            @test all(diff(f.(qs)) .< 0)
+        end
+        @test_throws ArgumentError Mera._sph_kernel_fn(:gaussian)
+
+        info = _zoom_info(boxlen=1.0)
+        rng  = Random.MersenneTwister(11)
+        n    = 2000
+        x = 0.5 .+ 0.08 .* randn(rng, n); y = 0.5 .+ 0.08 .* randn(rng, n); z = 0.5 .+ 0.08 .* randn(rng, n)
+        V = fill(4π / 3 * 0.01^3, n)
+        gas = _zoom_particles(info; x=x, y=y, z=z, vx=zeros(n), vy=zeros(n), vz=zeros(n),
+                              mass=fill(1.0, n), rho=1.0 ./ V, volume=V)
+        sd(p; kw...) = projection(p, :sd; weighting=:sph, res=64, verbose=false,
+                                  show_progress=false, kw...).maps[:sd]
+        pa = (1/64)^2
+
+        # each kernel keeps the mass; the shapes differ, the default is the cubic spline
+        maps = Dict(k => sd(gas; sph_kernel=k) for k in Mera._SPH_KERNELS)
+        for k in Mera._SPH_KERNELS
+            @test sum(maps[k]) * pa ≈ Float64(n) rtol=1e-10
+        end
+        @test sd(gas) == maps[:cubic]                     # RAMSES-style info: :auto is :cubic
+        @test maps[:wendland2] != maps[:cubic]
+        @test_throws ArgumentError projection(gas, :sd; weighting=:sph, sph_kernel=:gaussian,
+                                              res=16, verbose=false, show_progress=false)
+
+        # sph_scale multiplies every length: on gas cells it acts like a larger sph_alpha
+        @test sd(gas; sph_scale=2.0) ≈ sd(gas; sph_alpha=3.0) rtol=1e-12
+        @test maximum(sd(gas; sph_scale=2.0)) < maximum(sd(gas))
+        @test_throws ArgumentError sd(gas; sph_scale=0.0)
+
+        # sph_neighbours sets the length of particles that carry none
+        dm = _zoom_particles(info; x=x, y=y, z=z, vx=zeros(n), vy=zeros(n), vz=zeros(n), mass=fill(1.0, n))
+        @test all(Mera._knn_smoothing(x, y, z; k=8) .< Mera._knn_smoothing(x, y, z; k=64))
+        m8 = sd(dm; sph_neighbours=8)
+        @test m8 != sd(dm)
+        @test sum(m8) * pa ≈ Float64(n) rtol=1e-10
+        @test_throws ArgumentError sd(dm; sph_neighbours=0)
+
+        # :auto follows the kernel a reader records in the physics record
+        Mera.register_reader!(:sphtest; simcodes=["SPHTEST"],
+            physics = _ -> Dict("summary" => Dict("hydro" => Dict("on" => true, "kernel" => "wendland4"))))
+        try
+            g2 = deepcopy(gas); g2.info.simcode = "SPHTEST"
+            @test Mera._run_sph_kernel(g2.info) === :wendland4
+            @test sd(g2) == sd(g2; sph_kernel=:wendland4)
+        finally
+            Mera.unregister_reader!(:sphtest)
+        end
+        @test Mera._run_sph_kernel(gas.info) === :cubic
+    end
+
     @testset "sph_alpha sets the :sph kernel size; the deposit matches a direct sum" begin
         info = _zoom_info(boxlen=1.0)
         rng  = Random.MersenneTwister(5)
