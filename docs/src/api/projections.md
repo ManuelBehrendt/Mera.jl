@@ -260,4 +260,6 @@ its own. See [Pipelines](../pipelines.md).
 ```@docs
 projection
 project
+SPHKernel
+kernel_shape
 ```
