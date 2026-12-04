@@ -5091,7 +5091,7 @@ The keywords of the grid method above apply, for the map grid, the region, the v
 
   * `binning::Symbol = :cic`: point particles are deposited by `:cic` or `:ngp`; `:overlap` and `:exact` fall back to `:cic`.
   * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
-  * `sph_kernel::Symbol = :auto`: the kernel shape of `:sph`: `:cubic` (M4 spline, GADGET-2/3), `:quintic`, `:wendland2`, `:wendland4` or `:wendland6`. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Every kernel has the same support, so a stored smoothing length keeps its meaning; the map keeps the mass with any of them.
+  * `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3, `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Each particle is spread as the column through its kernel along the line of sight. Every kernel has the same support, so a stored smoothing length keeps its meaning, and the map keeps the mass with any of them.
   * `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`, `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
   * `mode::Symbol = :standard`: the mass-weighted mean per pixel; `:sum` gives the total, so `projection(part, :mass, :Msol; mode=:sum)` is a mass map.
@@ -5806,6 +5806,14 @@ CoveringGridResult
 
 Result of [`covering_grid`](@ref) / [`slice`](@ref). `grid` maps each variable to its uniform array (3-D for a covering grid, 2-D for a slice); `level` is the uniform refinement level, `dims` the array size, `extent` the physical bounds `[x0,x1,y0,y1,z0,z1]` and `cellsize` the physical cell size (both in `pos_unit`). Index `grid[:rho]` for the array.
 
+### `CubicKernel`
+
+```julia
+CubicKernel()
+```
+
+The M4 cubic spline of Monaghan & Lattanzio (1985), the kernel of GADGET-2 and GADGET-3 and Mera's default for `weighting=:sph`. Name: `sph_kernel=:cubic`. See [`SPHKernel`](@ref).
+
 ### `DataMapsType`
 
 Abstract Supertype of all the different dataset type maps AMRMapsType <: DataMapsType PartMapsType <: DataMapsType
@@ -6047,6 +6055,14 @@ QuickReport
 
 The result of [`report`](@ref): `cards` (a vector of [`ReportResultCard`]), `summary` (header facts), `provenance`, `cost` (timings), and `info`. Render with [`render`](@ref)`(report, :ascii|:jld2|:file)` or reload with [`loadreport`](@ref).
 
+### `QuinticKernel`
+
+```julia
+QuinticKernel()
+```
+
+The M6 quintic spline (Morris 1996), smoother than the cubic spline. Name: `sph_kernel=:quintic`. See [`SPHKernel`](@ref).
+
 ### `ReportCard`
 
 Abstract supertype of the recipe cards you compose into a [`report`](@ref).
@@ -6084,6 +6100,26 @@ SFRCard(kind=:particles; tbinsize=10.0, trange=[0.0,missing], unit=:Msol_yr, mod
 ```
 
 A star-formation-history card ([`sfr`](@ref)). `mode=:probability` gives the normalised SFH (a fraction); `mass=:auto` prefers a stored initial-mass field; `mask=obj->BitVector` subselects.
+
+### `SPHKernel`
+
+```julia
+SPHKernel
+```
+
+The abstract type of the smoothing kernels that `projection(part; weighting=:sph)` spreads particles with. Mera ships [`CubicKernel`](@ref), [`QuinticKernel`](@ref), [`WendlandC2Kernel`](@ref), [`WendlandC4Kernel`](@ref) and [`WendlandC6Kernel`](@ref).
+
+A new kernel is a subtype with one method of [`kernel_shape`](@ref). Mera computes its column through the line of sight and normalises it, so the map keeps the mass with any kernel.
+
+**Examples**
+
+```julia
+julia> struct MyKernel <: Mera.SPHKernel end
+
+julia> Mera.kernel_shape(::MyKernel, q) = max(1 - q / 2, 0)^3      # zero from q = 2 on
+
+julia> projection(gas, :sd; weighting=:sph, sph_kernel=MyKernel());
+```
 
 ### `ScalarCard`
 
@@ -6134,6 +6170,30 @@ ThresholdFoF(field=:rho; threshold, linking_length, threshold_unit=:standard, ba
 ```
 
 Friends-of-friends finder: members with `field ≥ threshold` are linked into a clump when within `linking_length` of one another. The classic, fast connectivity finder (Davis et al. 1985).
+
+### `WendlandC2Kernel`
+
+```julia
+WendlandC2Kernel()
+```
+
+The Wendland (1995) C2 kernel in 3-D, used by GADGET-4 and many modern SPH codes (Dehnen & Aly 2012). Name: `sph_kernel=:wendland2`. See [`SPHKernel`](@ref).
+
+### `WendlandC4Kernel`
+
+```julia
+WendlandC4Kernel()
+```
+
+The Wendland (1995) C4 kernel in 3-D (Dehnen & Aly 2012). Name: `sph_kernel=:wendland4`. See [`SPHKernel`](@ref).
+
+### `WendlandC6Kernel`
+
+```julia
+WendlandC6Kernel()
+```
+
+The Wendland (1995) C6 kernel in 3-D (Dehnen & Aly 2012). Name: `sph_kernel=:wendland6`. See [`SPHKernel`](@ref).
 
 ### `add_unit`
 
@@ -6303,6 +6363,33 @@ getvar_requirements(:hydro, [:sd, :T])    # [:rho, :p]   (:sd is an alias of sur
 ```
 
 With `include_optional=true` the optional columns are added too (see [`getvar_optional`](@ref)), for a caller that would rather read a little more than get the fallback result.
+
+### `kernel_shape`
+
+```julia
+kernel_shape(kernel::SPHKernel, q::Real) -> Real
+```
+
+The 3-D shape of an SPH kernel at q = r/h, without normalisation. Mera's h is half the support: every shape must be positive at q = 0 and zero from q = 2 on. Define a method for a new [`SPHKernel`](@ref) subtype to use it in `projection(...; sph_kernel=…)`.
+
+**Arguments**
+
+  * `kernel`: the kernel, e.g. `CubicKernel()`.
+  * `q`: the distance from the particle in units of h.
+
+**Returns**
+
+The unnormalised kernel value; Mera normalises the column it builds from it.
+
+**Examples**
+
+```julia
+julia> kernel_shape(CubicKernel(), 0.0)
+1.0
+
+julia> kernel_shape(WendlandC2Kernel(), 2.0)
+0.0
+```
 
 ### `list_fields`
 

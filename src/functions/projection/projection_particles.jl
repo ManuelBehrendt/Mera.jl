@@ -143,31 +143,6 @@ function _grid_smoothing(x::AbstractVector{Float64}, y::AbstractVector{Float64},
 end
 _cellwidth(span::Float64, m::Int) = span > 0 ? span / m : 1.0
 
-# Unnormalised 2-D M4 cubic spline (the normalisation cancels under the discrete renormalisation below).
-# Written without branches: for q < 1, 0.25(2-q)³ - (1-q)³ = 1 - 1.5q² + 0.75q³. This lets the
-# deposit loop vectorise.
-@inline _m4kernel(q::Float64) = 0.25 * max(2.0 - q, 0.0)^3 - max(1.0 - q, 0.0)^3
-
-# The other kernels of SPH codes, all scaled to the same support q = r/h < 2 that Mera's h means,
-# so a stored smoothing length gives the same footprint whatever the kernel. Shapes only: the
-# normalisation cancels as for M4. u = q/2 is the radius in units of the support.
-#   :quintic    M6 quintic spline (Morris 1996; Price 2012)
-#   :wendland2  Wendland C2, :wendland4 C4, :wendland6 C6 in 3-D (Wendland 1995; Dehnen & Aly 2012)
-@inline function _m6kernel(q::Float64)
-    u = 0.5 * q
-    return max(1.0 - u, 0.0)^5 - 6.0 * max(2/3 - u, 0.0)^5 + 15.0 * max(1/3 - u, 0.0)^5
-end
-@inline _wendland2(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^4 * (1.0 + 4.0 * u))
-@inline _wendland4(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^6 * (1.0 + 6.0 * u + 35/3 * u * u))
-@inline _wendland6(q::Float64) = (u = 0.5 * q; max(1.0 - u, 0.0)^8 * (1.0 + 8.0 * u + 25.0 * u * u + 32.0 * u^3))
-
-const _SPH_KERNELS = (:cubic, :quintic, :wendland2, :wendland4, :wendland6)
-_sph_kernel_fn(k::Symbol) = k === :cubic ? _m4kernel : k === :quintic ? _m6kernel :
-                            k === :wendland2 ? _wendland2 : k === :wendland4 ? _wendland4 :
-                            k === :wendland6 ? _wendland6 :
-                            throw(ArgumentError("projection (particles): unknown sph_kernel=:$k; use :auto, :" *
-                                                join(_SPH_KERNELS, ", :") * "."))
-
 # The SPH kernel of the run, for sph_kernel=:auto: what its reader records in the physics record
 # (summary → hydro → "kernel"), else :cubic, the kernel of GADGET-2/3. RAMSES has no SPH.
 function _run_sph_kernel(info)
@@ -185,10 +160,10 @@ function _run_sph_kernel(info)
     return Symbol(k) in _SPH_KERNELS ? Symbol(k) : :cubic
 end
 
-# Deposit each point's weight `ws[p]` onto the pixel grid, spread over an M4 kernel of size `hs[p]`
-# (code length, support 2h). The kernel is renormalised by the DISCRETE summed weight over its *full*
-# footprint (incl. off-grid pixels), and only the in-grid pixels receive a share — so a cell fully
-# inside conserves exactly (Σgrid == Σw) while a cell straddling the edge contributes only its
+# Deposit each point's weight `ws[p]` onto the pixel grid, spread over the column through its
+# kernel (see sph_kernels.jl) of size `hs[p]` (code length, support 2h). The kernel is renormalised
+# by the DISCRETE summed weight over its *full* footprint (incl. off-grid pixels), and only the
+# in-grid pixels receive a share, so a cell fully inside conserves exactly (Σgrid == Σw) while a cell straddling the edge contributes only its
 # in-grid fraction (boundary leakage is physical, not corrected away). `edges1/2` are the pixel edges.
 # Threaded 2-D weighted histogram. Deliberately delegates to StatsBase `fit` per chunk against the
 # SAME edges rather than reimplementing the binning, so bin-edge and `closed` semantics are exactly
@@ -214,8 +189,9 @@ function _hist2d(a, b, w, e1, e2, closed::Symbol; max_threads::Int=Threads.nthre
 end
 
 function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVector;
-                      max_threads::Int=Threads.nthreads(), kernel::Symbol=:cubic)
-    kf = _sph_kernel_fn(kernel)
+                      max_threads::Int=Threads.nthreads(),
+                      kernel::Union{Symbol,SPHKernel}=:cubic)
+    tab = _column_table(_sph_kernel(kernel))
     n1 = length(edges1) - 1; n2 = length(edges2) - 1
     lo1 = Float64(first(edges1)); d1 = (Float64(last(edges1)) - lo1) / n1
     lo2 = Float64(first(edges2)); d2 = (Float64(last(edges2)) - lo2) / n2
@@ -223,7 +199,7 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
     nt = max(1, min(max_threads, Threads.nthreads(), np))
     if nt == 1
         grid = zeros(Float64, n1, n2)
-        _sph_deposit_chunk!(grid, xs, ys, ws, hs, 1:np, n1, n2, lo1, d1, lo2, d2, kf)
+        _sph_deposit_chunk!(grid, xs, ys, ws, hs, 1:np, n1, n2, lo1, d1, lo2, d2, tab)
         return grid
     end
     # Particles smear over a footprint, so two threads can hit the same pixel — give each its own
@@ -234,7 +210,7 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
     parts = [zeros(Float64, n1, n2) for _ in 1:nt]
     Threads.@threads for t in 1:nt
         lo = bnds[t] + 1; hi = bnds[t+1]
-        lo <= hi && _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, lo:hi, n1, n2, lo1, d1, lo2, d2, kf)
+        lo <= hi && _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, lo:hi, n1, n2, lo1, d1, lo2, d2, tab)
     end
     grid = parts[1]
     @inbounds for t in 2:nt
@@ -251,13 +227,13 @@ end
 # 2.9x slower at h = 10 pixels.
 function _sph_deposit_chunk!(grid, xs, ys, ws, hs, rng, n1::Int, n2::Int,
                              lo1::Float64, d1::Float64, lo2::Float64, d2::Float64,
-                             kf::F=_m4kernel) where {F}
+                             tab::Vector{Float64}=_column_table(CubicKernel()))
     kbuf = Float64[]                       # kernel values of one particle, row after row
     rows = NTuple{4,Int}[]                 # (j, first i, last i, offset into kbuf) per row
     @inbounds for p in rng
         x = Float64(xs[p]); y = Float64(ys[p]); w = Float64(ws[p]); h = Float64(hs[p])
         (w == 0.0 || !isfinite(w) || h <= 0.0) && continue
-        ih = 1.0 / h; r2 = 4.0 * h * h
+        sc = _COLUMN_STEPS / (h * h); r2 = 4.0 * h * h
         j0 = floor(Int, (y - 2h - lo2)/d2) + 1; j1 = floor(Int, (y + 2h - lo2)/d2) + 1
         length(rows) < j1 - j0 + 1 && resize!(rows, j1 - j0 + 1)
         nmax = (j1 - j0 + 1) * (ceil(Int, 4h/d1) + 3)
@@ -273,7 +249,7 @@ function _sph_deposit_chunk!(grid, xs, ys, ws, hs, rng, n1::Int, n2::Int,
             nr += 1; rows[nr] = (j, i0, i1, nk)
             @simd for i in i0:i1
                 dx = lo1 + (i - 0.5) * d1 - x
-                k = kf(sqrt(dx * dx + dy * dy) * ih)
+                k = _column_at(tab, (dx * dx + dy * dy) * sc)
                 kbuf[nk + i - i0 + 1] = k; wsum += k
             end
             nk += i1 - i0 + 1
@@ -417,10 +393,12 @@ the output, with these differences:
   kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line of
   sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
   particles with a `:subfind_hsml` column.
-- `sph_kernel::Symbol = :auto`: the kernel shape of `:sph`: `:cubic` (M4 spline, GADGET-2/3),
-  `:quintic`, `:wendland2`, `:wendland4` or `:wendland6`. `:auto` takes the kernel the run
-  recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Every kernel has the same
-  support, so a stored smoothing length keeps its meaning; the map keeps the mass with any of them.
+- `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3,
+  `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you
+  define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and
+  `:cubic` otherwise. Each particle is spread as the column through its kernel along the line of
+  sight. Every kernel has the same support, so a stored smoothing length keeps its meaning, and
+  the map keeps the mass with any of them.
 - `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`,
   `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
 - `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
@@ -475,7 +453,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -558,7 +536,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -641,7 +619,7 @@ function projection(   dataobject::PartDataType, var::Symbol;
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -724,7 +702,7 @@ function projection(   dataobject::PartDataType, var::Symbol, unit::Symbol,;
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -806,7 +784,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, unit::Sy
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -889,7 +867,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
                             sph_alpha::Real=1.5,
-                            sph_kernel::Symbol=:auto,
+                            sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
                             mode::Symbol=:standard,
@@ -1054,7 +1032,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     (isfinite(sph_scale) && sph_scale > 0) || throw(ArgumentError("projection (particles): sph_scale must be a positive number, got $(sph_scale)."))
     sph_neighbours >= 1 || throw(ArgumentError("projection (particles): sph_neighbours must be at least 1, got $(sph_neighbours)."))
     sph_kernel === :auto && (sph_kernel = _run_sph_kernel(dataobject.info))
-    _sph_kernel_fn(sph_kernel)              # an unknown name fails here, before any work
+    sph_kernel = _sph_kernel(sph_kernel)
+    _column_table(sph_kernel)               # a bad kernel fails here, before any work
     mode in (:standard, :sum) || throw(ArgumentError(
         "projection (particles): mode must be :standard (weighted mean) or :sum (per-pixel " *
         "total), got :$mode"))
@@ -1624,7 +1603,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                                        thickness=nothing, thickness_unit=nothing,
                                        offset=nothing, offset_unit=nothing,
                                        angmom_radius=nothing, mode::Symbol=:standard,
-                                       fov_half=nothing, sph_alpha::Real=1.5, sph_kernel::Symbol=:cubic,
+                                       fov_half=nothing, sph_alpha::Real=1.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
                                        sph_scale::Real=1.0, sph_neighbours::Int=32)
 
     sd_names      = [:sd, :Σ, :surfacedensity]
