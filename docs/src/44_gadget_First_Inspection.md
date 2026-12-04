@@ -42,9 +42,9 @@ info = getinfo(200, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: this snapshot records no unit attributes; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= or unit_velocity= if your run used others.
-[Mera]: 2026-11-25T16:26:34.334
+Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
+[Mera]: neither this snapshot nor a parameter file beside it records units; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= or unit_velocity= if your run used others.
+[Mera]: 2026-12-04T09:50:49.882
 Code: GADGET
 output: 200  time: 0.34483  redshift: 1.9
 boxlen = 64000.0
@@ -61,15 +61,15 @@ ql = quicklook(200; path=path);
 ```
 
 ```
-[Mera]: quicklook output 200, reading particles: 2026-11-25T16:26:49.367
+[Mera]: quicklook output 200, reading particles: 2026-12-04T09:51:03.424
 ┌─ Mera quicklook ── output 200 (GADGET) ───────────────
 │ box        : 31.53 Mpc (91.43 Mpc comoving)      levels 1–1  (finest 15.76 Mpc)
 │ grid       : ndim 3 · ncpu 1 · nvarh 0
 │ time       : 3.51 Gyr   z = 1.9
 │ particles  : 7572534 total  —  stars 450921 · DM 7120464 · sinks 1149
 │ part. mass : stars 1.767e12 M⊙  ·  DM 2.897e16 M⊙
-└─ 14.8 s ──────────────────────────────────
-[Mera]: quicklook output 200 finished: 2026-11-25T16:27:04.164
+└─ 22.5 s ──────────────────────────────────
+[Mera]: quicklook output 200 finished: 2026-12-04T09:51:25.858
 ```
 
 ```julia
@@ -140,7 +140,7 @@ gas = getparticles(info; families=[0]);      # PartType0, the gas
 ```
 
 ```
-[Mera]: GADGET gas cells = 4334546, families 0  (x,y,z,vx,vy,vz,mass,id,family,rho,u,ne,sfr,hsml,nh,volume)
+[Mera]: GADGET gas cells = 4334546, families 0  (x,y,z,vx,vy,vz,mass,id,family,rho,u,ne,sfr,hsml,nh,metallicity,volume)
 ```
 
 ```julia
@@ -148,26 +148,27 @@ gas.data
 ```
 
 ```
-Table with 4334546 rows, 16 columns:
+Table with 4334546 rows, 17 columns:
 Columns:
-#   colname  type
-────────────────────
-1   x        Float64
-2   y        Float64
-3   z        Float64
-4   vx       Float64
-5   vy       Float64
-6   vz       Float64
-7   mass     Float64
-8   id       Int64
-9   family   Int32
-10  rho      Float64
-11  u        Float64
-12  ne       Float64
-13  sfr      Float64
-14  hsml     Float64
-15  nh       Float64
-16  volume   Float64
+#   colname      type
+────────────────────────
+1   x            Float64
+2   y            Float64
+3   z            Float64
+4   vx           Float64
+5   vy           Float64
+6   vz           Float64
+7   mass         Float64
+8   id           Int64
+9   family       Int32
+10  rho          Float64
+11  u            Float64
+12  ne           Float64
+13  sfr          Float64
+14  hsml         Float64
+15  nh           Float64
+16  metallicity  Float64
+17  volume       Float64
 ```
 
 The table looks different from a grid one. There is **no `level`, `cx`, `cy`, `cz`**: a particle
@@ -184,11 +185,11 @@ countmap(getvar(getparticles(info; verbose=false), :family))   # every family in
 
 ```
 Dict{Int32, Int64} with 5 entries:
-  0 => 4334546
-  4 => 450921
-  5 => 1149
   2 => 2333848
   1 => 4786616
+  4 => 450921
+  5 => 1149
+  0 => 4334546
 ```
 
 Family 0 is gas, 1 dark matter, 4 stars and 5 black holes. Family 2 here is the low-resolution
@@ -223,7 +224,7 @@ msum(stars, :Msol)
 ```
 
 ```
-[Mera]: GADGET particles = 450921, families 4  (x,y,z,vx,vy,vz,mass,id,family)
+[Mera]: GADGET particles = 450921, families 4  (x,y,z,vx,vy,vz,mass,id,family,aform,metallicity)
 ```
 
 ```
@@ -241,7 +242,12 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-11-25T16:27:20.111
+[Mera]: 2026-12-04T09:51:54.831
+[Mera] Hint: projection: the gas carries its own size, so it is smoothed (weighting=:sph).
+             Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.
+             weighting=:mass deposits each at its position, weighting=:voronoi samples the
+             moving-mesh cells exactly (about ten times slower).
+             (shown once per session; verbose(false) silences Mera's messages)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]

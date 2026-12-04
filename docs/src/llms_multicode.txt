@@ -71,5 +71,12 @@ work on any `info` or data object.
   code that wrote it (PLUTO and PLUTO-AMR, or ORION2, with its sink-particle paper when a `.sink`
   file is there), and Mera alone when nothing says which.
 
-More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/ and the reader page of each code
-in the sidebar of the multicode docs.
+- **Where codes differ.** Physical units: RAMSES, GADGET/AREPO and Quokka store them; FLASH and
+  Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless
+  `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) are passed, and `getinfo` says so. γ is
+  read from the run where stored (Athena++ `athinput`, `pluto.ini`/`orion2.ini`, FLASH parameters,
+  RAMSES hydro header); Quokka records none, so pass `gamma=`; Mera says when it assumes 5/3.
+
+More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/, the reader page of each code,
+"Differences between Codes" and "How the Readers Are Tested" (AGORA four-code and Sedov five-code
+comparisons on real data) in the sidebar of the multicode docs.

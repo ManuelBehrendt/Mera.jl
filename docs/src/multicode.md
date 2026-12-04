@@ -22,13 +22,13 @@ It is development work, not part of any 1.x release. Install it with:
 | Code | Format | Grid | What you get | Tested against | Reader page |
 |---|---|---|---|---|---|
 | **RAMSES** | native binary | AMR | gas, gravity, particles, RT, clumps | real simulations, in depth | native |
-| **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | format fixtures | [PLUTO](pluto_reader.md) |
+| **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | real run (gPLUTO, Sedov), format fixtures | [PLUTO](pluto_reader.md) |
 | **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | format fixtures | [Chombo](chombo_reader.md) |
-| **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | format fixtures | [Athena++](athena_reader.md) |
-| **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | format fixtures | [FLASH](flash_reader.md) |
-| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | format fixtures | [GADGET](gadget_reader.md) |
-| **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | format fixtures | [AREPO](arepo_reader.md) |
-| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | format fixtures | [AMReX / Quokka](amrex_reader.md) |
+| **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
+| **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
+| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
+| **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | real run (AGORA), format fixtures | [AREPO](arepo_reader.md) |
+| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real run (Sedov), format fixtures | [AMReX / Quokka](amrex_reader.md) |
 
 GADGET and AREPO are different codes, one smoothed-particle, one moving-mesh, but they write the
 same HDF5 snapshot layout, so one reader serves both and each has its own page for what differs.
@@ -40,8 +40,10 @@ their own files. Where another code keeps the same physics inside its snapshot, 
 to the standard field, but there is no separate entry point.
 
 **"Format fixtures"** means files built to match each format specification exactly. They pin down
-geometry, units and cell conventions. They do not cover the variety that real production runs
-produce, and closing that gap is what a snapshot from you would do.
+geometry, units and cell conventions. **"Real run"** means output written by the code itself, read
+in the test suite and checked against known answers; [How the Readers Are Tested](validation.md)
+lists them. Chombo is still checked on fixtures only, and every code meets more variety in
+production runs than any test holds. A snapshot from you closes that gap.
 
 ### Which entry point works on which code
 
@@ -177,5 +179,8 @@ the runtime parameters and setup call stored in a FLASH file, the inputs in an A
 ## Where to go next
 
 - The reader pages in the sidebar, for what each format gives you and what it does not.
+- **[Differences between Codes](differences_between_codes.md)**, for what the codes store
+  differently and what Mera decides for you.
+- **[How the Readers Are Tested](validation.md)**, with the AGORA and Sedov comparisons.
 - **[Contributing a reader](multicode_contributing.md)**, if your code is not here yet, or if
   you can test one against a real simulation.

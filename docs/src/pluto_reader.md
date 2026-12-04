@@ -109,6 +109,10 @@ info = getinfo_pluto(5, path; unit_length=3.086e18, unit_density=1.67e-24, unit_
 getvar(gethydro(info), :x, :pc)            # now physically correct
 ```
 
+Without these keywords `getinfo` says that the data stay in code units. The adiabatic index comes
+from `gamma=`, then `pluto.ini`, then a plain number in `init.c`/`init.cpp` beside the output;
+otherwise Mera assumes 5/3 and says so. See [Differences between Codes](differences_between_codes.md).
+
 ## Variable names
 
 PLUTO variable names are mapped to Mera's canonical symbols: `rho→:rho`, `vx1/vx2/vx3→:vx/:vy/:vz`,

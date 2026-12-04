@@ -67,6 +67,7 @@ end
 # Each code gets a first-look notebook (what the data is) and a reader page (what the format
 # stores and what it does not). The notebook is the way in; the reader page is the reference.
 const _READER_PAGES = Any[ "Overview" => "multicode.md",
+                           "Differences between Codes" => "differences_between_codes.md",
                            "PLUTO"    => Any["First Inspection" => "40_pluto_First_Inspection.md",
                                              "Reader"           => "pluto_reader.md"],
                            "Chombo"   => Any["First Inspection" => "41_chombo_First_Inspection.md",
@@ -82,6 +83,11 @@ const _READER_PAGES = Any[ "Overview" => "multicode.md",
 for (label, file) in ["AMReX / Quokka" => "amrex_reader.md"]        # OPTIONAL, see above
     isfile(joinpath(@__DIR__, "src", file)) && push!(_READER_PAGES, label => file)
 end
+
+# How the readers are checked: the test overview and the two comparisons on real data.
+const _VALIDATION_PAGES = Any["How the Readers Are Tested" => "validation.md",
+                              "AGORA CosmoRun, four codes" => "46_multi_AGORA_CosmoRun.md",
+                              "Sedov Blast, five codes"    => "47_multi_Sedov_CodeComparison.md"]
 
 const _MULTICODE_SITE = get(ENV, "GITHUB_REF_NAME", "") == "multicode" ||
                         get(ENV, "MERA_MULTICODE_SITE", "0") == "1"
@@ -190,6 +196,7 @@ makedocs(modules = [Mera],
 		pages = _MULTICODE_SITE ? Any[
                          "Home" => "index.md",
                          "Other Simulation Codes" => _READER_PAGES,
+                         "Validation" => _VALIDATION_PAGES,
 
                          # Contributing sits on its own: adding a reader is a different job from
                          # using one, and the people doing it arrive from the README, not from a
@@ -328,6 +335,8 @@ makedocs(modules = [Mera],
 
                       # --- code-agnostic readers: their own top-level section, not buried under Data ---
                       "Other Simulation Codes" => Any[ "Overview" => "multicode.md",
+                                                       "Differences between Codes" => "differences_between_codes.md",
+                                                       "Validation" => _VALIDATION_PAGES,
                                                        "PLUTO"    => "pluto_reader.md",
                                                        "Athena++" => "athena_reader.md",
                                                        "AMReX / Quokka" => "amrex_reader.md",

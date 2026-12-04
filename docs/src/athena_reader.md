@@ -132,6 +132,10 @@ info = getinfo_athena(5, "/path/to/run"; unit_length=3.086e21, unit_density=1.67
 getvar(gethydro(info), :x, :kpc)              # now physically correct
 ```
 
+Without these keywords `getinfo` says that the data stay in code units. The adiabatic index comes
+from `gamma` in the `<hydro>` block of the run's `athinput` file, when it sits beside the output;
+otherwise Mera assumes 5/3 and says so. See [Differences between Codes](differences_between_codes.md).
+
 ## Variable names
 
 Athena++ `VariableNames` are mapped to Mera's canonical symbols: `rho→:rho`, `press→:p`,
