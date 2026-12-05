@@ -243,12 +243,16 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
     # never overflows the panel, and rendered in a light "info card" for a cleaner look.
     rt, ct = gpos(npanels); L = String[]
     inmass(v) = nf(v * u.mass[3])
-    if get(s, :gas_mass_Msol, nothing) !== nothing
+    gasp = get(s, :ngas_particles, 0)                 # gas read as particles (GADGET, AREPO)
+    if get(s, :gas_mass_Msol, nothing) !== nothing && gasp == 0
         push!(L, "CELLS"); push!(L, "  $(s.ncells) read" * (q.sampled ? "  (coarse)" : "  (full)"))
     end
     if get(s, :npart, 0) > 0
-        push!(L, ""); push!(L, "PARTICLES")
-        push!(L, "  total  $(s.npart)"); push!(L, "  stars  $(s.nstars)"); push!(L, "  DM     $(s.ndm)")
+        get(s, :gas_mass_Msol, nothing) !== nothing && gasp == 0 && push!(L, "")
+        push!(L, "PARTICLES")
+        push!(L, "  total  $(s.npart)")
+        gasp > 0 && push!(L, "  gas    $(gasp)")
+        push!(L, "  stars  $(s.nstars)"); push!(L, "  DM     $(s.ndm)")
         get(s, :ntracers, 0) > 0 && push!(L, "  tracer $(s.ntracers)")
         get(s, :particle_subsample, 1.0) < 1.0 && push!(L, "  ⚠ ×$(round(1/s.particle_subsample, digits=1)) subsample")
     end

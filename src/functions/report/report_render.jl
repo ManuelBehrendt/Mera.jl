@@ -78,7 +78,8 @@ function _render_ascii(r::QuickReport, io::IO)
     L, Lc, T = u === nothing ? ((:kpc, "kpc", 1.0), (:pc, "pc", 1.0), (:Myr, "Myr", 1.0)) :
                                (u.length, u.finest, u.time)
     q(v, e) = "$(_qnum(v * e[3])) $(e[2])"
-    println(io, "│ box      : $(q(s.box_kpc, L))    levels $(s.levelmin)–$(s.levelmax)  (finest $(q(s.finest_cell_pc, Lc)))")
+    println(io, "│ box      : $(q(s.box_kpc, L))" * (s.finest_cell_pc === nothing ? "" :
+                "    levels $(s.levelmin)–$(s.levelmax)  (finest $(q(s.finest_cell_pc, Lc)))"))
     println(io, "│ time     : $(q(s.time_Myr, T))" * (s.redshift === nothing ? "" : "    z = $(_nf(s.redshift))"))
     rtag = s.sampled ? "  ⚠ APPROXIMATE (coarse levels ≤ $(s.lmax_used) of $(s.levelmax))" : "  (full resolution)"
     println(io, "│ read     : level $(s.lmax_used)$(rtag)")
