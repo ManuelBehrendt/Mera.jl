@@ -545,6 +545,26 @@ end
         @test occursin("Simulation min.", out(sph)) && occursin("smallest :hsml", out(sph))
         @test occursin("smallest cell", out(gas))
         @test !occursin("Simulation min.", out(pts))
+
+        # the SPH setup is printed: the kernel and why, and where every length comes from
+        o = out(gas)
+        @test occursin("SPH kernel: cubic  (the run records none", o)
+        @test occursin("from each cell's :volume", o) && !occursin("nearest neighbour", o)
+        o = capture_stdout() do
+            projection(gas, :sd; res=16, show_progress=false, sph_kernel=:wendland4, sph_scale=2.0)
+        end
+        @test occursin("SPH kernel: wendland4  (sph_kernel=)", o) && occursin("sph_scale = 2.0", o)
+        Vm = copy(V); Vm[1:10] .= NaN                                # 10 particles without a cell
+        mix = mk(rho=ones(n), volume=Vm)
+        o = capture_stdout() do
+            projection(mix, :sd; res=16, show_progress=false, sph_neighbours=8)
+        end
+        @test occursin(":volume: 40 of 50", o) && occursin("from the 8 nearest neighbours (sph_neighbours): 10 of 50", o)
+        @test !occursin("SPH kernel", out(pts))                      # point deposit, no kernel
+        o = capture_stdout() do                                      # the off-axis path says it too
+            projection(gas, :sd; res=16, show_progress=false, los=[1, 1, 1])
+        end
+        @test occursin("SPH kernel: cubic", o) && occursin("from each cell's :volume", o)
     end
 
     @testset "sph_kernel, sph_scale, sph_neighbours" begin
