@@ -744,6 +744,11 @@ end
         @test ripple(sd(box; weighting=:voronoi)) < 0.01
         @test ripple(sd(box)) < 0.01                                 # :sph at the default α
         @test ripple(sd(box; sph_alpha=1.5)) > 0.1                   # the old default
+        # off-axis the tilted frame reaches past the box corners: the unlimited reach must not
+        # paint that empty space (it gave 4x the mass), so the column still holds the box's mass
+        tilt = projection(box, :sd; res=96, los=[0.3, 0.4, sqrt(0.75)], weighting=:voronoi,
+                          verbose=false, show_progress=false)
+        @test isapprox(sum(tilt.maps[:sd]) * tilt.pixsize^2 / sum(V), 1.0; atol=0.05)
         # a cutout keeps the limit: the space around it stays empty
         ball = [hypot(p[1] - 0.5, p[2] - 0.5, p[3] - 0.5) < 0.25 for p in pts]
         cut = lattice(ball)
