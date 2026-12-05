@@ -147,7 +147,9 @@ default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other 
 - `:sph` spreads each particle over the column through its kernel along the line of sight
   (Monaghan 1992; Price 2007), so the map shows what the particle contributes to a column, not
   the 3-D kernel laid flat. Its size ``h`` comes from the data: the code's own `:hsml`, or
-  ``h = \alpha\,(3V/4\pi)^{1/3}`` for a cell, `sph_alpha` (default 1.5), at least one pixel.
+  ``h = \alpha\,(3V/4\pi)^{1/3}`` for a cell, `sph_alpha` (default 2.5), at least one pixel.
+  A volume gives one size, but a moving-mesh cell can be flat; 2.5 keeps cells up to about four
+  times wider than thick from showing as separate blobs.
   Collisionless particles use `:subfind_hsml` as it is, or their nearest neighbours
   (`sph_neighbours`, default 32). `sph_scale` multiplies every length. `sph_kernel` sets the kernel:
   `:cubic` (the M4 spline of Monaghan & Lattanzio 1985), `:quintic` (Morris 1996), `:wendland2`,
@@ -170,7 +172,10 @@ default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other 
   integrate a sub-volume exactly, select a region larger than the one you measure. `nlos` sets
   the number of samples along each line of sight; by default Mera steps at the scale of the
   cells, `min(pixsize, ½·median(V)^⅓)`, at most 4096 steps, and `verbose=true` reports the value
-  used. Set it only to trade accuracy for speed or to check convergence.
+  used. Set it only to trade accuracy for speed or to check convergence. Where the cells fill
+  the region they were read from (a whole box, or part of one read with `xrange`/`yrange`/`zrange`),
+  each point belongs to its nearest generator. Where they do not (a halo cutout), a point counts
+  only within √3/2·V^⅓ of its generator, so the empty space around the cutout stays empty.
 
 ## Quick Usage Examples
 
