@@ -18,6 +18,26 @@ function _auto_particle_weighting(dataobject; verbose::Bool=true)
     return :sph
 end
 
+# The smallest length the run resolves, for the "Simulation min." line of the projection, in code
+# units, with a note on where it comes from. Gas that carries its own size resolves down to its
+# smallest smoothing length (:hsml, SPH) or its smallest cell (:volume^⅓, moving mesh). Other
+# particles of a grid code take the finest cell. Particle codes have no grid (levelmax 1), and
+# their stars and dark matter carry no size, so there is nothing to print: half the box, which
+# 2^-levelmax gave there, is no resolution.
+function _particle_resolution(dataobject)
+    cols = propertynames(dataobject.data.columns)
+    if :hsml in cols
+        h = filter(x -> isfinite(x) && x > 0, select(dataobject.data, :hsml))
+        isempty(h) || return (minimum(h), "  (smallest :hsml)")
+    end
+    if :volume in cols
+        v = filter(x -> isfinite(x) && x > 0, select(dataobject.data, :volume))
+        isempty(v) || return (cbrt(minimum(v)), "  (smallest cell, :volume^(1/3))")
+    end
+    dataobject.lmax > 1 && return (dataobject.boxlen / 2^dataobject.lmax, "")
+    return nothing
+end
+
 # Smoothing lengths for `weighting=:sph`, in code units, floored at one pixel.
 #
 # FOUR SOURCES, in order:
@@ -54,30 +74,73 @@ function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5, scale
     # :volume, SUBFIND's :subfind_hsml, then its nearest neighbours. Missing values are NaN, and
     # SUBFIND leaves 0 for the particles it did not reach, all the low-resolution dark matter of a
     # zoom: a source that exists does not yet give every particle a length.
-    valid(x) = isfinite(x) && x > 0
-    sources = Function[]
-    :hsml in cols && push!(sources, () -> 0.5 .* Float64.(getcol(:hsml)))
-    :volume in cols && push!(sources, () -> α .* (3.0 .* Float64.(getcol(:volume)) ./ (4 * pi)) .^ (1/3))
-    :subfind_hsml in cols && push!(sources, () -> Float64.(getcol(:subfind_hsml)))
-    all(in(cols), (:x, :y, :z)) && push!(sources, () -> _neighbour_lengths(getcol, pixsize; k=neighbours))
+    sources = _sph_length_sources(cols, getcol, pixsize; α=α, neighbours=neighbours)
     isempty(sources) && throw(ArgumentError(
         "projection (particles): weighting=:sph needs a smoothing length: an :hsml or :volume " *
         "column (gas), a :subfind_hsml column, or the positions :x, :y, :z to measure one from " *
         "the nearest neighbours. Without them, use weighting=:mass."))
     h = nothing
     for source in sources
-        h = _fill_invalid(h, source())
-        all(valid, h) && break
+        cand = source.lengths()
+        if h === nothing
+            h = cand
+        else
+            bad = .!_valid_length.(h)
+            h[bad] .= cand[bad]
+        end
+        all(_valid_length, h) && break
     end
     return max.(scale .* h, pixsize)          # sph_scale widens or narrows every kernel alike
 end
 
-# `new` where `h` has no valid length (or all of `new` when there is no `h` yet)
-function _fill_invalid(h, new)
-    h === nothing && return new
-    bad = .!(isfinite.(h) .& (h .> 0))
-    h[bad] .= new[bad]
-    return h
+_valid_length(x) = isfinite(x) && x > 0
+
+# The sources of a smoothing length, in the order a particle takes them. Each names the column it
+# reads (`nothing`: measured from the positions), says what it is for the projection's printout,
+# and computes the lengths when asked.
+function _sph_length_sources(cols, getcol, pixsize::Real; α::Real=1.5, neighbours::Int=32)
+    sources = NamedTuple{(:column, :label, :lengths), Tuple{Union{Symbol,Nothing}, String, Function}}[]
+    :hsml in cols && push!(sources, (column=:hsml, label="the run's own :hsml, halved (GADGET's h is the full kernel support)",
+        lengths=() -> 0.5 .* Float64.(getcol(:hsml))))
+    :volume in cols && push!(sources, (column=:volume, label="$(α)·(3V/4π)^(1/3), from each cell's :volume",
+        lengths=() -> α .* (3.0 .* Float64.(getcol(:volume)) ./ (4 * pi)) .^ (1/3)))
+    :subfind_hsml in cols && push!(sources, (column=:subfind_hsml, label="SUBFIND's :subfind_hsml",
+        lengths=() -> Float64.(getcol(:subfind_hsml))))
+    all(in(cols), (:x, :y, :z)) && push!(sources, (column=nothing,
+        label="from the $(neighbours) nearest neighbours (sph_neighbours)",
+        lengths=() -> _neighbour_lengths(getcol, pixsize; k=neighbours)))
+    return sources
+end
+
+# Which source gives how many particles their length, without computing any: a column source
+# covers the particles it holds a valid value for, the neighbour search the rest.
+function _sph_length_report(cols, getcol, n::Integer; α::Real=1.5, neighbours::Int=32)
+    covered = falses(n)
+    report = String[]
+    for source in _sph_length_sources(cols, getcol, 1.0; α=α, neighbours=neighbours)
+        new = source.column === nothing ? .!covered :
+              .!covered .& _valid_length.(getcol(source.column))
+        k = count(new)
+        k > 0 && push!(report, k == n ? source.label : "$(source.label): $k of $n")
+        covered .|= new
+        all(covered) && break
+    end
+    return report
+end
+
+# The projection's printout of the SPH setup: the kernel and why, and where each smoothing length
+# comes from. Every length is a particle's own, so the smoothing is adaptive.
+function _print_sph_setup(data, kernel, kernel_note::AbstractString; α::Real=1.5,
+                          scale::Real=1.0, neighbours::Int=32)
+    name = something(findfirst(==(kernel), _SPH_KERNEL_NAMES), nameof(typeof(kernel)))
+    println("SPH kernel: $name$kernel_note")
+    report = _sph_length_report(propertynames(data.columns), s -> select(data, s), length(data);
+                                α=α, neighbours=neighbours)
+    println("Smoothing length h (adaptive, one per particle, at least one pixel):")
+    for line in report
+        println("    ", line)
+    end
+    scale == 1 || println("    each multiplied by sph_scale = $scale")
 end
 
 # neighbour-based lengths from the positions, clamped to one pixel .. the largest kernel
@@ -145,9 +208,12 @@ _cellwidth(span::Float64, m::Int) = span > 0 ? span / m : 1.0
 
 # The SPH kernel of the run, for sph_kernel=:auto: what its reader records in the physics record
 # (summary → hydro → "kernel"), else :cubic, the kernel of GADGET-2/3. RAMSES has no SPH.
-function _run_sph_kernel(info)
+_run_sph_kernel(info) = something(_recorded_sph_kernel(info), :cubic)
+
+# the kernel the run's physics record names, or `nothing` when it names none Mera knows
+function _recorded_sph_kernel(info)
     rdr = isdefined(info, :simcode) ? _reader_by_simcode(info.simcode) : nothing
-    (rdr === nothing || rdr.code === :ramses || !haskey(rdr.funcs, :physics)) && return :cubic
+    (rdr === nothing || rdr.code === :ramses || !haskey(rdr.funcs, :physics)) && return nothing
     rec = try
         rdr.funcs[:physics](info)
     catch
@@ -156,8 +222,8 @@ function _run_sph_kernel(info)
     summary = rec isa AbstractDict ? get(rec, "summary", nothing) : nothing
     hydro = summary isa AbstractDict ? get(summary, "hydro", nothing) : nothing
     k = hydro isa AbstractDict ? get(hydro, "kernel", nothing) : nothing
-    k === nothing && return :cubic
-    return Symbol(k) in _SPH_KERNELS ? Symbol(k) : :cubic
+    k === nothing && return nothing
+    return Symbol(k) in _SPH_KERNELS ? Symbol(k) : nothing
 end
 
 # Deposit each point's weight `ws[p]` onto the pixel grid, spread over the column through its
@@ -1031,6 +1097,9 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     (isfinite(sph_alpha) && sph_alpha > 0) || throw(ArgumentError("projection (particles): sph_alpha must be a positive number, got $(sph_alpha)."))
     (isfinite(sph_scale) && sph_scale > 0) || throw(ArgumentError("projection (particles): sph_scale must be a positive number, got $(sph_scale)."))
     sph_neighbours >= 1 || throw(ArgumentError("projection (particles): sph_neighbours must be at least 1, got $(sph_neighbours)."))
+    sph_kernel_note = sph_kernel !== :auto ? "  (sph_kernel=)" :
+        _recorded_sph_kernel(dataobject.info) === nothing ?
+            "  (the run records none; cubic, the kernel of GADGET-2/3)" : "  (as the run records it)"
     sph_kernel === :auto && (sph_kernel = _run_sph_kernel(dataobject.info))
     sph_kernel = _sph_kernel(sph_kernel)
     _column_table(sph_kernel)               # a bad kernel fails here, before any work
@@ -1081,7 +1150,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                                             offset=offset, offset_unit=offset_unit,
                                             angmom_radius=angmom_radius, mode=mode,
                                             fov_half=_fov_half, sph_alpha=sph_alpha, sph_kernel=sph_kernel,
-                                            sph_scale=sph_scale, sph_neighbours=sph_neighbours)
+                                            sph_scale=sph_scale, sph_neighbours=sph_neighbours,
+                                            sph_kernel_note=sph_kernel_note)
     end
 
     # Camera-frame kinematics have no meaning without a camera: :vlos/:σlos are along the line
@@ -1120,9 +1190,14 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     if verbose
         println("Effective resolution: $res^2")
         px_val, px_unit = humanize(pixsize, dataobject.scale, 3, "length")
-        pxmin_val, pxmin_unit = humanize(boxlen/2^dataobject.lmax, dataobject.scale, 3, "length")
         println("Pixel size: $px_val [$px_unit]")
-        println("Simulation min.: $pxmin_val [$pxmin_unit]")
+        pxmin = _particle_resolution(dataobject)
+        if pxmin !== nothing
+            pxmin_val, pxmin_unit = humanize(pxmin[1], dataobject.scale, 3, "length")
+            println("Simulation min.: $pxmin_val [$pxmin_unit]$(pxmin[2])")
+        end
+        weighting == :sph && _print_sph_setup(dataobject.data, sph_kernel, sph_kernel_note;
+                                              α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
 
@@ -1604,7 +1679,8 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                                        offset=nothing, offset_unit=nothing,
                                        angmom_radius=nothing, mode::Symbol=:standard,
                                        fov_half=nothing, sph_alpha::Real=1.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
-                                       sph_scale::Real=1.0, sph_neighbours::Int=32)
+                                       sph_scale::Real=1.0, sph_neighbours::Int=32,
+                                       sph_kernel_note::AbstractString="")
 
     sd_names      = [:sd, :Σ, :surfacedensity]
     density_names = [:density, :rho, :ρ]
@@ -1758,6 +1834,8 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         println("Off-axis LOS = ", round.(cam_w, digits=4), "  (binning=:", bin,
                 ", weighting=:", weighting, ")")
         println("Effective resolution: $(res)^2  →  map size: $nx x $ny")
+        weighting == :sph && _print_sph_setup(dataobject.data, _sph_kernel(sph_kernel), sph_kernel_note;
+                                              α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
 
