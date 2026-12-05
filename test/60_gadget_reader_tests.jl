@@ -601,6 +601,25 @@ end
         @test sd() == sd(sph_kernel=:wendland4)
     end
 
+    # The gas of a GADGET file is PartType0, not a hydro file. quicklook used to skip it and
+    # report half the box as the finest cell.
+    @testset "quicklook: the gas among the particles, no grid" begin
+        d = mktempdir(); _write_gadget_gas(joinpath(d, "snap_000.hdf5"))
+        local q
+        out = capture_stdout() do
+            q = quicklook(0; path=d, res=16, directions=[:z])
+        end
+        s = q.summary
+        @test s.ngas_particles == 3 && s.npart == 5 && s.ndm == 2
+        @test s.gas_mass_Msol ≈ 7.0 * getinfo(0, d, verbose=false).scale.Msol rtol=1e-5
+        @test haskey(q.maps, :z) && sum(q.maps.z.maps[:sd]) > 0
+        @test s.finest_cell_pc === nothing && !s.has_grid
+        @test occursin("gas 3 · stars 0 · DM 2", out)
+        @test !occursin("levels", out) && !occursin("ncpu", out)
+        # a hydro-less read without gas wanted stays without gas
+        @test quicklook(0; path=d, datatypes=[:dm], verbose=false).summary.gas_mass_Msol === nothing
+    end
+
     @testset "outputs of a run: HDF5 snapshots, snapdir_NNN/ and their sizes" begin
         run = mktempdir()
         _write_gadget_gas(joinpath(run, "snap_000.hdf5")); _write_gadget_gas(joinpath(run, "snap_002.hdf5"))
