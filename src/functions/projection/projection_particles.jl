@@ -43,6 +43,11 @@ end
 # THREE SOURCES, in order:
 #
 #   :volume        — gas cells. h = α·(3V/4π)^⅓ resolves each Voronoi cell's own footprint.
+#                    α = 2.5 (h = 1.55·V^⅓). A volume gives one size, but a cell can be flat:
+#                    the background of ArepoBullet is columns of cells 4–8 times wider than
+#                    thick, and with the SPH standard h = 1.2·V^⅓ (Price 2012, α ≈ 1.93) their
+#                    map still showed the lattice. On a lattice of 4:1 cells the ripple is 20 %
+#                    at α = 1.5, 2.7 % at 1.93 and 0.05 % at 2.5; mass is conserved at any α.
 #   :subfind_hsml  — COLLISIONLESS particles, which have no volume. SUBFIND already computed a
 #                    local smoothing length for its density estimate, and Mera reads it for all
 #                    six PartTypes. Used AS IS: it is a smoothing length, not a radius derived
@@ -62,7 +67,7 @@ end
 # spans a few lattice spacings and removes it. What smoothing cannot add is meaning: the
 # low-resolution boundary particles of a zoom run trace the initial lattice, not structure
 # (see the "Zoom Simulations" page).
-function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=1.5, scale::Real=1.0,
+function _sph_smoothing_lengths(cols, getcol, pixsize::Real; α::Real=2.5, scale::Real=1.0,
                                 neighbours::Int=32)
     # A particle file can hold gas cells and collisionless particles together (AREPO): only the
     # cells have a volume, the others carry NaN there. SUBFIND leaves its length at 0 for the
@@ -92,7 +97,7 @@ _valid_length(x) = isfinite(x) && x > 0
 # The sources of a smoothing length, in the order a particle takes them. Each names the column it
 # reads (`nothing`: measured from the positions), says what it is for the projection's printout,
 # and computes the lengths when asked.
-function _sph_length_sources(cols, getcol, pixsize::Real; α::Real=1.5, neighbours::Int=32)
+function _sph_length_sources(cols, getcol, pixsize::Real; α::Real=2.5, neighbours::Int=32)
     sources = NamedTuple{(:column, :label, :lengths), Tuple{Union{Symbol,Nothing}, String, Function}}[]
     :volume in cols && push!(sources, (column=:volume, label="$(α)·(3V/4π)^(1/3), from each cell's :volume",
         lengths=() -> α .* (3.0 .* Float64.(getcol(:volume)) ./ (4 * pi)) .^ (1/3)))
@@ -108,7 +113,7 @@ end
 # holds a valid value for, the neighbour search the rest. For a column source it also says how
 # many of its lengths are below one pixel, where the kernel is widened to the pixel and the map
 # no longer shows the run's own resolution. The neighbour search is not run for this.
-function _sph_length_report(cols, getcol, n::Integer, pixsize::Real; α::Real=1.5,
+function _sph_length_report(cols, getcol, n::Integer, pixsize::Real; α::Real=2.5,
                             scale::Real=1.0, neighbours::Int=32)
     covered = falses(n)
     report = String[]
@@ -132,7 +137,7 @@ end
 
 # The projection's printout of the SPH setup: the kernel and why, and where each smoothing length
 # comes from. Every length is a particle's own, so the smoothing is adaptive.
-function _print_sph_setup(data, kernel, kernel_note::AbstractString, pixsize::Real; α::Real=1.5,
+function _print_sph_setup(data, kernel, kernel_note::AbstractString, pixsize::Real; α::Real=2.5,
                           scale::Real=1.0, neighbours::Int=32)
     name = something(findfirst(==(kernel), _SPH_KERNEL_NAMES), nameof(typeof(kernel)))
     println("SPH kernel: $name$kernel_note")
@@ -336,6 +341,39 @@ function _sph_deposit_chunk!(grid, xs, ys, ws, hs, rng, n1::Int, n2::Int,
     return grid
 end
 
+# How far a sample may lie from its nearest generator and still count, per cell (code length).
+#
+# Where the cells FILL the region they were read from, the nearest generator owns every point by
+# definition, so there is no limit: each sample counts (the box diagonal stands for "anywhere"). A
+# limit there only cuts real cell area, and the cut grows with how flat the cells are: the
+# background of ArepoBullet, columns of cells 4–8 times wider than thick, lost the corners of every
+# cell (38 % ripple on a lattice of 4:1 cells, 85 % at 8:1).
+#
+# Where they do NOT fill it (a halo cutout from a larger run), the space between the cells is
+# empty, and an unlimited nearest generator would paint it: ~6x the mass on a TNG cutout. There
+# the limit is √3/2·V^(1/3), the centre-to-corner distance of a cube of the cell's volume; see the
+# measurements at the :voronoi branch of `projection`. Cells without a volume (stars and dark
+# matter of a moving-mesh file) keep NaN and never count.
+function _voronoi_reach(V::AbstractVector, filled::Bool, boxlen::Real)
+    anywhere = sqrt(3) * Float64(boxlen)
+    return filled ? [_valid_length(v) ? anywhere : NaN for v in V] :
+                    (sqrt(3)/2) .* Float64.(V) .^ (1/3)
+end
+
+# Whether the gas cells fill the region they were read from: their volumes add up to at least
+# 95 % of it. A whole moving-mesh box does (ArepoBullet: 1.0000), and so does any part of it read
+# with xrange/yrange/zrange; a halo cutout from a larger run does not.
+function _cells_fill_region(dataobject)
+    :volume in propertynames(dataobject.data.columns) || return false
+    total = 0.0
+    for v in select(dataobject.data, :volume)
+        _valid_length(v) && (total += v)
+    end
+    r = dataobject.ranges
+    region = (r[2] - r[1]) * (r[4] - r[3]) * (r[6] - r[5]) * Float64(dataobject.boxlen)^3
+    return region > 0 && total >= 0.95 * region
+end
+
 # --- Voronoi (nearest-generator) projection: respect the actual moving-mesh cells, not an SPH blob ---
 # AREPO writes only the mesh-generating points (not the cell faces), so the Voronoi tessellation is
 # implicit: any point in space belongs to the cell of its NEAREST generator. We march each pixel's
@@ -458,7 +496,7 @@ the output, with these differences:
   other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
   once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its
   position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
-  kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line of
+  kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of
   sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
   particles with a `:subfind_hsml` column.
 - `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3,
@@ -488,7 +526,7 @@ julia> m = projection(part, :sd, :Msol_pc2; parttypes=[:stars], pxsize=[100, :pc
 
 julia> m = projection(part, :mass, :Msol; mode=:sum, pxsize=[1, :kpc]);   # mass per pixel
 
-julia> m = projection(gas_cells, :sd; weighting=:sph, sph_alpha=2.0);     # smoother kernels
+julia> m = projection(gas_cells, :sd; weighting=:sph, sph_alpha=4.0);     # smoother kernels
 ```
 
 The `:sph` and `:voronoi` totals and their dependence on the frame are explained on the
@@ -520,7 +558,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -603,7 +641,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -686,7 +724,7 @@ function projection(   dataobject::PartDataType, var::Symbol;
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -769,7 +807,7 @@ function projection(   dataobject::PartDataType, var::Symbol, unit::Symbol,;
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -851,7 +889,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, unit::Sy
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -934,7 +972,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                             aperture::Symbol=:circle,
                             #plane_orientation::Symbol=:perpendicular,
                             weighting::Symbol=:auto,
-                            sph_alpha::Real=1.5,
+                            sph_alpha::Real=2.5,
                             sph_kernel::Union{Symbol,SPHKernel}=:auto,
                             sph_scale::Real=1.0,
                             sph_neighbours::Int=32,
@@ -1470,7 +1508,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                     lo *= dataobject.boxlen; hi *= dataobject.boxlen
                     pa = select(filtered_data, var_a); pb = select(filtered_data, var_b)
                     plos = select(filtered_data, direction); dens = select(filtered_data, :rho)
-                    # How far a cell may legitimately reach from its generator. NOT the
+                    # How far a cell may legitimately reach from its generator. Cells that fill
+                    # their region reach anywhere (see `_voronoi_reach`); for the others, NOT the
                     # equal-volume sphere radius (3V/4π)^(1/3) = 0.620·V^(1/3): a Voronoi cell is not
                     # a sphere, and capping there discards the cell's own CORNERS. √3/2·V^(1/3) is the
                     # centre-to-corner distance of a cube of the same volume — the furthest a point
@@ -1482,7 +1521,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                     #     0.866 (√3/2)       0.0 %   / 0.993          1.039   ← both best
                     #     ∞     (no cap)     0.0 %   / 1.018          1.057
                     Vc   = select(filtered_data, :volume)
-                    reff = (sqrt(3)/2) .* (Vc .^ (1/3))
+                    reff = _voronoi_reach(Vc, _cells_fill_region(dataobject), dataobject.boxlen)
                     isstd = in(i_var, sd_names)
                     vals = isstd ? dens : getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time)
                     if length(mask) != 1                                          # honour the particle mask
@@ -1680,7 +1719,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                                        thickness=nothing, thickness_unit=nothing,
                                        offset=nothing, offset_unit=nothing,
                                        angmom_radius=nothing, mode::Symbol=:standard,
-                                       fov_half=nothing, sph_alpha::Real=1.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
+                                       fov_half=nothing, sph_alpha::Real=2.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
                                        sph_scale::Real=1.0, sph_neighbours::Int=32,
                                        sph_kernel_note::AbstractString="")
 
@@ -1917,7 +1956,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         else
             zc   = Float64.(z_cam[sel])
             dens = Float64.(getvar(dataobject, :rho)[sel])
-            reff = (sqrt(3)/2) .* Vc .^ (1/3)          # centre-to-corner, as on the axis path
+            reff = _voronoi_reach(Vc, _cells_fill_region(dataobject), boxlen)   # as on the axis path
             lo   = minimum(zc) - pixsize; hi = maximum(zc) + pixsize
             # Step along the ray at the scale of the STRUCTURE it crosses, not the pixel. With
             # dl = pixsize the ray steps over whole cells whenever the cells are smaller than a

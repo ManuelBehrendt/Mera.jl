@@ -635,7 +635,7 @@ end
         @test_throws ArgumentError sd(gas; sph_kernel=_TestWideKernel())
 
         # sph_scale multiplies every length: on gas cells it acts like a larger sph_alpha
-        @test sd(gas; sph_scale=2.0) ≈ sd(gas; sph_alpha=3.0) rtol=1e-12
+        @test sd(gas; sph_scale=2.0) ≈ sd(gas; sph_alpha=5.0) rtol=1e-12
         @test maximum(sd(gas; sph_scale=2.0)) < maximum(sd(gas))
         @test_throws ArgumentError sd(gas; sph_scale=0.0)
 
@@ -672,9 +672,9 @@ end
         sd(a; kw...) = projection(gas, :sd; weighting=:sph, sph_alpha=a, res=res,
                                   verbose=false, show_progress=false, kw...).maps[:sd]
 
-        # the default is 1.5, and every α conserves mass while the data sit well inside the frame
+        # the default is 2.5, and every α conserves mass while the data sit well inside the frame
         @test projection(gas, :sd; weighting=:sph, res=res, verbose=false,
-                         show_progress=false).maps[:sd] == sd(1.5)
+                         show_progress=false).maps[:sd] == sd(2.5)
         maps = [sd(a) for a in (1.5, 3.0, 6.0)]
         for m in maps
             @test sum(m) * pa ≈ Float64(n)  rtol=1e-10
@@ -724,6 +724,33 @@ end
         end
         @test g ≈ ref  rtol=1e-12
         @test Mera._sph_deposit(xs, ys, ws, hs_, e, e; max_threads=4) ≈ g  rtol=1e-12
+    end
+
+    # Cells 4 times wider than thick fill the box, like the background of ArepoBullet. The true
+    # column is uniform. The :voronoi reach limit used to cut the corners of every cell (38 %
+    # ripple), and :sph at the old α = 1.5 showed the lattice (20 %).
+    @testset "flat cells: :voronoi and :sph give a uniform column" begin
+        info = _zoom_info(boxlen=1.0)
+        n, nz = 12, 48
+        pts = vec([((i - 0.5) / n, (j - 0.5) / n, (k - 0.5) / nz) for i in 1:n, j in 1:n, k in 1:nz])
+        N = length(pts); V = fill(1.0 / N, N)
+        lattice(keep) = _zoom_particles(info; x=first.(pts)[keep], y=getindex.(pts, 2)[keep],
+                                        z=last.(pts)[keep], vx=zeros(count(keep)), vy=zeros(count(keep)),
+                                        vz=zeros(count(keep)), mass=V[keep], rho=ones(count(keep)), volume=V[keep])
+        box = lattice(trues(N))
+        ripple(m) = (c = m[end÷4:3end÷4, end÷4:3end÷4]; std(c) / mean(c))
+        sd(p; kw...) = projection(p, :sd; res=96, verbose=false, show_progress=false, kw...).maps[:sd]
+        @test Mera._cells_fill_region(box)
+        @test ripple(sd(box; weighting=:voronoi)) < 0.01
+        @test ripple(sd(box)) < 0.01                                 # :sph at the default α
+        @test ripple(sd(box; sph_alpha=1.5)) > 0.1                   # the old default
+        # a cutout keeps the limit: the space around it stays empty
+        ball = [hypot(p[1] - 0.5, p[2] - 0.5, p[3] - 0.5) < 0.25 for p in pts]
+        cut = lattice(ball)
+        @test !Mera._cells_fill_region(cut)
+        m = sd(cut; weighting=:voronoi)
+        far = [hypot((i - 0.5) / 96 - 0.5, (j - 0.5) / 96 - 0.5) > 0.3 for i in 1:96, j in 1:96]
+        @test all(iszero, m[far]) && sum(m) > 0
     end
 
     @testset "clumping: C = <n²>/<n>², and cell-vs-grid are different quantities" begin

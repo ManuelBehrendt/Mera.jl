@@ -152,7 +152,7 @@ default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other 
 - `:sph` spreads each particle over the column through its kernel along the line of sight
   (Monaghan 1992; Price 2007), so the map shows what the particle contributes to a column, not
   the 3-D kernel laid flat. Its size ``h`` comes from the data: the code's own `:hsml`, or
-  ``h = \alpha\,(3V/4\pi)^{1/3}`` for a cell, `sph_alpha` (default 1.5), at least one pixel.
+  ``h = \alpha\,(3V/4\pi)^{1/3}`` for a cell, `sph_alpha` (default 2.5), at least one pixel.
   Collisionless particles use `:subfind_hsml` as it is, or their nearest neighbours
   (`sph_neighbours`, default 32). `sph_scale` multiplies every length. `sph_kernel` sets the kernel:
   `:cubic` (the M4 spline of Monaghan & Lattanzio 1985), `:quintic` (Morris 1996), `:wendland2`,
