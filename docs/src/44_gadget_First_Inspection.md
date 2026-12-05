@@ -44,7 +44,7 @@ info = getinfo(200, path);
 |_|   |_|_______|___|  |_|__| |__|
 Mera v1.11.3 | Julia 1.13.4 | 8 threads
 [Mera]: neither this snapshot nor a parameter file beside it records units; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= or unit_velocity= if your run used others.
-[Mera]: 2026-12-04T13:11:07.521
+[Mera]: 2026-12-05T09:56:37.037
 Code: GADGET
 output: 200  time: 0.34483  redshift: 1.9
 boxlen = 64000.0
@@ -61,15 +61,15 @@ ql = quicklook(200; path=path);
 ```
 
 ```
-[Mera]: quicklook output 200, reading particles: 2026-12-04T13:11:20.701
+[Mera]: quicklook output 200, reading particles: 2026-12-05T09:56:50.842
 ┌─ Mera quicklook ── output 200 (GADGET) ───────────────
 │ box        : 31.53 Mpc (91.43 Mpc comoving)      levels 1–1  (finest 15.76 Mpc)
 │ grid       : ndim 3 · ncpu 1 · nvarh 0
 │ time       : 3.51 Gyr   z = 1.9
 │ particles  : 7572534 total  —  stars 450921 · DM 7120464 · sinks 1149
 │ part. mass : stars 1.767e12 M⊙  ·  DM 2.897e16 M⊙
-└─ 15.6 s ──────────────────────────────────
-[Mera]: quicklook output 200 finished: 2026-12-04T13:11:36.278
+└─ 16.4 s ──────────────────────────────────
+[Mera]: quicklook output 200 finished: 2026-12-05T09:57:07.161
 ```
 
 ```julia
@@ -242,7 +242,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-04T13:11:49.557
+[Mera]: 2026-12-05T09:57:26.727
 [Mera] Hint: projection: the gas carries its own size, so it is smoothed (weighting=:sph).
              Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.
              weighting=:mass deposits each at its position, weighting=:voronoi samples the
@@ -254,7 +254,10 @@ ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
 Effective resolution: 256^2
 Pixel size: 123.153 [kpc]
-Simulation min.: 15.764 [Mpc]
+Simulation min.: 275.862 [pc]  (smallest :hsml)
+SPH kernel: cubic  (the run records none, so Mera uses cubic)
+Smoothing length h (adaptive, one per particle, at least one pixel):
+    the run's own :hsml, halved (GADGET's h is the full kernel support)  [100 % below one pixel]
 ```
 
 ```
