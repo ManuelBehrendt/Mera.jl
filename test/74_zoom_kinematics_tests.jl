@@ -718,7 +718,12 @@ end
         o = capture_stdout() do
             projection(mix, :sd; res=16, show_progress=false, sph_neighbours=8)
         end
-        @test occursin(":volume: 40 of 50", o) && occursin("from the 8 nearest neighbours (sph_neighbours): 10 of 50", o)
+        @test occursin(":volume  [40 of 50; 100 % below one pixel]", o)
+        @test occursin("from the 8 nearest neighbours (sph_neighbours)  [10 of 50]", o)
+        o = capture_stdout() do                                      # pixels finer than the cells
+            projection(gas, :sd; res=1024, show_progress=false)
+        end
+        @test occursin("from each cell's :volume", o) && !occursin("below one pixel", o)
         @test !occursin("SPH kernel", out(pts))                      # point deposit, no kernel
         o = capture_stdout() do                                      # the off-axis path says it too
             projection(gas, :sd; res=16, show_progress=false, los=[1, 1, 1])
