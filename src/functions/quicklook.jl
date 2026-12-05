@@ -183,6 +183,16 @@ end
 # debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
 # has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
 # The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
+# the particles that are gas: those with a valid size of their own (:hsml or :volume)
+function _particle_gas_mask(p)
+    t = getfield(p, :data); cols = propertynames(t.columns)
+    mask = falses(length(t))
+    for c in (:hsml, :volume)
+        c in cols && (mask .|= _valid_length.(select(t, c)))
+    end
+    return mask
+end
+
 function _star_dm_masks(p)
     cols = propertynames(getfield(p, :data).columns)
     if :family in cols
@@ -314,7 +324,11 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     du = _display_units(info)
     cosmo = iscosmological(info)
     z = cosmo ? (1.0/info.aexp - 1.0) : nothing
-    finest_pc = info.boxlen / 2.0^info.levelmax * sc.pc
+    # A particle code (GADGET, AREPO) has no grid: its reader sets levelmax = 1, and 2^-levelmax of
+    # the box is then half the box, not a resolution. Such runs report no levels and no finest cell,
+    # by the rule the simulation record uses.
+    has_grid = !isdefined(info, :simcode) || supports(info, :hydro)
+    finest_pc = has_grid ? info.boxlen / 2.0^info.levelmax * sc.pc : nothing
     # particle census — header-only (no data read), available even when read=false. The total is the
     # sum of the per-family counts (Nstars/Ndm/Nsinks): `part_info.Npart` is not reliably populated
     # in all formats, but the family counts are. (There is no reliable header-only TOTAL cell count —
@@ -327,7 +341,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     time_Myr = gettime(info, unit=:Myr)
     facts = (output=output, simcode=info.simcode, units=du, box_kpc=info.boxlen*sc.kpc,
              levelmin=info.levelmin, levelmax=info.levelmax, finest_cell_pc=finest_pc,
-             ncpu=info.ncpu, ndim=info.ndim, nvarh=info.nvarh,
+             ncpu=info.ncpu, ndim=info.ndim, nvarh=info.nvarh, has_grid=has_grid,
              time_Myr=time_Myr, redshift=z,
              box_comoving_Mpc = cosmo ? info.boxlen * sc.Mpc / info.aexp : nothing,
              npart = nstars + ndm + nsinks, nstars = nstars, ndm = ndm, nsinks = nsinks)
@@ -414,7 +428,8 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     # (skipping whole files → cuts I/O & memory); extensive quantities are then scaled up by 1/fraction
     # and flagged approximate (RAMSES balances ~equal particles per CPU, so the estimate is unbiased).
     parts = nothing
-    if info.particles && (want.stars || want.dm)
+    gas_in_particles = want.hydro && !info.hydro       # GADGET, AREPO: the gas is a particle type
+    if info.particles && (want.stars || want.dm || gas_in_particles)
         try
             verbose && printtime("quicklook output $output, reading particles: ", true)
             # a reader without subsampling returns every particle, so scaling the masses up by
@@ -429,6 +444,38 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
                                  verbose=false, show_progress=verbose)
         catch e
             verbose && @warn "quicklook: particle read failed; skipping particle maps & budget" exception=e
+        end
+    end
+    # --- gas carried by the particles: GADGET and AREPO write no hydro files, their gas is a
+    # particle type. It is the part that carries its own size (:hsml for SPH, :volume for
+    # moving-mesh cells), the same rule `projection(...; weighting=:auto)` smooths by, so stars
+    # and dark matter, which have neither, never count as gas. Maps are smoothed (:sph).
+    ngas_part = 0
+    if gas_in_particles && parts !== nothing
+        gmask = _particle_gas_mask(parts)
+        if any(gmask)
+            gas = _copy_with_data(parts, _subset_table(getfield(parts, :data), gmask))
+            ngas_part = n = length(gas.data)
+            verbose && !isempty(dirs) &&
+                println("   projecting $(length(dirs)) gas map(s) [$(join(dirs, ", "))] " *
+                        "and the phase diagram from $n gas particles/cells")
+            for d in dirs
+                gm = projection(gas, :sd, du.sigma[1]; direction=d, center=[:bc], res=res,
+                                verbose=false, show_progress=false)
+                psub < 1.0 && (gm.maps[:sd] .*= pscale)
+                maps = merge(maps, NamedTuple{(d,)}((gm,)))
+            end
+            shift = try _quicklook_shift(gas, info) catch; nothing end
+            ph = try
+                phase(gas, :rho, :T; weight=:mass, nbins=(80,80), xscale=:log, yscale=:log,
+                      xunit=du.density[1], yunit=:K)
+            catch e
+                verbose && @warn "quicklook: no phase diagram for the gas particles" exception=e
+                nothing
+            end
+            gas_mass = sum(getvar(gas, :mass, :Msol)) * pscale
+            nH_range = extrema(getvar(gas, :rho, :nH))
+            T_range = try extrema(getvar(gas, :T, :K)) catch; nothing end
         end
     end
     bud = _quicklook_budget(gas_mass, parts; pscale=pscale)
@@ -484,7 +531,8 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     nt = bud.n_tracers
     mapsout = isempty(maps) ? nothing : maps
     summary = merge(facts, (ncells=n, lmax_used=luse, sampled=sampled, gas_mass_Msol=gas_mass,
-                            npart=ns+nd+nt+facts.nsinks, nstars=ns, ndm=nd, ntracers=nt,
+                            npart=ns+nd+nt+facts.nsinks+ngas_part, nstars=ns, ndm=nd, ntracers=nt,
+                            ngas_particles=ngas_part,
                             particle_subsample=psub,
                             stellar_mass_Msol=bud.stellar_mass_Msol, dm_mass_Msol=bud.dm_mass_Msol,
                             sfr10=bud.sfr10, sfr100=bud.sfr100,
@@ -523,10 +571,11 @@ function _quicklook_print(s, t0)
     rng(r, e) = "$(nf(r[1] * e[end])) … $(nf(r[2] * e[end])) $(e[2])"
     println("┌─ Mera quicklook ── output $(s.output) ($(s.simcode)) ───────────────")
     como = g(:box_comoving_Mpc)
+    grid = get(s, :has_grid, true)
     println("│ box        : $(show(s.box_kpc, L))" * (como === nothing ? "" : " ($(nf(como)) Mpc comoving)") *
-            "      levels $(s.levelmin)–$(s.levelmax)  (finest $(show(s.finest_cell_pc, Lc)))")
-    println("│ grid       : ndim $(s.ndim) · ncpu $(s.ncpu) · nvarh $(s.nvarh)" *
-            (g(:boundaries) in (:periodic, :nonperiodic, :mixed) ? " · $(s.boundaries) box" : ""))
+            (grid ? "      levels $(s.levelmin)–$(s.levelmax)  (finest $(show(s.finest_cell_pc, Lc)))" : ""))
+    grid && println("│ grid       : ndim $(s.ndim) · ncpu $(s.ncpu) · nvarh $(s.nvarh)" *
+                    (g(:boundaries) in (:periodic, :nonperiodic, :mixed) ? " · $(s.boundaries) box" : ""))
     g(:map_center_code) !== nothing &&
         println("│ maps       : shifted across the periodic box to centre the structure")
     println("│ time       : $(show(s.time_Myr, Tu))" *
@@ -536,11 +585,13 @@ function _quicklook_print(s, t0)
                 (get(s, :nsinks, 0) > 0 ? " · sinks $(s.nsinks)" : "")
         sub = g(:particle_subsample) !== nothing && s.particle_subsample < 1.0 ?
               "  ⚠ ×$(round(1/s.particle_subsample,digits=1)) subsample est." : ""
-        println("│ particles  : $(s.npart) total  —  stars $(s.nstars) · DM $(s.ndm)$(extra)$(sub)")
+        gasp = get(s, :ngas_particles, 0) > 0 ? "gas $(s.ngas_particles) · " : ""
+        println("│ particles  : $(s.npart) total  —  $(gasp)stars $(s.nstars) · DM $(s.ndm)$(extra)$(sub)")
     end
     if g(:gas_mass_Msol) !== nothing               # gas (read)
         tag = s.sampled ? "  ⚠ coarse levels ≤ $(s.lmax_used) of $(s.levelmax)" : "  (full resolution)"
-        println("│ read       : $(s.ncells) cells$(tag)")
+        get(s, :ngas_particles, 0) > 0 ||
+            println("│ read       : $(s.ncells) cells$(tag)")
         # gas mass is an EXTENSIVE total → exact even on a coarse read (de-refinement conserves mass);
         # the density/T extrema, by contrast, are peak quantities that a coarse read smooths → lower bounds.
         println("│ gas mass   : $(show(s.gas_mass_Msol, Mu))" * (s.sampled ? "  (mass-conserving)" : ""))
