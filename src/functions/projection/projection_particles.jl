@@ -104,16 +104,26 @@ function _sph_length_sources(cols, getcol, pixsize::Real; α::Real=1.5, neighbou
     return sources
 end
 
-# Which source gives how many particles their length, without computing any: a column source
-# covers the particles it holds a valid value for, the neighbour search the rest.
-function _sph_length_report(cols, getcol, n::Integer; α::Real=1.5, neighbours::Int=32)
+# Which source gives how many particles their length: a column source covers the particles it
+# holds a valid value for, the neighbour search the rest. For a column source it also says how
+# many of its lengths are below one pixel, where the kernel is widened to the pixel and the map
+# no longer shows the run's own resolution. The neighbour search is not run for this.
+function _sph_length_report(cols, getcol, n::Integer, pixsize::Real; α::Real=1.5,
+                            scale::Real=1.0, neighbours::Int=32)
     covered = falses(n)
     report = String[]
-    for source in _sph_length_sources(cols, getcol, 1.0; α=α, neighbours=neighbours)
+    for source in _sph_length_sources(cols, getcol, pixsize; α=α, neighbours=neighbours)
         new = source.column === nothing ? .!covered :
               .!covered .& _valid_length.(getcol(source.column))
         k = count(new)
-        k > 0 && push!(report, k == n ? source.label : "$(source.label): $k of $n")
+        if k > 0
+            notes = k == n ? String[] : ["$k of $n"]
+            if source.column !== nothing
+                small = count(<(pixsize), scale .* source.lengths()[new])
+                small > 0 && push!(notes, "$(round(Int, 100 * small / k)) % below one pixel")
+            end
+            push!(report, isempty(notes) ? source.label : "$(source.label)  [$(join(notes, "; "))]")
+        end
         covered .|= new
         all(covered) && break
     end
@@ -122,12 +132,12 @@ end
 
 # The projection's printout of the SPH setup: the kernel and why, and where each smoothing length
 # comes from. Every length is a particle's own, so the smoothing is adaptive.
-function _print_sph_setup(data, kernel, kernel_note::AbstractString; α::Real=1.5,
+function _print_sph_setup(data, kernel, kernel_note::AbstractString, pixsize::Real; α::Real=1.5,
                           scale::Real=1.0, neighbours::Int=32)
     name = something(findfirst(==(kernel), _SPH_KERNEL_NAMES), nameof(typeof(kernel)))
     println("SPH kernel: $name$kernel_note")
-    report = _sph_length_report(propertynames(data.columns), s -> select(data, s), length(data);
-                                α=α, neighbours=neighbours)
+    report = _sph_length_report(propertynames(data.columns), s -> select(data, s), length(data),
+                                pixsize; α=α, scale=scale, neighbours=neighbours)
     println("Smoothing length h (adaptive, one per particle, at least one pixel):")
     for line in report
         println("    ", line)
@@ -1091,7 +1101,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     sph_neighbours >= 1 || throw(ArgumentError("projection (particles): sph_neighbours must be at least 1, got $(sph_neighbours)."))
     sph_kernel_note = sph_kernel !== :auto ? "  (sph_kernel=)" :
         _recorded_sph_kernel(dataobject.info) === nothing ?
-            "  (the run records none; cubic, the kernel of GADGET-2/3)" : "  (as the run records it)"
+            "  (the run records none, so Mera uses cubic)" : "  (as the run records it)"
     sph_kernel === :auto && (sph_kernel = _run_sph_kernel(dataobject.info))
     sph_kernel = _sph_kernel(sph_kernel)
     _column_table(sph_kernel)               # a bad kernel fails here, before any work
@@ -1188,7 +1198,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
             pxmin_val, pxmin_unit = humanize(pxmin[1], dataobject.scale, 3, "length")
             println("Simulation min.: $pxmin_val [$pxmin_unit]$(pxmin[2])")
         end
-        weighting == :sph && _print_sph_setup(dataobject.data, sph_kernel, sph_kernel_note;
+        weighting == :sph && _print_sph_setup(dataobject.data, sph_kernel, sph_kernel_note, pixsize;
                                               α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
@@ -1826,7 +1836,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         println("Off-axis LOS = ", round.(cam_w, digits=4), "  (binning=:", bin,
                 ", weighting=:", weighting, ")")
         println("Effective resolution: $(res)^2  →  map size: $nx x $ny")
-        weighting == :sph && _print_sph_setup(dataobject.data, _sph_kernel(sph_kernel), sph_kernel_note;
+        weighting == :sph && _print_sph_setup(dataobject.data, _sph_kernel(sph_kernel), sph_kernel_note, pixsize;
                                               α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
