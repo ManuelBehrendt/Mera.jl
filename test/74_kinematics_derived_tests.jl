@@ -521,6 +521,32 @@ end
         @test map(gas; weighting=:mass) != map(gas)
     end
 
+    # "Simulation min." used to print boxlen/2^levelmax for every particle object. Particle codes
+    # have no grid (levelmax 1), so a GADGET or AREPO map reported half the box as the finest scale.
+    @testset "Simulation min. of a particle projection" begin
+        info = _zoom_info(boxlen=1.0)
+        n  = 50
+        mk(; kw...) = _zoom_particles(info; x=fill(0.5, n), y=fill(0.5, n), z=fill(0.5, n),
+                                      vx=zeros(n), vy=zeros(n), vz=zeros(n), mass=ones(n), kw...)
+        h = fill(0.04, n); h[3] = 0.01; h[4] = 0.0                   # a zero size is ignored
+        sph = mk(); sph.data = IndexedTables.transform(sph.data, :hsml => h)
+        V = fill(1e-6, n); V[5] = 8e-9
+        gas = mk(rho=1.0 ./ V, volume=V)
+        pts = mk()
+        @test Mera._particle_resolution(sph) == (0.01, "  (smallest :hsml)")
+        @test Mera._particle_resolution(gas)[1] ≈ 2e-3
+        @test Mera._particle_resolution(pts) === nothing            # no grid, no size
+        pts.lmax = 8                                                 # particles of a grid code
+        @test Mera._particle_resolution(pts) == (1/256, "")
+        pts.lmax = 1
+        out(p) = capture_stdout() do
+            projection(p, :sd; res=16, show_progress=false)
+        end
+        @test occursin("Simulation min.", out(sph)) && occursin("smallest :hsml", out(sph))
+        @test occursin("smallest cell", out(gas))
+        @test !occursin("Simulation min.", out(pts))
+    end
+
     @testset "sph_kernel, sph_scale, sph_neighbours" begin
         # every kernel: positive at the centre, falling, zero from the support q = 2 on; its
         # column through the line of sight falls too and integrates to one over the plane

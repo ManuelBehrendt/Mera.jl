@@ -18,6 +18,26 @@ function _auto_particle_weighting(dataobject; verbose::Bool=true)
     return :sph
 end
 
+# The smallest length the run resolves, for the "Simulation min." line of the projection, in code
+# units, with a note on where it comes from. Gas that carries its own size resolves down to its
+# smallest smoothing length (:hsml, SPH) or its smallest cell (:volume^⅓, moving mesh). Other
+# particles of a grid code take the finest cell. Particle codes have no grid (levelmax 1), and
+# their stars and dark matter carry no size, so there is nothing to print: half the box, which
+# 2^-levelmax gave there, is no resolution.
+function _particle_resolution(dataobject)
+    cols = propertynames(dataobject.data.columns)
+    if :hsml in cols
+        h = filter(x -> isfinite(x) && x > 0, select(dataobject.data, :hsml))
+        isempty(h) || return (minimum(h), "  (smallest :hsml)")
+    end
+    if :volume in cols
+        v = filter(x -> isfinite(x) && x > 0, select(dataobject.data, :volume))
+        isempty(v) || return (cbrt(minimum(v)), "  (smallest cell, :volume^(1/3))")
+    end
+    dataobject.lmax > 1 && return (dataobject.boxlen / 2^dataobject.lmax, "")
+    return nothing
+end
+
 # Smoothing lengths for `weighting=:sph`, in code units, floored at one pixel.
 #
 # THREE SOURCES, in order:
@@ -1111,9 +1131,12 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     if verbose
         println("Effective resolution: $res^2")
         px_val, px_unit = humanize(pixsize, dataobject.scale, 3, "length")
-        pxmin_val, pxmin_unit = humanize(boxlen/2^dataobject.lmax, dataobject.scale, 3, "length")
         println("Pixel size: $px_val [$px_unit]")
-        println("Simulation min.: $pxmin_val [$pxmin_unit]")
+        pxmin = _particle_resolution(dataobject)
+        if pxmin !== nothing
+            pxmin_val, pxmin_unit = humanize(pxmin[1], dataobject.scale, 3, "length")
+            println("Simulation min.: $pxmin_val [$pxmin_unit]$(pxmin[2])")
+        end
         println()
     end
 
