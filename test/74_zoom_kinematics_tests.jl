@@ -680,6 +680,57 @@ end
         @test map(gas; weighting=:mass) != map(gas)
     end
 
+    # "Simulation min." used to print boxlen/2^levelmax for every particle object. Particle codes
+    # have no grid (levelmax 1), so a GADGET or AREPO map reported half the box as the finest scale.
+    @testset "Simulation min. of a particle projection" begin
+        info = _zoom_info(boxlen=1.0)
+        n  = 50
+        mk(; kw...) = _zoom_particles(info; x=fill(0.5, n), y=fill(0.5, n), z=fill(0.5, n),
+                                      vx=zeros(n), vy=zeros(n), vz=zeros(n), mass=ones(n), kw...)
+        h = fill(0.04, n); h[3] = 0.01; h[4] = 0.0                   # a zero size is ignored
+        sph = mk(); sph.data = IndexedTables.transform(sph.data, :hsml => h)
+        V = fill(1e-6, n); V[5] = 8e-9
+        gas = mk(rho=1.0 ./ V, volume=V)
+        pts = mk()
+        @test Mera._particle_resolution(sph) == (0.01, "  (smallest :hsml)")
+        @test Mera._particle_resolution(gas)[1] ≈ 2e-3
+        @test Mera._particle_resolution(pts) === nothing            # no grid, no size
+        pts.lmax = 8                                                 # particles of a grid code
+        @test Mera._particle_resolution(pts) == (1/256, "")
+        pts.lmax = 1
+        out(p) = capture_stdout() do
+            projection(p, :sd; res=16, show_progress=false)
+        end
+        @test occursin("Simulation min.", out(sph)) && occursin("smallest :hsml", out(sph))
+        @test occursin("smallest cell", out(gas))
+        @test !occursin("Simulation min.", out(pts))
+
+        # the SPH setup is printed: the kernel and why, and where every length comes from
+        o = out(gas)
+        @test occursin("SPH kernel: cubic  (the run records none", o)
+        @test occursin("from each cell's :volume", o) && !occursin("nearest neighbour", o)
+        o = capture_stdout() do
+            projection(gas, :sd; res=16, show_progress=false, sph_kernel=:wendland4, sph_scale=2.0)
+        end
+        @test occursin("SPH kernel: wendland4  (sph_kernel=)", o) && occursin("sph_scale = 2.0", o)
+        Vm = copy(V); Vm[1:10] .= NaN                                # 10 particles without a cell
+        mix = mk(rho=ones(n), volume=Vm)
+        o = capture_stdout() do
+            projection(mix, :sd; res=16, show_progress=false, sph_neighbours=8)
+        end
+        @test occursin(":volume  [40 of 50; 100 % below one pixel]", o)
+        @test occursin("from the 8 nearest neighbours (sph_neighbours)  [10 of 50]", o)
+        o = capture_stdout() do                                      # pixels finer than the cells
+            projection(gas, :sd; res=1024, show_progress=false)
+        end
+        @test occursin("from each cell's :volume", o) && !occursin("below one pixel", o)
+        @test !occursin("SPH kernel", out(pts))                      # point deposit, no kernel
+        o = capture_stdout() do                                      # the off-axis path says it too
+            projection(gas, :sd; res=16, show_progress=false, los=[1, 1, 1])
+        end
+        @test occursin("SPH kernel: cubic", o) && occursin("from each cell's :volume", o)
+    end
+
     @testset "sph_kernel, sph_scale, sph_neighbours" begin
         # every kernel: positive at the centre, falling, zero from the support q = 2 on; its
         # column through the line of sight falls too and integrates to one over the plane
