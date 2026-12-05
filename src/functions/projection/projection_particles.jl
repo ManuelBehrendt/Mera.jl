@@ -389,8 +389,15 @@ end
 # constant Voronoi field, sampled. Returns the density column ∫ρ dl [code surface density] and the
 # ρ-weighted column ∫ρ·v dl (for an intensive map ⟨v⟩ = ∫ρv dl / ∫ρ dl). `ea/eb` are the in-plane
 # pixel edges (code length); `plos`/`lo`/`hi` the line-of-sight coordinate and its range.
+#
+# `box` keeps the samples inside the region the cells were read from. It matters off-axis on filled
+# data: there the reach is unlimited, and the rotated frame reaches past the corners of the box, so
+# without it the outermost cells would paint the empty space around the box (4x the mass on a
+# tilted lattice). `box = (c, h, r, u, w)`: the box centre `c` and half-extents `h` in world
+# coordinates about the camera pivot, and the camera basis `r, u, w`; `nothing` skips the test.
 function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::AbstractVector,
-                      lo::Float64, hi::Float64, nlos::Int; max_threads::Int=Threads.nthreads())
+                      lo::Float64, hi::Float64, nlos::Int; max_threads::Int=Threads.nthreads(),
+                      box=nothing)
     pts = Matrix{Float64}(undef, 3, length(pa))
     @inbounds for i in eachindex(pa); pts[1,i]=Float64(pa[i]); pts[2,i]=Float64(pb[i]); pts[3,i]=Float64(plos[i]); end
     tree = KDTree(pts)
@@ -452,6 +459,7 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
                 # cell's own CORNERS. On a quasi-regular mesh those line up into a lattice of holes
                 # — 3.3 % of pixels on ArepoBullet, which is exactly space-filling (ΣV/boxlen³ = 1).
                 dists[c] <= Float64(reff[ix]) || continue
+                box === nothing || _in_box(box, ca[i], cb[j], z) || continue
                 ρ = Float64(dens[ix])
                 colρ[i,j]  += ρ*dl
                 colρv[i,j] += ρ*Float64(vals[ix])*dl
@@ -459,6 +467,15 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
         end
     end
     return colρ, colρv
+end
+
+# Whether the camera-frame point (a, b, z) lies inside `box` (see `_voronoi_los`).
+@inline function _in_box(box, a::Float64, b::Float64, z::Float64)
+    c, h, r, u, w = box
+    @inbounds for d in 1:3
+        abs(a*r[d] + b*u[d] + z*w[d] - c[d]) <= h[d] || return false
+    end
+    return true
 end
 
 # Convert `parttypes` (e.g. [:stars], [:dm]) into a boolean particle selection that is folded into the
@@ -1964,7 +1981,18 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         else
             zc   = Float64.(z_cam[sel])
             dens = Float64.(getvar(dataobject, :rho)[sel])
-            reff = _voronoi_reach(Vc, _cells_fill_region(dataobject), boxlen)   # as on the axis path
+            filled = _cells_fill_region(dataobject)
+            reff = _voronoi_reach(Vc, filled, boxlen)   # as on the axis path
+            # with unlimited reach, keep the samples inside the loaded region (see `_voronoi_los`):
+            # the requested ranges cut to the data's, about the same pivot as the positions
+            vbox = nothing
+            if filled
+                dr = dataobject.ranges
+                blo = [max(ranges[2d-1], dr[2d-1]) for d in 1:3]
+                bhi = [min(ranges[2d],   dr[2d])   for d in 1:3]
+                vbox = (Tuple(((blo .+ bhi) ./ 2 .- pivot) .* boxlen), Tuple((bhi .- blo) ./ 2 .* boxlen),
+                        Tuple(Float64.(cam_right)), Tuple(Float64.(cam_up)), Tuple(Float64.(cam_w)))
+            end
             lo   = minimum(zc) - pixsize; hi = maximum(zc) + pixsize
             # Step along the ray at the scale of the STRUCTURE it crosses, not the pixel. With
             # dl = pixsize the ray steps over whole cells whenever the cells are smaller than a
@@ -1984,7 +2012,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                     usym   = req_unit(ivar)
                     vscale = usym === :standard ? 1.0 : getunit(dataobject.info, usym)
                     colρ, colρv = _voronoi_los(xc, yc, zc, dens, camvel[cam_axis_of[ivar]], reff, e1, e2,
-                                               lo, hi, nlos_used; max_threads=max_threads)
+                                               lo, hi, nlos_used; max_threads=max_threads, box=vbox)
                     maps[ivar] = (colρv ./ colρ) .* vscale
                     maps_unit[ivar] = usym; maps_mode[ivar] = :voronoi
                     continue
@@ -1994,7 +2022,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                 vals  = isstd ? dens :
                         Float64.(getvar(dataobject, ivar, center=data_centerm, ref_time=ref_time)[sel])
                 colρ, colρv = _voronoi_los(xc, yc, zc, dens, vals, reff, e1, e2, lo, hi, nlos_used;
-                                           max_threads=max_threads)
+                                           max_threads=max_threads, box=vbox)
                 m = isstd ? colρ : (colρv ./ colρ)
                 maps[ivar] = su != 1. ? m .* su : m
                 maps_unit[ivar] = un; maps_mode[ivar] = :voronoi
