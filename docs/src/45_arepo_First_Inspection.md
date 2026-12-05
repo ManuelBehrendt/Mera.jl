@@ -42,7 +42,7 @@ info = getinfo(150, path);
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
 Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
-[Mera]: 2026-12-05T09:52:42.041
+[Mera]: 2026-12-05T10:59:16.096
 Code: AREPO
 output: 150  time: 1.5381  redshift: 0.0
 boxlen = 40000.0
@@ -60,15 +60,18 @@ ql = quicklook(150; path=path);
 ```
 
 ```
-[Mera]: quicklook output 150, reading particles: 2026-12-05T09:52:55.877
+[Mera]: quicklook output 150, reading particles: 2026-12-05T10:59:30.420
+   projecting 3 gas map(s) [z, x, y] and the phase diagram from 12865831 gas particles/cells
 ┌─ Mera quicklook ── output 150 (AREPO) ───────────────
-│ box        : 40 Mpc      levels 1–1  (finest 20 Mpc)
-│ grid       : ndim 3 · ncpu 1 · nvarh 0
+│ box        : 40 Mpc
 │ time       : 1.504 Gyr
-│ particles  : 13663769 total  —  stars 295531 · DM 13368238
+│ particles  : 26529600 total  —  gas 12865831 · stars 295531 · DM 13368238
+│ gas mass   : 1.9e14 M⊙
+│ n_H range  : 1.397e-8 … 0.01814 cm⁻³
+│ T range    : 9.925 … 5.164e8 K
 │ part. mass : stars 2.043e13 M⊙  ·  DM 9.049e14 M⊙
 └─ 41.6 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-12-05T09:53:37.414
+[Mera]: quicklook output 150 finished: 2026-12-05T11:00:11.981
 ```
 
 ```julia
@@ -276,7 +279,7 @@ fig
 ```
 
 ```
-[Mera]: 2026-12-05T09:54:22.925
+[Mera]: 2026-12-05T11:00:44.890
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
@@ -286,10 +289,10 @@ Pixel size: 78.123 [kpc]
 Simulation min.: 2.473 [kpc]  (smallest cell, :volume^(1/3))
 SPH kernel: cubic  (the run records none, so Mera uses cubic)
 Smoothing length h (adaptive, one per particle, at least one pixel):
-    1.5·(3V/4π)^(1/3), from each cell's :volume  [95 % below one pixel]
+    2.5·(3V/4π)^(1/3), from each cell's :volume  [91 % below one pixel]
 ```
 
-![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_5.webp)
+![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_4.webp)
 
 ## Where to go next
 
