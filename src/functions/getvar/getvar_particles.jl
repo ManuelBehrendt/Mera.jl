@@ -185,7 +185,7 @@ function get_data(dataobject::PartDataType,
             # comparable to a Cartesian grid spacing Δx. A Voronoi cell has no single size, and
             # this file derives three different lengths from the same V:
             #   V^(1/3)              = 1.000·V^(1/3)   this field
-            #   1.5·(3V/4π)^(1/3)    = 0.931·V^(1/3)   the :sph smoothing length
+            #   2.5·(3V/4π)^(1/3)    = 1.551·V^(1/3)   the :sph smoothing length
             #   (√3/2)·V^(1/3)       = 0.866·V^(1/3)   the :voronoi reach cap (cube half-diagonal)
             # AREPO papers often quote the SPHERE-equivalent radius (3V/4π)^(1/3) = 0.620·V^(1/3)
             # instead, so a published "cell radius" is 0.62× this number, not equal to it.

@@ -563,5 +563,16 @@
                 @test_skip "rt_stromgren not available — skipping RT report/quicklook test"
             end
         end
+
+        # GADGET and AREPO keep their gas among the particles; quicklook finds it by its own size
+        @testset "quicklook: gas among the particles (data-free)" begin
+            n = 6
+            vol = [1.0, 2.0, NaN, NaN, 0.5, NaN]                  # cells 1, 2 and 5 are gas
+            hs  = [NaN, NaN, NaN, 0.3, NaN, NaN]                  # particle 4 is SPH gas
+            p = Mera.PartDataType()
+            p.data = Mera.IndexedTables.table(collect(1:n), rand(n), rand(n), rand(n), ones(n), vol, hs;
+                                              names=[:id, :x, :y, :z, :mass, :volume, :hsml], pkey=[:id])
+            @test Mera._particle_gas_mask(p) == Bool[1, 1, 0, 1, 1, 0]
+        end
     end
 end
