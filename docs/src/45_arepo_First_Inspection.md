@@ -41,8 +41,8 @@ info = getinfo(150, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: 2026-11-25T16:27:32.436
+Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
+[Mera]: 2026-12-05T09:52:42.041
 Code: AREPO
 output: 150  time: 1.5381  redshift: 0.0
 boxlen = 40000.0
@@ -60,15 +60,15 @@ ql = quicklook(150; path=path);
 ```
 
 ```
-[Mera]: quicklook output 150, reading particles: 2026-11-25T16:27:47.699
+[Mera]: quicklook output 150, reading particles: 2026-12-05T09:52:55.877
 ┌─ Mera quicklook ── output 150 (AREPO) ───────────────
 │ box        : 40 Mpc      levels 1–1  (finest 20 Mpc)
 │ grid       : ndim 3 · ncpu 1 · nvarh 0
 │ time       : 1.504 Gyr
 │ particles  : 13663769 total  —  stars 295531 · DM 13368238
 │ part. mass : stars 2.043e13 M⊙  ·  DM 9.049e14 M⊙
-└─ 26.3 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-11-25T16:28:13.847
+└─ 41.6 s ──────────────────────────────────
+[Mera]: quicklook output 150 finished: 2026-12-05T09:53:37.414
 ```
 
 ```julia
@@ -276,17 +276,20 @@ fig
 ```
 
 ```
-[Mera]: 2026-11-25T16:28:58.287
+[Mera]: 2026-12-05T09:54:22.925
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 Effective resolution: 512^2
 Pixel size: 78.123 [kpc]
-Simulation min.: 19.999 [Mpc]
+Simulation min.: 2.473 [kpc]  (smallest cell, :volume^(1/3))
+SPH kernel: cubic  (the run records none, so Mera uses cubic)
+Smoothing length h (adaptive, one per particle, at least one pixel):
+    1.5·(3V/4π)^(1/3), from each cell's :volume  [95 % below one pixel]
 ```
 
-![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_2.webp)
+![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_5.webp)
 
 ## Where to go next
 
