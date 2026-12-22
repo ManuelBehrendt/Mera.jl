@@ -7,7 +7,8 @@
 A co-author works in Python and wants the map behind Figure 3; a journal or a data repository
 asks for the numbers behind a plot. [`exportdata`](@ref) writes a Mera result as plain arrays that
 other tools read directly: HDF5, CSV, NumPy, JSON or FITS. It takes a projection, a profile, a
-phase diagram or pdf, a [`timeseries`](@ref) table, a movie, or plain arrays.
+phase diagram or pdf, a [`timeseries`](@ref) table, a movie, plain arrays, or chosen quantities
+of every cell or particle.
 
 Every exported file also gets a small readable record next to it, its *sidecar*: what the file
 holds, in which units, and where the data came from. [Sharing Results & Sidecars](export_sidecars.md)
@@ -19,7 +20,7 @@ Two ways to keep what you computed, for two different readers:
 
 | | [`exportdata`](@ref) | [`savedata`](@ref) |
 |:--|:--|:--|
-| writes | a **result**: a map, profile, phase diagram or table | the **loaded data itself**: the whole `gas` (or particles, gravity, …) object |
+| writes | a **result**: a map, profile, phase diagram or table, or chosen quantities per cell | the **loaded data itself**: the whole `gas` (or particles, gravity, …) object |
 | as | plain arrays (HDF5, CSV, NumPy, JSON, FITS) | a compressed JLD2 file, a [Mera file](07_multi_Mera_Files.md) |
 | read back by | Python, IDL, DS9, a spreadsheet | [`loaddata`](@ref), into an object every Mera function works on |
 
@@ -89,7 +90,8 @@ The extension of the file name selects the format.
 | `.fits` | one image per map, with a linear WCS | DS9, astropy; needs `using FITSIO` |
 
 `vars` picks some of the arrays; the coordinates are always kept. A `.npy` file holds one array,
-so it needs `vars` when the projection has more than one map.
+so it needs `vars` when the projection has more than one map. `.csv.gz`, `.json.gz` and
+`.fits.gz` write the same files gzipped, see [Compressed files](#Compressed-files).
 
 ```julia
 exportdata(m, "fig3_sd.npy"; vars=:sd)
@@ -136,11 +138,47 @@ exportdata(prof, "fig4_profile.csv"; note="Figure 4: radial density profile")
 
 A [`getvar`](@ref) array is a plain Julia array, and it stays one: it does not know which
 snapshot it came from. Export such values as a NamedTuple and pass the data object as `source`,
-so the sidecar can record the provenance.
+so the sidecar can record the provenance. Such arrays do not know their units either: `units`
+writes them into the sidecar as labels, and converts nothing.
 
 ```julia
 cells = (rho = getvar(gas, :rho, :nH), T = getvar(gas, :T, :K), level = getvar(gas, :level))
-exportdata(cells, "cells.npz"; source=gas)
+exportdata(cells, "cells.npz"; source=gas, units=(rho=:nH, T=:K))
+```
+
+## Cells and particles
+
+To write the cells themselves, pass the data object and name the quantities in `vars`. Each is
+computed by [`getvar`](@ref), in the unit given by `units`, and the file holds one row per cell
+or particle. All cells of this simulation would make a file of several GB, so the example takes
+the cells within 1 kpc of the centre first, with [`subregion`](@ref).
+
+```julia
+core = subregion(gas, :sphere; center=[:bc], radius=1., range_unit=:kpc, verbose=false)
+
+exportdata(core, "core_cells.h5"; vars=[:x, :y, :z, :rho, :T],
+           units=[:kpc, :kpc, :kpc, :nH, :K])
+```
+
+`units` can also name only some quantities, `units=(rho=:nH, T=:K)`; the others are in code units.
+A quantity that needs a centre, such as `:r_sphere`, is computed with `getvar` and its `center`
+and exported as a NamedTuple, as above.
+
+## Compressed files
+
+`compress=true` writes the same data in less space, without loss. HDF5, JLD2 and NumPy archives
+are compressed inside and keep their name, so h5py and numpy read them as before. CSV, JSON and
+FITS files are gzipped and get `.gz` added to their name; pandas and astropy open those directly.
+A `.npy` file cannot be compressed. How much it saves depends on the data, and writing takes
+longer.
+
+```julia
+exportdata(m, "fig3_maps_compressed.h5"; length_unit=:kpc, compress=true)
+exportdata(m, "fig3_maps.csv"; length_unit=:kpc, compress=true)     # writes fig3_maps.csv.gz
+
+for f in ("fig3_maps.h5", "fig3_maps_compressed.h5", "fig3_maps.csv", "fig3_maps.csv.gz")
+    println(rpad(f, 26), lpad(round(filesize(f) / 1024, digits=1), 8), " KB")
+end
 ```
 
 ## FITS
@@ -165,7 +203,7 @@ end
 
 * [Sharing Results & Sidecars](export_sidecars.md), the record next to every exported file
 * [MERA files](07_multi_Mera_Files.md), Mera's own format for data objects
-* [`export_vtk`](@ref), for ParaView and VisIt
+* [`export_vtk`](@ref), for ParaView and VisIt; it writes a sidecar next to every file too
 
 
 Online with figures and output: https://manuelbehrendt.github.io/Mera.jl/stable/exporting_data
