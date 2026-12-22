@@ -123,7 +123,8 @@ function export_vtk(
     verbose = Mera.checkverbose(verbose)
     printtime("", verbose)
 
-    boxlen = dataobject.boxlen
+    # in the unit of the positions: cell sizes and the coarser grid below are fractions of it
+    boxlen = dataobject.boxlen * getunit(dataobject.info, positions_unit)
     verbose &&  println("Available Threads: ", Threads.nthreads())
     if vector[1] === missing || vector[2] === missing || vector[3] === missing
         export_vector = false 

@@ -93,6 +93,37 @@ else
     # the ORIGIN of a periodic box, so the shell straddles every face. That makes it the
     # one published simulation where the periodic code paths can be checked against a
     # known answer instead of against themselves.
+    # The cells of a VTK export fill the box exactly, in the unit asked for. `positions_unit` once
+    # moved the centres and left the cell size in code units.
+    @testset "sedov3d_amr: exported VTK cells fill the box in every unit" begin
+        f = PUBLIC_FIXTURES[:sedov3d_amr]
+        if !isdir(f.path)
+            @test_skip "fixture not available"
+        else
+            gas = gethydro(getinfo(f.outputs, f.path; verbose=false); verbose=false, show_progress=false)
+            # the corners of an uncompressed .vtu: the first appended block, after its length in bytes
+            function corners(file)
+                b = read(file)
+                i = last(findfirst(codeunits("<AppendedData encoding=\"raw\">"), b))
+                i += findfirst(==(UInt8('_')), @view b[i+1:end])
+                n = Int(only(reinterpret(UInt64, b[i+1:i+8])))
+                return reshape(collect(reinterpret(Float64, b[i+9:i+8+n])), 3, 8, :)
+            end
+            sizes(c) = [maximum(c[d, :, k]) - minimum(c[d, :, k]) for d in 1:3, k in axes(c, 3)]
+            export_(unit; kw...) = export_vtk(gas, joinpath(mktempdir(), "c"); positions_unit=unit, compress=false,
+                                              sidecar=false, verbose=false, kw...)[1]
+            top = gas.lmax - 1
+            @test top >= gas.lmin
+            for unit in (:standard, :kpc), kw in ((;), (; lmax=top))       # all levels; the finest averaged
+                box = gas.boxlen * getunit(gas.info, unit)
+                all_c = corners.(export_(unit; kw...))
+                @test sum(sum(prod(sizes(c); dims=1)) for c in all_c) ≈ box^3 rtol = 1e-10
+                @test minimum(minimum, all_c) ≈ 0 atol = 1e-10 * box
+                @test maximum(maximum, all_c) ≈ box rtol = 1e-10
+            end
+        end
+    end
+
     @testset "sedov3d_amr: periodic paths agree with the minimum image" begin
         f = PUBLIC_FIXTURES[:sedov3d_amr]; P = f.path
         info = getinfo(f.outputs, P, verbose=false)
