@@ -1,9 +1,13 @@
+# Bytes one data type takes in the snapshot, from storageoverview; 0 where it does not say
+_stored_size(si, k::Symbol) = get(si, k, 0)
+
 """
 #### Converts full simulation data into a compressed/uncompressed JLD2 format:
 
 This function provides a comprehensive data conversion workflow for RAMSES simulation data,
 converting multiple data types into compressed JLD2 format with full benchmarking and 
-threading control capabilities.
+threading control capabilities. Snapshots of other codes read by a registered reader are converted
+too; they have no size per data type on disk, so the statistics use the size of the whole snapshot.
 
 ## Features:
 - **Multi-datatype support**: Handles :hydro, :particles, :gravity, :clumps, :rt, :sinks data types
@@ -375,11 +379,11 @@ function convertdata(output::Int;
         
         # Track memory usage and storage requirements
         memtot += Base.summarysize(gas)
-        storage_tot += si[:hydro]
+        storage_tot += _stored_size(si, :hydro)
         
         # Add AMR overhead to storage count (only once)
         if first_amrflag
-            storage_tot += si[:amr]
+            storage_tot += _stored_size(si, :amr)
             first_amrflag = false
         end
 
@@ -421,11 +425,11 @@ function convertdata(output::Int;
         
         # Track memory and storage usage
         memtot += Base.summarysize(grav)
-        storage_tot += si[:gravity]
+        storage_tot += _stored_size(si, :gravity)
         
         # Add AMR overhead if not already counted
         if first_amrflag
-            storage_tot += si[:amr]
+            storage_tot += _stored_size(si, :amr)
             first_amrflag = false
         end
 
@@ -466,11 +470,11 @@ function convertdata(output::Int;
         
         # Update memory and storage tracking
         memtot += Base.summarysize(part)
-        storage_tot += si[:particle]
+        storage_tot += _stored_size(si, :particle)
         
         # AMR overhead accounting
         if first_amrflag
-            storage_tot += si[:amr]
+            storage_tot += _stored_size(si, :amr)
             first_amrflag = false
         end
 
@@ -510,7 +514,7 @@ function convertdata(output::Int;
         
         # Memory and storage tracking for clumps
         memtot += Base.summarysize(clumps)
-        storage_tot += si[:clump]
+        storage_tot += _stored_size(si, :clump)
 
         # Write clumps data to file
         first_flag, fmode = JLD2flag(first_flag)
@@ -547,7 +551,7 @@ function convertdata(output::Int;
                                             verbose=false)
 
         memtot += Base.summarysize(sinks)
-        storage_tot += si[:sink]
+        storage_tot += _stored_size(si, :sink)
 
         first_flag, fmode = JLD2flag(first_flag)
         @timeit wt "sinks" savedata(sinks,
@@ -585,11 +589,11 @@ function convertdata(output::Int;
 
         # Track memory and storage usage
         memtot += Base.summarysize(rt)
-        storage_tot += si[:rt]
+        storage_tot += _stored_size(si, :rt)
 
         # Add AMR overhead if not already counted
         if first_amrflag
-            storage_tot += si[:amr]
+            storage_tot += _stored_size(si, :amr)
             first_amrflag = false
         end
 
@@ -620,7 +624,9 @@ function convertdata(output::Int;
     filename = outputname(fname, icpu) * ".jld2"
     fullpath = checkpath(fpath, filename)
     final_file_size = filesize(fullpath)
-    foldersize = si[:folder]
+    foldersize = _stored_size(si, haskey(si, :folder) ? :folder : :snapshot)
+    # Codes that keep everything in one file have no size per data type: use the whole snapshot.
+    haskey(si, :folder) || (storage_tot = foldersize)
     
     # ============================================================================
     # SECTION 11: COMPREHENSIVE STATISTICS COMPILATION
