@@ -349,7 +349,7 @@ function create_gravity_table(vars_1D, pos_1D, cpus_1D, names_constr, nvarg_corr
         println("   Creating IndexedTable with $(length(all_arrays)) columns...")
     end
     
-    return table(all_arrays..., names=names_constr, pkey=pkey, presorted=false, copy=false)
+    return sorted_table(all_arrays...; names=names_constr, pkey=pkey, max_threads=max_threads)
 end
 
 function extract_gravity_column_data(vars_1D, pos_1D, cpus_1D, nvarg_corr, nvarg_i_list, col_idx, read_cpu, isamr)

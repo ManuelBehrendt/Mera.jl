@@ -366,9 +366,9 @@ function getparticles( dataobject::InfoType;
             if isamr # AMR data (includes level column)
                 if dataobject.descriptor.pversion == 0 # Old particle format
                     if presorted
-                        @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
+                        @inbounds data = sorted_table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
                             [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]...,
-                            names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                            names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
                             [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]...,
@@ -378,10 +378,10 @@ function getparticles( dataobject::InfoType;
                     # Remove family & tag from var list (they are explicit columns)
                     filter!(x->x≠6,nvarp_i_list); filter!(x->x≠5,nvarp_i_list)
                     if presorted
-                        @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                        @inbounds data = sorted_table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], cpus_1D[:],
                             [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]...,
-                            names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                            names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], cpus_1D[:],
@@ -392,8 +392,8 @@ function getparticles( dataobject::InfoType;
             else # Uniform grid
                 if dataobject.descriptor.pversion == 0
                     if presorted
-                        @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
-                            [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                        @inbounds data = sorted_table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
+                            [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data, identity_1D[:], cpus_1D[:],
                             [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), presorted=false )
@@ -401,9 +401,9 @@ function getparticles( dataobject::InfoType;
                 elseif dataobject.descriptor.pversion > 0
                     filter!(x->x≠6,nvarp_i_list); filter!(x->x≠5,nvarp_i_list)
                     if presorted
-                        @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                        @inbounds data = sorted_table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], cpus_1D[:],
-                            [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                            [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], cpus_1D[:],
@@ -415,8 +415,8 @@ function getparticles( dataobject::InfoType;
             if isamr
                 if dataobject.descriptor.pversion == 0
                     if presorted
-                        @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
-                            identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                        @inbounds data = sorted_table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                            identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), presorted=false )
@@ -424,8 +424,8 @@ function getparticles( dataobject::InfoType;
                 elseif dataobject.descriptor.pversion > 0
                     filter!(x->x≠6,nvarp_i_list); filter!(x->x≠5,nvarp_i_list)
                     if presorted
-                        @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
-                            identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                        @inbounds data = sorted_table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                            identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( levels_1D[:], pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), presorted=false )
@@ -434,8 +434,8 @@ function getparticles( dataobject::InfoType;
             else # uniform grid
                 if dataobject.descriptor.pversion == 0
                     if presorted
-                        @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
-                            identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                        @inbounds data = sorted_table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                            identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), presorted=false )
@@ -443,8 +443,8 @@ function getparticles( dataobject::InfoType;
                 elseif dataobject.descriptor.pversion > 0
                     filter!(x->x≠6,nvarp_i_list); filter!(x->x≠5,nvarp_i_list)
                     if presorted
-                        @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
-                            identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), pkey=collect(Nkeys), presorted=false )
+                        @inbounds data = sorted_table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
+                            identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=names_constr, pkey=Nkeys, max_threads=max_threads )
                     else
                         @inbounds data = table( pos_1D[1,:].data, pos_1D[2,:].data, pos_1D[3,:].data,
                             identity_1D[:], family_1D[:], tag_1D[:], [vars_1D[ nvarp_corr[i],: ].data for i in nvarp_i_list]..., names=collect(names_constr), presorted=false )
