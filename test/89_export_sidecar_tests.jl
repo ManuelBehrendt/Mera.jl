@@ -28,7 +28,7 @@ function _read_npy(bytes::Vector{UInt8})
     return fortran ? A : permutedims(A, reverse(1:length(shape)))
 end
 
-# Entries of a stored (uncompressed) zip, checking each CRC.
+# Entries of a zip, stored (method 0) or deflated (method 8), checking each CRC.
 function _read_zip(file)
     b = read(file)
     out = Dict{String,Vector{UInt8}}()
@@ -36,11 +36,13 @@ function _read_zip(file)
     u16(k) = Int(b[k]) + 256 * Int(b[k+1])
     u32(k) = UInt32(b[k]) | UInt32(b[k+1]) << 8 | UInt32(b[k+2]) << 16 | UInt32(b[k+3]) << 24
     while u32(i) == 0x04034b50
-        @assert u16(i + 8) == 0                       # method 0: stored
+        method = u16(i + 8)
+        @assert method in (0, 8)
         crc, n, nlen = u32(i + 14), Int(u32(i + 18)), u16(i + 26)
         name = String(b[i+30:i+29+nlen])
         data = b[i+30+nlen:i+29+nlen+n]
-        @assert Mera._crc32(data) == crc
+        method == 8 && (data = transcode(Mera.DeflateDecompressor, data))
+        @assert Mera._crc32(data) == crc && length(data) == Int(u32(i + 22))
         out[name] = data
         i += 30 + nlen + n
     end
@@ -161,6 +163,109 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
         exportdata(3.5, f("value.json"); verbose=false)
         @test _J.read(read(f("value.json"), String))["data"]["value"] == [3.5]
+    end
+
+    @testset "compress: the same values in every format, and the sidecar says how" begin
+        # a smooth map, so that every format has something to gain
+        smooth = (a=[sin(i / 40) * cos(j / 40) for i in 1:200, j in 1:150], b=round.(rand(200, 150)))
+        plain(n) = exportdata(smooth, f("plain." * n); verbose=false)
+        packed(n) = exportdata(smooth, f("packed." * n); compress=true, verbose=false)
+        for ext in ("h5", "jld2", "npz", "json", "fits")
+            a, b = plain(ext), packed(ext)
+            @test b == f("packed." * ext) * (ext in ("json", "fits") ? ".gz" : "")
+            @test filesize(b) < filesize(a)
+            @test !haskey(_sidecar_json(a)["result"], "compression")        # unchanged without it
+            @test !isempty(_sidecar_json(b)["result"]["compression"])
+            @test readsidecar(b).status === :unchanged
+        end
+        _H5.h5open(f("packed.h5")) do h
+            @test read(h["a"]) == smooth.a && read(h["b"]) == smooth.b
+            @test length(_H5.get_create_properties(h["a"]).filters) == 2    # shuffle and deflate
+        end
+        d = JLD2.load(f("packed.jld2"))
+        @test d["a"] == smooth.a && d["b"] == smooth.b
+        z = _read_zip(f("packed.npz"))
+        @test _read_npy(z["a.npy"]) == smooth.a && _read_npy(z["b.npy"]) == smooth.b
+        gunzip(file) = transcode(Mera.GzipDecompressor, read(file))
+        @test gunzip(f("packed.json.gz")) == read(f("plain.json"))          # bit for bit the plain file
+        write(f("unpacked.fits"), gunzip(f("packed.fits.gz")))
+        FITS(f("unpacked.fits")) do ff
+            @test read(ff["a"]) == smooth.a
+        end
+
+        csv = exportdata(p, f("cp.csv"); compress=true, verbose=false)
+        @test csv == f("cp.csv.gz") && !isfile(f("cp.csv"))
+        exportdata(p, f("cp_plain.csv"); verbose=false)
+        @test gunzip(csv) == read(f("cp_plain.csv"))
+        # the name alone asks for it, and is not doubled
+        @test exportdata(p, f("named.csv.gz"); verbose=false) == f("named.csv.gz")
+        @test gunzip(f("named.csv.gz")) == gunzip(csv)
+        @test exportdata(p, f("named.csv.gz"); compress=true, verbose=false) == f("named.csv.gz")
+
+        @test_throws ArgumentError exportdata(p, f("one.npy"); vars=:sd, compress=true, verbose=false)
+        @test_throws ArgumentError exportdata(p, f("x.h5.gz"); verbose=false)
+        @test !any(isdir, joinpath.(dir, readdir(dir)))                     # no temporary folder left
+        exportdata((n=Int[],), f("empty.h5"); compress=true, verbose=false)
+        _H5.h5open(h -> (@test isempty(read(h["n"]))), f("empty.h5"))
+    end
+
+    @testset "data objects: one row per cell, any getvar quantity" begin
+        vars, units = [:x, :level, :rho, :T], [:kpc, :standard, :nH, :K]
+        exportdata(gas, f("cells.h5"); vars=vars, units=units, compress=true, verbose=false)
+        _H5.h5open(f("cells.h5")) do h
+            for (v, u) in zip(vars, units)
+                @test read(h[string(v)]) == getvar(gas, v, u)
+                @test read(_H5.attributes(h[string(v)])["unit"]) == string(u)
+            end
+        end
+        r = _sidecar_json(f("cells.h5"))["result"]
+        @test r["kind"] == "cells" && r["attributes"]["rows"] == length(gas.data)
+        @test r["arrays"]["rho"]["unit"] == "nH"
+        @test _sidecar_json(f("cells.h5"))["source"] !== nothing                   # from the data itself
+
+        exportdata(gas, f("byname.csv"); vars=[:rho, :x], units=(x=:kpc,), verbose=false)
+        lines = readlines(f("byname.csv"))
+        @test lines[1] == "rho,x" && length(lines) == 1 + length(gas.data)
+        @test parse.(Float64, split(lines[5], ',')) == [getvar(gas, :rho)[4], getvar(gas, :x, :kpc)[4]]
+        exportdata(gas, f("one.npy"); vars=:rho, units=:nH, verbose=false)
+        @test _read_npy(read(f("one.npy"))) == getvar(gas, :rho, :nH)
+
+        @test_throws ArgumentError exportdata(gas, f("x.h5"); vars=[:rho, :x], units=[:nH], verbose=false)
+        @test_throws ArgumentError exportdata(gas, f("x.h5"); vars=[:rho], units=(T=:K,), verbose=false)
+        @test_throws ArgumentError exportdata(gas, f("x.h5"); vars=[:rho, :rho], verbose=false)
+    end
+
+    @testset "units label plain arrays and convert nothing" begin
+        cols = (rho=getvar(gas, :rho, :nH), T=getvar(gas, :T, :K))
+        exportdata(cols, f("lab.h5"); source=gas, units=(rho=:nH, T=:K), verbose=false)
+        _H5.h5open(f("lab.h5")) do h
+            @test read(_H5.attributes(h["T"])["unit"]) == "K" && read(h["rho"]) == cols.rho
+        end
+        @test _sidecar_json(f("lab.h5"))["result"]["arrays"]["rho"]["unit"] == "nH"
+        exportdata(cols, f("lab2.h5"); vars=:T, units=:K, verbose=false)
+        @test _sidecar_json(f("lab2.h5"))["result"]["arrays"]["T"]["unit"] == "K"
+        @test_throws ArgumentError exportdata(cols, f("x.h5"); units=(nope=:K,), verbose=false)
+        @test_throws ArgumentError exportdata(cols, f("x.h5"); units=[:nH, :K], verbose=false)
+        @test_throws ArgumentError exportdata(p, f("x.h5"); units=(sd=:g_cm2,), verbose=false)  # is in Msol_pc2
+    end
+
+    @testset "export_vtk: a sidecar per file" begin
+        pre = joinpath(mktempdir(), "cells")
+        sc_files, vec_files, vtm, vecvtm = export_vtk(gas, pre; scalars=[:rho, :T], scalars_unit=[:nH, :K],
+            vector=[:vx, :vy, :vz], positions_unit=:standard, note="Figure 5", verbose=false)
+        for file in [sc_files; vec_files; vtm; vecvtm]
+            @test readsidecar(file).status === :unchanged
+            @test _sidecar_json(file)["note"] == "Figure 5"
+        end
+        r = _sidecar_json(first(sc_files))["result"]
+        @test r["kind"] == "cells" && r["format"] == "vtu" && r["level"] == gas.lmin
+        @test r["arrays"]["T"]["unit"] == "K" && r["arrays"]["rho"]["shape"] == [count(==(gas.lmin), getvar(gas, :level))]
+        @test _sidecar_json(first(vec_files))["result"]["arrays"]["velocity"]["unit"] == "km_s"
+        @test _sidecar_json(vtm)["result"]["files"] == basename.(sc_files)
+        log = export_vtk(gas, pre * "_log"; scalars_log10=true, verbose=false)
+        @test _sidecar_json(first(log[1]))["result"]["arrays"]["rho"]["unit"] == "log10(nH)"
+        none = export_vtk(gas, pre * "_none"; sidecar=false, verbose=false)
+        @test !isfile(Mera._sidecar_file(first(none[1]))) && none[4] == ""
     end
 
     @testset "the sidecar" begin

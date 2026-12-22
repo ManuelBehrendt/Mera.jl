@@ -19,13 +19,32 @@ function _safe_log10_vtk(raw, label::AbstractString; verbose::Bool=false)
     return out
 end
 
+# The sidecars of an export: one per written file, each with the SHA-256 of its file. `files` are
+# (path, what it holds) pairs, `shared` describes what they have in common.
+function _vtk_sidecars(files, dataobject, shared; anonymize, note, include_script, verbose)
+    for (k, (file, own)) in enumerate(files)
+        isfile(file) || continue
+        format = String(lstrip(last(splitext(file)), '.'))
+        desc = merge(OrderedDict{String,Any}("format" => format), shared, own)
+        _write_sidecar(file, desc, dataobject; anonymize=anonymize, note=note,
+                       include_script=include_script, explain=(k == 1))
+    end
+    verbose && println("Sidecars: ", length(files), " files <file>.meta.json")
+    return nothing
+end
+
+# name => shape and unit, as every sidecar lists the arrays of its file
+_vtk_array(shape, unit, log::Bool=false) = OrderedDict{String,Any}(
+    "shape" => collect(shape), "eltype" => "Float64",
+    "unit" => unit === nothing ? nothing : log ? "log10($unit)" : string(unit))
+
 """
     export_vtk(gas::HydroDataType, outprefix::String; scalars=[:rho], scalars_unit=[:nH], kwargs...)
     export_vtk(part::PartDataType, outprefix::String; scalars=[:mass], scalars_unit=[:Msol], kwargs...)
 
 Write cells or particles to VTK files, for 3-D viewers such as ParaView.
 
-Cells are written as points at their centres, one file per level (`<outprefix>_L<level>.vtu`,
+Cells are written as cubes of their size, one file per level (`<outprefix>_L<level>.vtu`,
 and `<outprefix>_vec_L<level>.vtu` for a vector), with multiblock files that collect them
 (`<outprefix>_scalar.vtm`, `<outprefix>_vector.vtm`). Particles are written as points to one file, `<outprefix>.vtu`.
 
@@ -55,6 +74,10 @@ Levels (cells only):
 Limits and output:
 - `max_particles::Int = 100_000_000`: particles only; the first `max_particles` rows are written.
 - `compress::Bool`: compress the files; on by default for cells, off for particles.
+- `sidecar::Bool = true`: write `<file>.meta.json` next to every file: units, provenance, SHA-256.
+  [`sidecar`](@ref)`(false)` stops all sidecars.
+- `anonymize::Bool = false`, `note = ""`, `include_script::Bool = false`: for the sidecars, as in
+  [`exportdata`](@ref).
 - `chunk_size::Int = 50000`: not used at present.
 - `verbose::Bool = true`: print progress.
 - `myargs::ArgumentsType`: set `verbose` in one object.
@@ -67,7 +90,7 @@ julia> export_vtk(gas, "vtk/galaxy"; scalars=[:rho, :T], scalars_unit=[:nH, :K],
 julia> export_vtk(stars, "vtk/stars"; scalars=[:mass, :age], scalars_unit=[:Msol, :Myr])
 ```
 
-See also [`savedata`](@ref).
+See also [`exportdata`](@ref), [`savedata`](@ref), [`readsidecar`](@ref).
 
 Returns, for cells, the written paths `(scalar_files, vector_files, scalar_vtm, vector_vtm)`,
 with `vector_vtm` empty without a vector; for particles, `nothing`.
@@ -88,6 +111,10 @@ function export_vtk(
     compress::Bool = true,
     interpolate_higher_levels::Bool = true,
     max_cells::Int = 100_000_000,
+    sidecar::Bool = true,
+    anonymize::Bool = false,
+    note::AbstractString = "",
+    include_script::Bool = false,
     verbose::Bool = true,
     myargs::ArgumentsType=ArgumentsType()
 )
@@ -96,7 +123,8 @@ function export_vtk(
     verbose = Mera.checkverbose(verbose)
     printtime("", verbose)
 
-    boxlen = dataobject.boxlen
+    # in the unit of the positions: cell sizes and the coarser grid below are fractions of it
+    boxlen = dataobject.boxlen * getunit(dataobject.info, positions_unit)
     verbose &&  println("Available Threads: ", Threads.nthreads())
     if vector[1] === missing || vector[2] === missing || vector[3] === missing
         export_vector = false 
@@ -126,6 +154,7 @@ function export_vtk(
     # Initialize lists to store paths of generated VTU files
     scalar_files = String[]
     vector_files = String[]
+    written = Tuple{String,OrderedDict{String,Any}}[]       # what each file holds, for the sidecars
 
     # Helper function to interpolate fine cells to a coarser grid at level L
     function interpolate_to_level_coarse(xa, ya, za, sdata, vdata, L::Int)
@@ -314,6 +343,10 @@ function export_vtk(
         vtu_path = fname * ".vtu"
         isfile(vtu_path) || @error("Missing VTU: $vtu_path")
         push!(scalar_files, vtu_path)
+        arrays = OrderedDict{String,Any}(string(s) => _vtk_array((n,), u, scalars_log10)
+                                         for (s, u) in zip(scalars, scalars_unit))
+        arrays["AMR_Level"] = _vtk_array((n,), nothing)
+        push!(written, (vtu_path, OrderedDict{String,Any}("level" => L, "arrays" => arrays)))
         # Report actual file size
         file_size_mb = filesize(vtu_path) / 1024 / 1024
         verbose && println("  wrote ", basename(vtu_path), " (Size: $(round(file_size_mb/1024, digits=2)) GB)")
@@ -335,6 +368,8 @@ function export_vtk(
             vec_path = vname * ".vtu"
             isfile(vec_path) || @error("Missing vector VTU: $vec_path")
             push!(vector_files, vec_path)
+            push!(written, (vec_path, OrderedDict{String,Any}("level" => L, "arrays" => OrderedDict{String,Any}(
+                vector_name => _vtk_array((3, n), vector_unit, vector_log10)))))
             file_size_mb = filesize(vec_path) / 1024 / 1024
             verbose && println("  wrote ", basename(vec_path), " (Size: $(round(file_size_mb/1024, digits=2)) GB)")
         end
@@ -438,6 +473,21 @@ function export_vtk(
     verbose && println("Available scalars: $scalars_str, AMR_Level")
     if export_vector
         verbose && println("Available vector, named: ", vector_name)
+    end
+
+    if checksidecar(sidecar)
+        push!(written, (scalar_vtm_path, OrderedDict{String,Any}("files" => basename.(scalar_files))))
+        isempty(vector_vtm_path) ||
+            push!(written, (vector_vtm_path, OrderedDict{String,Any}("files" => basename.(vector_files))))
+        shared = OrderedDict{String,Any}("kind" => "cells",
+            "layout" => "VTK: cells as hexahedra, one .vtu per level; a .vtm collects the levels.",
+            "attributes" => OrderedDict{String,Any}(
+                "type" => string(nameof(typeof(dataobject))), "positions_unit" => positions_unit,
+                "lmin" => lmin, "lmax" => lmax, "interpolate_higher_levels" => interpolate_higher_levels,
+                "max_cells" => max_cells, "ranges" => dataobject.ranges, "compressed" => compress))
+        export_vector && (shared["attributes"]["vector"] = string.(vector))
+        _vtk_sidecars(written, dataobject, shared; anonymize=anonymize, note=note,
+                      include_script=include_script, verbose=verbose)
     end
 
     return (scalar_files, vector_files, scalar_vtm_path, export_vector ? vector_vtm_path : "")
