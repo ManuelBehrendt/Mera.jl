@@ -11,6 +11,10 @@ function export_vtk(
     chunk_size::Int = 50000,
     compress::Bool = false,
     max_particles::Int = 100_000_000,
+    sidecar::Bool = true,
+    anonymize::Bool = false,
+    note::AbstractString = "",
+    include_script::Bool = false,
     verbose::Bool = true,
     myargs::ArgumentsType=ArgumentsType()
 )
@@ -256,6 +260,20 @@ function export_vtk(
     verbose && println("Available scalars: $scalars_str")
     if export_vector
         verbose && println("Available vector: " * vector_name)
+    end
+
+    if checksidecar(sidecar)
+        arrays = OrderedDict{String,Any}(string(v) => _vtk_array((n_particles,), u, scalars_log10)
+                                         for (v, u) in zip(scalars, scalars_unit))
+        export_vector && (arrays[vector_name] = _vtk_array((3, n_particles), vector_unit, vector_log10))
+        attrs = OrderedDict{String,Any}("type" => string(nameof(typeof(dataobject))), "positions_unit" => positions_unit,
+            "rows_of_the_data" => total_particles, "max_particles" => max_particles,
+            "ranges" => dataobject.ranges, "compressed" => compress)
+        export_vector && (attrs["vector"] = string.(vector))
+        shared = OrderedDict{String,Any}("kind" => "particles", "layout" => "VTK: one vertex per particle.",
+                                         "attributes" => attrs)
+        _vtk_sidecars([(combined_vtu_path, OrderedDict{String,Any}("arrays" => arrays))], dataobject, shared;
+                      anonymize=anonymize, note=note, include_script=include_script, verbose=verbose)
     end
 
     return 
