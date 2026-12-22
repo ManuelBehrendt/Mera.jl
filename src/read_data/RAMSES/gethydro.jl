@@ -73,7 +73,7 @@ function create_ultrafast_table(vars_1D, pos_1D, cpus_1D, names_constr, nvarh_co
         println("  Creating IndexedTable with $(length(all_arrays)) columns...")
     end
     
-    return table(all_arrays..., names=names_constr, pkey=pkey, presorted=false, copy=false)
+    return sorted_table(all_arrays...; names=names_constr, pkey=pkey, max_threads=max_threads)
 end
 
 """

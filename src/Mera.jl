@@ -536,6 +536,7 @@ include("read_data/RAMSES/hilbert3d.jl")
 
 
 # Data reader
+include("read_data/RAMSES/sorted_table.jl")      # the sorted table all RAMSES readers return
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")
 include("read_data/external_readers.jl")      # shared by the frontends of the other codes

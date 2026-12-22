@@ -108,6 +108,26 @@ end
         @test Mera.detect_simcode(mktempdir()) === :ramses
     end
 
+    @testset "convertdata works for a registered reader without RAMSES folders" begin
+        marker = "__mera_convert_dummy__"
+        gas = synthetic_clumps(; lmax=4).gas
+        gas.info.simcode = "ONEFILE"
+        snap = joinpath(mktempdir(), marker)
+        write(snap, zeros(UInt8, 5000))
+        gas.info.path = snap
+        out = mktempdir()
+        try
+            Mera.register_reader!(:onefile; simcodes=["ONEFILE"], name="One file", detect=p -> occursin(marker, p),
+                priority=1, info=(o, path; kwargs...) -> gas.info, hydro=(info; kwargs...) -> gas)
+            st = convertdata(gas.info.output, [:hydro]; path=snap, fpath=out, verbose=false, show_progress=false)
+            @test st["size"]["folder"][1] == 5000 && st["size"]["selected"][1] == 5000
+            back = loaddata(gas.info.output, out, :hydro; verbose=false)
+            @test getvar(back, :rho) == getvar(gas, :rho)
+        finally
+            Mera.unregister_reader!(:onefile)
+        end
+    end
+
     # `vars=` is a NAMED parameter of gethydro, so it never lands in `kwargs...`. A frontend
     # only receives it when it declares `select_vars=true`; otherwise gethydro refuses instead
     # of silently handing back every column.
