@@ -313,7 +313,7 @@ function gethydro_pluto(info::InfoType;
     keep, ranges = _external_select(info, xrange, yrange, zrange, center, range_unit, verbose, lvl, cx, cy, cz)
     all(keep) || (cols = _select_cols(cols, keep))
 
-    data = table(cols...; names=Tuple(names), pkey=[:cx, :cy, :cz], presorted=false, copy=false)
+    data = sorted_table(cols...; names=names, pkey=[:cx, :cy, :cz])
     h = HydroDataType()
     h.data = data; h.info = info
     h.lmin = info.levelmin; h.lmax = info.levelmax; h.boxlen = info.boxlen

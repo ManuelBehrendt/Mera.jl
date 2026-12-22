@@ -1068,8 +1068,8 @@ function gethydro_amrex(info::InfoType;
     empty!(comp)
     # No post-filter here: `_amrex_apply_range!` already applied the exact per-cell window
     # (same centre test as `_external_keep`) while the schedule was built.
-    data = table(allcols...; names=Tuple(names), pkey=[:level, :cx, :cy, :cz],
-                 presorted=false, copy=false)
+    data = sorted_table(allcols...; names=names, pkey=[:level, :cx, :cy, :cz],
+                        max_threads=max_threads)
 
     h = HydroDataType()
     h.data = data; h.info = info

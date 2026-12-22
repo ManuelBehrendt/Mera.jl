@@ -272,7 +272,7 @@ function gethydro_athena(info::InfoType;
             all(keep) || (cols = _select_cols(cols, keep))
         end
         ncell = length(cols[1])
-        data = table(cols...; names=Tuple(names), pkey=[:level, :cx, :cy, :cz], presorted=false, copy=false)
+        data = sorted_table(cols...; names=names, pkey=[:level, :cx, :cy, :cz])
     end
     h = HydroDataType()
     h.data = data; h.info = info; h.lmin = info.levelmin; h.lmax = info.levelmax; h.boxlen = info.boxlen

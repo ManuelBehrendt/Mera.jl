@@ -246,7 +246,7 @@ function gethydro_chombo(info::InfoType;
                                length(lvlcol), " leaf cells")
             all(keep) || (allcols = _select_cols(allcols, keep))
         end
-        data = table(allcols...; names=Tuple(names), pkey=[:level,:cx,:cy,:cz], presorted=false, copy=false)
+        data = sorted_table(allcols...; names=names, pkey=[:level,:cx,:cy,:cz])
 
         h = HydroDataType(); h.data = data; h.info = info
         h.lmin = info.levelmin; h.lmax = info.levelmax; h.boxlen = info.boxlen
