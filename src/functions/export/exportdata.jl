@@ -27,7 +27,23 @@ const _EXPORT_FORMATS = (:jld2, :hdf5, :csv, :npy, :npz, :json, :fits)
 # JSON is for small results; a big map belongs in .h5 or .npz.
 const _JSON_MAX_VALUES = 1_000_000
 
+# Text and FITS files are compressed as a whole, by gzip, and carry it in their name.
+const _GZIP_FORMATS = (:csv, :json, :fits)
+_isgz(file) = endswith(lowercase(file), ".gz")
+
+# The file to write and whether to compress it. A name ending in .gz asks for it by itself.
+function _export_compression(file::AbstractString, fmt::Symbol, compress::Bool)
+    gz = _isgz(file)
+    gz && !(fmt in _GZIP_FORMATS) && throw(ArgumentError(
+        "\"$(basename(file))\": a $fmt file is compressed inside, not as .gz. Use the name without .gz and compress=true"))
+    fmt === :npy && compress && throw(ArgumentError(
+        "a .npy file cannot be compressed; write a .npz with compress=true, which numpy reads as well"))
+    (compress && !gz && fmt in _GZIP_FORMATS) && return file * ".gz", true
+    return String(file), compress || gz
+end
+
 function _export_format(file::AbstractString, format::Symbol)
+    _isgz(file) && (file = file[1:prevind(file, end, 3)])
     if format !== :auto
         format in _EXPORT_FORMATS ||
             throw(ArgumentError("format must be :auto or one of $(join(_EXPORT_FORMATS, ", ")) (got :$format)"))
@@ -169,13 +185,67 @@ _exportset(x::Real; kwargs...) =
                OrderedDict{String,Any}(), String[], nothing, "", nothing)
 
 _exportset(::DataSetType; kwargs...) = throw(ArgumentError(
-    "exportdata writes results, not whole data objects. Save a data object with `savedata`, " *
-    "or export the columns you need as a NamedTuple, e.g. " *
-    "`exportdata((rho=getvar(gas, :rho), x=getvar(gas, :x, :kpc)), \"cells.csv\"; source=gas)`."))
+    "name the quantities to write per cell or particle, e.g. " *
+    "`exportdata(gas, \"cells.h5\"; vars=[:x, :y, :z, :rho], units=[:kpc, :kpc, :kpc, :nH])`. " *
+    "To keep the whole data object for Mera, use `savedata`."))
+
+# Quantities per cell or particle, each in its unit, computed by getvar.
+function _exportset_rows(data::DataSetType, vars, units)
+    names = Symbol.(vars isa Union{Symbol,AbstractString} ? [vars] : collect(vars))
+    allunique(names) || throw(ArgumentError("vars names a quantity twice: $(join(names, ", "))"))
+    u = _export_unit_names(names, units)
+    arrays = OrderedDict{String,AbstractArray}()
+    for (v, unit) in zip(names, u)
+        a = getvar(data, v, unit)
+        a isa AbstractVector{<:Real} || throw(ArgumentError(":$v is not one number per row"))
+        arrays[string(v)] = a
+    end
+    attrs = OrderedDict{String,Any}("type" => string(nameof(typeof(data))), "rows" => length(data.data))
+    for k in (:lmin, :lmax, :boxlen, :ranges)
+        hasproperty(data, k) && (attrs[string(k)] = getproperty(data, k))
+    end
+    return _ExportSet(data isa PartDataType ? "particles" : "cells", arrays,
+                      OrderedDict{String,String}(string(v) => string(x) for (v, x) in zip(names, u)),
+                      attrs, String[], nothing, "", data.info)
+end
+
+# `units` as one unit per name, in the order of `names`; what is not given is in code units
+function _export_unit_names(names, units)
+    units === nothing && return fill(:standard, length(names))
+    units isa Union{Symbol,AbstractString} && length(names) == 1 && return [Symbol(units)]
+    if units isa Union{NamedTuple,AbstractDict}
+        given = Dict(Symbol(k) => Symbol(v) for (k, v) in pairs(units))
+        odd = setdiff(keys(given), names)
+        isempty(odd) || throw(ArgumentError("units names $(join(odd, ", ")), which is not written; written are $(join(names, ", "))"))
+        return [get(given, n, :standard) for n in names]
+    end
+    (units isa AbstractVector || units isa Tuple) && length(units) == length(names) ||
+        throw(ArgumentError("give one unit for each of $(join(names, ", "))"))
+    return Symbol.(collect(units))
+end
+
+# `units` for arrays that do not know theirs: a label, nothing is converted
+function _label_units(s::_ExportSet, vars, units)
+    units === nothing && return s
+    named = units isa Union{NamedTuple,AbstractDict}
+    named || vars !== nothing || length(s.arrays) == 1 ||
+        throw(ArgumentError("say which array each unit belongs to, e.g. units=(rho=:nH, T=:K)"))
+    names = named ? collect(string.(keys(units))) :
+            vars === nothing ? collect(keys(s.arrays)) : string.(vars isa Union{Symbol,AbstractString} ? [vars] : collect(vars))
+    given = named ? string.(collect(values(units))) : string.(units isa Union{Symbol,AbstractString} ? [units] : collect(units))
+    length(given) == length(names) || throw(ArgumentError("give one unit for each of $(join(names, ", "))"))
+    for (n, u) in zip(names, given)
+        haskey(s.arrays, n) || throw(ArgumentError("no array named $n; this result has $(join(keys(s.arrays), ", "))"))
+        get(s.units, n, u) == u || throw(ArgumentError(
+            "$n is in $(s.units[n]); units does not convert it. Compute the result in the unit you want"))
+        s.units[n] = u
+    end
+    return s
+end
 
 _exportset(x; kwargs...) = throw(ArgumentError(
     "exportdata cannot export a $(typeof(x)). It takes a projection, a profile, phase or pdf, " *
-    "a timeseries table, a movie, an array, a number, or a NamedTuple of arrays."))
+    "a timeseries table, a movie, an array, a number, a NamedTuple of arrays, or a data object with `vars`."))
 
 # Keep only the arrays named in `vars` (and the coordinates that describe them).
 function _select_export(s::_ExportSet, vars)
@@ -221,7 +291,7 @@ function _export_meta(s::_ExportSet)
 end
 
 const _EXPORT_LAYOUT = Dict(
-    :jld2 => "one dataset per array, uncompressed, readable with h5py. Arrays are column-major: " *
+    :jld2 => "one dataset per array, readable with h5py. Arrays are column-major: " *
              "h5py shows the axes reversed (a Julia nx × ny map has shape (ny, nx)). " *
              "This record is also stored in the dataset `mera_metadata`.",
     :hdf5 => "one dataset per array with a `unit` attribute. Arrays are column-major: h5py " *
@@ -239,8 +309,16 @@ const _EXPORT_LAYOUT = Dict(
 
 # ---- writers ------------------------------------------------------------------------
 
-function _export_jld2(file, s::_ExportSet)
-    JLD2.jldopen(file, "w") do f
+# Deflate with byte shuffling: every HDF5 reader has it, h5py without a plugin.
+const _DEFLATE_LEVEL = 4
+const _COMPRESSION = Dict(
+    :jld2 => "deflate (level $_DEFLATE_LEVEL) with byte shuffling, inside the file",
+    :hdf5 => "deflate (level $_DEFLATE_LEVEL) with byte shuffling, inside the file",
+    :npz => "deflate, inside the archive", :csv => "gzip", :json => "gzip", :fits => "gzip")
+
+function _export_jld2(file, s::_ExportSet, compress::Bool=false)
+    filters = compress ? [JLD2.Shuffle(), JLD2.Deflate(; level=_DEFLATE_LEVEL)] : false
+    JLD2.jldopen(file, "w"; compress=filters) do f
         for (k, A) in _export_arrays(s)
             f[k] = collect(A)
         end
@@ -249,13 +327,17 @@ function _export_jld2(file, s::_ExportSet)
     return file
 end
 
-function _export_hdf5(file, s::_ExportSet)
+function _export_hdf5(file, s::_ExportSet, compress::Bool=false)
     units = _export_units(s)
     HDF5.h5open(file, "w") do f
         for (k, A) in _export_arrays(s)
             B = collect(A)
             eltype(B) === Bool && (B = UInt8.(B))
-            f[k] = B
+            if compress && !isempty(B)
+                f[k, chunk=HDF5.heuristic_chunk(B), shuffle=true, deflate=_DEFLATE_LEVEL] = B
+            else
+                f[k] = B
+            end
             haskey(units, k) && (HDF5.attributes(f[k])["unit"] = units[k])
         end
         HDF5.attributes(f)["mera_metadata"] = JSON3.write(_jsonsafe(_export_meta(s)))
@@ -271,7 +353,27 @@ function _export_npy(file, s::_ExportSet)
     return _write_npy(file, s.arrays[only(data)])
 end
 
-_export_npz(file, s::_ExportSet) = _write_npz(file, _export_arrays(s))
+_export_npz(file, s::_ExportSet, compress::Bool=false) = _write_npz(file, _export_arrays(s); compress=compress)
+
+# Write with `f(path)` and gzip the result to `file`, piece by piece, so size does not matter.
+function _export_gzip(f, file)
+    tmp = file[1:prevind(file, end, 3)]            # the name without .gz, so its extension stays
+    tmp = joinpath(mktempdir(dirname(abspath(file))), basename(tmp))
+    try
+        f(tmp)
+        open(tmp) do io
+            open(file, "w") do out
+                gz = GzipCompressorStream(out)
+                write(gz, io)
+                write(gz, TranscodingStreams.TOKEN_END)
+                flush(gz)
+            end
+        end
+    finally
+        rm(dirname(tmp); recursive=true, force=true)
+    end
+    return file
+end
 
 function _export_json(file, s::_ExportSet)
     arrays = _export_arrays(s)
@@ -292,12 +394,9 @@ end
 # Defined by the FITSIO extension (ext/MeraFITSIOExt.jl).
 function _export_fits end
 
-function _export_fits_checked(file, s::_ExportSet)
-    isempty(methods(_export_fits)) && throw(ArgumentError(
-        "FITS export needs the FITSIO package: run `using FITSIO` (install it once with " *
-        "`pkg> add FITSIO`), then call exportdata again."))
-    return Base.invokelatest(_export_fits, s, file)
-end
+_need_fitsio() = isempty(methods(_export_fits)) && throw(ArgumentError(
+    "FITS export needs the FITSIO package: run `using FITSIO` (install it once with " *
+    "`pkg> add FITSIO`), then call exportdata again."))
 
 # ---- CSV ----------------------------------------------------------------------------
 
@@ -389,9 +488,10 @@ end
 # ---- public ------------------------------------------------------------------------
 
 """
-    exportdata(result, file; format=:auto, vars=nothing, source=nothing,
-               length_unit=:standard, sidecar=true, anonymize=false, note="",
+    exportdata(result, file; compress=false, format=:auto, vars=nothing, units=nothing,
+               source=nothing, length_unit=:standard, sidecar=true, anonymize=false, note="",
                include_script=false, verbose=true) -> String
+    exportdata(data, file; vars, units, compress=false, …) -> String
 
 Write a Mera result to a file that other tools read, and a sidecar `<file>.meta.json` that
 records what it holds and where it came from.
@@ -408,7 +508,10 @@ file holds plain arrays; the sidecar holds the provenance, the units and the env
   - a [`timeseries`](@ref) table;
   - a movie from [`getmovie`](@ref): the frames as a cube, plus `outputs` and `times`;
   - an array, a number, or a NamedTuple of arrays, e.g. `getvar` columns. Pass `source` so the
-    sidecar knows which snapshot they came from.
+    sidecar knows which snapshot they came from;
+  - loaded data (gas, particles, gravity, …): one row per cell or particle, with the quantities
+    named in `vars`, anything [`getvar`](@ref) computes. A quantity that needs a centre, such
+    as `:r_sphere`, comes from `getvar` with its `center`, in a NamedTuple.
 - `file::String`: the file to write. Its extension selects the format.
 
 | extension | format | holds |
@@ -421,11 +524,20 @@ file holds plain arrays; the sidecar holds the provenance, the units and the env
 | `.json` | JSON | all arrays, for small results (at most 10⁶ values) |
 | `.fits` | FITS | one image per array, maps with a linear WCS; needs `using FITSIO` |
 
+`.csv.gz`, `.json.gz` and `.fits.gz` write the same file compressed.
+
 # Keywords
+- `compress::Bool = false`: compress without loss. HDF5, JLD2 and NumPy archives are compressed
+  inside and keep their name; h5py and numpy read them as before. CSV, JSON and FITS are gzipped
+  and get `.gz` added to their name, which pandas and astropy open directly. A `.npy` file cannot
+  be compressed. Smooth maps shrink a lot, noisy ones little, and writing takes longer.
 - `format::Symbol = :auto`: the format, `:jld2`, `:hdf5`, `:csv`, `:npy`, `:npz`, `:json` or
   `:fits`; `:auto` takes it from the extension.
 - `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The
-  coordinates (pixel centres, bin edges) are always kept.
+  coordinates (pixel centres, bin edges) are always kept. For loaded data: the quantities to write.
+- `units = nothing`: for loaded data, the unit of each of `vars`, as a list in the same order or by
+  name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples,
+  which do not know their units, the label to write; nothing is converted.
 - `source = nothing`: the data object or `InfoType` the result was computed from. Needed for
   arrays, numbers and timeseries tables, which do not carry it; a map, profile, phase or pdf
   carries it already.
@@ -445,7 +557,7 @@ Python and other C-order readers see the axes of an HDF5 or JLD2 array reversed 
 `a[i, j]` is `A[i+1, j+1]`. The sidecar states the layout of each file.
 
 # Returns
-The path of the data file, as a `String`.
+The path of the data file, as a `String`; with `.gz` if that was added.
 
 # Examples
 ```julia
@@ -457,7 +569,9 @@ exportdata(p, "fig3.csv"; length_unit=:kpc)         # x, y, sd, T per pixel
 prof = profile(gas, :r_cylinder, :rho; xunit=:kpc, unit=:nH)
 exportdata(prof, "fig4.csv"; note="Figure 4, radial density")
 
-exportdata((rho=getvar(gas, :rho, :nH), T=getvar(gas, :T, :K)), "cells.npz"; source=gas)
+exportdata(gas, "cells.h5"; vars=[:x, :y, :z, :rho], units=[:kpc, :kpc, :kpc, :nH], compress=true)
+exportdata((rho=getvar(gas, :rho, :nH), T=getvar(gas, :T, :K)), "cells.npz"; source=gas,
+           units=(rho=:nH, T=:K))
 
 using FITSIO
 exportdata(p, "fig3.fits"; length_unit=:kpc)
@@ -465,26 +579,33 @@ exportdata(p, "fig3.fits"; length_unit=:kpc)
 
 See also [`savemap`](@ref), [`savedata`](@ref), [`provenance`](@ref), [`export_vtk`](@ref).
 """
-function exportdata(result, file::AbstractString; format::Symbol=:auto, vars=nothing,
-                    source=nothing, length_unit::Symbol=:standard, sidecar::Bool=true,
+function exportdata(result, file::AbstractString; compress::Bool=false, format::Symbol=:auto,
+                    vars=nothing, units=nothing, source=nothing,
+                    length_unit::Symbol=:standard, sidecar::Bool=true,
                     anonymize::Bool=false, note::AbstractString="", include_script::Bool=false,
                     verbose::Bool=true)
     verbose = checkverbose(verbose)
     fmt = _export_format(file, format)
-    s = _select_export(_exportset(result; length_unit=length_unit), vars)
+    file, compress = _export_compression(file, fmt, compress)
+    fmt === :fits && _need_fitsio()                          # before anything is computed
+    s = result isa DataSetType && vars !== nothing ? _exportset_rows(result, vars, units) :
+        _label_units(_select_export(_exportset(result; length_unit=length_unit), vars), vars, units)
     isempty(s.arrays) && throw(ArgumentError("nothing to export"))
     dir = dirname(file)
     isempty(dir) || mkpath(dir)
-    fmt === :jld2 ? _export_jld2(file, s) :
-    fmt === :hdf5 ? _export_hdf5(file, s) :
-    fmt === :csv  ? _export_csv(file, s)  :
-    fmt === :npy  ? _export_npy(file, s)  :
-    fmt === :npz  ? _export_npz(file, s)  :
-    fmt === :json ? _export_json(file, s) : _export_fits_checked(file, s)
+    whole(f) = compress ? _export_gzip(f, file) : f(file)
+    fmt === :jld2 ? _export_jld2(file, s, compress) :
+    fmt === :hdf5 ? _export_hdf5(file, s, compress) :
+    fmt === :npy  ? _export_npy(file, s) :
+    fmt === :npz  ? _export_npz(file, s, compress) :
+    fmt === :csv  ? whole(path -> _export_csv(path, s)) :
+    fmt === :json ? whole(path -> _export_json(path, s)) :
+                    whole(path -> Base.invokelatest(_export_fits, s, path))
     sc = nothing
     if checksidecar(sidecar)
-        desc = merge(OrderedDict{String,Any}("format" => string(fmt), "layout" => _EXPORT_LAYOUT[fmt]),
-                     _export_meta(s))
+        desc = OrderedDict{String,Any}("format" => string(fmt), "layout" => _EXPORT_LAYOUT[fmt])
+        compress && (desc["compression"] = _COMPRESSION[fmt])
+        merge!(desc, _export_meta(s))
         sc = _write_sidecar(file, desc, source === nothing ? s.info : source;
                             anonymize=anonymize, note=note, include_script=include_script)
     end

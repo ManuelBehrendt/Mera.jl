@@ -2964,9 +2964,10 @@ julia> patchfile(info)
 ### `exportdata`
 
 ```julia
-exportdata(result, file; format=:auto, vars=nothing, source=nothing,
-           length_unit=:standard, sidecar=true, anonymize=false, note="",
+exportdata(result, file; compress=false, format=:auto, vars=nothing, units=nothing,
+           source=nothing, length_unit=:standard, sidecar=true, anonymize=false, note="",
            include_script=false, verbose=true) -> String
+exportdata(data, file; vars, units, compress=false, …) -> String
 ```
 
 Write a Mera result to a file that other tools read, and a sidecar `<file>.meta.json` that records what it holds and where it came from.
@@ -2981,7 +2982,8 @@ Use it to publish the data behind a figure, or to continue in Python, IDL or a s
       * a [`profile`](@ref), [`phase`](@ref) or [`pdf`](@ref) result;
       * a [`timeseries`](@ref) table;
       * a movie from [`getmovie`](@ref): the frames as a cube, plus `outputs` and `times`;
-      * an array, a number, or a NamedTuple of arrays, e.g. `getvar` columns. Pass `source` so the sidecar knows which snapshot they came from.
+      * an array, a number, or a NamedTuple of arrays, e.g. `getvar` columns. Pass `source` so the sidecar knows which snapshot they came from;
+      * loaded data (gas, particles, gravity, …): one row per cell or particle, with the quantities named in `vars`, anything [`getvar`](@ref) computes. A quantity that needs a centre, such as `:r_sphere`, comes from `getvar` with its `center`, in a NamedTuple.
   * `file::String`: the file to write. Its extension selects the format.
 
 | extension      | format                | holds                                                                         |
@@ -2994,10 +2996,14 @@ Use it to publish the data behind a figure, or to continue in Python, IDL or a s
 | `.json`        | JSON                  | all arrays, for small results (at most 10⁶ values)                            |
 | `.fits`        | FITS                  | one image per array, maps with a linear WCS; needs `using FITSIO`             |
 
+`.csv.gz`, `.json.gz` and `.fits.gz` write the same file compressed.
+
 **Keywords**
 
+  * `compress::Bool = false`: compress without loss. HDF5, JLD2 and NumPy archives are compressed inside and keep their name; h5py and numpy read them as before. CSV, JSON and FITS are gzipped and get `.gz` added to their name, which pandas and astropy open directly. A `.npy` file cannot be compressed. Smooth maps shrink a lot, noisy ones little, and writing takes longer.
   * `format::Symbol = :auto`: the format, `:jld2`, `:hdf5`, `:csv`, `:npy`, `:npz`, `:json` or `:fits`; `:auto` takes it from the extension.
-  * `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The coordinates (pixel centres, bin edges) are always kept.
+  * `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The coordinates (pixel centres, bin edges) are always kept. For loaded data: the quantities to write.
+  * `units = nothing`: for loaded data, the unit of each of `vars`, as a list in the same order or by name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples, which do not know their units, the label to write; nothing is converted.
   * `source = nothing`: the data object or `InfoType` the result was computed from. Needed for arrays, numbers and timeseries tables, which do not carry it; a map, profile, phase or pdf carries it already.
   * `length_unit::Symbol = :standard`: the unit of a map's pixel centres, extent and pixel size, e.g. `:kpc`. `:standard` keeps code units. Maps only.
   * `sidecar::Bool = true`: write `<file>.meta.json`. The global switch [`sidecar`](@ref) overrides it.
@@ -3010,7 +3016,7 @@ Python and other C-order readers see the axes of an HDF5 or JLD2 array reversed 
 
 **Returns**
 
-The path of the data file, as a `String`.
+The path of the data file, as a `String`; with `.gz` if that was added.
 
 **Examples**
 
@@ -3023,7 +3029,9 @@ exportdata(p, "fig3.csv"; length_unit=:kpc)         # x, y, sd, T per pixel
 prof = profile(gas, :r_cylinder, :rho; xunit=:kpc, unit=:nH)
 exportdata(prof, "fig4.csv"; note="Figure 4, radial density")
 
-exportdata((rho=getvar(gas, :rho, :nH), T=getvar(gas, :T, :K)), "cells.npz"; source=gas)
+exportdata(gas, "cells.h5"; vars=[:x, :y, :z, :rho], units=[:kpc, :kpc, :kpc, :nH], compress=true)
+exportdata((rho=getvar(gas, :rho, :nH), T=getvar(gas, :T, :K)), "cells.npz"; source=gas,
+           units=(rho=:nH, T=:K))
 
 using FITSIO
 exportdata(p, "fig3.fits"; length_unit=:kpc)
@@ -3234,7 +3242,7 @@ What [`simulationrecord`](@ref) returns: `data`, the record as an ordered dictio
 
 **Converts full simulation data into a compressed/uncompressed JLD2 format:**
 
-This function provides a comprehensive data conversion workflow for RAMSES simulation data, converting multiple data types into compressed JLD2 format with full benchmarking and  threading control capabilities.
+This function provides a comprehensive data conversion workflow for RAMSES simulation data, converting multiple data types into compressed JLD2 format with full benchmarking and  threading control capabilities. Snapshots of other codes read by a registered reader are converted too; they have no size per data type on disk, so the statistics use the size of the whole snapshot.
 
 **Features:**
 
@@ -5199,7 +5207,7 @@ Project particles onto a map, along a box axis or along any line of sight.
 The keywords of the grid method above apply, for the map grid, the region, the view, `fov` and the output, with these differences:
 
   * `binning::Symbol = :cic`: point particles are deposited by `:cic` or `:ngp`; `:overlap` and `:exact` fall back to `:cic`.
-  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 1.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
+  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
   * `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3, `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Each particle is spread as the column through its kernel along the line of sight. Every kernel has the same support, so a stored smoothing length keeps its meaning, and the map keeps the mass with any of them.
   * `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`, `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
@@ -5220,7 +5228,7 @@ julia> m = projection(part, :sd, :Msol_pc2; parttypes=[:stars], pxsize=[100, :pc
 
 julia> m = projection(part, :mass, :Msol; mode=:sum, pxsize=[1, :kpc]);   # mass per pixel
 
-julia> m = projection(gas_cells, :sd; weighting=:sph, sph_alpha=2.0);     # smoother kernels
+julia> m = projection(gas_cells, :sd; weighting=:sph, sph_alpha=4.0);     # smoother kernels
 ```
 
 The `:sph` and `:voronoi` totals and their dependence on the frame are explained on the Projections API page.
@@ -5822,7 +5830,7 @@ export_vtk(part::PartDataType, outprefix::String; scalars=[:mass], scalars_unit=
 
 Write cells or particles to VTK files, for 3-D viewers such as ParaView.
 
-Cells are written as points at their centres, one file per level (`<outprefix>_L<level>.vtu`, and `<outprefix>_vec_L<level>.vtu` for a vector), with multiblock files that collect them (`<outprefix>_scalar.vtm`, `<outprefix>_vector.vtm`). Particles are written as points to one file, `<outprefix>.vtu`.
+Cells are written as cubes of their size, one file per level (`<outprefix>_L<level>.vtu`, and `<outprefix>_vec_L<level>.vtu` for a vector), with multiblock files that collect them (`<outprefix>_scalar.vtm`, `<outprefix>_vector.vtm`). Particles are written as points to one file, `<outprefix>.vtu`.
 
 **Arguments**
 
@@ -5849,6 +5857,8 @@ Limits and output:
 
   * `max_particles::Int = 100_000_000`: particles only; the first `max_particles` rows are written.
   * `compress::Bool`: compress the files; on by default for cells, off for particles.
+  * `sidecar::Bool = true`: write `<file>.meta.json` next to every file: units, provenance, SHA-256. [`sidecar`](@ref)`(false)` stops all sidecars.
+  * `anonymize::Bool = false`, `note = ""`, `include_script::Bool = false`: for the sidecars, as in [`exportdata`](@ref).
   * `chunk_size::Int = 50000`: not used at present.
   * `verbose::Bool = true`: print progress.
   * `myargs::ArgumentsType`: set `verbose` in one object.
@@ -5862,7 +5872,7 @@ julia> export_vtk(gas, "vtk/galaxy"; scalars=[:rho, :T], scalars_unit=[:nH, :K],
 julia> export_vtk(stars, "vtk/stars"; scalars=[:mass, :age], scalars_unit=[:Msol, :Myr])
 ```
 
-See also [`savedata`](@ref).
+See also [`exportdata`](@ref), [`savedata`](@ref), [`readsidecar`](@ref).
 
 Returns, for cells, the written paths `(scalar_files, vector_files, scalar_vtm, vector_vtm)`, with `vector_vtm` empty without a vector; for particles, `nothing`.
 
