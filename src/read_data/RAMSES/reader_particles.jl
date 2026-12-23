@@ -336,8 +336,9 @@ function getparticledata_parallel( dataobject::InfoType,
     cpu_chunks = distribute_cpus_particles(cpu_list[1:ncpu_read], max_threads)
     
     # ===== EXECUTE PARALLEL READING =====
-    # Pre-allocate results array for thread safety
-    results = Vector{Any}(undef, length(cpu_chunks))
+    # One result per chunk. With fewer files than threads some chunks are empty: their slot
+    # must hold `nothing`, an unassigned slot cannot even be read by the filter below.
+    results = Vector{Any}(nothing, length(cpu_chunks))
     
     # Use Julia's threading to process chunks in parallel
     Threads.@threads for i in 1:length(cpu_chunks)
