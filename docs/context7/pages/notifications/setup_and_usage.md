@@ -42,7 +42,7 @@ Both are optional and independent, configure either, or both.
 
 | | **Email** | **Zulip** |
 |---|---|---|
-| Needs | the command-line `mail` client installed | a bot in your Zulip organization |
+| Needs | the command-line `mail` client installed | a bot in your Zulip organization, and `using HTTP` |
 | Config | `[email] to` | `[zulip] bot_email`, `api_key`, `server` |
 | Attachments | ✗ | ✓ images and files |
 | Channel/topic routing | ✗ (fixed subject `MERA`) | ✓ `zulip_channel=`, `zulip_topic=` |
@@ -52,6 +52,15 @@ Both are optional and independent, configure either, or both.
 that is configured and needs no credentials in the file. **Zulip** is the richer
 channel: it is the only one that carries the images and captured output shown
 below.
+
+Mera sends to Zulip with the HTTP package, which it does not load itself. Load it once per
+session, then `notifyme` reaches Zulip:
+
+```julia
+using Mera, HTTP
+```
+
+Without it, a configured Zulip prints a warning and only the email is sent.
 
 If only `[email]` is filled in, `notifyme` sends email only; only `[zulip]`,
 Zulip only; both, both; neither: it is a harmless no-op. The same script is

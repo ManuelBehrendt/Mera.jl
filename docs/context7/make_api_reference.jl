@@ -17,6 +17,7 @@
 
 using Mera
 using Markdown
+using REPL       # Base.Docs.parsedoc(::DocStr) is defined in REPL (docview.jl)
 
 const ROOT   = normpath(joinpath(@__DIR__, "..", ".."))
 const APIDIR = joinpath(ROOT, "docs", "src", "api")

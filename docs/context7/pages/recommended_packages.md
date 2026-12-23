@@ -76,8 +76,8 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 
 ## Timing, profiling and development
 
-- **BenchmarkTools.jl** (in Mera): `@btime`, which handles compilation and run-to-run noise
-- **TimerOutputs.jl** (in Mera): named timers inside your own code, to see where the time goes
+- **BenchmarkTools.jl**: `@btime`, which handles compilation and run-to-run noise
+- **TimerOutputs.jl**: named timers inside your own code, to see where the time goes
 - **ProgressMeter.jl** (in Mera): progress bars for long loops
 - **Revise.jl**: reloads edited code without restarting Julia
 - **ProfileView.jl**: a flame graph of a profile

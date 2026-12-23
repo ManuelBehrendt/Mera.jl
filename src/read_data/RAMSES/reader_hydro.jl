@@ -208,7 +208,7 @@ function gethydrodata(dataobject::InfoType,
     chunks = [cpu_list[i:min(i+chunk_size-1, ncpu_read)] for i in 1:chunk_size:ncpu_read]
 
     # Pre-allocate array to store results from each thread
-    chunk_results = Vector{Any}(undef, length(chunks))
+    chunk_results = Vector{CellColumns}(undef, length(chunks))
 
     # Setup thread-safe progress tracking
     progress_bar = nothing
@@ -232,13 +232,7 @@ function gethydrodata(dataobject::InfoType,
         chunk = chunks[chunk_idx]  # Get list of CPU files for this thread
         
         # Create thread-local data containers to avoid race conditions
-        vars_1D_local = ElasticArray{Float64}(undef, Nnvarh, 0)  # Hydro variables
-        if read_level
-            pos_1D_local = ElasticArray{Int}(undef, 4, 0)  # Position + level (AMR)
-        else
-            pos_1D_local = ElasticArray{Int}(undef, 3, 0)  # Position only (uniform)
-        end
-        cpus_1D_local = Int[]  # CPU numbers for each cell
+        local mine = CellColumns(Nnvarh, read_level)   # this thread's cells, in chunked columns
 
         # Process each CPU file in this thread's chunk
         for (local_k, icpu) in enumerate(chunk)
@@ -290,98 +284,50 @@ function gethydrodata(dataobject::InfoType,
 
                 skiplines(f_hydro, 6)  # Skip hydro file header
 
+                # where the levels begin, to read the file again record by record if needed
+                amr_start = position(f_amr.io)
+                var_start = position(f_hydro.io)
+                ncells_before = ncells(mine)
+
                 # ═══════════════════════════════════════════════════════════════
                 # SUBSECTION 7C: LOOP OVER AMR REFINEMENT LEVELS
                 # ═══════════════════════════════════════════════════════════════
-                
-                for ilevel=1:lmax
-                    # Calculate geometry parameters for this refinement level
-                    dx = 0.5^ilevel  # Cell size at this level
-                    nx_full = Int32(2^ilevel)
-                    ny_full = nx_full
-                    nz_full = nx_full
-                    xc = geometry(twotondim_float, ilevel, xc)  # Cell center offsets
 
-                    # Allocate work arrays for this level (only if grids exist)
-                    ngrida = local_ngridfile[icpu, ilevel]
-                    if ngrida > 0
-                        xg = zeros(kind, ngrida, dataobject.ndim)      # Grid center coordinates
-                        son = zeros(Int32, ngrida, twotondim)          # Refinement flags
-                        vara = zeros(kind, ngrida, twotondim, Nnvarh)  # Hydro variables
-                    end
+                for fast in (READ_OWN_BLOCKS[], false)
+                    complete = true
+                    for ilevel=1:lmax
+                        nx_full = Int32(2^ilevel)
+                        ny_full = nx_full
+                        nz_full = nx_full
+                        xc = geometry(twotondim_float, ilevel, xc)  # Cell center offsets
 
-                    # ═══════════════════════════════════════════════════════════
-                    # SUBSECTION 7D: LOOP OVER ALL DOMAINS (CPUs + BOUNDARIES)
-                    # ═══════════════════════════════════════════════════════════
-                    
-                    for j=1:(overview.nboundary+dataobject.ncpu)
-                        # Read AMR grid structure data
-                        if local_ngridfile[j, ilevel] > 0
-                            skiplines(f_amr, 3)  # Skip grid index information
+                        # this domain's grids at this level: centres, son indices, variables
+                        ngrida = local_ngridfile[icpu, ilevel]
+                        xg = zeros(kind, ngrida, dataobject.ndim)
+                        son = zeros(Int32, ngrida, twotondim)
+                        vara = zeros(kind, ngrida, twotondim, Nnvarh)
 
-                            # Read grid center coordinates
-                            for idim=1:dataobject.ndim
-                                if j == icpu && ngrida > 0
-                                    xg[:,idim] = read(f_amr, (kind, ngrida))
-                                else
-                                    skiplines(f_amr, 1)  # Skip other CPU's data
-                                end
-                            end
+                        complete = read_amr_level!(f_amr, local_ngridfile, icpu, ilevel,
+                                                   dataobject.ndim, twotondim, xg, son, fast) &&
+                                   read_var_level!(f_hydro, local_ngridfile, icpu, ilevel,
+                                                   twotondim, nvarh, nvarh_corr, vara, fast)
+                        complete || break
 
-                            # Skip parent and neighbor information
-                            skiplines(f_amr, 1 + (2*dataobject.ndim))
-
-                            # Read refinement information (son indices)
-                            for ind=1:twotondim
-                                if j == icpu && ngrida > 0
-                                    son[:,ind] = read(f_amr, (Int32, ngrida))
-                                else
-                                    skiplines(f_amr, 1)
-                                end
-                            end
-
-                            # Skip CPU mapping and refinement flags
-                            skiplines(f_amr, twotondim * 2)
+                        # Convert AMR grid data to cell-based data with spatial filtering
+                        if ngrida > 0
+                            collect_cells!(mine, ilevel, lmax, xg, xc, son, xbound,
+                                           nx_full, grid[ilevel], vara, global_k, read_cpu)
                         end
+                    end # End loop over AMR levels
+                    complete && break
 
-                        # ═══════════════════════════════════════════════════════
-                        # SUBSECTION 7E: READ HYDRO PHYSICAL VARIABLES
-                        # ═══════════════════════════════════════════════════════
-                        
-                        skiplines(f_hydro, 2)  # Skip hydro record headers
-
-                        if local_ngridfile[j, ilevel] > 0
-                            # Read all hydro variables for all cells in this grid
-                            for ind=1:twotondim  # Loop over cells in each grid
-                                for ivar=1:nvarh  # Loop over physical variables
-                                    if j == icpu && ngrida > 0
-                                        if nvarh_corr[ivar] != 0  # Only read requested variables
-                                            vara[:,ind,nvarh_corr[ivar]] = read(f_hydro,(kind, ngrida))
-                                        else
-                                            skiplines(f_hydro, 1)  # Skip unwanted variables
-                                        end
-                                    else
-                                        skiplines(f_hydro, 1)  # Skip other CPU's data
-                                    end
-                                end
-                            end
-                        end
-                    end
-
-                    # ═══════════════════════════════════════════════════════════
-                    # SUBSECTION 7F: PROCESS CELLS AND APPLY SPATIAL FILTERING
-                    # ═══════════════════════════════════════════════════════════
-                    
-                    # Convert AMR grid data to cell-based data with spatial filtering
-                    if ngrida > 0
-                        vars_1D_local, pos_1D_local, cpus_1D_local = 
-                            loopovercellshydro(twotondim, ngrida, ilevel, lmax,
-                                              xg, xc, son, xbound,
-                                              nx_full, ny_full, nz_full,
-                                              grid, vara, vars_1D_local, pos_1D_local,
-                                              read_cpu, cpus_1D_local, global_k, read_level)
-                    end
-                end # End loop over AMR levels
+                    # the file is not laid out as the block sizes assume: read it record by record
+                    @warn "$(basename(amrpath)) is not laid out as expected; reading it record by record" maxlog=1
+                    Threads.atomic_add!(FILES_READ_RECORD_BY_RECORD, 1)
+                    drop_cells!(mine, ncells_before)
+                    seek(f_amr.io, amr_start)
+                    seek(f_hydro.io, var_start)
+                end
 
                 # Close files for this CPU
                 close(f_amr)
@@ -410,7 +356,7 @@ function gethydrodata(dataobject::InfoType,
         end # End loop over files in chunk
         
         # Store this thread's results
-        chunk_results[chunk_idx] = (vars_1D_local, pos_1D_local, cpus_1D_local)
+        chunk_results[chunk_idx] = mine
 
     end # End multithreaded loop over chunks
 
@@ -423,45 +369,11 @@ function gethydrodata(dataobject::InfoType,
         println("\n✓ File processing complete! Combining results...")
     end
     
-    # Filter out any failed chunks (should be rare)
-    valid_results = filter(x -> x !== nothing, chunk_results)
-    
-    if !isempty(valid_results)
-        # Extract data arrays from each thread's results
-        vars_chunks = [result[1] for result in valid_results]   # Hydro variables
-        pos_chunks = [result[2] for result in valid_results]    # Cell positions
-        cpus_chunks = [result[3] for result in valid_results]   # CPU numbers
-        
-        # Fast concatenation using reduce (much faster than repeated append!)
-        vars_1D = reduce(hcat, vars_chunks)  # Horizontal concatenation for variables
-        pos_1D = reduce(hcat, pos_chunks)    # Horizontal concatenation for positions
-        cpus_1D = reduce(vcat, cpus_chunks)  # Vertical concatenation for CPU list
-    else
-        # Handle edge case where no data was found
-        vars_1D = ElasticArray{Float64}(undef, Nnvarh, 0)
-        if read_level
-            pos_1D = ElasticArray{Int}(undef, 4, 0)
-        else
-            pos_1D = ElasticArray{Int}(undef, 3, 0)
-        end
-        cpus_1D = Int[]
-    end
-
-    # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 9: FINAL OUTPUT AND RETURN
-    # ═══════════════════════════════════════════════════════════════════════════════
-    
     if verbose
         println("✓ Data combination complete!")
-        println("Final data size: $(size(vars_1D, 2)) cells, $(size(vars_1D, 1)) variables")
+        println("Final data size: $(ncells(chunk_results)) cells, $(Nnvarh) variables")
     end
-
-    # Return results based on whether CPU information was requested
-    if read_cpu
-        return vars_1D, pos_1D, cpus_1D
-    else
-        return vars_1D, pos_1D
-    end
+    return chunk_results     # the threads' cells; cells_table makes the table
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════════
@@ -487,113 +399,4 @@ function geometry(twotondim_float::Float64, ilevel::Int, xc::Array{Float64,2})
         xc[ind,3] = (iiz-0.5)*dx  # z-offset
     end
     return xc
-end
-
-# ═══════════════════════════════════════════════════════════════════════════════════
-# HELPER FUNCTION: PROCESS INDIVIDUAL CELLS AND APPLY SPATIAL FILTERING
-# ═══════════════════════════════════════════════════════════════════════════════════
-
-function loopovercellshydro(twotondim::Int,
-                            ngrida::Int32,
-                            ilevel::Int,
-                            lmax::Int,
-                            xg::Array{Float64,2},      # Grid center coordinates
-                            xc::Array{Float64,2},      # Cell center offsets
-                            son::Array{Int32,2},       # Refinement flags
-                            xbound::Array{Float64,1},  # Domain center
-                            nx_full::Int32,            # Grid resolution at this level
-                            ny_full::Int32,
-                            nz_full::Int32,
-                            grid::Array{LevelType,1},  # Spatial bounds for filtering
-                            vara::Array{Float64,3},    # Hydro variables
-                            vars_1D_local::ElasticArray{Float64,2,1},  # Thread-local variables
-                            pos_1D_local::ElasticArray{Int,2,1},       # Thread-local positions
-                            read_cpu::Bool,
-                            cpus_1D_local::Array{Int,1},     # Thread-local CPU numbers
-                            k::Int,                    # Current file index
-                            read_level::Bool)
-    """
-    THREAD-SAFE VERSION: Process each cell in the AMR grids using thread-local arrays.
-    
-    Key changes for thread safety:
-    1. Only modifies thread-local arrays (no shared state)
-    2. Pre-allocates temporary arrays for better performance
-    3. Batch append operations to reduce memory allocations
-    4. Returns updated thread-local arrays
-    """
-    
-    # Pre-allocate temporary arrays for batch operations
-    max_cells = ngrida * twotondim  # Maximum possible cells to add
-    temp_vars = Vector{Float64}()
-    temp_positions = Vector{Int}()
-    temp_cpus = Vector{Int}()
-    
-    # Pre-allocate with estimated capacity to reduce reallocations
-    sizehint!(temp_vars, max_cells * size(vara, 3))
-    sizehint!(temp_positions, max_cells * (read_level ? 4 : 3))
-    if read_cpu
-        sizehint!(temp_cpus, max_cells)
-    end
-    
-    # Process cells with spatial filtering
-    for ind=1:twotondim # Loop over cells in each grid (8 cells for 3D)
-        for i=1:ngrida  # Loop over all grids at this level
-            # Only process leaf cells (not refined further)
-            if !(son[i,ind] > 0 && ilevel < lmax)
-                
-                # Calculate absolute cell coordinates in the simulation domain
-                ix = floor(Int, (xg[i,1] + xc[ind,1] - xbound[1]) * nx_full) + 1
-                iy = floor(Int, (xg[i,2] + xc[ind,2] - xbound[2]) * ny_full) + 1
-                iz = floor(Int, (xg[i,3] + xc[ind,3] - xbound[3]) * nz_full) + 1
-
-                # Apply spatial filtering: only keep cells within requested bounds
-                if ix >= grid[ilevel].imin &&
-                   iy >= grid[ilevel].jmin &&
-                   iz >= grid[ilevel].kmin &&
-                   ix <= grid[ilevel].imax &&
-                   iy <= grid[ilevel].jmax &&
-                   iz <= grid[ilevel].kmax
-
-                    # THREAD-SAFE: Collect data in temporary arrays
-                    # Store hydro variables for this cell
-                    for var_idx = 1:size(vara, 3)
-                        push!(temp_vars, vara[i, ind, var_idx])
-                    end
-                    
-                    # Store position (and level for AMR)
-                    if read_level
-                        append!(temp_positions, [ix, iy, iz, ilevel])
-                    else
-                        append!(temp_positions, [ix, iy, iz])
-                    end
-                    
-                    # Store CPU number if requested
-                    if read_cpu 
-                        push!(temp_cpus, k) 
-                    end
-                end
-            end
-        end
-    end # End loop over cells
-
-    # THREAD-SAFE: Batch append to thread-local arrays (single operation per array)
-    if !isempty(temp_vars)
-        # Reshape temp_vars for proper appending to 2D ElasticArray
-        nvars = size(vara, 3)
-        ncells = div(length(temp_vars), nvars)
-        vars_matrix = reshape(temp_vars, nvars, ncells)
-        append!(vars_1D_local, vars_matrix)
-        
-        # Append positions
-        pos_dims = read_level ? 4 : 3
-        pos_matrix = reshape(temp_positions, pos_dims, ncells)
-        append!(pos_1D_local, pos_matrix)
-        
-        # Append CPU numbers
-        if read_cpu
-            append!(cpus_1D_local, temp_cpus)
-        end
-    end
-
-    return vars_1D_local, pos_1D_local, cpus_1D_local
 end

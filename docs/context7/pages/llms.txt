@@ -350,10 +350,10 @@ round-off.
 - Long runs: when a script takes more than a few minutes (`convertdata` over many outputs, a loop
   over a time series, a movie, a large load on a server), end it with `notifyme("…")`, or `bell()`
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
-  (`mera_config_example()` prints a template). Without a configuration it sends nothing. Never
-  write addresses or API keys into the script. `safe_execute("task") do … end` also reports a
-  failure, and `timed_notify("task", () -> …)` adds the run time. Suggest it for long runs only,
-  not in every snippet.
+  (`mera_config_example()` prints a template); Zulip also needs `using HTTP`. Without a
+  configuration it sends nothing. Never write addresses or API keys into the script.
+  `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
+  adds the run time. Suggest it for long runs only, not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight
 cubes, kinematic mock observations and their FITS export, a fly-through renderer, and a

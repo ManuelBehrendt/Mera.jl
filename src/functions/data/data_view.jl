@@ -191,8 +191,8 @@ _quiet_load(fpath, key) = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogg
 end
 
 # The conversion statistics that `convertdata` stored. Files written before 1.8.1 hold
-# TimerOutput objects, which a different TimerOutputs version cannot rebuild; the statistics are
-# a report, so an unreadable one must not stop `viewdata`.
+# TimerOutput objects, which Mera no longer loads the package for; the statistics are a report,
+# so an unreadable one must not stop `viewdata`.
 function _read_convertstat(fpath)
     try
         # opened directly, and with JLD2's "reconstructing" messages muted, so an old file gives
@@ -202,7 +202,7 @@ function _read_convertstat(fpath)
         end
     catch e
         @warn "viewdata: the conversion statistics in this file cannot be read with the installed " *
-              "packages (stored by an older TimerOutputs). The data itself is unaffected." maxlog=1
+              "packages (stored by Mera before 1.8.1). The data itself is unaffected." maxlog=1
         return Dict{String,Any}("unreadable" => sprint(showerror, e))
     end
 end
