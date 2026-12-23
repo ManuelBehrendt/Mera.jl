@@ -75,11 +75,11 @@ fits_one_record(ngridfile, ilevel) = 8 * Int64(maximum(view(ngridfile, :, ilevel
 function read_amr_block!(f, ngrid, ndim, twotondim, xg, son)
     skiplines(f, 3)                         # ind_grid, next, prev
     for idim in 1:ndim
-        xg[:, idim] = read(f, (Float64, ngrid))
+        read_record!(f, view(xg, :, idim))
     end
     skiplines(f, 1 + 2ndim)                 # father, neighbours
     for ind in 1:twotondim
-        son[:, ind] = read(f, (Int32, ngrid))
+        read_record!(f, view(son, :, ind))
     end
     skiplines(f, 2twotondim)                # cpu map, refinement flags
     return nothing
@@ -88,7 +88,7 @@ end
 function read_var_records!(f, ngrid, twotondim, nvar, var_corr, vara)
     for ind in 1:twotondim, ivar in 1:nvar
         if var_corr[ivar] != 0
-            vara[:, ind, var_corr[ivar]] = read(f, (Float64, ngrid))
+            read_record!(f, view(vara, :, ind, var_corr[ivar]))
         else
             skiplines(f, 1)
         end
@@ -173,12 +173,4 @@ function read_var_level!(f, ngridfile, icpu, ilevel, twotondim, nvar, var_corr, 
         end
     end
     return true
-end
-
-# Undo the cells a file added to the thread's arrays, to read the file again.
-function drop_cells!(vars, pos, cpus, n, read_cpu)
-    resize!(vars, size(vars, 1), n)
-    resize!(pos, size(pos, 1), n)
-    read_cpu && resize!(cpus, n)
-    return nothing
 end

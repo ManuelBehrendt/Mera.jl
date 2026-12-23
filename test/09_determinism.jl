@@ -5,9 +5,9 @@
 # -----
 # A small, focused test that catches one specific class of bug:
 # non-deterministic output from Mera's parallel table-construction
-# path.  `create_ultrafast_table` (called by `gethydro` / `getparticles` /
-# `getgravity`) uses `Threads.@threads` to fill table columns in
-# parallel.  If a race in that path produced ANY observable difference
+# path.  `cells_table` (called by `gethydro` / `getgravity` / `getrt`)
+# and `sorted_table` (called by `getparticles`) fill table columns on
+# several threads.  If a race in that path produced ANY observable difference
 # between runs, the repeated-call equality assertion below would fire.
 #
 # Historical note
@@ -74,8 +74,8 @@
 
     hydro = load_test_hydro(:spiral_clumps)
 
-    # Projection uses `Threads.@threads` for per-column work in
-    # `create_ultrafast_table` (src/read_data/RAMSES/gethydro.jl).
+    # The readers fill table columns on several threads in
+    # `cells_table` (src/read_data/RAMSES/reader_cells.jl).
     # Running the same projection twice and asserting bit-identical
     # output would catch a race condition that produces VISIBLY
     # different maps.  rtol is tight because we expect EXACT equality;

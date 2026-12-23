@@ -115,21 +115,12 @@ function getrt(dataobject::InfoType;
 
     ensure_optimal_io!(dataobject, verbose=false)
 
-    if read_cpu
-        vars_1D, pos_1D, cpus_1D = getrtdata(dataobject, length(nvar_list),
-                                     nvar_corr, lmax, ranges,
-                                     print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
-    else
-        vars_1D, pos_1D = getrtdata(dataobject, length(nvar_list),
-                                     nvar_corr, lmax, ranges,
-                                     print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
-        cpus_1D = nothing
-    end
+    cells = getrtdata(dataobject, length(nvar_list), nvar_corr, lmax, ranges, print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
 
     names_constr = preptablenames_rt(dataobject.rt_variable_list, nvar_list, read_cpu, isamr)
 
-    data = create_gravity_table(vars_1D, pos_1D, cpus_1D, names_constr, nvar_corr, nvar_i_list, read_cpu, isamr, verbose, max_threads)
-    vars_1D = nothing; pos_1D = nothing; cpus_1D = nothing; GC.gc()
+    data = cells_table(cells, nvar_corr, nvar_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
+    GC.gc()
 
     printtablememory(data, verbose)
 

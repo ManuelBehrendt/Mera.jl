@@ -208,7 +208,7 @@ function getrtdata(dataobject::InfoType,
     chunks = [cpu_list[i:min(i+chunk_size-1, ncpu_read)] for i in 1:chunk_size:ncpu_read]
 
     # Pre-allocate array to store results from each thread
-    chunk_results = Vector{Any}(undef, length(chunks))
+    chunk_results = Vector{CellColumns}(undef, length(chunks))
 
     # Setup thread-safe progress tracking
     progress_bar = nothing
@@ -232,13 +232,7 @@ function getrtdata(dataobject::InfoType,
         chunk = chunks[chunk_idx]  # Get list of CPU files for this thread
         
         # Create thread-local data containers to avoid race conditions
-        vars_1D_local = ElasticArray{Float64}(undef, Nnvarh, 0)  # Hydro variables
-        if read_level
-            pos_1D_local = ElasticArray{Int}(undef, 4, 0)  # Position + level (AMR)
-        else
-            pos_1D_local = ElasticArray{Int}(undef, 3, 0)  # Position only (uniform)
-        end
-        cpus_1D_local = Int[]  # CPU numbers for each cell
+        local mine = CellColumns(Nnvarh, read_level)   # this thread's cells, in chunked columns
 
         # Process each CPU file in this thread's chunk
         for (local_k, icpu) in enumerate(chunk)
@@ -293,7 +287,7 @@ function getrtdata(dataobject::InfoType,
                 # where the levels begin, to read the file again record by record if needed
                 amr_start = position(f_amr.io)
                 var_start = position(f_hydro.io)
-                ncells_before = size(vars_1D_local, 2)
+                ncells_before = ncells(mine)
 
                 # ═══════════════════════════════════════════════════════════════
                 # SUBSECTION 7C: LOOP OVER AMR REFINEMENT LEVELS
@@ -321,12 +315,8 @@ function getrtdata(dataobject::InfoType,
 
                         # Convert AMR grid data to cell-based data with spatial filtering
                         if ngrida > 0
-                            vars_1D_local, pos_1D_local, cpus_1D_local =
-                                loopovercellshydro(twotondim, ngrida, ilevel, lmax,
-                                                  xg, xc, son, xbound,
-                                                  nx_full, ny_full, nz_full,
-                                                  grid, vara, vars_1D_local, pos_1D_local,
-                                                  read_cpu, cpus_1D_local, global_k, read_level)
+                            collect_cells!(mine, ilevel, lmax, xg, xc, son, xbound,
+                                           nx_full, grid[ilevel], vara, global_k, read_cpu)
                         end
                     end # End loop over AMR levels
                     complete && break
@@ -334,7 +324,7 @@ function getrtdata(dataobject::InfoType,
                     # the file is not laid out as the block sizes assume: read it record by record
                     @warn "$(basename(amrpath)) is not laid out as expected; reading it record by record" maxlog=1
                     Threads.atomic_add!(FILES_READ_RECORD_BY_RECORD, 1)
-                    drop_cells!(vars_1D_local, pos_1D_local, cpus_1D_local, ncells_before, read_cpu)
+                    drop_cells!(mine, ncells_before)
                     seek(f_amr.io, amr_start)
                     seek(f_hydro.io, var_start)
                 end
@@ -366,7 +356,7 @@ function getrtdata(dataobject::InfoType,
         end # End loop over files in chunk
         
         # Store this thread's results
-        chunk_results[chunk_idx] = (vars_1D_local, pos_1D_local, cpus_1D_local)
+        chunk_results[chunk_idx] = mine
 
     end # End multithreaded loop over chunks
 
@@ -379,48 +369,13 @@ function getrtdata(dataobject::InfoType,
         println("\n✓ File processing complete! Combining results...")
     end
     
-    # Filter out any failed chunks (should be rare)
-    valid_results = filter(x -> x !== nothing, chunk_results)
-    
-    if !isempty(valid_results)
-        # Extract data arrays from each thread's results
-        vars_chunks = [result[1] for result in valid_results]   # Hydro variables
-        pos_chunks = [result[2] for result in valid_results]    # Cell positions
-        cpus_chunks = [result[3] for result in valid_results]   # CPU numbers
-        
-        # Fast concatenation using reduce (much faster than repeated append!)
-        vars_1D = reduce(hcat, vars_chunks)  # Horizontal concatenation for variables
-        pos_1D = reduce(hcat, pos_chunks)    # Horizontal concatenation for positions
-        cpus_1D = reduce(vcat, cpus_chunks)  # Vertical concatenation for CPU list
-    else
-        # Handle edge case where no data was found
-        vars_1D = ElasticArray{Float64}(undef, Nnvarh, 0)
-        if read_level
-            pos_1D = ElasticArray{Int}(undef, 4, 0)
-        else
-            pos_1D = ElasticArray{Int}(undef, 3, 0)
-        end
-        cpus_1D = Int[]
-    end
-
-    # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 9: FINAL OUTPUT AND RETURN
-    # ═══════════════════════════════════════════════════════════════════════════════
-    
     if verbose
         println("✓ Data combination complete!")
-        println("Final data size: $(size(vars_1D, 2)) cells, $(size(vars_1D, 1)) variables")
+        println("Final data size: $(ncells(chunk_results)) cells, $(Nnvarh) variables")
     end
-
-    # Return results based on whether CPU information was requested
-    if read_cpu
-        return vars_1D, pos_1D, cpus_1D
-    else
-        return vars_1D, pos_1D
-    end
+    return chunk_results     # the threads' cells; cells_table makes the table
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════════
 # HELPER FUNCTION: CALCULATE CELL GEOMETRY FOR AMR GRIDS
 # ═══════════════════════════════════════════════════════════════════════════════════
-
