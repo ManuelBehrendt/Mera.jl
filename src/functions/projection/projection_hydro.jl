@@ -838,22 +838,9 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
             imaps[var] = zeros(Float64, length1, length2)
         end
         
-        grid_extent::NTuple{4,Float64} = if direction == :z
-            # For z-direction: use xrange and yrange for 2D projection plane
-            # Keep grid extent aligned with data boundaries for proper pixel mapping
-            (ranges[1]*boxlen, ranges[2]*boxlen, 
-             ranges[3]*boxlen, ranges[4]*boxlen)
-        elseif direction == :y  
-            # For y-direction: use xrange and zrange for 2D projection plane
-            (ranges[1]*boxlen, ranges[2]*boxlen, 
-             ranges[5]*boxlen, ranges[6]*boxlen)
-        elseif direction == :x
-            # For x-direction: use yrange and zrange for 2D projection plane
-            (ranges[3]*boxlen, ranges[4]*boxlen, 
-             ranges[5]*boxlen, ranges[6]*boxlen)
-        else
-            error("Invalid direction: $direction")
-        end
+        # The picture is the range rounded outwards to whole pixels (prep_maps), and the cells are
+        # laid on exactly those pixels. Using the range as given would stretch the grid.
+        grid_extent::NTuple{4,Float64} = (extent[1], extent[2], extent[3], extent[4])
         grid_resolution::NTuple{2,Int} = (length1, length2)
 
         # Verify consistent array sizes after prep_data
@@ -1814,8 +1801,8 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent = extent .* boxlen ./ res
 
         # for radius and ϕ-angle map
-        length1_center = (data_centerm[1] -xmin ) * boxlen
-        length2_center = (data_centerm[2] -ymin ) * boxlen
+        length1_center = data_centerm[1] * boxlen - extent[1]
+        length2_center = data_centerm[2] * boxlen - extent[3]
 
     elseif direction == :y
         x_coord = :cx
@@ -1837,8 +1824,8 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent = extent .* boxlen ./ res
 
         # for radius and ϕ-angle map
-        length1_center = (data_centerm[1] -xmin ) * boxlen
-        length2_center = (data_centerm[3] -zmin ) * boxlen
+        length1_center = data_centerm[1] * boxlen - extent[1]
+        length2_center = data_centerm[3] * boxlen - extent[3]
 
      elseif direction == :x
         x_coord = :cy
@@ -1860,8 +1847,8 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent = extent .* boxlen ./ res
 
         # for radius and ϕ-angle map
-        length1_center = (data_centerm[2] -ymin ) * boxlen
-        length2_center = (data_centerm[3] -zmin ) * boxlen
+        length1_center = data_centerm[2] * boxlen - extent[1]
+        length2_center = data_centerm[3] * boxlen - extent[3]
     end
 
     # prepare maps
