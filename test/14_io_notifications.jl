@@ -66,6 +66,7 @@
 # If ZULIP_AVAILABLE is false, the Zulip-specific block is skipped.
 
 using Dates
+using HTTP      # loads MeraHTTPExt, which sends the Zulip messages
 
 @testset "I/O and Notifications" begin
 
@@ -306,6 +307,9 @@ end
 # B.5  Zulip messaging stack (requires ~/zulip.txt credentials)
 # ----------------------------------------------------------------------------
 ZULIP_AVAILABLE = isfile(joinpath(homedir(), "zulip.txt"))
+
+# Mera sends to Zulip through the extension MeraHTTPExt, loaded by `using HTTP` at the top
+@test Mera._zulip_available()
 
 if ZULIP_AVAILABLE
     # Testing strategy for the Zulip block
