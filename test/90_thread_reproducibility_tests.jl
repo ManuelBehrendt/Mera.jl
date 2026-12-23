@@ -104,3 +104,15 @@ end
         end
     end
 end
+
+# More threads than files: the parallel particle reader left the result slots of idle threads
+# unset, failed on them and read everything again with one thread, with a warning.
+if PUBLIC_AVAILABLE
+    @testset "particles: more threads than files" begin
+        info = getinfo(1, PUBLIC_FIXTURES[:legacy_particles3d].path; verbose=false)
+        @test info.ncpu < 4
+        p1 = getparticles(info; max_threads=1, verbose=false, show_progress=false)
+        p4 = @test_logs min_level=Base.CoreLogging.Warn getparticles(info; max_threads=4, verbose=true, show_progress=false)
+        @test p1.data == p4.data
+    end
+end
