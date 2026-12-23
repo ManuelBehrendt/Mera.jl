@@ -289,98 +289,54 @@ function getgravitydata(dataobject::InfoType,
                 f_grav = FortranFile(gravpath)
                 skiplines(f_grav, 4) # Skip gravity file header
 
+                # where the levels begin, to read the file again record by record if needed
+                amr_start = position(f_amr.io)
+                var_start = position(f_grav.io)
+                ncells_before = size(vars_1D_local, 2)
+
                 # ═══════════════════════════════════════════════════════════════
                 # SUBSECTION 7C: LOOP OVER AMR REFINEMENT LEVELS
                 # ═══════════════════════════════════════════════════════════════
 
-                for ilevel=1:lmax
-                    # Calculate geometry parameters for this refinement level
-                    dx = 0.5^ilevel # Cell size at this level
-                    nx_full = Int32(2^ilevel)
-                    ny_full = nx_full
-                    nz_full = nx_full
-                    xc = geometry(twotondim_float, ilevel, xc) # Cell center offsets
+                for fast in (READ_OWN_BLOCKS[], false)
+                    complete = true
+                    for ilevel=1:lmax
+                        nx_full = Int32(2^ilevel)
+                        ny_full = nx_full
+                        nz_full = nx_full
+                        xc = geometry(twotondim_float, ilevel, xc)  # Cell center offsets
 
-                    # Allocate work arrays for this level (only if grids exist)
-                    ngrida = local_ngridfile[icpu, ilevel]
-                    if ngrida > 0
-                        xg = zeros(kind, ngrida, dataobject.ndim) # Grid center coordinates
-                        son = zeros(Int32, ngrida, twotondim) # Refinement flags
-                        vara = zeros(kind, ngrida, twotondim, Nnvarh) # Gravity variables
-                    end
+                        # this domain's grids at this level: centres, son indices, variables
+                        ngrida = local_ngridfile[icpu, ilevel]
+                        xg = zeros(kind, ngrida, dataobject.ndim)
+                        son = zeros(Int32, ngrida, twotondim)
+                        vara = zeros(kind, ngrida, twotondim, Nnvarh)
 
-                    # ═══════════════════════════════════════════════════════════
-                    # SUBSECTION 7D: LOOP OVER ALL DOMAINS (CPUs + BOUNDARIES)
-                    # ═══════════════════════════════════════════════════════════
+                        complete = read_amr_level!(f_amr, local_ngridfile, icpu, ilevel,
+                                                   dataobject.ndim, twotondim, xg, son, fast) &&
+                                   read_var_level!(f_grav, local_ngridfile, icpu, ilevel,
+                                                   twotondim, nvarh, nvarh_corr, vara, fast)
+                        complete || break
 
-                    for j=1:(overview.nboundary+dataobject.ncpu)
-                        # Read AMR grid structure data
-                        if local_ngridfile[j, ilevel] > 0
-                            skiplines(f_amr, 3) # Skip grid index information
-
-                            # Read grid center coordinates
-                            for idim=1:dataobject.ndim
-                                if j == icpu && ngrida > 0
-                                    xg[:,idim] = read(f_amr, (kind, ngrida))
-                                else
-                                    skiplines(f_amr, 1) # Skip other CPU's data
-                                end
-                            end
-
-                            # Skip parent and neighbor information
-                            skiplines(f_amr, 1 + (2*dataobject.ndim))
-
-                            # Read refinement information (son indices)
-                            for ind=1:twotondim
-                                if j == icpu && ngrida > 0
-                                    son[:,ind] = read(f_amr, (Int32, ngrida))
-                                else
-                                    skiplines(f_amr, 1)
-                                end
-                            end
-
-                            # Skip CPU mapping and refinement flags
-                            skiplines(f_amr, twotondim * 2)
+                        # Convert AMR grid data to cell-based data with spatial filtering
+                        if ngrida > 0
+                            vars_1D_local, pos_1D_local, cpus_1D_local =
+                                loopovercellsgravity(twotondim, ngrida, ilevel, lmax,
+                                                   xg, xc, son, xbound,
+                                                   nx_full, ny_full, nz_full,
+                                                   grid, vara, vars_1D_local, pos_1D_local,
+                                                   read_cpu, cpus_1D_local, global_k, read_level)
                         end
+                    end # End loop over AMR levels
+                    complete && break
 
-                        # ═══════════════════════════════════════════════════════
-                        # SUBSECTION 7E: READ GRAVITY PHYSICAL VARIABLES
-                        # ═══════════════════════════════════════════════════════
-
-                        skiplines(f_grav, 2) # Skip gravity record headers
-
-                        if local_ngridfile[j, ilevel] > 0
-                            # Read all gravity variables for all cells in this grid
-                            for ind=1:twotondim # Loop over cells in each grid
-                                for ivar=1:nvarh # Loop over physical variables
-                                    if j == icpu && ngrida > 0
-                                        if nvarh_corr[ivar] != 0 # Only read requested variables
-                                            vara[:,ind,nvarh_corr[ivar]] = read(f_grav,(kind, ngrida))
-                                        else
-                                            skiplines(f_grav, 1) # Skip unwanted variables
-                                        end
-                                    else
-                                        skiplines(f_grav, 1) # Skip other CPU's data
-                                    end
-                                end
-                            end
-                        end
-                    end
-
-                    # ═══════════════════════════════════════════════════════════
-                    # SUBSECTION 7F: PROCESS CELLS AND APPLY SPATIAL FILTERING
-                    # ═══════════════════════════════════════════════════════════
-
-                    # Convert AMR grid data to cell-based data with spatial filtering
-                    if ngrida > 0
-                        vars_1D_local, pos_1D_local, cpus_1D_local = 
-                            loopovercellsgravity(twotondim, ngrida, ilevel, lmax,
-                                               xg, xc, son, xbound,
-                                               nx_full, ny_full, nz_full,
-                                               grid, vara, vars_1D_local, pos_1D_local,
-                                               read_cpu, cpus_1D_local, global_k, read_level)
-                    end
-                end # End loop over AMR levels
+                    # the file is not laid out as the block sizes assume: read it record by record
+                    @warn "$(basename(amrpath)) is not laid out as expected; reading it record by record" maxlog=1
+                    Threads.atomic_add!(FILES_READ_RECORD_BY_RECORD, 1)
+                    drop_cells!(vars_1D_local, pos_1D_local, cpus_1D_local, ncells_before, read_cpu)
+                    seek(f_amr.io, amr_start)
+                    seek(f_grav.io, var_start)
+                end
 
                 # Close files for this CPU
                 close(f_amr)
