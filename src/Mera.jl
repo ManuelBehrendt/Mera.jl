@@ -491,6 +491,7 @@ include("read_data/RAMSES/hilbert3d.jl")
 
 # Data reader
 include("read_data/RAMSES/sorted_table.jl")      # the sorted table all RAMSES readers return
+include("read_data/RAMSES/reader_cells.jl")      # the cells the hydro, gravity and rt readers keep, as columns
 include("read_data/RAMSES/reader_blocks.jl")     # how the hydro, gravity and rt readers find their blocks
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")

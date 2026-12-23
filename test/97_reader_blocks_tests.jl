@@ -108,12 +108,7 @@
                 @test all(l -> slow[l][1:3] == expected(icpu, l), 1:nlev)
             end
         end
-        # a reader undoes what a file added before it gave up
-        vars, pos, cpus = Mera.ElasticArray{Float64}(undef, 2, 0), Mera.ElasticArray{Int}(undef, 4, 0), Int[]
-        append!(vars, rand(2, 5)); append!(pos, rand(1:9, 4, 5)); append!(cpus, 1:5)
-        keep = (copy(vars[:, 1:3]), copy(pos[:, 1:3]))
-        Mera.drop_cells!(vars, pos, cpus, 3, true)
-        @test (vars, pos, cpus) == (keep..., [1, 2, 3])
+        # that a reader undoes what a file added is tested in 98_reader_cells_tests.jl
     end
 
     if !PUBLIC_AVAILABLE

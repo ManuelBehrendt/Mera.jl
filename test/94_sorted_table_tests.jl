@@ -4,6 +4,8 @@
 # whole rows and becomes about ten times slower from 11 columns on. The old call is the oracle:
 # names, key, column types and every bit must agree, also the order among equal keys.
 
+using Random
+
 @testset "sorted_table equals IndexedTables.table" begin
     rng = Random.MersenneTwister(94)
     same(a, b) = begin
