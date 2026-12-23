@@ -116,6 +116,8 @@ if isempty(_focus)
         tinclude("91_simulation_record_tests.jl")  # simulationrecord and datacite
         tinclude("92_bundle_tests.jl")             # bundle (RO-Crate) and meraproject
         tinclude("94_sorted_table_tests.jl")       # data-free: the readers' table equals IndexedTables.table bit for bit
+        tinclude("95_projection_depth_tests.jl")   # data-free: a depth range selects the cells that reach into it, no more
+        tinclude("96_projection_pixel_grid_tests.jl")   # data-free: a picture of a range is that piece of the whole-box map
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities

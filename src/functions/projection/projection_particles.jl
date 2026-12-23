@@ -1285,8 +1285,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         extent=[r1-1,r2-1,r3-1,r4-1] .* dataobject.boxlen ./ res
         ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
         extent_center= [extent[1]-rl[1], extent[2]-rl[1], extent[3]-rl[2], extent[4]-rl[2]]
-        length1_center = (data_centerm[1] -xmin) * boxlen
-        length2_center = (data_centerm[2] -ymin) * boxlen
+        length1_center = data_centerm[1] * boxlen - extent[1]
+        length2_center = data_centerm[2] * boxlen - extent[3]
 
 
     elseif direction == :y
@@ -1299,8 +1299,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         extent=[r1-1,r2-1,r5-1,r6-1] .* dataobject.boxlen ./ res
         ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
         extent_center= [extent[1]-rl[1], extent[2]-rl[1], extent[3]-rl[3], extent[4]-rl[3]]
-        length1_center = (data_centerm[1] -xmin) * boxlen
-        length2_center = (data_centerm[3] -zmin) * boxlen
+        length1_center = data_centerm[1] * boxlen - extent[1]
+        length2_center = data_centerm[3] * boxlen - extent[3]
 
     elseif direction == :x
         # range on maximum used grid
@@ -1311,8 +1311,8 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         extent=[r3-1,r4-1,r5-1,r6-1] .* dataobject.boxlen ./ res
         ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
         extent_center= [extent[1]-rl[2], extent[2]-rl[2], extent[3]-rl[3], extent[4]-rl[3]]
-        length1_center = (data_centerm[2] -ymin) * boxlen
-        length2_center = (data_centerm[3] -zmin) * boxlen
+        length1_center = data_centerm[2] * boxlen - extent[1]
+        length2_center = data_centerm[3] * boxlen - extent[3]
     end
 
 
