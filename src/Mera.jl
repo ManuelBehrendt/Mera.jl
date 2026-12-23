@@ -35,7 +35,6 @@ using SparseArrays
 import NearestNeighbors: KDTree, nn, knn   # Voronoi projection; neighbour-based smoothing lengths
 
 # External libraries
-using BenchmarkTools
 using FortranFiles
 using IndexedTables
 using DataStructures
@@ -52,12 +51,10 @@ using FileIO
 using HDF5            # Chombo / PLUTO-AMR reader (read_data/PLUTO/reader_chombo.jl)
 using JSON3
 import SHA            # SHA-256 of saved files and run inputs, in the sidecars
-using HTTP
 using MacroTools
 using JLD2, CodecZlib, CodecBzip2, CodecLz4
 using JLD2Lz4   # provides Lz4Filter — registers JLD2's LZ4 filter so loaddata can READ and savedata can WRITE LZ4 on JLD2 0.6
 using TranscodingStreams
-using TimerOutputs
 using WAV
 using WriteVTK
 
@@ -728,7 +725,10 @@ function __init__()
         nt == 1 && println( "start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more")
         println()
     else
-        @info "Mera$vstr"
+        # looks like `@info`, but the first log message of a session compiles the logging system,
+        # which costs ~0.4 s after Mera's dependencies are loaded
+        printstyled(stderr, "[ Info: "; bold=true, color=Base.info_color())
+        println(stderr, "Mera$vstr")
     end
     return nothing
 end

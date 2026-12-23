@@ -1,3 +1,19 @@
+# `@section timers "name" ex` runs `ex` and adds its time, its allocated bytes and one call to
+# `timers["name"]` as `(time_s, allocated_bytes, calls)`. `ex` may be an assignment `x = f()`.
+macro section(timers, name, ex)
+    if Meta.isexpr(ex, :(=))
+        lhs, rhs = ex.args
+        return esc(:($lhs = _add_section!($timers, $name, @timed $rhs)))
+    end
+    return esc(:(_add_section!($timers, $name, @timed $ex)))
+end
+
+function _add_section!(timers, name, s)
+    t, b, n = get(timers, name, (0.0, 0, 0))
+    timers[name] = (t + s.time, b + s.bytes, n + 1)
+    return s.value
+end
+
 # Bytes one data type takes in the snapshot, from storageoverview; 0 where it does not say
 _stored_size(si, k::Symbol) = get(si, k, 0)
 
@@ -106,7 +122,8 @@ return statistics_dictionary
 
 ## Return Value:
 Returns a comprehensive statistics dictionary containing:
-- **`TimerOutputs`**: Detailed timing for reading/writing operations
+- **`TimerOutputs`**: time, allocated bytes and calls of each reading and writing step, as
+  `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` (the key keeps its old name)
 - **`threading`**: Threading configuration and system information  
 - **`benchmark`**: Performance metrics, compression ratios, processing times
 - **`viewdata`**: Metadata about the converted dataset
@@ -306,8 +323,8 @@ function convertdata(output::Int;
     threading_info = Dict() # Threading configuration details
     
     # Initialize timing objects for detailed performance measurement
-    lt = TimerOutput() # Timer for data loading operations
-    wt = TimerOutput() # Timer for data writing operations
+    lt = Dict{String,Any}() # reading steps: name => (time_s, allocated_bytes, calls)
+    wt = Dict{String,Any}() # writing steps, the same
 
     # Store comprehensive threading configuration information
     threading_info["max_threads_requested"] = max_threads
@@ -364,7 +381,7 @@ function convertdata(output::Int;
         end
         
         # Load hydro data with timing measurement and threading
-        @timeit lt "hydro" gas = gethydro(info, 
+        @section lt "hydro" gas = gethydro(info, 
                                          lmax=lmax, 
                                          smallr=smallr,
                                          smallc=smallc,
@@ -389,7 +406,7 @@ function convertdata(output::Int;
 
         # Write data to JLD2 file with timing measurement
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "hydro" savedata(gas, 
+        @section wt "hydro" savedata(gas, 
                                    path=fpath, 
                                    fname=fname, 
                                    fmode=fmode, 
@@ -412,7 +429,7 @@ function convertdata(output::Int;
         end
         
         # Load gravity data with timing measurement and threading
-        @timeit lt "gravity" grav = getgravity(info, 
+        @section lt "gravity" grav = getgravity(info, 
                                               lmax=lmax,
                                               xrange=xrange, 
                                               yrange=yrange, 
@@ -435,7 +452,7 @@ function convertdata(output::Int;
 
         # Write gravity data to file
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "gravity" savedata(grav, 
+        @section wt "gravity" savedata(grav, 
                                      path=fpath, 
                                      fname=fname, 
                                      fmode=fmode, 
@@ -458,7 +475,7 @@ function convertdata(output::Int;
         end
         
         # Load particle data with threading support
-        @timeit lt "particles" part = getparticles(info,
+        @section lt "particles" part = getparticles(info,
                                                   xrange=xrange, 
                                                   yrange=yrange, 
                                                   zrange=zrange,
@@ -480,7 +497,7 @@ function convertdata(output::Int;
 
         # Write particle data to file
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "particles" savedata(part, 
+        @section wt "particles" savedata(part, 
                                        path=fpath, 
                                        fname=fname, 
                                        fmode=fmode, 
@@ -504,7 +521,7 @@ function convertdata(output::Int;
         
         # Load clumps data WITHOUT threading (clumps data doesn't benefit from threading)
         # Note: max_threads parameter intentionally NOT passed to getclumps
-        @timeit lt "clumps" clumps = getclumps(info,
+        @section lt "clumps" clumps = getclumps(info,
                                               xrange=xrange, 
                                               yrange=yrange, 
                                               zrange=zrange,
@@ -518,7 +535,7 @@ function convertdata(output::Int;
 
         # Write clumps data to file
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "clumps" savedata(clumps, 
+        @section wt "clumps" savedata(clumps, 
                                     path=fpath, 
                                     fname=fname, 
                                     fmode=fmode, 
@@ -542,7 +559,7 @@ function convertdata(output::Int;
             println("- sinks (single-threaded: threading not applied)")
         end
 
-        @timeit lt "sinks" sinks = getsinks(info,
+        @section lt "sinks" sinks = getsinks(info,
                                             xrange=xrange,
                                             yrange=yrange,
                                             zrange=zrange,
@@ -554,7 +571,7 @@ function convertdata(output::Int;
         storage_tot += _stored_size(si, :sink)
 
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "sinks" savedata(sinks,
+        @section wt "sinks" savedata(sinks,
                                     path=fpath,
                                     fname=fname,
                                     fmode=fmode,
@@ -576,7 +593,7 @@ function convertdata(output::Int;
         end
 
         # Load RT data (photon density + flux per group) with threading support
-        @timeit lt "rt" rt = getrt(info,
+        @section lt "rt" rt = getrt(info,
                                    lmax=lmax,
                                    xrange=xrange,
                                    yrange=yrange,
@@ -599,7 +616,7 @@ function convertdata(output::Int;
 
         # Write RT data to file
         first_flag, fmode = JLD2flag(first_flag)
-        @timeit wt "rt" savedata(rt,
+        @section wt "rt" savedata(rt,
                                  path=fpath,
                                  fname=fname,
                                  fmode=fmode,
@@ -692,11 +709,9 @@ function convertdata(output::Int;
     overview["viewdata"] = viewdata(output, path=fpath, fname=fname, verbose=false) # Dataset metadata
     overview["size"] = mem                # Memory and storage information
 
-    # Store the statistics in the file. The timers go in as plain numbers: a stored TimerOutput
-    # object ties the file to that package's internal layout, and TimerOutputs 1.x cannot read
-    # the ones written under 0.5. The returned `overview` keeps the TimerOutput objects.
+    # Store the statistics in the file. The timers are plain numbers; the key keeps its old
+    # name "TimerOutputs" so files from all versions read the same way.
     stored = copy(overview)
-    stored["TimerOutputs"] = Dict(k => _timer_table(v) for (k, v) in rw)
     jld2mode = "a+" # append mode to add metadata to existing file
     jldopen(fullpath, jld2mode) do f
         f["convertstat"] = stored
@@ -706,13 +721,6 @@ function convertdata(output::Int;
     return overview
 end
 
-# The sections of a TimerOutput as plain data, `name => (time_s, allocated_bytes, calls)`, so a
-# mera file never stores a TimerOutputs type (see the convertstat block above).
-_timer_table(t::TimerOutput) =
-    Dict{String,Any}(name => (TimerOutputs.time(sub) / 1e9, TimerOutputs.allocated(sub),
-                              TimerOutputs.ncalls(sub))
-                     for (name, sub) in t.inner_timers)
-_timer_table(x) = x
 
 # ============================================================================
 # HELPER FUNCTION: JLD2 FILE MODE DETERMINATION

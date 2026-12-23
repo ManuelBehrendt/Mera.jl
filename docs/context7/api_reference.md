@@ -3213,7 +3213,7 @@ return statistics_dictionary
 
 Returns a comprehensive statistics dictionary containing:
 
-  * **`TimerOutputs`**: Detailed timing for reading/writing operations
+  * **`TimerOutputs`**: time, allocated bytes and calls of each reading and writing step, as `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` (the key keeps its old name)
   * **`threading`**: Threading configuration and system information
   * **`benchmark`**: Performance metrics, compression ratios, processing times
   * **`viewdata`**: Metadata about the converted dataset
@@ -4272,7 +4272,7 @@ server    = "https://zulip.example.com"
 
 **Email** additionally needs the command-line `mail` client installed; Mera pipes the message to it. Nothing is sent if `[email] to` is unset.
 
-**Zulip** needs all three keys. It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
+**Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera does not load it itself). It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
 
 Every value can also come from an environment variable — `MERA_EMAIL_TO`, `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` — which take precedence over the file and keep secrets off disk. The legacy `email.txt`, `zulip.txt` and `bell.txt` in `$HOME` still work; `~/.mera.toml` wins where both exist. See [`mera_config`](@ref).
 
