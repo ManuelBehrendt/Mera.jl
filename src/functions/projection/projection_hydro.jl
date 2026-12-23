@@ -1888,11 +1888,13 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
         final_mask = mask
         mask_applied = !skipmask
         
-        # Apply z-range masking with improved thin range handling
+        # Apply z-range masking with improved thin range handling. Cell c of level l covers
+        # [c-1, c]/2^l, so the cells that reach into [lo, hi] are floor(lo*2^l)+1 to ceil(hi*2^l),
+        # the same rule as for the picture axes (prep_level_range).
         if rangez[1] != rangez[2]
             # Normal range case: rangez[1] != rangez[2]
             if rangez[1] != 0.
-                mask_zmin = zval .>= floor.(Int, rangez[1] .* 2 .^lvl)
+                mask_zmin = zval .>= floor.(Int, rangez[1] .* 2 .^lvl) .+ 1
                 if mask_applied
                     final_mask = final_mask .* mask_zmin
                 else
@@ -1922,7 +1924,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             z_min_tol = target_z - tolerance
             z_max_tol = target_z + tolerance
             
-            mask_z_slice = (zval .>= floor.(Int, z_min_tol .* 2 .^lvl)) .& 
+            mask_z_slice = (zval .>= floor.(Int, z_min_tol .* 2 .^lvl) .+ 1) .& 
                           (zval .<= ceil.(Int, z_max_tol .* 2 .^lvl))
             
             if mask_applied
