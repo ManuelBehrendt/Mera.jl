@@ -139,8 +139,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:24:14.450
+Mera v1.11.3 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-24T12:53:57.950
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -173,6 +173,7 @@ clumps:           false
 -------------------------------------------------------
 namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
 -------------------------------------------------------
+boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
 compilation-file: false
 makefile:         true
@@ -268,7 +269,7 @@ particles = getparticles(info);
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:24:20.171
+[Mera]: Get particle data: 2026-12-24T12:54:02.778
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -293,7 +294,7 @@ usedmemory(particles);
 ```
 
 ```
-Memory used: 38.449 MB
+Memory used: 38.512 MB
 ```
 
 ## Understanding Data Types
@@ -350,7 +351,7 @@ viewfields(particles)
 
 ```
 data ==> IndexedTables: (:level, :x, :y, :z, :id, :family, :tag, :vx, :vy, :vz, :mass, :birth)
-info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
+info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :boundaries, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
 lmin	= 6
 lmax	= 10
 boxlen	= 48.0
@@ -409,11 +410,11 @@ Counting...
 Table with 5 rows, 2 columns:
 level  particles
 ────────────────
-6      1389
-7      543126
+6      0
+7      0
 8      0
-9      0
-10     0
+9      1389
+10     543126
 ```
 
 ### Statistical Data Analysis
@@ -708,7 +709,7 @@ println("particles in the region: ", length(subset.data))
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:24:35.860
+[Mera]: Get particle data: 2026-12-24T12:54:13.573
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4) = (:vx, :vy, :vz, :mass)
