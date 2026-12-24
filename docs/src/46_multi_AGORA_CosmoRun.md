@@ -365,7 +365,7 @@ GIZMO              1.002   1.000  0.966      1.020      0.948  |      1.356
   and the gas in the galaxy to 2 %. Their gas around the galaxy is 9 % and 5 % below Table 2.
 
 The CosmoRun snapshots of these two codes in the release do not match Table 2: GADGET-3 has 5 %
-more stars and 9 % less gas in the galaxy, GIZMO 31 % more stars and half the gas in the galaxy,
+more stars and 9 % less gas in all three gas columns, GIZMO 31 % more stars and half the gas in the galaxy,
 and AGORA's own release values of their stellar masses (last column) are 12 % and 36 % above
 Paper III. The Cal-4 runs, which Paper III also draws in its Fig. 12, do match, so they are the
 runs behind Paper III's numbers for these two codes. For RAMSES the release keeps the same output,
@@ -448,7 +448,7 @@ keep(fig, "gas_surface_density.png", [r.gasmap for r in results]; note="after AG
 
 ![](46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_24_3.webp)
 
-### Temperature, ρ²-weighted
+### Temperature, density-weighted
 
 *Compare with Paper III, Fig. 16 (bottom row).*
 
@@ -459,7 +459,7 @@ keep(fig, "temperature.png", [r.gasmap for r in results]; note="after AGORA Pape
 
 ![](46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_26_1.webp)
 
-### Metallicity, ρ²-weighted
+### Metallicity, density-weighted
 
 *Compare with Paper III, Fig. 18 (bottom row).*
 
