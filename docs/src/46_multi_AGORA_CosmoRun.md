@@ -603,6 +603,12 @@ turns the formation times back into redshifts. Paper III's top axis gives 1516 M
 is the age for Ωm = 0.3 and h = 0.7. In the runs' own cosmology (Ωm = 0.272, h = 0.702) it is
 1587 Myr, the value on the axis here.
 
+At z = 4 the curves match Paper III's in all three codes, and up to z ≈ 8 they follow them;
+only GADGET-3 lies about 30 % lower near z = 6 to 7. Above z ≈ 9 the curves here lie above Paper
+III's, 1.6 times for RAMSES and 3 to 5 times for GADGET-3 and GIZMO. These are the first 10⁶ to
+10⁷ M⊙ of stars. The star particles give these masses directly, from their formation times, and Paper III
+does not describe how it built its curve.
+
 ```julia
 fig = Figure(size=(560, 420))
 ax  = Axis(fig[1, 1]; yscale=log10, xlabel="z", ylabel="Stellar Mass From Present Stars (M⊙)",
