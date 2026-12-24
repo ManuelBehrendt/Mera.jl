@@ -309,7 +309,7 @@ end
 
 | tool | what it is for | package |
 |---|---|---|
-| `@btime f(x)` | honest timing, runs it many times | BenchmarkTools [mera] |
+| `@btime f(x)` | honest timing, runs it many times | BenchmarkTools [extra] |
 | `@time f(x)` | one run, includes compilation | [base] |
 | `@profview f(x)` | where the time goes | ProfileView |
 | `@code_warntype f(x)` | find type instability | [base] |
