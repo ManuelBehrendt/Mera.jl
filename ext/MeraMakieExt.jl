@@ -769,4 +769,70 @@ function Mera._plot_levels(reports::AbstractVector; size=(1000, 700))
     return fig
 end
 
+
+# ── AMR structure (Mera.amrplot) ─────────────────────────────────────────────────────────────
+function Mera._plot_amr(ov::NamedTuple; unit::Symbol=:standard, size=(1500, 480))
+    t      = ov.table
+    col(k) = collect(Mera.IndexedTables.select(t, k))
+    lv     = col(:level)
+    pos(v) = [x > 0 ? Float64(x) : NaN for x in v]          # log axes cannot show zero
+    scale  = unit === :standard ? 1.0 : getproperty(ov.info.scale, unit)
+    ulabel = unit === :standard ? "code units" : string(unit)
+    sizes  = [Mera.Printf.@sprintf("%.3g", c * scale) for c in col(:cellsize)]
+
+    fig = Makie.Figure(size=size)
+
+    # One bar per lmax: the cells that gethydro(info, lmax=L) returns, split by the level they
+    # sit on. Below L only leaf cells count; on L itself every cell, refined or not.
+    leaf, upto = col(:cells), col(:cells_upto)
+    nl = length(lv)
+    levcol = Makie.cgrad(:viridis, max(nl, 2), categorical=true)
+    xs, ys, grp = Int[], Float64[], Int[]
+    for (j, L) in enumerate(lv), k in 1:j
+        push!(xs, L); push!(grp, k)
+        push!(ys, k < j ? leaf[k] : upto[j] - sum(leaf[1:j-1]; init=0))
+    end
+    big = maximum(upto) >= 10^6
+    ys ./= big ? 1e6 : 1.0
+    ax1 = Makie.Axis(fig[1, 1], title="Cells loaded with lmax, by level",
+                     xlabel="lmax", ylabel=big ? "million cells" : "cells",
+                     xticks=(Float64.(lv), string.(lv)))
+    Makie.barplot!(ax1, xs, ys, stack=grp, color=[levcol[k] for k in grp])
+    Makie.axislegend(ax1, [Makie.PolyElement(color=levcol[k]) for k in nl:-1:1],
+                     ["level $(lv[k]), cells of $(sizes[k]) $(unit === :standard ? "" : ulabel)"
+                      for k in nl:-1:1], position=:lt, framevisible=false, labelsize=10, rowgap=0)
+
+    own = 8 .* Float64.(ov.grids[:, lv])                      # cells of the own domain
+    own[own .== 0] .= NaN
+    ax2 = Makie.Axis(fig[1, 2], title="Own cells of every domain", xlabel="domain (cpu file)",
+                     ylabel="level", yticks=(Float64.(lv), string.(lv)))
+    hm = Makie.heatmap!(ax2, 1:Base.size(own, 1), lv, log10.(own), colormap=:viridis)
+    Makie.Colorbar(fig[1, 3], hm, label="log10 cells")
+
+    ax3 = Makie.Axis(fig[1, 4], title="Grids in the files: own and copies", xlabel="level",
+                     ylabel="grids", yscale=log10, xticks=(Float64.(lv), string.(lv)))
+    G = Float64.(col(:grids)); C = Float64.(col(:copies))
+    x = vcat(lv, lv); y = pos(vcat(G, C)); grp = vcat(fill(1, length(lv)), fill(2, length(lv)))
+    lo3, hi3 = _logrange(vcat(G, C))
+    Makie.barplot!(ax3, x, y, dodge=grp, fillto=lo3, color=[:steelblue, :darkorange][grp])
+    # the share of empty blocks is what a reader jumps over without reading
+    for (l, e, g, c) in zip(lv, col(:emptyblocks), G, C)
+        Makie.text!(ax3, l, max(g, c, lo3), text=string(round(100e, digits=1), "%\nempty"),
+                    align=(:center, :bottom), offset=(0, 4), fontsize=10)
+    end
+    Makie.ylims!(ax3, lo3, hi3 * 60)
+    Makie.axislegend(ax3, [Makie.PolyElement(color=:steelblue), Makie.PolyElement(color=:darkorange)],
+                     ["own grids", "copies of other domains"], position=:lt,
+                     framevisible=false, labelsize=11)
+    Makie.colsize!(fig.layout, 2, Makie.Relative(0.32))
+    return fig
+end
+
+# Limits of a log axis that shows every positive value, with a little room below.
+function _logrange(v)
+    p = [Float64(x) for x in v if x > 0]
+    isempty(p) && return (0.5, 10.0)
+    return (minimum(p) / 3, maximum(p))
+end
+
 end # module
