@@ -159,6 +159,8 @@ end
                 @test !any(c -> occursin(r"^var\d+$", string(c)), datacols)  # no positional fallback leaked
                 # :metals appears iff the descriptor lists metallicity
                 @test (:metals in cols) == in(:metallicity, info.descriptor.particles)
+                # and :metallicity, the name gas cells and GADGET/AREPO particles use, reads it too
+                :metals in cols && @test getvar(part, :metallicity) == getvar(part, :metals)
             end
         end
     end
