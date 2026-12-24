@@ -434,7 +434,11 @@ be projected.
 - `var`, `vars`: one quantity, or several, e.g. `:sd`, `:rho`, `:T`, `:vx`, `:σz`; off-axis also
   `:vlos` and `:σlos`.
 - `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard`
-  means code units. They can also be given as the keywords `unit` and `units`.
+  means code units. They can also be given as the keywords `unit` and `units`. A single `unit`
+  applies to every quantity, so give one per quantity when they differ. A unit must have the
+  dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`,
+  a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as
+  [`getvar`](@ref), before any work.
 - `grav`: a gravity object for gravity quantities such as `:epot`, projected on the cells of the
   hydro object `gas`. The two objects can be given in either order.
 
@@ -603,6 +607,9 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
     if !(myargs.show_progress === missing) && isequal(show_progress, true) show_progress = myargs.show_progress end
     if !(myargs.verbose_threads === missing) && isequal(verbose_threads, false) verbose_threads = myargs.verbose_threads end
+
+    # A unit of the wrong dimension fails here, before any work.
+    _check_projection_units(vars, units)
 
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the
     # frame is the bounding box of the rotated world region, so the full box depth folds into the

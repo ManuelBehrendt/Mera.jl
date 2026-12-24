@@ -807,12 +807,16 @@ end
 # allowed through exactly as before. Only a pair where BOTH sides are known and DISAGREE is
 # rejected, so growing the table can never break a call that works today.
 #
-# IT IS APPLIED AT THE `getvar` BOUNDARY ONLY (see get_data_userfields), never inside `getunit`.
-# getunit is shared with projection, profile and flux, and those TRANSFORM the dimension:
-# projecting a density integrates it along the line of sight, so `projection(gas, :rho,
-# unit=:Msol_pc2)` is a surface density and entirely correct — the first version of this check
-# rejected it. `getvar` is the one caller where the unit must describe the quantity as it
-# stands.
+# IT IS APPLIED AT THE CALLERS, never inside `getunit`: at the `getvar` boundary (see
+# get_data_userfields, which profile, phase and the reductions go through) and at the start of
+# `projection` (see _check_projection_units). getunit stays permissive, because it is also asked
+# for unit factors that belong to no quantity (pixel sizes, ranges, weights).
+#
+# A projected map keeps the dimension of its quantity in every mode: the default is a weighted
+# mean (a mean density is a density), and mode=:sum of :mass is a mass. An earlier note here said
+# `projection(gas, :rho, unit=:Msol_pc2)` was a surface density. It is not: it returned the
+# mass-weighted mean density times the Msol_pc2 factor (4787 against the true 2393 on sedov3d_amr,
+# output 7). The surface density is :sd.
 #
 # KNOWN LIMITATION: temperature and specific energy share a signature, because kT/m is a
 # velocity squared in code units — :K and :J_kg are indistinguishable here. This catches the

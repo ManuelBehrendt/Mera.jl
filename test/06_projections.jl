@@ -186,20 +186,23 @@ end
 
         @testset "Unit Conversion" begin
             proj_code = projection(hydro, :rho, verbose=false, show_progress=false)
-            proj_msol = projection(hydro, :rho, unit=:Msol_pc2,
+            # A map of :rho is a (weighted mean) density, so it takes a density unit. It used to
+            # take :Msol_pc2 too and returned the mean density times that factor; projection now
+            # rejects a unit of the wrong dimension (see "Unit dimension" below).
+            proj_msol = projection(hydro, :rho, unit=:Msol_pc3,
                                    verbose=false, show_progress=false)
 
             @test all(isfinite.(proj_code.maps[:rho]))
             @test all(isfinite.(proj_msol.maps[:rho]))
 
             # Verify the unit kwarg actually changed the numerical values
-            # (not just metadata).  If `unit=:Msol_pc2` were silently
+            # (not just metadata).  If `unit=:Msol_pc3` were silently
             # ignored both maps would be identical and the test below
             # would catch it.  Use the maximum as a single robust scalar
             # comparison -- it must differ by a known scale factor.
             @test maximum(proj_msol.maps[:rho]) != maximum(proj_code.maps[:rho])
             @test isapprox(maximum(proj_msol.maps[:rho]),
-                           maximum(proj_code.maps[:rho]) * hydro.info.scale.Msol_pc2,
+                           maximum(proj_code.maps[:rho]) * hydro.info.scale.Msol_pc3,
                            rtol=RTOL_UNITS)
         end
 
@@ -2122,7 +2125,7 @@ end
             # kwarg, so the threading hook must be hydro-only), both sequential and frame-parallel
             pcl = getparticles(hydro.info, verbose=false, show_progress=false)
             for pf in (false, true)
-                fpart = rotation_sequence(pcl, :sd, :Msol; sweep=:azimuth, angles=[0,90,180,270],
+                fpart = rotation_sequence(pcl, :sd, :Msol_pc2; sweep=:azimuth, angles=[0,90,180,270],
                                           fov=15, fov_unit=:kpc, res=48, aperture=:square, parallel_frames=pf)
                 @test length(fpart) == 4
                 @test length(unique([size(m.maps[:sd]) for m in fpart])) == 1

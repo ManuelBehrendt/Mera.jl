@@ -77,8 +77,11 @@ Every quantity takes a unit symbol, and the unit is part of the question:
     filterdata(gas, Above(:T, 1e4, unit=:K))
 
 `getvar(obj, :q)` without a unit returns **code units**, which mean something different in the next
-simulation. `getvar()` with no arguments prints every derived quantity; `list_units()` prints the
-units; `viewfields(obj)` shows what an object holds.
+simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentError` in `getvar`,
+`profile` and (after 1.11.3) `projection`. Several quantities in one `projection` take one unit
+each: `projection(gas, [:sd, :T], [:Msol_pc2, :K])`; a single unit would apply to all of them.
+`getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
+`viewfields(obj)` shows what an object holds.
 
 A plain number in code units converts with the run's scale table: `x * info.scale.kpc` (also
 `gas.info.scale`, or `getunit(info, :kpc)`). The time of a snapshot is `gettime(info, :Myr)`;
