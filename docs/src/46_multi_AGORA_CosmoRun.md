@@ -30,10 +30,10 @@ Two things are checked along the way:
 
 | code | gas data in Mera | gas maps | temperature | stellar ages |
 |---|---|---|---|---|
-| RAMSES | AMR cells (`gethydro`) | cells deposited on the grid | from `p/ρ` | from the conformal birth time |
+| RAMSES | AMR cells (`gethydro`) | cells deposited on the grid | from `p/ρ`, with AGORA's μ(T) | from the conformal birth time |
 | AREPO | Voronoi cells as particles with a volume | `weighting=:sph` (Σ), `:voronoi` (T, Z) | from the internal energy `u` | from the formation scale factor |
-| GADGET-3 | SPH particles | `weighting=:sph` with the stored smoothing length | from `u` | from the formation scale factor |
-| GIZMO | meshless particles | `weighting=:sph` with the stored smoothing length | from `u` | from the formation scale factor |
+| GADGET-3 | SPH particles | `weighting=:sph` with the stored smoothing length | from `u` and the electron abundance | from the formation scale factor |
+| GIZMO | meshless particles | `weighting=:sph` with the stored smoothing length | from `u` and the electron abundance | from the formation scale factor |
 
 !!! note "The data, and what differs from Paper III"
     The snapshots are the AGORA CosmoRun public release (Roca-Fàbrega et al. 2024,
@@ -117,15 +117,36 @@ function shrink(collisionless, c, r)
 end;
 ```
 
-Paper III weights the temperature and metallicity maps by the **density squared**. Mera's maps
-average with the mass, that is with ρ along the line of sight; a ρ²-weighted mean is the ratio of
-two such maps, of ρ·T and of ρ. Two fields registered with `add_field` give ρ·T and ρ·Z for cells
-and particles alike:
+Paper III draws the temperature and metallicity maps as averages along the line of sight. The
+AGORA analysis scripts weight them by the density, ∫Tρ dl / ∫ρ dl, and that is what Mera's
+`projection` does by default: it averages with the mass. Paper III's captions call the maps
+density-squared weighted, but a ρ²-weighted map is clearly colder and patchier than its figures.
+
+The temperature of RAMSES also follows AGORA. RAMSES stores T/μ, and the mean molecular weight μ
+turns it into a temperature. Mera's `:T` uses the constant μ = 1/X = 1.32 of the RAMSES cooling
+module. The AGORA scripts take μ(T) of primordial gas in ionisation equilibrium instead
+(μ ≈ 0.59 in hot gas), which puts the hot gas 2.2 times cooler, where Paper III's diagrams have
+it. For the particle codes Mera's `:T` takes μ from the electron abundance the snapshot stores
+(GADGET-3, GIZMO) or the neutral μ = 4/(1 + 3X) (AREPO, which stores none), and for GADGET-3 and
+GIZMO that already matches Paper III. One field registered with `add_field` gives this temperature
+for cells and particles alike:
 
 ```julia
-add_field(:rhoT, (obj, d) -> d[:rho] .* d[:T]; depends_on=[:rho, :T], datatypes=[:hydro, :particle])
-add_field(:rhoZ, (obj, d) -> d[:rho] .* d[:metallicity]; depends_on=[:rho, :metallicity],
-          datatypes=[:hydro, :particle])
+# AGORA's μ(T) table for RAMSES (agora_analysis, field_setup/common_fields.py)
+const LOG_TT = log.([1e1, 1e2, 1e3, 1e4, 1.3e4, 2.1e4, 3.4e4, 6.3e4, 1e5, 1e9])
+const LOG_MU = log.([1.18701555, 1.15484424, 1.09603514, 0.9981496, 0.96346395, 0.65175895,
+                     0.6142901, 0.6056833, 0.5897776, 0.58822635])
+# linear interpolation, constant beyond the ends (as numpy.interp)
+lerp(x, xs, ys) = x <= xs[1] ? ys[1] : x >= xs[end] ? ys[end] :
+                  (k = searchsortedlast(xs, x); ys[k] + (ys[k+1] - ys[k]) * (x - xs[k]) / (xs[k+1] - xs[k]))
+const LOG_T   = collect(log(10.0):1.0:log(1e9))          # AGORA tabulates T/μ one e-fold apart
+const LOG_TMU = [l - lerp(l, LOG_TT, LOG_MU) for l in LOG_T]
+agora_T(Tmu) = exp(lerp(log(Tmu), LOG_TMU, LOG_T))       # T/μ [K] → T [K]
+
+# :T_agora in code units, like every getvar field: cells from T/μ = p/ρ, particles Mera's :T
+add_field(:T_agora, (o, d) -> agora_T.(d[:p] ./ d[:rho] .* o.info.scale.T_mu) ./ o.info.scale.K;
+          depends_on=[:p, :rho], datatypes=:hydro)
+add_field(:T_agora, (o, d) -> d[:T]; depends_on=[:T], datatypes=:particle)
 ```
 
 ## One analysis for every code
@@ -138,7 +159,8 @@ gas, stars and dark matter as particle types 0, 4 and 1. After that, every call 
 
 Two conventions follow the AGORA scripts. Stars are the particles with a formation time above
 zero, which leaves out AREPO's wind particles. GADGET-3 writes no metallicity floor, so AGORA adds
-10⁻⁴ Z⊙ to its gas metallicity; that is done here too, for the figures only.
+10⁻⁴ Z⊙ to its gas metallicity, and Paper III's stellar metallicities carry the same floor (its
+Fig. 22). Both are done here too, for the figures only.
 
 ```julia
 function analyse(run)
@@ -156,7 +178,7 @@ function analyse(run)
         stars = filterdata(getparticles(info; families=[4], box...), Above(:aform, 0.0); verbose=false)
         coll  = getparticles(info; families=[1, 4], vars=Symbol[], box...)
     end
-    zfloor = run.code == "GADGET3" ? 1e-4 : 0.0              # AGORA's floor for GADGET gas [Z⊙]
+    zfloor = run.code == "GADGET3" ? 1e-4 : 0.0              # AGORA's floor for GADGET-3 [Z⊙]
 
     c = shrink(coll, ag.center, 2R)
     inside(obj, r) = subregion(obj, sphere(r; center=c, range_unit=:kpc); verbose=false)
@@ -172,16 +194,16 @@ function analyse(run)
     proj(q, wt; unit=:standard) = wt === nothing ? projection(cube, q, unit; view...) :
                                                    projection(gas, q, unit; weighting=wt, view...)
     sd   = proj(:sd, run.sd; unit=:Msol_pc2)
-    rho  = proj(:rho, run.intensive).maps[:rho]
-    Tmap = proj(:rhoT, run.intensive).maps[:rhoT] ./ rho .* info.scale.K      # ρ²-weighted T
-    Zmap = proj(:rhoZ, run.intensive).maps[:rhoZ] ./ rho ./ ZSUN .+ zfloor    # ρ²-weighted Z
+    Tmap = proj(:T_agora, run.intensive).maps[:T_agora] .* info.scale.K          # ρ-weighted T
+    Zmap = proj(:metallicity, run.intensive).maps[:metallicity] ./ ZSUN .+ zfloor # ρ-weighted Z
     ssd  = projection(stars, :sd, :Msol_pc2; view...)
     pixel_pc2 = (sd.pixsize * info.scale.pc)^2               # the map's own pixel size
 
     # inside R3
-    mg = getvar(gR, :mass, :Msol); rhog = getvar(gR, :rho, :g_cm3); Tg = getvar(gR, :T, :K)
+    mg = getvar(gR, :mass, :Msol); rhog = getvar(gR, :rho, :g_cm3); Tg = getvar(gR, :T_agora, :K)
+    Tv = getvar(gR, :T, :K)                                  # for the velocity phases
     Zg = getvar(gR, :metallicity) ./ ZSUN .+ zfloor
-    ms = getvar(sR, :mass, :Msol); Zs = getvar(sR, :metallicity) ./ ZSUN
+    ms = getvar(sR, :mass, :Msol); Zs = getvar(sR, :metallicity) ./ ZSUN .+ zfloor
     tform = gettime(info; unit=:Gyr) .- getvar(sR, :age, :Gyr)
     v0  = collect(bulk_velocity(cR, :km_s))
     vr  = getvar(gR, :vr_sphere, :km_s; center=c, center_unit=:kpc, vcenter=v0, vunit=:km_s)
@@ -189,8 +211,8 @@ function analyse(run)
     # Paper III's bins, 0.0125 dex wide on both axes, over its axis ranges
     pbins = (xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(720, 480),
              xrange=(1e-29, 1e-20), yrange=(10.0, 1e7))
-    ph   = phase(gR, :rho, :T; pbins..., weight=:mass, weight_unit=:Msol)
-    phZ  = phase(gR, :rho, :T; pbins..., weight=mg .* Zg .* ZSUN)
+    ph   = phase(gR, :rho, :T_agora; pbins..., weight=:mass, weight_unit=:Msol)
+    phZ  = phase(gR, :rho, :T_agora; pbins..., weight=mg .* Zg .* ZSUN)
 
     return (run=run, info=info, z=ag.z, R=R, agora=ag, offset=sqrt(sum(abs2, c .- ag.center)),
             Mtot=msum(inside(gas, R), :Msol) + msum(inside(coll, R), :Msol),
@@ -200,7 +222,7 @@ function analyse(run)
             map_ratio=sum(sd.maps[:sd]) * pixel_pc2 / msum(cube, :Msol),
             sd=sd.maps[:sd] .* MSOL_PC2_TO_G_CM2, T=Tmap, Z=Zmap, ssd=ssd.maps[:sd],
             gasmap=sd, starmap=ssd,
-            ph=ph, phZ=phZ, mg=mg, rhog=rhog, Tg=Tg, Zg=Zg, ms=ms, Zs=Zs, tform=tform,
+            ph=ph, phZ=phZ, mg=mg, rhog=rhog, Tg=Tg, Tv=Tv, Zg=Zg, ms=ms, Zs=Zs, tform=tform,
             vr=vr, vabs=vabs)
 end;
 ```
@@ -215,8 +237,8 @@ end
 ```
 
 ```
-RAMSES   126 s
-AREPO    33 s
+RAMSES   128 s
+AREPO    34 s
 GADGET-3 15 s
 GIZMO    14 s
 ```
@@ -338,7 +360,7 @@ end;
 
 All maps are 80 kpc wide, centred on Mera's centre and seen along the x axis, as in Paper III; the
 dashed circle is Paper III's radius `R3` = 25.4 kpc. The gas surface density deposits the AMR
-cells of RAMSES and smooths the AREPO, GADGET-3 and GIZMO gas with an SPH kernel. Temperature and metallicity are ρ²-weighted;
+cells of RAMSES and smooths the AREPO, GADGET-3 and GIZMO gas with an SPH kernel. Temperature and metallicity are density-weighted;
 for AREPO they go through its Voronoi cells.
 
 ```julia
@@ -452,7 +474,7 @@ it, and that part is not drawn. Mera keeps each particle's mass, so nothing is l
 ## The density–temperature diagram
 
 *Compare with Paper III, Fig. 14 (gas mass) and Fig. 20 (metal mass).* All gas inside `R3`. The
-dashed line is the star-formation threshold nH = 1 cm⁻³, ρ = m_H / X. The colour is the mass in
+temperature is AGORA's (see above). The dashed line is the star-formation threshold nH = 1 cm⁻³, ρ = m_H / X. The colour is the mass in
 each bin, so it depends on the bin size. Paper III does not state its bins; read off its figure,
 they are 0.0125 dex wide on both axes, and the diagrams here use the same, over the same axis
 ranges.
@@ -539,7 +561,8 @@ keep(fig, "distributions.png", [r.info for r in results]; note="after AGORA Pape
 
 ## Stellar mass growth
 
-*Compare with Paper III, Fig. 12.* The stars inside `R3`, accumulated by the redshift at which they
+*Compare with Paper III, Fig. 12.* Paper III draws this figure for its calibration runs (Cal-4),
+the last step before the CosmoRun; for RAMSES the two curves nearly coincide. The stars inside `R3`, accumulated by the redshift at which they
 formed; the top axis gives the age of the universe at that redshift. For RAMSES Mera converts the
 conformal birth time of each star, for the other codes the formation scale factor, into an age in
 the run's own cosmology: `getvar(stars, :age, :Gyr)` is the same call for both. `cosmic_time`
@@ -578,6 +601,11 @@ to the bulk velocity of its stars and dark matter): the speed (top) and the radi
 that phase's gas mass per bin, with Paper III's bins: 12 km/s for the speed and 24 km/s for the
 radial velocity.
 
+The phases are split by Mera's `:T`, which differs from the temperature above only for RAMSES.
+Here it is the closer one: with AGORA's μ(T), the warm gas of RAMSES would reach 500 km/s up to ten
+times more often than in Paper III's figure, with the constant μ of RAMSES two to three times. In
+the hot phase Mera finds more fast gas in RAMSES than Paper III does, with either μ.
+
 ```julia
 phases = [("All", 0.0, Inf), ("Cold", 0.0, 10^3.8), ("Cool", 10^3.8, 10^4.5),
           ("Warm", 10^4.5, 10^6.5), ("Hot", 10^6.5, Inf)]
@@ -592,7 +620,7 @@ for (row, (vel, edges, xl)) in enumerate(((r -> r.vabs, 0:12:600, "|v| (km/s)"),
         j > 1 && hideydecorations!(ax; grid=false)
         j > 1 && hidexdecorations!(ax; grid=false)
         for r in results
-            s = (r.Tg .>= lo) .& (r.Tg .< hi); v = vel(r)[s]; m = r.mg[s]
+            s = (r.Tv .>= lo) .& (r.Tv .< hi); v = vel(r)[s]; m = r.mg[s]
             h = [sum(m[(v .>= edges[k]) .& (v .< edges[k+1])]) for k in 1:length(edges)-1] ./ sum(m)
             lineplot!(ax, collect(edges[1:end-1]) .+ step(edges) / 2, h, r)
         end
