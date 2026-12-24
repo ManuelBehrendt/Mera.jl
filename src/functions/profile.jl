@@ -31,13 +31,26 @@ end
 # bin edges: linear, :log (low edge clamped to smallest positive), or :equal (quantile-spaced, so
 # every bin holds ~the same number of points). `binsize` (opt-in) sets a fixed bin WIDTH instead of a
 # count: in xunit for linear, a dex (log10) step for :log, and disallowed for :equal.
+# Empty data have nothing to bin. Said here in words, instead of "no finite values to bin" from deep
+# inside the binning.
+function _check_binning_not_empty(dataobject, fname::AbstractString)
+    hasproperty(dataobject, :data) && isempty(dataobject.data) && throw(ArgumentError(
+        "$fname: the data hold no cells or particles, so there is nothing to bin.\n" *
+        "  A region or a filter left nothing over. In a loop over outputs, skip such a case\n" *
+        "  first: `isempty(data.data) && continue`."))
+    return nothing
+end
+
 function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing)
     # range from the data extrema (auto) or an explicit user range. Non-finite (NaN/Inf) values must
     # not reach extrema/quantile/range: extrema throws on NaN, and Inf produces non-finite edges that
     # corrupt bin assignment. Drop them once here (auto), and reject a non-finite explicit range.
     if rng === nothing
         vfin = filter(isfinite, v)
-        isempty(vfin) && throw(ArgumentError("binning: no finite values to bin"))
+        isempty(vfin) && throw(ArgumentError(isempty(v) ?
+            "binning: no finite values to bin, because there are no values: the mask selects no " *
+            "cells or particles" :
+            "binning: no finite values to bin: all $(length(v)) values are NaN or Inf"))
         lo, hi = extrema(vfin)
     else
         lo, hi = Float64(rng[1]), Float64(rng[2])
@@ -430,6 +443,7 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         xunit::Symbol=:standard, unit::Symbol=:standard, center=[:bc], range_unit::Symbol=:standard,
         center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
+    _check_binning_not_empty(dataobject, "profile")
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     bsz = _resolve_binsize(binsize, dataobject.info, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
@@ -584,6 +598,7 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
         center=[:bc], range_unit::Symbol=:standard, center_unit=nothing, mask=[false],
         xbinsize=nothing, ybinsize=nothing, weight_unit::Symbol=:standard,
         verbose::Bool=true)    # nothing to print, accepted as in the other Mera functions
+    _check_binning_not_empty(dataobject, "phase")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)   # physical bin widths → axis units
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)
@@ -1169,6 +1184,7 @@ function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=no
         center=[:bc], range_unit::Symbol=:standard, center_unit=nothing, normalize::Symbol=:none, mask=[false],
         xbinsize=nothing, ybinsize=nothing, zbinsize=nothing, cstat=:mean, quantiles=[0.16,0.5,0.84],
         weight_unit::Symbol=:standard)
+    _check_binning_not_empty(dataobject, "profile3d")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)

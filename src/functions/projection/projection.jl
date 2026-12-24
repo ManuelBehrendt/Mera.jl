@@ -1199,3 +1199,13 @@ function _check_projection_units(vars::AbstractVector{Symbol}, units::AbstractVe
     return nothing
 end
 
+
+# An empty selection has nothing to lay on the pixels. Without this check projection read the first
+# row of the table to find its columns and stopped with a BoundsError.
+function _check_projection_not_empty(dataobject, what::AbstractString)
+    isempty(dataobject.data) && throw(ArgumentError(
+        "projection: the data hold no $what, so there is nothing to project.\n" *
+        "  A region or a filter left nothing over. In a loop over outputs, skip such a case\n" *
+        "  before projecting: `isempty(data.data) && continue`."))
+    return nothing
+end

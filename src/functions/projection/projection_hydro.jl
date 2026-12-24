@@ -430,7 +430,9 @@ quantity a weighted mean along the line of sight. `projection()` prints the quan
 be projected.
 
 # Arguments
-- `data`: the cells to project, from [`gethydro`](@ref) or `getrt`, or a selection.
+- `data`: the cells to project, from [`gethydro`](@ref) or `getrt`, or a selection. A selection
+  without cells stops with an `ArgumentError`; in a loop over outputs, check `isempty(data.data)`
+  first.
 - `var`, `vars`: one quantity, or several, e.g. `:sd`, `:rho`, `:T`, `:vx`, `:σz`; off-axis also
   `:vlos` and `:σlos`.
 - `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard`
@@ -608,8 +610,9 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if !(myargs.show_progress === missing) && isequal(show_progress, true) show_progress = myargs.show_progress end
     if !(myargs.verbose_threads === missing) && isequal(verbose_threads, false) verbose_threads = myargs.verbose_threads end
 
-    # A unit of the wrong dimension fails here, before any work.
+    # A unit of the wrong dimension and empty data fail here, before any work.
     _check_projection_units(vars, units)
+    _check_projection_not_empty(dataobject, "cells")
 
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the
     # frame is the bounding box of the rotated world region, so the full box depth folds into the
@@ -1762,7 +1765,7 @@ function check_need_rho(dataobject, selected_vars, weighting, notonly_ranglechec
             append!(selected_vars, [:sd])
         end
 
-        if !in(:rho, keys(dataobject.data[1]) )
+        if !in(:rho, colnames(dataobject.data))
             error("""[Mera]: For mass weighting variable "rho" is necessary.""")
         end
     end

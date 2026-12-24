@@ -1039,8 +1039,9 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     verbose = Mera.checkverbose(verbose)
     show_progress = Mera.checkprogress(show_progress)
 
-    # A unit of the wrong dimension fails here, before any work.
+    # A unit of the wrong dimension and empty data fail here, before any work.
     _check_projection_units(vars, units)
+    _check_projection_not_empty(dataobject, "particles")
 
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
     # is not rotation-invariant, so `fov` selects a SPHERE instead and the frame is fixed at every
@@ -1173,7 +1174,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
             append!(selected_vars, [:sd])
         end
 
-        if !in(:mass, keys(dataobject.data[1]) )
+        if !in(:mass, colnames(dataobject.data))
             error("""[Mera]: For mass weighting variable "mass" is necessary.""")
         end
     end

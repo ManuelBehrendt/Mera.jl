@@ -1,6 +1,7 @@
 # projection, profile and phase: checks that run before any work.
 #
 #   unit dimension   a unit must have the dimension of its quantity, in every mode, as in getvar
+#   empty data       a clear ArgumentError instead of a BoundsError or "no finite values to bin"
 #
 # Public fixtures only (sedov3d_amr, sedov3d_grav_part, stromgren3d); every testset skips cleanly
 # when they are absent.
@@ -85,6 +86,56 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
     else
         rt = getrt(info, verbose=false, show_progress=false)
         @test occursin("has the wrong dimension for :x", _pc_err(() -> projection(rt, :x, :K; _PC_KW...)))
+    end
+end
+
+@testset "empty data: projection, profile, phase" begin
+    # the binning helper itself names the case
+    @test occursin("there are no values", _pc_err(() -> Mera._bin_edges(Float64[], nothing, :linear, 4)))
+    @test occursin("all 2 values are NaN or Inf", _pc_err(() -> Mera._bin_edges([NaN, Inf], nothing, :linear, 4)))
+
+    info = _pc_load(:sedov3d_amr)
+    if info === nothing
+        @test_skip "sedov3d_amr not available"
+    else
+        gas  = gethydro(info, verbose=false, show_progress=false)
+        leer = filterdata(gas, Above(:rho, 1e9))
+        @test isempty(leer.data)
+        for kw in ((;), (los=[1, 1, 1],), (weighting=[:volume],))
+            e = _pc_err(() -> projection(leer, :sd; _PC_KW..., kw...))
+            @test occursin("projection: the data hold no cells", e)
+        end
+        @test_throws ArgumentError projection(leer, :sd, :Msol_pc2; _PC_KW...)
+        # a wrong unit is reported before the empty data
+        @test occursin("wrong dimension", _pc_err(() -> projection(leer, :sd, :K; _PC_KW...)))
+
+        @test occursin("profile: the data hold no cells or particles",
+                       _pc_err(() -> profile(leer, :r_sphere, :rho)))
+        @test occursin("phase: the data hold no cells or particles",
+                       _pc_err(() -> phase(leer, :rho, :T)))
+        @test occursin("profile3d: the data hold no cells or particles",
+                       _pc_err(() -> profile3d(leer, :x, :y, :z)))
+        # data, but a mask that keeps nothing
+        @test occursin("the mask selects no cells",
+                       _pc_err(() -> profile(gas, :r_sphere, :rho; mask=falses(length(gas.data)))))
+
+        # these already handle empty data and stay so
+        @test getvar(leer, :rho) == Float64[]
+        @test msum(leer) == 0
+        @test isempty(subregion(leer, :sphere, center=[:bc], radius=0.1, verbose=false).data)
+    end
+
+    info = _pc_load(:sedov3d_grav_part)
+    if info === nothing
+        @test_skip "sedov3d_grav_part not available"
+    else
+        part = getparticles(info, verbose=false, show_progress=false)
+        leer = filterdata(part, Above(:mass, 1e99))
+        @test isempty(leer.data)
+        @test occursin("projection: the data hold no particles",
+                       _pc_err(() -> projection(leer, :sd, :Msol_pc2; _PC_KW...)))
+        @test occursin("projection: the data hold no particles",
+                       _pc_err(() -> projection(leer, :sd, :Msol_pc2; los=[1, 1, 1], _PC_KW...)))
     end
 end
 
