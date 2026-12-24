@@ -98,9 +98,7 @@ Plot a whole [`collect_levels`](@ref) series against refinement level: read time
 paths, the speedup, memory allocated, and size on disk.
 
 One level is a point; the series is the argument. It shows why a single speedup number
-is misleading: RAMSES read cost is dominated by parsing every file whatever you ask for,
-while the MERA path scales with what you actually requested, so the ratio grows as the
-request narrows.
+is misleading: the ratio between the two paths changes with the level you read.
 
 Needs a Makie backend (`using CairoMakie`).
 

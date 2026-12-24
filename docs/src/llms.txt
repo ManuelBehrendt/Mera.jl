@@ -46,6 +46,8 @@ Limit the read rather than trimming afterwards. Every getter, and `loadall`, tak
 defaults are the box corner and code units, so pass `center=[:bc], range_unit=:kpc`.
 
 `checkoutputs(path)` lists the output numbers that exist in a run folder.
+`amroverview(info)` reads only the amr file headers and lists the cells per level, and the cells
+each `lmax` would load. Use it to choose `lmax` before a large read; `amrplot` draws it (Makie).
 
 ## Saving and reloading: Mera files
 
