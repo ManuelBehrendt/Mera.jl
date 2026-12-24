@@ -1,0 +1,2 @@
+timestamp,compute_threads,gc_threads,hydro_mean,particles_mean,gravity_mean,total_mean,hydro_status,particles_status,gravity_status,total_status
+20261224_101511,16,24,7.2613199551900225,1.190273602803548,6.9311966101328535,15.382790168126423,success,success,success,success

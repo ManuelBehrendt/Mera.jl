@@ -1,6 +1,9 @@
 # Server benchmark: L13_SN5_CD_only, output 390
 
-The reference series. Eight runs, one per refinement level, all components converted.
+The first series, September 2026 (Mera 1.8.0). Eight runs, one per refinement level, all
+components converted. The RAMSES reader has changed since; the later runs are in
+`../server_L13_output390_sorted`, `../server_L13_output390_seek` and
+`../server_L13_output390_memory`.
 
 An earlier hydro-only series on output 250 was removed: it predated fixes to the
 disk-size accounting and measured only one component, so its ratios were not
