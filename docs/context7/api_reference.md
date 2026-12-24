@@ -5080,9 +5080,9 @@ Project cells onto a map, along a box axis or along any line of sight.
 
 **Arguments**
 
-  * `data`: the cells to project, from [`gethydro`](@ref) or `getrt`, or a selection.
+  * `data`: the cells to project, from [`gethydro`](@ref) or `getrt`, or a selection. A selection without cells stops with an `ArgumentError`; in a loop over outputs, check `isempty(data.data)` first.
   * `var`, `vars`: one quantity, or several, e.g. `:sd`, `:rho`, `:T`, `:vx`, `:σz`; off-axis also `:vlos` and `:σlos`.
-  * `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard` means code units. They can also be given as the keywords `unit` and `units`.
+  * `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard` means code units. They can also be given as the keywords `unit` and `units`. A single `unit` applies to every quantity, so give one per quantity when they differ. A unit must have the dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`, a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as [`getvar`](@ref), before any work.
   * `grav`: a gravity object for gravity quantities such as `:epot`, projected on the cells of the hydro object `gas`. The two objects can be given in either order.
 
 **Keywords**

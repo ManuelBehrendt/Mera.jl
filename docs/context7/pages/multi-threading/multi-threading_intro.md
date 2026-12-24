@@ -127,11 +127,14 @@ differs per operation, so the same thread count pays off differently:
 The cell-projection case has a practical consequence worth internalising:
 
 ```julia
-# one call, nine variables — the variables run in parallel
-projection(gas, [:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz], :km_s)
+vars  = [:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz]
+units = [:Msol_pc2, :K, fill(:km_s, 7)...]   # one unit per variable
 
-# nine calls — each is a single variable, so each runs essentially serially
-[projection(gas, v, :km_s) for v in (:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz)]
+# one call, nine variables: the variables run in parallel
+projection(gas, vars, units)
+
+# nine calls: each is a single variable, so each runs essentially serially
+[projection(gas, v, u) for (v, u) in zip(vars, units)]
 ```
 
 Measured on an M2 Pro (12 cores) with `mw_L10` output 300, 28.3M cells, the numbers behind
