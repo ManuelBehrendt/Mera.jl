@@ -42,6 +42,7 @@ gas = gethydro(info)                                   # Load all variables, all
 ```julia
 # Analyze data structure and properties
 overview_amr = amroverview(gas)                        # AMR grid structure analysis
+amroverview(info)                                      # the same from the file headers, before loading
 data_overview = dataoverview(gas)                     # Statistical overview of variables
 usedmemory(gas)                                        # Memory usage analysis
 
@@ -157,8 +158,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:21:26.576
+Mera v1.11.3 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-24T15:08:51.647
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -191,6 +192,7 @@ clumps:           false
 -------------------------------------------------------
 namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
 -------------------------------------------------------
+boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
 compilation-file: false
 makefile:         true
@@ -356,7 +358,7 @@ gas = gethydro(info);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-08-31T13:21:30.467
+[Mera]: Get hydro data: 2026-12-24T15:08:55.529
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -368,17 +370,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (29.45 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (32.86 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-  Threading: 4 threads for 11 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 35.384 seconds
+✓ Table created in 2.439 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -449,7 +446,7 @@ viewfields(gas)
 
 ```
 data ==> IndexedTables: (:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
-info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
+info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :boundaries, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
 lmin	= 6
 lmax	= 10
 boxlen	= 48.0
@@ -485,7 +482,7 @@ gas = gethydro(info, smallr=1e-11);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-08-31T13:22:27.892
+[Mera]: Get hydro data: 2026-12-24T15:09:21.036
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -497,17 +494,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.40 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:19 (30.77 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-  Threading: 4 threads for 11 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 35.555 seconds
+✓ Table created in 1.925 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -575,6 +567,35 @@ overviewplot(gas)
 ```
 
 ![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_39_1.webp)
+
+#### Before loading: the structure from the file headers
+
+`amroverview` also takes the `info` object. Then it reads no cell, only the headers of the amr files, which list how many grids of each domain every file holds. That takes well under a second even for thousands of files, so call it before a large read to see how many cells each `lmax` would give.
+
+The column `cells` agrees with `amroverview(gas)` above. `cells_upto` is the number of cells that `gethydro(info, lmax=level)` returns, `domains` counts the domains with grids on the level, and `copies` and `emptyblocks` describe what the files hold besides the grids of their own domain.
+
+```julia
+ov = amroverview(info);
+```
+
+```
+AMR structure from the headers of 640 amr files (no cells read)
+ level     cellsize          cells     cells_upto   domains         copies  emptyblocks
+     6         0.75          66568         262144       618          77999        95.8%
+     7        0.375         374908        1631176       640         203757        96.3%
+     8       0.1875        7806793        9959076       640         611865        96.5%
+     9      0.09375       12774134       21934725       620         918414        96.9%
+    10      0.04688        7298576       28320979       426         507856        98.3%
+leaf cells in total: 28320979
+```
+
+`amrplot` draws it: the cells each `lmax` loads, split by level; the cells every domain owns on every level; and the grids the files hold for their own domain and as copies of other domains, with the share of empty blocks that the readers jump over.
+
+```julia
+amrplot(ov, unit=:pc)
+```
+
+![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_43_1.webp)
 
 ### Statistical Data Analysis
 
