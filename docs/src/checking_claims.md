@@ -399,8 +399,9 @@ they compress. That is why the paper gives no factor, and why the test simulatio
 are too small to show it.
 
 [Measured Performance](benchmarks/performance.md) shows it on a real output instead: a Milky-Way
-run of the AVALON project, 53 GB in 5120 files, read at full resolution. There the Mera file is
-4.2 times smaller, reading it again is 23 times faster, and the peak memory is 1.9 times lower. That
+run of the AVALON project, 53 GB in 20489 files written by 5120 CPUs, read at full resolution. There the Mera file is
+4.2 times smaller and one file instead of 20489. Reading it again on one thread is 1.8 times
+faster than reading the RAMSES output with 16 threads, and it allocates half as much memory. That
 simulation is not public, so these numbers cannot be rerun, but the raw reports of every
 measurement are in the repository
 ([`benchmark_results/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results)),

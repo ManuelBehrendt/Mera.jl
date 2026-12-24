@@ -1,0 +1,2946 @@
+[ Info: Mera v1.11.3
+======================================================================
+Level sweep: L13_SN5_CD_only output 390
+  levelmax  : 13
+  levels    : 6, 7, 8, 9, 10, 11, 12, 13
+  runs each : 3
+  reports   : /scratch/mabe/mera_bench_20261223_seek/levels
+  Each level runs in its own process, so peak memory is not inherited.
+======================================================================
+
+######################################################################
+# LEVEL 1 of 8: lmax=6   (23:26:24)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:26:37
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  16%|██████▋                                 |  ETA: 0:00:01[KThreads: 1  37%|███████████████                         |  ETA: 0:00:00[KThreads: 1  62%|████████████████████████▊               |  ETA: 0:00:00[KThreads: 1  86%|██████████████████████████████████▎     |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=104365.09 IOPS ±245.7 (σ=25376.59)
+
+────────────────────────────────────────────────────────────
+Threads: 2  44%|█████████████████▍                      |  ETA: 0:00:00[KThreads: 2  87%|██████████████████████████████████▉     |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=195233.22 IOPS ±551.83 (σ=40302.11)
+
+────────────────────────────────────────────────────────────
+Threads: 4  52%|████████████████████▋                   |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=235484.23 IOPS ±1471.77 (σ=76009.68)
+
+────────────────────────────────────────────────────────────
+Threads: 8  29%|███████████▌                            |  ETA: 0:00:00[KThreads: 8  89%|███████████████████████████████████▋    |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=276576.47 IOPS ±2522.56 (σ=92129.2)
+
+────────────────────────────────────────────────────────────
+Threads: 16  71%|████████████████████████████▍           |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=300015.66 IOPS ±2848.68 (σ=73567.43)
+
+────────────────────────────────────────────────────────────
+Threads: 24  75%|██████████████████████████████          |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=313545.92 IOPS ±3638.37 (σ=76718.86)
+
+✅ IOPS test done in 1.6s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  63%|█████████████████████████▎              |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=3531.82 MB/s ±227.99 (σ=1316.06)
+
+────────────────────────────────────────────────────────────
+Threads: 2  38%|███████████████                         |  ETA: 0:00:00[KThreads: 2  99%|███████████████████████████████████████▊|  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1852.08 MB/s ±202.6 (σ=1169.46)
+
+────────────────────────────────────────────────────────────
+Threads: 4  20%|███████▊                                |  ETA: 0:00:01[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2683.5 MB/s ±239.3 (σ=1381.33)
+
+────────────────────────────────────────────────────────────
+Threads: 8  38%|███████████████                         |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=1982.38 MB/s ±224.79 (σ=1297.56)
+
+────────────────────────────────────────────────────────────
+Threads: 16  53%|█████████████████████▎                  |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1619.01 MB/s ±194.79 (σ=1124.42)
+
+────────────────────────────────────────────────────────────
+Threads: 24  79%|███████████████████████████████▌        |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1501.65 MB/s ±229.98 (σ=1327.53)
+
+✅ Throughput test done in 1.28s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=12.66 μs ±2.77 (σ=14.13) med=3.91
+
+Threads 2 : mean=9.23 μs ±1.44 (σ=7.37) med=9.51
+
+Threads 4 : mean=8.74 μs ±0.74 (σ=3.8) med=9.52
+
+Threads 8 : mean=9.66 μs ±1.0 (σ=5.08) med=9.8
+
+Threads 16 : mean=11.31 μs ±0.96 (σ=4.87) med=10.79
+
+Threads 24 : mean=10.21 μs ±0.81 (σ=4.15) med=10.12
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.6s
+Throughput : 1.28s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 2.98s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 6
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 1.92 s
+    1 threads, run 2: 2.39 s
+    1 threads, run 3: 2.17 s
+    2 threads, run 1: 1.57 s
+    2 threads, run 2: 1.58 s
+    2 threads, run 3: 1.39 s
+    4 threads, run 1: 828.0 ms
+    4 threads, run 2: 890.7 ms
+    4 threads, run 3: 852.5 ms
+    8 threads, run 1: 547.4 ms
+    8 threads, run 2: 615.3 ms
+    8 threads, run 3: 565.2 ms
+   16 threads, run 1: 403.8 ms
+   16 threads, run 2: 439.0 ms
+   16 threads, run 3: 414.4 ms
+   24 threads, run 1: 406.3 ms
+   24 threads, run 2: 384.6 ms
+   24 threads, run 3: 382.2 ms
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1              1.92 s   24.50%      1.00x        100%
+  2              1.39 s   13.14%      1.38x         69%
+  4            828.0 ms    7.57%      2.32x         58%
+  8            547.4 ms   12.40%      3.51x         44%
+  16           403.8 ms    8.72%      4.76x         30%
+  24           382.2 ms    6.30%      5.03x         21%
+------------------------------------------------------------------
+  Fastest    : 24 threads (382.2 ms)
+  Sweet spot : 24 threads, within 5% of the best for 100% of the cores
+  Parallel   : 80% of the read; the other 20% is serial (386.3 ms)
+  Ceiling    : 4.98x however many threads you add; 24 threads reaches 101% of it
+  Economical : 16 threads, within 10% of the best for 67% of the cores
+  Going from 16 to 24 threads costs 2x the cores for 6% more speed.
+  On a shared machine, or when you have other snapshots to read, those
+  cores are usually worth more elsewhere.
+==================================================================
+
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 24
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 0.56s, GC: 0.375s
+  Run 2/3
+    Time: 0.4s, GC: 0.231s
+  Run 3/3
+    Time: 0.43s, GC: 0.24s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.52s, GC: 0.04s
+  Run 2/3
+    Time: 0.26s, GC: 0.027s
+  Run 3/3
+    Time: 0.27s, GC: 0.028s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 1.73s, GC: 0.404s
+  Run 2/3
+    Time: 0.46s, GC: 0.277s
+  Run 3/3
+    Time: 0.41s, GC: 0.25s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 24 compute, 24 GC threads
+Hydro:     0.46s ± 0.09s
+Particles: 1.01s ± 1.3s
+Gravity:   0.87s ± 0.75s
+Total:     2.34s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax06/mera_benchmark_20261223_232637/thread_stats_24t_24gc_20261223_232722.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax06/mera_benchmark_20261223_232637/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 24
+  lmax       : 6
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax06
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  1.33 s, allocated 6.27 GB, GC 708.8 ms
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  3.15 s
+Reading the MERA file back, 3 times ...
+  read 1: 4.25 s, allocated 894.3 MB
+  read 2: 138.5 ms, allocated 208.4 MB
+  read 3: 104.5 ms, allocated 208.4 MB
+
+----------------------------------------------------------------
+  read from RAMSES     :     1.33 s
+  savedata write       :     3.15 s
+  one-off conversion   :     4.48 s
+  MERA re-read (warm)  :   104.5 ms   (12.7x faster)
+  size on disk         :   53.18 GB -> 74.8 MB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=6, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :    6.27 GB
+    allocated, MERA    :   208.4 MB   (30.8x less churn)
+    GC time, RAMSES    :   708.8 ms
+    GC time, MERA      :     0.0 ms
+    peak RSS, RAMSES   :    2.83 GB
+    peak RSS, MERA     :    1.57 GB   (1.8x lower)
+    allocated per byte on disk, RAMSES: 0.1x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 3.7 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=6)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (24 threads):
+  hydro      :     0.46 s +- 0.09 s
+  particles  :     1.01 s +- 1.30 s
+  gravity    :     0.87 s +- 0.75 s
+  TOTAL      :     2.34 s
+
+Conversion (hydro, gravity, particles, 24 threads):
+  read from RAMSES   :     1.33 s
+  savedata write     :     3.15 s
+  one-off conversion :     4.48 s
+  MERA re-read warm  : 104.5 ms   (12.7x faster)
+  size on disk       : 53.18 GB -> 74.8 MB   (levels up to 6 only, not comparable)
+  break-even         : 3.7 re-reads
+  memory to load the same data:
+    allocated RAMSES :    6.27 GB
+    allocated MERA   :   208.4 MB   (30.8x less churn)
+    GC RAMSES / MERA : 708.8 ms / 0.0 ms
+    peak RSS RAMSES  :    2.83 GB
+    peak RSS MERA    :    1.57 GB   (1.8x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :     1.92 s  1.00x
+    2 threads :     1.39 s  1.38x
+    4 threads :   828.0 ms  2.32x
+    8 threads :   547.4 ms  3.51x
+   16 threads :   403.8 ms  4.76x
+   24 threads :   382.2 ms  5.03x
+  fastest 24 threads, sweet spot 24 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       104365    3531.8 ± 228.0
+         2       195233    1852.1 ± 202.6
+         4       235484    2683.5 ± 239.3
+         8       276576    1982.4 ± 224.8
+        16       300016    1619.0 ± 194.8
+        24       313546    1501.6 ± 230.0
+  open/close at 24 threads: 10.2 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax06/mera_benchmark_20261223_232637/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 2 of 8: lmax=7   (23:27:48)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:28:01
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  18%|███████▎                                |  ETA: 0:00:00[KThreads: 1  44%|█████████████████▊                      |  ETA: 0:00:00[KThreads: 1  70%|████████████████████████████            |  ETA: 0:00:00[KThreads: 1  94%|█████████████████████████████████████▋  |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=107211.38 IOPS ±237.0 (σ=24478.41)
+
+────────────────────────────────────────────────────────────
+Threads: 2  24%|█████████▊                              |  ETA: 0:00:00[KThreads: 2  64%|█████████████████████████▊              |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=181499.4 IOPS ±681.25 (σ=49753.81)
+
+────────────────────────────────────────────────────────────
+Threads: 4  42%|████████████████▊                       |  ETA: 0:00:00[KThreads: 4  84%|█████████████████████████████████▍      |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=206759.76 IOPS ±1511.25 (σ=78048.44)
+
+────────────────────────────────────────────────────────────
+Threads: 8  48%|███████████████████▏                    |  ETA: 0:00:00[KThreads: 8  95%|██████████████████████████████████████▏ |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=238960.98 IOPS ±2263.43 (σ=82665.28)
+
+────────────────────────────────────────────────────────────
+Threads: 16  69%|███████████████████████████▊            |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=307247.58 IOPS ±3107.52 (σ=80251.93)
+
+────────────────────────────────────────────────────────────
+Threads: 24  73%|█████████████████████████████▍          |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=309475.61 IOPS ±2863.49 (σ=60379.72)
+
+✅ IOPS test done in 1.55s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  60%|████████████████████████                |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=4084.73 MB/s ±208.5 (σ=1203.53)
+
+────────────────────────────────────────────────────────────
+Threads: 2  16%|██████▌                                 |  ETA: 0:00:01[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1864.32 MB/s ±217.51 (σ=1255.56)
+
+────────────────────────────────────────────────────────────
+Threads: 4  59%|███████████████████████▌                |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2153.57 MB/s ±210.26 (σ=1213.69)
+
+────────────────────────────────────────────────────────────
+Threads: 8  78%|███████████████████████████████▎        |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=2226.81 MB/s ±247.17 (σ=1426.79)
+
+────────────────────────────────────────────────────────────
+Threads: 16  93%|█████████████████████████████████████▎  |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1431.23 MB/s ±205.12 (σ=1184.02)
+
+────────────────────────────────────────────────────────────
+  Threads 24 : mean=1539.78 MB/s ±207.61 (σ=1198.43)
+
+✅ Throughput test done in 1.3s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.4 μs ±2.86 (σ=14.57) med=3.15
+
+Threads 2 : mean=10.89 μs ±2.27 (σ=11.57) med=9.44
+
+Threads 4 : mean=8.86 μs ±0.82 (σ=4.18) med=9.59
+
+Threads 8 : mean=10.39 μs ±0.66 (σ=3.37) med=10.56
+
+Threads 16 : mean=10.47 μs ±0.76 (σ=3.89) med=10.31
+
+Threads 24 : mean=12.21 μs ±1.01 (σ=5.14) med=11.72
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.55s
+Throughput : 1.3s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 2.94s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 7
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 3.78 s
+    1 threads, run 2: 2.77 s
+    1 threads, run 3: 2.91 s
+    2 threads, run 1: 1.77 s
+    2 threads, run 2: 1.69 s
+    2 threads, run 3: 1.82 s
+    4 threads, run 1: 1.39 s
+    4 threads, run 2: 1.37 s
+    4 threads, run 3: 1.23 s
+    8 threads, run 1: 941.5 ms
+    8 threads, run 2: 859.8 ms
+    8 threads, run 3: 936.3 ms
+   16 threads, run 1: 878.2 ms
+   16 threads, run 2: 793.1 ms
+   16 threads, run 3: 798.3 ms
+   24 threads, run 1: 984.8 ms
+   24 threads, run 2: 833.2 ms
+   24 threads, run 3: 756.2 ms
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1              2.77 s   36.57%      1.00x        100%
+  2              1.69 s    7.68%      1.64x         82%
+  4              1.23 s   13.00%      2.25x         56%
+  8            859.8 ms    9.51%      3.22x         40%
+  16           793.1 ms   10.73%      3.49x         22%
+  24           756.2 ms   30.23%      3.66x         15%
+------------------------------------------------------------------
+  Fastest    : 24 threads (756.2 ms)
+  Sweet spot : 16 threads, within 5% of the best for 67% of the cores
+  Parallel   : 76% of the read; the other 24% is serial (650.8 ms)
+  Ceiling    : 4.26x however many threads you add; 24 threads reaches 86% of it
+  Going from 16 to 24 threads costs 2x the cores for 5% more speed.
+  On a shared machine, or when you have other snapshots to read, those
+  cores are usually worth more elsewhere.
+==================================================================
+
+
+Using the sweep's sweet spot, 16 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 16
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 0.8s, GC: 0.304s
+  Run 2/3
+    Time: 0.73s, GC: 0.26s
+  Run 3/3
+    Time: 0.67s, GC: 0.25s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.64s, GC: 0.076s
+  Run 2/3
+    Time: 0.26s, GC: 0.029s
+  Run 3/3
+    Time: 0.26s, GC: 0.035s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 2.23s, GC: 0.558s
+  Run 2/3
+    Time: 0.88s, GC: 0.414s
+  Run 3/3
+    Time: 0.7s, GC: 0.298s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 16 compute, 24 GC threads
+Hydro:     0.73s ± 0.07s
+Particles: 1.05s ± 1.37s
+Gravity:   1.27s ± 0.84s
+Total:     3.06s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax07/mera_benchmark_20261223_232801/thread_stats_16t_24gc_20261223_232859.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax07/mera_benchmark_20261223_232801/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 16
+  lmax       : 7
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax07
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  1.88 s, allocated 8.04 GB, GC 649.3 ms
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  3.62 s
+Reading the MERA file back, 3 times ...
+  read 1: 4.37 s, allocated 1.26 GB
+  read 2: 256.9 ms, allocated 613.3 MB
+  read 3: 235.6 ms, allocated 613.3 MB
+
+----------------------------------------------------------------
+  read from RAMSES     :     1.88 s
+  savedata write       :     3.62 s
+  one-off conversion   :      5.5 s
+  MERA re-read (warm)  :   235.6 ms   (8.0x faster)
+  size on disk         :   53.18 GB -> 180.0 MB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=7, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :    8.04 GB
+    allocated, MERA    :   613.3 MB   (13.4x less churn)
+    GC time, RAMSES    :   649.3 ms
+    GC time, MERA      :     0.0 ms
+    peak RSS, RAMSES   :    4.68 GB
+    peak RSS, MERA     :    4.86 GB   (1.0x lower)
+    allocated per byte on disk, RAMSES: 0.2x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 3.3 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=7)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (16 threads):
+  hydro      :     0.73 s +- 0.07 s
+  particles  :     1.05 s +- 1.37 s
+  gravity    :     1.27 s +- 0.84 s
+  TOTAL      :     3.06 s
+
+Conversion (hydro, gravity, particles, 16 threads):
+  read from RAMSES   :     1.88 s
+  savedata write     :     3.62 s
+  one-off conversion :     5.50 s
+  MERA re-read warm  : 235.6 ms   (8.0x faster)
+  size on disk       : 53.18 GB -> 180.0 MB   (levels up to 7 only, not comparable)
+  break-even         : 3.3 re-reads
+  memory to load the same data:
+    allocated RAMSES :    8.04 GB
+    allocated MERA   :   613.3 MB   (13.4x less churn)
+    GC RAMSES / MERA : 649.3 ms / 0.0 ms
+    peak RSS RAMSES  :    4.68 GB
+    peak RSS MERA    :    4.86 GB   (1.0x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :     2.77 s  1.00x
+    2 threads :     1.69 s  1.64x
+    4 threads :     1.23 s  2.25x
+    8 threads :   859.8 ms  3.22x
+   16 threads :   793.1 ms  3.49x
+   24 threads :   756.2 ms  3.66x
+  fastest 24 threads, sweet spot 16 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       107211    4084.7 ± 208.5
+         2       181499    1864.3 ± 217.5
+         4       206760    2153.6 ± 210.3
+         8       238961    2226.8 ± 247.2
+        16       307248    1431.2 ± 205.1
+        24       309476    1539.8 ± 207.6
+  open/close at 24 threads: 12.2 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax07/mera_benchmark_20261223_232801/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 3 of 8: lmax=8   (23:29:28)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:29:43
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  21%|████████▌                               |  ETA: 0:00:00[KThreads: 1  46%|██████████████████▍                     |  ETA: 0:00:00[KThreads: 1  71%|████████████████████████████▍           |  ETA: 0:00:00[KThreads: 1  94%|█████████████████████████████████████▋  |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=102136.94 IOPS ±266.28 (σ=27502.32)
+
+────────────────────────────────────────────────────────────
+Threads: 2  23%|█████████▎                              |  ETA: 0:00:00[KThreads: 2  46%|██████████████████▍                     |  ETA: 0:00:00[KThreads: 2  84%|█████████████████████████████████▌      |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=174074.43 IOPS ±738.29 (σ=53920.03)
+
+────────────────────────────────────────────────────────────
+Threads: 4  48%|███████████████████▍                    |  ETA: 0:00:00[KThreads: 4  96%|██████████████████████████████████████▌ |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=236926.92 IOPS ±1590.18 (σ=82125.14)
+
+────────────────────────────────────────────────────────────
+Threads: 8  56%|██████████████████████▎                 |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=241963.65 IOPS ±2243.24 (σ=81928.07)
+
+────────────────────────────────────────────────────────────
+Threads: 16  65%|██████████████████████████              |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=297703.49 IOPS ±3273.63 (σ=84541.67)
+
+────────────────────────────────────────────────────────────
+Threads: 24  74%|█████████████████████████████▌          |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=293790.07 IOPS ±3348.03 (σ=70596.75)
+
+✅ IOPS test done in 1.74s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  58%|███████████████████████▏                |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=4037.93 MB/s ±208.54 (σ=1203.78)
+
+────────────────────────────────────────────────────────────
+Threads: 2  14%|█████▋                                  |  ETA: 0:00:01[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1627.27 MB/s ±210.51 (σ=1215.13)
+
+────────────────────────────────────────────────────────────
+Threads: 4  66%|██████████████████████████▎             |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=1764.37 MB/s ±210.86 (σ=1217.15)
+
+────────────────────────────────────────────────────────────
+Threads: 8  70%|███████████████████████████▊            |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=1873.44 MB/s ±226.36 (σ=1306.62)
+
+────────────────────────────────────────────────────────────
+  Threads 16 : mean=1148.72 MB/s ±174.53 (σ=1007.46)
+
+────────────────────────────────────────────────────────────
+Threads: 24  70%|███████████████████████████▊            |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1285.95 MB/s ±175.44 (σ=1012.7)
+
+✅ Throughput test done in 1.25s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.62 μs ±2.46 (σ=12.54) med=6.2
+
+Threads 2 : mean=8.23 μs ±1.14 (σ=5.8) med=9.25
+
+Threads 4 : mean=8.47 μs ±0.78 (σ=3.96) med=9.65
+
+Threads 8 : mean=9.54 μs ±0.84 (σ=4.28) med=10.14
+
+Threads 16 : mean=10.35 μs ±0.77 (σ=3.95) med=10.63
+
+Threads 24 : mean=10.36 μs ±0.77 (σ=3.95) med=10.75
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.74s
+Throughput : 1.25s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 3.15s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 8
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 9.68 s
+    1 threads, run 2: 9.85 s
+    1 threads, run 3: 9.24 s
+    2 threads, run 1: 6.05 s
+    2 threads, run 2: 5.86 s
+    2 threads, run 3: 4.88 s
+    4 threads, run 1: 4.04 s
+    4 threads, run 2: 3.81 s
+    4 threads, run 3: 3.63 s
+    8 threads, run 1: 3.24 s
+    8 threads, run 2: 3.2 s
+    8 threads, run 3: 2.63 s
+   16 threads, run 1: 3.28 s
+   16 threads, run 2: 2.68 s
+   16 threads, run 3: 3.01 s
+   24 threads, run 1: 3.19 s
+   24 threads, run 2: 3.27 s
+   24 threads, run 3: 3.13 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1              9.24 s    6.63%      1.00x        100%
+  2              4.88 s   23.81%      1.89x         95%
+  4              3.63 s   11.25%      2.54x         64%
+  8              2.63 s   22.97%      3.51x         44%
+  16             2.68 s   22.66%      3.45x         22%
+  24             3.13 s    4.37%      2.95x         12%
+------------------------------------------------------------------
+  Fastest    : 8 threads (2.63 s)
+  Sweet spot : 8 threads, within 5% of the best for 100% of the cores
+  Parallel   : 83% of the read; the other 17% is serial (1.53 s)
+  Ceiling    : 6.02x however many threads you add; 8 threads reaches 58% of it
+==================================================================
+
+
+Using the sweep's sweet spot, 8 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 8
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 2.77s, GC: 0.544s
+  Run 2/3
+    Time: 2.49s, GC: 0.393s
+  Run 3/3
+    Time: 2.54s, GC: 0.385s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.55s, GC: 0.0s
+  Run 2/3
+    Time: 0.43s, GC: 0.17s
+  Run 3/3
+    Time: 0.26s, GC: 0.027s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 4.27s, GC: 1.013s
+  Run 2/3
+    Time: 2.18s, GC: 0.479s
+  Run 3/3
+    Time: 2.29s, GC: 0.48s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 8 compute, 24 GC threads
+Hydro:     2.6s ± 0.15s
+Particles: 1.08s ± 1.28s
+Gravity:   2.91s ± 1.18s
+Total:     6.59s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax08/mera_benchmark_20261223_232943/thread_stats_8t_24gc_20261223_233157.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax08/mera_benchmark_20261223_232943/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 8
+  lmax       : 8
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax08
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  5.99 s, allocated 18.42 GB, GC 1.33 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  5.39 s
+Reading the MERA file back, 3 times ...
+  read 1: 6.16 s, allocated 3.62 GB
+  read 2: 2.08 s, allocated 2.96 GB
+  read 3: 1.45 s, allocated 2.96 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :     5.99 s
+  savedata write       :     5.39 s
+  one-off conversion   :    11.38 s
+  MERA re-read (warm)  :     1.45 s   (4.1x faster)
+  size on disk         :   53.18 GB -> 819.4 MB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=8, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :   18.42 GB
+    allocated, MERA    :    2.96 GB   (6.2x less churn)
+    GC time, RAMSES    :     1.33 s
+    GC time, MERA      :   196.2 ms
+    peak RSS, RAMSES   :   13.63 GB
+    peak RSS, MERA     :    9.53 GB   (1.4x lower)
+    allocated per byte on disk, RAMSES: 0.3x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.5 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=8)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (8 threads):
+  hydro      :     2.60 s +- 0.15 s
+  particles  :     1.08 s +- 1.28 s
+  gravity    :     2.91 s +- 1.18 s
+  TOTAL      :     6.59 s
+
+Conversion (hydro, gravity, particles, 8 threads):
+  read from RAMSES   :     5.99 s
+  savedata write     :     5.39 s
+  one-off conversion :    11.38 s
+  MERA re-read warm  :   1.45 s   (4.1x faster)
+  size on disk       : 53.18 GB -> 819.4 MB   (levels up to 8 only, not comparable)
+  break-even         : 2.5 re-reads
+  memory to load the same data:
+    allocated RAMSES :   18.42 GB
+    allocated MERA   :    2.96 GB   (6.2x less churn)
+    GC RAMSES / MERA : 1.33 s / 196.2 ms
+    peak RSS RAMSES  :   13.63 GB
+    peak RSS MERA    :    9.53 GB   (1.4x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :     9.24 s  1.00x
+    2 threads :     4.88 s  1.89x
+    4 threads :     3.63 s  2.54x
+    8 threads :     2.63 s  3.51x
+   16 threads :     2.68 s  3.45x
+   24 threads :     3.13 s  2.95x
+  fastest 8 threads, sweet spot 8 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       102137    4037.9 ± 208.5
+         2       174074    1627.3 ± 210.5
+         4       236927    1764.4 ± 210.9
+         8       241964    1873.4 ± 226.4
+        16       297703    1148.7 ± 174.5
+        24       293790    1286.0 ± 175.4
+  open/close at 24 threads: 10.4 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax08/mera_benchmark_20261223_232943/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 4 of 8: lmax=9   (23:32:39)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:32:52
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  19%|███████▊                                |  ETA: 0:00:00[KThreads: 1  44%|█████████████████▋                      |  ETA: 0:00:00[KThreads: 1  69%|███████████████████████████▋            |  ETA: 0:00:00[KThreads: 1  94%|█████████████████████████████████████▋  |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=105238.8 IOPS ±203.59 (σ=21027.63)
+
+────────────────────────────────────────────────────────────
+Threads: 2  42%|████████████████▊                       |  ETA: 0:00:00[KThreads: 2  85%|█████████████████████████████████▉      |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=192006.68 IOPS ±597.31 (σ=43624.02)
+
+────────────────────────────────────────────────────────────
+Threads: 4  47%|██████████████████▊                     |  ETA: 0:00:00[KThreads: 4  93%|█████████████████████████████████████▏  |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=228358.97 IOPS ±1483.61 (σ=76621.25)
+
+────────────────────────────────────────────────────────────
+Threads: 8  59%|███████████████████████▌                |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=271184.58 IOPS ±2309.14 (σ=84334.79)
+
+────────────────────────────────────────────────────────────
+Threads: 16  67%|██████████████████████████▉             |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=294954.28 IOPS ±2670.63 (σ=68969.09)
+
+────────────────────────────────────────────────────────────
+Threads: 24  24%|█████████▊                              |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=322915.15 IOPS ±3831.04 (σ=80781.57)
+
+✅ IOPS test done in 1.5s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  63%|█████████████████████████▎              |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=3644.88 MB/s ±223.96 (σ=1292.81)
+
+────────────────────────────────────────────────────────────
+Threads: 2  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 2  95%|██████████████████████████████████████▏ |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1878.05 MB/s ±215.71 (σ=1245.15)
+
+────────────────────────────────────────────────────────────
+Threads: 4   7%|██▊                                     |  ETA: 0:00:01[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2559.75 MB/s ±250.26 (σ=1444.58)
+
+────────────────────────────────────────────────────────────
+Threads: 8  45%|██████████████████▏                     |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=2217.76 MB/s ±242.18 (σ=1397.94)
+
+────────────────────────────────────────────────────────────
+Threads: 16  66%|██████████████████████████▌             |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1162.88 MB/s ±196.07 (σ=1131.82)
+
+────────────────────────────────────────────────────────────
+Threads: 24  57%|██████████████████████▊                 |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1220.28 MB/s ±210.08 (σ=1212.65)
+
+✅ Throughput test done in 1.28s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.72 μs ±2.42 (σ=12.36) med=7.52
+
+Threads 2 : mean=9.74 μs ±1.8 (σ=9.17) med=9.34
+
+Threads 4 : mean=8.35 μs ±1.19 (σ=6.06) med=9.35
+
+Threads 8 : mean=9.22 μs ±0.69 (σ=3.52) med=9.76
+
+Threads 16 : mean=11.32 μs ±1.08 (σ=5.5) med=10.81
+
+Threads 24 : mean=10.54 μs ±0.8 (σ=4.08) med=10.62
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.5s
+Throughput : 1.28s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 2.88s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 9
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 14.12 s
+    1 threads, run 2: 14.06 s
+    1 threads, run 3: 12.25 s
+    2 threads, run 1: 8.39 s
+    2 threads, run 2: 10.12 s
+    2 threads, run 3: 10.39 s
+    4 threads, run 1: 7.44 s
+    4 threads, run 2: 7.05 s
+    4 threads, run 3: 7.59 s
+    8 threads, run 1: 6.05 s
+    8 threads, run 2: 5.99 s
+    8 threads, run 3: 5.66 s
+   16 threads, run 1: 5.54 s
+   16 threads, run 2: 5.19 s
+   16 threads, run 3: 5.72 s
+   24 threads, run 1: 6.38 s
+   24 threads, run 2: 6.48 s
+   24 threads, run 3: 5.87 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1             12.25 s   15.24%      1.00x        100%
+  2              8.39 s   23.84%      1.46x         73%
+  4              7.05 s    7.67%      1.74x         43%
+  8              5.66 s    6.99%      2.17x         27%
+  16             5.19 s   10.24%      2.36x         15%
+  24             5.87 s   10.25%      2.09x          9%
+------------------------------------------------------------------
+  Fastest    : 16 threads (5.19 s)
+  Sweet spot : 16 threads, within 5% of the best for 100% of the cores
+  Parallel   : 61% of the read; the other 39% is serial (4.83 s)
+  Ceiling    : 2.54x however many threads you add; 16 threads reaches 93% of it
+  Economical : 8 threads, within 10% of the best for 50% of the cores
+  Going from 8 to 16 threads costs 2x the cores for 9% more speed.
+  On a shared machine, or when you have other snapshots to read, those
+  cores are usually worth more elsewhere.
+==================================================================
+
+
+Using the sweep's sweet spot, 16 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 16
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 6.15s, GC: 1.473s
+  Run 2/3
+    Time: 5.26s, GC: 1.068s
+  Run 3/3
+    Time: 5.63s, GC: 1.276s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.51s, GC: 0.0s
+  Run 2/3
+    Time: 0.42s, GC: 0.178s
+  Run 3/3
+    Time: 0.24s, GC: 0.019s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 6.9s, GC: 1.837s
+  Run 2/3
+    Time: 4.33s, GC: 0.795s
+  Run 3/3
+    Time: 4.67s, GC: 1.133s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 16 compute, 24 GC threads
+Hydro:     5.68s ± 0.45s
+Particles: 1.06s ± 1.26s
+Gravity:   5.3s ± 1.39s
+Total:     12.04s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax09/mera_benchmark_20261223_233252/thread_stats_16t_24gc_20261223_233633.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax09/mera_benchmark_20261223_233252/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 16
+  lmax       : 9
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax09
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  9.39 s, allocated 34.74 GB, GC 1.5 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  8.28 s
+Reading the MERA file back, 3 times ...
+  read 1: 7.25 s, allocated 7.0 GB
+  read 2: 2.79 s, allocated 6.34 GB
+  read 3: 2.77 s, allocated 6.34 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :     9.39 s
+  savedata write       :     8.28 s
+  one-off conversion   :    17.67 s
+  MERA re-read (warm)  :     2.77 s   (3.4x faster)
+  size on disk         :   53.18 GB -> 1.7 GB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=9, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :   34.74 GB
+    allocated, MERA    :    6.34 GB   (5.5x less churn)
+    GC time, RAMSES    :      1.5 s
+    GC time, MERA      :   214.4 ms
+    peak RSS, RAMSES   :    24.7 GB
+    peak RSS, MERA     :    17.6 GB   (1.4x lower)
+    allocated per byte on disk, RAMSES: 0.7x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.7 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=9)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (16 threads):
+  hydro      :     5.68 s +- 0.45 s
+  particles  :     1.06 s +- 1.26 s
+  gravity    :     5.30 s +- 1.39 s
+  TOTAL      :    12.04 s
+
+Conversion (hydro, gravity, particles, 16 threads):
+  read from RAMSES   :     9.39 s
+  savedata write     :     8.28 s
+  one-off conversion :    17.67 s
+  MERA re-read warm  :   2.77 s   (3.4x faster)
+  size on disk       : 53.18 GB -> 1.7 GB   (levels up to 9 only, not comparable)
+  break-even         : 2.7 re-reads
+  memory to load the same data:
+    allocated RAMSES :   34.74 GB
+    allocated MERA   :    6.34 GB   (5.5x less churn)
+    GC RAMSES / MERA : 1.5 s / 214.4 ms
+    peak RSS RAMSES  :    24.7 GB
+    peak RSS MERA    :    17.6 GB   (1.4x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :    12.25 s  1.00x
+    2 threads :     8.39 s  1.46x
+    4 threads :     7.05 s  1.74x
+    8 threads :     5.66 s  2.17x
+   16 threads :     5.19 s  2.36x
+   24 threads :     5.87 s  2.09x
+  fastest 16 threads, sweet spot 16 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       105239    3644.9 ± 224.0
+         2       192007    1878.1 ± 215.7
+         4       228359    2559.7 ± 250.3
+         8       271185    2217.8 ± 242.2
+        16       294954    1162.9 ± 196.1
+        24       322915    1220.3 ± 210.1
+  open/close at 24 threads: 10.5 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax09/mera_benchmark_20261223_233252/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 5 of 8: lmax=10   (23:37:28)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:37:41
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  21%|████████▌                               |  ETA: 0:00:00[KThreads: 1  44%|█████████████████▋                      |  ETA: 0:00:00[KThreads: 1  69%|███████████████████████████▋            |  ETA: 0:00:00[KThreads: 1  94%|█████████████████████████████████████▌  |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=107380.9 IOPS ±213.72 (σ=22073.35)
+
+────────────────────────────────────────────────────────────
+Threads: 2  39%|███████████████▊                        |  ETA: 0:00:00[KThreads: 2  79%|███████████████████████████████▌        |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=174029.76 IOPS ±690.78 (σ=50450.43)
+
+────────────────────────────────────────────────────────────
+Threads: 4  44%|█████████████████▍                      |  ETA: 0:00:00[KThreads: 4  87%|██████████████████████████████████▉     |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=213500.55 IOPS ±1504.31 (σ=77690.13)
+
+────────────────────────────────────────────────────────────
+Threads: 8  51%|████████████████████▌                   |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=236494.22 IOPS ±2027.62 (σ=74053.13)
+
+────────────────────────────────────────────────────────────
+Threads: 16  60%|████████████████████████                |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=262128.81 IOPS ±2854.84 (σ=73726.31)
+
+────────────────────────────────────────────────────────────
+Threads: 24  72%|█████████████████████████████           |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=308534.6 IOPS ±3236.8 (σ=68251.5)
+
+✅ IOPS test done in 1.6s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  47%|██████████████████▊                     |  ETA: 0:00:00[KThreads: 1  91%|████████████████████████████████████▌   |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=3183.29 MB/s ±249.46 (σ=1439.97)
+
+────────────────────────────────────────────────────────────
+Threads: 2  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1994.3 MB/s ±202.17 (σ=1167.01)
+
+────────────────────────────────────────────────────────────
+Threads: 4   7%|██▊                                     |  ETA: 0:00:02[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2739.46 MB/s ±242.1 (σ=1397.48)
+
+────────────────────────────────────────────────────────────
+Threads: 8  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=2101.49 MB/s ±238.38 (σ=1376.05)
+
+────────────────────────────────────────────────────────────
+Threads: 16  76%|██████████████████████████████▎         |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1540.25 MB/s ±225.37 (σ=1300.93)
+
+────────────────────────────────────────────────────────────
+Threads: 24  62%|█████████████████████████               |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=776.17 MB/s ±179.55 (σ=1036.46)
+
+✅ Throughput test done in 1.32s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=10.85 μs ±2.36 (σ=12.05) med=6.01
+
+Threads 2 : mean=9.22 μs ±1.53 (σ=7.79) med=9.36
+
+Threads 4 : mean=8.58 μs ±0.66 (σ=3.39) med=9.7
+
+Threads 8 : mean=8.95 μs ±0.6 (σ=3.09) med=9.84
+
+Threads 16 : mean=10.07 μs ±0.79 (σ=4.04) med=10.25
+
+Threads 24 : mean=9.14 μs ±0.65 (σ=3.32) med=10.03
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.6s
+Throughput : 1.32s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 3.04s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 10
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 19.69 s
+    1 threads, run 2: 18.79 s
+    1 threads, run 3: 15.45 s
+    2 threads, run 1: 10.5 s
+    2 threads, run 2: 11.87 s
+    2 threads, run 3: 12.77 s
+    4 threads, run 1: 9.78 s
+    4 threads, run 2: 9.5 s
+    4 threads, run 3: 9.0 s
+    8 threads, run 1: 8.1 s
+    8 threads, run 2: 7.73 s
+    8 threads, run 3: 7.21 s
+   16 threads, run 1: 7.33 s
+   16 threads, run 2: 7.79 s
+   16 threads, run 3: 6.93 s
+   24 threads, run 1: 7.25 s
+   24 threads, run 2: 8.46 s
+   24 threads, run 3: 8.0 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1             15.45 s   27.42%      1.00x        100%
+  2              10.5 s   21.66%      1.47x         74%
+  4               9.0 s    8.74%      1.72x         43%
+  8              7.21 s   12.26%      2.14x         27%
+  16             6.93 s   12.39%      2.23x         14%
+  24             7.25 s   16.69%      2.13x          9%
+------------------------------------------------------------------
+  Fastest    : 16 threads (6.93 s)
+  Sweet spot : 8 threads, within 5% of the best for 50% of the cores
+  Parallel   : 59% of the read; the other 41% is serial (6.29 s)
+  Ceiling    : 2.46x however many threads you add; 16 threads reaches 91% of it
+  Going from 8 to 16 threads costs 2x the cores for 4% more speed.
+  On a shared machine, or when you have other snapshots to read, those
+  cores are usually worth more elsewhere.
+==================================================================
+
+
+Using the sweep's sweet spot, 8 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 8
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 8.1s, GC: 1.556s
+  Run 2/3
+    Time: 7.65s, GC: 1.071s
+  Run 3/3
+    Time: 7.0s, GC: 0.982s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.5s, GC: 0.0s
+  Run 2/3
+    Time: 0.45s, GC: 0.171s
+  Run 3/3
+    Time: 0.28s, GC: 0.011s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 8.77s, GC: 2.151s
+  Run 2/3
+    Time: 5.83s, GC: 0.76s
+  Run 3/3
+    Time: 5.34s, GC: 0.774s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 8 compute, 24 GC threads
+Hydro:     7.58s ± 0.55s
+Particles: 1.08s ± 1.24s
+Gravity:   6.65s ± 1.86s
+Total:     15.31s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax10/mera_benchmark_20261223_233741/thread_stats_8t_24gc_20261223_234220.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax10/mera_benchmark_20261223_233741/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 8
+  lmax       : 10
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax10
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  14.54 s, allocated 43.34 GB, GC 2.32 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  8.93 s
+Reading the MERA file back, 3 times ...
+  read 1: 7.96 s, allocated 8.85 GB
+  read 2: 3.57 s, allocated 8.19 GB
+  read 3: 3.57 s, allocated 8.19 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :    14.54 s
+  savedata write       :     8.93 s
+  one-off conversion   :    23.48 s
+  MERA re-read (warm)  :     3.57 s   (4.1x faster)
+  size on disk         :   53.18 GB -> 2.19 GB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=10, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :   43.34 GB
+    allocated, MERA    :    8.19 GB   (5.3x less churn)
+    GC time, RAMSES    :     2.32 s
+    GC time, MERA      :   268.0 ms
+    peak RSS, RAMSES   :   34.13 GB
+    peak RSS, MERA     :   22.02 GB   (1.6x lower)
+    allocated per byte on disk, RAMSES: 0.8x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.1 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=10)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (8 threads):
+  hydro      :     7.58 s +- 0.55 s
+  particles  :     1.08 s +- 1.24 s
+  gravity    :     6.65 s +- 1.86 s
+  TOTAL      :    15.31 s
+
+Conversion (hydro, gravity, particles, 8 threads):
+  read from RAMSES   :    14.54 s
+  savedata write     :     8.93 s
+  one-off conversion :    23.48 s
+  MERA re-read warm  :   3.57 s   (4.1x faster)
+  size on disk       : 53.18 GB -> 2.19 GB   (levels up to 10 only, not comparable)
+  break-even         : 2.1 re-reads
+  memory to load the same data:
+    allocated RAMSES :   43.34 GB
+    allocated MERA   :    8.19 GB   (5.3x less churn)
+    GC RAMSES / MERA : 2.32 s / 268.0 ms
+    peak RSS RAMSES  :   34.13 GB
+    peak RSS MERA    :   22.02 GB   (1.6x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :    15.45 s  1.00x
+    2 threads :     10.5 s  1.47x
+    4 threads :      9.0 s  1.72x
+    8 threads :     7.21 s  2.14x
+   16 threads :     6.93 s  2.23x
+   24 threads :     7.25 s  2.13x
+  fastest 16 threads, sweet spot 8 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       107381    3183.3 ± 249.5
+         2       174030    1994.3 ± 202.2
+         4       213501    2739.5 ± 242.1
+         8       236494    2101.5 ± 238.4
+        16       262129    1540.3 ± 225.4
+        24       308535     776.2 ± 179.6
+  open/close at 24 threads: 9.1 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax10/mera_benchmark_20261223_233741/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 6 of 8: lmax=11   (23:43:26)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:43:39
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  15%|█████▉                                  |  ETA: 0:00:01[KThreads: 1  37%|██████████████▊                         |  ETA: 0:00:00[KThreads: 1  59%|███████████████████████▊                |  ETA: 0:00:00[KThreads: 1  82%|████████████████████████████████▉       |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=101027.96 IOPS ±250.4 (σ=25861.64)
+
+────────────────────────────────────────────────────────────
+Threads: 2  44%|█████████████████▊                      |  ETA: 0:00:00[KThreads: 2  89%|███████████████████████████████████▍    |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=201814.54 IOPS ±597.29 (σ=43622.07)
+
+────────────────────────────────────────────────────────────
+Threads: 4  50%|███████████████████▉                    |  ETA: 0:00:00[KThreads: 4  98%|███████████████████████████████████████▎|  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=235126.62 IOPS ±1589.67 (σ=82098.59)
+
+────────────────────────────────────────────────────────────
+Threads: 8  60%|████████████████████████                |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=279804.54 IOPS ±2441.24 (σ=89159.36)
+
+────────────────────────────────────────────────────────────
+Threads: 16  67%|██████████████████████████▋             |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=290864.64 IOPS ±2662.64 (σ=68762.98)
+
+────────────────────────────────────────────────────────────
+Threads: 24  24%|█████████▊                              |  ETA: 0:00:00[KThreads: 24  94%|█████████████████████████████████████▌  |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=300418.8 IOPS ±3650.36 (σ=76971.72)
+
+✅ IOPS test done in 1.6s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  57%|██████████████████████▊                 |  ETA: 0:00:00[KThreads: 1  98%|███████████████████████████████████████▍|  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=3666.35 MB/s ±240.42 (σ=1387.78)
+
+────────────────────────────────────────────────────────────
+Threads: 2  45%|█████████████████▊                      |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=2029.14 MB/s ±202.46 (σ=1168.69)
+
+────────────────────────────────────────────────────────────
+Threads: 4  27%|███████████                             |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2465.28 MB/s ±223.07 (σ=1287.63)
+
+────────────────────────────────────────────────────────────
+Threads: 8  58%|███████████████████████▏                |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=1912.25 MB/s ±230.02 (σ=1327.76)
+
+────────────────────────────────────────────────────────────
+Threads: 16  98%|███████████████████████████████████████▍|  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1120.03 MB/s ±199.74 (σ=1152.98)
+
+────────────────────────────────────────────────────────────
+Threads: 24  90%|████████████████████████████████████    |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1438.16 MB/s ±221.81 (σ=1280.4)
+
+✅ Throughput test done in 1.27s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.21 μs ±2.65 (σ=13.5) med=3.5
+
+Threads 2 : mean=8.99 μs ±1.19 (σ=6.09) med=9.35
+
+Threads 4 : mean=8.55 μs ±0.93 (σ=4.75) med=9.44
+
+Threads 8 : mean=9.15 μs ±0.62 (σ=3.18) med=10.11
+
+Threads 16 : mean=9.35 μs ±0.61 (σ=3.14) med=10.27
+
+Threads 24 : mean=9.13 μs ±0.58 (σ=2.96) med=9.87
+
+✅ Open/close test done in 0.05s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.6s
+Throughput : 1.27s
+Open/Close : 0.05s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 2.96s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 11
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 23.68 s
+    1 threads, run 2: 23.75 s
+    1 threads, run 3: 23.14 s
+    2 threads, run 1: 16.3 s
+    2 threads, run 2: 15.38 s
+    2 threads, run 3: 15.65 s
+    4 threads, run 1: 15.53 s
+    4 threads, run 2: 15.49 s
+    4 threads, run 3: 14.77 s
+    8 threads, run 1: 12.75 s
+    8 threads, run 2: 12.34 s
+    8 threads, run 3: 13.12 s
+   16 threads, run 1: 10.97 s
+   16 threads, run 2: 11.09 s
+   16 threads, run 3: 10.18 s
+   24 threads, run 1: 12.68 s
+   24 threads, run 2: 12.5 s
+   24 threads, run 3: 12.96 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1             23.14 s    2.62%      1.00x        100%
+  2             15.38 s    5.93%      1.50x         75%
+  4             14.77 s    5.16%      1.57x         39%
+  8             12.34 s    6.29%      1.87x         23%
+  16            10.18 s    8.96%      2.27x         14%
+  24             12.5 s    3.66%      1.85x          8%
+------------------------------------------------------------------
+  Fastest    : 16 threads (10.18 s)
+  Sweet spot : 16 threads, within 5% of the best for 100% of the cores
+  Parallel   : 56% of the read; the other 44% is serial (10.23 s)
+  Ceiling    : 2.26x however many threads you add; 16 threads reaches 100% of it
+==================================================================
+
+
+Using the sweep's sweet spot, 16 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 16
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 11.09s, GC: 2.045s
+  Run 2/3
+    Time: 10.82s, GC: 1.902s
+  Run 3/3
+    Time: 11.16s, GC: 2.357s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.51s, GC: 0.0s
+  Run 2/3
+    Time: 0.47s, GC: 0.192s
+  Run 3/3
+    Time: 0.3s, GC: 0.034s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 11.18s, GC: 2.82s
+  Run 2/3
+    Time: 9.1s, GC: 1.435s
+  Run 3/3
+    Time: 8.52s, GC: 1.651s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 16 compute, 24 GC threads
+Hydro:     11.02s ± 0.18s
+Particles: 1.09s ± 1.23s
+Gravity:   9.6s ± 1.39s
+Total:     21.72s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax11/mera_benchmark_20261223_234339/thread_stats_16t_24gc_20261223_235016.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax11/mera_benchmark_20261223_234339/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 16
+  lmax       : 11
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax11
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  20.66 s, allocated 66.61 GB, GC 4.03 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  8.38 s
+Reading the MERA file back, 3 times ...
+  read 1: 8.94 s, allocated 13.69 GB
+  read 2: 5.84 s, allocated 13.03 GB
+  read 3: 5.84 s, allocated 13.03 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :    20.66 s
+  savedata write       :     8.38 s
+  one-off conversion   :    29.04 s
+  MERA re-read (warm)  :     5.84 s   (3.5x faster)
+  size on disk         :   53.18 GB -> 3.48 GB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=11, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :   66.61 GB
+    allocated, MERA    :   13.03 GB   (5.1x less churn)
+    GC time, RAMSES    :     4.03 s
+    GC time, MERA      :   515.6 ms
+    peak RSS, RAMSES   :   35.06 GB
+    peak RSS, MERA     :   17.55 GB   (2.0x lower)
+    allocated per byte on disk, RAMSES: 1.3x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.0 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=11)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (16 threads):
+  hydro      :    11.02 s +- 0.18 s
+  particles  :     1.09 s +- 1.23 s
+  gravity    :     9.60 s +- 1.39 s
+  TOTAL      :    21.72 s
+
+Conversion (hydro, gravity, particles, 16 threads):
+  read from RAMSES   :    20.66 s
+  savedata write     :     8.38 s
+  one-off conversion :    29.04 s
+  MERA re-read warm  :   5.84 s   (3.5x faster)
+  size on disk       : 53.18 GB -> 3.48 GB   (levels up to 11 only, not comparable)
+  break-even         : 2.0 re-reads
+  memory to load the same data:
+    allocated RAMSES :   66.61 GB
+    allocated MERA   :   13.03 GB   (5.1x less churn)
+    GC RAMSES / MERA : 4.03 s / 515.6 ms
+    peak RSS RAMSES  :   35.06 GB
+    peak RSS MERA    :   17.55 GB   (2.0x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :    23.14 s  1.00x
+    2 threads :    15.38 s  1.50x
+    4 threads :    14.77 s  1.57x
+    8 threads :    12.34 s  1.87x
+   16 threads :    10.18 s  2.27x
+   24 threads :     12.5 s  1.85x
+  fastest 16 threads, sweet spot 16 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       101028    3666.4 ± 240.4
+         2       201815    2029.1 ± 202.5
+         4       235127    2465.3 ± 223.1
+         8       279805    1912.2 ± 230.0
+        16       290865    1120.0 ± 199.7
+        24       300419    1438.2 ± 221.8
+  open/close at 24 threads: 9.1 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax11/mera_benchmark_20261223_234339/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 7 of 8: lmax=12   (23:51:35)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-23 23:51:48
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  17%|██████▊                                 |  ETA: 0:00:00[KThreads: 1  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 1  60%|████████████████████████                |  ETA: 0:00:00[KThreads: 1  82%|████████████████████████████████▊       |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=95113.06 IOPS ±242.86 (σ=25082.91)
+
+────────────────────────────────────────────────────────────
+Threads: 2  41%|████████████████▌                       |  ETA: 0:00:00[KThreads: 2  82%|████████████████████████████████▉       |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=189017.8 IOPS ±654.17 (σ=47776.14)
+
+────────────────────────────────────────────────────────────
+Threads: 4  46%|██████████████████▋                     |  ETA: 0:00:00[KThreads: 4  93%|█████████████████████████████████████▏  |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=221158.72 IOPS ±1489.7 (σ=76935.83)
+
+────────────────────────────────────────────────────────────
+Threads: 8  57%|██████████████████████▉                 |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=270024.46 IOPS ±2387.62 (σ=87200.97)
+
+────────────────────────────────────────────────────────────
+Threads: 16  65%|██████████████████████████▏             |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=286164.94 IOPS ±2722.8 (σ=70316.42)
+
+────────────────────────────────────────────────────────────
+Threads: 24  71%|████████████████████████████▍           |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=289747.88 IOPS ±3377.2 (σ=71211.88)
+
+✅ IOPS test done in 1.67s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  59%|███████████████████████▌                |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=3162.42 MB/s ±238.55 (σ=1377.0)
+
+────────────────────────────────────────────────────────────
+Threads: 2  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 2  95%|█████████████████████████████████████▊  |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1860.05 MB/s ±200.04 (σ=1154.69)
+
+────────────────────────────────────────────────────────────
+Threads: 4  52%|████████████████████▋                   |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=2201.99 MB/s ±216.37 (σ=1248.95)
+
+────────────────────────────────────────────────────────────
+Threads: 8  40%|████████████████                        |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=2085.95 MB/s ±239.39 (σ=1381.87)
+
+────────────────────────────────────────────────────────────
+Threads: 16  61%|████████████████████████▍               |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1662.97 MB/s ±207.63 (σ=1198.55)
+
+────────────────────────────────────────────────────────────
+Threads: 24  73%|█████████████████████████████           |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1469.61 MB/s ±192.03 (σ=1108.47)
+
+✅ Throughput test done in 1.29s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.33 μs ±2.41 (σ=12.3) med=8.1
+
+Threads 2 : mean=7.91 μs ±1.62 (σ=8.25) med=3.19
+
+Threads 4 : mean=6.65 μs ±1.03 (σ=5.24) med=4.24
+
+Threads 8 : mean=5.93 μs ±0.65 (σ=3.32) med=5.62
+
+Threads 16 : mean=6.01 μs ±0.67 (σ=3.43) med=6.82
+
+Threads 24 : mean=6.63 μs ±0.68 (σ=3.48) med=7.74
+
+✅ Open/close test done in 0.06s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.67s
+Throughput : 1.29s
+Open/Close : 0.06s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 3.05s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 12
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 42.5 s
+    1 threads, run 2: 42.43 s
+    1 threads, run 3: 42.41 s
+    2 threads, run 1: 31.98 s
+    2 threads, run 2: 29.96 s
+    2 threads, run 3: 33.34 s
+    4 threads, run 1: 23.44 s
+    4 threads, run 2: 29.71 s
+    4 threads, run 3: 24.91 s
+    8 threads, run 1: 17.79 s
+    8 threads, run 2: 20.07 s
+    8 threads, run 3: 17.43 s
+   16 threads, run 1: 18.06 s
+   16 threads, run 2: 15.16 s
+   16 threads, run 3: 17.74 s
+   24 threads, run 1: 17.71 s
+   24 threads, run 2: 22.9 s
+   24 threads, run 3: 22.87 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1             42.41 s    0.20%      1.00x        100%
+  2             29.96 s   11.28%      1.42x         71%
+  4             23.44 s   26.73%      1.81x         45%
+  8             17.43 s   15.18%      2.43x         30%
+  16            15.16 s   19.13%      2.80x         17%
+  24            17.71 s   29.31%      2.39x         10%
+------------------------------------------------------------------
+  Fastest    : 16 threads (15.16 s)
+  Sweet spot : 16 threads, within 5% of the best for 100% of the cores
+  Parallel   : 65% of the read; the other 35% is serial (14.8 s)
+  Ceiling    : 2.87x however many threads you add; 16 threads reaches 98% of it
+==================================================================
+
+
+Using the sweep's sweet spot, 16 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 16
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 15.26s, GC: 2.306s
+  Run 2/3
+    Time: 22.34s, GC: 4.837s
+  Run 3/3
+    Time: 16.11s, GC: 2.277s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.02s, GC: 0.0s
+  Run 2/3
+    Time: 0.3s, GC: 0.106s
+  Run 3/3
+    Time: 0.21s, GC: 0.009s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 16.77s, GC: 3.415s
+  Run 2/3
+    Time: 15.14s, GC: 1.661s
+  Run 3/3
+    Time: 15.76s, GC: 2.923s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 16 compute, 24 GC threads
+Hydro:     17.9s ± 3.87s
+Particles: 0.84s ± 1.02s
+Gravity:   15.89s ± 0.82s
+Total:     34.64s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax12/mera_benchmark_20261223_235148/thread_stats_16t_24gc_20261224_000254.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax12/mera_benchmark_20261223_235148/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 16
+  lmax       : 12
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax12
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  35.73 s, allocated 126.45 GB, GC 5.4 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  12.78 s
+Reading the MERA file back, 3 times ...
+  read 1: 14.59 s, allocated 26.24 GB
+  read 2: 11.38 s, allocated 25.57 GB
+  read 3: 11.28 s, allocated 25.57 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :    35.73 s
+  savedata write       :    12.78 s
+  one-off conversion   :    48.51 s
+  MERA re-read (warm)  :    11.28 s   (3.2x faster)
+  size on disk         :   53.18 GB -> 6.83 GB
+    (no percentage: the RAMSES files hold every level, the MERA file
+     only the levels up to lmax=12, so the two are not comparable)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :  126.45 GB
+    allocated, MERA    :   25.57 GB   (4.9x less churn)
+    GC time, RAMSES    :      5.4 s
+    GC time, MERA      :   755.5 ms
+    peak RSS, RAMSES   :   72.81 GB
+    peak RSS, MERA     :   30.41 GB   (2.4x lower)
+    allocated per byte on disk, RAMSES: 2.4x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.0 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-24
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=12)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (16 threads):
+  hydro      :    17.90 s +- 3.87 s
+  particles  :     0.84 s +- 1.02 s
+  gravity    :    15.89 s +- 0.82 s
+  TOTAL      :    34.64 s
+
+Conversion (hydro, gravity, particles, 16 threads):
+  read from RAMSES   :    35.73 s
+  savedata write     :    12.78 s
+  one-off conversion :    48.51 s
+  MERA re-read warm  :  11.28 s   (3.2x faster)
+  size on disk       : 53.18 GB -> 6.83 GB   (levels up to 12 only, not comparable)
+  break-even         : 2.0 re-reads
+  memory to load the same data:
+    allocated RAMSES :  126.45 GB
+    allocated MERA   :   25.57 GB   (4.9x less churn)
+    GC RAMSES / MERA : 5.4 s / 755.5 ms
+    peak RSS RAMSES  :   72.81 GB
+    peak RSS MERA    :   30.41 GB   (2.4x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :    42.41 s  1.00x
+    2 threads :    29.96 s  1.42x
+    4 threads :    23.44 s  1.81x
+    8 threads :    17.43 s  2.43x
+   16 threads :    15.16 s  2.80x
+   24 threads :    17.71 s  2.39x
+  fastest 16 threads, sweet spot 16 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1        95113    3162.4 ± 238.5
+         2       189018    1860.1 ± 200.0
+         4       221159    2202.0 ± 216.4
+         8       270024    2085.9 ± 239.4
+        16       286165    1663.0 ± 207.6
+        24       289748    1469.6 ± 192.0
+  open/close at 24 threads: 6.6 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax12/mera_benchmark_20261223_235148/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+######################################################################
+# LEVEL 8 of 8: lmax=13   (00:04:59)
+######################################################################
+[ Info: Mera v1.11.3
+
+##############################################################################
+# Snapshot and machine
+##############################################################################
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK ENVIRONMENT
+════════════════════════════════════════════════════════════════════════════════
+Timestamp       : 2026-12-24 00:05:12
+Hostname        : op4pgn
+Julia version   : 1.12.7
+Mera version    : 1.11.3
+OS kernel       : Linux x86_64-linux-gnu
+CPU             : INTEL(R) XEON(R) GOLD 6534
+CPU threads     : 32
+Total RAM       : 1511.4 GB
+Allocated CPUs  : 32
+Julia threads   : 24 compute, 24 GC
+Data path       : /data1/mabe/Simulations/MilkyWay/RAMSES_files/L13_SN5_CD_only/output_00390
+Filesystem      : btrfs
+Mount           : /data1
+════════════════════════════════════════════════════════════════════════════════
+
+ncpu              : 5120
+levelmin/levelmax : 6 / 13
+files in snapshot : 20489
+size on disk      : 53.18 GB
+components        : hydro=true gravity=true particles=true
+
+storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+threads for this run: 24  (Julia started with 24, job allocated 32)
+
+##############################################################################
+# Storage
+##############################################################################
+
+🚀 Starting benchmark on 6 thread configs: [1, 2, 4, 8, 16, 24]
+   Files: 20489, Runs per test: 2
+   Throughput sample: 64 of 20489 files (152.3 MB), read 6 x 2 times
+   Raise with nfiles= if you want a larger sample.
+
+
+════════════════════════════════════════════════════════════════════════════════
+IOPS SCALING TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  15%|██████▏                                 |  ETA: 0:00:01[KThreads: 1  38%|███████████████▎                        |  ETA: 0:00:00[KThreads: 1  62%|████████████████████████▊               |  ETA: 0:00:00[KThreads: 1  86%|██████████████████████████████████▎     |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 1 : 40978 samples
+    mean=101677.97 IOPS ±256.42 (σ=26483.85)
+
+────────────────────────────────────────────────────────────
+Threads: 2  36%|██████████████▎                         |  ETA: 0:00:00[KThreads: 2  76%|██████████████████████████████▎         |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 2 : 20490 samples
+    mean=182972.83 IOPS ±642.11 (σ=46895.92)
+
+────────────────────────────────────────────────────────────
+Threads: 4  48%|███████████████████▏                    |  ETA: 0:00:00[KThreads: 4  96%|██████████████████████████████████████▎ |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 4 : 10246 samples
+    mean=228499.13 IOPS ±1606.28 (σ=82956.71)
+
+────────────────────────────────────────────────────────────
+Threads: 8  57%|██████████████████████▋                 |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 8 : 5124 samples
+    mean=272801.11 IOPS ±2554.11 (σ=93281.5)
+
+────────────────────────────────────────────────────────────
+Threads: 16  66%|██████████████████████████▋             |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 16 : 2562 samples
+    mean=289357.22 IOPS ±2844.75 (σ=73465.97)
+
+────────────────────────────────────────────────────────────
+Threads: 24  70%|████████████████████████████▏           |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+
+  Threads 24 : 1708 samples
+    mean=305254.0 IOPS ±3707.89 (σ=78184.88)
+
+✅ IOPS test done in 1.61s
+
+
+════════════════════════════════════════════════════════════════════════════════
+THROUGHPUT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────
+Threads: 1  61%|████████████████████████▍               |  ETA: 0:00:00[KThreads: 1 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 1 : mean=2975.91 MB/s ±253.29 (σ=1462.11)
+
+────────────────────────────────────────────────────────────
+Threads: 2  35%|██████████████                          |  ETA: 0:00:00[KThreads: 2  70%|███████████████████████████▊            |  ETA: 0:00:00[KThreads: 2 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 2 : mean=1766.5 MB/s ±200.94 (σ=1159.89)
+
+────────────────────────────────────────────────────────────
+Threads: 4  77%|███████████████████████████████         |  ETA: 0:00:00[KThreads: 4 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 4 : mean=1990.22 MB/s ±182.17 (σ=1051.56)
+
+────────────────────────────────────────────────────────────
+Threads: 8  30%|███████████▉                            |  ETA: 0:00:00[KThreads: 8 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 8 : mean=2116.73 MB/s ±214.9 (σ=1240.49)
+
+────────────────────────────────────────────────────────────
+Threads: 16  79%|███████████████████████████████▌        |  ETA: 0:00:00[KThreads: 16 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 16 : mean=1549.28 MB/s ±228.1 (σ=1316.69)
+
+────────────────────────────────────────────────────────────
+Threads: 24  79%|███████████████████████████████▌        |  ETA: 0:00:00[KThreads: 24 100%|████████████████████████████████████████| Time: 0:00:00[K
+  Threads 24 : mean=1696.18 MB/s ±195.74 (σ=1129.89)
+
+✅ Throughput test done in 1.27s
+
+
+════════════════════════════════════════════════════════════════════════════════
+OPEN/CLOSE TEST
+════════════════════════════════════════════════════════════════════════════════
+
+Threads 1 : mean=11.1 μs ±2.54 (σ=12.94) med=3.7
+
+Threads 2 : mean=10.62 μs ±1.95 (σ=9.97) med=9.64
+
+Threads 4 : mean=8.58 μs ±0.72 (σ=3.68) med=9.71
+
+Threads 8 : mean=9.34 μs ±0.75 (σ=3.82) med=10.11
+
+Threads 16 : mean=9.58 μs ±0.64 (σ=3.29) med=10.34
+
+Threads 24 : mean=10.94 μs ±0.78 (σ=3.96) med=11.2
+
+✅ Open/close test done in 0.05s
+
+════════════════════════════════════════════════════════════════════════════════
+BENCHMARK TIMING SUMMARY
+════════════════════════════════════════════════════════════════════════════════
+IOPS       : 1.61s
+Throughput : 1.27s
+Open/Close : 0.05s
+────────────────────────────────────────────────────────────────────────────────
+TOTAL      : 2.97s
+════════════════════════════════════════════════════════════════════════════════
+
+##############################################################################
+# Reading thread sweep
+##############################################################################
+
+==================================================================
+Reading sweep: :hydro, output 390
+  thread counts : 1, 2, 4, 8, 16, 24
+  runs each     : 3
+  full reads    : 18 (plus one warm-up)
+  lmax          : 13
+==================================================================
+
+Warm-up read (not timed) ...
+    1 threads, run 1: 73.15 s
+    1 threads, run 2: 74.55 s
+    1 threads, run 3: 75.68 s
+    2 threads, run 1: 59.42 s
+    2 threads, run 2: 51.03 s
+    2 threads, run 3: 52.22 s
+    4 threads, run 1: 44.89 s
+    4 threads, run 2: 45.46 s
+    4 threads, run 3: 38.95 s
+    8 threads, run 1: 31.9 s
+    8 threads, run 2: 38.28 s
+    8 threads, run 3: 35.88 s
+   16 threads, run 1: 31.84 s
+   16 threads, run 2: 36.13 s
+   16 threads, run 3: 31.85 s
+   24 threads, run 1: 55.1 s
+   24 threads, run 2: 49.98 s
+   24 threads, run 3: 48.95 s
+
+------------------------------------------------------------------
+  threads          time   spread    speedup  efficiency
+  1             73.15 s    3.46%      1.00x        100%
+  2             51.03 s   16.43%      1.43x         72%
+  4             38.95 s   16.73%      1.88x         47%
+  8              31.9 s   20.00%      2.29x         29%
+  16            31.84 s   13.47%      2.30x         14%
+  24            48.95 s   12.54%      1.49x          6%
+------------------------------------------------------------------
+  Fastest    : 16 threads (31.84 s)
+  Sweet spot : 8 threads, within 5% of the best for 50% of the cores
+  Parallel   : 62% of the read; the other 38% is serial (27.73 s)
+  Ceiling    : 2.64x however many threads you add; 16 threads reaches 87% of it
+  Going from 8 to 16 threads costs 2x the cores for 0% more speed.
+  On a shared machine, or when you have other snapshots to read, those
+  cores are usually worth more elsewhere.
+==================================================================
+
+
+Using the sweep's sweet spot, 8 threads, for the stages below (budget is 24).
+
+##############################################################################
+# Reading the RAMSES output
+##############################################################################
+============================================================
+MERA: reading RAMSES files Benchmark - Single Configuration
+Compute threads: 8
+GC threads: 24
+Julia version: 1.12.7
+============================================================
+
+Components present: hydro, particles, gravity
+Warm-up read (not timed) ...
+
+Testing hydro reader...
+  Run 1/3
+    Time: 32.15s, GC: 2.926s
+  Run 2/3
+    Time: 33.79s, GC: 5.81s
+  Run 3/3
+    Time: 36.54s, GC: 5.025s
+
+Testing particles reader...
+  Run 1/3
+    Time: 2.06s, GC: 0.0s
+  Run 2/3
+    Time: 0.37s, GC: 0.116s
+  Run 3/3
+    Time: 0.24s, GC: 0.023s
+
+Testing gravity reader...
+  Run 1/3
+    Time: 47.0s, GC: 7.657s
+  Run 2/3
+    Time: 25.78s, GC: 2.549s
+  Run 3/3
+    Time: 24.54s, GC: 2.928s
+
+============================================================
+BENCHMARK SUMMARY
+============================================================
+Configuration: 8 compute, 24 GC threads
+Hydro:     34.16s ± 2.22s
+Particles: 0.89s ± 1.02s
+Gravity:   32.44s ± 12.62s
+Total:     67.49s
+Statistics saved to: /scratch/mabe/mera_bench_20261223_seek/levels/lmax13/mera_benchmark_20261224_000512/thread_stats_8t_24gc_20261224_002533.json and /scratch/mabe/mera_bench_20261223_seek/levels/lmax13/mera_benchmark_20261224_000512/thread_statistics.csv
+
+##############################################################################
+# Conversion break-even
+##############################################################################
+
+================================================================
+Conversion benchmark: output 390
+  threads    : 8
+  lmax       : 13
+  components : hydro, gravity, particles
+  MERA file  : /scratch/mabe/mera_bench_20261223_seek/merafiles/lmax13
+================================================================
+
+Warm-up read (not timed) ...
+Reading from the RAMSES output ...
+  57.5 s, allocated 244.47 GB, GC 8.03 s
+Warm-up write (not timed) ...
+Writing the MERA file ...
+  23.77 s
+Reading the MERA file back, 3 times ...
+  read 1: 23.88 s, allocated 48.08 GB
+  read 2: 20.48 s, allocated 47.42 GB
+  read 3: 20.44 s, allocated 47.42 GB
+
+----------------------------------------------------------------
+  read from RAMSES     :     57.5 s
+  savedata write       :    23.77 s
+  one-off conversion   :    81.27 s
+  MERA re-read (warm)  :    20.44 s   (2.8x faster)
+  size on disk         :   53.18 GB -> 12.73 GB  (76% smaller)
+----------------------------------------------------------------
+  Memory to get the same data into RAM:
+    allocated, RAMSES  :  244.47 GB
+    allocated, MERA    :   47.42 GB   (5.2x less churn)
+    GC time, RAMSES    :     8.03 s
+    GC time, MERA      :   998.0 ms
+    peak RSS, RAMSES   :  180.44 GB
+    peak RSS, MERA     :    80.7 GB   (2.2x lower)
+    allocated per byte on disk, RAMSES: 4.6x
+----------------------------------------------------------------
+  Compilation is excluded from both halves: the readers and savedata
+  are each called once, untimed, before the timed section.
+  Converting pays for itself after 2.2 re-reads.
+  Below that, read the RAMSES output directly.
+================================================================
+
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-24
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=13)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (8 threads):
+  hydro      :    34.16 s +- 2.22 s
+  particles  :     0.89 s +- 1.02 s
+  gravity    :    32.44 s +- 12.62 s
+  TOTAL      :    67.49 s
+
+Conversion (hydro, gravity, particles, 8 threads):
+  read from RAMSES   :    57.50 s
+  savedata write     :    23.77 s
+  one-off conversion :    81.27 s
+  MERA re-read warm  :  20.44 s   (2.8x faster)
+  size on disk       : 53.18 GB -> 12.73 GB  (76% smaller)
+  break-even         : 2.2 re-reads
+  memory to load the same data:
+    allocated RAMSES :  244.47 GB
+    allocated MERA   :   47.42 GB   (5.2x less churn)
+    GC RAMSES / MERA : 8.03 s / 998.0 ms
+    peak RSS RAMSES  :  180.44 GB
+    peak RSS MERA    :    80.7 GB   (2.2x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :    73.15 s  1.00x
+    2 threads :    51.03 s  1.43x
+    4 threads :    38.95 s  1.88x
+    8 threads :     31.9 s  2.29x
+   16 threads :    31.84 s  2.30x
+   24 threads :    48.95 s  1.49x
+  fastest 16 threads, sweet spot 8 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1       101678    2975.9 ± 253.3
+         2       182973    1766.5 ± 200.9
+         4       228499    1990.2 ± 182.2
+         8       272801    2116.7 ± 214.9
+        16       289357    1549.3 ± 228.1
+        24       305254    1696.2 ± 195.7
+  open/close at 24 threads: 10.9 μs
+==============================================================================
+
+Report saved: /scratch/mabe/mera_bench_20261223_seek/levels/lmax13/mera_benchmark_20261224_000512/MERA_BENCHMARK.txt
+No figure written. For graphs, `using CairoMakie` before benchmark_report,
+or call benchmarkplot(result) afterwards.
+
+======================================================================
+Done. 8 of 8 levels produced a report.
+Reports under: /scratch/mabe/mera_bench_20261223_seek/levels
+Summarise with: collect_levels("/scratch/mabe/mera_bench_20261223_seek/levels")
+======================================================================
+================================================================================================
+ lmax      RAMSES        MERA   speedup   MERA size  alloc RAMSES  alloc MERA    churn
+------------------------------------------------------------------------------------------------
+    6       1.33s      0.104s       13x     74.8 MB       6.27 GB    208.4 MB      31x
+    7       1.88s      0.236s        8x    180.0 MB       8.04 GB    613.3 MB      13x
+    8       5.99s      1.450s        4x    819.4 MB      18.42 GB     2.96 GB       6x
+    9       9.39s      2.770s        3x      1.7 GB      34.74 GB     6.34 GB       5x
+   10      14.54s      3.570s        4x     2.19 GB      43.34 GB     8.19 GB       5x
+   11      20.66s      5.840s        4x     3.48 GB      66.61 GB    13.03 GB       5x
+   12      35.73s     11.280s        3x     6.83 GB     126.45 GB    25.57 GB       5x
+   13      57.50s     20.440s        3x    12.73 GB     244.47 GB    47.42 GB       5x
+================================================================================================
+
+Wrote /scratch/mabe/mera_bench_20261223_seek/levels/levels_summary.csv
+
+results: /scratch/mabe/mera_bench_20261223_seek/levels

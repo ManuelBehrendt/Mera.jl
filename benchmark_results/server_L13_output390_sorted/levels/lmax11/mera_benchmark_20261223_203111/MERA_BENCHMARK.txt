@@ -1,0 +1,63 @@
+
+==============================================================================
+MERA BENCHMARK REPORT
+==============================================================================
+Date         : 2026-12-23
+Host         : op4pgn
+CPU          : INTEL(R) XEON(R) GOLD 6534 (32 threads)
+RAM          : 1511.41 GB
+Filesystem   : btrfs   mount /data1
+Julia        : 1.12.7, 24 compute + 24 GC threads
+Mera         : 1.11.3
+
+Dataset      : L13_SN5_CD_only output 390
+  ncpu       : 5120
+  levelmax   : 13   (read capped at lmax=11)
+  files      : 20489
+  on disk    : 53.18 GB
+
+Reading the RAMSES output (16 threads):
+  hydro      :    46.28 s +- 1.74 s
+  particles  :     1.10 s +- 1.26 s
+  gravity    :    45.35 s +- 4.29 s
+  TOTAL      :    92.73 s
+
+Conversion (hydro, gravity, particles, 16 threads):
+  read from RAMSES   :    93.39 s
+  savedata write     :    10.87 s
+  one-off conversion :   104.26 s
+  MERA re-read warm  :   5.94 s   (15.7x faster)
+  size on disk       : 53.18 GB -> 3.48 GB   (levels up to 11 only, not comparable)
+  break-even         : 1.2 re-reads
+  memory to load the same data:
+    allocated RAMSES :  166.16 GB
+    allocated MERA   :   13.03 GB   (12.8x less churn)
+    GC RAMSES / MERA : 26.55 s / 596.3 ms
+    peak RSS RAMSES  :   34.96 GB
+    peak RSS MERA    :   16.59 GB   (2.1x lower)
+
+Storage by component:
+  hydro        24.94 GB   46.9%
+  gravity      17.52 GB   32.9%
+  amr          10.66 GB   20.1%
+  particle      65.0 MB    0.1%
+
+Reading thread sweep (:hydro):
+    1 threads :   271.62 s  1.00x
+    2 threads :   146.08 s  1.86x
+    4 threads :    82.78 s  3.28x
+    8 threads :    51.52 s  5.27x
+   16 threads :     37.1 s  7.32x
+   24 threads :     49.7 s  5.47x
+  fastest 16 threads, sweet spot 16 threads
+
+Storage by thread count:
+   threads         IOPS  MB/s per read
+         1        94650    5030.5 ± 270.4
+         2       160298    2010.2 ± 250.5
+         4       188355    2825.4 ± 277.7
+         8       213776    1921.3 ± 202.5
+        16       262163    1640.2 ± 223.2
+        24       290660    1669.9 ± 189.9
+  open/close at 24 threads: 11.3 μs
+==============================================================================

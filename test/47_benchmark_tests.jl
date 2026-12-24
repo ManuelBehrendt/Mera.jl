@@ -360,3 +360,42 @@ end
         end
     end
 end
+
+# ============================================================================
+# collect_levels reads times printed in ms
+# ============================================================================
+# Reports print times below one second in ms. The parser used to match only " s", so a
+# fast thread count vanished from the sweep and the CSV named a slower one as best.
+@testset "collect_levels reads ms" begin
+    dir = mktempdir()
+    try
+        d = joinpath(dir, "lmax06", "run")
+        mkpath(d)
+        write(joinpath(d, "MERA_BENCHMARK.txt"), """
+            Dataset      : test output 1
+              ncpu       : 4
+              levelmax   : 8   (read capped at lmax=6)
+              files      : 12
+              read from RAMSES   :    850.0 ms
+              savedata write     :     1.25 s
+              MERA re-read warm  :  96.3 ms   (8.8x faster)
+            Reading thread sweep (:hydro):
+                1 threads :      1.8 s  1.00x
+                8 threads :    530.0 ms  3.40x
+               16 threads :    660.0 ms  2.73x
+            """)
+        r = Mera._cl_parse(joinpath(d, "MERA_BENCHMARK.txt"))
+        @test first.(r.sweep) == [1, 8, 16]
+        @test last.(r.sweep) ≈ [1.8, 0.53, 0.66]
+        @test r.ramses ≈ 0.85
+        @test r.write ≈ 1.25
+        @test r.mera ≈ 0.0963
+        redirect_stdout(devnull) do
+            collect_levels(dir)
+        end
+        csv = readlines(joinpath(dir, "levels_summary.csv"))
+        @test endswith(csv[2], ",1.8000,0.5300")      # 1 thread, then the fastest
+    finally
+        rm(dir; recursive=true, force=true)
+    end
+end
