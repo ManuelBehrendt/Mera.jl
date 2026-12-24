@@ -31,22 +31,25 @@ Two things are checked along the way:
 | code | gas data in Mera | gas maps | temperature | stellar ages |
 |---|---|---|---|---|
 | RAMSES | AMR cells (`gethydro`) | cells deposited on the grid | from `p/ρ`, with AGORA's μ(T) | from the conformal birth time |
-| AREPO | Voronoi cells as particles with a volume | `weighting=:sph` (Σ), `:voronoi` (T, Z) | from the internal energy `u` | from the formation scale factor |
-| GADGET-3 | SPH particles | `weighting=:sph` with the stored smoothing length | from `u` and the electron abundance | from the formation scale factor |
-| GIZMO | meshless particles | `weighting=:sph` with the stored smoothing length | from `u` and the electron abundance | from the formation scale factor |
+| AREPO | Voronoi cells as particles with a volume | `weighting=:sph` (Σ), `:voronoi` (T, Z) | from the internal energy `u`, with the neutral μ | from the formation scale factor |
+| GADGET-3 | SPH particles | `weighting=:sph` with the stored smoothing length | from `u`, with the neutral μ | from the formation scale factor |
+| GIZMO | meshless particles | `weighting=:sph` with the stored smoothing length | from `u`, with the neutral μ | from the formation scale factor |
 
 !!! note "The data, and what differs from Paper III"
-    The snapshots are the AGORA CosmoRun public release (Roca-Fàbrega et al. 2024,
-    arXiv:2408.00432), from
-    `https://users.flatironinstitute.org/~mgrudic/agora_public_release/PaperIV/`:
-    `RAMSES/output_00154` (61 GB), `AREPO/snap_142.hdf5` (2.6 GB),
-    `GADGET3/snapshot_141/` (3.6 GB), `GIZMO/snapshot_152.hdf5` (1.9 GB) and the `Metadata/`
-    folder. Work using these data should cite the AGORA papers. Mera loads only a cube around the
+    The snapshots are from the AGORA public release (Roca-Fàbrega et al. 2024,
+    arXiv:2408.00432), at `https://users.flatironinstitute.org/~mgrudic/agora_public_release/`:
+    from `PaperIV/` the CosmoRun outputs `RAMSES/output_00154` (61 GB), `AREPO/snap_142.hdf5`
+    (2.6 GB), `GADGET3/snapshot_141/` (3.6 GB), `GIZMO/snapshot_152.hdf5` (1.9 GB) and the
+    `Metadata/` folder, and from `PaperIII/Cal4/` the runs `GADGET-3/snapshot_152/` (3.6 GB) and
+    `GIZMO/snapshot_042.hdf5` (1.9 GB). Work using these data should cite the AGORA papers. Mera loads only a cube around the
     main halo, so the whole page needs a few GB of memory.
 
-    These are the snapshots Paper III analyses at z = 4: the release provides "the simulation
-    snapshots used in the analysis of Paper III" (Roca-Fàbrega et al. 2024, Sect. II). AREPO is
-    not in Paper III. Paper III measures its figures and its Table 2 inside one radius for all
+    The release provides "the simulation snapshots used in the analysis of Paper III"
+    (Roca-Fàbrega et al. 2024, Sect. II). For RAMSES that is `output_00154`. For GADGET-3 and
+    GIZMO, Paper III's Table 2 matches the Cal-4 runs and not the CosmoRun snapshots (section
+    *Against Paper III*), so the figures use the Cal-4 snapshots of these two codes, and their
+    release snapshots serve to check the reading against AGORA's own values. AREPO is not in
+    Paper III. Paper III measures its figures and its Table 2 inside one radius for all
     codes, 25.4 proper kpc at z = 4, which it calls the mean R200; the figures here do the same and
     draw that circle. The radius `R` the release lists for each code, about 39 kpc, is used to check
     the reading against the release's own values. The figure settings follow Paper III and the yt
@@ -56,18 +59,22 @@ Two things are checked along the way:
 using Mera, CairoMakie, Printf
 
 path = "/Volumes/Backup_Ext/Simulations/AGORA/PaperIV"   # the AGORA PaperIV folder
+cal4 = "/Volumes/Backup_Ext/Simulations/AGORA/PaperIII/Cal4"   # Paper III's GADGET-3 and GIZMO
 ZSUN = 0.02041                                          # AGORA's solar metallicity
 MSOL_PC2_TO_G_CM2 = 1.98847e33 / 3.0857e18^2            # 1 M⊙ pc⁻² in g cm⁻²
 WIDTH = 80.0                                            # map width [kpc], as in Paper III
 R3 = 25.4                                               # Paper III's radius at z = 4 [proper kpc]
 outdir = mktempdir()                                    # the analysis folder for the figures
 
-# the four runs at z ≈ 4: folder, snapshot, how the gas maps are made, and the colour Paper III
-# gives the code (AREPO, not in Paper III, takes the free red)
-runs = [(code="RAMSES",  name="RAMSES",   snap=154, sd=nothing, intensive=nothing, color="#2ca02c", marker=:star5),
-        (code="AREPO",   name="AREPO",    snap=142, sd=:sph,    intensive=:voronoi, color="#d62728", marker=:diamond),
-        (code="GADGET3", name="GADGET-3", snap=141, sd=:sph,    intensive=:sph,     color="#8c564b", marker=:utriangle),
-        (code="GIZMO",   name="GIZMO",    snap=152, sd=:sph,    intensive=:sph,     color="#7f7f7f", marker=:rtriangle)];
+# the four runs at z ≈ 4: folder, release snapshot, Paper III's snapshot where it is another
+# (`p3`), how the gas maps are made, and the colour Paper III gives the code (AREPO, not in
+# Paper III, takes the free red)
+runs = [(code="RAMSES",  name="RAMSES",   snap=154, p3=nothing, sd=nothing, intensive=nothing, color="#2ca02c", marker=:star5),
+        (code="AREPO",   name="AREPO",    snap=142, p3=nothing, sd=:sph,    intensive=:voronoi, color="#d62728", marker=:diamond),
+        (code="GADGET3", name="GADGET-3", snap=141, p3=(dir=joinpath(cal4, "GADGET3"), snap=152),
+         sd=:sph, intensive=:sph, color="#8c564b", marker=:utriangle),
+        (code="GIZMO",   name="GIZMO",    snap=152, p3=(dir=joinpath(cal4, "GIZMO"), snap=42),
+         sd=:sph, intensive=:sph, color="#7f7f7f", marker=:rtriangle)];
 ```
 
 ```
@@ -126,10 +133,11 @@ The temperature of RAMSES also follows AGORA. RAMSES stores T/μ, and the mean m
 turns it into a temperature. Mera's `:T` uses the constant μ = 1/X = 1.32 of the RAMSES cooling
 module. The AGORA scripts take μ(T) of primordial gas in ionisation equilibrium instead
 (μ ≈ 0.59 in hot gas), which puts the hot gas 2.2 times cooler, where Paper III's diagrams have
-it. For the particle codes Mera's `:T` takes μ from the electron abundance the snapshot stores
-(GADGET-3, GIZMO) or the neutral μ = 4/(1 + 3X) (AREPO, which stores none), and for GADGET-3 and
-GIZMO that already matches Paper III. One field registered with `add_field` gives this temperature
-for cells and particles alike:
+it. For GIZMO the AGORA scripts use the neutral μ = 4/(1 + 3X) = 1.22, and all particle codes
+here use it. Where a snapshot stores the electron abundance, Mera's `:T` takes μ from it instead:
+for GADGET-3 both give the same, for GIZMO the hot gas comes out 1.9 times cooler than in
+Paper III. One field registered with `add_field` gives this temperature for cells and
+particles alike:
 
 ```julia
 # AGORA's μ(T) table for RAMSES (agora_analysis, field_setup/common_fields.py)
@@ -143,10 +151,12 @@ const LOG_T   = collect(log(10.0):1.0:log(1e9))          # AGORA tabulates T/μ 
 const LOG_TMU = [l - lerp(l, LOG_TT, LOG_MU) for l in LOG_T]
 agora_T(Tmu) = exp(lerp(log(Tmu), LOG_TMU, LOG_T))       # T/μ [K] → T [K]
 
-# :T_agora in code units, like every getvar field: cells from T/μ = p/ρ, particles Mera's :T
+# :T_agora in code units, like every getvar field: cells from T/μ = p/ρ with μ(T), particles
+# from T/μ = (γ - 1) u with the neutral μ
 add_field(:T_agora, (o, d) -> agora_T.(d[:p] ./ d[:rho] .* o.info.scale.T_mu) ./ o.info.scale.K;
           depends_on=[:p, :rho], datatypes=:hydro)
-add_field(:T_agora, (o, d) -> d[:T]; depends_on=[:T], datatypes=:particle)
+add_field(:T_agora, (o, d) -> (5 / 3 - 1) .* d[:u] .* o.info.scale.T_mu .* 4 / (1 + 3 * 0.76) ./ o.info.scale.K;
+          depends_on=[:u], datatypes=:particle)
 ```
 
 ## One analysis for every code
@@ -157,19 +167,22 @@ Paper III's radius `R3`, as in Paper III. The only lines that know which code th
 loading: RAMSES has its gas in AMR cells and its stars among the particles, the other three keep
 gas, stars and dark matter as particle types 0, 4 and 1. After that, every call is the same.
 
+For GADGET-3 and GIZMO `analyse` reads two snapshots: the release snapshot for the reading
+check against AGORA's values, and Paper III's Cal-4 snapshot at z = 4 for everything Paper III
+measured. Cal-4 comes without metadata, so Mera finds its halo on its own, with a shrinking sphere
+that starts 150 kpc wide around the release centre.
+
 Two conventions follow the AGORA scripts. Stars are the particles with a formation time above
 zero, which leaves out AREPO's wind particles. GADGET-3 writes no metallicity floor, so AGORA adds
 10⁻⁴ Z⊙ to its gas metallicity, and Paper III's stellar metallicities carry the same floor (its
 Fig. 22). Both are done here too, for the figures only.
 
 ```julia
-function analyse(run)
-    ag   = agora_halo(run.code, run.snap)
-    info = getinfo(run.snap, joinpath(path, run.code); verbose=false)
-    R = ag.R; w = max(2R, WIDTH / 2 + 2)
-    box = (xrange=[-w, w], yrange=[-w, w], zrange=[-w, w], center=ag.center, range_unit=:kpc,
+# gas, stars, and dark matter with stars, in a cube of ±w kpc around c
+function load(info, code, c, w)
+    box = (xrange=[-w, w], yrange=[-w, w], zrange=[-w, w], center=c, range_unit=:kpc,
            verbose=false, show_progress=false)
-    if run.code == "RAMSES"
+    if code == "RAMSES"
         gas   = gethydro(info; box...)
         coll  = getparticles(info; box...)                   # dark matter and stars
         stars = filterdata(coll, Satisfies(:family, ==(2)); verbose=false)
@@ -178,10 +191,32 @@ function analyse(run)
         stars = filterdata(getparticles(info; families=[4], box...), Above(:aform, 0.0); verbose=false)
         coll  = getparticles(info; families=[1, 4], vars=Symbol[], box...)
     end
-    zfloor = run.code == "GADGET3" ? 1e-4 : 0.0              # AGORA's floor for GADGET-3 [Z⊙]
+    return gas, stars, coll
+end
 
+function analyse(run)
+    # the release snapshot, checked against AGORA's own values inside its radius R
+    ag   = agora_halo(run.code, run.snap)
+    info = getinfo(run.snap, joinpath(path, run.code); verbose=false)
+    R = ag.R; w = max(2R, WIDTH / 2 + 2)
+    gas, stars, coll = load(info, run.code, ag.center, w)
     c = shrink(coll, ag.center, 2R)
     inside(obj, r) = subregion(obj, sphere(r; center=c, range_unit=:kpc); verbose=false)
+    check = (z=ag.z, offset=sqrt(sum(abs2, c .- ag.center)),
+             Mtot=msum(inside(gas, R), :Msol) + msum(inside(coll, R), :Msol),
+             Mstar=msum(inside(stars, R), :Msol))
+
+    # Paper III's snapshot, where it is another one: Mera finds its halo, then loads the cube
+    if run.p3 !== nothing
+        info = getinfo(run.p3.snap, run.p3.dir; verbose=false)
+        wide = getparticles(info; families=[1, 4], vars=Symbol[], xrange=[-150, 150],
+                            yrange=[-150, 150], zrange=[-150, 150], center=ag.center,
+                            range_unit=:kpc, verbose=false, show_progress=false)
+        c = shrink(wide, ag.center, 150.0)
+        gas, stars, coll = load(info, run.code, c, w)
+    end
+    zfloor = run.code == "GADGET3" ? 1e-4 : 0.0              # AGORA's floor for GADGET-3 [Z⊙]
+
     gR, sR, cR = inside(gas, R3), inside(stars, R3), inside(coll, R3)    # what the figures show
     Mgal = msum(inside(gas, 0.15R3), :Msol)                              # gas in the galaxy
 
@@ -201,7 +236,7 @@ function analyse(run)
 
     # inside R3
     mg = getvar(gR, :mass, :Msol); rhog = getvar(gR, :rho, :g_cm3); Tg = getvar(gR, :T_agora, :K)
-    Tv = getvar(gR, :T, :K)                                  # for the velocity phases
+    Tv = run.code == "RAMSES" ? getvar(gR, :T, :K) : Tg     # constant μ, for the velocity phases
     Zg = getvar(gR, :metallicity) ./ ZSUN .+ zfloor
     ms = getvar(sR, :mass, :Msol); Zs = getvar(sR, :metallicity) ./ ZSUN .+ zfloor
     tform = gettime(info; unit=:Gyr) .- getvar(sR, :age, :Gyr)
@@ -214,9 +249,8 @@ function analyse(run)
     ph   = phase(gR, :rho, :T_agora; pbins..., weight=:mass, weight_unit=:Msol)
     phZ  = phase(gR, :rho, :T_agora; pbins..., weight=mg .* Zg .* ZSUN)
 
-    return (run=run, info=info, z=ag.z, R=R, agora=ag, offset=sqrt(sum(abs2, c .- ag.center)),
-            Mtot=msum(inside(gas, R), :Msol) + msum(inside(coll, R), :Msol),
-            Mstar=msum(inside(stars, R), :Msol),
+    return (run=run, info=info, z=check.z, R=R, agora=ag, offset=check.offset,
+            Mtot=check.Mtot, Mstar=check.Mstar,
             p3=(Mtot=msum(gR, :Msol) + msum(cR, :Msol), Ms=msum(sR, :Msol), Mg=msum(gR, :Msol),
                 Mgal=Mgal, Mcgm=msum(gR, :Msol) - Mgal),
             map_ratio=sum(sd.maps[:sd]) * pixel_pc2 / msum(cube, :Msol),
@@ -237,10 +271,10 @@ end
 ```
 
 ```
-RAMSES   128 s
-AREPO    34 s
-GADGET-3 15 s
-GIZMO    14 s
+RAMSES   127 s
+AREPO    32 s
+GADGET-3 29 s
+GIZMO    28 s
 ```
 
 ## Does Mera read every code correctly?
@@ -276,7 +310,7 @@ GIZMO     4.000     0.02 kpc      2.012e+11    -0.64 %     4.765e+09     -3.01 %
 - **GADGET-3 and GIZMO** agree in the total mass to 0.6 %; their stellar masses are 6 % and 3 %
   below AGORA's. All their stars lie well inside `R`, and for GADGET-3 the stars' initial masses
   would give 9 % more, not the tabulated value, so what AGORA counted there is open. The next
-  section shows that these two rows also differ from Paper III.
+  section shows that Paper III analysed other runs of these two codes.
 
 The SUBFIND comparison, for anyone who wants to repeat it:
 
@@ -300,7 +334,7 @@ SUBFIND group 0: R200c = 37.36 kpc,  M200c = 2.051e11 M⊙
 
 Paper III's Table 2 lists, at z = 4 and inside 25.4 kpc, the total mass, the stellar mass, the
 gas mass, the gas in the galaxy (inside 0.15 of the radius) and the gas around it, for RAMSES,
-GADGET-3 and GIZMO among others. Mera measures the same inside `R3` around its own centre. The last
+GADGET-3 and GIZMO among others. Mera measures the same inside `R3` around its own centre, on Paper III's snapshots. The last
 column puts AGORA's own release value of the stellar mass (inside `R`) against Paper III.
 
 ```julia
@@ -321,22 +355,21 @@ end
 ```
 Mera / Paper III   M(<R3)   M*     gas    galaxy gas   CGM gas  |  release M* / Paper III
 RAMSES             1.006   1.000  1.004      1.001      1.006  |      1.004
-GADGET-3           0.997   1.045  0.915      0.912      0.916  |      1.115
-GIZMO              1.017   1.312  0.775      0.503      0.865  |      1.356
+GADGET-3           0.998   1.000  0.940      1.002      0.906  |      1.115
+GIZMO              1.002   1.000  0.966      1.020      0.948  |      1.356
 ```
 
 - **RAMSES** matches Table 2 to better than 1 % in all five masses. This fixes what Paper III
   measured: this snapshot, a sphere of 25.4 proper kpc, and the galaxy inside 0.15 of it.
-- **GADGET-3** agrees in the total mass and to 5 % in the stellar mass; its gas is 9 % lower
-  in all three gas columns.
-- **GIZMO** agrees in the total mass, but has 31 % more stars and half the gas in the galaxy.
-  AGORA's own release value of its stellar mass is 36 % above Paper III as well, so the GIZMO
-  snapshot in the release is not the run behind Paper III's GIZMO numbers. Mera's reading agrees
-  with the release to 3 % (previous section).
+- **GADGET-3 and GIZMO**, read from their Cal-4 snapshots, match the total mass, the stellar mass
+  and the gas in the galaxy to 2 %. Their gas around the galaxy is 9 % and 5 % below Table 2.
 
-For GADGET-3, too, the release lists 12 % more stars than Paper III, while for RAMSES the two
-agree. For the particle runs the release and Paper III do not agree with each other, so Mera
-cannot match both.
+The CosmoRun snapshots of these two codes in the release do not match Table 2: GADGET-3 has 5 %
+more stars and 9 % less gas in the galaxy, GIZMO 31 % more stars and half the gas in the galaxy,
+and AGORA's own release values of their stellar masses (last column) are 12 % and 36 % above
+Paper III. The Cal-4 runs, which Paper III also draws in its Fig. 12, do match, so they are the
+runs behind Paper III's numbers for these two codes. For RAMSES the release keeps the same output,
+`output_00154`, in both places.
 
 ## Every figure keeps its record
 
@@ -461,8 +494,8 @@ end
 ```
 RAMSES     map / cube = 1.0000
 AREPO      map / cube = 0.9964
-GADGET-3   map / cube = 0.9957
-GIZMO      map / cube = 0.9969
+GADGET-3   map / cube = 0.9958
+GIZMO      map / cube = 0.9972
 ```
 
 For RAMSES the cube is cut exactly (cells on its faces keep only the part inside), and the map
@@ -562,7 +595,7 @@ keep(fig, "distributions.png", [r.info for r in results]; note="after AGORA Pape
 ## Stellar mass growth
 
 *Compare with Paper III, Fig. 12.* Paper III draws this figure for its calibration runs (Cal-4),
-the last step before the CosmoRun; for RAMSES the two curves nearly coincide. The stars inside `R3`, accumulated by the redshift at which they
+the runs this page uses for GADGET-3 and GIZMO. The stars inside `R3`, accumulated by the redshift at which they
 formed; the top axis gives the age of the universe at that redshift. For RAMSES Mera converts the
 conformal birth time of each star, for the other codes the formation scale factor, into an age in
 the run's own cosmology: `getvar(stars, :age, :Gyr)` is the same call for both. `cosmic_time`
@@ -601,10 +634,11 @@ to the bulk velocity of its stars and dark matter): the speed (top) and the radi
 that phase's gas mass per bin, with Paper III's bins: 12 km/s for the speed and 24 km/s for the
 radial velocity.
 
-The phases are split by Mera's `:T`, which differs from the temperature above only for RAMSES.
-Here it is the closer one: with AGORA's μ(T), the warm gas of RAMSES would reach 500 km/s up to ten
-times more often than in Paper III's figure, with the constant μ of RAMSES two to three times. In
-the hot phase Mera finds more fast gas in RAMSES than Paper III does, with either μ.
+The phases are split with a constant μ: Mera's `:T` for RAMSES, the temperature above for the
+particle codes. For RAMSES this is closer to Paper III than AGORA's μ(T): with μ(T), the warm gas
+would reach 500 km/s up to ten times more often than in Paper III's figure, with the constant μ two
+to three times. In the hot phase Mera finds more fast gas in RAMSES than Paper III does, with
+either μ.
 
 ```julia
 phases = [("All", 0.0, Inf), ("Cold", 0.0, 10^3.8), ("Cool", 10^3.8, 10^4.5),
@@ -709,9 +743,9 @@ s = readsidecar(joinpath(outdir, "gas_surface_density.png"))
 
 - **Reading.** Mera reads all four codes into the same kind of object, finds the same halo to a
   fraction of a kpc, and reproduces AGORA's masses: for RAMSES to 0.04 % against the release and
-  to 1 % against Paper III's Table 2, for AREPO against the code's own halo catalogue. Where the
-  SPH runs differ, the release and Paper III differ from each other as well; the open points are
-  stated as found.
+  to 1 % against Paper III's Table 2, for AREPO against the code's own halo catalogue. For GADGET-3
+  and GIZMO, Paper III's numbers belong to the Cal-4 runs of the release, and with those all three
+  of its codes on this page match Table 2.
 - **Analysis.** The maps, the phase diagrams, the distributions, the stellar ages and the
   velocities are the same calls for every code. Underneath they take different routes, AMR cells,
   Voronoi cells and SPH kernels, and the mass check on the gas map shows each route conserves.
