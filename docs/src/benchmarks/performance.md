@@ -73,7 +73,8 @@ level 13, spread over 5120 domains. Each domain writes one file per component.
 ![Finest refinement level along the line of sight](../assets/benchmarks/levelmap.webp)
 
 *The finest level along each line of sight, from the cells loaded with `lmax = 13`. The disk
-is refined to 5.9 pc; the gas around it stays coarse.*
+is refined to 5.9 pc; the gas around it stays coarse. Scripts and data:
+[`server_L13_output390_amr`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390_amr) (`levelmap_run.jl`, `levelmap_figure.jl`).*
 
 [`amroverview`](@ref) of the `InfoType` gives the structure without reading a single cell.
 It reads only the headers of the amr files, which list for every level how many grids of
@@ -91,7 +92,8 @@ amrplot(ov, unit=:pc)           # the figure below, needs a Makie backend
 *Left: the cells you get with each `lmax`, split by the level they sit on, in the colours of
 the map above. Middle: the cells each of the 5120 domains owns on every level. Right: the
 grids the files hold for their own domain and as copies of other domains, with the share of
-empty blocks.*
+empty blocks. The header counts and the script that draws this figure from them
+(`amroverview_run.jl`, `amrplot_figure.jl`) are in the same folder.*
 
 Three things in this structure shape the reading times on this page:
 
