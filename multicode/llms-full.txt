@@ -213,13 +213,13 @@ conversions.
 
 **Built for large outputs on ordinary machines.** Selective loading keeps memory in hand, and the
 numbers are measured rather than assumed. Convert a snapshot once with `savedata` and reading it
-back is the same data, far cheaper:
+back is the same data, cheaper, and on one thread:
 
 | reading one snapshot, all components | from the RAMSES output | from the Mera file |
 |---|---:|---:|
-| time | 514.9 s | **22.7 s** |
-| memory allocated | 665.4 GB | **47.4 GB** |
-| size on disk | 53.18 GB | **12.73 GB** |
+| time | 37.1 s, 16 threads | **21.1 s, 1 thread** |
+| memory allocated | 93.0 GB | **47.4 GB** |
+| size on disk | 53.18 GB in 20489 files | **12.73 GB in 1 file** |
 
 A production run with 5120 CPU files and 20489 files on disk, read at full resolution. The
 gain comes from not re-parsing every Fortran file and not storing the AMR hierarchy, so it
@@ -4957,8 +4957,8 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 
 ## Timing, profiling and development
 
-- **BenchmarkTools.jl** (in Mera): `@btime`, which handles compilation and run-to-run noise
-- **TimerOutputs.jl** (in Mera): named timers inside your own code, to see where the time goes
+- **BenchmarkTools.jl**: `@btime`, which handles compilation and run-to-run noise
+- **TimerOutputs.jl**: named timers inside your own code, to see where the time goes
 - **ProgressMeter.jl** (in Mera): progress bars for long loops
 - **Revise.jl**: reloads edited code without restarting Julia
 - **ProfileView.jl**: a flame graph of a profile
@@ -5325,13 +5325,13 @@ It is development work, not part of any 1.x release. Install it with:
 | Code | Format | Grid | What you get | Tested against | Reader page |
 |---|---|---|---|---|---|
 | **RAMSES** | native binary | AMR | gas, gravity, particles, RT, clumps | real simulations, in depth | native |
-| **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | format fixtures | [PLUTO](pluto_reader.md) |
-| **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | format fixtures | [Chombo](chombo_reader.md) |
-| **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | format fixtures | [Athena++](athena_reader.md) |
-| **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | format fixtures | [FLASH](flash_reader.md) |
-| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | format fixtures | [GADGET](gadget_reader.md) |
-| **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | format fixtures | [AREPO](arepo_reader.md) |
-| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | format fixtures | [AMReX / Quokka](amrex_reader.md) |
+| **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | real run (gPLUTO, Sedov), format fixtures | [PLUTO](pluto_reader.md) |
+| **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real runs (yt ORION2 IsothermalSphere, TurbBoxLowRes), format fixtures | [Chombo](chombo_reader.md) |
+| **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
+| **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
+| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
+| **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | real run (AGORA), format fixtures | [AREPO](arepo_reader.md) |
+| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real run (Sedov), format fixtures | [AMReX / Quokka](amrex_reader.md) |
 
 GADGET and AREPO are different codes, one smoothed-particle, one moving-mesh, but they write the
 same HDF5 snapshot layout, so one reader serves both and each has its own page for what differs.
@@ -5343,8 +5343,9 @@ their own files. Where another code keeps the same physics inside its snapshot, 
 to the standard field, but there is no separate entry point.
 
 **"Format fixtures"** means files built to match each format specification exactly. They pin down
-geometry, units and cell conventions. They do not cover the variety that real production runs
-produce, and closing that gap is what a snapshot from you would do.
+geometry, units and cell conventions. **"Real run"** means output written by the code itself, read
+in the test suite and checked against known answers; [How the Readers Are Tested](validation.md)
+lists them. Every code meets more variety in production runs than any test holds. A snapshot from you closes that gap.
 
 ### Which entry point works on which code
 
@@ -5480,5 +5481,8 @@ the runtime parameters and setup call stored in a FLASH file, the inputs in an A
 ## Where to go next
 
 - The reader pages in the sidebar, for what each format gives you and what it does not.
+- **[Differences between Codes](differences_between_codes.md)**, for what the codes store
+  differently and what Mera decides for you.
+- **[How the Readers Are Tested](validation.md)**, with the AGORA and Sedov comparisons.
 - **[Contributing a reader](multicode_contributing.md)**, if your code is not here yet, or if
   you can test one against a real simulation.

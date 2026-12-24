@@ -12,7 +12,7 @@ right. The current release is Mera 1.11.3 (`pkg> add Mera`); version numbers in 
 examples are illustrations. Everything below holds for Mera 1.11. Versions before 1.8 have none of
 the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
 Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
-(1.10) need 1.10.
+(1.10) need 1.10. Items marked (after 1.11.3) are not in that release.
 
 ## Data model
 
@@ -46,6 +46,8 @@ Limit the read rather than trimming afterwards. Every getter, and `loadall`, tak
 defaults are the box corner and code units, so pass `center=[:bc], range_unit=:kpc`.
 
 `checkoutputs(path)` lists the output numbers that exist in a run folder.
+(after 1.11.3) `amroverview(info)` reads only the amr file headers and lists the cells per level, and the cells
+each `lmax` would load. Use it to choose `lmax` before a large read; `amrplot` draws it (Makie).
 
 ## Saving and reloading: Mera files
 
@@ -193,7 +195,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    by a factor `boxlen`; `getvar` multiplies it back. The raw column `grav.data.epot`, and so
    `@where`/`@apply` on it, holds RAMSES's uncorrected value.
 12. **(1.9) Every save writes a second file.** `savedata`, `savemap`, `savemovie`, `save_clumps`,
-   `exportdata` and `batch_convert_mera` put a sidecar `<file>.meta.json` next to the file. Code that
+   `exportdata` and `batch_convert_mera` put a sidecar `<file>.meta.json` next to the file, and
+   `export_vtk` does too (after 1.11.3). Code that
    reads every file in a folder must filter by extension:
    `filter(endswith(".jld2"), readdir(dir))`, not `readdir(dir)`.
 13. **(1.9) h5py shows exported maps transposed.** Julia arrays are column-major, so a Julia
@@ -204,7 +207,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    jl.seval("using Mera")`. Its functions take Julia symbols, written `jl.Symbol("rho")`, not
    strings, and `.to_numpy()` turns a result into NumPy (needs numpy installed).
 14. **(1.9) A `getvar` array does not know its snapshot, and a figure is not seen by Mera.**
-   `exportdata(values, file; source=gas)` records the provenance of plain arrays. A figure saved
+   `exportdata(values, file; source=gas)` records the provenance of plain arrays; (after 1.11.3)
+   `units=(rho=:nH,)` labels their units and converts nothing. A figure saved
    with Makie or PyPlot gets its record from `writesidecar("fig.png", m)` right after the save.
 15. **(1.10) The temperature of an RT run depends on the ion columns.** `:T` takes the mean molecular
    weight of each cell from its ionisation fractions, so load the hydro data with them (the default
@@ -269,6 +273,8 @@ three levels: `provenance(obj)` in memory, a sidecar next to every saved file, a
 whole folder, ready for a DOI repository.
 
     exportdata(m, "fig3.h5"; note="Figure 3")     # .h5 .jld2 .csv .npy .npz .json, .fits after using FITSIO
+    exportdata(m, "fig3.csv"; compress=true)       # (after 1.11.3) lossless; writes and returns fig3.csv.gz
+    exportdata(gas, "cells.h5"; vars=[:x, :rho], units=[:kpc, :nH])   # (after 1.11.3) one row per cell
     save("fig3.png", fig); writesidecar("fig3.png", m)
     readsidecar("fig3.h5")                         # prints it; .status says if the file changed
     sidecaroverview(".")                           # one line per file in a folder
@@ -283,6 +289,10 @@ The crate is RO-Crate 1.3 with the Process Run Crate profile: each "Mera wrote t
 Publish the folder zipped on a DOI repository such as Zenodo; `rocrate-validator validate <dir>`
 (Python, `pip install roc-validator`) checks the record. Mera itself has no crate reader beyond
 JSON3; to check files against the record, compare each entity's `sha256`.
+
+With `compress=true` HDF5, JLD2 and `.npz` files are compressed inside and keep their name, and CSV,
+JSON and FITS become `.csv.gz`, `.json.gz`, `.fits.gz`; h5py, numpy, pandas and astropy read all of
+them. A `.npy` file cannot be compressed.
 
 A sidecar holds the snapshot's provenance, the units, the file's SHA-256, the SHA-256 of the run's
 namelist and makefile, the analysis environment (Project.toml and Manifest.toml SHA-256, the script
@@ -315,6 +325,14 @@ round-off.
   the ionised-fraction or `|B|` map of an RT or MHD run) and renders them as text or to a file.
 - (1.10) `projection(part, :sd; weighting=:sph)` smooths any particles, also those without a stored
   smoothing length (RAMSES stars and dark matter), from their nearest neighbours.
+  (after 1.11.3) The particle default is `weighting=:auto`: `:sph` for gas with an `:hsml` or `:volume` column,
+  `:mass` (point deposit) for all other particles. `sph_kernel` (`:cubic`, `:quintic`, `:wendland2/4/6`,
+  or your own `SPHKernel` subtype with a `kernel_shape` method), `sph_scale` (multiplies every
+  smoothing length) and `sph_neighbours` (default 32) tune `:sph`, which deposits the column
+  through each kernel along the line of sight.
+- Radiation (`getrt`): `:rad_energy_density` and `:photon_energy_density<g>` (erg cm⁻³),
+  `:reducedflux<g>` (|F|/cN, 0 to 1) and, (after 1.11.3), `:rad_temperature` ((u/a)^¼ in K). The same
+  names work (after 1.11.3) on gas that stores radiation as energy density per group (Quokka's `:Erad_<n>` columns).
 - `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). It returns
   code units unless `unit` is given, so pass the result on with the same `range_unit`:
   `center=c, range_unit=:kpc`.
@@ -333,10 +351,10 @@ round-off.
 - Long runs: when a script takes more than a few minutes (`convertdata` over many outputs, a loop
   over a time series, a movie, a large load on a server), end it with `notifyme("…")`, or `bell()`
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
-  (`mera_config_example()` prints a template). Without a configuration it sends nothing. Never
-  write addresses or API keys into the script. `safe_execute("task") do … end` also reports a
-  failure, and `timed_notify("task", () -> …)` adds the run time. Suggest it for long runs only,
-  not in every snippet.
+  (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (after 1.11.3). Without a
+  configuration it sends nothing. Never write addresses or API keys into the script.
+  `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
+  adds the run time. Suggest it for long runs only, not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight
 cubes, kinematic mock observations and their FITS export, a fly-through renderer, and a
@@ -397,7 +415,8 @@ the same columns, units and cell convention, so every function and every tutoria
    convention) unless the reader knows better; `getinfo` prints what it uses. Change it with
    `setcomposition!(info; X_frac=..., mu=...)`.
 4. **GADGET and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
-   `gethydro`. AREPO cells carry `:volume`; project them with `weighting=:voronoi` or `:sph`.
+   `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
+   (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower).
    `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs.
 5. **Chombo is a format, not a code.** The file does not say which code wrote it. Mera decides it
    as yt does: `pluto.ini` next to the file means PLUTO-AMR, `orion2.ini` or a `CeilVA_mass`
@@ -430,5 +449,12 @@ work on any `info` or data object.
   code that wrote it (PLUTO and PLUTO-AMR, or ORION2, with its sink-particle paper when a `.sink`
   file is there), and Mera alone when nothing says which.
 
-More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/ and the reader page of each code
-in the sidebar of the multicode docs.
+- **Where codes differ.** Physical units: RAMSES, GADGET/AREPO and Quokka store them; FLASH and
+  Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless
+  `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) are passed, and `getinfo` says so. γ is
+  read from the run where stored (Athena++ `athinput`, `pluto.ini`/`orion2.ini`, FLASH parameters,
+  RAMSES hydro header); Quokka records none, so pass `gamma=`; Mera says when it assumes 5/3.
+
+More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/, the reader page of each code,
+"Differences between Codes" and "How the Readers Are Tested" (AGORA four-code and Sedov five-code
+comparisons on real data) in the sidebar of the multicode docs.

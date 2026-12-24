@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>AGORA CosmoRun, four codes · Mera.jl</title><meta name="title" content="AGORA CosmoRun, four codes · Mera.jl"/><meta property="og:title" content="AGORA CosmoRun, four codes · Mera.jl"/><meta property="twitter:title" content="AGORA CosmoRun, four codes · Mera.jl"/><meta name="description" content="Documentation for Mera.jl."/><meta property="og:description" content="Documentation for Mera.jl."/><meta property="twitter:description" content="Documentation for Mera.jl."/><meta property="og:url" content="https://manuelbehrendt.github.io/Mera.jl/46_multi_AGORA_CosmoRun/"/><meta property="twitter:url" content="https://manuelbehrendt.github.io/Mera.jl/46_multi_AGORA_CosmoRun/"/><link rel="canonical" href="https://manuelbehrendt.github.io/Mera.jl/46_multi_AGORA_CosmoRun/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script><link href="../assets/custom.css" rel="stylesheet" type="text/css"/><script src="../assets/custom.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img src="../assets/logo.svg" alt="Mera.jl logo"/></a><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><input class="collapse-toggle" id="menuitem-2" type="checkbox"/><label class="tocitem" for="menuitem-2"><span class="docs-label">Other Simulation Codes</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../multicode/">Overview</a></li><li><a class="tocitem" href="../differences_between_codes/">Differences between Codes</a></li><li><input class="collapse-toggle" id="menuitem-2-3" type="checkbox"/><label class="tocitem" for="menuitem-2-3"><span class="docs-label">PLUTO</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../40_pluto_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../pluto_reader/">Reader</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-2-4" type="checkbox"/><label class="tocitem" for="menuitem-2-4"><span class="docs-label">Chombo</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../41_chombo_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../chombo_reader/">Reader</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-2-5" type="checkbox"/><label class="tocitem" for="menuitem-2-5"><span class="docs-label">Athena++</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../42_athena_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../athena_reader/">Reader</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-2-6" type="checkbox"/><label class="tocitem" for="menuitem-2-6"><span class="docs-label">FLASH</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../43_flash_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../flash_reader/">Reader</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-2-7" type="checkbox"/><label class="tocitem" for="menuitem-2-7"><span class="docs-label">GADGET</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../44_gadget_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../gadget_reader/">Reader</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-2-8" type="checkbox"/><label class="tocitem" for="menuitem-2-8"><span class="docs-label">AREPO</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../45_arepo_First_Inspection/">First Inspection</a></li><li><a class="tocitem" href="../arepo_reader/">Reader</a></li></ul></li><li><a class="tocitem" href="../amrex_reader/">AMReX / Quokka</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3" type="checkbox" checked/><label class="tocitem" for="menuitem-3"><span class="docs-label">Validation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../validation/">How the Readers Are Tested</a></li><li class="is-active"><a class="tocitem" href>AGORA CosmoRun, four codes</a><ul class="internal"><li><a class="tocitem" href="#The-halo-AGORA-tracked"><span>The halo AGORA tracked</span></a></li><li><a class="tocitem" href="#One-analysis-for-every-code"><span>One analysis for every code</span></a></li><li><a class="tocitem" href="#Does-Mera-read-every-code-correctly?"><span>Does Mera read every code correctly?</span></a></li><li><a class="tocitem" href="#Against-Paper-III"><span>Against Paper III</span></a></li><li><a class="tocitem" href="#Every-figure-keeps-its-record"><span>Every figure keeps its record</span></a></li><li><a class="tocitem" href="#Maps"><span>Maps</span></a></li><li><a class="tocitem" href="#The-density–temperature-diagram"><span>The density–temperature diagram</span></a></li><li><a class="tocitem" href="#Gas-density-and-metallicity"><span>Gas density and metallicity</span></a></li><li><a class="tocitem" href="#Stellar-mass-growth"><span>Stellar mass growth</span></a></li><li><a class="tocitem" href="#Gas-velocities-by-phase"><span>Gas velocities by phase</span></a></li><li><a class="tocitem" href="#The-analysis-folder-as-an-RO-Crate"><span>The analysis folder as an RO-Crate</span></a></li><li><a class="tocitem" href="#What-this-shows"><span>What this shows</span></a></li></ul></li><li><a class="tocitem" href="../47_multi_Sedov_CodeComparison/">Sedov Blast, five codes</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-4" type="checkbox"/><label class="tocitem" for="menuitem-4"><span class="docs-label">Contributing a Reader</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../adding_a_reader/">How to Add a Reader</a></li><li><a class="tocitem" href="../multicode_contributing/">Helping, Credits and the Badge</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-5" type="checkbox"/><label class="tocitem" for="menuitem-5"><span class="docs-label">Topics</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../gadget_logs/">AREPO/GADGET Run-time Logs</a></li><li><a class="tocitem" href="../cosmological_units/">Cosmological Units</a></li><li><a class="tocitem" href="../zoom_simulations/">Zoom Simulations</a></li><li><a class="tocitem" href="../derived_fields/">Derived Fields</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-6" type="checkbox"/><label class="tocitem" for="menuitem-6"><span class="docs-label">API Reference</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../api/data_inspection/">Data Inspection</a></li><li><a class="tocitem" href="../api/data_loading/">Data Loading</a></li><li><a class="tocitem" href="../api/subregions/">Subregions</a></li><li><a class="tocitem" href="../api/calculations/">Calculations</a></li><li><a class="tocitem" href="../api/masking_filtering/">Masking &amp; Filtering</a></li><li><a class="tocitem" href="../api/structure_finding/">Structure Finding</a></li><li><a class="tocitem" href="../profiles_phase/">Profiles &amp; Phase</a></li><li><a class="tocitem" href="../api/projections/">Projections</a></li><li><a class="tocitem" href="../api/offaxis/">Off-axis Projection</a></li><li><a class="tocitem" href="../api/mera_files/">Mera-Files</a></li><li><a class="tocitem" href="../api/volume_rendering/">Volume Rendering</a></li><li><a class="tocitem" href="../api/multithreading/">Multi-Threading</a></li><li><a class="tocitem" href="../api/cosmology/">Cosmology</a></li><li><a class="tocitem" href="../api/movies/">Movies</a></li><li><a class="tocitem" href="../api/configuration/">Configuration</a></li><li><a class="tocitem" href="../api/notifications/">Notifications</a></li><li><a class="tocitem" href="../api/">Complete API</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Validation</a></li><li class="is-active"><a href>AGORA CosmoRun, four codes</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>AGORA CosmoRun, four codes</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ManuelBehrendt/Mera.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><!-- GENERATED FILE. Do not edit this markdown.
+     Source notebook: 46_multi_AGORA_CosmoRun.ipynb
+     Regenerate with: MERA_DIR=<repo checkout> ./render_docs.sh
+     Any edit here is lost the next time the docs are rendered. --><h1 id="AGORA-CosmoRun:-Four-Codes,-One-Analysis"><a class="docs-heading-anchor" href="#AGORA-CosmoRun:-Four-Codes,-One-Analysis">AGORA CosmoRun: Four Codes, One Analysis</a><a id="AGORA-CosmoRun:-Four-Codes,-One-Analysis-1"></a><a class="docs-heading-anchor-permalink" href="#AGORA-CosmoRun:-Four-Codes,-One-Analysis" title="Permalink"></a></h1><div class="admonition is-success" id="Run-it-yourself-b684f8b9685e62b6"><header class="admonition-header">Run it yourself<a class="admonition-anchor" href="#Run-it-yourself-b684f8b9685e62b6" title="Permalink"></a></header><div class="admonition-body"><p>This page is also an executable <strong>Jupyter notebook</strong>: <a href="https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/46_multi_AGORA_CosmoRun.ipynb">open / download <code>46_multi_AGORA_CosmoRun.ipynb</code></a>. The notebooks run end-to-end and double as part of Mera&#39;s test suite.</p></div></div><p>The <a href="https://flathub.flatironinstitute.org/agora">AGORA project</a> ran the same cosmological zoom-in of a Milky-Way-mass halo with several simulation codes, from the same initial conditions and with calibrated physics. Four of those codes write formats Mera reads: <strong>RAMSES</strong> (adaptive mesh), <strong>AREPO</strong> (moving Voronoi mesh), <strong>GADGET-3</strong> and <strong>GIZMO</strong> (particles with an SPH kernel).</p><p>This page runs one analysis, written once, on all four at redshift 4, and draws it the way AGORA Paper III (Roca-Fàbrega et al. 2021, ApJ 917, 64) draws its figures: the same quantities, units, ranges, colour maps and layout. Each figure names the Paper III figure it corresponds to, so the two can be laid side by side.</p><p>Two things are checked along the way:</p><ol><li><strong>Mera reads every code correctly.</strong> The halo centre, the mass inside the AGORA radius and the stellar mass are compared with the values AGORA publishes with the data, and the masses of Paper III&#39;s Table 2 are measured again.</li><li><strong>Each code goes through its own path in Mera</strong>, and the same function call covers all of them:</li></ol><table><tr><th style="text-align: right">code</th><th style="text-align: right">gas data in Mera</th><th style="text-align: right">gas maps</th><th style="text-align: right">temperature</th><th style="text-align: right">stellar ages</th></tr><tr><td style="text-align: right">RAMSES</td><td style="text-align: right">AMR cells (<code>gethydro</code>)</td><td style="text-align: right">cells deposited on the grid</td><td style="text-align: right">from <code>p/ρ</code></td><td style="text-align: right">from the conformal birth time</td></tr><tr><td style="text-align: right">AREPO</td><td style="text-align: right">Voronoi cells as particles with a volume</td><td style="text-align: right"><code>weighting=:sph</code> (Σ), <code>:voronoi</code> (T, Z)</td><td style="text-align: right">from the internal energy <code>u</code></td><td style="text-align: right">from the formation scale factor</td></tr><tr><td style="text-align: right">GADGET-3</td><td style="text-align: right">SPH particles</td><td style="text-align: right"><code>weighting=:sph</code> with the stored smoothing length</td><td style="text-align: right">from <code>u</code></td><td style="text-align: right">from the formation scale factor</td></tr><tr><td style="text-align: right">GIZMO</td><td style="text-align: right">meshless particles</td><td style="text-align: right"><code>weighting=:sph</code> with the stored smoothing length</td><td style="text-align: right">from <code>u</code></td><td style="text-align: right">from the formation scale factor</td></tr></table><div class="admonition is-info" id="The-data,-and-what-differs-from-Paper-III-acfb663aa370b074"><header class="admonition-header">The data, and what differs from Paper III<a class="admonition-anchor" href="#The-data,-and-what-differs-from-Paper-III-acfb663aa370b074" title="Permalink"></a></header><div class="admonition-body"><p>The snapshots are the AGORA CosmoRun public release (Roca-Fàbrega et al. 2024, arXiv:2408.00432), from <code>https://users.flatironinstitute.org/~mgrudic/agora_public_release/PaperIV/</code>: <code>RAMSES/output_00154</code> (61 GB), <code>AREPO/snap_142.hdf5</code> (2.6 GB), <code>GADGET3/snapshot_141/</code> (3.6 GB), <code>GIZMO/snapshot_152.hdf5</code> (1.9 GB) and the <code>Metadata/</code> folder. Work using these data should cite the AGORA papers. Mera loads only a cube around the main halo, so the whole page needs a few GB of memory.</p><p>These are the snapshots Paper III analyses at z = 4: the release provides &quot;the simulation snapshots used in the analysis of Paper III&quot; (Roca-Fàbrega et al. 2024, Sect. II). AREPO is not in Paper III. Paper III measures its figures and its Table 2 inside one radius for all codes, 25.4 proper kpc at z = 4, which it calls the mean R200; the figures here do the same and draw that circle. The radius <code>R</code> the release lists for each code, about 39 kpc, is used to check the reading against the release&#39;s own values. The figure settings follow Paper III and the yt scripts published with it (<a href="https://github.com/claytonstrawn/agora_analysis">agora_analysis</a>).</p></div></div><pre><code class="language-julia hljs">using Mera, CairoMakie, Printf
+
+path = &quot;/Volumes/Backup_Ext/Simulations/AGORA/PaperIV&quot;   # the AGORA PaperIV folder
+ZSUN = 0.02041                                          # AGORA&#39;s solar metallicity
+MSOL_PC2_TO_G_CM2 = 1.98847e33 / 3.0857e18^2            # 1 M⊙ pc⁻² in g cm⁻²
+WIDTH = 80.0                                            # map width [kpc], as in Paper III
+R3 = 25.4                                               # Paper III&#39;s radius at z = 4 [proper kpc]
+outdir = mktempdir()                                    # the analysis folder for the figures
+
+# the four runs at z ≈ 4: folder, snapshot, how the gas maps are made, and the colour Paper III
+# gives the code (AREPO, not in Paper III, takes the free red)
+runs = [(code=&quot;RAMSES&quot;,  name=&quot;RAMSES&quot;,   snap=154, sd=nothing, intensive=nothing, color=&quot;#2ca02c&quot;, marker=:star5),
+        (code=&quot;AREPO&quot;,   name=&quot;AREPO&quot;,    snap=142, sd=:sph,    intensive=:voronoi, color=&quot;#d62728&quot;, marker=:diamond),
+        (code=&quot;GADGET3&quot;, name=&quot;GADGET-3&quot;, snap=141, sd=:sph,    intensive=:sph,     color=&quot;#8c564b&quot;, marker=:utriangle),
+        (code=&quot;GIZMO&quot;,   name=&quot;GIZMO&quot;,    snap=152, sd=:sph,    intensive=:sph,     color=&quot;#7f7f7f&quot;, marker=:rtriangle)];</code></pre><pre><code class="nohighlight hljs">*__   __ _______ ______   _______
+|  |_|  |       |    _ | |   _   |
+|       |    ___|   | || |  |_|  |
+|       |   |___|   |_||_|       |
+|       |    ___|    __  |       |
+| ||_|| |   |___|   |  | |   _   |
+|_|   |_|_______|___|  |_|__| |__|
+Mera v1.11.3 | Julia 1.13.5 | 8 threads</code></pre><h2 id="The-halo-AGORA-tracked"><a class="docs-heading-anchor" href="#The-halo-AGORA-tracked">The halo AGORA tracked</a><a id="The-halo-AGORA-tracked-1"></a><a class="docs-heading-anchor-permalink" href="#The-halo-AGORA-tracked" title="Permalink"></a></h2><p>AGORA publishes, for every snapshot, the centre of the main halo and its radius <code>R</code> (physical kpc), the total mass and the stellar mass inside <code>R</code>. Mera reads them from the metadata files:</p><pre><code class="language-julia hljs">function agora_halo(code, snap)
+    row(file) = split(only(filter(l -&gt; split(l)[2] == lpad(snap, 3, &#39;0&#39;),
+                                  readlines(joinpath(path, &quot;Metadata&quot;, file)))))
+    r = row(&quot;Rvir_cent_$code.txt&quot;); o = row(&quot;Rvir_cent_others_$code.txt&quot;)
+    (z = parse(Float64, r[1]), center = parse.(Float64, r[3:5]), R = parse(Float64, o[3]),
+     M = parse(Float64, o[4]), Mstar = parse(Float64, o[5]))
+end
+
+agora_halo(&quot;RAMSES&quot;, 154)</code></pre><pre><code class="nohighlight hljs">(z = 3.9978607146515746, center = [8440.803310572197, 8876.569124847558, 8603.368086702281], R = 39.43948785305756, M = 2.0223821887550967e11, Mstar = 1.9054992970873337e9)</code></pre><p>Mera finds the centre on its own: a shrinking sphere on the stars and dark matter, started at AGORA&#39;s centre, which shrinks by 10 % per step down to 1 kpc. It uses only <code>subregion</code> and <code>center_of_mass</code>, the same calls for every code.</p><pre><code class="language-julia hljs">function shrink(collisionless, c, r)
+    while r &gt; 1.0
+        s = subregion(collisionless, sphere(r; center=c, range_unit=:kpc); verbose=false)
+        length(s.data) &lt; 100 &amp;&amp; break
+        c = collect(center_of_mass(s, :kpc)); r *= 0.9
+    end
+    return c
+end;</code></pre><p>Paper III weights the temperature and metallicity maps by the <strong>density squared</strong>. Mera&#39;s maps average with the mass, that is with ρ along the line of sight; a ρ²-weighted mean is the ratio of two such maps, of ρ·T and of ρ. Two fields registered with <code>add_field</code> give ρ·T and ρ·Z for cells and particles alike:</p><pre><code class="language-julia hljs">add_field(:rhoT, (obj, d) -&gt; d[:rho] .* d[:T]; depends_on=[:rho, :T], datatypes=[:hydro, :particle])
+add_field(:rhoZ, (obj, d) -&gt; d[:rho] .* d[:metallicity]; depends_on=[:rho, :metallicity],
+          datatypes=[:hydro, :particle])</code></pre><h2 id="One-analysis-for-every-code"><a class="docs-heading-anchor" href="#One-analysis-for-every-code">One analysis for every code</a><a id="One-analysis-for-every-code-1"></a><a class="docs-heading-anchor-permalink" href="#One-analysis-for-every-code" title="Permalink"></a></h2><p><code>analyse</code> loads a cube of ±2 R around the halo and computes everything below. The masses for the reading check are taken inside each code&#39;s <code>R</code>; everything the figures show is measured inside Paper III&#39;s radius <code>R3</code>, as in Paper III. The only lines that know which code they read are the loading: RAMSES has its gas in AMR cells and its stars among the particles, the other three keep gas, stars and dark matter as particle types 0, 4 and 1. After that, every call is the same.</p><p>Two conventions follow the AGORA scripts. Stars are the particles with a formation time above zero, which leaves out AREPO&#39;s wind particles. GADGET-3 writes no metallicity floor, so AGORA adds 10⁻⁴ Z⊙ to its gas metallicity; that is done here too, for the figures only.</p><pre><code class="language-julia hljs">function analyse(run)
+    ag   = agora_halo(run.code, run.snap)
+    info = getinfo(run.snap, joinpath(path, run.code); verbose=false)
+    R = ag.R; w = max(2R, WIDTH / 2 + 2)
+    box = (xrange=[-w, w], yrange=[-w, w], zrange=[-w, w], center=ag.center, range_unit=:kpc,
+           verbose=false, show_progress=false)
+    if run.code == &quot;RAMSES&quot;
+        gas   = gethydro(info; box...)
+        coll  = getparticles(info; box...)                   # dark matter and stars
+        stars = filterdata(coll, Satisfies(:family, ==(2)); verbose=false)
+    else
+        gas   = getparticles(info; families=[0], box...)
+        stars = filterdata(getparticles(info; families=[4], box...), Above(:aform, 0.0); verbose=false)
+        coll  = getparticles(info; families=[1, 4], vars=Symbol[], box...)
+    end
+    zfloor = run.code == &quot;GADGET3&quot; ? 1e-4 : 0.0              # AGORA&#39;s floor for GADGET gas [Z⊙]
+
+    c = shrink(coll, ag.center, 2R)
+    inside(obj, r) = subregion(obj, sphere(r; center=c, range_unit=:kpc); verbose=false)
+    gR, sR, cR = inside(gas, R3), inside(stars, R3), inside(coll, R3)    # what the figures show
+    Mgal = msum(inside(gas, 0.15R3), :Msol)                              # gas in the galaxy
+
+    # maps, 80 kpc wide, 256 pixels, looking along x (Paper III&#39;s view)
+    h = WIDTH / 2
+    cube = subregion(gas, cuboid(xrange=[-h, h], yrange=[-h, h], zrange=[-h, h], center=c,
+                                 range_unit=:kpc); verbose=false)
+    view = (center=c, range_unit=:kpc, xrange=[-h, h], yrange=[-h, h], zrange=[-h, h],
+            pxsize=[WIDTH / 256, :kpc], direction=:x, verbose=false, show_progress=false)
+    proj(q, wt; unit=:standard) = wt === nothing ? projection(cube, q, unit; view...) :
+                                                   projection(gas, q, unit; weighting=wt, view...)
+    sd   = proj(:sd, run.sd; unit=:Msol_pc2)
+    rho  = proj(:rho, run.intensive).maps[:rho]
+    Tmap = proj(:rhoT, run.intensive).maps[:rhoT] ./ rho .* info.scale.K      # ρ²-weighted T
+    Zmap = proj(:rhoZ, run.intensive).maps[:rhoZ] ./ rho ./ ZSUN .+ zfloor    # ρ²-weighted Z
+    ssd  = projection(stars, :sd, :Msol_pc2; view...)
+    pixel_pc2 = (sd.pixsize * info.scale.pc)^2               # the map&#39;s own pixel size
+
+    # inside R3
+    mg = getvar(gR, :mass, :Msol); rhog = getvar(gR, :rho, :g_cm3); Tg = getvar(gR, :T, :K)
+    Zg = getvar(gR, :metallicity) ./ ZSUN .+ zfloor
+    ms = getvar(sR, :mass, :Msol); Zs = getvar(sR, :metallicity) ./ ZSUN
+    tform = gettime(info; unit=:Gyr) .- getvar(sR, :age, :Gyr)
+    v0  = collect(bulk_velocity(cR, :km_s))
+    vr  = getvar(gR, :vr_sphere, :km_s; center=c, center_unit=:kpc, vcenter=v0, vunit=:km_s)
+    vabs = getvar(gR, :v, :km_s; vcenter=v0, vunit=:km_s)
+    ph   = phase(gR, :rho, :T; xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(128, 128),
+                 xrange=(1e-29, 1e-20), yrange=(8.0, 3e7), weight=:mass, weight_unit=:Msol)
+    phZ  = phase(gR, :rho, :T; xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(128, 128),
+                 xrange=(1e-29, 1e-20), yrange=(8.0, 3e7), weight=mg .* Zg .* ZSUN)
+
+    return (run=run, info=info, z=ag.z, R=R, agora=ag, offset=sqrt(sum(abs2, c .- ag.center)),
+            Mtot=msum(inside(gas, R), :Msol) + msum(inside(coll, R), :Msol),
+            Mstar=msum(inside(stars, R), :Msol),
+            p3=(Mtot=msum(gR, :Msol) + msum(cR, :Msol), Ms=msum(sR, :Msol), Mg=msum(gR, :Msol),
+                Mgal=Mgal, Mcgm=msum(gR, :Msol) - Mgal),
+            map_ratio=sum(sd.maps[:sd]) * pixel_pc2 / msum(cube, :Msol),
+            sd=sd.maps[:sd] .* MSOL_PC2_TO_G_CM2, T=Tmap, Z=Zmap, ssd=ssd.maps[:sd],
+            gasmap=sd, starmap=ssd,
+            ph=ph, phZ=phZ, mg=mg, rhog=rhog, Tg=Tg, Zg=Zg, ms=ms, Zs=Zs, tform=tform,
+            vr=vr, vabs=vabs)
+end;</code></pre><pre><code class="language-julia hljs">results = []
+for run in runs
+    t = @elapsed push!(results, analyse(run))
+    println(rpad(run.name, 9), round(Int, t), &quot; s&quot;)
+    GC.gc()
+end</code></pre><pre><code class="nohighlight hljs">RAMSES   113 s
+AREPO    33 s
+GADGET-3 15 s
+GIZMO    14 s</code></pre><h2 id="Does-Mera-read-every-code-correctly?"><a class="docs-heading-anchor" href="#Does-Mera-read-every-code-correctly?">Does Mera read every code correctly?</a><a id="Does-Mera-read-every-code-correctly?-1"></a><a class="docs-heading-anchor-permalink" href="#Does-Mera-read-every-code-correctly?" title="Permalink"></a></h2><p>The centre Mera finds, the total mass (gas, stars and dark matter) and the stellar mass inside AGORA&#39;s <code>R</code>, against AGORA&#39;s own values:</p><pre><code class="language-julia hljs">println(&quot;code       z      centre offset   M(&lt;R) [M⊙]   vs AGORA    M*(&lt;R) [M⊙]   vs AGORA&quot;)
+for r in results
+    @printf(&quot;%-9s %5.3f   %6.2f kpc      %.4g   %+6.2f %%     %.4g    %+6.2f %%\n&quot;,
+            r.run.name, r.z, r.offset, r.Mtot, 100 * (r.Mtot / r.agora.M - 1),
+            r.Mstar, 100 * (r.Mstar / r.agora.Mstar - 1))
+end</code></pre><pre><code class="nohighlight hljs">code       z      centre offset   M(&lt;R) [M⊙]   vs AGORA    M*(&lt;R) [M⊙]   vs AGORA
+RAMSES    3.998     0.20 kpc      2.022e+11    -0.04 %     1.905e+09     -0.03 %
+AREPO     3.980     0.18 kpc      2.148e+11   -12.19 %     1.361e+09     -0.03 %
+GADGET-3  4.016     0.31 kpc      2.1e+11    -0.51 %     5.561e+09     -6.18 %
+GIZMO     4.000     0.02 kpc      2.012e+11    -0.64 %     4.765e+09     -3.01 %</code></pre><ul><li><strong>Centres</strong> agree to a fraction of a kpc, inside a halo of radius ~40 kpc.</li><li><strong>RAMSES</strong> agrees to 0.03 % in both masses, <strong>AREPO</strong> in the stellar mass.</li><li><strong>AREPO&#39;s total</strong> is 12 % below AGORA&#39;s tabulated value. AREPO&#39;s own SUBFIND halo catalogue, which comes with the snapshot (<code>AREPO/fof_subhalo_tab_142.hdf5</code>), gives the same R200c and M200c as Mera to 0.02 %, so the difference is in that row of the AGORA table. Its mean density inside <code>R</code> is 168 ρc, where the other codes&#39; rows give 164–178 ρc around the Bryan &amp; Norman value of 176 ρc. No other particle type lies inside <code>R</code>, so no component is missing from Mera&#39;s sum.</li><li><strong>GADGET-3 and GIZMO</strong> agree in the total mass to 0.6 %; their stellar masses are 6 % and 3 % below AGORA&#39;s. All their stars lie well inside <code>R</code>, and for GADGET-3 the stars&#39; initial masses would give 9 % more, not the tabulated value, so what AGORA counted there is open. The next section shows that these two rows also differ from Paper III.</li></ul><p>The SUBFIND comparison, for anyone who wants to repeat it:</p><pre><code class="language-julia hljs">let info = results[2].info                                # AREPO
+    gc = getgroups(info; verbose=false)
+    h, a = info.H0 / 100, info.aexp
+    println(&quot;SUBFIND group 0: Rvir = &quot;, round(gc.Group_R_TopHat200[1] * 1000a / h, digits=3), &quot; kpc,&quot;,
+            &quot;  Mvir = &quot;, round(gc.Group_M_TopHat200[1] * 1e10 / h, sigdigits=4), &quot; M⊙&quot;)
+    println(&quot;SUBFIND group 0: R200c = &quot;, round(gc.Group_R_Crit200[1] * 1000a / h, digits=3), &quot; kpc,&quot;,
+            &quot;  M200c = &quot;, round(gc.Group_M_Crit200[1] * 1e10 / h, sigdigits=4), &quot; M⊙&quot;)
+end</code></pre><pre><code class="nohighlight hljs">SUBFIND group 0: Rvir = 39.259 kpc,  Mvir = 2.093e11 M⊙
+SUBFIND group 0: R200c = 37.36 kpc,  M200c = 2.051e11 M⊙</code></pre><h2 id="Against-Paper-III"><a class="docs-heading-anchor" href="#Against-Paper-III">Against Paper III</a><a id="Against-Paper-III-1"></a><a class="docs-heading-anchor-permalink" href="#Against-Paper-III" title="Permalink"></a></h2><p>Paper III&#39;s Table 2 lists, at z = 4 and inside 25.4 kpc, the total mass, the stellar mass, the gas mass, the gas in the galaxy (inside 0.15 of the radius) and the gas around it, for RAMSES, GADGET-3 and GIZMO among others. Mera measures the same inside <code>R3</code> around its own centre. The last column puts AGORA&#39;s own release value of the stellar mass (inside <code>R</code>) against Paper III.</p><pre><code class="language-julia hljs"># Paper III, Table 2, z = 4 [M⊙]: total, stars, gas, gas in the galaxy (&lt; 0.15 R3), gas around it
+paper3 = Dict(&quot;RAMSES&quot;   =&gt; (14.79e10, 18.98e8, 139.47e8, 44.32e8,  95.15e8),
+              &quot;GADGET-3&quot; =&gt; (16.15e10, 53.17e8, 216.98e8, 76.24e8, 140.74e8),
+              &quot;GIZMO&quot;    =&gt; (15.39e10, 36.23e8, 165.59e8, 41.21e8, 124.38e8))
+
+println(&quot;Mera / Paper III   M(&lt;R3)   M*     gas    galaxy gas   CGM gas  |  release M* / Paper III&quot;)
+for r in results
+    haskey(paper3, r.run.name) || continue
+    p, m = paper3[r.run.name], r.p3
+    @printf(&quot;%-9s %14.3f %7.3f %6.3f %10.3f %10.3f  | %10.3f\n&quot;, r.run.name, m.Mtot / p[1],
+            m.Ms / p[2], m.Mg / p[3], m.Mgal / p[4], m.Mcgm / p[5], r.agora.Mstar / p[2])
+end</code></pre><pre><code class="nohighlight hljs">Mera / Paper III   M(&lt;R3)   M*     gas    galaxy gas   CGM gas  |  release M* / Paper III
+RAMSES             1.006   1.000  1.004      1.001      1.006  |      1.004
+GADGET-3           0.997   1.045  0.915      0.912      0.916  |      1.115
+GIZMO              1.017   1.312  0.775      0.503      0.865  |      1.356</code></pre><ul><li><strong>RAMSES</strong> matches Table 2 to better than 1 % in all five masses. This fixes what Paper III measured: this snapshot, a sphere of 25.4 proper kpc, and the galaxy inside 0.15 of it.</li><li><strong>GADGET-3</strong> agrees in the total mass and to 5 % in the stellar mass; its gas is 9 % lower in all three gas columns.</li><li><strong>GIZMO</strong> agrees in the total mass, but has 31 % more stars and half the gas in the galaxy. AGORA&#39;s own release value of its stellar mass is 36 % above Paper III as well, so the GIZMO snapshot in the release is not the run behind Paper III&#39;s GIZMO numbers. Mera&#39;s reading agrees with the release to 3 % (previous section).</li></ul><p>For GADGET-3, too, the release lists 12 % more stars than Paper III, while for RAMSES the two agree. For the particle runs the release and Paper III do not agree with each other, so Mera cannot match both.</p><h2 id="Every-figure-keeps-its-record"><a class="docs-heading-anchor" href="#Every-figure-keeps-its-record">Every figure keeps its record</a><a id="Every-figure-keeps-its-record-1"></a><a class="docs-heading-anchor-permalink" href="#Every-figure-keeps-its-record" title="Permalink"></a></h2><p>Each figure below is saved into one analysis folder, and <code>writesidecar</code> writes a <code>&lt;figure&gt;.meta.json</code> next to it: the SHA-256 of the image, and for each of the four codes the snapshot, the run&#39;s input files and what was computed, together with Julia, Mera and this notebook. A figure made from four simulations names all four. At the end, <code>bundle</code> turns the folder into an RO-Crate with the papers to cite.</p><pre><code class="language-julia hljs"># save a figure and its sidecar; `sources` are the Mera results it shows, one per code
+function keep(fig, name, sources; note=&quot;&quot;)
+    file = joinpath(outdir, name)
+    save(file, fig)
+    writesidecar(file, sources; note=note, verbose=false)
+    return fig
+end;</code></pre><h2 id="Maps"><a class="docs-heading-anchor" href="#Maps">Maps</a><a id="Maps-1"></a><a class="docs-heading-anchor-permalink" href="#Maps" title="Permalink"></a></h2><p>All maps are 80 kpc wide, centred on Mera&#39;s centre and seen along the x axis, as in Paper III; the dashed circle is Paper III&#39;s radius <code>R3</code> = 25.4 kpc. The gas surface density deposits the AMR cells of RAMSES and smooths the AREPO, GADGET-3 and GIZMO gas with an SPH kernel. Temperature and metallicity are ρ²-weighted; for AREPO they go through its Voronoi cells.</p><pre><code class="language-julia hljs"># tick labels 10ᵏ for a logarithmic axis or colour bar
+decades(vs) = [rich(&quot;10&quot;, superscript(string(round(Int, log10(v))))) for v in vs]
+decade_ticks(lo, hi) = (t = 10.0 .^ (ceil(Int, log10(lo)):floor(Int, log10(hi))); (t, decades(t)))
+
+function maprow(get, label, cmap, crange; circle=:red, title=&quot;&quot;)
+    fig = Figure(size=(1150, 330), figure_padding=4)
+    hm = nothing
+    for (i, r) in enumerate(results)
+        m  = get(r)
+        xy = range(-WIDTH / 2, WIDTH / 2, length=size(m, 1))
+        ax = Axis(fig[1, i]; aspect=DataAspect(), xlabel=i == 1 ? &quot;y (kpc)&quot; : &quot;&quot;,
+                  ylabel=i == 1 ? &quot;z (kpc)&quot; : &quot;&quot;, xticks=[-25, 0, 25], yticks=[-25, 0, 25])
+        i &gt; 1 &amp;&amp; hideydecorations!(ax; grid=false)
+        i &gt; 1 &amp;&amp; hidexdecorations!(ax; grid=false)
+        hm = heatmap!(ax, xy, xy, max.(m, crange[1]); colormap=cmap, colorscale=log10, colorrange=crange)
+        lines!(ax, R3 .* cos.(0:0.02:2π), R3 .* sin.(0:0.02:2π); color=circle, linestyle=:dash)
+        tag = &quot;$(r.run.name)  z=4&quot;
+        poly!(ax, Rect(-WIDTH / 2 + 1.5, WIDTH / 2 - 7.5, 1.9 * length(tag) + 2.0, 6.0);
+              color=:white, strokecolor=:black, strokewidth=0.5)
+        text!(ax, -WIDTH / 2 + 2.5, WIDTH / 2 - 4.5; text=tag, align=(:left, :center),
+              fontsize=10, color=:black)
+        limits!(ax, -WIDTH / 2, WIDTH / 2, -WIDTH / 2, WIDTH / 2)
+    end
+    Colorbar(fig[1, length(results) + 1], hm; label=label, scale=log10,
+             ticks=decade_ticks(crange...))
+    colgap!(fig.layout, 2)
+    return fig
+end;</code></pre><h3 id="Gas-surface-density"><a class="docs-heading-anchor" href="#Gas-surface-density">Gas surface density</a><a id="Gas-surface-density-1"></a><a class="docs-heading-anchor-permalink" href="#Gas-surface-density" title="Permalink"></a></h3><p><em>Compare with Paper III, Fig. 15 (bottom row, z = 4).</em></p><pre><code class="language-julia hljs">fig = maprow(r -&gt; r.sd, rich(&quot;Σ&quot;, subscript(&quot;gas&quot;), &quot; (g cm⁻²)&quot;), :viridis, (1.5e-4, 8e-2); circle=:red)
+keep(fig, &quot;gas_surface_density.png&quot;, [r.gasmap for r in results]; note=&quot;after AGORA Paper III, Fig. 15&quot;)</code></pre><pre><code class="nohighlight hljs">[Mera] Hint: The sidecar records the shared Julia environment, which changes whenever a package is added.
+             For an analysis you want to repeat, give it its own folder and environment:
+             meraproject(&quot;my_analysis&quot;), then start Julia there with julia --project=.
+             (shown once per session; verbose(false) silences Mera&#39;s messages)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_24_3.webp" alt/></p><h3 id="Temperature,-ρ-weighted"><a class="docs-heading-anchor" href="#Temperature,-ρ-weighted">Temperature, ρ²-weighted</a><a id="Temperature,-ρ-weighted-1"></a><a class="docs-heading-anchor-permalink" href="#Temperature,-ρ-weighted" title="Permalink"></a></h3><p><em>Compare with Paper III, Fig. 16 (bottom row).</em></p><pre><code class="language-julia hljs">fig = maprow(r -&gt; r.T, &quot;Temperature (K)&quot;, :magma, (5e3, 1.1e6); circle=:black)
+keep(fig, &quot;temperature.png&quot;, [r.gasmap for r in results]; note=&quot;after AGORA Paper III, Fig. 16&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_26_1.webp" alt/></p><h3 id="Metallicity,-ρ-weighted"><a class="docs-heading-anchor" href="#Metallicity,-ρ-weighted">Metallicity, ρ²-weighted</a><a id="Metallicity,-ρ-weighted-1"></a><a class="docs-heading-anchor-permalink" href="#Metallicity,-ρ-weighted" title="Permalink"></a></h3><p><em>Compare with Paper III, Fig. 18 (bottom row).</em></p><pre><code class="language-julia hljs">fig = maprow(r -&gt; r.Z, &quot;Z/Z⊙&quot;, :jet, (5.6e-5, 1.0); circle=:black)
+keep(fig, &quot;metallicity.png&quot;, [r.gasmap for r in results]; note=&quot;after AGORA Paper III, Fig. 18&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_28_1.webp" alt/></p><h3 id="Stellar-surface-density"><a class="docs-heading-anchor" href="#Stellar-surface-density">Stellar surface density</a><a id="Stellar-surface-density-1"></a><a class="docs-heading-anchor-permalink" href="#Stellar-surface-density" title="Permalink"></a></h3><p><em>Compare with Paper III, Fig. 21 (bottom row).</em></p><pre><code class="language-julia hljs">fig = maprow(r -&gt; r.ssd, rich(&quot;Σ&quot;, subscript(&quot;*&quot;), &quot; (M⊙ pc⁻²)&quot;), :hot, (1e-1, 8.6e3); circle=:white)
+keep(fig, &quot;stellar_surface_density.png&quot;, [r.starmap for r in results]; note=&quot;after AGORA Paper III, Fig. 21&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_30_1.webp" alt/></p><p>The gas map is also a mass measurement. Its pixels, summed and multiplied by the pixel area, must give the gas in the projected 80 kpc cube:</p><pre><code class="language-julia hljs">for r in results
+    @printf(&quot;%-9s  map / cube = %.4f\n&quot;, r.run.name, r.map_ratio)
+end</code></pre><pre><code class="nohighlight hljs">RAMSES     map / cube = 1.0000
+AREPO      map / cube = 0.9964
+GADGET-3   map / cube = 0.9957
+GIZMO      map / cube = 0.9969</code></pre><p>For RAMSES the cube is cut exactly (cells on its faces keep only the part inside), and the map holds every bit of it. The pixel area is the map&#39;s own, <code>sd.pixsize</code>: Mera adjusts the requested <code>pxsize</code> slightly so that a whole number of pixels fills the window. For the particle codes the ratio is a little below one: a particle near the edge of the map spreads part of its kernel beyond it, and that part is not drawn. Mera keeps each particle&#39;s mass, so nothing is lost elsewhere.</p><h2 id="The-density–temperature-diagram"><a class="docs-heading-anchor" href="#The-density–temperature-diagram">The density–temperature diagram</a><a id="The-density–temperature-diagram-1"></a><a class="docs-heading-anchor-permalink" href="#The-density–temperature-diagram" title="Permalink"></a></h2><p><em>Compare with Paper III, Fig. 14 (gas mass) and Fig. 20 (metal mass).</em> All gas inside <code>R3</code>. The dashed line is the star-formation threshold nH = 1 cm⁻³, ρ = m_H / X.</p><pre><code class="language-julia hljs">function phasecolumn(get, label, cmap, crange)
+    fig = Figure(size=(430, 230 * length(results) + 60), figure_padding=4)
+    hm = nothing
+    for (i, r) in enumerate(results)
+        p  = get(r)
+        ax = Axis(fig[i, 1]; xscale=log10, yscale=log10, xlabel=i == length(results) ? &quot;Density (g cm⁻³)&quot; : &quot;&quot;,
+                  ylabel=&quot;Temperature (K)&quot;, xticks=([1e-27, 1e-25, 1e-23, 1e-21], decades([1e-27, 1e-25, 1e-23, 1e-21])),
+                  yticks=(10.0 .^ (1:7), decades(10.0 .^ (1:7))))
+        i &lt; length(results) &amp;&amp; hidexdecorations!(ax; grid=false)
+        hm = heatmap!(ax, p.xedges, p.yedges, replace(p.H, 0.0 =&gt; NaN); colormap=cmap,
+                      colorscale=log10, colorrange=crange)
+        vlines!(ax, [1.6726e-24 / 0.76]; color=:black, linestyle=:dash)
+        text!(ax, 2e-29, 12.0; text=&quot; $(r.run.name) z=4 &quot;, align=(:left, :bottom), fontsize=10,
+              color=:black)
+        limits!(ax, 1e-29, 1e-20, 8.0, 3e7)
+    end
+    Colorbar(fig[1:length(results), 2], hm; label=label, scale=log10, ticks=decade_ticks(crange...))
+    rowgap!(fig.layout, 4)
+    return fig
+end
+
+fig = phasecolumn(r -&gt; r.ph, &quot;Mass in T-ρ bin (M⊙)&quot;, :inferno, (1e3, 5e7))
+keep(fig, &quot;phase_gas_mass.png&quot;, [r.info for r in results]; note=&quot;after AGORA Paper III, Fig. 14&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_34_1.webp" alt/></p><pre><code class="language-julia hljs">fig = phasecolumn(r -&gt; r.phZ, &quot;Mass in metals (M⊙)&quot;, :jet, (1e-2, 5e3))
+keep(fig, &quot;phase_metal_mass.png&quot;, [r.info for r in results]; note=&quot;after AGORA Paper III, Fig. 20&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_35_1.webp" alt/></p><h2 id="Gas-density-and-metallicity"><a class="docs-heading-anchor" href="#Gas-density-and-metallicity">Gas density and metallicity</a><a id="Gas-density-and-metallicity-1"></a><a class="docs-heading-anchor-permalink" href="#Gas-density-and-metallicity" title="Permalink"></a></h2><p><em>Compare with Paper III, Fig. 17 (z = 4 panel), Fig. 19 and Fig. 22.</em> Gas mass per logarithmic density bin, and gas and stellar mass per logarithmic metallicity bin, all inside <code>R3</code>.</p><pre><code class="language-julia hljs"># mass per dex: a weighted histogram in log10, divided by the bin width
+function per_dex(x, m, lo, hi, n)
+    e = range(log10(lo), log10(hi), length=n + 1)
+    h = zeros(n)
+    for (xi, mi) in zip(x, m)
+        (xi &gt; 0 &amp;&amp; isfinite(xi)) || continue
+        k = searchsortedlast(e, log10(xi)); 1 &lt;= k &lt;= n &amp;&amp; (h[k] += mi)
+    end
+    return 10 .^ ((e[1:end-1] .+ e[2:end]) ./ 2), h ./ step(e)
+end
+
+function lineplot!(ax, x, y, r)
+    k = y .&gt; 0
+    scatterlines!(ax, x[k], y[k]; color=r.run.color, marker=r.run.marker, markersize=6,
+                  linewidth=1, label=r.run.name)
+end
+
+fig = Figure(size=(1150, 380))
+a1 = Axis(fig[1, 1]; xscale=log10, yscale=log10, xlabel=&quot;Density (g cm⁻³)&quot;,
+          ylabel=&quot;Mass, dM/dlog ρ (M⊙)&quot;, title=&quot;gas density (Fig. 17)&quot;)
+a2 = Axis(fig[1, 2]; yscale=log10, xlabel=&quot;log(Z/Z⊙)&quot;, ylabel=rich(&quot;dM&quot;, subscript(&quot;g&quot;), &quot; / dlog(Z/Z⊙) (M⊙)&quot;), title=&quot;gas metallicity (Fig. 19)&quot;)
+a3 = Axis(fig[1, 3]; yscale=log10, xlabel=&quot;log(Z/Z⊙)&quot;, ylabel=rich(&quot;dM&quot;, subscript(&quot;*&quot;), &quot; / dlog(Z/Z⊙) (M⊙)&quot;), title=&quot;stellar metallicity (Fig. 22)&quot;)
+for r in results
+    lineplot!(a1, per_dex(r.rhog, r.mg, 1e-29, 1e-20, 45)..., r)
+    x, y = per_dex(r.Zg, r.mg, 1e-4, 10.0, 50); lineplot!(a2, log10.(x), y, r)
+    x, y = per_dex(r.Zs, r.ms, 1e-4, 10.0, 50); lineplot!(a3, log10.(x), y, r)
+end
+vlines!(a1, [1.6726e-24 / 0.76]; color=:black, linestyle=:dash)
+ylims!(a1, 1e5, 1e10); ylims!(a2, 1e2, 1e10); ylims!(a3, 1e2, 1e10)
+xlims!(a2, -4, 1); xlims!(a3, -4, 1)
+axislegend(a1; position=:lb, framevisible=false)
+keep(fig, &quot;distributions.png&quot;, [r.info for r in results]; note=&quot;after AGORA Paper III, Figs. 17, 19 and 22&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_37_1.webp" alt/></p><h2 id="Stellar-mass-growth"><a class="docs-heading-anchor" href="#Stellar-mass-growth">Stellar mass growth</a><a id="Stellar-mass-growth-1"></a><a class="docs-heading-anchor-permalink" href="#Stellar-mass-growth" title="Permalink"></a></h2><p><em>Compare with Paper III, Fig. 12.</em> The stars inside <code>R3</code>, accumulated by the redshift at which they formed; the top axis gives the age of the universe at that redshift. For RAMSES Mera converts the conformal birth time of each star, for the other codes the formation scale factor, into an age in the run&#39;s own cosmology: <code>getvar(stars, :age, :Gyr)</code> is the same call for both. <code>cosmic_time</code> turns the formation times back into redshifts.</p><pre><code class="language-julia hljs">fig = Figure(size=(560, 420))
+ax  = Axis(fig[1, 1]; yscale=log10, xlabel=&quot;z&quot;, ylabel=&quot;Stellar Mass From Present Stars (M⊙)&quot;,
+           xticks=4:11)
+for r in results
+    a = 10 .^ range(-2, log10(r.info.aexp), length=2000)          # scale factors up to the snapshot
+    t = cosmic_time(r.info, a)                                     # their cosmic times [Gyr]
+    zform = [1 / a[clamp(searchsortedfirst(t, tf), 1, length(a))] - 1 for tf in r.tform]
+    zs = 4.0:0.25:11.5
+    lineplot!(ax, collect(zs), [sum(r.ms[zform .&gt;= zz]) for zz in zs], r)
+end
+info = results[1].info
+ages = round.(Int, 1000 .* cosmic_time(info, 1 ./ (1 .+ (4:11))))
+top  = Axis(fig[1, 1]; xaxisposition=:top, xlabel=&quot;Age (Myr)&quot;, xticks=(collect(4:11), string.(ages)),
+            backgroundcolor=:transparent)
+hidespines!(top); hideydecorations!(top); linkxaxes!(ax, top)
+xlims!(ax, 3.7, 11.6); ylims!(ax, 1e6, 1e10)
+axislegend(ax; position=:rt, framevisible=false)
+keep(fig, &quot;stellar_mass_growth.png&quot;, [r.info for r in results]; note=&quot;after AGORA Paper III, Fig. 12&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_39_1.webp" alt/></p><h2 id="Gas-velocities-by-phase"><a class="docs-heading-anchor" href="#Gas-velocities-by-phase">Gas velocities by phase</a><a id="Gas-velocities-by-phase-1"></a><a class="docs-heading-anchor-permalink" href="#Gas-velocities-by-phase" title="Permalink"></a></h2><p><em>Compare with Paper III, Fig. 23.</em> The gas inside <code>R3</code> in the rest frame of the halo (<code>vcenter</code> set to the bulk velocity of its stars and dark matter): the speed (top) and the radial velocity (bottom), for all gas and split into cold, cool, warm and hot gas. Each curve is the fraction of that phase&#39;s gas mass per 20 km/s bin.</p><pre><code class="language-julia hljs">phases = [(&quot;All&quot;, 0.0, Inf), (&quot;Cold&quot;, 0.0, 10^3.8), (&quot;Cool&quot;, 10^3.8, 10^4.5),
+          (&quot;Warm&quot;, 10^4.5, 10^6.5), (&quot;Hot&quot;, 10^6.5, Inf)]
+fig = Figure(size=(1150, 520))
+for (row, (vel, edges, xl)) in enumerate(((r -&gt; r.vabs, 0:20:600, &quot;|v| (km/s)&quot;),
+                                         (r -&gt; r.vr, -600:20:600, rich(&quot;v&quot;, subscript(&quot;r&quot;), &quot; (km/s)&quot;))))
+    for (j, (name, lo, hi)) in enumerate(phases)
+        ax = Axis(fig[row, j]; yscale=log10, title=row == 1 ? name : &quot;&quot;, xlabel=j == 1 ? xl : &quot;&quot;,
+                  ylabel=j == 1 ? rich(&quot;M&quot;, subscript(&quot;g,i&quot;), &quot; / M&quot;, subscript(&quot;g&quot;)) : &quot;&quot;,
+                  xticks=row == 1 ? [0, 200, 400, 600] : [-500, 0, 500],
+                  yticks=(10.0 .^ (-4:-1), decades(10.0 .^ (-4:-1))))
+        j &gt; 1 &amp;&amp; hideydecorations!(ax; grid=false)
+        j &gt; 1 &amp;&amp; hidexdecorations!(ax; grid=false)
+        for r in results
+            s = (r.Tg .&gt;= lo) .&amp; (r.Tg .&lt; hi); v = vel(r)[s]; m = r.mg[s]
+            h = [sum(m[(v .&gt;= edges[k]) .&amp; (v .&lt; edges[k+1])]) for k in 1:length(edges)-1] ./ sum(m)
+            lineplot!(ax, collect(edges[1:end-1]) .+ 10, h, r)
+        end
+        row == 2 &amp;&amp; vlines!(ax, [0.0]; color=:black, linestyle=:dash)
+        limits!(ax, row == 1 ? (0, 620) : (-620, 620), (3e-5, 1.5e-1))
+    end
+end
+Legend(fig[3, 1:5], fig.content[1]; orientation=:horizontal, framevisible=false)
+colgap!(fig.layout, 4)
+keep(fig, &quot;velocities_by_phase.png&quot;, [r.info for r in results]; note=&quot;after AGORA Paper III, Fig. 23&quot;)</code></pre><p><img src="../46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_41_1.webp" alt/></p><h2 id="The-analysis-folder-as-an-RO-Crate"><a class="docs-heading-anchor" href="#The-analysis-folder-as-an-RO-Crate">The analysis folder as an RO-Crate</a><a id="The-analysis-folder-as-an-RO-Crate-1"></a><a class="docs-heading-anchor-permalink" href="#The-analysis-folder-as-an-RO-Crate" title="Permalink"></a></h2><p>The folder now holds the nine figures and their sidecars. <code>bundle</code> describes it as an <a href="https://www.researchobject.org/ro-crate/">RO-Crate</a>: every file with its checksum, what made it, and a <code>software.bib</code> with the papers of Mera and of each code the figures come from.</p><pre><code class="language-julia hljs">bundle(outdir; title=&quot;AGORA CosmoRun at z = 4 with Mera&quot;, license=&quot;CC-BY-4.0&quot;,
+       keywords=[&quot;AGORA&quot;, &quot;RAMSES&quot;, &quot;AREPO&quot;, &quot;GADGET&quot;, &quot;GIZMO&quot;], verbose=false)
+sort(readdir(outdir))</code></pre><pre><code class="nohighlight hljs">20-element Vector{String}:
+ &quot;distributions.png&quot;
+ &quot;distributions.png.meta.json&quot;
+ &quot;gas_surface_density.png&quot;
+ &quot;gas_surface_density.png.meta.json&quot;
+ &quot;metallicity.png&quot;
+ &quot;metallicity.png.meta.json&quot;
+ &quot;phase_gas_mass.png&quot;
+ &quot;phase_gas_mass.png.meta.json&quot;
+ &quot;phase_metal_mass.png&quot;
+ &quot;phase_metal_mass.png.meta.json&quot;
+ &quot;ro-crate-metadata.json&quot;
+ &quot;software.bib&quot;
+ &quot;stellar_mass_growth.png&quot;
+ &quot;stellar_mass_growth.png.meta.json&quot;
+ &quot;stellar_surface_density.png&quot;
+ &quot;stellar_surface_density.png.meta.json&quot;
+ &quot;temperature.png&quot;
+ &quot;temperature.png.meta.json&quot;
+ &quot;velocities_by_phase.png&quot;
+ &quot;velocities_by_phase.png.meta.json&quot;</code></pre><pre><code class="language-julia hljs">bib = read(joinpath(outdir, &quot;software.bib&quot;), String)
+[m.captures[1] for m in eachmatch(r&quot;@\w+\{([^,]+),&quot;, bib)]          # the entries to cite</code></pre><pre><code class="nohighlight hljs">5-element Vector{SubString{String}}:
+ &quot;Mera_1_11_3&quot;
+ &quot;Teyssier2002&quot;
+ &quot;Springel2010&quot;
+ &quot;Springel2005&quot;
+ &quot;Springel2021&quot;</code></pre><pre><code class="language-julia hljs">s = readsidecar(joinpath(outdir, &quot;gas_surface_density.png&quot;))
+[x[&quot;simcode&quot;] for x in s[&quot;source&quot;]]                                 # one record per code</code></pre><pre><code class="nohighlight hljs">4-element Vector{String}:
+ &quot;RAMSES&quot;
+ &quot;AREPO&quot;
+ &quot;GADGET&quot;
+ &quot;GADGET&quot;</code></pre><div class="admonition is-info" id="GIZMO-does-not-name-itself-b6026a7e3deba686"><header class="admonition-header">GIZMO does not name itself<a class="admonition-anchor" href="#GIZMO-does-not-name-itself-b6026a7e3deba686" title="Permalink"></a></header><div class="admonition-body"><p>The GIZMO snapshot of this release writes the GADGET HDF5 layout without saying which code wrote it, so its record says <code>GADGET</code>, and <code>software.bib</code> lists the GADGET papers for it. Cite GIZMO yourself: <a href="https://doi.org/10.1093/mnras/stv195">Hopkins 2015</a>, MNRAS 450, 53. RAMSES and AREPO name themselves in their files, and GADGET-3 is GADGET.</p></div></div><h2 id="What-this-shows"><a class="docs-heading-anchor" href="#What-this-shows">What this shows</a><a id="What-this-shows-1"></a><a class="docs-heading-anchor-permalink" href="#What-this-shows" title="Permalink"></a></h2><ul><li><strong>Reading.</strong> Mera reads all four codes into the same kind of object, finds the same halo to a fraction of a kpc, and reproduces AGORA&#39;s masses: for RAMSES to 0.04 % against the release and to 1 % against Paper III&#39;s Table 2, for AREPO against the code&#39;s own halo catalogue. Where the SPH runs differ, the release and Paper III differ from each other as well; the open points are stated as found.</li><li><strong>Analysis.</strong> The maps, the phase diagrams, the distributions, the stellar ages and the velocities are the same calls for every code. Underneath they take different routes, AMR cells, Voronoi cells and SPH kernels, and the mass check on the gas map shows each route conserves.</li><li><strong>Physics.</strong> The differences between the panels are the codes&#39;. AGORA calibrated them to agree where it matters for galaxies, and Paper III discusses where and why they still differ, for instance in the circumgalactic gas.</li></ul><p><strong>References.</strong> <a href="https://doi.org/10.1088/0067-0049/210/1/14">Kim et al. 2014</a>, ApJS 210, 14 (AGORA I); <a href="https://doi.org/10.3847/1538-4357/833/2/202">Kim et al. 2016</a>, ApJ 833, 202 (AGORA II); <a href="https://arxiv.org/abs/2106.09738">Roca-Fàbrega et al. 2021</a>, ApJ 917, 64 (AGORA III); <a href="https://arxiv.org/abs/2408.00432">Roca-Fàbrega et al. 2024</a> (CosmoRun data release). Figure settings after the yt scripts of Paper III, <a href="https://github.com/claytonstrawn/agora_analysis">claytonstrawn/agora_analysis</a>.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../validation/">« How the Readers Are Tested</a><a class="docs-footer-nextpage" href="../47_multi_Sedov_CodeComparison/">Sedov Blast, five codes »</a><div class="flexbox-break"></div><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 15:51">Thursday 24 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
