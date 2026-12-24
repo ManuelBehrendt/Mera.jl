@@ -17,7 +17,9 @@ including [`InfoType`](@ref) sub-structures such as `info.scale` and `info.fname
 
 ## Overviews
 
-`overviewplot` needs a Makie backend loaded (`Pkg.add("CairoMakie")`); the others print.
+`amroverview(info)` reads only the amr file headers, so it works before you load anything.
+`amrplot` and `overviewplot` need a Makie backend loaded (`Pkg.add("CairoMakie")`); the
+others print.
 
 ## Utilities
 

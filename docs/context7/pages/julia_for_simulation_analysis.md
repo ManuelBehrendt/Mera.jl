@@ -104,15 +104,17 @@ The levers, in the order to reach for them:
 
 ### Why the Julia version matters more here than for most packages
 
-Reading a RAMSES snapshot is **allocation bound**. Measured across eight refinement levels
-of a production run, read time tracks bytes allocated almost exactly, at a steady
-1.30 GB/s with an R^2 of 0.9985 over a tenfold range of data. A full-resolution read
-allocated 665 GB to deliver a 53 GB snapshot, and spent 62 s in garbage collection.
+Reading a RAMSES snapshot creates many large arrays. In September 2026 a full-resolution
+read of a production run allocated 665 GB to deliver a 53 GB snapshot and spent 62 s in
+garbage collection; read time then tracked the bytes allocated almost exactly. The current
+reader allocates 93 GB for the same read and spends less than 5 s in garbage collection
+(see [Performance](benchmarks/performance.md)). Allocation is no longer the main cost, but
+it is still part of every read.
 
 Two consequences:
 
-- Work in Julia's **allocator and garbage collector** lands directly on Mera's dominant
-  cost, more than it would for a package whose time goes on arithmetic. That is the
+- Work in Julia's **allocator and garbage collector** lands directly on part of Mera's
+  reading cost, more than it would for a package whose time goes on arithmetic. That is the
   reason to run a recent Julia rather than the oldest supported one, and Mera keeps 1.10
   as its floor only so it keeps working, not because it is the version to choose.
 - **Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
