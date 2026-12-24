@@ -2,6 +2,7 @@
 #
 #   unit dimension   a unit must have the dimension of its quantity, in every mode, as in getvar
 #   empty data       a clear ArgumentError instead of a BoundsError or "no finite values to bin"
+#   log axis         every call says how many values of which quantity a log axis leaves out
 #
 # Public fixtures only (sedov3d_amr, sedov3d_grav_part, stromgren3d); every testset skips cleanly
 # when they are absent.
@@ -139,3 +140,40 @@ end
     end
 end
 
+@testset "log axis: every call says what it leaves out" begin
+    info = _pc_load(:sedov3d_amr)
+    if info === nothing
+        @test_skip "sedov3d_amr not available"
+    else
+        gas = gethydro(info, verbose=false, show_progress=false)
+        vx, vy = getvar(gas, :vx), getvar(gas, :vy)
+        n = length(vx); kx = count(<=(0), vx); ky = count(<=(0), vy)
+        @test 0 < kx < n
+        msgx = Regex("scale=:log: $kx of $n values of :vx are not positive")
+        msgy = Regex("scale=:log: $ky of $n values of :vy are not positive")
+
+        # every call, not once per session
+        for _ in 1:2
+            @test_logs (:warn, msgx) match_mode=:any profile(gas, :vx, :rho; scale=:log)
+        end
+        # phase reports each axis, also right after a profile
+        @test_logs (:warn, msgx) (:warn, msgy) match_mode=:any phase(gas, :vx, :vy; xscale=:log, yscale=:log)
+        @test_logs (:warn, msgy) match_mode=:any phase(gas, :rho, :vy; xscale=:log, yscale=:log)
+        # nothing left out, nothing said
+        @test_logs min_level=Base.CoreLogging.Warn profile(gas, :rho, :T; scale=:log)
+        # silenced by phase's verbose=false, and by verbose(false) for every function
+        @test_logs min_level=Base.CoreLogging.Warn phase(gas, :vx, :vy; xscale=:log, yscale=:log, verbose=false)
+        old = Mera.verbose_mode
+        try
+            verbose(false)
+            @test_logs min_level=Base.CoreLogging.Warn profile(gas, :vx, :rho; scale=:log)
+            @test_logs min_level=Base.CoreLogging.Warn profile3d(gas, :vx, :y, :z; xscale=:log)
+        finally
+            verbose(old)
+        end
+        @test_logs (:warn, msgx) match_mode=:any profile3d(gas, :vx, :y, :z; xscale=:log)
+        # the result itself is unchanged: the same bins as before
+        pr = profile(gas, :vx, :rho; scale=:log)
+        @test sum(pr.count) == n - kx
+    end
+end
