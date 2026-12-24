@@ -782,16 +782,25 @@ function Mera._plot_amr(ov::NamedTuple; unit::Symbol=:standard, size=(1500, 480)
 
     fig = Makie.Figure(size=size)
 
-    ax1 = Makie.Axis(fig[1, 1], title="Cells per level", xlabel="level, cell size [$ulabel]",
-                     ylabel="cells", yscale=log10,
-                     xticks=(Float64.(lv), ["$(l)\n$(s)" for (l, s) in zip(lv, sizes)]))
-    lo1, hi1 = _logrange(vcat(col(:cells), col(:cells_upto)))
-    Makie.barplot!(ax1, lv, pos(col(:cells)), fillto=lo1, color=:steelblue,
-                   label="leaf cells of the level")
-    Makie.scatterlines!(ax1, lv, pos(col(:cells_upto)), color=:black, markersize=8,
-                        label="cells loaded with lmax = level")
-    Makie.ylims!(ax1, lo1, hi1 * 30)                          # room for the legend
-    Makie.axislegend(ax1, position=:lt, framevisible=false, labelsize=11)
+    # One bar per lmax: the cells that gethydro(info, lmax=L) returns, split by the level they
+    # sit on. Below L only leaf cells count; on L itself every cell, refined or not.
+    leaf, upto = col(:cells), col(:cells_upto)
+    nl = length(lv)
+    levcol = Makie.cgrad(:viridis, max(nl, 2), categorical=true)
+    xs, ys, grp = Int[], Float64[], Int[]
+    for (j, L) in enumerate(lv), k in 1:j
+        push!(xs, L); push!(grp, k)
+        push!(ys, k < j ? leaf[k] : upto[j] - sum(leaf[1:j-1]; init=0))
+    end
+    big = maximum(upto) >= 10^6
+    ys ./= big ? 1e6 : 1.0
+    ax1 = Makie.Axis(fig[1, 1], title="Cells loaded with lmax, by level",
+                     xlabel="lmax", ylabel=big ? "million cells" : "cells",
+                     xticks=(Float64.(lv), string.(lv)))
+    Makie.barplot!(ax1, xs, ys, stack=grp, color=[levcol[k] for k in grp])
+    Makie.axislegend(ax1, [Makie.PolyElement(color=levcol[k]) for k in nl:-1:1],
+                     ["level $(lv[k]), cells of $(sizes[k]) $(unit === :standard ? "" : ulabel)"
+                      for k in nl:-1:1], position=:lt, framevisible=false, labelsize=10, rowgap=0)
 
     own = 8 .* Float64.(ov.grids[:, lv])                      # cells of the own domain
     own[own .== 0] .= NaN
@@ -808,7 +817,7 @@ function Mera._plot_amr(ov::NamedTuple; unit::Symbol=:standard, size=(1500, 480)
     Makie.barplot!(ax3, x, y, dodge=grp, fillto=lo3, color=[:steelblue, :darkorange][grp])
     # the share of empty blocks is what a reader jumps over without reading
     for (l, e, g, c) in zip(lv, col(:emptyblocks), G, C)
-        Makie.text!(ax3, l, max(g, c, lo3), text=string(round(Int, 100e), "%\nempty"),
+        Makie.text!(ax3, l, max(g, c, lo3), text=string(round(100e, digits=1), "%\nempty"),
                     align=(:center, :bottom), offset=(0, 4), fontsize=10)
     end
     Makie.ylims!(ax3, lo3, hi3 * 60)

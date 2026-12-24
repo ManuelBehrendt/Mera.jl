@@ -64,6 +64,51 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
   than the RAMSES output. Now it is 1.8 times faster at full resolution. The MERA side did
   not get slower (22.7 s then, 21.1 s now); the RAMSES reader caught up.
 
+## The simulation: what a reader has to work through
+
+The numbers below make more sense once you know how this snapshot is built. It holds
+167 million leaf cells on eight levels, from 750 pc cells at level 6 to 5.9 pc cells at
+level 13, spread over 5120 domains. Each domain writes one file per component.
+
+![Finest refinement level along the line of sight](../assets/benchmarks/levelmap.webp)
+
+*The finest level along each line of sight, from the cells loaded with `lmax = 13`. The disk
+is refined to 5.9 pc; the gas around it stays coarse.*
+
+[`amroverview`](@ref) of the `InfoType` gives the structure without reading a single cell.
+It reads only the headers of the amr files, which list for every level how many grids of
+each domain a file holds. On this machine, with the files in the page cache, that takes
+0.5 s for all 5120 files:
+
+```julia
+info = getinfo(390, "/path/to/L13_SN5_CD_only")
+ov = amroverview(info)          # prints cells per level, no cell read
+amrplot(ov, unit=:pc)           # the figure below, needs a Makie backend
+```
+
+![AMR structure of the snapshot](../assets/benchmarks/amr_structure.webp)
+
+*Left: the cells you get with each `lmax`, split by the level they sit on, in the colours of
+the map above. Middle: the cells each of the 5120 domains owns on every level. Right: the
+grids the files hold for their own domain and as copies of other domains, with the share of
+empty blocks.*
+
+Three things in this structure shape the reading times on this page:
+
+- **Half of all cells sit on the finest level.** Going from `lmax = 12` to `lmax = 13`
+  takes the cells from 90 to 167 million, 1.86 times as many. The fastest hydro read grows
+  by about the same factor, from 10.9 s to 19.5 s. Reading cost follows the cells you load.
+- **Almost every block in a file is empty.** For every level, each file holds one block for
+  each of the 5120 domains and the 6 boundary regions: its own grids, and copies of grids of
+  the domains next to it.
+  Between 99.5 % and 99.7 % of these blocks are empty. Of the grids the files do hold,
+  39 % are copies. A reader needs neither, which is why jumping straight to the own block
+  saved so much.
+- **Every domain has work on the fine levels.** At level 9 and finer, more than 5090 of the
+  5120 domains own cells, so the files carry similar amounts of data and threads share the
+  work evenly. On the coarsest levels fewer domains own cells (463 at level 6), but those
+  levels hold little data.
+
 ## Disk: a MERA file is 76% smaller on this simulation
 
 The most checkable claim first, because it needs no timing and no special hardware. One
