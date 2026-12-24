@@ -78,7 +78,7 @@ runs = [(code="RAMSES",  name="RAMSES",   snap=154, sd=nothing, intensive=nothin
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.13.5 | 8 threads
+Mera v1.11.3+multicode | Julia 1.13.5 | 8 threads
 ```
 
 ## The halo AGORA tracked
@@ -186,10 +186,11 @@ function analyse(run)
     v0  = collect(bulk_velocity(cR, :km_s))
     vr  = getvar(gR, :vr_sphere, :km_s; center=c, center_unit=:kpc, vcenter=v0, vunit=:km_s)
     vabs = getvar(gR, :v, :km_s; vcenter=v0, vunit=:km_s)
-    ph   = phase(gR, :rho, :T; xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(128, 128),
-                 xrange=(1e-29, 1e-20), yrange=(8.0, 3e7), weight=:mass, weight_unit=:Msol)
-    phZ  = phase(gR, :rho, :T; xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(128, 128),
-                 xrange=(1e-29, 1e-20), yrange=(8.0, 3e7), weight=mg .* Zg .* ZSUN)
+    # Paper III's bins, 0.0125 dex wide on both axes, over its axis ranges
+    pbins = (xunit=:g_cm3, yunit=:K, xscale=:log, yscale=:log, nbins=(720, 480),
+             xrange=(1e-29, 1e-20), yrange=(10.0, 1e7))
+    ph   = phase(gR, :rho, :T; pbins..., weight=:mass, weight_unit=:Msol)
+    phZ  = phase(gR, :rho, :T; pbins..., weight=mg .* Zg .* ZSUN)
 
     return (run=run, info=info, z=ag.z, R=R, agora=ag, offset=sqrt(sum(abs2, c .- ag.center)),
             Mtot=msum(inside(gas, R), :Msol) + msum(inside(coll, R), :Msol),
@@ -214,10 +215,10 @@ end
 ```
 
 ```
-RAMSES   113 s
-AREPO    33 s
-GADGET-3 15 s
-GIZMO    14 s
+RAMSES   173 s
+AREPO    64 s
+GADGET-3 32 s
+GIZMO    36 s
 ```
 
 ## Does Mera read every code correctly?
@@ -345,7 +346,7 @@ for AREPO they go through its Voronoi cells.
 decades(vs) = [rich("10", superscript(string(round(Int, log10(v))))) for v in vs]
 decade_ticks(lo, hi) = (t = 10.0 .^ (ceil(Int, log10(lo)):floor(Int, log10(hi))); (t, decades(t)))
 
-function maprow(get, label, cmap, crange; circle=:red, title="")
+function maprow(get, label, cmap, crange; circle=:red, title="", below=nothing)
     fig = Figure(size=(1150, 330), figure_padding=4)
     hm = nothing
     for (i, r) in enumerate(results)
@@ -355,7 +356,10 @@ function maprow(get, label, cmap, crange; circle=:red, title="")
                   ylabel=i == 1 ? "z (kpc)" : "", xticks=[-25, 0, 25], yticks=[-25, 0, 25])
         i > 1 && hideydecorations!(ax; grid=false)
         i > 1 && hidexdecorations!(ax; grid=false)
-        hm = heatmap!(ax, xy, xy, max.(m, crange[1]); colormap=cmap, colorscale=log10, colorrange=crange)
+        # values below the colour range take the colour `below`, or the lowest colour of the map
+        v  = below === nothing ? max.(m, crange[1]) : map(x -> x < crange[1] ? NaN : x, m)
+        hm = heatmap!(ax, xy, xy, v; colormap=cmap, colorscale=log10, colorrange=crange,
+                      nan_color=something(below, :transparent))
         lines!(ax, R3 .* cos.(0:0.02:2π), R3 .* sin.(0:0.02:2π); color=circle, linestyle=:dash)
         tag = "$(r.run.name)  z=4"
         poly!(ax, Rect(-WIDTH / 2 + 1.5, WIDTH / 2 - 7.5, 1.9 * length(tag) + 2.0, 6.0);
@@ -405,7 +409,7 @@ keep(fig, "temperature.png", [r.gasmap for r in results]; note="after AGORA Pape
 *Compare with Paper III, Fig. 18 (bottom row).*
 
 ```julia
-fig = maprow(r -> r.Z, "Z/Z⊙", :jet, (5.6e-5, 1.0); circle=:black)
+fig = maprow(r -> r.Z, "Z/Z⊙", :turbo, (5.6e-5, 1.0); circle=:black)
 keep(fig, "metallicity.png", [r.gasmap for r in results]; note="after AGORA Paper III, Fig. 18")
 ```
 
@@ -416,7 +420,8 @@ keep(fig, "metallicity.png", [r.gasmap for r in results]; note="after AGORA Pape
 *Compare with Paper III, Fig. 21 (bottom row).*
 
 ```julia
-fig = maprow(r -> r.ssd, rich("Σ", subscript("*"), " (M⊙ pc⁻²)"), :hot, (1e-1, 8.6e3); circle=:white)
+fig = maprow(r -> r.ssd, rich("Σ", subscript("*"), " (M⊙ pc⁻²)"), :autumn1, (1e-1, 8.6e3); circle=:white,
+             below=:black)
 keep(fig, "stellar_surface_density.png", [r.starmap for r in results]; note="after AGORA Paper III, Fig. 21")
 ```
 
@@ -447,7 +452,10 @@ it, and that part is not drawn. Mera keeps each particle's mass, so nothing is l
 ## The density–temperature diagram
 
 *Compare with Paper III, Fig. 14 (gas mass) and Fig. 20 (metal mass).* All gas inside `R3`. The
-dashed line is the star-formation threshold nH = 1 cm⁻³, ρ = m_H / X.
+dashed line is the star-formation threshold nH = 1 cm⁻³, ρ = m_H / X. The colour is the mass in
+each bin, so it depends on the bin size. Paper III does not state its bins; read off its figure,
+they are 0.0125 dex wide on both axes, and the diagrams here use the same, over the same axis
+ranges.
 
 ```julia
 function phasecolumn(get, label, cmap, crange)
@@ -457,14 +465,14 @@ function phasecolumn(get, label, cmap, crange)
         p  = get(r)
         ax = Axis(fig[i, 1]; xscale=log10, yscale=log10, xlabel=i == length(results) ? "Density (g cm⁻³)" : "",
                   ylabel="Temperature (K)", xticks=([1e-27, 1e-25, 1e-23, 1e-21], decades([1e-27, 1e-25, 1e-23, 1e-21])),
-                  yticks=(10.0 .^ (1:7), decades(10.0 .^ (1:7))))
+                  yticks=(10.0 .^ (1:(i == 1 ? 7 : 6)), decades(10.0 .^ (1:(i == 1 ? 7 : 6)))))
         i < length(results) && hidexdecorations!(ax; grid=false)
         hm = heatmap!(ax, p.xedges, p.yedges, replace(p.H, 0.0 => NaN); colormap=cmap,
                       colorscale=log10, colorrange=crange)
         vlines!(ax, [1.6726e-24 / 0.76]; color=:black, linestyle=:dash)
         text!(ax, 2e-29, 12.0; text=" $(r.run.name) z=4 ", align=(:left, :bottom), fontsize=10,
               color=:black)
-        limits!(ax, 1e-29, 1e-20, 8.0, 3e7)
+        limits!(ax, 1e-29, 1e-20, 10.0, 1e7)
     end
     Colorbar(fig[1:length(results), 2], hm; label=label, scale=log10, ticks=decade_ticks(crange...))
     rowgap!(fig.layout, 4)
@@ -478,7 +486,7 @@ keep(fig, "phase_gas_mass.png", [r.info for r in results]; note="after AGORA Pap
 ![](46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_34_1.webp)
 
 ```julia
-fig = phasecolumn(r -> r.phZ, "Mass in metals (M⊙)", :jet, (1e-2, 5e3))
+fig = phasecolumn(r -> r.phZ, "Mass in metals (M⊙)", :turbo, (1e-2, 5e3))
 keep(fig, "phase_metal_mass.png", [r.info for r in results]; note="after AGORA Paper III, Fig. 20")
 ```
 
@@ -487,18 +495,21 @@ keep(fig, "phase_metal_mass.png", [r.info for r in results]; note="after AGORA P
 ## Gas density and metallicity
 
 *Compare with Paper III, Fig. 17 (z = 4 panel), Fig. 19 and Fig. 22.* Gas mass per logarithmic
-density bin, and gas and stellar mass per logarithmic metallicity bin, all inside `R3`.
+density bin, and gas and stellar mass per logarithmic metallicity bin, all inside `R3`. Paper III
+labels these axes dM/dlog, but its curves are the mass in each bin: only then do they add up to
+the masses of its Table 2. The curves here are made the same way, with Paper III's bins: 50 in
+density from 10⁻²⁹ to 10⁻²⁰ g cm⁻³ (0.18 dex), and 0.1 dex in metallicity.
 
 ```julia
-# mass per dex: a weighted histogram in log10, divided by the bin width
-function per_dex(x, m, lo, hi, n)
+# mass per logarithmic bin: a weighted histogram in log10
+function per_bin(x, m, lo, hi, n)
     e = range(log10(lo), log10(hi), length=n + 1)
     h = zeros(n)
     for (xi, mi) in zip(x, m)
         (xi > 0 && isfinite(xi)) || continue
         k = searchsortedlast(e, log10(xi)); 1 <= k <= n && (h[k] += mi)
     end
-    return 10 .^ ((e[1:end-1] .+ e[2:end]) ./ 2), h ./ step(e)
+    return 10 .^ ((e[1:end-1] .+ e[2:end]) ./ 2), h
 end
 
 function lineplot!(ax, x, y, r)
@@ -509,13 +520,13 @@ end
 
 fig = Figure(size=(1150, 380))
 a1 = Axis(fig[1, 1]; xscale=log10, yscale=log10, xlabel="Density (g cm⁻³)",
-          ylabel="Mass, dM/dlog ρ (M⊙)", title="gas density (Fig. 17)")
-a2 = Axis(fig[1, 2]; yscale=log10, xlabel="log(Z/Z⊙)", ylabel=rich("dM", subscript("g"), " / dlog(Z/Z⊙) (M⊙)"), title="gas metallicity (Fig. 19)")
-a3 = Axis(fig[1, 3]; yscale=log10, xlabel="log(Z/Z⊙)", ylabel=rich("dM", subscript("*"), " / dlog(Z/Z⊙) (M⊙)"), title="stellar metallicity (Fig. 22)")
+          ylabel="Gas mass per bin (M⊙)", title="gas density (Fig. 17)")
+a2 = Axis(fig[1, 2]; yscale=log10, xlabel="log(Z/Z⊙)", ylabel="Gas mass per bin (M⊙)", title="gas metallicity (Fig. 19)")
+a3 = Axis(fig[1, 3]; yscale=log10, xlabel="log(Z/Z⊙)", ylabel="Stellar mass per bin (M⊙)", title="stellar metallicity (Fig. 22)")
 for r in results
-    lineplot!(a1, per_dex(r.rhog, r.mg, 1e-29, 1e-20, 45)..., r)
-    x, y = per_dex(r.Zg, r.mg, 1e-4, 10.0, 50); lineplot!(a2, log10.(x), y, r)
-    x, y = per_dex(r.Zs, r.ms, 1e-4, 10.0, 50); lineplot!(a3, log10.(x), y, r)
+    lineplot!(a1, per_bin(r.rhog, r.mg, 1e-29, 1e-20, 50)..., r)
+    x, y = per_bin(r.Zg, r.mg, 1e-4, 10.0, 50); lineplot!(a2, log10.(x), y, r)
+    x, y = per_bin(r.Zs, r.ms, 1e-4, 10.0, 50); lineplot!(a3, log10.(x), y, r)
 end
 vlines!(a1, [1.6726e-24 / 0.76]; color=:black, linestyle=:dash)
 ylims!(a1, 1e5, 1e10); ylims!(a2, 1e2, 1e10); ylims!(a3, 1e2, 1e10)
@@ -532,7 +543,9 @@ keep(fig, "distributions.png", [r.info for r in results]; note="after AGORA Pape
 formed; the top axis gives the age of the universe at that redshift. For RAMSES Mera converts the
 conformal birth time of each star, for the other codes the formation scale factor, into an age in
 the run's own cosmology: `getvar(stars, :age, :Gyr)` is the same call for both. `cosmic_time`
-turns the formation times back into redshifts.
+turns the formation times back into redshifts. Paper III's top axis gives 1516 Myr at z = 4: that
+is the age for Ωm = 0.3 and h = 0.7. In the runs' own cosmology (Ωm = 0.272, h = 0.702) it is
+1587 Myr, the value on the axis here.
 
 ```julia
 fig = Figure(size=(560, 420))
@@ -562,14 +575,15 @@ keep(fig, "stellar_mass_growth.png", [r.info for r in results]; note="after AGOR
 *Compare with Paper III, Fig. 23.* The gas inside `R3` in the rest frame of the halo (`vcenter` set
 to the bulk velocity of its stars and dark matter): the speed (top) and the radial velocity
 (bottom), for all gas and split into cold, cool, warm and hot gas. Each curve is the fraction of
-that phase's gas mass per 20 km/s bin.
+that phase's gas mass per bin, with Paper III's bins: 12 km/s for the speed and 24 km/s for the
+radial velocity.
 
 ```julia
 phases = [("All", 0.0, Inf), ("Cold", 0.0, 10^3.8), ("Cool", 10^3.8, 10^4.5),
           ("Warm", 10^4.5, 10^6.5), ("Hot", 10^6.5, Inf)]
 fig = Figure(size=(1150, 520))
-for (row, (vel, edges, xl)) in enumerate(((r -> r.vabs, 0:20:600, "|v| (km/s)"),
-                                         (r -> r.vr, -600:20:600, rich("v", subscript("r"), " (km/s)"))))
+for (row, (vel, edges, xl)) in enumerate(((r -> r.vabs, 0:12:600, "|v| (km/s)"),
+                                         (r -> r.vr, -600:24:600, rich("v", subscript("r"), " (km/s)"))))
     for (j, (name, lo, hi)) in enumerate(phases)
         ax = Axis(fig[row, j]; yscale=log10, title=row == 1 ? name : "", xlabel=j == 1 ? xl : "",
                   ylabel=j == 1 ? rich("M", subscript("g,i"), " / M", subscript("g")) : "",
@@ -580,7 +594,7 @@ for (row, (vel, edges, xl)) in enumerate(((r -> r.vabs, 0:20:600, "|v| (km/s)"),
         for r in results
             s = (r.Tg .>= lo) .& (r.Tg .< hi); v = vel(r)[s]; m = r.mg[s]
             h = [sum(m[(v .>= edges[k]) .& (v .< edges[k+1])]) for k in 1:length(edges)-1] ./ sum(m)
-            lineplot!(ax, collect(edges[1:end-1]) .+ 10, h, r)
+            lineplot!(ax, collect(edges[1:end-1]) .+ step(edges) / 2, h, r)
         end
         row == 2 && vlines!(ax, [0.0]; color=:black, linestyle=:dash)
         limits!(ax, row == 1 ? (0, 620) : (-620, 620), (3e-5, 1.5e-1))
@@ -636,7 +650,7 @@ bib = read(joinpath(outdir, "software.bib"), String)
 
 ```
 5-element Vector{SubString{String}}:
- "Mera_1_11_3"
+ "Mera_1_11_3_multicode"
  "Teyssier2002"
  "Springel2010"
  "Springel2005"
