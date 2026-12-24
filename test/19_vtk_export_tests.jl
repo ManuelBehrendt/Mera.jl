@@ -37,10 +37,9 @@
 #       * scalars_log10=true   -> VTU bytes differ from linear export
 #       * max_particles=N      -> VTU NumberOfPoints <= N
 #
-# Two assertions @test_skip cleanly when the fixture has a single AMR
-# level (spiral_clumps loaded with lmax=info.levelmin+1 collapses to
-# one level): the Level Control and Interpolation Option effect
-# verifications.  Both have inline guards documenting the limitation.
+# The checks of lmin/lmax and interpolate_higher_levels use sedov3d_amr (cells on
+# levels 4 to 6), because spiral_clumps loaded with lmax=info.levelmin+1 holds one
+# level only (levels 3 and 4 are fully refined).
 #
 # File-structure sanity (XML element presence, .vtu / .vtm extensions,
 # file size > 0, nested directory creation) is covered in the
@@ -79,6 +78,14 @@
 
     # Create temporary directory for VTK outputs
     vtk_tmpdir = mktempdir()
+
+    # Hydro data with cells on several AMR levels, for the checks of lmin/lmax and
+    # interpolate_higher_levels. Loaded once, on first use.
+    _ml = Ref{Any}(nothing)
+    multilevel_hydro() = something(_ml[], begin
+        f = PUBLIC_FIXTURES[:sedov3d_amr]
+        _ml[] = gethydro(getinfo(f.outputs, f.path, verbose=false), verbose=false, show_progress=false)
+    end)
 
     # ========================================================================
     # Hydro VTK Export Tests
@@ -214,24 +221,19 @@
                 lmin=hydro.lmin, lmax=hydro.lmax, verbose=false)
             @test length(res_all[1]) >= 1
 
-            # Kwarg-effect verification: choose a single-level subset
-            # only when the fixture actually spans >1 level.  Some
-            # fixtures load only one AMR level (hydro.lmin == hydro.lmax),
-            # in which case "restrict to one level" is degenerate.
-            actual_levels = unique(getvar(hydro, :level))
-            if length(actual_levels) >= 2
-                outprefix_one = joinpath(vtk_tmpdir, "hydro_lmax_one")
-                target = maximum(actual_levels)  # always has cells
-                res_one = export_vtk(hydro, outprefix_one,
-                    scalars=[:rho], scalars_unit=[:nH],
-                    lmin=target, lmax=target, verbose=false)
-                @test length(res_one[1]) >= 1
-                # Restricting to one level must produce no more files
-                # than the full-range export.
-                @test length(res_one[1]) <= length(res_all[1])
-            else
-                @test_skip "fixture has a single AMR level; cannot test lmax restriction effect"
-            end
+            # Kwarg-effect verification needs cells on several levels. The spiral_clumps load
+            # above holds one level only (levels 3 and 4 are fully refined), so this part uses
+            # sedov3d_amr: 7071 cells on levels 4, 5 and 6.
+            ml = multilevel_hydro()
+            levels = sort(unique(Int.(getvar(ml, :level))))
+            @test length(levels) >= 2
+            res_ml  = export_vtk(ml, joinpath(vtk_tmpdir, "ml_all"),
+                scalars=[:rho], verbose=false)
+            res_one = export_vtk(ml, joinpath(vtk_tmpdir, "ml_one"),
+                scalars=[:rho], lmin=levels[end], lmax=levels[end], verbose=false)
+            @test length(res_one[1]) >= 1
+            # one level written is less than all levels written
+            @test sum(filesize, res_one[1]) < sum(filesize, res_ml[1])
         end
 
         @testset "Compression Options" begin
@@ -272,21 +274,18 @@
             @test length(res_on[1])  > 0
             @test length(res_off[1]) > 0
 
-            # interpolate_higher_levels only has an effect when the
-            # fixture spans MORE than one AMR level -- with a single
-            # level there's nothing to "interpolate up to".  Guard
-            # accordingly so the kwarg-effect check skips cleanly on
-            # single-level fixtures (e.g. spiral_clumps loaded with
-            # lmax=info.levelmin+1 collapses to one level).
-            actual_levels = unique(getvar(hydro, :level))
-            if length(actual_levels) >= 2
-                on_total  = sum(filesize, res_on[1])
-                off_total = sum(filesize, res_off[1])
-                @test on_total != off_total ||
-                      read(res_on[1][1]) != read(res_off[1][1])
-            else
-                @test_skip "fixture has a single AMR level; interpolation degenerate"
-            end
+            # interpolate_higher_levels acts only when lmax lies below the finest level: cells
+            # finer than lmax are then averaged onto lmax (true) or left out (false). Checked on
+            # sedov3d_amr (levels 4 to 6) with lmax = 5.
+            ml = multilevel_hydro()
+            levels = sort(unique(Int.(getvar(ml, :level))))
+            lm = levels[end-1]
+            ml_on  = export_vtk(ml, joinpath(vtk_tmpdir, "ml_interp_on"),
+                scalars=[:rho], lmax=lm, interpolate_higher_levels=true,  verbose=false)
+            ml_off = export_vtk(ml, joinpath(vtk_tmpdir, "ml_interp_off"),
+                scalars=[:rho], lmax=lm, interpolate_higher_levels=false, verbose=false)
+            # the averaged level-lmax file holds more cells than the one without them
+            @test sum(filesize, ml_on[1]) > sum(filesize, ml_off[1])
         end
     end
 
