@@ -147,10 +147,11 @@ end
 
 function _print_amroverview(t, ncpu)
     println("AMR structure from the headers of ", ncpu, " amr files (no cells read)")
-    @printf("%6s %12s %14s %14s %9s %14s %8s\n", "level", "cellsize", "leaf cells",
-            "cells to here", "domains", "copies", "empty")
+    # the headers are the column names of the returned table
+    @printf("%6s %12s %14s %14s %9s %14s %12s\n", "level", "cellsize", "cells",
+            "cells_upto", "domains", "copies", "emptyblocks")
     for r in rows(t)
-        @printf("%6d %12.4g %14d %14d %9d %14d %7.1f%%\n", r.level, r.cellsize, r.cells,
+        @printf("%6d %12.4g %14d %14d %9d %14d %11.1f%%\n", r.level, r.cellsize, r.cells,
                 r.cells_upto, r.domains, r.copies, 100r.emptyblocks)
     end
     @printf("leaf cells in total: %d\n", sum(select(t, :cells)))

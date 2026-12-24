@@ -83,6 +83,7 @@
             end
             @test occursin("no cells read", out)
             @test occursin("leaf cells in total", out)
+            @test occursin("cells_upto", out)
         end
     end
 
