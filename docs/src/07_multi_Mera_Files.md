@@ -64,7 +64,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.3 | Julia 1.12.7 | 4 threads
+Mera v1.11.3 | Julia 1.12.7 | 4 threads
 ```
 
 ## Load the Data From Ramses
@@ -82,7 +82,7 @@ grav = getgravity(info, verbose=false, show_progress=false);
 ```
 
 ```
-[Mera]: 2026-10-25T09:12:15.112
+[Mera]: 2026-12-24T01:03:26.527
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -131,7 +131,7 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
 ```
-[Mera]: 2026-10-25T09:13:36.448
+[Mera]: 2026-12-24T01:06:23.982
 Not existing file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -155,7 +155,7 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:write);
 ```
 
 ```
-[Mera]: 2026-10-25T09:13:38.204
+[Mera]: 2026-12-24T01:06:25.737
 Create file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -169,7 +169,7 @@ JLD2  0.6.5
 CodecBzip2  0.8.5
 CodecZlib  0.7.8
 CodecLz4  0.4.6
-Mera  1.8.3
+Mera  1.11.3
 [Mera] Hint: output_00300.jld2.meta.json records where output_00300.jld2 came from.
              readsidecar("output_00300.jld2") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
@@ -192,7 +192,7 @@ savedata(grav, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:append);
 ```
 
 ```
-[Mera]: 2026-10-25T09:13:53.020
+[Mera]: 2026-12-24T01:07:13.246
 Create file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -206,12 +206,12 @@ JLD2  0.6.5
 CodecBzip2  0.8.5
 CodecZlib  0.7.8
 CodecLz4  0.4.6
-Mera  1.8.3
+Mera  1.11.3
 -----------------------------------
 Memory size: 38.512 MB (uncompressed)
 Total file size: 1.306 GB
 -----------------------------------
-[Mera]: 2026-10-25T09:13:58.345
+[Mera]: 2026-12-24T01:07:19.950
 Create file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -225,7 +225,7 @@ JLD2  0.6.5
 CodecBzip2  0.8.5
 CodecZlib  0.7.8
 CodecLz4  0.4.6
-Mera  1.8.3
+Mera  1.11.3
 -----------------------------------
 Memory size: 1.688 GB (uncompressed)
 Total file size: 2.158 GB
@@ -241,7 +241,7 @@ vd = viewdata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/")
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:11.740
+[Mera]: 2026-12-24T01:07:52.357
 Mera-file output_00300.jld2 contains:
 Datatype: particles
 merafile_version: 1.0
@@ -252,7 +252,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 38.511982917785645 MB (uncompressed)
 Datatype: gravity
@@ -264,7 +264,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 1.6881439564749599 GB (uncompressed)
 Datatype: hydro
@@ -276,7 +276,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 2.321167817339301 GB (uncompressed)
 -----------------------------------
@@ -303,7 +303,7 @@ vd = viewdata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", showfull=true)
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:12.426
+[Mera]: 2026-12-24T01:07:52.993
 Mera-file output_00300.jld2 contains:
  ├─📂 hydro
  │  ├─🔢 data
@@ -362,7 +362,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 38.511982917785645 MB (uncompressed)
 Datatype: gravity
@@ -374,7 +374,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 1.6881439564749599 GB (uncompressed)
 Datatype: hydro
@@ -386,7 +386,7 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
 Memory: 2.321167817339301 GB (uncompressed)
 -----------------------------------
@@ -412,7 +412,7 @@ info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:12.588
+[Mera]: 2026-12-24T01:07:53.158
 Use datatype: hydro
 Code: RAMSES
 output [300] summary:
@@ -461,7 +461,7 @@ info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:13.272
+[Mera]: 2026-12-24T01:07:53.847
 Use datatype: particles
 Code: RAMSES
 output [300] summary:
@@ -512,7 +512,7 @@ gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro);
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:13.328
+[Mera]: 2026-12-24T01:07:53.903
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -535,7 +535,7 @@ part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:14.487
+[Mera]: 2026-12-24T01:07:54.991
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -565,7 +565,7 @@ gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro,
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:14.739
+[Mera]: 2026-12-24T01:07:55.250
 Open Mera-file output_00300.jld2:
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
@@ -587,7 +587,7 @@ cvd = convertdata(300, path="$MERA_EXAMPLES/RAMSES/mw_L10",
 ```
 
 ```
-[Mera]: 2026-10-25T09:14:16.941
+[Mera]: 2026-12-24T01:07:57.361
 Requested datatypes: [:hydro, :gravity, :particles, :clumps, :rt, :sinks]
 Max threads: 4 of 4 available
 Threading applied to: hydro, gravity, particles
@@ -601,10 +601,10 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (28.29 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:48 ( 0.17  s/it)
 ✓ File processing complete! Combining results...
 - gravity (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:13 (21.81 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:23 ( 0.13  s/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=4)
 Final Statistics:
@@ -615,16 +615,12 @@ Final Statistics:
 - compressed file size: 2.158 GB
 - compression ratio: 0.38
 - data reduction: 62.0%
-- total processing time: 108.61 seconds
+- total processing time: 310.94 seconds
 - effective threads: 4
 ```
 
 #### Timer
-Get a view of the timers:
-
-```julia
-using Mera.TimerOutputs
-```
+`convertdata` times every reading and writing step. Each entry is the time in seconds, the allocated bytes and the number of calls:
 
 ```julia
 cvd
@@ -636,7 +632,7 @@ Dict{Any, Any} with 5 entries:
   "viewdata"     => Dict{Any, Any}("particles"=>Dict{Any, Any}("versions"=>Dict…
   "size"         => Dict{Any, Any}("folder"=>Any[6101111412, "Bytes"], "selecte…
   "benchmark"    => Dict{Any, Any}("xrange"=>[missing, missing], "subset"=>fals…
-  "TimerOutputs" => Dict{Any, Any}("writing"=>─────────────────────────────────…
+  "TimerOutputs" => Dict{Any, Any}("writing"=>Dict{String, Any}("particles"=>(8…
 ```
 
 ```julia
@@ -644,17 +640,10 @@ cvd["TimerOutputs"]["reading"]
 ```
 
 ```
-──────────────────────────────────────────────────────────────────────
-                             Time                    Allocations
-                    ───────────────────────   ────────────────────────
- Tot / % measured:        109s /  67.4%            101GiB /  95.1%
-
-Section     ncalls     time    %tot     avg     alloc    %tot      avg
-──────────────────────────────────────────────────────────────────────
-hydro            1    55.0s   74.9%   55.0s   76.1GiB   79.6%  76.1GiB
-gravity          1    16.9s   23.0%   16.9s   17.8GiB   18.6%  17.8GiB
-particles        1    1.60s    2.2%   1.60s   1.71GiB    1.8%  1.71GiB
-──────────────────────────────────────────────────────────────────────
+Dict{String, Any} with 3 entries:
+  "particles" => (1.56973, 554409728, 1)
+  "gravity"   => (84.5866, 6719257360, 1)
+  "hydro"     => (110.206, 9093497504, 1)
 ```
 
 ```julia
@@ -662,33 +651,19 @@ cvd["TimerOutputs"]["writing"]
 ```
 
 ```
-──────────────────────────────────────────────────────────────────────
-                             Time                    Allocations
-                    ───────────────────────   ────────────────────────
- Tot / % measured:        109s /  31.8%            101GiB /   4.8%
-
-Section     ncalls     time    %tot     avg     alloc    %tot      avg
-──────────────────────────────────────────────────────────────────────
-gravity          1    18.2s   52.3%   18.2s   1.95GiB   40.5%  1.95GiB
-hydro            1    9.44s   27.2%   9.44s   2.81GiB   58.4%  2.81GiB
-particles        1    7.11s   20.5%   7.11s   54.2MiB    1.1%  54.2MiB
-──────────────────────────────────────────────────────────────────────
+Dict{String, Any} with 3 entries:
+  "particles" => (8.10726, 90099904, 1)
+  "gravity"   => (64.4764, 1831642336, 1)
+  "hydro"     => (41.6161, 2513839248, 1)
 ```
 
 ```julia
-# prep timer
-to = TimerOutput();
-```
-
-```julia
-@timeit to "MERA" begin
-    @timeit to "hydro"     gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro, )
-    @timeit to "particles" part= loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles)
-end;
+@time gas  = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro);
+@time part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 ```
-[Mera]: 2026-10-25T09:16:06.186
+[Mera]: 2026-12-24T01:13:08.861
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -696,7 +671,8 @@ ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Memory used for data table :2.321167668327689 GB
 -------------------------------------------------------
-[Mera]: 2026-10-25T09:16:06.959
+  0.924631 seconds (36.63 k allocations: 4.649 GiB, 9.45% gc time)
+[Mera]: 2026-12-24T01:13:09.848
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -704,24 +680,7 @@ ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Memory used for data table :38.51209735870361 MB
 -------------------------------------------------------
-```
-
-```julia
-to
-```
-
-```
-────────────────────────────────────────────────────────────────────────
-                               Time                    Allocations
-                      ───────────────────────   ────────────────────────
-  Tot / % measured:        866ms /  91.0%           5.32GiB /  99.7%
-
-Section       ncalls     time    %tot     avg     alloc    %tot      avg
-────────────────────────────────────────────────────────────────────────
-MERA               1    788ms  100.0%   788ms   5.30GiB  100.0%  5.30GiB
-  hydro            1    773ms   98.0%   773ms   5.22GiB   98.5%  5.22GiB
-  particles        1   15.6ms    2.0%  15.6ms   81.2MiB    1.5%  81.2MiB
-────────────────────────────────────────────────────────────────────────
+  0.019267 seconds (36.38 k allocations: 141.116 MiB, 35.39% gc time)
 ```
 
 <div class="alert alert-block alert-info"> <b>NOTE</b> The reading from JLD2 files is multiple times faster than from the original RAMSES files. </div>
@@ -764,7 +723,7 @@ cvd = convertdata(300, [:hydro, :particles],
 ```
 
 ```
-[Mera]: 2026-10-25T09:16:07.237
+[Mera]: 2026-12-24T01:13:10.080
 Requested datatypes: [:hydro, :particles]
 Max threads: 4 of 4 available
 Threading applied to: hydro, gravity, particles
@@ -778,7 +737,7 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:26 (41.59 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:48 ( 0.17  s/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=4)
 Final Statistics:
@@ -789,7 +748,7 @@ Final Statistics:
 - compressed file size: 1.306 GB
 - compression ratio: 0.326
 - data reduction: 77.0%
-- total processing time: 79.61 seconds
+- total processing time: 159.08 seconds
 - effective threads: 4
 ```
 
@@ -842,7 +801,7 @@ cvd = convertdata(300, [:hydro, :particles], compress=ZlibCompressor(),
 ```
 
 ```
-[Mera]: 2026-10-25T09:17:27.225
+[Mera]: 2026-12-24T01:15:49.487
 Requested datatypes: [:hydro, :particles]
 Max threads: 4 of 4 available
 Threading applied to: hydro, gravity, particles
@@ -852,13 +811,13 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ┌ Warning: This Mera build (JLD2 0.6) supports LZ4 compression only — using LZ4 instead of ZlibCompressor.
-└ @ Mera ~/code-github/Mera.jl/src/functions/data/data_save.jl:321
+└ @ Mera ~/code-github/Mera.jl/src/functions/data/data_save.jl:322
 reading/writing lmax: 10 of 10
 -----------------------------------
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.18 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:48 ( 0.17  s/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=4)
 Final Statistics:
@@ -869,7 +828,7 @@ Final Statistics:
 - compressed file size: 1.306 GB
 - compression ratio: 0.326
 - data reduction: 77.0%
-- total processing time: 70.63 seconds
+- total processing time: 159.32 seconds
 - effective threads: 4
 ```
 
@@ -879,7 +838,7 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/",
 ```
 
 ```
-[Mera]: 2026-10-25T09:18:37.894
+[Mera]: 2026-12-24T01:18:28.844
 Create file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -893,7 +852,7 @@ JLD2  0.6.5
 CodecBzip2  0.8.5
 CodecZlib  0.7.8
 CodecLz4  0.4.6
-Mera  1.8.3
+Mera  1.11.3
 -----------------------------------
 Memory size: 2.321 GB (uncompressed)
 Total file size: 1.275 GB
@@ -941,7 +900,7 @@ cvd = convertdata(300, [:hydro, :particles], comments=comment,
 ```
 
 ```
-[Mera]: 2026-10-25T09:18:50.666
+[Mera]: 2026-12-24T01:19:13.976
 Requested datatypes: [:hydro, :particles]
 Max threads: 4 of 4 available
 Threading applied to: hydro, gravity, particles
@@ -955,7 +914,7 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:26 (41.15 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:52 ( 0.18  s/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=4)
 Final Statistics:
@@ -966,7 +925,7 @@ Final Statistics:
 - compressed file size: 1.306 GB
 - compression ratio: 0.326
 - data reduction: 77.0%
-- total processing time: 79.31 seconds
+- total processing time: 163.61 seconds
 - effective threads: 4
 ```
 
@@ -976,7 +935,7 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", comments=comment, fmode=:
 ```
 
 ```
-[Mera]: 2026-10-25T09:20:10.009
+[Mera]: 2026-12-24T01:21:57.615
 Create file: output_00300.jld2
 Directory: /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
 -----------------------------------
@@ -990,7 +949,7 @@ JLD2  0.6.5
 CodecBzip2  0.8.5
 CodecZlib  0.7.8
 CodecLz4  0.4.6
-Mera  1.8.3
+Mera  1.11.3
 -----------------------------------
 Memory size: 2.321 GB (uncompressed)
 Total file size: 1.275 GB
