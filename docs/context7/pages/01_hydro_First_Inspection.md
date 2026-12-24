@@ -35,6 +35,7 @@ gas = gethydro(info)                                   # Load all variables, all
 ```julia
 # Analyze data structure and properties
 overview_amr = amroverview(gas)                        # AMR grid structure analysis
+amroverview(info)                                      # the same from the file headers, before loading
 data_overview = dataoverview(gas)                     # Statistical overview of variables
 usedmemory(gas)                                        # Memory usage analysis
 
@@ -362,6 +363,22 @@ It needs a Makie backend (`using CairoMakie`).
 ```julia
 using CairoMakie
 overviewplot(gas)
+```
+
+#### Before loading: the structure from the file headers
+
+`amroverview` also takes the `info` object. Then it reads no cell, only the headers of the amr files, which list how many grids of each domain every file holds. That takes well under a second even for thousands of files, so call it before a large read to see how many cells each `lmax` would give.
+
+The column `cells` agrees with `amroverview(gas)` above. `cells_upto` is the number of cells that `gethydro(info, lmax=level)` returns, `domains` counts the domains with grids on the level, and `copies` and `emptyblocks` describe what the files hold besides the grids of their own domain.
+
+```julia
+ov = amroverview(info);
+```
+
+`amrplot` draws it: the cells each `lmax` loads, split by level; the cells every domain owns on every level; and the grids the files hold for their own domain and as copies of other domains, with the share of empty blocks that the readers jump over.
+
+```julia
+amrplot(ov, unit=:pc)
 ```
 
 ### Statistical Data Analysis
