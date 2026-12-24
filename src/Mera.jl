@@ -152,6 +152,7 @@ export
     viewallfields,
     storageoverview,
     amroverview,
+    amrplot,
     dataoverview,
     checkoutputs,
     checksimulations,
@@ -476,6 +477,7 @@ include("functions/io/auto_io_optimization.jl")
 
 
 include("functions/overview.jl")
+include("functions/overview_amr.jl")
 include("functions/basic_calc.jl")
 include("functions/cosmology.jl")
 

@@ -120,6 +120,7 @@ if isempty(_focus)
         tinclude("96_projection_pixel_grid_tests.jl")   # data-free: a picture of a range is that piece of the whole-box map
         tinclude("97_reader_blocks_tests.jl")      # the readers jump to their own block: same bits as record by record
         tinclude("98_reader_cells_tests.jl")       # the readers keep cells in chunked columns: same bits with tiny chunks
+        tinclude("99_amroverview_tests.jl")        # the AMR structure from the amr file headers equals what the readers load
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities
