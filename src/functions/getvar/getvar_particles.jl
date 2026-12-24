@@ -59,6 +59,16 @@ function get_data(dataobject::PartDataType,
 
     for i in vars
 
+        # :metals (RAMSES particles) and :metallicity (gas cells, GADGET and AREPO particles) are
+        # the same quantity under two names; either name reads whichever column the data has
+        if !in(i, column_names) && i in (:metals, :metallicity)
+            alt = i === :metals ? :metallicity : :metals
+            if in(alt, column_names)
+                vars_dict[i] = collect(Float64, select(masked_data, alt))
+                continue
+            end
+        end
+
         # quantities that are in the datatable
         # A stored :sfr is already in M⊙/yr (the GADGET-family readers store it so), so that unit
         # is the column itself; scale has no :Msol_yr to look up. (A stored column, not a getvar
