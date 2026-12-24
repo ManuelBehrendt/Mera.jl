@@ -215,10 +215,10 @@ end
 ```
 
 ```
-RAMSES   173 s
-AREPO    64 s
-GADGET-3 32 s
-GIZMO    36 s
+RAMSES   126 s
+AREPO    33 s
+GADGET-3 15 s
+GIZMO    14 s
 ```
 
 ## Does Mera read every code correctly?
