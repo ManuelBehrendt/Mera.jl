@@ -162,11 +162,7 @@ cvd = convertdata(300, path="$MERA_EXAMPLES/RAMSES/mw_L10",
 ```
 
 #### Timer
-Get a view of the timers:
-
-```julia
-using Mera.TimerOutputs
-```
+`convertdata` times every reading and writing step. Each entry is the time in seconds, the allocated bytes and the number of calls:
 
 ```julia
 cvd
@@ -181,19 +177,8 @@ cvd["TimerOutputs"]["writing"]
 ```
 
 ```julia
-# prep timer
-to = TimerOutput();
-```
-
-```julia
-@timeit to "MERA" begin
-    @timeit to "hydro"     gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro, )
-    @timeit to "particles" part= loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles)
-end;
-```
-
-```julia
-to
+@time gas  = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro);
+@time part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 <div class="alert alert-block alert-info"> <b>NOTE</b> The reading from JLD2 files is multiple times faster than from the original RAMSES files. </div>
