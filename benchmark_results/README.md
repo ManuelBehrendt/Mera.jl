@@ -5,7 +5,10 @@ checked against the runs that produced them.
 
 | | |
 |---|---|
-| [`server_L13_output390/`](server_L13_output390/) | the reference series: eight refinement levels, all components, on a production simulation |
+| [`server_L13_output390/`](server_L13_output390/) | the first series, September 2026: eight refinement levels, all components, on a production simulation |
+| [`server_L13_output390_sorted/`](server_L13_output390_sorted/) | the same series after "sorted columns" (Mera `c35774d2a`) |
+| [`server_L13_output390_seek/`](server_L13_output390_seek/) | and after "jump to own block" (Mera `92e1d1ef1`) |
+| [`server_L13_output390_memory/`](server_L13_output390_memory/) | and after "less memory" (Mera `d9e02aaf9`), the current reader |
 | [`parallel_outputs_result/`](parallel_outputs_result/) | whether reading several snapshots at once beats giving one snapshot more threads |
 | [`parallel_outputs.jl`](parallel_outputs.jl) | the script for that second question, so you can run it yourself |
 
@@ -24,10 +27,10 @@ Three properties of that setup do real work in the results:
   cells, so a deeply refined run loses many internal grids and shrinks a lot, while a
   nearly uniform run has few to drop and would shrink much less. The reduction is not
   mainly compression.
-- **the filesystem**, which is most likely to change the answer. On local storage reading
-  is allocation bound. On Lustre, GPFS or NFS, thousands of file opens may make metadata
-  I/O the limit instead, and conclusions that follow from an allocation ceiling, notably
-  that concurrent processes help, could reverse.
+- **the filesystem**, which is most likely to change the answer. These runs read from
+  local btrfs with the whole snapshot in the page cache. On Lustre, GPFS or NFS, thousands
+  of file opens may make metadata I/O the limit instead, and the thread and process
+  results could change.
 
 Measure on your own data before adopting any of it. Every result here is produced by an
 exported function:

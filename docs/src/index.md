@@ -205,13 +205,13 @@ conversions.
 
 **Built for large outputs on ordinary machines.** Selective loading keeps memory in hand, and the
 numbers are measured rather than assumed. Convert a snapshot once with `savedata` and reading it
-back is the same data, far cheaper:
+back is the same data, cheaper, and on one thread:
 
 | reading one snapshot, all components | from the RAMSES output | from the Mera file |
 |---|---:|---:|
-| time | 514.9 s | **22.7 s** |
-| memory allocated | 665.4 GB | **47.4 GB** |
-| size on disk | 53.18 GB | **12.73 GB** |
+| time | 37.1 s, 16 threads | **21.1 s, 1 thread** |
+| memory allocated | 93.0 GB | **47.4 GB** |
+| size on disk | 53.18 GB in 20489 files | **12.73 GB in 1 file** |
 
 A production run with 5120 CPU files and 20489 files on disk, read at full resolution. The
 gain comes from not re-parsing every Fortran file and not storing the AMR hierarchy, so it

@@ -356,31 +356,14 @@ function amroverview(dataobject::HydroDataType; verbose::Bool=true)
     cellsize = zeros(Float64, dataobject.lmax - dataobject.lmin + 1,1)
 
     if verbose println("Counting...") end
-    @showprogress 1 "" for ilevel=dataobject.lmin:dataobject.lmax
-        if cpu_col
-         cpus_ilevel = length( unique( select( filter(p->p.level==ilevel, select(dataobject.data, (:level, :cpu) ) ), :cpu) ) )
-         cells[Int(ilevel-dataobject.lmin+1),3] = cpus_ilevel
-        end
-
-        cells[Int(ilevel-dataobject.lmin+1),1] = ilevel
-        cellsize[Int(ilevel-dataobject.lmin+1)] = dataobject.boxlen / 2^ilevel
+    n, cpus = _level_counts(dataobject.data, dataobject.lmin, dataobject.lmax, cpu_col)
+    for ilevel=dataobject.lmin:dataobject.lmax
+        i = Int(ilevel-dataobject.lmin+1)
+        cells[i,1] = ilevel
+        cells[i,2] = n[i]
+        cpu_col && (cells[i,3] = cpus[i])
+        cellsize[i] = dataobject.boxlen / 2^ilevel
     end
-
-    cells_per_level = # CountMap is strict about the integer type, and readers differ: RAMSES levels are Int,
-    # Chombo writes Int32. Take the type from the column instead of assuming one.
-    let lv = select(dataobject.data, (:level)); fit!(CountMap(eltype(lv)), lv) end
-    #Nlevels = length(cells_per_level.value.keys)
-    #for ilevel=1:(dataobject.lmax-dataobject.lmin)
-
-        #if ilevel <= Nlevels
-        for (ilevel,j) in enumerate(cells_per_level.value.keys)
-
-                cells[j-dataobject.lmin+1,2] = cells_per_level.value.vals[ilevel]
-            #else
-            #    cells[ilevel,2] = 0.
-
-        end
-    #end
 
     if cpu_col
         amr_hydro_table = table(cells[:,1], cells[:,2], cellsize[:], cells[:,3], names=[:level, :cells, :cellsize, :cpus])
@@ -419,31 +402,14 @@ function amroverview(dataobject::GravDataType; verbose::Bool=true)
     cellsize = zeros(Float64, dataobject.lmax - dataobject.lmin + 1,1)
 
     if verbose println("Counting...") end
-    @showprogress 1 "" for ilevel=dataobject.lmin:dataobject.lmax
-        if cpu_col
-         cpus_ilevel = length( unique( select( filter(p->p.level==ilevel, select(dataobject.data, (:level, :cpu) ) ), :cpu) ) )
-         cells[Int(ilevel-dataobject.lmin+1),3] = cpus_ilevel
-        end
-
-        cells[Int(ilevel-dataobject.lmin+1),1] = ilevel
-        cellsize[Int(ilevel-dataobject.lmin+1)] = dataobject.boxlen / 2^ilevel
+    n, cpus = _level_counts(dataobject.data, dataobject.lmin, dataobject.lmax, cpu_col)
+    for ilevel=dataobject.lmin:dataobject.lmax
+        i = Int(ilevel-dataobject.lmin+1)
+        cells[i,1] = ilevel
+        cells[i,2] = n[i]
+        cpu_col && (cells[i,3] = cpus[i])
+        cellsize[i] = dataobject.boxlen / 2^ilevel
     end
-
-    cells_per_level = # CountMap is strict about the integer type, and readers differ: RAMSES levels are Int,
-    # Chombo writes Int32. Take the type from the column instead of assuming one.
-    let lv = select(dataobject.data, (:level)); fit!(CountMap(eltype(lv)), lv) end
-    #Nlevels = length(cells_per_level.value.keys)
-    #for ilevel=1:(dataobject.lmax-dataobject.lmin)
-
-        #if ilevel <= Nlevels
-        for (ilevel,j) in enumerate(cells_per_level.value.keys)
-
-                cells[j-dataobject.lmin+1,2] = cells_per_level.value.vals[ilevel]
-            #else
-            #    cells[ilevel,2] = 0.
-
-        end
-    #end
 
     if cpu_col
         amr_grav_table = table(cells[:,1], cells[:,2], cellsize[:], cells[:,3], names=[:level, :cells, :cellsize, :cpus])
@@ -490,27 +456,12 @@ function amroverview(dataobject::PartDataType; verbose::Bool=true)
     part_tot = 0
     part_masstot = 0
     if verbose println("Counting...") end
-    @showprogress 1 "" for ilevel=dataobject.lmin:dataobject.lmax
-        if cpu_col
-            cpus_ilevel = length( unique( select( filter(p->p.level==ilevel, select(dataobject.data, (:level, :cpu) ) ), :cpu) ) )
-            parts[Int(ilevel-dataobject.lmin+1),3] = cpus_ilevel
-        end
-
-        parts[Int(ilevel-dataobject.lmin+1),1] = ilevel
-
-
-    end
-
-    part_per_level = # CountMap is strict about the integer type, and readers differ: RAMSES levels are Int,
-    # Chombo writes Int32. Take the type from the column instead of assuming one.
-    let lv = select(dataobject.data, (:level)); fit!(CountMap(eltype(lv)), lv) end
-    Nlevels = length(part_per_level.value.keys)
-    for ilevel=1:Nlevels
-        if ilevel <= Nlevels
-            parts[ilevel,2] = part_per_level.value.vals[ilevel]
-        else
-            parts[ilevel,2] = 0.
-        end
+    n, cpus = _level_counts(dataobject.data, dataobject.lmin, dataobject.lmax, cpu_col)
+    for ilevel=dataobject.lmin:dataobject.lmax
+        i = Int(ilevel-dataobject.lmin+1)
+        parts[i,1] = ilevel
+        parts[i,2] = n[i]
+        cpu_col && (parts[i,3] = cpus[i])
     end
 
     if cpu_col
@@ -525,6 +476,29 @@ end
 
 
 
+
+
+# Entries and distinct cpus per level, in one pass over the table. Levels are counted from
+# `lmin`; the cpu numbers index a bit matrix, so no per-level filtering of the whole table.
+function _level_counts(data, lmin::Integer, lmax::Integer, cpu_col::Bool)
+    nlev = Int(lmax - lmin + 1)
+    lv = select(data, :level)
+    n = zeros(Int, nlev)
+    if !cpu_col
+        for l in lv
+            n[Int(l - lmin + 1)] += 1
+        end
+        return n, Int[]
+    end
+    cp = select(data, :cpu)
+    seen = falses(nlev, isempty(cp) ? 0 : Int(maximum(cp)))
+    for (l, c) in zip(lv, cp)
+        i = Int(l - lmin + 1)
+        n[i] += 1
+        seen[i, Int(c)] = true
+    end
+    return n, vec(sum(seen, dims=2))
+end
 
 
 function checkforAMR(dataobject::DataSetType)

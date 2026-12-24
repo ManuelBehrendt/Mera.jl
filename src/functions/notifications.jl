@@ -228,6 +228,12 @@ function simple_base64encode(s::String)
     return result
 end
 
+# The requests to Zulip are made by the extension MeraHTTPExt, which `using HTTP` loads; so
+# Mera itself does not load HTTP. Both return the server's answer as a String.
+function _zulip_post_form end
+function _zulip_post_bytes end
+_zulip_available() = !isempty(methods(_zulip_post_form))
+
 function notifyme(msg::String; kwargs...)
     # If no keyword arguments provided, use the simple version
     if isempty(kwargs)
@@ -257,9 +263,9 @@ server    = "https://zulip.example.com"
 **Email** additionally needs the command-line `mail` client installed; Mera pipes the
 message to it. Nothing is sent if `[email] to` is unset.
 
-**Zulip** needs all three keys. It is the richer channel: it carries image and file
-attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email
-does not.
+**Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera
+does not load it itself). It is the richer channel: it carries image and file attachments, and
+posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
 
 Every value can also come from an environment variable — `MERA_EMAIL_TO`,
 `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` —
@@ -618,6 +624,10 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 println("[Zulip dry-run] Would send message to channel='$(zulip_channel)' topic='$(zulip_topic)' (attachments=$(length(files_to_attach)))")
                 return
             end
+            if !_zulip_available()
+                println("Warning: Zulip is configured, but sending needs the HTTP package: run `using HTTP` once, then notifyme works.")
+                return
+            end
 
             # Send initial message (with timeouts)
             url = zulip_server * "/api/v1/messages"
@@ -631,7 +641,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 "content" => msg
             ]
             try
-                HTTP.request("POST", url, headers, HTTP.Form(form_data); connect_timeout=Int(zulip_timeout), readtimeout=Int(zulip_timeout))
+                _zulip_post_form(url, headers, form_data; timeout=zulip_timeout)
             catch e
                 println("Warning: Zulip primary message POST failed (timeout=$(zulip_timeout)s): $e")
             end
@@ -674,8 +684,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                             "Content-Type" => content_type
                         ]
                         try
-                            resp = HTTP.request("POST", upload_url, img_headers, body_bytes; connect_timeout=Int(zulip_timeout), readtimeout=Int(zulip_timeout))
-                            file_info = JSON3.read(String(resp.body))
+                            file_info = JSON3.read(_zulip_post_bytes(upload_url, img_headers, body_bytes; timeout=zulip_timeout))
                             if was_optimized && optimized_path != file_path
                                 try
                                     rm(dirname(optimized_path), recursive=true)
@@ -708,7 +717,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                         "content" => attachments_msg
                     ]
                     try
-                        HTTP.request("POST", url, headers, HTTP.Form(attachment_form_data); connect_timeout=Int(zulip_timeout), readtimeout=Int(zulip_timeout))
+                        _zulip_post_form(url, headers, attachment_form_data; timeout=zulip_timeout)
                     catch e
                         println("Warning: Zulip attachment message POST failed: $e")
                     end

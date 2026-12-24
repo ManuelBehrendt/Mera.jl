@@ -271,7 +271,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 
 ### Looking at a simulation before you analyse it
 - **`amroverview` / `dataoverview` / `storageoverview`**: refinement levels, the range of every
-  variable, and what the files cost on disk
+  variable, and what the files cost on disk. `amroverview(info)` reads only the file headers and
+  shows how many cells each `lmax` would load, before you load any; `amrplot` draws it
 - **`viewfields` / `viewallfields` / `viewdata`**: look inside any Mera object without knowing its
   type first
 - **`checkoutputs` / `checksimulations` / `gettime`**: which outputs exist, which are complete,
@@ -359,8 +360,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
 - **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt
-- **`exportdata`**: a map, profile, phase diagram, table or movie as HDF5, CSV,
-  NumPy (`.npy`/`.npz`), JSON or FITS, for Python and other tools.
+- **`exportdata`**: a map, profile, phase diagram, table or movie, or chosen quantities of every
+  cell or particle, as HDF5, CSV, NumPy (`.npy`/`.npz`), JSON or FITS, for Python and other tools,
+  compressed without loss if you like.
   [Exporting data](https://manuelbehrendt.github.io/Mera.jl/stable/exporting_data/)
 
 ### Quick looks and reports

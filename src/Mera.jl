@@ -35,7 +35,6 @@ using SparseArrays
 import NearestNeighbors: KDTree, nn, knn   # Voronoi projection; neighbour-based smoothing lengths
 
 # External libraries
-using BenchmarkTools
 using FortranFiles
 using IndexedTables
 using DataStructures
@@ -52,12 +51,10 @@ using FileIO
 using HDF5            # Chombo / PLUTO-AMR reader (read_data/PLUTO/reader_chombo.jl)
 using JSON3
 import SHA            # SHA-256 of saved files and run inputs, in the sidecars
-using HTTP
 using MacroTools
 using JLD2, CodecZlib, CodecBzip2, CodecLz4
 using JLD2Lz4   # provides Lz4Filter — registers JLD2's LZ4 filter so loaddata can READ and savedata can WRITE LZ4 on JLD2 0.6
 using TranscodingStreams
-using TimerOutputs
 using WAV
 using WriteVTK
 
@@ -186,6 +183,7 @@ export
     viewallfields,
     storageoverview,
     amroverview,
+    amrplot,
     dataoverview,
     checkoutputs,
     checksimulations,
@@ -510,6 +508,7 @@ include("functions/io/auto_io_optimization.jl")
 
 
 include("functions/overview.jl")
+include("functions/overview_amr.jl")
 include("functions/basic_calc.jl")
 include("functions/cosmology.jl")
 
@@ -537,6 +536,8 @@ include("read_data/RAMSES/hilbert3d.jl")
 
 # Data reader
 include("read_data/RAMSES/sorted_table.jl")      # the sorted table all RAMSES readers return
+include("read_data/RAMSES/reader_cells.jl")      # the cells the hydro, gravity and rt readers keep, as columns
+include("read_data/RAMSES/reader_blocks.jl")     # how the hydro, gravity and rt readers find their blocks
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")
 include("read_data/external_readers.jl")      # shared by the frontends of the other codes
@@ -787,7 +788,10 @@ function __init__()
         nt == 1 && println( "start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more")
         println()
     else
-        @info "Mera$vstr"
+        # looks like `@info`, but the first log message of a session compiles the logging system,
+        # which costs ~0.4 s after Mera's dependencies are loaded
+        printstyled(stderr, "[ Info: "; bold=true, color=Base.info_color())
+        println(stderr, "Mera$vstr")
     end
     return nothing
 end

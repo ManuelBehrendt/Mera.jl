@@ -15,10 +15,24 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
     disk, `levelmax = 13`, 5.9 pc finest cell. All three components converted. These are
     real research data at full resolution, not a synthetic case chosen to look good.
 
-    The raw reports are in the repository under
-    [`benchmark_results/server_L13_output390`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390),
-    one directory per refinement level, so every figure quoted here can be checked
-    against the run that produced it.
+    The same series was run four times on this machine, each time with a newer RAMSES
+    reader. The raw reports are in the repository, one directory per run and one
+    subdirectory per refinement level, so every figure quoted here can be checked against
+    the run that produced it:
+
+    | stage | Mera | raw reports |
+    |---|---|---|
+    | September 2026 | 1.8.0 | [`server_L13_output390`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390) |
+    | sorted columns | `c35774d2a` | [`server_L13_output390_sorted`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390_sorted) |
+    | + jump to own block | `92e1d1ef1` | [`server_L13_output390_seek`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390_seek) |
+    | + less memory | `d9e02aaf9` | [`server_L13_output390_memory`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390_memory) |
+
+    Unless a section says otherwise, the numbers are from the last stage, the current reader.
+
+    **The page cache was warm.** The machine has 1.5 TB of RAM, so after the first pass the
+    whole snapshot sat in memory and the reads below hardly touched the disk. They measure
+    parsing and building tables, not disk speed. A GB here is 1024³ bytes, as Mera's
+    reports print it.
 
     The **reading, memory and disk** sections below come from this setup. The
     **projection** section is a separate measurement on a laptop, an Apple M2 Pro with
@@ -33,6 +47,69 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
     here to your own setup.
 
     Every number below is produced by a function you can run on your own data.
+
+## In short
+
+- **Reading RAMSES got much faster.** At full resolution, reading the hydro data takes
+  19.5 s with the best thread count, against 442 s in September 2026. All three
+  components take 37 s instead of 515 s, with half the peak memory.
+- **Reading RAMSES needs threads.** With one thread the same hydro read takes 44 s.
+  Threads now make it 2 to 4.9 times faster, depending on how much you read.
+- **A MERA file needs no threads.** [`loaddata`](@ref) reads on one thread, and it loads
+  all three components in 21 s. That is faster than the RAMSES read with 16 threads
+  (37 s), and twice as fast as the RAMSES hydro read alone on one thread.
+- **A MERA file is 76% smaller and one file instead of 20489**, and loading it allocates
+  half as much memory.
+- **The gap is smaller than it was.** In September a MERA file was read 23 times faster
+  than the RAMSES output. Now it is 1.8 times faster at full resolution. The MERA side did
+  not get slower (22.7 s then, 21.1 s now); the RAMSES reader caught up.
+
+## The simulation: what a reader has to work through
+
+The numbers below make more sense once you know how this snapshot is built. It holds
+167 million leaf cells on eight levels, from 750 pc cells at level 6 to 5.9 pc cells at
+level 13, spread over 5120 domains. Each domain writes one file per component.
+
+![Finest refinement level along the line of sight](../assets/benchmarks/levelmap.webp)
+
+*The finest level along each line of sight, from the cells loaded with `lmax = 13`. The disk
+is refined to 5.9 pc; the gas around it stays coarse. Scripts and data:
+[`server_L13_output390_amr`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results/server_L13_output390_amr) (`levelmap_run.jl`, `levelmap_figure.jl`).*
+
+[`amroverview`](@ref) of the `InfoType` gives the structure without reading a single cell.
+It reads only the headers of the amr files, which list for every level how many grids of
+each domain a file holds. On this machine, with the files in the page cache, that takes
+0.5 s for all 5120 files:
+
+```julia
+info = getinfo(390, "/path/to/L13_SN5_CD_only")
+ov = amroverview(info)          # prints cells per level, no cell read
+amrplot(ov, unit=:pc)           # the figure below, needs a Makie backend
+```
+
+![AMR structure of the snapshot](../assets/benchmarks/amr_structure.webp)
+
+*Left: the cells you get with each `lmax`, split by the level they sit on, in the colours of
+the map above. Middle: the cells each of the 5120 domains owns on every level. Right: the
+grids the files hold for their own domain and as copies of other domains, with the share of
+empty blocks. The header counts and the script that draws this figure from them
+(`amroverview_run.jl`, `amrplot_figure.jl`) are in the same folder.*
+
+Three things in this structure shape the reading times on this page:
+
+- **Half of all cells sit on the finest level.** Going from `lmax = 12` to `lmax = 13`
+  takes the cells from 90 to 167 million, 1.86 times as many. The fastest hydro read grows
+  by about the same factor, from 10.9 s to 19.5 s. Reading cost follows the cells you load.
+- **Almost every block in a file is empty.** For every level, each file holds one block for
+  each of the 5120 domains and the 6 boundary regions: its own grids, and copies of grids of
+  the domains next to it.
+  Between 99.5 % and 99.7 % of these blocks are empty. Of the grids the files do hold,
+  39 % are copies. A reader needs neither, which is why jumping straight to the own block
+  saved so much.
+- **Every domain has work on the fine levels.** At level 9 and finer, more than 5090 of the
+  5120 domains own cells, so the files carry similar amounts of data and threads share the
+  work evenly. On the coarsest levels fewer domains own cells (463 at level 6), but those
+  levels hold little data.
 
 ## Disk: a MERA file is 76% smaller on this simulation
 
@@ -118,207 +195,209 @@ of four times, **and** the four variables are what makes the threading possible 
 proj = projection(gas, [:sd, :T, :vx, :vy])    # one pass, and four threads' worth of work
 ```
 
-## Reading: convert once, then re-read far faster
+## Reading RAMSES: four stages of the reader
 
-`savedata` writes a MERA file holding the already-parsed table. Reading a RAMSES output
-re-parses every per-CPU Fortran file and rebuilds the AMR tree, every single time.
+Same snapshot, same machine, same settings, at full resolution (`lmax = 13`):
 
-Same snapshot, same three components, same data in memory at the end:
+| | September 2026 | sorted columns | + jump to own block | + less memory |
+|---|---:|---:|---:|---:|
+| hydro, 1 thread | 709.6 s | 379.2 s | 73.2 s | **44.4 s** |
+| hydro, fastest thread count | 442.1 s | 59.6 s | 31.8 s | **19.5 s** |
+| all three components, at the sweet spot | 514.9 s | 126.0 s | 57.5 s | **37.1 s** |
+| allocated, all three components | 665.4 GB | 356.9 GB | 244.5 GB | **93.0 GB** |
+| peak resident memory | 115.2 GB | 120.7 GB | 180.4 GB | **58.1 GB** |
+| garbage collection | 61.8 s | 26.3 s | 8.0 s | **4.7 s** |
 
-| getting hydro + gravity + particles into memory | time |
-|---|---:|
-| from the RAMSES output, 16 threads | 514.9 s |
-| from the MERA file, warm | 22.7 s |
+*`benchmark_levels(path, 390; runs=3)`. "All three components" is the read of hydro,
+gravity and particles that the conversion starts from, at the sweet spot the run's own
+thread sweep found: 16 threads, except 8 threads in the jump-to-own-block run.*
 
-So about **23x faster**, and the conversion pays for itself after **1.1 re-reads**:
-writing the file cost 27.6 s on top of one read it had to do anyway.
+![Four stages of the RAMSES reader](../assets/benchmarks/reader_stages.webp)
 
-Memory is the larger effect, and the one that decides whether a read fits at all:
+Each stage removed one cost:
 
-| | RAMSES | MERA file | |
-|---|---:|---:|---|
-| allocated getting there | 665.4 GB | 47.4 GB | **14x less churn** |
-| peak resident memory | 115.2 GB | 60.2 GB | **1.9x lower** |
-| garbage collection | 61.8 s | 1.6 s | |
+1. **Sorted columns.** A reader returns a table sorted by level and cell position. The old
+   code sorted it row by row, and a table with more than 10 columns falls off the
+   compiler's fast path for tuples, so every row was built with run-time dispatch. Now the
+   order is found once and applied to one column after the other, on several threads.
+2. **Jump to own block.** For every level, each RAMSES file holds one block per domain, and most
+   of these blocks are empty. The reader used to skip them record by record, about 10⁴
+   seeks per level and file for 5120 domains. Now it computes where its own block starts
+   and jumps there. If the file does not look as expected, it reads it record by record as
+   before. This stage also makes a read with a small `lmax` cheap, because the skipping
+   cost was paid for every level read, in every file, however little data it held.
+3. **Less memory.** The faster threads of stage 2 held more data at the same time, and
+   the peak memory rose to 180 GB. Now each thread stores its cells in columns made of
+   large chunks, and the table is written from these chunks straight into sorted order.
+   The cells are no longer held twice or three times on the way, so the peak fell to
+   58 GB and the read got faster again.
 
-Both paths finish holding the same data. The difference is what they churn through on the
-way: RAMSES parsing needs buffers for every one of 20489 files, so it allocates 665 GB to
-deliver a 53 GB snapshot and spends a minute collecting the result. That allocation, not
-the data, is what presses a read against a node's memory limit.
+The result is the same table in every stage. The tests compare it bit for bit.
 
-### Threading helps reading, but only so far
+### Threads now pay, up to about 16
 
-![Reading thread scaling](../assets/benchmarks/thread_scaling.webp)
+| threads | 1 | 2 | 4 | 8 | 16 | 24 |
+|---|---:|---:|---:|---:|---:|---:|
+| hydro at `lmax = 13` | 44.4 s | 30.2 s | 23.8 s | 20.8 s | **19.5 s** | 19.6 s |
+| share of the best time | 44% | 64% | 82% | 94% | 100% | 99% |
 
-Reading gains **1.61x from 1 to 16 threads** and then turns over: 24 threads is slower
-than 16. Fitting Amdahl's law to the rising part gives a parallel fraction of 0.41, so
-about **420 s of the 710 s single-thread read is irreducibly serial** and no thread count
-can beat 1.69x. Sixteen threads already reaches 95% of that ceiling.
+Reading gains **2.3 times from 1 to 16 threads**, and 24 threads is as fast as 16. In
+September the same sweep gained 1.6 times and 24 threads was slower than 16.
 
-The efficiency panel is the same fact stated usefully: by 16 threads each thread is doing
-10% of the work a single thread does.
+How much threading helps depends on how much you read:
 
-#### 16 threads is the fastest, and probably not the one to use
-
-The curve is flat enough that the fastest point is poor value:
-
-| threads | time | share of best | cores |
+| `lmax` | 1 thread | fastest | speedup |
 |---:|---:|---:|---:|
-| 4 | 484.0 s | 91% | 4 |
-| 8 | 464.7 s | 95% | 8 |
-| 16 | **442.1 s** | 100% | 16 |
+| 6 | 1.80 s | 0.53 s | 3.4x |
+| 7 | 3.22 s | 0.66 s | **4.9x** |
+| 8 | 6.73 s | 2.05 s | 3.3x |
+| 9 | 8.85 s | 4.26 s | 2.1x |
+| 10 | 9.97 s | 4.87 s | **2.0x** |
+| 11 | 15.08 s | 7.00 s | 2.2x |
+| 12 | 24.81 s | 10.94 s | 2.3x |
+| 13 | 44.41 s | 19.47 s | 2.3x |
 
-Going from **4 to 16 threads costs four times the cores for 9% more speed**, and 8 to 16
-costs twice the cores for 5%. Four threads already reach 91% of the best time.
+#### The fastest count is not always the one to use
 
-Mera reports both points for this reason. `sweet_spot` is the smallest count within 5% of
-the fastest, `economical` the smallest within 10%. On a flat curve the 5% band is close to
-arbitrary: here 8 threads missed it by **half a second**, which is what pushed the answer
-to 16.
+The curve is flat at the top, so the fastest point is poor value. **Going from 8 to 16
+threads costs twice the cores for 6% less time.** Four threads already reach 82% of the
+best time.
 
-Prefer the economical point whenever the machine is shared or other snapshots are waiting,
-because the next section shows those spare cores are worth considerably more elsewhere.
+Mera reports two points for this reason. `sweet_spot` is the smallest count within 5% of
+the fastest, `economical` the smallest within 10%. Here 8 threads missed the 5% band by
+0.3 s, which is what pushed the sweet spot to 16; the economical point is 8.
 
-**How much threading helps depends on how much you read**, and it is worth knowing which
-regime you are in:
+Prefer the economical point whenever the machine is shared or other snapshots are waiting.
 
-| `lmax` | 1 thread | best | speedup |
-|---:|---:|---:|---:|
-| 6 | 128.9 s | 23.2 s | **5.55x** |
-| 8 | 204.4 s | 53.2 s | 3.84x |
-| 10 | 297.3 s | 92.3 s | 3.22x |
-| 12 | 502.6 s | 240.4 s | 2.09x |
-| 13 | 709.6 s | 442.1 s | **1.61x** |
+#### Several snapshots at once
 
-#### Why it degrades: on this machine, reading is allocation bound
+In September, reading two snapshots at once with 8 threads each was 1.71 times faster
+than reading them one after the other with 16 threads each. Each stage of the reader
+changed that result. Reading hydro of outputs 250 and 390 at `lmax = 11` with a budget of
+16 threads:
 
-Garbage collection is not the explanation. Its share of the read *falls* from 29% at
-level 6 to 12% at level 13, the opposite of what would be needed.
-
-The measurement that does explain it is this. Across all eight levels, a tenfold range of
-data volume, read time tracks bytes allocated almost exactly:
-
-- **1.30 GB/s sustained**, with the rate never leaving 1.21 to 1.36 GB/s
-- **R² = 0.9985** for read time against bytes allocated
-
-So on this machine a RAMSES read costs what it costs to allocate, and that rate does not
-improve when you add threads. The relationship is tight enough to be a real property of
-the reader rather than a coincidence, but it was measured on local storage, where I/O is
-cheap. See the caveats below before carrying it to a networked filesystem. At low `lmax` there is little to allocate and the per-file parsing work, which
-does parallelise, dominates, so threading pays. At full resolution the 665 GB of
-allocation dominates, and threads cannot make the allocator go faster.
-
-#### The consequence: run one process per snapshot
-
-If the ceiling is per-process, then separate processes should each get their own share.
-Measured, reading two outputs at `lmax=11` with a budget of 16 threads:
-
-| | wall time | aggregate allocation rate |
+| stage | one at a time, 16 threads each | two at once, 8 threads each |
 |---|---:|---:|
-| one at a time, 16 threads each | 303.1 s | 1.65 GB/s |
-| **two at once, 8 threads each** | **177.4 s** | **2.82 GB/s** |
+| September 2026 | 303.1 s | **177.4 s** |
+| sorted columns | 101.4 s | **72.8 s** |
+| + jump to own block | 29.9 s | 28.2 s |
+| + less memory | **15.4 s** | 22.8 s |
 
-**1.71x faster**, and the aggregate allocation rate rose by the same factor, which is the
-signature of a per-process limit rather than a machine-wide one. Halving the threads given
-to each output while also sharing the machine cost only 14% per output.
+With the current reader one such read takes about 7 s. That is too short for this test:
+"two at once" starts two new Julia processes, and each pays 2.4 s to start and load Mera,
+plus compiling the reader on its first call. So the last row does not show that separate
+processes are slower. It shows that at this size there is nothing left to win with them.
 
-Put beside the thread sweep, this is the point: **the entire 1 to 16 thread sweep on one
-read gained 1.61x. Running two snapshots at once gained 1.71x**, with half the threads
-each. For multi-snapshot work, processes are the axis that pays, not threads.
-
-```julia
-# better than one process with all the threads
-@sync for out in outputs
-    Threads.@spawn run(`julia -t 8 --project=. analyse.jl $out`)
-end
-```
-
-Two caveats. This is two data points at one refinement level, so it shows the effect
-exists but not where it saturates. And N concurrent reads need N times the peak resident
-memory, 115 GB each at full resolution here, so the thread budget stops being the binding
-constraint and RAM starts.
+For full-resolution reads of many snapshots, both ways can work: one process with many
+threads, or several processes with fewer threads each. Two things decide it on your
+machine. **Memory**: N reads at the same time need N times the peak, 58 GB each at full
+resolution here. And **your filesystem**, see below. Measure it, it takes a few minutes
+with
+[`benchmark_results/parallel_outputs.jl`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/benchmark_results/parallel_outputs.jl).
 
 #### Where this may not hold
 
 Everything above is one simulation on one machine, and three of its properties are doing
 real work in the result. Check yours before assuming the conclusion transfers.
 
-**File count.** This snapshot has `ncpu = 5120` and 20489 files. Per-file parsing is a
-large share of the read, and it is the part that parallelises. A run with `ncpu` in the
-tens has far less of it, so the balance between parsing and allocation shifts and the
-thread sweep will look different.
+**File count.** This snapshot has `ncpu = 5120` and 20489 files. Opening and walking them
+is a large share of the read, and it is the part the jump to the own block made cheap. A run with
+`ncpu` in the tens has far less of it, so the thread sweep will look different.
 
 **The AMR structure.** How much data sits at each level decides how the cost divides
-between walking the hierarchy and allocating cells. A shallower or more uniformly
+between walking the hierarchy and building the table. A shallower or more uniformly
 refined run will not give the same curve across `lmax`.
 
-**The filesystem, and this is the one most likely to flip the answer.** These
-measurements are on local btrfs, where reading is allocation bound rather than I/O bound.
-On Lustre, GPFS or NFS, thousands of file opens become round trips to a shared metadata
-server, and I/O can dominate instead. If it does, running several processes at once may
-*hurt* rather than help, because they contend for the same metadata service. The
-allocation ceiling is a property of Julia; the I/O ceiling is a property of your storage,
-and which one binds first is a question about your machine.
+**The filesystem, and the page cache.** These measurements are on local btrfs with the
+whole snapshot in the page cache, so the disk was hardly used. On Lustre, GPFS or NFS,
+thousands of file opens become round trips to a shared metadata server, and reading from
+disk can dominate instead. Then more threads or more processes may *hurt* rather than
+help, because they contend for the same storage.
 
-Measure before adopting the pattern. The script is
-[`benchmark_results/parallel_outputs.jl`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/benchmark_results/parallel_outputs.jl),
-and it takes a few minutes.
-
-The practical consequence: at full resolution, **the way to read faster is to allocate
-less or to run more processes, not to add threads to one read**. Reading a subregion or a capped `lmax` reduces allocation
-directly, which is why those reads are so much cheaper, and it is the same reason a MERA
-file is fast: it allocates a fourteenth of what parsing does.
-
-Where the RAMSES time goes:
+Where the RAMSES time goes at full resolution:
 
 | component | time |
 |---|---:|
-| hydro | 448.0 s ± 7.0 s |
-| gravity | 80.5 s ± 23.6 s |
-| particles | 3.6 s ± 1.3 s |
-| **total** | **532.0 s** |
+| hydro | 21.0 s ± 1.1 s |
+| gravity | 18.4 s ± 0.6 s |
+| particles | 1.0 s ± 1.2 s |
+| **total** | **40.4 s** |
 
 *`benchmark_report(path, 390; runs=3)` at `lmax=13`, 16 threads, the sweet spot its own
-sweep found. Gravity's spread is large because it is the component most exposed to other
-load on a shared node.*
+sweep found.*
 
-**This gap grows on a server, it does not shrink.** The cost Mera avoids is opening and
-parsing 20489 files. On a parallel filesystem such as Lustre or GPFS, every one of those
-opens is a round trip to a metadata server shared with every other user on the machine.
-The measurement above is on local btrfs, so treat its ratio as a floor rather than a
-ceiling.
+## Reading a MERA file: one thread, no parsing
+
+`savedata` writes a MERA file holding the already-parsed table. Reading a RAMSES output
+parses every per-CPU Fortran file and rebuilds the table, every single time.
+[`loaddata`](@ref) reads the MERA file with **one thread**: it loads the stored table and
+decompresses it, with nothing to parse.
+
+Same snapshot, same three components, same data in memory at the end:
+
+| hydro + gravity + particles, `lmax = 13` | RAMSES output | MERA file | |
+|---|---:|---:|---|
+| time | 37.1 s, 16 threads | **21.1 s, 1 thread** | **1.8x faster** |
+| allocated getting there | 93.0 GB | **47.4 GB** | **2.0x less** |
+| garbage collection | 4.7 s | 2.0 s | |
+| size on disk | 53.18 GB | **12.73 GB** | **76% smaller** |
+| files | 20489 | **1** | |
+
+Converting cost 20.2 s for the write, on top of one read it had to do anyway, so it pays
+for itself after **3.6 re-reads**.
+
+The comparison above gives RAMSES 16 threads and the MERA file one. Without threads the
+RAMSES side falls further behind: **the hydro data alone takes 44.4 s on one thread**,
+twice as long as the MERA file needs for all three components.
+
+So a MERA file is worth having for four reasons, and speed on a big server is no longer
+the main one:
+
+- **No threads needed.** One thread reads it as fast as 16 threads read the RAMSES output.
+  That helps on a laptop, in a notebook, and when many processes share a machine.
+- **Smaller on disk.** 4.2 times smaller here, see the Disk section above.
+- **One file instead of 20489.** Easy to copy, archive and share, and gentle on
+  filesystems that limit the number of files.
+- **Less memory churn.** Loading it allocates half as much.
+
+**From a cold disk, the size matters more.** All reads on this page came from the page
+cache. When the data has to come from disk, the RAMSES read moves 53 GB and the MERA read
+12.7 GB. This was not measured on the server, so no factor is given here.
 
 ### The speedup depends on how much you ask for
 
-One number would be misleading. Measured across every refinement level of the same
-snapshot:
+Measured across every refinement level of the same snapshot, current reader:
 
 | `lmax` | RAMSES read | MERA re-read | speedup | MERA file |
 |---:|---:|---:|---:|---:|
-| 6 | 51.1 s | 0.09 s | **602x** | 74.7 MB |
-| 8 | 83.5 s | 1.87 s | 45x | 819 MB |
-| 10 | 141.0 s | 4.04 s | 35x | 2.19 GB |
-| 12 | 299.8 s | 11.98 s | 25x | 6.83 GB |
-| 13 | 514.9 s | 22.69 s | **23x** | 12.73 GB |
+| 6 | 1.49 s | 0.10 s | **15x** | 74.8 MB |
+| 7 | 2.04 s | 0.19 s | 11x | 180.0 MB |
+| 8 | 4.63 s | 2.36 s | 2.0x | 819.4 MB |
+| 9 | 8.26 s | 3.17 s | 2.6x | 1.70 GB |
+| 10 | 9.74 s | 3.78 s | 2.6x | 2.19 GB |
+| 11 | 14.22 s | 6.27 s | 2.3x | 3.48 GB |
+| 12 | 24.63 s | 11.83 s | 2.1x | 6.83 GB |
+| 13 | 37.09 s | 21.07 s | **1.8x** | 12.73 GB |
+
+*RAMSES read of all three components at the sweet spot, 16 threads (24 at `lmax = 8`);
+MERA re-read on one thread, warm.*
 
 ![Cost against refinement level](../assets/benchmarks/levels_overview.webp)
 
-The mechanism is visible in the shape rather than in the numbers. **RAMSES read cost is
-dominated by parsing every one of the 20489 files whatever you asked for**, so its curve
-is nearly flat across eight levels. The MERA path reads only what was requested, so its
-curve falls by more than two orders of magnitude. The ratio between them is the gap
-between those two lines, which is why it grows as the request narrows.
+In September the RAMSES read cost 51 s even at `lmax = 6`. Most of it was skipping empty
+blocks record by record, in each of the 20489 files and for every level read, whatever
+data the level held. The jump to the own block removed that cost, so the RAMSES curve now falls with
+the request, as the MERA curve does. The large ratios at low `lmax` come from the cost of
+opening 20489 files at all, which the MERA file does not have.
 
 Which number applies to you depends on what you read. **Full resolution is the case a
-published result rests on**, and there the honest figure is 23x. A reduced `lmax` is a
-preview, or a region that is genuinely coarse anyway, and the very large numbers there are
-real but describe that use.
+published result rests on**, and there the honest figure is 1.8x with 16 threads against
+one.
 
 ### When converting pays, and when it does not
 
-The measurement above is deliberately the **worst case for the MERA format's advantage
-to be judged against**: the whole box, every level, which is the most expensive thing you
-can ask RAMSES for. It is a ceiling on cost, not a typical workload, and whether it
+The measurement above reads **the whole box at every level**, which is the most expensive
+thing you can ask RAMSES for. It is a ceiling on cost, not a typical workload, and whether it
 describes yours depends on how you read.
 
 **Full resolution is the normal case for a result you intend to publish.** The refinement
@@ -360,7 +439,7 @@ So the decision is about your access pattern, not about which format is faster:
 
 | how you read | what to do |
 |---|---|
-| the whole box, or most of it, more than once | **convert.** This is what the numbers above measure |
+| the whole box, or most of it, several times | **convert.** It paid off after 3.6 re-reads here, and it also saves disk space |
 | the same subregion many times | **save that subregion as its own MERA file**, as above |
 | scattered small subregions of a large box, each once | RAMSES partial reads are competitive: they skip most files entirely |
 | one pass over a snapshot you will not revisit | do not convert; you would pay the write for nothing |
@@ -368,17 +447,24 @@ So the decision is about your access pattern, not about which format is faster:
 The middle two rows are where most iterative analysis actually lives, and they are the
 ones worth setting up deliberately.
 
-If you read the same data more than once, convert it.
+If you read the same data several times, or want it small and in one file, convert it.
 
 ## Honest limits
 
 - One machine, one simulation, one Julia version.
-- The read comparison uses the `ncpu = 5120` snapshot described above. On a small output, the per-file parse
-  cost that the MERA format avoids is a much smaller share of the total, so the
-  advantage is smaller. It is a property of the file count, not a constant.
+- The page cache was warm, so the reads measure parsing and building tables, not disk
+  speed. From a cold disk both sides get slower, and the MERA file reads 4.2 times fewer
+  bytes; that case is not measured here.
+- The read comparison uses the `ncpu = 5120` snapshot described above. On a small output,
+  the per-file cost that the MERA format avoids is a much smaller share of the total, so
+  the advantage is smaller. It is a property of the file count, not a constant.
 - The public test simulations cannot reproduce the read comparison. Every one of them is
   `ncpu = 8` with 34 to 48 files per output, so the effect being measured is essentially
   absent. They can show that the harness works and that the disk ratio holds.
+- Peak memory of the MERA read is measured in the same process, right after the RAMSES
+  read. It includes memory the process kept from that read, so it is an upper bound. The
+  same `loaddata` code gave 34 to 81 GB in the four runs, so this page does not quote it
+  as a ratio. The allocation, 47.4 GB in every run, is the stable number.
 - Projection scaling was measured at one resolution. Locating the crossover precisely
   would need a resolution by thread-count sweep.
 - Peak RSS and Julia live-heap deltas measure different things. RSS covers the whole

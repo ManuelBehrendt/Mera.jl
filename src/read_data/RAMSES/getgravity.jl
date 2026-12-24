@@ -179,16 +179,7 @@ function getgravity(dataobject::InfoType;
     # ═══════════════════════════════════════════════════════════════════════════
 
     # Read gravity data using optimized multithreaded I/O
-    if read_cpu
-        vars_1D, pos_1D, cpus_1D = getgravitydata(dataobject, length(nvarg_list),
-                                                  nvarg_corr, lmax, ranges,
-                                                  print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
-    else
-        vars_1D, pos_1D = getgravitydata(dataobject, length(nvarg_list),
-                                         nvarg_corr, lmax, ranges,
-                                         print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
-        cpus_1D = nothing
-    end
+    cells = getgravitydata(dataobject, length(nvarg_list), nvarg_corr, lmax, ranges, print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
 
     # ═══════════════════════════════════════════════════════════════════════════
     # DATA PROCESSING AND TABLE CREATION
@@ -202,12 +193,12 @@ function getgravity(dataobject::InfoType;
     # ═══════════════════════════════════════════════════════════════════════════
 
     if verbose
-        println("Creating Table from $(size(vars_1D, 2)) cells with max $(max_threads) threads...")
+        println("Creating Table from $(ncells(cells)) cells with max $(max_threads) threads...")
         table_start = time()
     end
 
     # Create IndexedTable with controlled threading
-    data = create_gravity_table(vars_1D, pos_1D, cpus_1D, names_constr, nvarg_corr, nvarg_i_list, read_cpu, isamr, verbose, max_threads)
+    data = cells_table(cells, nvarg_corr, nvarg_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
 
     if verbose
         table_time = time() - table_start
@@ -218,9 +209,6 @@ function getgravity(dataobject::InfoType;
     # MEMORY CLEANUP AND RESULT PREPARATION
     # ═══════════════════════════════════════════════════════════════════════════
 
-    vars_1D = nothing
-    pos_1D = nothing
-    cpus_1D = nothing
     GC.gc()
 
     printtablememory(data, verbose)
@@ -286,110 +274,4 @@ function preptablenames_gravity(nvarg::Int, nvarg_list::Array{Int, 1}, used_desc
     return names_constr
 end
 
-function create_gravity_table(vars_1D, pos_1D, cpus_1D, names_constr, nvarg_corr, nvarg_i_list, read_cpu, isamr, verbose=false, max_threads=Threads.nthreads())
-    
-    nvars = length(nvarg_i_list)
-    ncells = size(vars_1D, 2)
-    
-    # THREAD OPTIMIZATION LOGIC
-    total_cols = (read_cpu ? 1 : 0) + (isamr ? 4 : 3) + nvars
-    effective_threads = min(max_threads, Threads.nthreads(), total_cols)
-    
-    if verbose
-        println("   Threading: $(effective_threads) threads for $(total_cols) columns")
-        println("   Max threads requested: $(max_threads)")
-        println("   Available threads: $(Threads.nthreads())")
-    end
-    
-    # PRE-ALLOCATE ALL ARRAYS AT ONCE
-    all_arrays = Vector{Vector}(undef, total_cols)
-    
-    # CONTROLLED PARALLEL ARRAY EXTRACTION
-    if effective_threads == 1 || total_cols <= 4
-        # Use sequential processing for small datasets or single thread
-        if verbose
-            println("   Using sequential processing (optimal for small datasets)")
-        end
-        for col_idx in 1:total_cols
-            all_arrays[col_idx] = extract_gravity_column_data(vars_1D, pos_1D, cpus_1D, nvarg_corr, nvarg_i_list,
-                                                            col_idx, read_cpu, isamr)
-        end
-    else
-        # Use parallel processing with thread control
-        if verbose
-            println("   Using parallel processing with $(effective_threads) threads")
-        end
-        
-        # Custom threading with limited threads
-        if effective_threads < Threads.nthreads()
-            # Process in batches to control thread usage
-            batch_size = ceil(Int, total_cols / effective_threads)
-            @threads for batch_idx in 1:effective_threads
-                start_col = (batch_idx - 1) * batch_size + 1
-                end_col = min(batch_idx * batch_size, total_cols)
-                for col_idx in start_col:end_col
-                    all_arrays[col_idx] = extract_gravity_column_data(vars_1D, pos_1D, cpus_1D, nvarg_corr, nvarg_i_list,
-                                                                    col_idx, read_cpu, isamr)
-                end
-            end
-        else
-            # Use standard @threads for full parallelization
-            @threads for col_idx in 1:total_cols
-                all_arrays[col_idx] = extract_gravity_column_data(vars_1D, pos_1D, cpus_1D, nvarg_corr, nvarg_i_list,
-                                                                col_idx, read_cpu, isamr)
-            end
-        end
-    end
-    
-    # DIRECT TABLE CREATION - FASTEST METHOD
-    pkey = read_cpu ? (isamr ? [:level,:cx, :cy, :cz] : [:cx, :cy, :cz]) :
-                     (isamr ? [:level,:cx, :cy, :cz] : [:cx, :cy, :cz])
-    
-    if verbose
-        println("   Creating IndexedTable with $(length(all_arrays)) columns...")
-    end
-    
-    return sorted_table(all_arrays...; names=names_constr, pkey=pkey, max_threads=max_threads)
-end
-
-function extract_gravity_column_data(vars_1D, pos_1D, cpus_1D, nvarg_corr, nvarg_i_list, col_idx, read_cpu, isamr)
-    
-    if read_cpu && isamr
-        if col_idx == 1
-            return pos_1D[4,:].data # level
-        elseif col_idx == 2
-            return cpus_1D[:] # cpu
-        elseif col_idx <= 5
-            return pos_1D[col_idx-2,:].data # cx, cy, cz
-        else
-            var_idx = col_idx - 5
-            return vars_1D[nvarg_corr[nvarg_i_list[var_idx]],:].data
-        end
-    elseif read_cpu && !isamr
-        if col_idx == 1
-            return cpus_1D[:] # cpu
-        elseif col_idx <= 4
-            return pos_1D[col_idx-1,:].data # cx, cy, cz
-        else
-            var_idx = col_idx - 4
-            return vars_1D[nvarg_corr[nvarg_i_list[var_idx]],:].data
-        end
-    elseif !read_cpu && isamr
-        if col_idx == 1
-            return pos_1D[4,:].data # level
-        elseif col_idx <= 4
-            return pos_1D[col_idx-1,:].data # cx, cy, cz
-        else
-            var_idx = col_idx - 4
-            return vars_1D[nvarg_corr[nvarg_i_list[var_idx]],:].data
-        end
-    else
-        if col_idx <= 3
-            return pos_1D[col_idx,:].data # cx, cy, cz
-        else
-            var_idx = col_idx - 3
-            return vars_1D[nvarg_corr[nvarg_i_list[var_idx]],:].data
-        end
-    end
-end
 

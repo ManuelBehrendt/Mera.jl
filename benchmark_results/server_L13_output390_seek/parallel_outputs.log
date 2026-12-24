@@ -1,0 +1,31 @@
+[ Info: Mera v1.11.3
+========================================================================
+Outputs        : 250, 390  (2)
+Thread budget  : 16
+  A: one at a time, 16 threads each
+  B: all at once,   8 threads each, one process per output
+lmax           : 11
+Component      : hydro
+========================================================================
+
+Warm-up ...
+[ Info: Mera v1.11.3
+Process startup + using Mera: 4.5 s per process
+
+A: sequential, 16 threads each
+   output 250: 15.6 s
+   output 390: 14.1 s
+   TOTAL A: 29.9 s
+
+B: 2 processes at once, 8 threads each
+   TOTAL B: 28.2 s
+
+========================================================================
+A (one at a time, 16 threads) :    29.9 s
+B (2 at once,      8 threads) :    28.2 s
+  of which B pays about 4.5 s once, for process startup
+
+WARNING: startup is a large share of the total, so this comparison is
+dominated by process launch rather than by reading. Use bigger reads
+(raise lmax, or use real outputs) before drawing a conclusion.
+========================================================================

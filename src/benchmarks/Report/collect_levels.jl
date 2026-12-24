@@ -15,13 +15,15 @@ end
 
 function _cl_parse(path)
     s = read(path, String)
-    sweep = [(parse(Int, m.captures[1]), parse(Float64, m.captures[2]))
-             for m in eachmatch(r"^\s*(\d+) threads :\s+([\d.]+) s"m, s)]
+    # times below one second are printed in ms (_fmt_secs), so every pattern takes both
+    sweep = [(parse(Int, m.captures[1]),
+              parse(Float64, m.captures[2]) * (m.captures[3] == "ms" ? 1e-3 : 1.0))
+             for m in eachmatch(r"^\s*(\d+) threads :\s+([\d.]+) (s|ms)\b"m, s)]
     return (lmax      = _cl_num(match(r"lmax=(\d+)", s)),
             ncpu      = _cl_num(match(r"ncpu\s+:\s+(\d+)", s)),
             nfiles    = _cl_num(match(r"files\s+:\s+(\d+)", s)),
-            ramses    = _cl_num(match(r"read from RAMSES\s+:\s+([\d.]+) s", s)),
-            write     = _cl_num(match(r"savedata write\s+:\s+([\d.]+) s", s)),
+            ramses    = _cl_secs(match(r"read from RAMSES\s+:\s+([\d.]+) (s|ms)", s)),
+            write     = _cl_secs(match(r"savedata write\s+:\s+([\d.]+) (s|ms)", s)),
             mera      = _cl_secs(match(r"MERA re-read warm\s+:\s*([\d.]+) (s|ms)", s)),
             size_rams = _cl_bytes(match(r"size on disk\s+:\s+([\d.]+) (\w+)", s)),
             size_mera = _cl_bytes(match(r"size on disk\s+:\s+[\d.]+ \w+ -> ([\d.]+) (\w+)", s)),
@@ -96,9 +98,7 @@ Plot a whole [`collect_levels`](@ref) series against refinement level: read time
 paths, the speedup, memory allocated, and size on disk.
 
 One level is a point; the series is the argument. It shows why a single speedup number
-is misleading: RAMSES read cost is dominated by parsing every file whatever you ask for,
-while the MERA path scales with what you actually requested, so the ratio grows as the
-request narrows.
+is misleading: the ratio between the two paths changes with the level you read.
 
 Needs a Makie backend (`using CairoMakie`).
 

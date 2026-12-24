@@ -62,9 +62,8 @@ println("first call: ", round(t1, digits=2), " s   second call: ", round(t2, dig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.9.0 | Julia 1.12.7 | 8 threads
-[ Info: Mera v1.9.0
-first call: 11.54 s   second call: 0.045 s
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
+first call: 14.84 s   second call: 0.059 s
 ```
 
 Keep one session alive while you work (REPL, Jupyter, VS Code) instead of re-launching
@@ -94,7 +93,7 @@ println("mass-weighted T (ρ>1e-24 g/cm³): ", round(mwT(rho, T, vol), sigdigits
 ```
 
 ```
-mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.21 ms
+mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.22 ms
 ```
 
 ## 4. Other packages work on Mera's tables
@@ -141,15 +140,17 @@ The levers, in the order to reach for them:
 
 ### Why the Julia version matters more here than for most packages
 
-Reading a RAMSES snapshot is **allocation bound**. Measured across eight refinement levels
-of a production run, read time tracks bytes allocated almost exactly, at a steady
-1.30 GB/s with an R^2 of 0.9985 over a tenfold range of data. A full-resolution read
-allocated 665 GB to deliver a 53 GB snapshot, and spent 62 s in garbage collection.
+Reading a RAMSES snapshot creates many large arrays. In September 2026 a full-resolution
+read of a production run allocated 665 GB to deliver a 53 GB snapshot and spent 62 s in
+garbage collection; read time then tracked the bytes allocated almost exactly. The current
+reader allocates 93 GB for the same read and spends less than 5 s in garbage collection
+(see [Performance](benchmarks/performance.md)). Allocation is no longer the main cost, but
+it is still part of every read.
 
 Two consequences:
 
-- Work in Julia's **allocator and garbage collector** lands directly on Mera's dominant
-  cost, more than it would for a package whose time goes on arithmetic. That is the
+- Work in Julia's **allocator and garbage collector** lands directly on part of Mera's
+  reading cost, more than it would for a package whose time goes on arithmetic. That is the
   reason to run a recent Julia rather than the oldest supported one, and Mera keeps 1.10
   as its floor only so it keeps working, not because it is the version to choose.
 - **Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
@@ -230,10 +231,10 @@ fig
 
 ```
 Julia threads: 8  ->  testing [1, 2, 4, 8]
-max_threads=1  101.3 s   speedup ×1.0
-max_threads=2  74.44 s   speedup ×1.36
-max_threads=4  57.71 s   speedup ×1.76
-max_threads=8  28.2 s   speedup ×3.59
+max_threads=1  104.43 s   speedup ×1.0
+max_threads=2  76.67 s   speedup ×1.36
+max_threads=4  53.93 s   speedup ×1.94
+max_threads=8  31.66 s   speedup ×3.3
 ```
 
 ![](julia_for_simulation_analysis_files/julia_for_simulation_analysis_11_5.png)

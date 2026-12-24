@@ -1346,6 +1346,79 @@ amroverview(dataobject::PartDataType; verbose::Bool=true)
 
 Get the number of particles and CPUs per AMR level for particle data. Returns an IndexedTable with columns level, particles, and optionally cpus.
 
+```julia
+amroverview(info::InfoType; max_threads=Threads.nthreads(), verbose=true)
+```
+
+Describe the AMR structure of a RAMSES output from the amr file headers alone, without reading any cells.
+
+Every amr file lists, for every level, how many grids of each domain it holds. Collected over all files, these numbers give the cells per level, how the cells are spread over the domains, and how much of every file belongs to other domains. It takes seconds even for a simulation with thousands of files, so call it before you decide which `lmax` to load.
+
+Each grid holds 8 cells. A cell is a leaf when it is not refined further, so the leaf cells of level `l` are `8 * grids(l) - grids(l+1)`.
+
+**Keywords**
+
+  * `max_threads`: threads used to read the headers.
+  * `verbose`: print the table.
+
+**Returns**
+
+A `NamedTuple`:
+
+  * `table`: an `IndexedTable` with one row per level from `levelmin` to the finest level with grids, and the columns
+
+      * `:level`, `:cellsize` (code units, like [`amroverview`](@ref) of loaded data),
+      * `:grids`: grids of this level, summed over the domains,
+      * `:cells`: leaf cells of this level,
+      * `:cells_upto`: cells you get with `gethydro(info, lmax=level)`,
+      * `:domains`: domains that own grids at this level,
+      * `:copies`: grids of this level that the files hold as copies of other domains' grids,
+      * `:emptyblocks`: share of the blocks of this level that are empty, over all files.
+  * `grids`: `ncpu × nlevelmax` matrix, own grids of every domain and level.
+  * `copies`: `ncpu × nlevelmax` matrix, copies held by the file of every domain.
+  * `emptyblocks`: `ncpu × nlevelmax` matrix, empty blocks in the file of every domain.
+  * `info`: the `InfoType` the overview was made from.
+
+Plot it with [`amrplot`](@ref).
+
+**Examples**
+
+```julia
+info = getinfo(300, "/path/to/simulation")
+ov = amroverview(info)
+ov.table                                  # cells per level
+sum(select(ov.table, :cells))             # leaf cells of the whole output
+
+# how many cells would lmax = 10 give?
+filter(r -> r.level == 10, ov.table)
+
+using CairoMakie
+amrplot(ov)
+```
+
+### `amrplot`
+
+```julia
+amrplot(ov; unit=:standard, size=(1500, 480)) -> Makie.Figure
+```
+
+Plot an AMR overview made by [`amroverview(info)`](@ref amroverview):
+
+1. leaf cells per level, and the cells you get when you load up to that level;
+2. the own cells of every domain at every level, which shows how the work is spread;
+3. per level, the grids of the own domain against the copies of other domains' grids that the files hold, which the readers jump over.
+
+`unit` sets the unit of the cell sizes on the first panel, e.g. `:pc` or `:kpc`; `:standard` keeps code units.
+
+Needs a Makie backend (`using CairoMakie`).
+
+```julia
+using Mera, CairoMakie
+info = getinfo(300, "/path/to/simulation")
+fig = amrplot(amroverview(info, verbose=false), unit=:pc)
+save("amr_structure.png", fig)
+```
+
 ### `storageoverview`
 
 ```julia
@@ -3213,7 +3286,7 @@ return statistics_dictionary
 
 Returns a comprehensive statistics dictionary containing:
 
-  * **`TimerOutputs`**: Detailed timing for reading/writing operations
+  * **`TimerOutputs`**: time, allocated bytes and calls of each reading and writing step, as `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` (the key keeps its old name)
   * **`threading`**: Threading configuration and system information
   * **`benchmark`**: Performance metrics, compression ratios, processing times
   * **`viewdata`**: Metadata about the converted dataset
@@ -4155,7 +4228,7 @@ levelsplot(reports; size=(1000, 700)) -> Makie.Figure
 
 Plot a whole [`collect_levels`](@ref) series against refinement level: read time for both paths, the speedup, memory allocated, and size on disk.
 
-One level is a point; the series is the argument. It shows why a single speedup number is misleading: RAMSES read cost is dominated by parsing every file whatever you ask for, while the MERA path scales with what you actually requested, so the ratio grows as the request narrows.
+One level is a point; the series is the argument. It shows why a single speedup number is misleading: the ratio between the two paths changes with the level you read.
 
 Needs a Makie backend (`using CairoMakie`).
 
@@ -4272,7 +4345,7 @@ server    = "https://zulip.example.com"
 
 **Email** additionally needs the command-line `mail` client installed; Mera pipes the message to it. Nothing is sent if `[email] to` is unset.
 
-**Zulip** needs all three keys. It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
+**Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera does not load it itself). It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
 
 Every value can also come from an environment variable — `MERA_EMAIL_TO`, `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` — which take precedence over the file and keep secrets off disk. The legacy `email.txt`, `zulip.txt` and `bell.txt` in `$HOME` still work; `~/.mera.toml` wins where both exist. See [`mera_config`](@ref).
 

@@ -227,33 +227,32 @@ end
 proj = projection(gas, [:sd, :T, :vx, :vy])
 ```
 
-### For reading many snapshots, use processes rather than threads
+### For reading many snapshots: threads or processes
 
-The budget above splits threads inside one Julia process. For **reading**, that is often
-the wrong axis. Mera's RAMSES reading is allocation bound, and the allocation rate
-saturates near 1.5 GB/s per process however many threads it is given. Julia's allocator
-and GC are per-process, so a second process gets its own share while a second thread does
-not.
+The budget above splits threads inside one Julia process. A second way to read many
+snapshots is one process per snapshot, each with fewer threads. In September 2026 that
+was clearly faster: reading two snapshots at once with 8 threads each took 177 s, one
+after the other with 16 threads each took 303 s. The RAMSES reader has changed since then.
 
-Measured on a 32-thread server, reading two snapshots with a 16-thread budget:
+Measured again on the same 32-thread server, hydro of two snapshots at `lmax = 11`, with a
+16-thread budget:
 
 | | wall time |
 |---|---:|
-| one at a time, 16 threads each | 303 s |
-| two at once, 8 threads each | **177 s** |
+| one at a time, 16 threads each | **15.4 s** |
+| two at once, 8 threads each | 22.8 s |
 
-1.71x, from halving the threads per read. For comparison, the whole 1 to 16 thread sweep
-on a single read gained 1.61x. See [Performance](../benchmarks/performance.md).
+One read now takes about 7 s, and each new process pays 2.4 s to start and load Mera, plus
+compiling the reader on its first call. So for reads of this size, one process with all the
+threads is the simpler and faster choice. For full-resolution reads of many snapshots, both
+ways can work. See [Performance](../benchmarks/performance.md).
 
-So when you have many snapshots to get through, try one process per snapshot with a
-modest thread count each, rather than one process working through them with everything.
-
-Two things decide whether that transfers to your setup. **Memory**: N concurrent reads
-need N times the peak, so RAM becomes the binding constraint before threads do. And
-**your filesystem**: this was measured on local storage, where reading is allocation
-bound. On a networked filesystem such as Lustre or GPFS, thousands of file opens may make
-I/O the limit instead, and then several processes contend for one metadata server and can
-be slower than one. Measure it rather than assume, it takes a few minutes.
+Two things decide it on your setup. **Memory**: N concurrent reads need N times the peak,
+so RAM becomes the binding constraint before threads do. And **your filesystem**: this was
+measured on local storage with the data in the page cache. On a networked filesystem such
+as Lustre or GPFS, thousands of file opens may make I/O the limit, and then several
+processes contend for one metadata server and can be slower than one.
+Measure it rather than assume, it takes a few minutes.
 
 Treat it as a starting point, not a law. Reading is I/O bound, so on slow or networked
 storage fewer concurrent readers often beat the arithmetic: try `max_threads=1` with **four**
@@ -306,11 +305,11 @@ Julia collects garbage while your code runs, and collection pauses every thread.
 allocation a threading problem: the more you allocate, the less threading buys you. You do
 not need to know how the collector works, only how to allocate less.
 
-For Mera this is not a general nicety. **Reading a snapshot is allocation bound**: read
-time tracks bytes allocated at a steady 1.30 GB/s, measured across a tenfold range of data
-on a production run, and a full-resolution read allocated 665 GB and spent 62 s collecting.
-That is why the reading thread sweep flattens where it does, and it is the reason to give
-the collector its own threads:
+For Mera this is not a general nicety. In September 2026 a full-resolution read of a
+production run allocated 665 GB and spent 62 s collecting, and its thread sweep flattened
+early. The current reader allocates 93 GB for the same read and spends 4.7 s collecting,
+and it scales to about 16 threads. Allocation is still the reason to give the collector
+its own threads:
 
 ```bash
 julia -t 16                      # 16 compute threads, and 16 GC threads by default
