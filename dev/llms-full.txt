@@ -74,12 +74,12 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.13.2 | 8 threads
+Mera v1.12.0 | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.11.3` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.0` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -555,6 +555,110 @@ matches, list what the object actually holds, and name the function that reports
 [Troubleshooting](troubleshooting.md) covers common first-hour errors.
 
 
+<!-- ===== ramses_howto.md ===== -->
+
+# How to Analyze RAMSES Output
+
+Short answers to common tasks with RAMSES simulations, each with code that runs. All examples use
+a small public test run, so you can try them without data of your own:
+
+```julia
+using Mera                                   # install once with: ] add Mera
+
+path = download_testdata("sedov3d_amr")      # 2 MB, a Sedov blast on an AMR grid
+info = getinfo(7, path)                      # reads output_00007
+gas  = gethydro(info)
+```
+
+For your own run, replace `path` with the folder that holds `output_00001`, `output_00002`, …
+The test box is 0.5 cm wide and the blast starts in its corner at (0, 0, 0), so the examples use
+`:cm` and measure from that corner. For a galaxy use `:kpc` and `:Msol`.
+
+## How to read a RAMSES output in Julia
+
+`getinfo` reads the header of one snapshot and `gethydro` loads the gas, one row per AMR cell.
+[`getparticles`](@ref), [`getgravity`](@ref), [`getclumps`](@ref), [`getsinks`](@ref) and
+[`getrt`](@ref) load the other data.
+
+```julia
+checkoutputs(path).outputs      # the snapshots that exist: 1 to 7
+gas.data                        # the table: level, cell position, density, velocity, pressure
+```
+
+## How to load only part of a RAMSES simulation
+
+Give the range while loading, so the rest never fills the memory:
+
+```julia
+center_box = gethydro(info; xrange=[-0.1, 0.1], yrange=[-0.1, 0.1], zrange=[-0.1, 0.1],
+                      center=[:bc], range_unit=:cm)
+```
+
+`center=[:bc]` is the box center. Without it, ranges count from the box corner.
+
+## How to get density and temperature in physical units
+
+Name the unit in [`getvar`](@ref). Without one, the values are in code units.
+
+```julia
+rho = getvar(gas, :rho, :g_cm3)
+T   = getvar(gas, :T, :K)
+```
+
+## How to make a projection from any viewing angle
+
+```julia
+faceon = projection(gas, :sd, :g_cm2; center=[:bc])
+tilted = projection(gas, :sd, :g_cm2; center=[:bc], inclination=60.0, azimuth=30.0)
+
+tilted.maps[:sd]                # the map as a matrix
+```
+
+See [Off-axis Projection](06_offaxis_Projection.md) for the conventions of the angles.
+
+## How to measure the mass inside a sphere
+
+Cells on the surface count with the part that lies inside:
+
+```julia
+ball = sphere(0.2; center=[0.0, 0.0, 0.0], range_unit=:cm)   # the part of the ball inside the box
+msum(subregion(gas, ball), :g)          # mass inside
+msum(subregion(gas, !ball), :g)         # mass outside; both add up to msum(gas, :g)
+```
+
+## How to select hot gas
+
+The test run uses tiny units, so its temperatures are tiny too; the selection works the same way
+on any run.
+
+```julia
+hot = filterdata(gas, Above(:T, 5e-7, unit=:K))
+msum(hot, :g)
+```
+
+## How to compute a radial profile
+
+```julia
+p = profile(gas, :r_sphere, :rho; center=[0.0, 0.0, 0.0], weight=:volume,
+            nbins=20, xrange=(0.0, 0.5))
+p.x, p.mean                     # radius and mean density of each bin
+```
+
+## How to use the result in Python
+
+Save it as HDF5 and read it with h5py, or call Mera from Python directly
+([Calling Mera from Python](switching_to_mera.md#Calling-Mera-from-Python)).
+
+```julia
+exportdata(faceon, "map.h5")
+```
+
+```python
+import h5py
+sd = h5py.File("map.h5")["sd"][:].T     # Julia stores arrays column by column, hence .T
+```
+
+
 <!-- ===== first_look.md ===== -->
 
 ```@raw html
@@ -596,7 +700,7 @@ Point `MERA_EXAMPLES` at your own simulation folder, or edit the path below.
 ```julia
 using Mera
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES/mw_L10"
 output = 300;
 ```
@@ -609,7 +713,7 @@ output = 300;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.9.0 | Julia 1.12.7 | 4 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 ```
 
 ## Step 1: what you get for free
@@ -629,7 +733,7 @@ q0 = quicklook(output; path=path, read=false);
 │ time       : 445.9 Myr
 │ particles  : 544515 total  —  stars 544515 · DM 0
 │ (header only — call quicklook(output) to read a sample)
-└─ 0.36 s ──────────────────────────────────
+└─ 0.28 s ──────────────────────────────────
 ```
 
 Note what is already known: the box size, the AMR level range and therefore the finest cell, the
@@ -657,12 +761,12 @@ q = quicklook(output; path=path);
 ```
 
 ```
-[Mera]: quicklook output 300, reading gas: 2026-10-27T16:49:22.820
+[Mera]: quicklook output 300, reading gas: 2026-12-25T19:41:06.902
    640 CPU file(s), levels 6-8 of 10  (budgeted to ~2000000 cells)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:05 ( 8.46 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:38 (60.16 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 9959076 cells
-[Mera]: quicklook output 300, reading particles: 2026-10-27T16:49:34.972
+[Mera]: quicklook output 300, reading particles: 2026-12-25T19:41:49.083
 [ Info: sfr_snapshot: using eta_sn=0.2 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 5.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
 ┌─ Mera quicklook ── output 300 (RAMSES) ───────────────
 │ box        : 48 kpc      levels 6–10  (finest 46.88 pc)
@@ -675,8 +779,8 @@ Processing files: 100%|███████████████████
 │ T range    : 30.22 … 2.41e7 K  ⚠ peaks smoothed (lower bound)
 │ part. mass : stars 4.385e8 M⊙
 │ current SFR: 1.55 (10 Myr) · 1.418 (100 Myr) M⊙/yr
-└─ 26.7 s ──────────────────────────────────
-[Mera]: quicklook output 300 finished: 2026-10-27T16:49:49.547
+└─ 53.4 s ──────────────────────────────────
+[Mera]: quicklook output 300 finished: 2026-12-25T19:42:00.236
 ```
 
 ### What came back
@@ -698,7 +802,7 @@ q.summary
 ```
 
 ```
-(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 26.712878942489624)
+(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 53.32295894622803)
 ```
 
 ```julia
@@ -906,7 +1010,7 @@ preview(plan)
 ```
 
 ```
-ReportPlan(300, "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
+ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
 ```
 
 `preview` prints what the plan will do and what it is expected to cost. The estimate comes from a
@@ -928,7 +1032,7 @@ calibrate!(output; path=path)
 ```
 
 ```
-CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 16.95251581104666, :phase => 14.058939546666762, :read => 0.7190324705503517, :profile => 68.2045540825601, :scalar => 1.2903505095562213), true)
+CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 15.85732893709193, :phase => 12.148267013216985, :read => 0.7724848441914216, :profile => 62.08176290752008, :scalar => 0.9073141429142682), true)
 ```
 
 ```julia
@@ -937,7 +1041,7 @@ estimate(plan)
 ```
 
 ```
-(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.3421510197795372), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.10034708690828868)], read_s = 2.889152998308015, compute_s = 1.442498106687826, total_s = 4.331651104995841, level = 8, cells = 1363520, sampled = true, calibrated = true)
+(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.2554437607442925), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.08670947063353755)], read_s = 3.1039306222636815, compute_s = 1.3421532313778302, total_s = 4.446083853641512, level = 8, cells = 1363520, sampled = true, calibrated = true)
 ```
 
 If the estimate is larger than you want to wait, `downsample` reduces the plan to fit a target
@@ -948,7 +1052,7 @@ downsample(plan, 20.0)
 ```
 
 ```
-ReportPlan(300, "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
+ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
 ```
 
 ## Which one do I want?
@@ -1676,12 +1780,13 @@ M_\mathrm{total} = \sum_i m_i .
 
     | Treatment | How the boundary is handled | Measured error |
     |---|---|---|
-    | **split, axis-aligned `Cuboid`** | analytic per-axis overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
-    | **split, curved boundary** (`Sphere`, `Cylinder`, shells, composites) | sub-sampled, `nsub` per axis (default 8) | ``-0.0015`` % on a 10 kpc sphere |
+    | **split, axis-aligned `Cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
+    | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
+    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub` sample points per axis | depends on how many cells two boundaries share |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |
     | **whole cells** (classic API default) | keep every cell the region touches | ``+12`` % on the same sphere, a strict **upper** bound |
 
-    So the split path is not "a bit better": it is accurate to the sub-sampling, and for an
+    So the split path is not "a bit better": it is accurate to the number of columns, and for an
     axis-aligned box to machine precision. That is what makes adjacent regions add up and a mass
     budget balance.
 
@@ -2322,10 +2427,12 @@ With `mode=:sum` the velocity components themselves (`:vx` and so on) are still 
 
 !!! note "`:sph` and `:voronoi` need a size for each particle"
     `:sph` spreads each particle over a kernel set by its smoothing length, and `:voronoi` gives
-    each pixel to the nearest particle, sized by its volume. `:voronoi` needs a `:volume` column,
-    `:sph` a `:volume` column or a smoothing length (`:subfind_hsml`). RAMSES star and dark matter particles have neither, so on RAMSES data these
-    two raise an error and `:mass` is the choice. They exist for moving-mesh and SPH gas (AREPO,
-    GADGET), whose readers live on the `multicode` branch, where they are also illustrated.
+    each pixel to the nearest particle, sized by its volume. `:sph` takes the length from a
+    `:volume` column or a smoothing length (`:subfind_hsml`), and otherwise from the distance to
+    the nearest neighbours (`sph_neighbours=32`), so it works on RAMSES stars and dark matter
+    too. `:voronoi` needs a `:volume` column, which RAMSES particles do not have, so there it
+    raises an error. It exists for moving-mesh gas (AREPO), whose reader lives on the
+    `multicode` branch.
 
 ## Masking
 
@@ -2549,7 +2656,7 @@ Only cell data (hydro, gravity, RT) have boundary cells. Particles, clumps and s
 
 | treatment | how to ask | the mass you get |
 |---|---|---|
-| split | region value, default `split=true` | exact, to the sampling accuracy of `nsub` |
+| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; spheres and tilted cylinders to a few parts in a million |
 | centre test | `split=false`, or classic `cell=false` | an estimate; can be too high or too low |
 | whole cells | classic `cell=true` (the classic default) | always too high: an upper bound |
 
@@ -2558,7 +2665,7 @@ region.
 
 | keyword (region values) | default | does |
 |---|---|---|
-| `nsub` | `8` | points per axis used to measure the fraction of a cell cut by a curved surface. A box aligned with the axes is computed exactly |
+| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; a cell cut by two combined regions is sampled with `nsub` points per axis. Boxes and cylinders along a box axis are computed exactly |
 | `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 
@@ -2911,7 +3018,7 @@ them by name and Mera builds them from the raw stored variables:
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
 info = getinfo(300, joinpath(MERA_EXAMPLES, "RAMSES/mw_L10"))
@@ -3474,7 +3581,7 @@ CairoMakie.activate!()
 # This page runs on mw_L10 output 300, a 48 kpc Milky-Way box with 640 CPU files.
 # Point MW at any RAMSES output or converted MERA file of your own: every step below
 # works the same either way.
-MW = get(ENV, "MERA_MW", "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10")
+MW = get(ENV, "MERA_MW", "/path/to/mw_L10")
 
 # the selection, written once
 args = ArgumentsType(lmax=9,
@@ -3625,7 +3732,7 @@ loadall: output 300 (RAMSES output), components: hydro, particles
 Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.54 ms/it)
 ✓ File processing complete! Combining results...
 ┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera ~/code-github/Mera.jl/src/read_data/RAMSES/getparticles.jl:246
+└ @ Mera src/read_data/RAMSES/getparticles.jl:246
 ```
 
 ```
@@ -4163,8 +4270,9 @@ to version control.
 
 Mera can also start the folder for you: `meraproject("my_analysis")` writes a `Project.toml`
 with the Mera you run now, a first `analysis.jl`, an `analysis.toml` for the title, authors and
-license, and a short README. `] instantiate` in that folder then installs Mera there and writes
-the `Manifest.toml`.
+license, a short README, and an `AGENTS.md` that tells a coding assistant in that folder to use
+Mera and where its rules are (`ai=false` leaves it out). `] instantiate` in that folder then
+installs Mera there and writes the `Manifest.toml`.
 
 ## Start Julia in the project
 
@@ -4805,7 +4913,7 @@ The two backends split the work differently, so check which one you are on:
   by memory bandwidth and typically gain 2 to 4×, not 8×.
 
 ```julia
-projection(gas,  [:sd, :T, :vx], :km_s)          # cells: threads over the three variables
+projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s])   # cells: threads over the three variables
 projection(part, :sd, max_threads=8)             # particles: threads inside the one map
 ```
 
