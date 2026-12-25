@@ -176,11 +176,9 @@ _dimcheck_stub(info) = _DimCheckStub(info)
     @test Mera._check_unit_dimension(nothing, :pc3) === nothing
     @test Mera._check_unit_dimension(:volume, :a_unit_that_does_not_exist) === nothing
 
-    # THE CHECK MUST NOT REACH PROJECTION. Projecting a density integrates it along the line of
-    # sight, so `projection(gas, :rho, unit=:Msol_pc2)` is a surface density and correct; with
-    # mode=:sum, `:sd` in `:Msol` is a total mass. The first version of this check lived in
-    # getunit — shared with projection/profile/flux — and rejected both. It now sits at the
-    # getvar boundary only. getunit itself must stay permissive:
+    # THE CHECK STAYS OUT OF getunit. getunit is also asked for factors that belong to no
+    # quantity (pixel sizes, ranges, weights), so it must stay permissive. The check runs at the
+    # callers instead: getvar, and the start of projection (tested in 06_projections.jl).
     @test getunit(info, :Msol_pc2) ≈ info.scale.Msol_pc2
     @test Mera.getunit(_dimcheck_stub(info), :rho, [:rho], [:Msol_pc2]) ≈ info.scale.Msol_pc2
 

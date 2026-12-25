@@ -31,13 +31,40 @@ end
 # bin edges: linear, :log (low edge clamped to smallest positive), or :equal (quantile-spaced, so
 # every bin holds ~the same number of points). `binsize` (opt-in) sets a fixed bin WIDTH instead of a
 # count: in xunit for linear, a dex (log10) step for :log, and disallowed for :equal.
-function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing)
+# scale=:log has no bin for a value at or below zero, so such values are left out. Say how many, for
+# which quantity, at every call: a share that is reported once per session and then never again
+# hides a 39 % loss in the second profile. verbose(false), or phase's verbose=false, silences it.
+function _log_drop_note(v, name, verbose::Bool)
+    verbose || return nothing
+    n = length(v)
+    k = count(x -> isfinite(x) && x <= 0, v)
+    k == 0 && return nothing
+    what = name === nothing ? "the values" : ":$name"
+    @warn "scale=:log: $k of $n values of $what are not positive and are left out " *
+          "($(round(100k / n, digits=1)) %)."
+    return nothing
+end
+
+# Empty data have nothing to bin. Said here in words, instead of "no finite values to bin" from deep
+# inside the binning.
+function _check_binning_not_empty(dataobject, fname::AbstractString)
+    hasproperty(dataobject, :data) && isempty(dataobject.data) && throw(ArgumentError(
+        "$fname: the data hold no cells or particles, so there is nothing to bin.\n" *
+        "  A region or a filter left nothing over. In a loop over outputs, skip such a case\n" *
+        "  first: `isempty(data.data) && continue`."))
+    return nothing
+end
+
+function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing, verbose::Bool=true)
     # range from the data extrema (auto) or an explicit user range. Non-finite (NaN/Inf) values must
     # not reach extrema/quantile/range: extrema throws on NaN, and Inf produces non-finite edges that
     # corrupt bin assignment. Drop them once here (auto), and reject a non-finite explicit range.
     if rng === nothing
         vfin = filter(isfinite, v)
-        isempty(vfin) && throw(ArgumentError("binning: no finite values to bin"))
+        isempty(vfin) && throw(ArgumentError(isempty(v) ?
+            "binning: no finite values to bin, because there are no values: the mask selects no " *
+            "cells or particles" :
+            "binning: no finite values to bin: all $(length(v)) values are NaN or Inf"))
         lo, hi = extrema(vfin)
     else
         lo, hi = Float64(rng[1]), Float64(rng[2])
@@ -48,7 +75,7 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing)
             pos = filter(x -> isfinite(x) && x > 0, v)
             isempty(pos) && throw(ArgumentError("log scale requires positive values, but none are positive"))
             lo = minimum(pos)
-            @warn "scale=:log: non-positive values are dropped (they have no log bin)" maxlog=1
+            _log_drop_note(v, name, verbose)
         end
         hi <= 0 && throw(ArgumentError("log-scale upper bound must be positive (got $hi)"))
         # every value the same (uniform initial conditions): one dex around it, so it lands in a bin
@@ -318,8 +345,10 @@ function _reduce_one(members, nb::Int, y, w, sumw, sumw2, qs, statistic;
 end
 
 # bin x and the summed weight, plus the geometry/cumulative/normalize extras (shared by 1d & Nd).
-function _profile_base(x, w, nbins::Int, xrange, scale::Symbol, edges, geometry, cumulative, normalize; binsize=nothing)
-    edges = edges === nothing ? _bin_edges(x, xrange, scale, nbins; binsize=binsize) : collect(float.(edges))
+function _profile_base(x, w, nbins::Int, xrange, scale::Symbol, edges, geometry, cumulative, normalize;
+                       binsize=nothing, xname=nothing, verbose::Bool=true)
+    edges = edges === nothing ? _bin_edges(x, xrange, scale, nbins; binsize=binsize, name=xname, verbose=verbose) :
+                                collect(float.(edges))
     nb = length(edges) - 1
     centres = (edges[1:end-1] .+ edges[2:end]) ./ 2
     members = _bin_members(x, edges, nb)
@@ -335,9 +364,11 @@ end
 # Optional: explicit `edges`, shell-volume `density` (geometry), `cumulative`, custom `statistic`, `normalize`.
 function _profile1d(x, w, y, nbins::Int, xrange, scale::Symbol, quantiles;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
-        binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing)
+        binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
+        xname=nothing, verbose::Bool=true)
     nb, members, sumw, sumw2, head, extra =
-        _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize; binsize=binsize)
+        _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
+                      binsize=binsize, xname=xname, verbose=verbose)
     y === nothing && return merge(head, extra)
     r = _reduce_one(members, nb, y, w, sumw, sumw2, collect(float.(quantiles)), statistic;
                     nboot=nboot, ci_level=ci_level, ci_method=ci_method, rng=rng)
@@ -347,9 +378,11 @@ end
 # multi-field reduction: bin x ONCE, reduce every value field → `fields` keyed by field name.
 function _profileNd(x, w, ys, yvars, nbins::Int, xrange, scale::Symbol, quantiles;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
-        binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing)
+        binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
+        xname=nothing, verbose::Bool=true)
     nb, members, sumw, sumw2, head, extra =
-        _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize; binsize=binsize)
+        _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
+                      binsize=binsize, xname=xname, verbose=verbose)
     qs = collect(float.(quantiles))
     fld = NamedTuple{Tuple(Symbol.(yvars))}(
         Tuple(_reduce_one(members, nb, y, w, sumw, sumw2, qs, statistic;
@@ -430,6 +463,7 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         xunit::Symbol=:standard, unit::Symbol=:standard, center=[:bc], range_unit::Symbol=:standard,
         center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
+    _check_binning_not_empty(dataobject, "profile")
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     bsz = _resolve_binsize(binsize, dataobject.info, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
@@ -443,7 +477,8 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         ys = [Float64.(getvar(dataobject, yv, unit, center=center, center_unit=cu))[sel] for yv in yvars]
         res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                         binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng)
+                         binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                         xname=xvar, verbose=checkverbose(true))
         return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvars, xunit=xunit, unit=unit, source=:data,
                            info=dataobject.info))
     end
@@ -451,7 +486,8 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         Float64.(getvar(dataobject, yvar, unit, center=center, center_unit=cu))[sel]
     res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng)
+                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                     xname=xvar, verbose=checkverbose(true))
     return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvar, xunit=xunit, unit=unit, source=:data,
                        info=dataobject.info))
 end
@@ -529,7 +565,8 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
     fin = isfinite.(xv) .& isfinite.(yv) .& isfinite.(wv)
     res = _profile1d(xv[fin], wv[fin], yv[fin], nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng)
+                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                     xname=xvar, verbose=checkverbose(true))
     # carry the mapped variable's unit (from the projection) so the return matches data-`profile`'s
     # contract, which also reports `unit`.
     munit = isdefined(m, :maps_unit) ? get(m.maps_unit, var, :standard) : :standard
@@ -584,6 +621,7 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
         center=[:bc], range_unit::Symbol=:standard, center_unit=nothing, mask=[false],
         xbinsize=nothing, ybinsize=nothing, weight_unit::Symbol=:standard,
         verbose::Bool=true)    # nothing to print, accepted as in the other Mera functions
+    _check_binning_not_empty(dataobject, "phase")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)   # physical bin widths → axis units
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)
@@ -599,7 +637,8 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
     res = _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
                    xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
                    xbinsize=xbsz, ybinsize=ybsz,
-                   weight=_wprov(weight), weight_unit=weight_unit)
+                   weight=_wprov(weight), weight_unit=weight_unit,
+                   xname=xvar, yname=yvar, verbose=checkverbose(verbose))
     return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, xunit=xunit, yunit=yunit, cunit=cunit,
                        source=:data, info=dataobject.info))
 end
@@ -641,7 +680,8 @@ function phase(m::DataMapsType, xvar::Symbol, yvar::Symbol, cvar=nothing; weight
                    nbx, nby, xrange, yrange, xscale, yscale;
                    xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
                    xbinsize=_mapbs(xbinsize), ybinsize=_mapbs(ybinsize),
-                   weight=_wprov(weight), weight_unit=wu)
+                   weight=_wprov(weight), weight_unit=wu,
+                   xname=xvar, yname=yvar, verbose=checkverbose(true))
     return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, source=:map, info=m.info))
 end
 
@@ -688,11 +728,14 @@ end
 
 function _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
         xedges=nothing, yedges=nothing, normalize::Symbol=:none, cstat=:mean, quantiles=[0.16,0.5,0.84],
-        xbinsize=nothing, ybinsize=nothing, weight=nothing, weight_unit=:standard)
+        xbinsize=nothing, ybinsize=nothing, weight=nothing, weight_unit=:standard,
+        xname=nothing, yname=nothing, verbose::Bool=true)
     normalize in (:none, :sum, :pdf) ||
         throw(ArgumentError("normalize must be :none, :sum or :pdf (got :$normalize)"))
-    xe = xedges === nothing ? _bin_edges(x, xrange, xscale, nbx; binsize=xbinsize) : collect(float.(xedges))
-    ye = yedges === nothing ? _bin_edges(y, yrange, yscale, nby; binsize=ybinsize) : collect(float.(yedges))
+    xe = xedges === nothing ? _bin_edges(x, xrange, xscale, nbx; binsize=xbinsize, name=xname, verbose=verbose) :
+                              collect(float.(xedges))
+    ye = yedges === nothing ? _bin_edges(y, yrange, yscale, nby; binsize=ybinsize, name=yname, verbose=verbose) :
+                              collect(float.(yedges))
     nbx = length(xe) - 1; nby = length(ye) - 1
     needmembers = cv !== nothing && cstat !== :mean
     H = zeros(nbx, nby); CW = cv === nothing ? nothing : zeros(nbx, nby)
@@ -1095,12 +1138,16 @@ function _phase3d(x, y, z, w, cv, nbx, nby, nbz, xrange, yrange, zrange, xscale,
         weight=nothing, weight_unit::Symbol=:standard,
         xbinsize=nothing, ybinsize=nothing, zbinsize=nothing,
         xedges=nothing, yedges=nothing, zedges=nothing, normalize::Symbol=:none,
-        cstat=:mean, quantiles=[0.16,0.5,0.84])
+        cstat=:mean, quantiles=[0.16,0.5,0.84], xname=nothing, yname=nothing, zname=nothing,
+        verbose::Bool=true)
     normalize in (:none, :sum, :pdf) ||
         throw(ArgumentError("normalize must be :none, :sum or :pdf (got :$normalize)"))
-    xe = xedges === nothing ? _bin_edges(x, xrange, xscale, nbx; binsize=xbinsize) : collect(float.(xedges))
-    ye = yedges === nothing ? _bin_edges(y, yrange, yscale, nby; binsize=ybinsize) : collect(float.(yedges))
-    ze = zedges === nothing ? _bin_edges(z, zrange, zscale, nbz; binsize=zbinsize) : collect(float.(zedges))
+    xe = xedges === nothing ? _bin_edges(x, xrange, xscale, nbx; binsize=xbinsize, name=xname, verbose=verbose) :
+                              collect(float.(xedges))
+    ye = yedges === nothing ? _bin_edges(y, yrange, yscale, nby; binsize=ybinsize, name=yname, verbose=verbose) :
+                              collect(float.(yedges))
+    ze = zedges === nothing ? _bin_edges(z, zrange, zscale, nbz; binsize=zbinsize, name=zname, verbose=verbose) :
+                              collect(float.(zedges))
     nbx = length(xe) - 1; nby = length(ye) - 1; nbz = length(ze) - 1
     needmembers = cv !== nothing && cstat !== :mean      # 3-D member lists are memory-heavy → only when asked
     H = zeros(nbx, nby, nbz); CW = cv === nothing ? nothing : zeros(nbx, nby, nbz)
@@ -1169,6 +1216,7 @@ function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=no
         center=[:bc], range_unit::Symbol=:standard, center_unit=nothing, normalize::Symbol=:none, mask=[false],
         xbinsize=nothing, ybinsize=nothing, zbinsize=nothing, cstat=:mean, quantiles=[0.16,0.5,0.84],
         weight_unit::Symbol=:standard)
+    _check_binning_not_empty(dataobject, "profile3d")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)
@@ -1186,5 +1234,6 @@ function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=no
     return _phase3d(x, y, z, w, cv, nb[1], nb[2], nb[3],
                     xrange, yrange, zrange, xscale, yscale, zscale; normalize=normalize,
                     xbinsize=xbsz, ybinsize=ybsz, zbinsize=zbsz, cstat=cstat, quantiles=quantiles,
-                    weight=_wprov(weight), weight_unit=weight_unit)
+                    weight=_wprov(weight), weight_unit=weight_unit,
+                    xname=xvar, yname=yvar, zname=zvar, verbose=checkverbose(true))
 end

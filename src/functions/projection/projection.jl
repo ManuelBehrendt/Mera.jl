@@ -1182,3 +1182,30 @@ function loadmap(filename::AbstractString; verbose::Bool=true)
     return p
 end
 
+
+# ------------------------------------------------------------------------------------
+# Checks that run before any projection work, for cells (hydro, RT, hydro + gravity) and particles
+
+# A unit must have the dimension of its quantity, in every mode: a mass-weighted mean of :rho is a
+# density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
+# give numbers without meaning and no warning. Same rule and same message as getvar
+# (`_check_unit_dimension`); quantities outside its table, :standard and USER_UNITS pass as before.
+# Units pair with vars by position, a var without a unit is in :standard (as in `getunit`).
+function _check_projection_units(vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
+    for (i, v) in enumerate(vars)
+        u = length(units) >= i ? units[i] : :standard
+        u === :standard || _check_unit_dimension(_canon_var(v), u)
+    end
+    return nothing
+end
+
+
+# An empty selection has nothing to lay on the pixels. Without this check projection read the first
+# row of the table to find its columns and stopped with a BoundsError.
+function _check_projection_not_empty(dataobject, what::AbstractString)
+    isempty(dataobject.data) && throw(ArgumentError(
+        "projection: the data hold no $what, so there is nothing to project.\n" *
+        "  A region or a filter left nothing over. In a loop over outputs, skip such a case\n" *
+        "  before projecting: `isempty(data.data) && continue`."))
+    return nothing
+end
