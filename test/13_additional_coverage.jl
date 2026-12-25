@@ -555,4 +555,16 @@ end
     @test Mera._progress_finish!(nothing) === nothing
 end
 
+@testset "precompile workload on the shipped RAMSES output" begin
+    # the workload swallows its errors, so a broken step would only show as a slow first call
+    info = getinfo(2, Mera._MINI_RAMSES; verbose=false)
+    gas  = gethydro(info; verbose=false, show_progress=false)
+    part = getparticles(info; verbose=false, show_progress=false)
+    @test length(gas.data) == 512
+    @test length(part.data) == 64
+    @test all(==(1), getvar(part, :family))
+    @test sum(getvar(part, :mass)) ≈ 0.01
+    @test Mera._first_steps_workload() === nothing
+end
+
 end  # @testset "Helper & Overview Functions"

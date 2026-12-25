@@ -1,5 +1,6 @@
 &RUN_PARAMS
 hydro=.true.
+pic=.true.
 ncontrol=1
 nrestart=0
 nremap=0
@@ -10,10 +11,13 @@ nstepmax=1
 levelmin=3
 levelmax=5
 ngridmax=2000
+npartmax=1000
 nexpand=1
 boxlen=1.0
 /
 &INIT_PARAMS
+filetype='ascii'
+initfile(1)='.'
 nregion=7
 region_type(1)='square'
 region_type(2)='square'

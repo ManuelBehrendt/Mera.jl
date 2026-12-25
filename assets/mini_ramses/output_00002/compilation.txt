@@ -1,5 +1,5 @@
- compile date    = 12/24/26-16:45:28
- compile command = make  -- MPI=1 SOLVER=hydro NDIM=3
+ compile date    = 09/27/26-15:14:33
+ compile command = /Applications/Xcode.app/Contents/Developer/usr/bin/make MPIF90=/opt/local/bin/mpif90 MPI=1 SOLVER=hydro NDIM=3
  patch dir       = 
  remote repo     = 
  local branch    = 
