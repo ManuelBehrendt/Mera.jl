@@ -122,6 +122,7 @@ if isempty(_focus)
         tinclude("98_reader_cells_tests.jl")       # the readers keep cells in chunked columns: same bits with tiny chunks
         tinclude("99_amroverview_tests.jl")        # the AMR structure from the amr file headers equals what the readers load
         tinclude("100_projection_checks_tests.jl")  # projection/profile/phase: wrong units, empty data, log axes
+        tinclude("101_column_deposit_tests.jl")     # data-free: adding up columns of cells first changes no map
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities

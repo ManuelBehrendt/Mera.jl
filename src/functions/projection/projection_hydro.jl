@@ -862,6 +862,10 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
             @assert length(data_dict[var]) == n_coords "Data for $var length mismatch: $(length(data_dict[var])) != $n_coords"
         end
 
+        # The table is sorted by level (its primary key), so the cells of a level are one range.
+        levels_sorted = issorted(leveldata)
+        weights_scaled = weight_scale == 1 ? weightval : weightval .* weight_scale
+
         if show_progress
             p = 1 # show updates
         else
@@ -982,14 +986,14 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                     
                     # Process all levels for this variable
                     for level = lmin:simlmax
-                        mask_level = leveldata .== level
+                        rows = _level_rows(leveldata, level, levels_sorted)
                         
-                        if any(mask_level)
-                            # Get level data
-                            x_level = xval[mask_level]
-                            y_level = yval[mask_level]
-                            values_level = data_dict[var][mask_level]
-                            weights_level = weightval[mask_level] * weight_scale
+                        if !isempty(rows)
+                            # Views of this level's cells, no copies
+                            x_level = view(xval, rows)
+                            y_level = view(yval, rows)
+                            values_level = view(data_dict[var], rows)
+                            weights_level = view(weights_scaled, rows)
                             
                             # NOTE: a geometric-centre-correction hook into Main was removed here. It called
                             # Main.get_center_correction / Main.initialize_geometric_correction — functions that
@@ -1019,7 +1023,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                                 (var == :ekin || var == :etherm ||
                                                  var == :volume)
                             if var == :sd || var == :mass || extensive_sum_var
-                                unity_weights = ones(Float64, length(weights_level))
+                                unity_weights = _UnitWeights(length(rows))
                                 map_amr_cells_to_grid!(var_grid, var_weights,
                                                      x_level, y_level, values_level, unity_weights,
                                                      level, grid_extent, (length1, length2), boxlen)
@@ -1080,16 +1084,16 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
             # SEQUENTIAL PATH: Original level-by-level processing with progress bar
             #if show_progress p = Progress(simlmax-lmin) end
             @showprogress p for level = lmin:simlmax #@showprogress 1 ""
-                mask_level = leveldata .== level
+                rows = _level_rows(leveldata, level, levels_sorted)
 
                 # Only process if there are cells at this level
-                if any(mask_level)
-                    # Get coordinates and data for this level
+                if !isempty(rows)
+                    # Views of this level's cells, no copies.
                     # Note: all arrays (xval, yval, leveldata, weightval, data_dict) 
                     # are already consistently masked in prep_data
-                    x_level = xval[mask_level]
-                    y_level = yval[mask_level]
-                    weights_level = weightval[mask_level] * weight_scale  # Apply weight unit scaling
+                    x_level = view(xval, rows)
+                    y_level = view(yval, rows)
+                    weights_level = view(weights_scaled, rows)
                     
                     # NOTE: a geometric-centre-correction hook into Main was removed here. It called
                     # Main.get_center_correction / Main.initialize_geometric_correction — functions that
@@ -1099,7 +1103,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                     
                     # Process each variable for this level
                     for var in keys(data_dict)
-                        values_level = data_dict[var][mask_level]
+                        values_level = view(data_dict[var], rows)
 
                         # Branching rule -- MUST match the threaded path above:
                         #
@@ -1116,7 +1120,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                             (var == :ekin || var == :etherm ||
                                              var == :volume)
                         if var == :sd || var == :mass || extensive_sum_var
-                            unity_weights = ones(Float64, length(weights_level))
+                            unity_weights = _UnitWeights(length(rows))
                             map_amr_cells_to_grid!(final_grids[var], final_weights[var],
                                                  x_level, y_level, values_level, unity_weights,
                                                  level, grid_extent, grid_resolution, boxlen)
@@ -1993,7 +1997,9 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
                     end
                 elseif ivar == :sd || ivar == :mass
                     # Surface density and mass variables - always use hydro mass data with consistent masking
-                    if use_mask
+                    if weighting === :mass && gravity_data === nothing
+                        data_dict[ivar] = weightval          # the weights are these masses already
+                    elseif use_mask
                         mass_full = getvar(dataobject, :mass, center=center, center_unit=range_unit)
                         data_dict[ivar] = mass_full[final_mask]
                     else
@@ -2069,6 +2075,16 @@ end
 # CORE AMR CELL-TO-GRID MAPPING FUNCTION
 # ===============================================================
 
+# The rows of one level: a range where the table is sorted by level, else the matching rows.
+_level_rows(leveldata, level, sorted::Bool) = sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
+
+# Weights of one for every cell, without storing them.
+struct _UnitWeights <: AbstractVector{Float64}
+    n::Int
+end
+Base.size(w::_UnitWeights) = (w.n,)
+Base.@propagate_inbounds Base.getindex(w::_UnitWeights, i::Int) = (@boundscheck checkbounds(w, i); 1.0)
+
 """
     map_amr_cells_to_grid!(grid, weight_grid, x_coords, y_coords, values, weights, 
                           level, grid_extent, grid_resolution, boxlen)
@@ -2107,114 +2123,112 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
                                values::AbstractVector{Float64}, weights::AbstractVector{Float64}, 
                                level::Int, grid_extent::NTuple{4,Float64}, 
                                grid_resolution::NTuple{2,Int}, boxlen::Float64)
-    
-    # Pre-compute constants outside loops with explicit types
-    cell_size::Float64 = boxlen / (2^level)
-    half_cell::Float64 = cell_size * 0.5
-    cell_area::Float64 = cell_size * cell_size
-    
-    pixel_size_x::Float64 = (grid_extent[2] - grid_extent[1]) / grid_resolution[1]
-    pixel_size_y::Float64 = (grid_extent[4] - grid_extent[3]) / grid_resolution[2]
-    inv_pixel_size_x::Float64 = 1.0 / pixel_size_x
-    inv_pixel_size_y::Float64 = 1.0 / pixel_size_y
-    
-    # Grid boundaries with explicit types
-    x_min::Float64, x_max::Float64 = grid_extent[1], grid_extent[2] 
-    y_min::Float64, y_max::Float64 = grid_extent[3], grid_extent[4]
-    
-    # Pre-compute grid resolution bounds for bounds checking with explicit types
-    max_ix::Int = grid_resolution[1]
-    max_iy::Int = grid_resolution[2]
-    
-    # The coordinates are always the 1-based cell indices of this level (cx, cy of the table),
-    # so the centre of a cell is at (index - 0.5) * cell_size. No detection is needed.
     n_cells = length(x_coords)
-    @inbounds for i in 1:n_cells
-        # CONSERVATIVE COORDINATE TRANSFORMATION
-        # Use original RAMSES approach but with fallback for edge cases
-        # CORRECTED COORDINATE TRANSFORMATION FOR 1-BASED GRID INDICES
-        x_phys::Float64 = (x_coords[i] - 0.5) * cell_size
-        
-        y_phys::Float64 = (y_coords[i] - 0.5) * cell_size
-        
-        # Cell boundaries in physical coordinates with explicit types
-        cell_x_min::Float64 = x_phys - half_cell
-        cell_x_max::Float64 = x_phys + half_cell
-        cell_y_min::Float64 = y_phys - half_cell
-        cell_y_max::Float64 = y_phys + half_cell
-        
-        # IMPROVED PIXEL MAPPING: More robust boundary handling to reduce empty spots
-        # Find overlapping grid cells using safer boundary computation
-        ix_start::Int = max(1, Int(floor((cell_x_min - x_min) * inv_pixel_size_x)) + 1)
-        ix_end::Int = min(max_ix, Int(ceil((cell_x_max - x_min) * inv_pixel_size_x)))
-        iy_start::Int = max(1, Int(floor((cell_y_min - y_min) * inv_pixel_size_y)) + 1)
-        iy_end::Int = min(max_iy, Int(ceil((cell_y_max - y_min) * inv_pixel_size_y)))
-        
-        # CONSERVATIVE BOUNDARY HANDLING: Only apply if cell actually overlaps grid
-        if !(cell_x_max < x_min || cell_x_min > x_max || cell_y_max < y_min || cell_y_min > y_max)
-            # Ensure at least one pixel is covered if cell center is in grid
-            cell_center_x = x_phys
-            cell_center_y = y_phys
-            
-            if (x_min <= cell_center_x <= x_max && y_min <= cell_center_y <= y_max)
-                # Cell center is in grid - make sure center pixel is included
-                center_ix = max(1, min(max_ix, Int(floor((cell_center_x - x_min) * inv_pixel_size_x)) + 1))
-                center_iy = max(1, min(max_iy, Int(floor((cell_center_y - y_min) * inv_pixel_size_y)) + 1))
-                
-                ix_start = min(ix_start, center_ix)
-                ix_end = max(ix_end, center_ix)
-                iy_start = min(iy_start, center_iy)
-                iy_end = max(iy_end, center_iy)
-            end
-            
-            # Ensure we have a valid range
-            if ix_start <= ix_end && iy_start <= iy_end
-                # Pre-compute weight contribution for this cell with explicit types
-                weight_val::Float64 = weights[i]
-                value_weight::Float64 = values[i] * weight_val
+    n_cells == 0 && return nothing
+    cell_size = boxlen / (2^level)
 
-                # First pass: the cell↔grid overlap area that actually lies INSIDE the grid. Using
-                # this (rather than the full cell_area) as the deposit denominator conserves the
-                # cell's full weight even when its footprint is clipped by a subregion / box edge —
-                # the clipped overhang is folded onto the in-grid pixels instead of being dropped
-                # (which lost ~0.5–1.2% of a subregion's mass). Interior cells are UNCHANGED: their
-                # in-grid overlap equals cell_area, so the fractions are identical to before.
-                total_overlap::Float64 = 0.0
-                for ix::Int in ix_start:ix_end
-                    pix_x_min0::Float64 = x_min + (ix-1) * pixel_size_x
-                    ox0::Float64 = max(0.0, min(cell_x_max, pix_x_min0 + pixel_size_x) - max(cell_x_min, pix_x_min0))
-                    ox0 > 0.0 || continue
-                    for iy::Int in iy_start:iy_end
-                        pix_y_min0::Float64 = y_min + (iy-1) * pixel_size_y
-                        oy0::Float64 = max(0.0, min(cell_y_max, pix_y_min0 + pixel_size_y) - max(cell_y_min, pix_y_min0))
-                        total_overlap += ox0 * oy0
-                    end
-                end
-
-                if total_overlap > 0.0
-                    inv_total::Float64 = 1.0 / total_overlap
-                    # Distribute cell value among overlapping pixels
-                    for ix::Int in ix_start:ix_end
-                        pix_x_min::Float64 = x_min + (ix-1) * pixel_size_x
-                        pix_x_max::Float64 = pix_x_min + pixel_size_x
-                        overlap_x::Float64 = max(0.0, min(cell_x_max, pix_x_max) - max(cell_x_min, pix_x_min))
-                        if overlap_x > 0.0  # Early exit if no x overlap
-                            for iy::Int in iy_start:iy_end
-                                pix_y_min::Float64 = y_min + (iy-1) * pixel_size_y
-                                pix_y_max::Float64 = pix_y_min + pixel_size_y
-                                overlap_y::Float64 = max(0.0, min(cell_y_max, pix_y_max) - max(cell_y_min, pix_y_min))
-                                if overlap_y > 0.0  # Early exit if no y overlap
-                                    overlap_fraction::Float64 = (overlap_x * overlap_y) * inv_total
-                                    grid[ix, iy]        += value_weight * overlap_fraction
-                                    weight_grid[ix, iy] += weight_val   * overlap_fraction
-                                end
-                            end
-                        end
-                    end
-                end
+    # Cells of one column (same x and y index on this level) cover the same pixels with the same
+    # overlap fractions. Sum them along the line of sight first and deposit each column once: the
+    # map is the same up to rounding, and the number of deposits falls from cells to columns.
+    # Only where cells share columns often enough to pay for the two extra arrays.
+    if eltype(x_coords) <: Integer && eltype(y_coords) <: Integer
+        x_lo, x_hi = extrema(x_coords)
+        y_lo, y_hi = extrema(y_coords)
+        nx = Int(x_hi - x_lo) + 1
+        ny = Int(y_hi - y_lo) + 1
+        if 2 * nx * ny <= n_cells
+            col_value  = zeros(Float64, nx, ny)
+            col_weight = zeros(Float64, nx, ny)
+            @inbounds for i in 1:n_cells
+                a = Int(x_coords[i] - x_lo) + 1
+                b = Int(y_coords[i] - y_lo) + 1
+                w = weights[i]
+                col_value[a, b]  += values[i] * w
+                col_weight[a, b] += w
             end
+            @inbounds for b in 1:ny, a in 1:nx
+                v = col_value[a, b]
+                w = col_weight[a, b]
+                v == 0.0 && w == 0.0 && continue          # no cell in this column
+                _deposit_footprint!(grid, weight_grid, a + x_lo - 1, b + y_lo - 1, v, w,
+                                    cell_size, grid_extent, grid_resolution)
+            end
+            return nothing
         end
     end
+
+    @inbounds for i in 1:n_cells
+        w = weights[i]
+        _deposit_footprint!(grid, weight_grid, x_coords[i], y_coords[i], values[i] * w, w,
+                            cell_size, grid_extent, grid_resolution)
+    end
+    return nothing
+end
+
+# Spread one footprint (a cell, or a column of cells) over the pixels it covers, by overlap area.
+# `cx`, `cy` are the 1-based cell indices on the level; `value_weight` and `weight_val` are the
+# sums to deposit.
+@inline function _deposit_footprint!(grid, weight_grid, cx, cy, value_weight::Float64, weight_val::Float64,
+                                     cell_size::Float64, grid_extent::NTuple{4,Float64}, grid_resolution::NTuple{2,Int})
+    x_min, x_max, y_min, y_max = grid_extent
+    max_ix, max_iy = grid_resolution
+    pixel_size_x = (x_max - x_min) / max_ix
+    pixel_size_y = (y_max - y_min) / max_iy
+    inv_pixel_size_x = 1.0 / pixel_size_x
+    inv_pixel_size_y = 1.0 / pixel_size_y
+    half_cell = 0.5 * cell_size
+
+    x_phys = (cx - 0.5) * cell_size
+    y_phys = (cy - 0.5) * cell_size
+    cell_x_min = x_phys - half_cell
+    cell_x_max = x_phys + half_cell
+    cell_y_min = y_phys - half_cell
+    cell_y_max = y_phys + half_cell
+    (cell_x_max < x_min || cell_x_min > x_max || cell_y_max < y_min || cell_y_min > y_max) && return nothing
+
+    ix_start = max(1, Int(floor((cell_x_min - x_min) * inv_pixel_size_x)) + 1)
+    ix_end   = min(max_ix, Int(ceil((cell_x_max - x_min) * inv_pixel_size_x)))
+    iy_start = max(1, Int(floor((cell_y_min - y_min) * inv_pixel_size_y)) + 1)
+    iy_end   = min(max_iy, Int(ceil((cell_y_max - y_min) * inv_pixel_size_y)))
+    if x_min <= x_phys <= x_max && y_min <= y_phys <= y_max
+        # the centre is in the grid: its pixel is always included
+        center_ix = max(1, min(max_ix, Int(floor((x_phys - x_min) * inv_pixel_size_x)) + 1))
+        center_iy = max(1, min(max_iy, Int(floor((y_phys - y_min) * inv_pixel_size_y)) + 1))
+        ix_start = min(ix_start, center_ix); ix_end = max(ix_end, center_ix)
+        iy_start = min(iy_start, center_iy); iy_end = max(iy_end, center_iy)
+    end
+    (ix_start <= ix_end && iy_start <= iy_end) || return nothing
+
+    # First pass: the overlap area that lies INSIDE the grid. Using it (rather than the full cell
+    # area) as the denominator conserves the full weight even when the footprint is clipped by a
+    # subregion or the box edge: the overhang is folded onto the pixels in the grid.
+    total_overlap = 0.0
+    @inbounds for ix in ix_start:ix_end
+        px = x_min + (ix - 1) * pixel_size_x
+        ox = max(0.0, min(cell_x_max, px + pixel_size_x) - max(cell_x_min, px))
+        ox > 0.0 || continue
+        for iy in iy_start:iy_end
+            py = y_min + (iy - 1) * pixel_size_y
+            total_overlap += ox * max(0.0, min(cell_y_max, py + pixel_size_y) - max(cell_y_min, py))
+        end
+    end
+    total_overlap > 0.0 || return nothing
+
+    inv_total = 1.0 / total_overlap
+    @inbounds for ix in ix_start:ix_end
+        px = x_min + (ix - 1) * pixel_size_x
+        ox = max(0.0, min(cell_x_max, px + pixel_size_x) - max(cell_x_min, px))
+        ox > 0.0 || continue
+        for iy in iy_start:iy_end
+            py = y_min + (iy - 1) * pixel_size_y
+            oy = max(0.0, min(cell_y_max, py + pixel_size_y) - max(cell_y_min, py))
+            oy > 0.0 || continue
+            fraction = (ox * oy) * inv_total
+            grid[ix, iy]        += value_weight * fraction
+            weight_grid[ix, iy] += weight_val   * fraction
+        end
+    end
+    return nothing
 end
 
 

@@ -282,7 +282,10 @@ function get_data(  dataobject::HydroDataType,
             selected_unit = getunit(dataobject, :mass, vars, units)
             # Use masked_data instead of calling getmass which uses original dataobject.data
             if isamr
-                vars_dict[:mass] = select( masked_data, (:rho, :level)=>p->p.rho * (boxlen / 2^p.level)^3 ) .* selected_unit
+                # one cell volume per level, looked up instead of computed for every cell
+                level = select(masked_data, :level)
+                volume = [(boxlen / 2^l)^3 for l in 0:maximum(level; init=0)]
+                vars_dict[:mass] = select(masked_data, :rho) .* getindex.(Ref(volume), level .+ 1) .* selected_unit
             else # if uniform grid
                 vars_dict[:mass] = select( masked_data, :rho=>p->p * (boxlen / 2^lmax)^3 ) .* selected_unit
             end
