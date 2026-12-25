@@ -474,17 +474,19 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 captured_text = ""
                 result_ref = Ref{Any}(nothing)
                 err_ref = Ref{Any}(nothing)
-                output_buffer = IOBuffer()
-                
+                # stdout can be redirected to a file but not to an IOBuffer (a MethodError on
+                # Julia 1.12), so the output goes to a temporary file
+                capture_path, capture_io = mktemp()
+
                 # Create task with proper error handling
                 task = @async begin
                     try
-                        # Redirect stdout to buffer
                         old_stdout = stdout
-                        redirect_stdout(output_buffer)
+                        redirect_stdout(capture_io)
                         try
                             result_ref[] = capture_output()
                         finally
+                            flush(capture_io)
                             redirect_stdout(old_stdout)
                         end
                     catch e
@@ -512,9 +514,12 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 
                 # Extract captured output
                 try
-                    captured_text = String(take!(output_buffer))
+                    flush(capture_io); close(capture_io)
+                    captured_text = read(capture_path, String)
                 catch
                     captured_text = ""
+                finally
+                    rm(capture_path; force=true)
                 end
                 
                 # Add timeout message if needed
