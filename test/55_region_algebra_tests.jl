@@ -466,6 +466,31 @@ using IndexedTables   # used below; do not rely on another test file importing i
         @test vol(cylinder(0.3, 0.05; axis=[1e-9,0,1], k...)) ≈ pi*0.3^2*0.1 rtol=1e-3
     end
 
+    @testset "a hint when a region holds nothing or everything" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=4).gas
+        function said(f)
+            Mera.reset_hints()
+            path, io = mktemp()
+            redirect_stdout(io) do; f(); end
+            close(io); txt = read(path, String); rm(path); txt
+        end
+        t = said(() -> subregion(gas, sphere(1e-6; center=[:bc], range_unit=:kpc)))
+        @test occursin("holds none of the", t) && occursin("range_unit = :kpc", t)
+        t = said(() -> subregion(gas, cuboid(xrange=[-1,1], yrange=[-1,1], zrange=[-1,1];
+                                             center=[:bc], range_unit=:standard)))
+        @test occursin("holds all", t) && occursin("range_unit = :standard", t)
+        t = said(() -> subregion(gas, :sphere; radius=0.01, center=[20., 20., 20.]))   # symbol form, kpc read as box units
+        @test occursin("holds none of the", t) && occursin("range_unit = :standard", t)
+        @test !occursin("Hint", said(() -> subregion(gas, sphere(0.2; center=[:bc], range_unit=:standard))))
+        @test said(() -> subregion(gas, sphere(1e-6; center=[:bc]); verbose=false)) == ""
+        # once per session
+        Mera.reset_hints()
+        redirect_stdout(devnull) do; subregion(gas, sphere(1e-6; center=[:bc])); end
+        path, io = mktemp()
+        redirect_stdout(io) do; subregion(gas, sphere(1e-6; center=[:bc])); end
+        close(io); @test !occursin("Hint", read(path, String)); rm(path)
+    end
+
     @testset "small regions do not vanish" begin
         gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # cells of 1/32 of the box
         box = gas.boxlen

@@ -53,7 +53,19 @@ julia> s = subregion(gas, :cuboid; xrange=[-5, 5], yrange=[-5, 5], zrange=[-1, 1
 
 See also [`shellregion`](@ref), and the region form of `subregion` above.
 """
-function subregion(dataobject::DataSetType, shape::Symbol=:cuboid;
+function subregion(dataobject::DataSetType, shape::Symbol=:cuboid; kwargs...)
+    out = _subregion_shape(dataobject, shape; kwargs...)
+    # the same keyword resolution as below: a keyword given directly, else myargs, else the default
+    myargs = get(kwargs, :myargs, ArgumentsType())
+    unit = get(kwargs, :range_unit, myargs.range_unit === missing ? :standard : myargs.range_unit)
+    verbose = get(kwargs, :verbose, myargs.verbose === missing ? true : myargs.verbose)
+    what = dataobject isa PartDataType ? "particles" : dataobject isa ClumpDataType ? "clumps" :
+           dataobject isa SinkDataType ? "sinks" : "cells"
+    _coverage_hint(length(out.data), length(dataobject.data), unit, what; verbose=verbose)
+    return out
+end
+
+function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
     xrange::Array{<:Any,1}=[missing, missing],  # cuboid
     yrange::Array{<:Any,1}=[missing, missing],  # cuboid
     zrange::Array{<:Any,1}=[missing, missing],  # cuboid

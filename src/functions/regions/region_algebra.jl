@@ -520,6 +520,25 @@ function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
 end
 
 # rebuild a data object of the same type with new data, copying every other (defined) field
+# Says once per session when a selection kept nothing or everything. The usual cause is a length
+# in the wrong unit: region values read lengths in :kpc by default, the symbol form in box units.
+function _coverage_hint(nsel::Integer, nrows::Integer, unit, what::AbstractString;
+                        whole::Bool=true, verbose::Bool=true)
+    nrows > 0 || return nothing
+    body = ("Lengths and the center are read in range_unit = :$(unit). Region values such as",
+            "sphere(10) default to :kpc, the form subregion(data, :sphere; ...) to :standard (box",
+            "units). Check the size, the center and range_unit.")
+    if nsel == 0
+        hint(:region_selects_nothing, "the region holds none of the $nrows $what.", body...;
+             verbose=verbose)
+    elseif nsel == nrows && whole
+        hint(:region_selects_everything, "the region holds all $nrows $what, as if there were no region.",
+             body...; verbose=verbose)
+    end
+    return nothing
+end
+_region_unit(r::AbstractRegion) = hasproperty(r, :range_unit) ? r.range_unit : _region_unit(r.a)
+
 function _copy_with_data(obj::T, newdata) where {T}
     out = T()
     @inbounds for f in fieldnames(T)
@@ -647,6 +666,8 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
             println("Region: ", nameof(typeof(region)), split ? "  (cells split at the boundary)" : "  (whole cells)")
             println("Selected cells: ", length(newdata), " / ", nrows)
         end
+        _coverage_hint(length(newdata), nrows, _region_unit(region), "cells";
+                       whole=all(>=(1.0), fcomb), verbose=verbose)
         return _copy_with_data(obj, newdata)
     end
     # geometric boundary refinement: replace straddling cells by their octree children,
@@ -696,6 +717,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                 tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)", ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
     end
+    _coverage_hint(length(newdata), nrows, _region_unit(region), "cells"; whole=false, verbose=verbose)
     return out
 end
 
@@ -735,6 +757,8 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
             println("Selected particles: ", count(keep), " / ", nrows,
                     "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
         end
+        _coverage_hint(count(keep), nrows, _region_unit(region), "particles";
+                       whole=all(>=(1.0), frac), verbose=verbose)
         return _copy_with_data(obj, newdata)
     end
     keep = Vector{Bool}(undef, nrows)
@@ -746,6 +770,7 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
         println("Region: ", nameof(typeof(region)), "  (particles)")
         println("Selected particles: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "particles"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
@@ -766,6 +791,7 @@ function subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=fal
         println("Region: ", nameof(typeof(region)), "  (clumps)")
         println("Selected clumps: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "clumps"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
@@ -787,6 +813,7 @@ function subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=fals
         println("Region: ", nameof(typeof(region)), "  (sinks)")
         println("Selected sinks: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "sinks"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
