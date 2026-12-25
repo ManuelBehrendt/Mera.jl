@@ -22,7 +22,7 @@ The run is a cluster merger, about 13 million gas cells in a 40 Mpc box.
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/AREPO/ArepoBullet/ArepoBullet"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "AREPO/ArepoBullet/ArepoBullet")
 info = getinfo(150, path);
 ```
 

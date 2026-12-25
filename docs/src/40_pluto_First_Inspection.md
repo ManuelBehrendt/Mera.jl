@@ -30,7 +30,7 @@ gas, makes projections along all three axes and a phase diagram, and prints a su
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/PLUTO/pluto_sedov3d"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "PLUTO/pluto_sedov3d")
 
 # PLUTO stores neither its unit constants nor its gas composition in the output.
 # The units come from this run's log; the composition is PLUTO's default, fully ionised.

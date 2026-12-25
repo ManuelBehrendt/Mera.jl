@@ -23,7 +23,7 @@ The run is a cosmological box at redshift 1.9 with about 12 million particles.
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/GADGET/gadget_diskgalaxy/GadgetDiskGalaxy"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "GADGET/gadget_diskgalaxy/GadgetDiskGalaxy")
 info = getinfo(200, path);
 ```
 

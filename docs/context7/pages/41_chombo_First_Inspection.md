@@ -28,7 +28,7 @@ unit constants to supply.
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/CHOMBO/chombo_3d/IsothermalSphere"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "CHOMBO/chombo_3d/IsothermalSphere")
 ql = quicklook(0; path=path);
 ```
 

@@ -58,8 +58,8 @@ Two things are checked along the way:
 ```julia
 using Mera, CairoMakie, Printf
 
-path = "/Volumes/Backup_Ext/Simulations/AGORA/PaperIV"   # the AGORA PaperIV folder
-cal4 = "/Volumes/Backup_Ext/Simulations/AGORA/PaperIII/Cal4"   # Paper III's GADGET-3 and GIZMO
+path = get(ENV, "MERA_AGORA", "/path/to/AGORA/PaperIV")   # the AGORA PaperIV folder
+cal4 = get(ENV, "MERA_AGORA_CAL4", "/path/to/AGORA/PaperIII/Cal4")   # Paper III's GADGET-3 and GIZMO
 ZSUN = 0.02041                                          # AGORA's solar metallicity
 MSOL_PC2_TO_G_CM2 = 1.98847e33 / 3.0857e18^2            # 1 M⊙ pc⁻² in g cm⁻²
 WIDTH = 80.0                                            # map width [kpc], as in Paper III

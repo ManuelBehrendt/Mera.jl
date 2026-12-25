@@ -30,7 +30,7 @@ cells, so it is also a fair test of whether the machinery holds up on something 
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/ATHENA/athena_AM06/AM06"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "ATHENA/athena_AM06/AM06")
 ql = quicklook(500; path=path);
 ```
 

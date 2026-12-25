@@ -40,7 +40,7 @@ assumes 5/3 instead of doing so silently.
 ```julia
 using Mera, CairoMakie, Printf
 
-path  = "/Volumes/Backup_Ext/Simulations/CodeCompare/Sedov3D"   # flash/, ramses/, athena/, gpluto/, quokka/
+path  = get(ENV, "MERA_SEDOV_COMPARE", "/path/to/CodeCompare/Sedov3D")   # flash/, ramses/, athena/, gpluto/, quokka/
 γ     = 1.4
 ALPHA = 0.851072                     # E = α ρ R⁵ / t² for γ = 1.4 (Kamm & Timmes 2007)
 outdir = mktempdir()                 # the analysis folder for the figures

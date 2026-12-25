@@ -26,7 +26,7 @@ physical numbers below are real.
 ```julia
 using Mera, CairoMakie
 
-path = "/Volumes/FASTStorage/Simulations/Mera-Tests/FLASH/flash_gassloshing/GasSloshing"
+path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "FLASH/flash_gassloshing/GasSloshing")
 ql = quicklook(150; path=path);
 ```
 
