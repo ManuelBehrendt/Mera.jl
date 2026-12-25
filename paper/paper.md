@@ -138,7 +138,7 @@ cell gives too much, and counting a cell only if its centre is inside can give t
 little. Both errors grow with the size of the cells at the edge, and in AMR these cells can be
 large. For a region given as a value, such as `sphere(10)`, `Mera.jl` keeps the share of each cell
 that lies inside, also when regions are combined and filtered, so a region and the rest of the
-volume add up exactly. The share is exact for a box and sampled for other shapes.
+volume add up exactly. The share is exact for boxes and axis-aligned cylinders, near-exact for other shapes.
 
 **A record beside every result.** Mera files, exported maps and tables, clump catalogues and movies
 get a small JSON file beside them. The record holds the snapshot, the units, the package
