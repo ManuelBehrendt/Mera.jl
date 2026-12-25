@@ -701,7 +701,7 @@ M_\mathrm{total} = \sum_i m_i .
     | Treatment | How the boundary is handled | Measured error |
     |---|---|---|
     | **split, axis-aligned `Cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
-    | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (default 8) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
+    | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
     | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub` sample points per axis | depends on how many cells two boundaries share |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |
     | **whole cells** (classic API default) | keep every cell the region touches | ``+12`` % on the same sphere, a strict **upper** bound |
