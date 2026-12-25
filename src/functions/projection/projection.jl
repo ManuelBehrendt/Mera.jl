@@ -811,7 +811,7 @@ each slab face. This returns the real fraction instead.
 Cells that lie wholly inside or wholly outside are settled by arithmetic: the cube's half-extent
 along the line of sight is `h·(|w₁|+|w₂|+|w₃|)`, so a centre further than that from both faces
 needs no sampling. Only the cells the faces actually cross are sub-sampled, on an `nsub³` grid
-of offsets, the same way `subregion(...; split=true)` samples a sphere.
+of offsets, the same way `subregion(...; split=true)` samples a cell cut by two combined regions.
 """
 function _slab_fractions(z_cam::AbstractVector, csize::AbstractVector, cam_w, lo, hi;
                          nsub::Int=8)

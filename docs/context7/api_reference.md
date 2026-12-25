@@ -5650,7 +5650,7 @@ A region is a value made by [`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@re
 
 An object of the same type as `data`, holding only the selected rows; cell data with `split=true` also has the `:fraction` column.
 
-On a 10 kpc sphere the split volume is off by -0.0015 %, the centre test by +0.18 % with no fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per cent; the table is on the Computation Reference page.
+On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by +0.18 % with no fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per cent; the table is on the Computation Reference page.
 
 **Examples**
 
