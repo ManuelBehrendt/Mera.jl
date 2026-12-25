@@ -15,7 +15,7 @@ laptop, with test simulations of a few MB each.
 
 ## For reviewers of the paper
 
-The version under review is the registered release, Mera 1.11. The readers for other codes
+The version under review is the registered release, Mera 1.12. The readers for other codes
 (PLUTO, Athena++, FLASH, Chombo, AMReX/Quokka, GADGET, AREPO) live on a development branch. The
 paper mentions them as work in progress, and they are not part of the review.
 
@@ -246,7 +246,7 @@ Test [51](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/51_movie_te
 
 > For a region given as a value, such as `sphere(10)`, `Mera.jl` keeps the share of each cell that
 > lies inside, also when regions are combined and filtered, so a region and the rest of the volume
-> add up exactly. The share is exact for a box and sampled for other shapes.
+> add up exactly. The share is exact for boxes and axis-aligned cylinders, near-exact for other shapes.
 
 ```julia
 ball    = sphere(0.1; center=[:bc], range_unit=:cm)
@@ -255,8 +255,9 @@ outside = msum(subregion(gas, !ball), :g)
 isapprox(inside + outside, msum(gas, :g); rtol=1e-12)   # true
 ```
 
-For other shapes `Mera.jl` counts how many of 8 × 8 × 8 points lie inside, only in the cells
-that the edge cuts. So the volume of a box is exact, and that of a sphere is right to the sampling:
+A box, and a cylinder along x, y or z, is cut exactly. For other shapes `Mera.jl` lays columns
+through each cell that the edge cuts. So the volume of a box is exact, and that of a sphere is
+close to it:
 
 ```julia
 box = cuboid(xrange=[-0.1, 0.1], yrange=[-0.1, 0.1], zrange=[-0.1, 0.1],
