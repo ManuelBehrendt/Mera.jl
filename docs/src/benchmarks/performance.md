@@ -164,13 +164,17 @@ A published null result, because it is the one most people get wrong.
 
 | workload | 1 thread | 2 | 4 | 8 | speedup |
 |---|---:|---:|---:|---:|---:|
-| one variable, `:sd` | 1.56 s | 1.62 s | 1.58 s | 1.62 s | **0.96x**, flat |
-| ten variables, one call | 21.0 s | 13.3 s | 13.3 s | 12.9 s | **1.63x** |
+| one variable, `:sd` | 0.257 s | 0.258 s | 0.254 s | 0.253 s | **1.01x**, flat |
+| ten variables, one call | 7.27 s | 6.77 s | 5.13 s | 4.97 s | **1.46x** |
 
-Live-heap delta about 1.1 GiB.
+Allocated per call: 0.27 GiB for one variable, 3 to 4 GiB for the ten. Since December 2026
+the deposit adds up the cells of each column before it spreads them over the map. A single
+`:sd` map now takes a sixth of the 1.56 s measured in September 2026, and the ten variables
+less than half of the 21.0 s.
 
 *Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads;
-`benchmark_projection_hydro(gas, [1,2,4,8], 3)`. A laptop measurement, not the server run
+`benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and
+dispersions such as `:v`, `:σ` and `:vr_cylinder`. A laptop measurement, not the server run
 the rest of this page uses: the point here is which axis the work divides along, which does
 not depend on the machine.*
 
@@ -184,9 +188,8 @@ The rotated and off-axis deposit kernels divide **by cell** instead, so there a 
 quantity does use every thread. On the same laptop, the off-axis `:exact` kernel on a
 single variable reaches **3.56x at 8 threads**, which an axis-aligned projection of the
 same quantity cannot approach at any thread count. The difference is what gets divided,
-not how heavy the work is. Once there is real work per cell the picture changes, but note *where* the gain
-appears: almost all of it arrives between 1 and 2 threads, then it flattens. Two
-threads captures nearly all of what is available here.
+not how heavy the work is. With ten variables there is something to divide, and they gain
+1.46x. Most of it arrives between 2 and 4 threads, and 8 threads add little more.
 
 The practical consequence is one line, and it buys twice: the data is walked once instead
 of four times, **and** the four variables are what makes the threading possible at all.
