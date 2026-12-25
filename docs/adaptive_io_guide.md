@@ -43,10 +43,10 @@ Automatically analyzes your simulation and applies optimal settings.
 **Example:**
 ```julia
 # Basic optimization
-smart_io_setup("/Volumes/FASTStorage/Simulations/mw_L10", 300)
+smart_io_setup("/path/to/simulations/mw_L10", 300)
 
 # With benchmarking for maximum performance
-smart_io_setup("/Volumes/FASTStorage/Simulations/mw_L10", 300, benchmark=true)
+smart_io_setup("/path/to/simulations/mw_L10", 300, benchmark=true)
 ```
 
 ### `configure_adaptive_io(simulation_path, output_num; verbose=true)`

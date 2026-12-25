@@ -49,10 +49,10 @@ path and output number, and Mera will analyze your data and apply the best setti
 # Examples
 ```julia
 # Basic automatic optimization
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulations/mw_L10", 300)
 
 # With benchmarking for maximum performance
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300, benchmark=true)
+optimize_mera_io("/path/to/simulations/mw_L10", 300, benchmark=true)
 
 # Quiet mode for scripts
 optimize_mera_io("/path/to/sim", 300, quiet=true)

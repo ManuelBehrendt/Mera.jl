@@ -1663,7 +1663,7 @@ register_reader!(code::Symbol; simcodes, name="", detect=nothing, priority=100,
                  physics=nothing, input_files=nothing, outputs=nothing, output_files=nothing)
 ```
 
-Register a simulation-code frontend (internal API). `code` is the symbol accepted by `getinfo(...; code=…)`; `simcodes` lists the `InfoType.simcode` strings the reader serves. Entry-function contracts:
+Register a simulation-code frontend. This is the public extension point for a reader of another code (see the page "Adding a Reader for Another Simulation Code"). `code` is the symbol accepted by `getinfo(...; code=…)`; `simcodes` lists the `InfoType.simcode` strings the reader serves. Entry-function contracts:
 
   * `info(output::Int, path::String; verbose::Bool)` → `InfoType`
   * `hydro(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose)` → `HydroDataType`
@@ -3507,10 +3507,10 @@ This is the easiest way to get optimal performance - just provide your simulatio
 
 ```julia
 # Basic automatic optimization
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulations/mw_L10", 300)
 
 # With benchmarking for maximum performance
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300, benchmark=true)
+optimize_mera_io("/path/to/simulations/mw_L10", 300, benchmark=true)
 
 # Quiet mode for scripts
 optimize_mera_io("/path/to/sim", 300, quiet=true)
@@ -4366,7 +4366,7 @@ Time Tracking (optional):
 
   * start_time: Start time for execution tracking (use time() or now())
   * include_timing: Boolean to include automatic timing information (default: false)
-  * timing_details: Include detailed performance metrics (memory, allocations)
+  * timing_details: Include the memory allocated, the GC time and the GC pauses of this session
 
 Exception Handling (optional):
 
@@ -5639,7 +5639,7 @@ A region is a value made by [`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@re
 
   * `split::Bool = true`: store the fraction inside for cells on the boundary. `false` keeps a cell whole when its centre lies inside. For particles the default is `false`: points need no fraction, and `split=true` is allowed only for gas cells with a `:volume` (moving-mesh and SPH codes), sized as a sphere of the same volume. Clumps and sinks have no `split`.
   * `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
-  * `nsub::Int = 8`: sample points per axis for cells on a curved or combined boundary. A cuboid along the box axes is computed exactly.
+  * `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a cylinder or ring along a box axis, are computed exactly.
   * `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper edges. Totals do not change. The cost grows with the boundary area, at most $8^{refine}$ per boundary cell; 2 or 3 is usually enough.
   * `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger than this, e.g. the `pxsize` of a later map. Not together with `refine`.
   * `verbose::Bool = true`: print what is selected.
@@ -5881,7 +5881,7 @@ Supertype of the seven 3D structure-finding algorithms passed to [`clumpfind`](@
 AbstractRegion
 ```
 
-Supertype of the composable region value types passed to [`subregion`](@ref): [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref), [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type; `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the exact per-cell inside-fraction. Regions compose with the boolean operators `∩` (intersection), `∪` (union), `\` (difference) and `!` (complement) — e.g. `sphere(20) \ cylinder(5, 30)` drills a cylindrical hole through a ball.
+Supertype of the composable region value types passed to [`subregion`](@ref): [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref), [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type; `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the per-cell inside-fraction. Regions compose with the boolean operators `∩` (intersection), `∪` (union), `\` (difference) and `!` (complement) — e.g. `sphere(20) \ cylinder(5, 30)` drills a cylindrical hole through a ball.
 
 ### `ArgumentsType`
 
