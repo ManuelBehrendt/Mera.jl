@@ -625,7 +625,7 @@ end
 # workload hiccup can never break precompilation.
 
 # The first steps of a session, run on a tiny RAMSES output that ships with Mera (512 cells, written
-# by RAMSES for this purpose): read, map, select, measure. Run by the workload below and again by
+# by RAMSES for this purpose): read, map, select, measure; and the same for synthetic particles. Run by the workload below and again by
 # the Makie extension, because loading Makie invalidates much of this code and the extension's
 # image then holds a copy that is valid with Makie loaded.
 const _MINI_RAMSES = joinpath(@__DIR__, "..", "assets", "mini_ramses")
@@ -645,6 +645,12 @@ function _first_steps_workload()
     sub = subregion(gas, sphere(0.2; center=[:bc], range_unit=:standard); verbose=false)
     msum(sub, :Msol)
     subregion(gas, :sphere; radius=0.2, center=[:bc], verbose=false)
+    # particles: the mini output has none, so a synthetic set stands in for the map and getvar
+    part = synthetic_clumps(lmax=3).particles
+    projection(part, :sd, :Msol_pc2; q...)
+    projection(part, :mass; mode=:sum, q...)
+    getvar(part, :mass, :Msol); getvar(part, :vx, :km_s)
+    msum(subregion(part, sphere(0.2; center=[:bc], range_unit=:standard); verbose=false), :Msol)
     return nothing
 end
 
