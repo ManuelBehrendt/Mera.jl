@@ -55,6 +55,7 @@ See also [`shellregion`](@ref), and the region form of `subregion` above.
 """
 function subregion(dataobject::DataSetType, shape::Symbol=:cuboid; kwargs...)
     out = _subregion_shape(dataobject, shape; kwargs...)
+    out isa DataSetType || return out          # an unknown shape gives `nothing`
     # the same keyword resolution as below: a keyword given directly, else myargs, else the default
     myargs = get(kwargs, :myargs, ArgumentsType())
     unit = get(kwargs, :range_unit, myargs.range_unit === missing ? :standard : myargs.range_unit)

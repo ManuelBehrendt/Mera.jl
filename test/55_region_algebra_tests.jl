@@ -468,6 +468,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
 
     @testset "a hint when a region holds nothing or everything" begin
         gas = synthetic_clumps(background=:galaxy, lmax=4).gas
+        old_mode = Mera.verbose_mode; verbose(nothing)   # an earlier test may have set it globally
         function said(f)
             Mera.reset_hints()
             path, io = mktemp()
@@ -489,6 +490,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
         path, io = mktemp()
         redirect_stdout(io) do; subregion(gas, sphere(1e-6; center=[:bc])); end
         close(io); @test !occursin("Hint", read(path, String)); rm(path)
+        verbose(old_mode); Mera.reset_hints()
     end
 
     @testset "small regions do not vanish" begin
