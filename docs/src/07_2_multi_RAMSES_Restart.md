@@ -115,15 +115,15 @@ The old-format cosmological run of section 10 is the yt project's sample output 
 ```julia
 # Two RAMSES test runs, both written on 4 CPUs, and the RAMSES build that made them.
 # Point these at your own runs and build, or set the environment variables.
-RUNS   = get(ENV, "MERA_RAMSESRUNS", "/Volumes/FASTStorage/projects/RamsesConverter/testruns")
-RAMSES = get(ENV, "MERA_RAMSES_BIN", "/Volumes/FASTStorage/projects/RamsesConverter/build/hydro/bin/ramses3d")
+RUNS   = get(ENV, "MERA_RAMSESRUNS", "/path/to/ramses-testruns")
+RAMSES = get(ENV, "MERA_RAMSES_BIN", "/path/to/ramses/bin/ramses3d")
 # the same RAMSES with ONE line disabled, so it can write its memory right after reading (section 6)
 RAMSES_READBACK = get(ENV, "MERA_RAMSES_READBACK_BIN",
-                      "/Volumes/FASTStorage/projects/RamsesConverter/build/readback-hydro/bin/ramses3d")
-MPIRUN = get(ENV, "MERA_MPIRUN", "/opt/local/bin/mpirun")
+                      "/path/to/ramses-readback/bin/ramses3d")
+MPIRUN = get(ENV, "MERA_MPIRUN", "mpirun")
 # the result tables of the RAMSES validation suite (sections 6 and 7): RAMSES run on files written
-# by Mera's converter (RamsesConverter/e2e, run with this Mera)
-SUITE  = get(ENV, "MERA_RAMSESSUITE", "/Volumes/FASTStorage/projects/RamsesConverter/e2e/results")
+# by Mera's converter (run with this Mera)
+SUITE  = get(ENV, "MERA_RAMSESSUITE", "/path/to/ramses-suite/results")
 
 using Mera, CairoMakie, Printf, Statistics
 CairoMakie.activate!(type="png")
@@ -1209,7 +1209,7 @@ particles), loaded with Mera and
 written back:
 
 ```julia
-COSMO = get(ENV, "MERA_COSMO", "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/yt_cosmo")
+COSMO = get(ENV, "MERA_COSMO", "/path/to/yt_cosmo")
 ci = getinfo(80, COSMO, verbose=false)
 println("gravity variables: ", ci.gravity_variable_list, ";  particle fields: ", ci.particles_variable_list)
 cgas = gethydro(ci; q...); cgrav = getgravity(ci; parents=true, q...); cpart = getparticles(ci; q...)
@@ -1265,7 +1265,7 @@ IO-group outputs are first converted to plain files for Mera's readers. The test
 (`test/86_ramses_writer_tests.jl`) runs the same matrix and also rebuilds every rank's files.
 
 ```julia
-PUBLIC = joinpath(get(ENV, "MERA_TEST_DATA", "/Volumes/FASTStorage/Simulations/Mera-Tests"), "RAMSES-PUBLIC")
+PUBLIC = joinpath(get(ENV, "MERA_TEST_DATA", "/path/to/test-data"), "RAMSES-PUBLIC")
 sims = [("sedov3d_amr", 7, "AMR hydro, periodic"), ("sedov3d_grav_part", 7, "gravity, tracer particles"),
         ("mhdtube3d", 6, "MHD, outflow walls"), ("clumps3d", 4, "clumps, gravity"),
         ("stromgren3d", 7, "RT, uniform grid, walls"), ("sinks3d", 2, "sinks, gravity, particles"),
@@ -1381,8 +1381,8 @@ Every kind of run: saved as a mera file, written in both orderings, restarted by
 with RAMSES's own restart (leaf cells, one output later). The gravity is loaded with `parents=true`:
 
 ```julia
-RAMSES_MHD = get(ENV, "MERA_RAMSES_MHD_BIN", "/Volumes/FASTStorage/projects/RamsesConverter/build/mhd/bin/ramses3d_mhd")
-RAMSES_RT  = get(ENV, "MERA_RAMSES_RT_BIN",  "/Volumes/FASTStorage/projects/RamsesConverter/build/rt/bin/ramses3d_rt")
+RAMSES_MHD = get(ENV, "MERA_RAMSES_MHD_BIN", "/path/to/ramses-mhd/bin/ramses3d_mhd")
+RAMSES_RT  = get(ENV, "MERA_RAMSES_RT_BIN",  "/path/to/ramses-rt/bin/ramses3d_rt")
 # (run, restart output, RAMSES's own restart, build, what it covers)
 mruns = [("sedov3d_amr_lb_ncpu4", 6, "sedov3d_amr_lb_ncpu4_restart", RAMSES, "AMR hydro"),
          ("sedov3d_uniform_ncpu4", 5, "sedov3d_uniform_ncpu4_restart", RAMSES, "uniform grid"),

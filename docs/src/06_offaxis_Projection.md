@@ -100,7 +100,7 @@ not depend on the data or on `center`. The second kind computes the axis from th
 ```julia
 # The AVALON snapshot used by every cell below. Point this at your own run, or set the
 # MERA_AVALON environment variable.
-AVALON = get(ENV, "MERA_AVALON", "/Volumes/FASTStorage/Simulations/AVALONpaper/AV05CD/mera")
+AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CD/mera")
 
 using Mera, CairoMakie, Statistics, LinearAlgebra
 CairoMakie.activate!(type="png")

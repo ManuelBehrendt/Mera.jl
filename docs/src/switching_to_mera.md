@@ -103,7 +103,7 @@ CairoMakie.activate!()
 # This page uses a high-resolution AVALON run (levels 6-13, 5.9 pc finest cell), stored as a
 # Mera file so it reloads in one call. Point AVALON at any output of your own, every step
 # below is code-blind and works the same on a raw RAMSES/PLUTO/AREPO snapshot via getinfo.
-AVALON = get(ENV, "MERA_AVALON", "/Volumes/FASTStorage/Simulations/AVALONpaper/AV05CDhr/mera")
+AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CDhr/mera")
 info = infodata(390, AVALON, verbose=false);                   # metadata only — instant
 ```
 

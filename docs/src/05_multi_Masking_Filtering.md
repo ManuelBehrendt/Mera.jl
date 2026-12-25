@@ -66,7 +66,7 @@ particles filter on age, and on what kind of particle they are (§5).
 ```julia
 # The AVALON run used here is the maintainer's own. Point AVALON at a snapshot of
 # your own, or set the MERA_AVALON environment variable.
-AVALON = get(ENV, "MERA_AVALON", "/Volumes/FASTStorage/Simulations/AVALONpaper/AV05CD/mera_masking")
+AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CD/mera_masking")
 
 using Mera
 
