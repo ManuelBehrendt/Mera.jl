@@ -30,7 +30,7 @@ Point `MERA_EXAMPLES` at your own simulation folder, or edit the path below.
 ```julia
 using Mera
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES/mw_L10"
 output = 300;
 ```

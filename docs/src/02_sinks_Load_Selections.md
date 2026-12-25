@@ -26,7 +26,7 @@ only return one row or none cannot show you very much.
 ```julia
 using Mera
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path   = "$MERA_EXAMPLES/RAMSES/sinks3d_multi"
 output = 2
 

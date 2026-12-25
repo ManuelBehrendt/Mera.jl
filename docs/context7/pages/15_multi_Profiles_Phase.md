@@ -48,7 +48,7 @@ The profile is a summary of this cloud.
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera, CairoMakie, Statistics   # Statistics: quantile, used in §2 and §5
 CairoMakie.activate!()

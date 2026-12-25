@@ -46,7 +46,7 @@ g/cm³: a blast in a box of half a centimetre is what those numbers describe.
 
 ```julia
 # Example-data root. Point this at your own copy, or set the MERA_EXAMPLES environment variable.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 TESTDATA = joinpath(MERA_EXAMPLES, "RAMSES-PUBLIC")   # or: TESTDATA = download_testdata()
 
 using Mera, CairoMakie

@@ -258,7 +258,7 @@ too, on data anyone can download.
 
 ```julia
 # the public test set, for the one particle type this galaxy has not got
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 tracer_run = "$MERA_EXAMPLES/RAMSES-PUBLIC/sedov3d_grav_part"
 if isdir(tracer_run)
     tp = getparticles(getinfo(3, tracer_run, verbose=false), verbose=false, show_progress=false)

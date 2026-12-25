@@ -26,7 +26,7 @@ this page can be checked by hand.
 ```julia
 using Mera, Printf
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES/sinks3d_multi"
 
 info  = getinfo(2, path, verbose=false)
