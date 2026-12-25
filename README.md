@@ -30,6 +30,7 @@
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![works with Mera.jl](https://img.shields.io/badge/works%20with-Mera.jl-22D3C8?logo=julia&logoColor=white)](https://github.com/ManuelBehrendt/Mera.jl)
 [![Ask AI about Mera.jl](https://img.shields.io/badge/Ask%20AI-Mera.jl%20on%20Context7-0E9F95)](https://context7.com/manuelbehrendt/mera.jl?tab=chat)
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/ManuelBehrendt/Mera.jl)
 
 <sub>What the badges mean: [the two coverage numbers](#the-two-coverage-numbers),
 [what Aqua checks](#package-hygiene-the-aqua-badge), and
