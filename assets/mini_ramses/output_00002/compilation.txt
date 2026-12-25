@@ -1,0 +1,6 @@
+ compile date    = 12/24/26-16:45:28
+ compile command = make  -- MPI=1 SOLVER=hydro NDIM=3
+ patch dir       = 
+ remote repo     = 
+ local branch    = 
+ last commit     = 

@@ -17,6 +17,20 @@ module MeraMakieExt
 using Mera
 using Makie
 
+# Loading Makie invalidates much of Mera's precompiled code (Makie adds methods to Base functions
+# that Mera's code calls), so the first map of a session with Makie took 15-25 s instead of 0.1 s.
+# Running the first steps again here stores a copy that is valid with Makie loaded.
+Mera.PrecompileTools.@compile_workload begin
+    try
+        Mera._first_steps_workload()
+    catch
+    end
+    try
+        empty!(Mera._HINT_SHOWN)
+    catch
+    end
+end
+
 # choose a finite, possibly-log color/axis treatment without hard-failing on NaNs/≤0
 _poscolor(z) = (v = filter(x -> isfinite(x) && x > 0, vec(z)); isempty(v) ? (nothing) : (minimum(v), maximum(v)))
 
