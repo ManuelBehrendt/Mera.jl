@@ -42,7 +42,6 @@ using ElasticArrays
 using StructArrays
 using ProgressMeter
 using StatsBase
-using OnlineStats
 using ImageTransformations
 using ImageTransformations.Interpolations
 using Colors           # RGB/parse/Colorant for the immersive ray-caster (image assembly)

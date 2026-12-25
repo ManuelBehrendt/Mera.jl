@@ -464,6 +464,13 @@ end
             dataoverview(clumps)
         end
         @test tbl !== nothing
+        # first column names the rows, every other column holds min and max of that variable
+        select = Mera.IndexedTables.select
+        @test select(tbl, :extrema) == ["min", "max"]
+        for v in propertynames(clumps.data.columns)
+            col = select(clumps.data, v)
+            @test select(tbl, v) == [minimum(col), maximum(col)]
+        end
     end
 
     @testset "amroverview(hydro)" begin
