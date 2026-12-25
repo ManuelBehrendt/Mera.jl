@@ -63,7 +63,7 @@ end
 # deal of context and teaches it little. EXPERIMENTAL: see docs/src/assistant.md.
 # Written into src/ (git ignores it) before makedocs, so Documenter knows the file and the link
 # on the assistant page resolves in every docs version.
-let conceptual = ["index.md", "where_to_start.md", "first_look.md", "computation_reference.md",
+let conceptual = ["index.md", "where_to_start.md", "ramses_howto.md", "first_look.md", "computation_reference.md",
                   "projection_which_tool.md", "offaxis_cheatsheet.md", "subregions_cheatsheet.md",
                   "profiles_phase.md",
                   "derived_fields.md", "bundled_arguments.md", "pipelines.md", "periodic_boxes.md",
@@ -156,6 +156,7 @@ makedocs(modules = [Mera],
 		authors = "Manuel Behrendt",
 		pages = Any[ "Home"                  => "index.md",
 		              "Where to Start"         => "where_to_start.md",
+		              "How to Analyze RAMSES Output" => "ramses_howto.md",
 		              "First Look"             => "first_look.md",
 		              "Composable Reports"     => "report.md",
 		              "Test Simulations & Testing" => Any[

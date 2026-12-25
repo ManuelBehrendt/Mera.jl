@@ -366,6 +366,7 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 ## Where to read more
 
 - Getting started and first look: https://manuelbehrendt.github.io/Mera.jl/stable/first_look/
+- Common RAMSES tasks with runnable code: https://manuelbehrendt.github.io/Mera.jl/stable/ramses_howto/
 - How the numbers are computed: https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/
 - Masking and filtering: https://manuelbehrendt.github.io/Mera.jl/stable/05_multi_Masking_Filtering/
 - Off-axis projection: https://manuelbehrendt.github.io/Mera.jl/stable/06_offaxis_Projection/
