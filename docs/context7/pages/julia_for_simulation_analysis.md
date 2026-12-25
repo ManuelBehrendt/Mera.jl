@@ -27,10 +27,10 @@ stack with `] instantiate`. Start Julia with `julia --project=.` to use it.
 Julia compiles functions the first time they run with a given argument type. Mera
 precompiles its analysis paths at install time, so the ones you reach first are already
 compiled: in a fresh session, in a script, the REPL or Jupyter, a first `projection` takes
-less than 0.1 s and a first `getvar` about 0.04 s, close to every later call. The readers still
-carry a one-off cost: a few tenths of a second on the first `gethydro`, about 3 s on the first
-`getparticles`. The pattern below is worth knowing anyway, because it applies to any function
-you write yourself:
+less than 0.1 s and a first `getvar` about 0.04 s, close to every later call. The first
+`gethydro` and the first `getparticles` take a few tenths of a second, most of it reading.
+The pattern below is worth knowing anyway, because it applies to any function you write
+yourself:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
