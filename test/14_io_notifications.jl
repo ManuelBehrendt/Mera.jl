@@ -712,6 +712,14 @@ else
     end
 end
 
+@testset "MeraHTTPExt: the read timeout under HTTP 1 and 2 (data-free)" begin
+    ext = Base.get_extension(Mera, :MeraHTTPExt)
+    @test ext !== nothing
+    @test ext._timeout_kwargs(7, v"1.10.0") == (connect_timeout=7, readtimeout=7)
+    @test ext._timeout_kwargs(7, v"2.4.0") == (connect_timeout=7, read_idle_timeout=7)
+    @test ext._timeout_kwargs(7.0) isa NamedTuple          # the installed HTTP
+end
+
 @testset "notifyme: what leaves the computer (data-free)" begin
     # the session metrics name bytes, GC time and pauses, not malloc counts
     m = Mera._session_metrics()
