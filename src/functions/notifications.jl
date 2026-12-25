@@ -232,6 +232,25 @@ end
 # Mera itself does not load HTTP. Both return the server's answer as a String.
 function _zulip_post_form end
 function _zulip_post_bytes end
+
+# The mail command that sends a notification. A Ref, so tests can see what would be sent.
+const _MAIL_SENDER = Ref{Any}((address, text) ->
+    open(io -> write(io, text), `mail -s "MERA" $address`, "w"))
+
+# A message leaves this computer: write the home folder as `~`, so it does not name the user's
+# folders. File names in warnings are given without their folder.
+_redact_home(text::AbstractString) =
+    isempty(homedir()) ? String(text) : replace(String(text), homedir() => "~")
+
+# Memory and GC of this Julia session, for `timing_details`: bytes allocated, time spent in GC,
+# and the number of GC pauses, all since the session started.
+function _session_metrics()
+    gc = Base.gc_num()
+    bytes = Base.gc_bytes()
+    return "\n   • Allocated since the session started: $(round(bytes / 1024^2, digits=1)) MiB" *
+           "\n   • GC time since the session started: $(round(gc.total_time / 1e9, digits=2)) s" *
+           "\n   • GC pauses: $(gc.pause)"
+end
 _zulip_available() = !isempty(methods(_zulip_post_form))
 
 function notifyme(msg::String; kwargs...)
@@ -287,7 +306,7 @@ File Attachments (optional):
 Time Tracking (optional):
 - start_time: Start time for execution tracking (use time() or now())
 - include_timing: Boolean to include automatic timing information (default: false)
-- timing_details: Include detailed performance metrics (memory, allocations)
+- timing_details: Include the memory allocated, the GC time and the GC pauses of this session
 
 Exception Handling (optional):
 - exception_context: Exception object to include stack trace and error details
@@ -389,10 +408,8 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
         if timing_details
             # Collect performance metrics
             try
-                gc_stats = Base.gc_num()
                 timing_info *= "\n📊 **Performance Metrics:**"
-                timing_info *= "\n   • Memory allocations: $(gc_stats.malloc) bytes"
-                timing_info *= "\n   • GC runs: $(gc_stats.total_time)"
+                timing_info *= _session_metrics()
                 timing_info *= "\n   • Julia version: $(VERSION)"
                 timing_info *= "\n   • Timestamp: $(now())"
             catch e
@@ -419,7 +436,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 # Limit stack trace to most relevant frames (first 10)
                 max_frames = min(10, length(st))
                 for (i, frame) in enumerate(st[1:max_frames])
-                    exception_info *= "\n$(i). $(frame.func) in $(frame.file):$(frame.line)"
+                    exception_info *= "\n$(i). $(frame.func) in $(basename(string(frame.file))):$(frame.line)"
                 end
                 
                 if length(st) > max_frames
@@ -436,13 +453,6 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
         
         # Append exception info to message
         msg = msg * exception_info
-    end
-
-    # Email notification. Address comes from ~/.mera.toml [email] to, MERA_EMAIL_TO, or the
-    # legacy ~/email.txt — see mera_config().
-    email = config_get("email", "to", nothing)
-    if email !== nothing && !isempty(email)
-        run(pipeline(`echo "$msg"`, `mail -s "MERA" $(filter(!isspace, String(email)))`))
     end
 
     # Handle output capturing if requested
@@ -545,7 +555,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
         push!(files_to_attach, image_path)
     elseif image_path !== nothing
         # Handle error case for single image
-        msg = msg * "\n\n⚠️ Warning: Image file not found: $image_path"
+        msg = msg * "\n\n⚠️ Warning: Image file not found: $(basename(image_path))"
     end
     
     # Add multiple attachments if specified
@@ -554,7 +564,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
             if isfile(file_path)
                 push!(files_to_attach, file_path)
             else
-                msg = msg * "\n\n⚠️ Warning: Attachment file not found: $file_path"
+                msg = msg * "\n\n⚠️ Warning: Attachment file not found: $(basename(file_path))"
             end
         end
     end
@@ -570,7 +580,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
             try
                 all_files = readdir(attachment_folder, join=true)
             catch e
-                msg = msg * "\n\n⚠️ Warning: Could not read attachment folder: $attachment_folder (Error: $e)"
+                msg = msg * "\n\n⚠️ Warning: Could not read attachment folder: $(basename(rstrip(attachment_folder, '/'))) (Error: $e)"
             end
             
             # Filter for image files
@@ -604,6 +614,21 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
         end
     end
     files_to_attach = unique_files
+
+    # Everything below leaves this computer.
+    msg = _redact_home(msg)
+
+    # Email notification, now that the message is complete (captured output and warnings
+    # included). Address comes from ~/.mera.toml [email] to, MERA_EMAIL_TO, or the legacy
+    # ~/email.txt — see mera_config().
+    email = config_get("email", "to", nothing)
+    if email !== nothing && !isempty(email)
+        try
+            _MAIL_SENDER[](filter(!isspace, String(email)), msg)
+        catch e
+            println("Warning: the email could not be sent: ", e)
+        end
+    end
 
     # Zulip notification. Credentials come from ~/.mera.toml [zulip], the MERA_ZULIP_*
     # environment variables, or the legacy ~/zulip.txt — see mera_config().
@@ -714,7 +739,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                         "type" => "stream",
                         "to" => zulip_channel,
                         "topic" => zulip_topic,
-                        "content" => attachments_msg
+                        "content" => _redact_home(attachments_msg)
                     ]
                     try
                         _zulip_post_form(url, headers, attachment_form_data; timeout=zulip_timeout)
