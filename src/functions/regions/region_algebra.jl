@@ -185,6 +185,33 @@ function _norm_frame(obj, center, range_unit)
     return Float64[tonorm(c[1]), tonorm(c[2]), tonorm(c[3])], tonorm
 end
 
+# length of [lo,hi] inside the cell side [c-h, c+h], as a fraction of the side
+@inline _overlap(lo, hi, c, h) = clamp(min(hi, c+h) - max(lo, c-h), 0.0, 2h) / (2h)
+
+# area of the disc x²+y² <= R² inside [x1,x2]×[y1,y2], in closed form: the integral over x of the
+# chord clipped to [y1,y2], split where the circle crosses y1 or y2
+function _disc_rect_area(x1, x2, y1, y2, R)
+    a = max(x1, -R); b = min(x2, R)
+    a >= b && return 0.0
+    prim(x) = (t = clamp(x/R, -1.0, 1.0); 0.5*R*R*(t*sqrt(1.0 - t*t) + asin(t)))   # ∫ sqrt(R²-x²)
+    k1 = abs(y1) < R ? sqrt(R*R - y1*y1) : 0.0
+    k2 = abs(y2) < R ? sqrt(R*R - y2*y2) : 0.0
+    kmin, kmax = minmax(k1, k2)
+    area = 0.0; lo = a
+    for e in (-kmax, -kmin, kmin, kmax, b)
+        hi = clamp(e, lo, b)
+        hi > lo || continue
+        xm = 0.5*(lo + hi); c = sqrt(max(0.0, R*R - xm*xm))
+        if min(y2, c) > max(y1, -c)                      # the chord meets the rectangle here
+            top = c < y2 ? prim(hi) - prim(lo) : y2*(hi - lo)
+            bot = -c > y1 ? -(prim(hi) - prim(lo)) : y1*(hi - lo)
+            area += top - bot
+        end
+        lo = hi
+    end
+    return max(0.0, area)
+end
+
 # `_prepare(region, obj) -> (cellfrac, contains)` in the normalised frame:
 #   cellfrac(nx,ny,nz,half) -> exact volume fraction of the cell in the region (0..1)
 #   contains(nx,ny,nz)      -> Bool, cell-centre-inside test (for split=false)
@@ -201,6 +228,21 @@ function _prepare(r::Cylinder, obj; nsub::Int=8)
         ax = dx*w[1] + dy*w[2] + dz*w[3]
         return (dx*dx + dy*dy + dz*dz - ax*ax) <= R*R && abs(ax) <= H
     end
+    # axis along x, y or z: exact, the overlap along the axis times the area of the cut disc
+    k = findfirst(i -> abs(w[i]) >= 1.0 - 1e-14, 1:3)
+    if k !== nothing
+        c1, c2, c3 = c; kax = k::Int
+        function cellfrac(nx,ny,nz,h)
+            u, v, a = kax == 3 ? (nx-c1, ny-c2, nz-c3) : kax == 2 ? (nx-c1, nz-c3, ny-c2) :
+                                                                    (ny-c2, nz-c3, nx-c1)
+            fa = _overlap(-H, H, a, h)
+            fa == 0.0 && return 0.0
+            (abs(u)+h)^2 + (abs(v)+h)^2 <= R*R && return fa
+            max(abs(u)-h,0.0)^2 + max(abs(v)-h,0.0)^2 >= R*R && return 0.0
+            return fa * min(1.0, _disc_rect_area(u-h, u+h, v-h, v+h, R) / (4h*h))
+        end
+        return cellfrac, inside
+    end
     return ((nx,ny,nz,h) -> _sample_fraction(inside,nx,ny,nz,h;n=nsub)), inside
 end
 function _prepare(r::Cuboid, obj; nsub::Int=8)
@@ -210,8 +252,7 @@ function _prepare(r::Cuboid, obj; nsub::Int=8)
     zlo=c[3]+tonorm(r.zrange[1]); zhi=c[3]+tonorm(r.zrange[2])
     inside(x,y,z) = xlo<=x<=xhi && ylo<=y<=yhi && zlo<=z<=zhi
     # axis-aligned ∩ axis-aligned is exact: product of per-axis overlap fractions
-    ov(lo,hi,c0,h) = clamp(min(hi,c0+h) - max(lo,c0-h), 0.0, 2h) / (2h)
-    cellfrac(nx,ny,nz,h) = ov(xlo,xhi,nx,h) * ov(ylo,yhi,ny,h) * ov(zlo,zhi,nz,h)
+    cellfrac(nx,ny,nz,h) = _overlap(xlo,xhi,nx,h) * _overlap(ylo,yhi,ny,h) * _overlap(zlo,zhi,nz,h)
     return cellfrac, inside
 end
 function _prepare(r::SphericalShell, obj; nsub::Int=8)

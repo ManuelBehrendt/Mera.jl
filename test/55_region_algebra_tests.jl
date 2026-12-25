@@ -432,6 +432,18 @@ using IndexedTables   # used below; do not rely on another test file importing i
         @test (@region unit=:pc begin Mera.Sphere(1.) end).range_unit === :pc
     end
 
+    @testset "exact volumes: cylinders along a grid axis, flat or thin" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box
+        box = gas.boxlen
+        k = (center=[:bc], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        # a cylinder along a grid axis is exact, however its caps lie in the cells
+        for h in (0.013, 0.05, 0.11), ax in ([1,0,0], [0,1,0], [0,0,1], [0,0,-1])
+            @test vol(cylinder(0.3, h; axis=ax, k...)) ≈ pi*0.3^2*2h rtol=1e-10
+        end
+        @test vol(cylindricalshell(0.1, 0.3, 0.05; k...)) ≈ pi*(0.3^2-0.1^2)*0.1 rtol=1e-10
+    end
+
     @testset "what adds up: a region and its complement, the parts of a cut" begin
         gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box
         box = gas.boxlen
