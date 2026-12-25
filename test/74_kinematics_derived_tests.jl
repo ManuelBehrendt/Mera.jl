@@ -462,6 +462,12 @@ end
         @test count(iszero, knn.maps[:sd]) < count(iszero, pt.maps[:sd])
         hk = Mera._knn_smoothing(base.x, base.y, base.z)
         @test all(hk .> 0) && Mera._knn_smoothing([0.5], [0.5], [0.5]) == [Inf]
+        # half the distance to the 32nd neighbour, checked against the distances to all particles
+        # (entry 1 of the sorted list is the particle itself)
+        for i in (1, n ÷ 2, n)
+            d = sort!(hypot.(base.x .- base.x[i], base.y .- base.y[i], base.z .- base.z[i]))
+            @test hk[i] ≈ d[33] / 2  rtol=1e-12
+        end
         # the grid estimate used above a million particles agrees with the neighbour search
         hg = Mera._knn_smoothing(base.x, base.y, base.z; exact_limit=0)
         @test 0.5 < median(hg) / median(hk) < 2
