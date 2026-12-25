@@ -262,7 +262,55 @@ function _prepare(r::Cylinder, obj; nsub::Int=8)
         end
         return cellfrac, inside
     end
-    return ((nx,ny,nz,h) -> _sample_fraction(inside,nx,ny,nz,h;n=nsub)), inside
+    # any other axis: columns through a boundary cell, each with its exact length inside the
+    # cylinder (a quadratic for the mantle, a linear condition for the caps). The columns run along
+    # the grid axis closest to the cylinder axis, so they cross the flat caps instead of running
+    # beside them. In or out is decided from the distance of the cell centre to the axis and to the
+    # mid-plane, which change by at most the half diagonal inside the cell, so thin and small
+    # cylinders are found too.
+    kc = argmax(abs.(w))
+    iu, iv = kc == 1 ? (2, 3) : kc == 2 ? (1, 3) : (1, 2)
+    wu, wv, wt = w[iu], w[iv], w[kc]
+    hdiag = sqrt(3.0)
+    A = 1.0 - wt*wt
+    function cellfrac_tilted(nx,ny,nz,h)
+        d = (nx-c[1], ny-c[2], nz-c[3])
+        ax = d[1]*w[1] + d[2]*w[2] + d[3]*w[3]
+        rad = sqrt(max(0.0, d[1]^2 + d[2]^2 + d[3]^2 - ax*ax))
+        hd = hdiag * h
+        (rad >= R + hd || abs(ax) >= H + hd) && return 0.0
+        (rad <= R - hd && abs(ax) <= H - hd) && return 1.0
+        du, dv, dt = d[iu], d[iv], d[kc]
+        n = clamp(ceil(Int, 4h / R), 2nsub, 256)
+        s = 0.0; step = 2h/n
+        tlo = dt - h; thi = dt + h                           # the cell along the columns
+        for i in 0:n-1, j in 0:n-1
+            pu = du - h + (i+0.5)*step; pv = dv - h + (j+0.5)*step
+            a0 = pu*wu + pv*wv
+            lo, hi = _cyl_mantle_interval(A, -2.0*a0*wt, pu*pu + pv*pv - a0*a0 - R*R)
+            lo < hi || continue
+            t1 = (-H - a0) / wt; t2 = (H - a0) / wt          # the caps: |a0 + wt t| <= H
+            lo = max(lo, min(t1, t2), tlo); hi = min(hi, max(t1, t2), thi)
+            hi > lo && (s += hi - lo)
+        end
+        return s / (n * n * 2h)
+    end
+    return cellfrac_tilted, inside
+end
+
+# The t where A t² + B t + C <= 0, as an interval (A >= 0; ±Inf for a half line or all t).
+function _cyl_mantle_interval(A, B, C)
+    if A > 1e-12
+        disc = B*B - 4A*C
+        disc < 0 && return (0.0, 0.0)
+        sq = sqrt(disc)
+        q = -0.5 * (B + copysign(sq, B))                     # the stable form of the two roots
+        t1 = q / A; t2 = q == 0 ? -t1 : C / q
+        return minmax(t1, t2)
+    end
+    abs(B) < 1e-300 && return C <= 0 ? (-Inf, Inf) : (0.0, 0.0)
+    t = -C / B
+    return B > 0 ? (-Inf, t) : (t, Inf)
 end
 function _prepare(r::Cuboid, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit)
