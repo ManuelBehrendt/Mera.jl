@@ -218,7 +218,13 @@ using IndexedTables   # used below; do not rely on another test file importing i
         both = subregion(gas, sph ∩ slab, verbose=false)
         V(o) = sum(getvar(o, :volume))
 
-        @test length(ab.data) == length(both.data)          # same cells either way
+        # the same cells either way, up to cells the sphere only grazes: the chained product
+        # keeps them with a fraction below 1e-3, the joint cut may find no overlap there
+        kab = Dict(zip(zip(Mera.select(ab.data, :cx), Mera.select(ab.data, :cy), Mera.select(ab.data, :cz)),
+                       Mera.select(ab.data, :fraction)))
+        kboth = Set(zip(Mera.select(both.data, :cx), Mera.select(both.data, :cy), Mera.select(both.data, :cz)))
+        @test issubset(kboth, keys(kab))
+        @test all(kab[c] < 1e-3 for c in setdiff(keys(kab), kboth))
         @test V(ab) < V(a)                                   # the second cut can only remove volume
         @test V(ab) <= V(both) * 1.02                        # no longer over-counts (was 1.09x)
         # every combined fraction is bounded by each factor
@@ -442,6 +448,20 @@ using IndexedTables   # used below; do not rely on another test file importing i
             @test vol(cylinder(0.3, h; axis=ax, k...)) ≈ pi*0.3^2*2h rtol=1e-10
         end
         @test vol(cylindricalshell(0.1, 0.3, 0.05; k...)) ≈ pi*(0.3^2-0.1^2)*0.1 rtol=1e-10
+    end
+
+    @testset "small regions do not vanish" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # cells of 1/32 of the box
+        box = gas.boxlen
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        off(c) = (center=c, range_unit=:standard)
+        # smaller than a cell, between the cell centres and corners
+        @test vol(sphere(0.008; off([0.507, 0.511, 0.509])...)) ≈ 4pi/3*0.008^3 rtol=0.05
+        @test vol(sphere(0.002; off([0.507, 0.511, 0.509])...)) ≈ 4pi/3*0.002^3 rtol=1e-10   # wholly in one cell
+        @test vol(sphere(0.003; off([0.4999, 0.511, 0.509])...)) ≈ 4pi/3*0.003^3 rtol=0.05   # across a cell face
+        @test vol(cylinder(0.3, 0.001; off([0.507, 0.511, 0.509])...)) ≈ pi*0.3^2*0.002 rtol=1e-10
+        # and a large sphere stays close to exact
+        @test vol(sphere(0.22; center=[:bc], range_unit=:standard)) ≈ 4pi/3*0.22^3 rtol=1e-4
     end
 
     @testset "what adds up: a region and its complement, the parts of a cut" begin

@@ -217,8 +217,27 @@ end
 #   contains(nx,ny,nz)      -> Bool, cell-centre-inside test (for split=false)
 function _prepare(r::Sphere, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius)
-    inside(x,y,z) = (x-c[1])^2 + (y-c[2])^2 + (z-c[3])^2 <= R*R
-    return ((nx,ny,nz,h) -> _sample_fraction(inside,nx,ny,nz,h;n=nsub)), inside
+    c1, c2, c3 = c
+    inside(x,y,z) = (x-c1)^2 + (y-c2)^2 + (z-c3)^2 <= R*R
+    vball = 4π/3 * R^3
+    # Columns through a boundary cell, each with its exact length inside the sphere. In or out is
+    # decided from the nearest and farthest point of the cell, not from its corners, so a sphere
+    # smaller than a cell is found too; one that lies wholly in a cell gets its exact volume.
+    function cellfrac(nx,ny,nz,h)
+        dx = abs(nx-c1); dy = abs(ny-c2); dz = abs(nz-c3)
+        (dx+h)^2 + (dy+h)^2 + (dz+h)^2 <= R*R && return 1.0
+        max(dx-h,0.0)^2 + max(dy-h,0.0)^2 + max(dz-h,0.0)^2 >= R*R && return 0.0
+        dx + R <= h && dy + R <= h && dz + R <= h && return vball / (8h^3)
+        n = clamp(ceil(Int, 4h / R), 2nsub, 256)            # at least four columns across the sphere
+        s = 0.0; step = 2h/n
+        for i in 0:n-1, j in 0:n-1
+            q = R*R - (nx-h+(i+0.5)*step-c1)^2 - (ny-h+(j+0.5)*step-c2)^2
+            q > 0 || continue
+            zh = sqrt(q); s += _overlap(c3-zh, c3+zh, nz, h)
+        end
+        return s / n^2
+    end
+    return cellfrac, inside
 end
 function _prepare(r::Cylinder, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius); H = tonorm(r.height)
@@ -293,7 +312,10 @@ function _joint(fa, fb, ca, cb, nsub)
         (b == 0.0 || a == 1.0) && return b
         b == 1.0 && return a
         # the bounds hold for any two sets with volumes a and b
-        return clamp(_sample_fraction(both,nx,ny,nz,h;n=nsub), max(0.0, a+b-1.0), min(a, b))
+        j = _sample_fraction(both,nx,ny,nz,h;n=nsub)
+        # an overlap smaller than the sample spacing reads as zero: sample that cell finer
+        j == 0.0 && (j = _sample_fraction(both,nx,ny,nz,h;n=4nsub))
+        return clamp(j, max(0.0, a+b-1.0), min(a, b))
     end
 end
 function _prepare(r::RegionIntersection, obj; nsub::Int=8)
