@@ -8,7 +8,7 @@
 # -----------------------------------------------------------------------------
 using Mera, CairoMakie
 
-const TESTDATA = get(ENV, "MERA_TEST_DATA", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+const TESTDATA = get(ENV, "MERA_TEST_DATA", "/path/to/test-data")
 CairoMakie.activate!(type="png"); set_theme!(fontsize=15)
 
 mids(r) = (r[1:end-1] .+ r[2:end]) ./ 2

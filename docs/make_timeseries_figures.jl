@@ -1,7 +1,7 @@
 using Mera, CairoMakie
 CairoMakie.activate!(type="png")
 # fixture location: override with MERA_TEST_DATA, as the test suite does
-P = joinpath(get(ENV, "MERA_TEST_DATA", "/Volumes/FASTStorage/Simulations/Mera-Tests"),
+P = joinpath(get(ENV, "MERA_TEST_DATA", "/path/to/test-data"),
              "timeseries_sedov3d")
 OUT = "docs/src/assets/timeseries"
 
