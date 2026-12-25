@@ -2126,25 +2126,9 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
     max_ix::Int = grid_resolution[1]
     max_iy::Int = grid_resolution[2]
     
-    # TEMPORARY CONSERVATIVE FIX: Use the original coordinate transformation as default
-    # but with improved boundary handling to reduce empty spots
-    # TODO: Replace with proper coordinate system detection after testing
-    
-    # EMERGENCY FALLBACK: Try original RAMSES coordinate handling first
-    # Sample a few coordinates to check if they need scaling
+    # The coordinates are always the 1-based cell indices of this level (cx, cy of the table),
+    # so the centre of a cell is at (index - 0.5) * cell_size. No detection is needed.
     n_cells = length(x_coords)
-    coordinate_needs_scaling = true  # Default assumption
-    
-    if n_cells > 0
-        sample_size = min(10, n_cells)
-        sample_coords = x_coords[1:sample_size]
-        max_sample = maximum(sample_coords)
-        
-        # If coordinates are already in reasonable physical range, don't scale
-        if 0.0 <= max_sample <= boxlen * 1.5
-            coordinate_needs_scaling = false
-        end
-    end
     @inbounds for i in 1:n_cells
         # CONSERVATIVE COORDINATE TRANSFORMATION
         # Use original RAMSES approach but with fallback for edge cases
