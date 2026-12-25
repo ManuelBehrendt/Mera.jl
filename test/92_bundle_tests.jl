@@ -13,7 +13,8 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
     @testset "meraproject: a folder with its own environment" begin
         dir = joinpath(mktempdir(), "galaxy_paper")
         @test meraproject(dir; verbose=false) == dir
-        @test Set(readdir(dir)) == Set(["Project.toml", "analysis.jl", "analysis.toml", "README.md"])
+        @test Set(readdir(dir)) == Set(["Project.toml", "analysis.jl", "analysis.toml", "README.md",
+                                       "AGENTS.md"])
         pr = Mera.TOML.parsefile(joinpath(dir, "Project.toml"))
         @test pr["deps"]["Mera"] == string(Base.PkgId(Mera).uuid)
         v = pkgversion(Mera)
@@ -25,6 +26,18 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         d2 = joinpath(mktempdir(), "x")
         meraproject(d2; title="Disc \"winds\"", verbose=false)
         @test Mera.TOML.parsefile(joinpath(d2, "analysis.toml"))["title"] == "Disc \"winds\""
+
+        # the file for coding assistants: names the version, points to llms.txt,
+        # left out on request, never overwritten
+        agents = read(joinpath(dir, "AGENTS.md"), String)
+        @test occursin("llms.txt", agents) && occursin(string(pkgversion(Mera)), agents)
+        d3 = joinpath(mktempdir(), "y")
+        meraproject(d3; ai=false, verbose=false)
+        @test !isfile(joinpath(d3, "AGENTS.md"))
+        d4 = mktempdir()
+        write(joinpath(d4, "AGENTS.md"), "mine")
+        meraproject(d4; verbose=false)
+        @test read(joinpath(d4, "AGENTS.md"), String) == "mine"
     end
 
     gas = synthetic_clumps(; lmax=4).gas

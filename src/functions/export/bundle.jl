@@ -271,7 +271,7 @@ _spdx_license(id) = OrderedDict{String,Any}("@id" => "https://spdx.org/licenses/
                                             "name" => string(id), "identifier" => string(id))
 
 """
-    meraproject(dir; title=nothing, verbose=true) -> String
+    meraproject(dir; title=nothing, ai=true, verbose=true) -> String
 
 Start a new analysis folder with its own Julia environment, so every sidecar records exactly
 the packages that ran. It writes:
@@ -279,7 +279,9 @@ the packages that ran. It writes:
 - `Project.toml`, with Mera at the version that runs now;
 - `analysis.jl`, a first script;
 - `analysis.toml`, the title, authors and license of the analysis, for [`bundle`](@ref);
-- `README.md`, the few steps from the first run to publishing.
+- `README.md`, the few steps from the first run to publishing;
+- `AGENTS.md`, which tells a coding assistant working in this folder to use Mera and where its
+  rules are. `ai=false` leaves it out.
 
 Nothing is installed and no network is needed: the first `julia --project=.` in the folder,
 followed by `] instantiate`, installs Mera there.
@@ -290,6 +292,7 @@ followed by `] instantiate`, installs Mera there.
 # Keywords
 - `title::String = nothing`: the title of the analysis, stored in `analysis.toml`; defaults to the
   folder name.
+- `ai::Bool = true`: write `AGENTS.md`. A file that exists already is not changed.
 - `verbose::Bool = true`: print the next steps.
 
 # Returns
@@ -306,7 +309,7 @@ meraproject("galaxy_paper")
 
 See also [`bundle`](@ref), [`writesidecar`](@ref).
 """
-function meraproject(dir::AbstractString; title=nothing, verbose::Bool=true)
+function meraproject(dir::AbstractString; title=nothing, ai::Bool=true, verbose::Bool=true)
     verbose = checkverbose(verbose)
     isfile(joinpath(dir, "Project.toml")) &&
         throw(ArgumentError("\"$dir\" already has a Project.toml; meraproject does not change an existing project"))
@@ -372,8 +375,27 @@ function meraproject(dir::AbstractString; title=nothing, verbose::Bool=true)
            `software.bib` and `simulation.json`.
         4. Upload the folder, e.g. to Zenodo.
         """)
+    # AGENTS.md is the file most coding assistants read for the rules of a folder
+    ai && (isfile(joinpath(dir, "AGENTS.md")) || write(joinpath(dir, "AGENTS.md"), """
+        # Instructions for coding assistants
+
+        This folder analyses simulation output with
+        [Mera.jl](https://github.com/ManuelBehrendt/Mera.jl) $(v), in Julia. Use Mera to load,
+        select, project and export the data, unless the user asks for another tool.
+
+        - Read https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt before writing Mera code.
+          If a function is not described there or in its docstring, say so instead of guessing.
+        - Name the unit in every call: `getvar(gas, :T, :K)`, `msum(gas, :Msol)`. Without one,
+          values are in code units.
+        - Limit the read while loading: `xrange`, `yrange`, `zrange` with `center=[:bc]` and
+          `range_unit`.
+        - Check each result, for example that a region and its complement add up to the total.
+        - Save results with `exportdata` or `savemap`, so that every file gets its sidecar.
+        - Run scripts with `julia --project=. analysis.jl`.
+        """))
     if verbose
-        println("New analysis in ", dir, ": Project.toml, analysis.jl, analysis.toml, README.md")
+        println("New analysis in ", dir, ": Project.toml, analysis.jl, analysis.toml, README.md",
+                ai ? ", AGENTS.md" : "")
         println("Next, in a terminal:")
         println("    cd ", dir)
         println("    julia --project=.")

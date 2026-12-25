@@ -268,7 +268,8 @@ a branch looks like a result from the release unless `mera_build` is used. `mera
 the full record: registry, branch, checkout or path install, and whether the code is exactly the
 registered release. Saved maps and reports carry provenance with them. For a shared analysis, pin
 the environment in a `Project.toml` next to the script and commit the `Manifest.toml` that
-`instantiate` produces; `meraproject("my_analysis")` (1.9) starts such a folder.
+`instantiate` produces; `meraproject("my_analysis")` (1.9) starts such a folder, with an `AGENTS.md`
+for coding assistants (`ai=false` leaves it out).
 
 **(1.9) The record on disk: FAIR results.** These functions make results findable, accessible,
 interoperable and reusable (the FAIR principles) without extra work. The same record exists at

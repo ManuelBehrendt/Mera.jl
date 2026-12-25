@@ -3149,7 +3149,7 @@ See also [`meraproject`](@ref), [`sidecaroverview`](@ref), [`citation`](@ref), [
 ### `meraproject`
 
 ```julia
-meraproject(dir; title=nothing, verbose=true) -> String
+meraproject(dir; title=nothing, ai=true, verbose=true) -> String
 ```
 
 Start a new analysis folder with its own Julia environment, so every sidecar records exactly the packages that ran. It writes:
@@ -3157,7 +3157,8 @@ Start a new analysis folder with its own Julia environment, so every sidecar rec
   * `Project.toml`, with Mera at the version that runs now;
   * `analysis.jl`, a first script;
   * `analysis.toml`, the title, authors and license of the analysis, for [`bundle`](@ref);
-  * `README.md`, the few steps from the first run to publishing.
+  * `README.md`, the few steps from the first run to publishing;
+  * `AGENTS.md`, which tells a coding assistant working in this folder to use Mera and where its rules are. `ai=false` leaves it out.
 
 Nothing is installed and no network is needed: the first `julia --project=.` in the folder, followed by `] instantiate`, installs Mera there.
 
@@ -3168,6 +3169,7 @@ Nothing is installed and no network is needed: the first `julia --project=.` in 
 **Keywords**
 
   * `title::String = nothing`: the title of the analysis, stored in `analysis.toml`; defaults to the folder name.
+  * `ai::Bool = true`: write `AGENTS.md`. A file that exists already is not changed.
   * `verbose::Bool = true`: print the next steps.
 
 **Returns**

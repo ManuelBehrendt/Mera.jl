@@ -218,7 +218,9 @@ mera_build()             # tells a registry install from a checkout of a branch
 `pkgversion` reports the same string either way, so a result from a development branch looks like a
 result from the release unless `mera_build` is used. For anything shared, pin the environment in a
 `Project.toml` beside the script and commit the `Manifest.toml` that `instantiate` produces, as the
-[gallery](gallery.md) recipes do; `meraproject("my_analysis")` starts such a folder.
+[gallery](gallery.md) recipes do; `meraproject("my_analysis")` starts such a folder. It also writes
+an `AGENTS.md`, the file most coding assistants read for the rules of a folder: use Mera, read
+`llms.txt` first, name the unit in every call.
 
 Ask the assistant to save results with Mera's own functions (`exportdata`, `savemap`, `savedata`)
 rather than with a generic writer: then every file gets its sidecar, the readable record of where
