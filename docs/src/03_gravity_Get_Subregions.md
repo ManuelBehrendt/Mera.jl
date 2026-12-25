@@ -88,8 +88,7 @@ println("box            : ", round(grav.boxlen * kpc, sigdigits=4),
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[ Info: Mera v1.8.0
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 gravity cells  : 4879946   columns: (:level, :cx, :cy, :cz, :epot, :ax, :ay, :az)
 gas cells      : 4879946
 box            : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
@@ -246,19 +245,19 @@ println("sphericalshell(9, 11) : ", rpad(round(V_shell, sigdigits=8), 14),
 ```
 whole cells (classic API)   2506705   4692.9682     dev = 12.0 %
 centre test  (split=false)  2488588   4196.3146     dev = 0.18 %
-split        (split=true)   2504682   4188.7277     dev = -0.00149 %
+split        (split=true)   2505713   4188.7901     dev = -3.23e-6 %
 analytic 4/3 π R³                     4188.7902
-partial cells (0 < fraction < 1) : 31813  =  1.27 % of the selected rows
+partial cells (0 < fraction < 1) : 34212  =  1.37 % of the selected rows
 their mean size, per cell        : 0.155 kpc
-             ... per unit volume : 0.644 kpc  ← the coarse ones dominate
-volume they would add if counted whole : 471.8 kpc³
+             ... per unit volume : 0.642 kpc  ← the coarse ones dominate
+volume they would add if counted whole : 485.5 kpc³
 measured whole-cell excess            : 504.2 kpc³
-sphericalshell(9, 11) : 2521.8884     analytic 4/3 π (R³ - r³) = 2521.6517     dev = 0.00939 %
+sphericalshell(9, 11) : 2521.6525     analytic 4/3 π (R³ - r³) = 2521.6517     dev = 3.06e-5 %
 ```
 
-The split volume lands on the analytic sphere to about one part in $10^5$,
-the residual is the sub-sampling of curved boundary cells (`nsub`, 8 per axis
-by default), not a systematic. The centre test happens to land close here, at
+The split volume lands on the analytic sphere to a few parts in $10^8$. The
+residual comes from the finite number of columns through each boundary cell
+(at least `2nsub` per axis, 16 by default), not from a systematic. The centre test happens to land close here, at
 two parts in a thousand, but carries no promise that it will next time.
 
 The whole-cell number deserves a second look: **twelve percent** too much
@@ -266,11 +265,11 @@ volume, contributed by cells that are barely one percent of the selection.
 The diagnostic underneath explains how so few cells carry so much, and it is
 a distinctly AMR effect. Count the partially-filled cells one by one and their
 mean size is 0.155 kpc; weight them by the volume they actually carry and it
-quadruples, to 0.644 kpc, essentially the coarsest level in the run. A sphere
+quadruples, to 0.642 kpc, essentially the coarsest level in the run. A sphere
 of radius 10 kpc has its boundary *outside* the refined disc, and one coarse
 cell holds some seventy times the volume of a cell two levels finer, so a
 minority of large cells at the rim outweighs all the small ones along the rest
-of the boundary. Counting those partial cells whole accounts for 472 of the
+of the boundary. Counting those partial cells whole accounts for 486 of the
 504 kpc³ excess; the remainder is the handful of extra cells the classic test
 keeps and the value-type test does not.
 
@@ -320,11 +319,11 @@ println("centre test vs split, volume mean: ",
 ```
 
 ```
-mean over cells,  split region   : -91545.4 (km/s)²
+mean over cells,  split region   : -91536.5 (km/s)²
 mean over volume, centre test    : -78361.0 (km/s)²
-mean over volume, split region   : -78366.8 (km/s)²
+mean over volume, split region   : -78366.4 (km/s)²
 cell mean vs volume mean         : 16.8 %
-centre test vs split, volume mean: -0.00738 %
+centre test vs split, volume mean: -0.00685 %
 ```
 
 Two errors of very different size, and it is worth being clear about which one
@@ -436,10 +435,10 @@ println("⟨epot⟩ over the ring   : ",
 ```
 
 ```
-ring volume            : 1712.947 kpc³
-analytic slab − band   : 1713.215 kpc³   dev = -0.0157 %
+ring volume            : 1713.24 kpc³
+analytic slab − band   : 1713.215 kpc³   dev = 0.00145 %
 identical to the operator form : true
-⟨epot⟩ over the ring   : -76815.3 (km/s)²
+⟨epot⟩ over the ring   : -76837.5 (km/s)²
 ```
 
 `@region` is only shorthand: it walks the block and injects `range_unit` and
@@ -471,7 +470,7 @@ grav_ring = subregion(grav, ring, verbose=false)
 
 p_ring = projection(gas_ring, grav_ring, :a_magnitude, :cm_s2; direction=:z,
                     center=[:bc], pxsize=[0.15, :kpc], xrange=[-14, 14], yrange=[-14, 14],
-                    verbose=false, show_progress=false)
+                    range_unit=:kpc, verbose=false, show_progress=false)
 
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(1000, 450))
@@ -545,7 +544,7 @@ println("analytic 24×24×4: ", 24*24*4, " kpc³   dev = ", V_slab_split/2304 - 
 
 ```
 classic cuboid  : 3825112 cells, V = 2457.87 kpc³ (whole cells)
-classic shell   : 2197457 cells
+classic shell   : 2233760 cells
 value-type slab : 2304.0 kpc³ (split)
 analytic 24×24×4: 2304 kpc³   dev = -1.9984014443252818e-15
 ```

@@ -26,10 +26,12 @@ stack with `] instantiate`. Start Julia with `julia --project=.` to use it.
 
 Julia compiles functions the first time they run with a given argument type. Mera
 precompiles its analysis paths at install time, so the ones you reach first are already
-compiled: in a fresh session a first `projection` takes about 0.05 s and a first `getvar`
-about 0.04 s, the same as every later call. What still carries a one-off cost is the
-readers, roughly 4 s on the first `gethydro` and nothing after it. The pattern below is
-worth knowing anyway, because it applies to any function you write yourself:
+compiled: in a script or the REPL, a first `projection` takes less than 0.1 s and a first
+`getvar` about 0.04 s, close to every later call. The first `gethydro` takes up to 2 s more
+than later ones. In Jupyter the first map takes about 2 s, as in the cell below: the kernel
+loads packages of its own before Mera, and Julia then compiles part of Mera's code again.
+The pattern below is worth knowing anyway, because it applies to any function you write
+yourself:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
@@ -192,7 +194,7 @@ proj = projection(gas, [:sd, :T, :vx, :vy])    # threads over the four variables
 ```
 
 For off-axis or `:exact` work a single quantity already uses the threads: the sweep above
-reaches 3.59x at 8 threads on one variable, which the axis-aligned path cannot do at any
+reaches 3.63x at 8 threads on one variable, which the axis-aligned path cannot do at any
 thread count. Nothing extra is needed there. Throttle individual calls (`max_threads=4`) when you run several analyses at once or
 share the machine.
 The examples throughout these docs use at most 8 threads, treat that as a sensible laptop

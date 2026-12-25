@@ -90,8 +90,8 @@ println("box            : ", round(stars.boxlen * kpc, sigdigits=4), " kpc")
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-particles      : 508939   columns: (:level, :x, :y, :z, :id, :vx, :vy, :vz, :mass, :birth)
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
+particles      : 508939   columns: (:level, :x, :y, :z, :id, :vx, :vy, :vz, :mass, :birth, :metals)
 with birth = 0 : 0 (dark matter, if any)
 total mass     : 5.8044e9 Msol
 particle mass  : 4910.0 – 22700.0 Msol
@@ -333,7 +333,7 @@ cylindricalshell(6, 10, 2)    145216   28.6 % of the stellar mass
 cylinder(8, 2) tilted 40°     229964   45.2 % of the stellar mass
 ```
 
-![](03_particles_Get_Subregions_files/03_particles_Get_Subregions_14_5.webp)
+![](03_particles_Get_Subregions_files/03_particles_Get_Subregions_14_6.webp)
 
 Every panel is the same edge-on view of the same population; grey is
 everything, orange is what the region kept. The tilted cylinder is the one to

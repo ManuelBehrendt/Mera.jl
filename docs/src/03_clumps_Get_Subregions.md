@@ -93,8 +93,7 @@ println("clump masses   : ", round(minimum(getvar(clumps, :mass, :Msol)), sigdig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[ Info: Mera v1.8.0
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 clumps         : 644
 columns        : (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 total clump mass: 1.3743e10 Msol
@@ -416,7 +415,7 @@ cylindricalshell(6, 10, 2)    151    32.3 % of the clump mass
 cylinder(8, 2) tilted 40°     196    28.5 % of the clump mass
 ```
 
-![](03_clumps_Get_Subregions_files/03_clumps_Get_Subregions_17_4.webp)
+![](03_clumps_Get_Subregions_files/03_clumps_Get_Subregions_17_5.webp)
 
 Grey is the whole catalogue, orange what the region kept, seen edge-on. With a
 few hundred objects the panels double as a sanity check you cannot get from a
