@@ -527,4 +527,32 @@ end
     end
 end
 
+@testset "progress bars without a compile-time link" begin
+    # the loop visits every item, also when a step ends with `continue`, and the bar ends full
+    for show in (false, true)
+        loop = Mera._progress_loop(1:5, show)
+        seen = Int[]
+        for i in loop
+            isodd(i) && continue
+            push!(seen, i)
+        end
+        @test seen == [2, 4]
+        @test length(loop) == 5
+        if show
+            @test loop.bar.counter == 5
+        else
+            @test loop.bar === nothing
+        end
+    end
+    @test collect(Mera._progress_loop(Symbol[], true)) == Symbol[]
+    # set and finish a bar; `nothing` stands for no bar
+    bar = Mera._progress(4; output=devnull)
+    Mera._progress_update!(bar, 2)
+    @test bar.counter == 2
+    Mera._progress_finish!(bar)
+    @test bar.counter == 4
+    @test Mera._progress_update!(nothing, 3) === nothing
+    @test Mera._progress_finish!(nothing) === nothing
+end
+
 end  # @testset "Helper & Overview Functions"

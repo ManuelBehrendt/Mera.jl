@@ -1357,15 +1357,10 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     maps = SortedDict( )
     maps_mode = SortedDict( )
     maps_unit = SortedDict( )
-    if show_progress
-        p = 1 # show updates
-    else
-        p = length(selected_vars)+2 # do not show updates
-    end
     # Enable strict failure mode if requested via environment variable.
     strict_projection = lowercase(get(ENV, "MERA_PROJECTION_STRICT", "false")) in ["1","true","yes"]
     failed_projection_vars = Symbol[]
-    @showprogress p for i_var in selected_vars #dependencies_part_list @showprogress 1 ""
+    for i_var in _progress_loop(selected_vars, show_progress)
         if !in(i_var, rσanglecheck)  # exclude velocity dispersion symbols and radius/angle maps
             try
                 if weighting == :mass

@@ -866,12 +866,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         levels_sorted = issorted(leveldata)
         weights_scaled = weight_scale == 1 ? weightval : weightval .* weight_scale
 
-        if show_progress
-            p = 1 # show updates
-        else
-            p = simlmax+2 # do not show updates
-        end
-        
         # =======================================================================
         # VARIABLE-BASED PARALLEL PROCESSING DECISION
         # =======================================================================
@@ -1082,8 +1076,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # provides reliable processing for all scenarios.
         if !use_parallel
             # SEQUENTIAL PATH: Original level-by-level processing with progress bar
-            #if show_progress p = Progress(simlmax-lmin) end
-            @showprogress p for level = lmin:simlmax #@showprogress 1 ""
+            for level in _progress_loop(lmin:simlmax, show_progress)
                 rows = _level_rows(leveldata, level, levels_sorted)
 
                 # Only process if there are cells at this level
@@ -1132,8 +1125,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                         end
                     end
                 end
-
-                #if show_progress next!(p, showvalues = [(:Level, level )]) end # ProgressMeter
             end #for level
         end # parallel vs sequential processing
 

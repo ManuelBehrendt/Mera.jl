@@ -455,6 +455,7 @@ export
 include("types.jl")
 
 include("functions/miscellaneous.jl")
+include("functions/progress_bars.jl")
 include("functions/config.jl")
 include("functions/notifications.jl")
 include("functions/io/enhanced_io.jl")
