@@ -115,15 +115,15 @@ The old-format cosmological run of section 10 is the yt project's sample output 
 ```julia
 # Two RAMSES test runs, both written on 4 CPUs, and the RAMSES build that made them.
 # Point these at your own runs and build, or set the environment variables.
-RUNS   = get(ENV, "MERA_RAMSESRUNS", "/Volumes/FASTStorage/projects/RamsesConverter/testruns")
-RAMSES = get(ENV, "MERA_RAMSES_BIN", "/Volumes/FASTStorage/projects/RamsesConverter/build/hydro/bin/ramses3d")
+RUNS   = get(ENV, "MERA_RAMSESRUNS", "/path/to/ramses-testruns")
+RAMSES = get(ENV, "MERA_RAMSES_BIN", "/path/to/ramses/bin/ramses3d")
 # the same RAMSES with ONE line disabled, so it can write its memory right after reading (section 6)
 RAMSES_READBACK = get(ENV, "MERA_RAMSES_READBACK_BIN",
-                      "/Volumes/FASTStorage/projects/RamsesConverter/build/readback-hydro/bin/ramses3d")
-MPIRUN = get(ENV, "MERA_MPIRUN", "/opt/local/bin/mpirun")
+                      "/path/to/ramses-readback/bin/ramses3d")
+MPIRUN = get(ENV, "MERA_MPIRUN", "mpirun")
 # the result tables of the RAMSES validation suite (sections 6 and 7): RAMSES run on files written
-# by Mera's converter (RamsesConverter/e2e, run with this Mera)
-SUITE  = get(ENV, "MERA_RAMSESSUITE", "/Volumes/FASTStorage/projects/RamsesConverter/e2e/results")
+# by Mera's converter (run with this Mera)
+SUITE  = get(ENV, "MERA_RAMSESSUITE", "/path/to/ramses-suite/results")
 
 using Mera, CairoMakie, Printf, Statistics
 CairoMakie.activate!(type="png")
@@ -148,7 +148,7 @@ println("dm_gas: ncpu = ", getinfo(4, DMGAS, verbose=false).ncpu, ", particles: 
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 sedov:  ncpu = 4, levels 4 to 7, 10000 grids max per rank
 dm_gas: ncpu = 4, particles: 30000
 ```
@@ -288,12 +288,12 @@ d = mkpath(joinpath(WORK, "wrong_ncpu"))
 cp(joinpath(SEDOV, "output_00006"), joinpath(d, "output_00006"))
 cp(joinpath(SEDOV, "sedov3d_amr_lb.nml"), joinpath(d, "run.nml"))
 println("RAMSES finished: ", run_ramses(d, "run.nml", 6, 3))
-foreach(println, filter(l -> occursin(r"ncpu|compatible"i, l), readlines(joinpath(d, "run.log"))))
+# the three ranks write into the same log at once, so only its last line is reliable
+println(last(filter(l -> occursin("ncpu should", l), readlines(joinpath(d, "run.log")))))
 ```
 
 ```
 RAMSES finished: false
- Number of processes not compatible
  ncpu should be set equal to           4
 ```
 
@@ -482,12 +482,12 @@ rep = repartition(6, SEDOV, 3; outpath=joinpath(WORK, "sedov_3cpu"));
 [4/5] writing amr / hydro / grav / rt files
 [5/5] particles, clump tables and text files
 RAMSES output repartitioned: ncpu 4 → 3
-  from : /Volumes/FASTStorage/projects/RamsesConverter/testruns/sedov3d_amr_lb_ncpu4/output_00006
-  to   : /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_KQM620/sedov_3cpu/output_00006
+  from : /path/to/ramses-testruns/sedov3d_amr_lb_ncpu4/output_00006
+  to   : /tmp/jl_1hgMh1/sedov_3cpu/output_00006
   own grids per rank      : min 335, max 338
   grids in memory per rank: min 592, max 673  (own + ghost + boundary)
   restart namelist needs  : ngridmax ≥ 674
-  14 files written in 0.7 s
+  14 files written in 0.9 s
 ```
 
 The report's last line goes into the restart namelist: `ngridmax` (and `npartmax`) per rank. Fewer
@@ -959,6 +959,9 @@ println("gravity parents in the mera file: ", length(grav2.used_descriptors[:par
 ```
 
 ```
+[Mera] Hint: output_00004.jld2.meta.json records where output_00004.jld2 came from.
+             readsidecar("output_00004.jld2") shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera's messages)
 same octree: true
 leaf cells, largest difference: hydro 0.0e+00, gravity 0.0e+00
 particles: (30000, 30000), largest position difference 0.0e+00
@@ -1209,7 +1212,7 @@ particles), loaded with Mera and
 written back:
 
 ```julia
-COSMO = get(ENV, "MERA_COSMO", "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/yt_cosmo")
+COSMO = get(ENV, "MERA_COSMO", "/path/to/yt_cosmo")
 ci = getinfo(80, COSMO, verbose=false)
 println("gravity variables: ", ci.gravity_variable_list, ";  particle fields: ", ci.particles_variable_list)
 cgas = gethydro(ci; q...); cgrav = getgravity(ci; parents=true, q...); cpart = getparticles(ci; q...)
@@ -1265,7 +1268,7 @@ IO-group outputs are first converted to plain files for Mera's readers. The test
 (`test/86_ramses_writer_tests.jl`) runs the same matrix and also rebuilds every rank's files.
 
 ```julia
-PUBLIC = joinpath(get(ENV, "MERA_TEST_DATA", "/Volumes/FASTStorage/Simulations/Mera-Tests"), "RAMSES-PUBLIC")
+PUBLIC = joinpath(get(ENV, "MERA_TEST_DATA", "/path/to/test-data"), "RAMSES-PUBLIC")
 sims = [("sedov3d_amr", 7, "AMR hydro, periodic"), ("sedov3d_grav_part", 7, "gravity, tracer particles"),
         ("mhdtube3d", 6, "MHD, outflow walls"), ("clumps3d", 4, "clumps, gravity"),
         ("stromgren3d", 7, "RT, uniform grid, walls"), ("sinks3d", 2, "sinks, gravity, particles"),
@@ -1381,8 +1384,8 @@ Every kind of run: saved as a mera file, written in both orderings, restarted by
 with RAMSES's own restart (leaf cells, one output later). The gravity is loaded with `parents=true`:
 
 ```julia
-RAMSES_MHD = get(ENV, "MERA_RAMSES_MHD_BIN", "/Volumes/FASTStorage/projects/RamsesConverter/build/mhd/bin/ramses3d_mhd")
-RAMSES_RT  = get(ENV, "MERA_RAMSES_RT_BIN",  "/Volumes/FASTStorage/projects/RamsesConverter/build/rt/bin/ramses3d_rt")
+RAMSES_MHD = get(ENV, "MERA_RAMSES_MHD_BIN", "/path/to/ramses-mhd/bin/ramses3d_mhd")
+RAMSES_RT  = get(ENV, "MERA_RAMSES_RT_BIN",  "/path/to/ramses-rt/bin/ramses3d_rt")
 # (run, restart output, RAMSES's own restart, build, what it covers)
 mruns = [("sedov3d_amr_lb_ncpu4", 6, "sedov3d_amr_lb_ncpu4_restart", RAMSES, "AMR hydro"),
          ("sedov3d_uniform_ncpu4", 5, "sedov3d_uniform_ncpu4_restart", RAMSES, "uniform grid"),

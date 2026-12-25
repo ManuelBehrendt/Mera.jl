@@ -364,10 +364,12 @@ With `mode=:sum` the velocity components themselves (`:vx` and so on) are still 
 
 !!! note "`:sph` and `:voronoi` need a size for each particle"
     `:sph` spreads each particle over a kernel set by its smoothing length, and `:voronoi` gives
-    each pixel to the nearest particle, sized by its volume. `:voronoi` needs a `:volume` column,
-    `:sph` a `:volume` column or a smoothing length (`:subfind_hsml`). RAMSES star and dark matter particles have neither, so on RAMSES data these
-    two raise an error and `:mass` is the choice. They exist for moving-mesh and SPH gas (AREPO,
-    GADGET); see the [GADGET](gadget_reader.md) and [AREPO](arepo_reader.md) reader pages.
+    each pixel to the nearest particle, sized by its volume. `:sph` takes the length from a
+    `:volume` column or a smoothing length (`:subfind_hsml`), and otherwise from the distance to
+    the nearest neighbours (`sph_neighbours=32`), so it works on RAMSES stars and dark matter
+    too. `:voronoi` needs a `:volume` column, which RAMSES particles do not have, so there it
+    raises an error. It exists for moving-mesh gas; see the [AREPO](arepo_reader.md) and
+    [GADGET](gadget_reader.md) reader pages.
 
 ## Masking
 

@@ -150,11 +150,14 @@ differs per operation, so the same thread count pays off differently:
 The cell-projection case has a practical consequence worth internalising:
 
 ```julia
-# one call, nine variables — the variables run in parallel
-projection(gas, [:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz], :km_s)
+vars  = [:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz]
+units = [:Msol_pc2, :K, fill(:km_s, 7)...]   # one unit per variable
 
-# nine calls — each is a single variable, so each runs essentially serially
-[projection(gas, v, :km_s) for v in (:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz)]
+# one call, nine variables: the variables run in parallel
+projection(gas, vars, units)
+
+# nine calls: each is a single variable, so each runs essentially serially
+[projection(gas, v, u) for (v, u) in zip(vars, units)]
 ```
 
 Measured on an M2 Pro (12 cores) with `mw_L10` output 300, 28.3M cells, the numbers behind
@@ -162,16 +165,16 @@ this are in [Performance](../benchmarks/performance.md):
 
 | Threads | single-var `:sd` | 10 vars |
 |---:|---:|---:|
-| 1 | 1.56 s | 21.0 s |
-| 2 | 1.62 s | 13.3 s |
-| 4 | 1.58 s | 13.3 s |
-| 8 | 1.62 s | 12.9 s |
+| 1 | 0.257 s | 7.27 s |
+| 2 | 0.258 s | 6.77 s |
+| 4 | 0.254 s | 5.13 s |
+| 8 | 0.253 s | 4.97 s |
 
 A single variable **stays flat by construction**, not through misconfiguration and not
 because the work is too light. An axis-aligned projection divides its work across the
 variables you ask for, taking `min(max_threads, nthreads(), number_of_variables)` threads,
 so one variable runs on one thread whatever you offer it. The ten-variable case has ten
-ways to split and gains about 1.6x before saturating.
+ways to split and gains about 1.5x, most of it by 4 threads.
 
 Off-axis and `:exact` projections divide by cell instead, so there a single variable does
 use every thread. See [Performance](../benchmarks/performance.md) for both measured.

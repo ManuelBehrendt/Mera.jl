@@ -8,11 +8,11 @@
 
 This file is a compact grounding for an AI assistant. It is not a tutorial. It states the data
 model, the vocabulary, the mistakes that are easy to make, and how to check that an answer is
-right. The current release is Mera 1.11.3 (`pkg> add Mera`); version numbers in docstring
-examples are illustrations. Everything below holds for Mera 1.11. Versions before 1.8 have none of
+right. The current release is Mera 1.12.0 (`pkg> add Mera`); version numbers in docstring
+examples are illustrations. Everything below holds for Mera 1.12. Versions before 1.8 have none of
 the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
 Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
-(1.10) need 1.10. Items marked (after 1.11.3) are not in that release.
+(1.10) need 1.10, items marked (1.12) need 1.12.
 
 ## Data model
 
@@ -46,7 +46,7 @@ Limit the read rather than trimming afterwards. Every getter, and `loadall`, tak
 defaults are the box corner and code units, so pass `center=[:bc], range_unit=:kpc`.
 
 `checkoutputs(path)` lists the output numbers that exist in a run folder.
-(after 1.11.3) `amroverview(info)` reads only the amr file headers and lists the cells per level, and the cells
+(1.12) `amroverview(info)` reads only the amr file headers and lists the cells per level, and the cells
 each `lmax` would load. Use it to choose `lmax` before a large read; `amrplot` draws it (Makie).
 
 ## Saving and reloading: Mera files
@@ -77,8 +77,11 @@ Every quantity takes a unit symbol, and the unit is part of the question:
     filterdata(gas, Above(:T, 1e4, unit=:K))
 
 `getvar(obj, :q)` without a unit returns **code units**, which mean something different in the next
-simulation. `getvar()` with no arguments prints every derived quantity; `list_units()` prints the
-units; `viewfields(obj)` shows what an object holds.
+simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentError` in `getvar`,
+`profile` and (1.12) `projection`. Several quantities in one `projection` take one unit
+each: `projection(gas, [:sd, :T], [:Msol_pc2, :K])`; a single unit would apply to all of them.
+`getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
+`viewfields(obj)` shows what an object holds.
 
 A plain number in code units converts with the run's scale table: `x * info.scale.kpc` (also
 `gas.info.scale`, or `getunit(info, :kpc)`). The time of a snapshot is `gettime(info, :Myr)`;
@@ -196,7 +199,7 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    `@where`/`@apply` on it, holds RAMSES's uncorrected value.
 12. **(1.9) Every save writes a second file.** `savedata`, `savemap`, `savemovie`, `save_clumps`,
    `exportdata` and `batch_convert_mera` put a sidecar `<file>.meta.json` next to the file, and
-   `export_vtk` does too (after 1.11.3). Code that
+   `export_vtk` does too (1.12). Code that
    reads every file in a folder must filter by extension:
    `filter(endswith(".jld2"), readdir(dir))`, not `readdir(dir)`.
 13. **(1.9) h5py shows exported maps transposed.** Julia arrays are column-major, so a Julia
@@ -207,7 +210,7 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    jl.seval("using Mera")`. Its functions take Julia symbols, written `jl.Symbol("rho")`, not
    strings, and `.to_numpy()` turns a result into NumPy (needs numpy installed).
 14. **(1.9) A `getvar` array does not know its snapshot, and a figure is not seen by Mera.**
-   `exportdata(values, file; source=gas)` records the provenance of plain arrays; (after 1.11.3)
+   `exportdata(values, file; source=gas)` records the provenance of plain arrays; (1.12)
    `units=(rho=:nH,)` labels their units and converts nothing. A figure saved
    with Makie or PyPlot gets its record from `writesidecar("fig.png", m)` right after the save.
 15. **(1.10) The temperature of an RT run depends on the ion columns.** `:T` takes the mean molecular
@@ -265,7 +268,8 @@ a branch looks like a result from the release unless `mera_build` is used. `mera
 the full record: registry, branch, checkout or path install, and whether the code is exactly the
 registered release. Saved maps and reports carry provenance with them. For a shared analysis, pin
 the environment in a `Project.toml` next to the script and commit the `Manifest.toml` that
-`instantiate` produces; `meraproject("my_analysis")` (1.9) starts such a folder.
+`instantiate` produces; `meraproject("my_analysis")` (1.9) starts such a folder, with an `AGENTS.md`
+for coding assistants (`ai=false` leaves it out).
 
 **(1.9) The record on disk: FAIR results.** These functions make results findable, accessible,
 interoperable and reusable (the FAIR principles) without extra work. The same record exists at
@@ -273,8 +277,8 @@ three levels: `provenance(obj)` in memory, a sidecar next to every saved file, a
 whole folder, ready for a DOI repository.
 
     exportdata(m, "fig3.h5"; note="Figure 3")     # .h5 .jld2 .csv .npy .npz .json, .fits after using FITSIO
-    exportdata(m, "fig3.csv"; compress=true)       # (after 1.11.3) lossless; writes and returns fig3.csv.gz
-    exportdata(gas, "cells.h5"; vars=[:x, :rho], units=[:kpc, :nH])   # (after 1.11.3) one row per cell
+    exportdata(m, "fig3.csv"; compress=true)       # (1.12) lossless; writes and returns fig3.csv.gz
+    exportdata(gas, "cells.h5"; vars=[:x, :rho], units=[:kpc, :nH])   # (1.12) one row per cell
     save("fig3.png", fig); writesidecar("fig3.png", m)
     readsidecar("fig3.h5")                         # prints it; .status says if the file changed
     sidecaroverview(".")                           # one line per file in a folder
@@ -325,14 +329,14 @@ round-off.
   the ionised-fraction or `|B|` map of an RT or MHD run) and renders them as text or to a file.
 - (1.10) `projection(part, :sd; weighting=:sph)` smooths any particles, also those without a stored
   smoothing length (RAMSES stars and dark matter), from their nearest neighbours.
-  (after 1.11.3) The particle default is `weighting=:auto`: `:sph` for gas with an `:hsml` or `:volume` column,
+  (1.12) The particle default is `weighting=:auto`: `:sph` for gas with an `:hsml` or `:volume` column,
   `:mass` (point deposit) for all other particles. `sph_kernel` (`:cubic`, `:quintic`, `:wendland2/4/6`,
   or your own `SPHKernel` subtype with a `kernel_shape` method), `sph_scale` (multiplies every
   smoothing length) and `sph_neighbours` (default 32) tune `:sph`, which deposits the column
   through each kernel along the line of sight.
 - Radiation (`getrt`): `:rad_energy_density` and `:photon_energy_density<g>` (erg cm⁻³),
-  `:reducedflux<g>` (|F|/cN, 0 to 1) and, (after 1.11.3), `:rad_temperature` ((u/a)^¼ in K). The same
-  names work (after 1.11.3) on gas that stores radiation as energy density per group (Quokka's `:Erad_<n>` columns).
+  `:reducedflux<g>` (|F|/cN, 0 to 1) and, (1.12), `:rad_temperature` ((u/a)^¼ in K). The same
+  names work (1.12) on gas that stores radiation as energy density per group (Quokka's `:Erad_<n>` columns).
 - `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). It returns
   code units unless `unit` is given, so pass the result on with the same `range_unit`:
   `center=c, range_unit=:kpc`.
@@ -351,7 +355,7 @@ round-off.
 - Long runs: when a script takes more than a few minutes (`convertdata` over many outputs, a loop
   over a time series, a movie, a large load on a server), end it with `notifyme("…")`, or `bell()`
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
-  (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (after 1.11.3). Without a
+  (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (1.12). Without a
   configuration it sends nothing. Never write addresses or API keys into the script.
   `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
   adds the run time. Suggest it for long runs only, not in every snippet.
@@ -363,6 +367,7 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 ## Where to read more
 
 - Getting started and first look: https://manuelbehrendt.github.io/Mera.jl/stable/first_look/
+- Common RAMSES tasks with runnable code: https://manuelbehrendt.github.io/Mera.jl/stable/ramses_howto/
 - How the numbers are computed: https://manuelbehrendt.github.io/Mera.jl/stable/computation_reference/
 - Masking and filtering: https://manuelbehrendt.github.io/Mera.jl/stable/05_multi_Masking_Filtering/
 - Off-axis projection: https://manuelbehrendt.github.io/Mera.jl/stable/06_offaxis_Projection/

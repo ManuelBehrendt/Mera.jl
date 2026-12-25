@@ -1,6 +1,6 @@
 name = "Mera"
 uuid = "02f895e8-fdb1-4346-8fe6-c721699f5126"
-version = "1.11.3+multicode"
+version = "1.12.0+multicode"
 authors = ["Manuel Behrendt"]
 
 [deps]
@@ -28,7 +28,6 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 MacroTools = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
 Mmap = "a63ad114-7e13-5084-954f-fe012c677804"
 NearestNeighbors = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
-OnlineStats = "a15396b6-48d5-5d58-9928-6d29437db91e"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
@@ -81,7 +80,6 @@ JSON3 = "1.14"
 MacroTools = "0.5"
 Makie = "0.21, 0.22, 0.23, 0.24"
 NearestNeighbors = "0.4.27"
-OnlineStats = "1.7"
 PrecompileTools = "1"
 ProgressMeter = "1.10"
 Mmap = "1"

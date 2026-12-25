@@ -69,7 +69,7 @@ The box centre, written `[:bc]`, is at (24, 24, 24) kpc.
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera, CairoMakie
 CairoMakie.activate!()
@@ -90,7 +90,7 @@ println("box size     : ", round(gas.boxlen * kpc, sigdigits=4), " kpc, centre [
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0 | Julia 1.12.7 | 4 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 cells loaded : 18966620
 box size     : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
 ```
@@ -197,12 +197,12 @@ fig
 
 ```
 returned type       : HydroDataType  (same as gas: fully chainable)
-cells selected      : 11079571  of 18966620
+cells selected      : 11081058  of 18966620
 gas mass, r < 10 kpc: 1.821e10 Msol
 largest cell at the top of the sphere: 0.75 kpc
 ```
 
-![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_7_5.webp)
+![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_7_4.webp)
 
 These three lines are the pattern of every cut on this page: a region, a result that works like
 the original data, and a number. The first two maps show what was cut out: the full box, and the
@@ -287,13 +287,13 @@ fig
 
 ```
 cuboid             16714261 cells   2.63e10 Msol
-cylinder           14591387 cells   2.283e10 Msol
-sphere             11079571 cells   1.821e10 Msol
-sphericalshell      7754688 cells   1.18e10 Msol
-cylindricalshell    4084535 cells   8.032e9 Msol
+cylinder           14595954 cells   2.284e10 Msol
+sphere             11081058 cells   1.821e10 Msol
+sphericalshell      7756995 cells   1.18e10 Msol
+cylindricalshell    4091826 cells   8.032e9 Msol
 ```
 
-![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_10_5.webp)
+![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_10_4.webp)
 
 Face-on, the box and the cylinder differ only in the corners; edge-on, both are the same ±2 kpc
 slab. The two shells show how a projection hides depth. Face-on, the cylindrical shell is a ring
@@ -330,8 +330,8 @@ core = nothing
 ```
 
 ```
-sphere in kpc    : 1.1953707e10 Msol
-same sphere in pc: 1.1953707e10 Msol
+sphere in kpc    : 1.1953719e10 Msol
+same sphere in pc: 1.1953719e10 Msol
 centre of mass   : (23.35, 23.82, 23.97) kpc
 gas within 3 kpc : 4.4566e9 Msol
 ```
@@ -470,8 +470,8 @@ println("  split        (:fraction)    : ", round(m_exact, sigdigits=6), " Msol 
 
 ```
 gas mass inside r = 10 kpc:
-  whole cells  (no :fraction) : 1.19933e10 Msol   +0.332 % vs split
-  centre test  (split=false)  : 1.19536e10 Msol   -0.00125 % vs split
+  whole cells  (no :fraction) : 1.19969e10 Msol   +0.361 % vs split
+  centre test  (split=false)  : 1.19536e10 Msol   -0.00135 % vs split
   split        (:fraction)    : 1.19537e10 Msol   reference
 ```
 
@@ -483,13 +483,13 @@ resolution the split value is the one to quote.
 
 **How exact is the fraction?** For a box aligned with the axes, Mera computes it exactly: the
 part of a cell inside the box is the overlap along x times the overlap along y times the overlap
-along z. A curved surface has no such formula. It cuts the cell into an odd shape whose volume
-depends on how the surface passes through the cell, and a combined region (`∩ ∪ \ !`) can have
-any shape at all. What every region can do is say whether a point lies inside it, and a combined
-region only asks its parts: a point is inside `a \ b` if it is inside `a` and not inside `b`. So
-for these regions Mera tests a grid of `nsub × nsub × nsub` points in each boundary cell (default
-`nsub=8`, so 512 points) and counts the ones inside. A sphere has a known volume, (4/3)πR³, so we
-can measure the accuracy, and improve it with a larger `nsub`:
+along z. A cylinder along a box axis is computed exactly as well. A sphere, or a cylinder at an
+angle, cuts the cell into a shape with no simple formula. For these Mera lays straight columns
+through each boundary cell, at least `2nsub × 2nsub` of them (default `nsub=8`, so 256 columns),
+and computes for each column the exact length that lies inside. Only where the boundaries of two
+combined regions (`∩ ∪ \ !`) cut the same cell does Mera test `nsub × nsub × nsub` points and
+count the ones inside. A sphere has a known volume, (4/3)πR³, so we can measure the accuracy,
+and improve it with a larger `nsub`:
 
 ```julia
 # volume error of a split sphere against (4/3)πR³, for several nsub, on two spheres:
@@ -507,9 +507,9 @@ for n in nsubs, (name, reg, R) in spheres
     R == 10.0 && push!(tsec, t)
 end
 
-println(rpad("nsub", 6), rpad("points/cell", 13), lpad("r = 10 kpc", 13), lpad("r = 1.5 kpc", 14), lpad("time, r = 10", 15))
+println(rpad("nsub", 6), rpad("columns/cell", 13), lpad("r = 10 kpc", 13), lpad("r = 1.5 kpc", 14), lpad("time, r = 10", 15))
 for (k, n) in enumerate(nsubs)
-    println(rpad(n, 6), rpad(n^3, 13),
+    println(rpad(n, 6), rpad((2n)^2, 13),
             lpad(string(round(err[spheres[1][1]][k], sigdigits=2), " %"), 13),
             lpad(string(round(err[spheres[2][1]][k], sigdigits=2), " %"), 14),
             lpad(string(round(tsec[k], digits=2), " s"), 15))
@@ -531,38 +531,38 @@ fig
 ```
 
 ```
-nsub  points/cell     r = 10 kpc   r = 1.5 kpc   time, r = 10
-1     1                 -0.025 %        19.0 %         0.26 s
-2     8                 -0.096 %         3.0 %         0.34 s
-4     64                -0.026 %         0.9 %         0.35 s
-8     512              -0.0046 %        0.23 %         0.36 s
-16    4096            -0.00025 %       0.053 %         0.52 s
-32    32768           -0.00036 %        0.01 %         1.31 s
+nsub  columns/cell    r = 10 kpc   r = 1.5 kpc   time, r = 10
+1     4                -0.0026 %         2.6 %         0.19 s
+2     16               -0.0021 %        0.79 %         0.23 s
+4     64               0.00062 %        0.19 %         0.26 s
+8     256              0.00013 %       0.023 %         0.21 s
+16    1024              2.5e-5 %       0.016 %         0.42 s
+32    4096              1.3e-5 %     0.00018 %         0.74 s
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_20_3.webp)
 
-**How to choose `nsub`.** `nsub=1` tests only the cell centre, so it is the centre test again.
-From there the error falls quickly. What sets it is the size of the cut cells compared with the
-region:
+**How to choose `nsub`.** Even `nsub=1` lays two columns per axis through each boundary cell,
+so it is already better than the centre test. From there the error falls with every step. What
+sets it is the size of the cut cells compared with the region:
 
-- For the 10 kpc sphere, the surface crosses mostly small cells, and the default `nsub=8` is
-  already below a hundredth of a per cent (dashed line). At `nsub=1` and `2` the errors of the
-  single cells are large and cancel partly by chance, so the first points do not fall steadily.
+- For the 10 kpc sphere, the surface crosses mostly small cells. Already `nsub=1` is within a
+  few thousandths of a per cent, and the default `nsub=8` is far below a hundredth of a per cent
+  (dashed line).
 - For the small sphere above the disc, the surface crosses a few dozen cells as large as half
-  the radius. Each of them holds a large part of the volume, so the same `nsub` gives a much
-  larger error: 0.23 % at the default, and only `nsub=32` reaches a hundredth of a per cent.
+  the radius. Each of them holds a large part of the volume, so the same `nsub` gives a larger
+  error: 0.023 % at the default, and only `nsub=32` is below a hundredth of a per cent.
 
-The time hardly changes up to `nsub=16`, because most of the work is the selection itself, not
-the sampling. At `nsub=32`, with 32 768 points per boundary cell, it starts to grow. A practical
-rule:
+The time hardly changes up to `nsub=8`, because most of the work is the selection itself, not
+the columns. At `nsub=16` and `32`, with 1024 and 4096 columns per boundary cell, it starts to
+grow. A practical rule:
 
 1. Keep the default `nsub=8` for normal work.
 2. Compare the region with the cells on its boundary: `maximum(getvar(cut, :cellsize, :kpc))`.
    If the region is only a few cells across, use `nsub=16` or `32`.
 3. When the last digits matter, check as here: cut a sphere or cylinder of the same size at the
-   same place and compare its volume with the exact value. A box aligned with the axes needs no
-   check: its fractions are exact for any `nsub`.
+   same place and compare its volume with the exact value. A box aligned with the axes, or a cylinder
+   along a box axis, needs no check: its fractions are exact for any `nsub`.
 
 Now the maps. The second row zooms onto the north-west edge, where the cells are coarse and the
 circle runs at 45° to their faces. It cuts them diagonally, so each rule draws its own edge. (On
@@ -676,9 +676,9 @@ println("  split       : ", round(mc_e, sigdigits=5), " Msol   reference   (",
 
 ```
 gas mass inside r = 1.5 kpc, 8 kpc above the plane:
-  whole cells : +93.3 % vs split
-  centre test : 19.1 % vs split
-  split       : 560090.0 Msol   reference   (66 cells, largest 0.75 kpc)
+  whole cells : +124.0 % vs split
+  centre test : 19.3 % vs split
+  split       : 558940.0 Msol   reference   (76 cells, largest 0.75 kpc)
 ```
 
 Here the surface crosses a few dozen cells that are about as large as the region itself, and
@@ -729,10 +729,10 @@ fig
 ```
 
 ```
-nucleus zone          : 5.93727e9 Msol
+nucleus zone          : 5.93746e9 Msol
 nucleus + inverse     : 3.0400672e10 Msol
 whole box             : 3.0400672e10 Msol
-relative imbalance    : 0.0
+relative imbalance    : -1.1e-16
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_29_3.webp)
@@ -752,8 +752,8 @@ anti2 = nothing
 ```
 
 ```
-!region      : 2.4463406e10 Msol
-inverse=true : 2.4463406e10 Msol
+!region      : 2.4463212e10 Msol
+inverse=true : 2.4463212e10 Msol
 ```
 
 ## Step 6. Combining regions
@@ -811,9 +811,9 @@ fig
 ```
 
 ```
-disc \ sphere : 1.69318e10 Msol
-disc ∩ sphere : 5.90283e9 Msol
-sum           : 2.2834624e10   vs disc: 2.2834625e10 Msol
+disc \ sphere : 1.69324e10 Msol
+disc ∩ sphere : 5.90288e9 Msol
+sum           : 2.2835238e10   vs disc: 2.2835238e10 Msol
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_33_3.webp)
@@ -850,7 +850,7 @@ fig
 ```
 
 ```
-sculpture gas mass: 2.25759e10 Msol
+sculpture gas mass: 2.25766e10 Msol
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_35_3.webp)
@@ -898,8 +898,8 @@ println("vol(A ∪ B)                   = ", round(vAuB, sigdigits=6), " kpc³")
 ```
 
 ```
-vol(A) + vol(B) − vol(A ∩ B) = 2082.22 kpc³
-vol(A ∪ B)                   = 2082.22 kpc³
+vol(A) + vol(B) − vol(A ∩ B) = 2083.42 kpc³
+vol(A ∪ B)                   = 2083.42 kpc³
 ```
 
 **Cutting a cut.** `subregion` also works on an object that was already cut by a region. The
@@ -919,9 +919,9 @@ disc_then_ball = disc_and_ball = nothing
 ```
 
 ```
-disc, then sphere : 5.9028068e9 Msol
-disc ∩ sphere     : 5.9028314e9 Msol
-relative diff.    : -4.2e-6
+disc, then sphere : 5.9028644e9 Msol
+disc ∩ sphere     : 5.9028821e9 Msol
+relative diff.    : -3.0e-6
 ```
 
 !!! tip "Try it"
@@ -1002,13 +1002,13 @@ fig
 ```
 
 ```
-tilted-cylinder gas mass : 5.43585e9 Msol
-volume                   : 628.848 kpc³   vs  πR²·2h = 628.319 kpc³   (0.084 %)
+tilted-cylinder gas mass : 5.4417e9 Msol
+volume                   : 628.316 kpc³   vs  πR²·2h = 628.319 kpc³   (-0.00039 %)
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_46_3.webp)
 
-The volume matches the exact value to the usual sampling accuracy. The two views repeat the
+The volume matches the exact value to a few parts in a million. The two views repeat the
 depth lesson of Step 6: the same selection can look like a blur or like a bar, depending on the
 direction of view.
 
@@ -1058,8 +1058,8 @@ fig
 ```
 
 ```
-tilted shell volume : 402.739 kpc³   upright: 403.265 kpc³   analytic π(R²−r²)·2h = 402.124 kpc³
-in-plane bar volume : 120.595 kpc³   analytic πR²·2h = 120.637 kpc³
+tilted shell volume : 402.121 kpc³   upright: 402.124 kpc³   analytic π(R²−r²)·2h = 402.124 kpc³
+in-plane bar volume : 120.644 kpc³   analytic πR²·2h = 120.637 kpc³
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_48_4.webp)
@@ -1135,8 +1135,8 @@ println("  split=false : ", round(m_discw, sigdigits=6), " Msol   (",
 
 ```
 disc gas mass (r < 12 kpc, |z| < 2 kpc):
-  split       : 2.28346e10 Msol
-  split=false : 2.28475e10 Msol   (0.0563 %)
+  split       : 2.28352e10 Msol
+  split=false : 2.28475e10 Msol   (0.0536 %)
 ```
 
 The difference is tiny here: the mid-plane of the disc is highly refined, so the surface crosses
@@ -1226,8 +1226,8 @@ fig
 
 ```
 ring gas mass (6 < r < 10 kpc, |z| < 2 kpc):
-  split       : 8.03224e9 Msol
-  split=false : 8.02745e9 Msol   (-0.0596 %, net of two rims' cancelling errors)
+  split       : 8.0321e9 Msol
+  split=false : 8.02745e9 Msol   (-0.0579 %, net of two rims' cancelling errors)
 ring + inverse = box?  1.0
 ```
 
@@ -1268,10 +1268,10 @@ fig
 ```
 
 ```
-envelope (10–20 kpc)      : 1.18046e10 Msol
-enclosed sphere (< 10)    : 1.82103e10 Msol
-sum                       : 3.0014956e10 Msol
-plain sphere(20) directly : 3.0014956e10 Msol
+envelope (10–20 kpc)      : 1.18045e10 Msol
+enclosed sphere (< 10)    : 1.82105e10 Msol
+sum                       : 3.0014924e10 Msol
+plain sphere(20) directly : 3.0014924e10 Msol
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_59_3.webp)
@@ -1312,13 +1312,13 @@ println(rpad("relative residual", 44), round(m_sum/m_disc - 1, sigdigits=2))
 ```
 disc zone                                   gas mass [Msol]
 ------------------------------------------------------------
-nucleus: cylinder(4, ±2 kpc)                5.9373e9
+nucleus: cylinder(4, ±2 kpc)                5.9375e9
 inner  : cylindricalshell(4–6, ±2 kpc)      3.9504e9
-ring   : cylindricalshell(6–10, ±2 kpc)     8.0322e9
-rim    : cylindricalshell(10–12, ±2 kpc)    4.9147e9
+ring   : cylindricalshell(6–10, ±2 kpc)     8.0321e9
+rim    : cylindricalshell(10–12, ±2 kpc)    4.9153e9
 ------------------------------------------------------------
-sum of the four zones                       2.2834625e10
-disc, measured directly (Step 2)            2.2834625e10
+sum of the four zones                       2.2835238e10
+disc, measured directly (Step 2)            2.2835238e10
 relative residual                           0.0
 ```
 
@@ -1403,8 +1403,8 @@ inner               3.95e9        1.153e9
 ring               8.032e9        1.661e9
 rim                4.915e9        4.586e8
 -----------------------------------------
-sum             2.28346e10      5.14581e9
-disc direct     2.28346e10      5.14581e9
+sum             2.28352e10      5.14581e9
+disc direct     2.28352e10      5.14581e9
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_63_5.webp)
@@ -1482,7 +1482,7 @@ largest boundary cell in the cut     : 0.375 kpc
 rendered fringe beyond |z| = 2 kpc   :
   refine=0 : 0.265 kpc   (bound: cell + pixel = 0.395 kpc)
   refine=2 : 0.064 kpc
-mass invariance, refine=2 / refine=0 : 0.99966
+mass invariance, refine=2 / refine=0 : 1.0
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_66_3.webp)
@@ -1516,7 +1516,7 @@ println("mass invariance vs refine=0             : ",
 ```
 largest straddling cell after refine_to : 0.047 kpc   (was 0.375 kpc)
 rendered fringe beyond |z| = 2 kpc      : 0.024 kpc
-mass invariance vs refine=0             : 0.99944
+mass invariance vs refine=0             : 1.0
 ```
 
 **Or simply clip the map.** For a publication figure, the soft band can also be cut off at the
@@ -1549,7 +1549,7 @@ fig
 ```
 
 ```
-map mass removed by the display clip : 0.45 %  (cosmetic only: msum is untouched)
+map mass removed by the display clip : 0.4 %  (cosmetic only: msum is untouched)
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_70_2.webp)
@@ -1588,11 +1588,11 @@ fig
 ```
 
 ```
-(disc ∪ blister) \ chimney : 2.27205e10 Msol
-identity  m(A∪B) − m((A∪B)∩C) = 2.2720464e10   vs  2.2720464e10
+(disc ∪ blister) \ chimney : 2.27211e10 Msol
+identity  m(A∪B) − m((A∪B)∩C) = 2.2721066e10   vs  2.2721066e10
 ```
 
-![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_72_4.webp)
+![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_72_3.webp)
 
 The rule holds, and the side view explains the top view: the blister adds gas only above the
 upper face, where the bright disc hides it from the top, while the chimney removes a full column
@@ -1634,7 +1634,7 @@ fig
 ```
 
 ```
-chimneys: 2.2548e10 Msol   crescent: 2.1784e9 Msol
+chimneys: 2.2548e10 Msol   crescent: 2.1783e9 Msol
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_74_3.webp)
@@ -1797,7 +1797,7 @@ println("cut spans x ∈ ", round.(xr_c .* (gas.boxlen * kpc), sigdigits=4), " k
 ```
 
 ```
-classic cylinder (whole cells) : 2.29023e10 Msol   +0.3 % vs split disc: whole boundary cells, as in Step 4
+classic cylinder (whole cells) : 2.29023e10 Msol   +0.29 % vs split disc: whole boundary cells, as in Step 4
 classic shellregion (cell=true) : 1.19429e10 Msol   1.2 % vs split envelope sphericalshell(10, 20), Step 8
 cut spans x ∈ [12.0, 36.0] kpc (absolute)
 ```

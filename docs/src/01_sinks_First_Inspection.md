@@ -51,7 +51,7 @@ whether a catalogue is present before we try to read it.
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
 info = getinfo(2, "$MERA_EXAMPLES/RAMSES-PUBLIC/sinks3d");

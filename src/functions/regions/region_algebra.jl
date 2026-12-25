@@ -1,15 +1,13 @@
 # =====================================================================================
-#  region_algebra.jl — composable region value types with EXACT edge-cell splitting
+#  region_algebra.jl: composable region value types with edge-cell splitting
 # -------------------------------------------------------------------------------------
-#  Phase 1 prototype. Adds a value-type region API to `subregion` alongside the existing
-#  `subregion(obj, :sphere; …)` symbol API (which is untouched). A region selects cells
-#  and — with `split=true` (default) — attaches a per-cell `:fraction ∈ (0,1]` giving the
-#  exact volume fraction of the cell inside the region, so `getvar(:mass)`/`:volume`/`msum`
-#  report the exact in-region totals (a sphere of radius R returns (4/3)πR³, no edge
-#  over/under-counting). Regions compose with boolean operators (∩ ∪ \ !). Boundary cells of
-#  curved/composite regions are sub-sampled n³ (`nsub`, default 8 — see the convergence study
-#  in test/55: split error is ~100× below whole-cell and converges with resolution). Projection
-#  integration and tilted axes are later phases.
+#  Adds a value-type region API to `subregion` alongside the `subregion(obj, :sphere; …)`
+#  symbol API (which is untouched). A region selects cells and, with `split=true` (default),
+#  attaches a per-cell `:fraction ∈ (0,1]`, the volume fraction of the cell inside the region,
+#  so `getvar(:mass)`/`:volume`/`msum` report the in-region totals. Boxes and cylinders along a
+#  grid axis are exact to rounding; spheres and tilted cylinders integrate columns of exact
+#  length (errors of 1e-4 or below, test/55). Regions compose with boolean operators (∩ ∪ \ !);
+#  the parts of a composite always add up (complement, inclusion and exclusion).
 #
 #  Everything works in the normalised [0,1] box frame, matching the existing region filters
 #  (cell centre = cx/2^level, half-size = 0.5/2^level). Physical centre/lengths are converted
@@ -40,7 +38,7 @@ end
 
 # One-shot discoverability hint: when the legacy symbol API (subregion/shellregion with a
 # :sphere/:cuboid/:cylinder Symbol) is used on hydro, point the user at the value-type form,
-# which adds EXACT edge-cell splitting. Shown once per session, only when verbose.
+# which splits the cells on the boundary. Shown once per session, only when verbose.
 function _region_value_type_hint(shape::Symbol; radius=0., height=0., xrange=[0.,0.], yrange=[0.,0.],
                                  zrange=[0.,0.], center=[:bc], range_unit::Symbol=:standard, shell::Bool=false)
     eq = if shell
@@ -54,9 +52,9 @@ function _region_value_type_hint(shape::Symbol; radius=0., height=0., xrange=[0.
         "cuboid(xrange=$(xrange), yrange=$(yrange), zrange=$(zrange), center=$(center), range_unit=:$(range_unit))"
     end
     hint(:region_value_type_tip,
-         "regions also work as value types, with EXACT edge-cell splitting.",
+         "regions also work as value types, which split the cells on the boundary.",
          "subregion(data, $eq)",
-         "gives exact getvar :mass/:volume/msum and composes with ∩ ∪ \\ !. The symbol form",
+         "weights getvar :mass/:volume/msum by the part inside and composes with ∩ ∪ \\ !. The symbol form",
          "above still works and keeps whole cells; split=false gives the centre test. See ?subregion.")
     return
 end
@@ -67,7 +65,7 @@ Supertype of the composable region value types passed to [`subregion`](@ref):
 [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref),
 [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type;
 `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the
-exact per-cell inside-fraction. Regions compose with the boolean operators
+per-cell inside-fraction. Regions compose with the boolean operators
 `∩` (intersection), `∪` (union), `\\` (difference) and `!`
 (complement) — e.g. `sphere(20) \\ cylinder(5, 30)` drills a cylindrical hole through a ball."""
 abstract type AbstractRegion end
@@ -185,13 +183,59 @@ function _norm_frame(obj, center, range_unit)
     return Float64[tonorm(c[1]), tonorm(c[2]), tonorm(c[3])], tonorm
 end
 
+# length of [lo,hi] inside the cell side [c-h, c+h], as a fraction of the side
+@inline _overlap(lo, hi, c, h) = clamp(min(hi, c+h) - max(lo, c-h), 0.0, 2h) / (2h)
+
+# area of the disc x²+y² <= R² inside [x1,x2]×[y1,y2], in closed form: the integral over x of the
+# chord clipped to [y1,y2], split where the circle crosses y1 or y2
+function _disc_rect_area(x1, x2, y1, y2, R)
+    a = max(x1, -R); b = min(x2, R)
+    a >= b && return 0.0
+    prim(x) = (t = clamp(x/R, -1.0, 1.0); 0.5*R*R*(t*sqrt(1.0 - t*t) + asin(t)))   # ∫ sqrt(R²-x²)
+    k1 = abs(y1) < R ? sqrt(R*R - y1*y1) : 0.0
+    k2 = abs(y2) < R ? sqrt(R*R - y2*y2) : 0.0
+    kmin, kmax = minmax(k1, k2)
+    area = 0.0; lo = a
+    for e in (-kmax, -kmin, kmin, kmax, b)
+        hi = clamp(e, lo, b)
+        hi > lo || continue
+        xm = 0.5*(lo + hi); c = sqrt(max(0.0, R*R - xm*xm))
+        if min(y2, c) > max(y1, -c)                      # the chord meets the rectangle here
+            top = c < y2 ? prim(hi) - prim(lo) : y2*(hi - lo)
+            bot = -c > y1 ? -(prim(hi) - prim(lo)) : y1*(hi - lo)
+            area += top - bot
+        end
+        lo = hi
+    end
+    return max(0.0, area)
+end
+
 # `_prepare(region, obj) -> (cellfrac, contains)` in the normalised frame:
 #   cellfrac(nx,ny,nz,half) -> exact volume fraction of the cell in the region (0..1)
 #   contains(nx,ny,nz)      -> Bool, cell-centre-inside test (for split=false)
 function _prepare(r::Sphere, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius)
-    inside(x,y,z) = (x-c[1])^2 + (y-c[2])^2 + (z-c[3])^2 <= R*R
-    return ((nx,ny,nz,h) -> _sample_fraction(inside,nx,ny,nz,h;n=nsub)), inside
+    c1, c2, c3 = c
+    inside(x,y,z) = (x-c1)^2 + (y-c2)^2 + (z-c3)^2 <= R*R
+    vball = 4π/3 * R^3
+    # Columns through a boundary cell, each with its exact length inside the sphere. In or out is
+    # decided from the nearest and farthest point of the cell, not from its corners, so a sphere
+    # smaller than a cell is found too; one that lies wholly in a cell gets its exact volume.
+    function cellfrac(nx,ny,nz,h)
+        dx = abs(nx-c1); dy = abs(ny-c2); dz = abs(nz-c3)
+        (dx+h)^2 + (dy+h)^2 + (dz+h)^2 <= R*R && return 1.0
+        max(dx-h,0.0)^2 + max(dy-h,0.0)^2 + max(dz-h,0.0)^2 >= R*R && return 0.0
+        dx + R <= h && dy + R <= h && dz + R <= h && return vball / (8h^3)
+        n = clamp(ceil(Int, 4h / R), 2nsub, 256)            # at least four columns across the sphere
+        s = 0.0; step = 2h/n
+        for i in 0:n-1, j in 0:n-1
+            q = R*R - (nx-h+(i+0.5)*step-c1)^2 - (ny-h+(j+0.5)*step-c2)^2
+            q > 0 || continue
+            zh = sqrt(q); s += _overlap(c3-zh, c3+zh, nz, h)
+        end
+        return s / n^2
+    end
+    return cellfrac, inside
 end
 function _prepare(r::Cylinder, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius); H = tonorm(r.height)
@@ -201,7 +245,70 @@ function _prepare(r::Cylinder, obj; nsub::Int=8)
         ax = dx*w[1] + dy*w[2] + dz*w[3]
         return (dx*dx + dy*dy + dz*dz - ax*ax) <= R*R && abs(ax) <= H
     end
-    return ((nx,ny,nz,h) -> _sample_fraction(inside,nx,ny,nz,h;n=nsub)), inside
+    # axis along x, y or z: exact, the overlap along the axis times the area of the cut disc
+    k = findfirst(i -> abs(w[i]) >= 1.0 - 1e-14, 1:3)
+    if k !== nothing
+        c1, c2, c3 = c; kax = k::Int
+        function cellfrac(nx,ny,nz,h)
+            u, v, a = kax == 3 ? (nx-c1, ny-c2, nz-c3) : kax == 2 ? (nx-c1, nz-c3, ny-c2) :
+                                                                    (ny-c2, nz-c3, nx-c1)
+            fa = _overlap(-H, H, a, h)
+            fa == 0.0 && return 0.0
+            (abs(u)+h)^2 + (abs(v)+h)^2 <= R*R && return fa
+            max(abs(u)-h,0.0)^2 + max(abs(v)-h,0.0)^2 >= R*R && return 0.0
+            return fa * min(1.0, _disc_rect_area(u-h, u+h, v-h, v+h, R) / (4h*h))
+        end
+        return cellfrac, inside
+    end
+    # any other axis: columns through a boundary cell, each with its exact length inside the
+    # cylinder (a quadratic for the mantle, a linear condition for the caps). The columns run along
+    # the grid axis closest to the cylinder axis, so they cross the flat caps instead of running
+    # beside them. In or out is decided from the distance of the cell centre to the axis and to the
+    # mid-plane, which change by at most the half diagonal inside the cell, so thin and small
+    # cylinders are found too.
+    kc = argmax(abs.(w))
+    iu, iv = kc == 1 ? (2, 3) : kc == 2 ? (1, 3) : (1, 2)
+    wu, wv, wt = w[iu], w[iv], w[kc]
+    hdiag = sqrt(3.0)
+    A = 1.0 - wt*wt
+    function cellfrac_tilted(nx,ny,nz,h)
+        d = (nx-c[1], ny-c[2], nz-c[3])
+        ax = d[1]*w[1] + d[2]*w[2] + d[3]*w[3]
+        rad = sqrt(max(0.0, d[1]^2 + d[2]^2 + d[3]^2 - ax*ax))
+        hd = hdiag * h
+        (rad >= R + hd || abs(ax) >= H + hd) && return 0.0
+        (rad <= R - hd && abs(ax) <= H - hd) && return 1.0
+        du, dv, dt = d[iu], d[iv], d[kc]
+        n = clamp(ceil(Int, 4h / R), 2nsub, 256)
+        s = 0.0; step = 2h/n
+        tlo = dt - h; thi = dt + h                           # the cell along the columns
+        for i in 0:n-1, j in 0:n-1
+            pu = du - h + (i+0.5)*step; pv = dv - h + (j+0.5)*step
+            a0 = pu*wu + pv*wv
+            lo, hi = _cyl_mantle_interval(A, -2.0*a0*wt, pu*pu + pv*pv - a0*a0 - R*R)
+            lo < hi || continue
+            t1 = (-H - a0) / wt; t2 = (H - a0) / wt          # the caps: |a0 + wt t| <= H
+            lo = max(lo, min(t1, t2), tlo); hi = min(hi, max(t1, t2), thi)
+            hi > lo && (s += hi - lo)
+        end
+        return s / (n * n * 2h)
+    end
+    return cellfrac_tilted, inside
+end
+
+# The t where A t² + B t + C <= 0, as an interval (A >= 0; ±Inf for a half line or all t).
+function _cyl_mantle_interval(A, B, C)
+    if A > 1e-12
+        disc = B*B - 4A*C
+        disc < 0 && return (0.0, 0.0)
+        sq = sqrt(disc)
+        q = -0.5 * (B + copysign(sq, B))                     # the stable form of the two roots
+        t1 = q / A; t2 = q == 0 ? -t1 : C / q
+        return minmax(t1, t2)
+    end
+    abs(B) < 1e-300 && return C <= 0 ? (-Inf, Inf) : (0.0, 0.0)
+    t = -C / B
+    return B > 0 ? (-Inf, t) : (t, Inf)
 end
 function _prepare(r::Cuboid, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit)
@@ -210,8 +317,7 @@ function _prepare(r::Cuboid, obj; nsub::Int=8)
     zlo=c[3]+tonorm(r.zrange[1]); zhi=c[3]+tonorm(r.zrange[2])
     inside(x,y,z) = xlo<=x<=xhi && ylo<=y<=yhi && zlo<=z<=zhi
     # axis-aligned ∩ axis-aligned is exact: product of per-axis overlap fractions
-    ov(lo,hi,c0,h) = clamp(min(hi,c0+h) - max(lo,c0-h), 0.0, 2h) / (2h)
-    cellfrac(nx,ny,nz,h) = ov(xlo,xhi,nx,h) * ov(ylo,yhi,ny,h) * ov(zlo,zhi,nz,h)
+    cellfrac(nx,ny,nz,h) = _overlap(xlo,xhi,nx,h) * _overlap(ylo,yhi,ny,h) * _overlap(zlo,zhi,nz,h)
     return cellfrac, inside
 end
 function _prepare(r::SphericalShell, obj; nsub::Int=8)
@@ -230,9 +336,10 @@ function _prepare(r::CylindricalShell, obj; nsub::Int=8)
 end
 
 # ---- boolean combinators -----------------------------------------------------------
-# Each composes child point-membership predicates; the fraction is sampled from the combined
-# predicate (the only exact route for a non-convex composite). Children resolve in the same
-# normalised frame, so they may even have different centres. Build via the operators below.
+# Each composes its children: the complement is one minus the child's fraction, and union and
+# difference follow from the joint fraction of the two children (`_joint`), which is sampled
+# only in cells that both boundaries cut. Children resolve in the same normalised frame, so they
+# may even have different centres. Build via the operators below.
 # (`Union` is a core Julia builtin, so the combinator types take a `Region` prefix; users
 #  build them through the operators below, not by name.)
 struct RegionIntersection <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
@@ -240,25 +347,44 @@ struct RegionUnion        <: AbstractRegion; a::AbstractRegion; b::AbstractRegio
 struct RegionDifference   <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
 struct RegionComplement   <: AbstractRegion; a::AbstractRegion; end
 
+# The joint fraction of two regions in one cell. It needs sampling only where BOTH boundaries cut
+# the cell; the other combinators follow from it by inclusion and exclusion, so A∩B and A\B add up
+# to A, and a region and its complement to the cell, whatever the children are.
+function _joint(fa, fb, ca, cb, nsub)
+    both(x,y,z) = ca(x,y,z) && cb(x,y,z)
+    return function (nx,ny,nz,h)
+        a = fa(nx,ny,nz,h); a == 0.0 && return 0.0
+        b = fb(nx,ny,nz,h)
+        (b == 0.0 || a == 1.0) && return b
+        b == 1.0 && return a
+        # the bounds hold for any two sets with volumes a and b
+        j = _sample_fraction(both,nx,ny,nz,h;n=nsub)
+        # an overlap smaller than the sample spacing reads as zero: sample that cell finer
+        j == 0.0 && (j = _sample_fraction(both,nx,ny,nz,h;n=4nsub))
+        return clamp(j, max(0.0, a+b-1.0), min(a, b))
+    end
+end
 function _prepare(r::RegionIntersection, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) && cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    return _joint(fa, fb, ca, cb, nsub), contains
 end
 function _prepare(r::RegionUnion, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) || cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    fj = _joint(fa, fb, ca, cb, nsub)
+    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) + fb(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
 end
 function _prepare(r::RegionDifference, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) && !cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    fj = _joint(fa, fb, ca, cb, nsub)
+    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
 end
 function _prepare(r::RegionComplement, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub)
     contains(x,y,z) = !ca(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    return ((nx,ny,nz,h) -> 1.0 - fa(nx,ny,nz,h)), contains
 end
 
 # region algebra: `A ∩ B`, `A ∪ B`, `A \ B`, `!A` (also ASCII `A & B`, `A | B`)
@@ -394,6 +520,25 @@ function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
 end
 
 # rebuild a data object of the same type with new data, copying every other (defined) field
+# Says once per session when a selection kept nothing or everything. The usual cause is a length
+# in the wrong unit: region values read lengths in :kpc by default, the symbol form in box units.
+function _coverage_hint(nsel::Integer, nrows::Integer, unit, what::AbstractString;
+                        whole::Bool=true, verbose::Bool=true)
+    nrows > 0 || return nothing
+    body = ("Lengths and the center are read in range_unit = :$(unit). Region values such as",
+            "sphere(10) default to :kpc, the form subregion(data, :sphere; ...) to :standard (box",
+            "units). Check the size, the center and range_unit.")
+    if nsel == 0
+        hint(:region_selects_nothing, "the region holds none of the $nrows $what.", body...;
+             verbose=verbose)
+    elseif nsel == nrows && whole
+        hint(:region_selects_everything, "the region holds all $nrows $what, as if there were no region.",
+             body...; verbose=verbose)
+    end
+    return nothing
+end
+_region_unit(r::AbstractRegion) = hasproperty(r, :range_unit) ? r.range_unit : _region_unit(r.a)
+
 function _copy_with_data(obj::T, newdata) where {T}
     out = T()
     @inbounds for f in fieldnames(T)
@@ -428,8 +573,9 @@ gravity, RT, particle, clump and sink data.
   fraction, and `split=true` is allowed only for gas cells with a `:volume` (moving-mesh and SPH
   codes), sized as a sphere of the same volume. Clumps and sinks have no `split`.
 - `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
-- `nsub::Int = 8`: sample points per axis for cells on a curved or combined boundary. A cuboid
-  along the box axes is computed exactly.
+- `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the
+  same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a
+  cylinder or ring along a box axis, are computed exactly.
 - `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many
   levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper
   edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
@@ -442,7 +588,7 @@ gravity, RT, particle, clump and sink data.
 An object of the same type as `data`, holding only the selected rows; cell data with `split=true`
 also has the `:fraction` column.
 
-On a 10 kpc sphere the split volume is off by -0.0015 %, the centre test by +0.18 % with no
+On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by +0.18 % with no
 fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per
 cent; the table is on the Computation Reference page.
 
@@ -504,7 +650,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
         hint(:chained_split_region,
              "this object was already split by a region — fractions are being combined.",
              "f = f_previous * f_this is exact unless a cell straddles BOTH boundaries, where it",
-             "approximates the overlap. For the exact joint cut, compose the regions instead:",
+             "approximates the overlap. For the joint cut, compose the regions instead:",
              "subregion(obj, region1 ∩ region2).";
              verbose=verbose)
     end
@@ -517,9 +663,11 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
         newcols = split ? merge(keptcols, (fraction = fcomb[keep],)) : keptcols
         newdata = IndexedTables.table(newcols; pkey = collect(IndexedTables.pkeynames(data)))
         if verbose
-            println("Region: ", nameof(typeof(region)), split ? "  (exact cell splitting)" : "  (whole cells)")
+            println("Region: ", nameof(typeof(region)), split ? "  (cells split at the boundary)" : "  (whole cells)")
             println("Selected cells: ", length(newdata), " / ", nrows)
         end
+        _coverage_hint(length(newdata), nrows, _region_unit(region), "cells";
+                       whole=all(>=(1.0), fcomb), verbose=verbose)
         return _copy_with_data(obj, newdata)
     end
     # geometric boundary refinement: replace straddling cells by their octree children,
@@ -565,10 +713,11 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # cellsize would otherwise be read as boxlen/2^lmax for every row)
     isempty(lvln) || (out.lmax = max(out.lmax, Int(maximum(lvln))))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (exact cell splitting, ",
+        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ",
                 tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)", ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
     end
+    _coverage_hint(length(newdata), nrows, _region_unit(region), "cells"; whole=false, verbose=verbose)
     return out
 end
 
@@ -608,6 +757,8 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
             println("Selected particles: ", count(keep), " / ", nrows,
                     "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
         end
+        _coverage_hint(count(keep), nrows, _region_unit(region), "particles";
+                       whole=all(>=(1.0), frac), verbose=verbose)
         return _copy_with_data(obj, newdata)
     end
     keep = Vector{Bool}(undef, nrows)
@@ -619,6 +770,7 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
         println("Region: ", nameof(typeof(region)), "  (particles)")
         println("Selected particles: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "particles"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
@@ -639,6 +791,7 @@ function subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=fal
         println("Region: ", nameof(typeof(region)), "  (clumps)")
         println("Selected clumps: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "clumps"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
@@ -660,6 +813,7 @@ function subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=fals
         println("Region: ", nameof(typeof(region)), "  (sinks)")
         println("Selected sinks: ", count(keep), " / ", nrows)
     end
+    _coverage_hint(count(keep), nrows, _region_unit(region), "sinks"; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 

@@ -58,7 +58,7 @@ CairoMakie.activate!()
 # This page runs on mw_L10 output 300, a 48 kpc Milky-Way box with 640 CPU files.
 # Point MW at any RAMSES output or converted MERA file of your own: every step below
 # works the same either way.
-MW = get(ENV, "MERA_MW", "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10")
+MW = get(ENV, "MERA_MW", "/path/to/mw_L10")
 
 # the selection, written once
 args = ArgumentsType(lmax=9,
@@ -209,7 +209,7 @@ loadall: output 300 (RAMSES output), components: hydro, particles
 Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.54 ms/it)
 ✓ File processing complete! Combining results...
 ┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera ~/code-github/Mera.jl/src/read_data/RAMSES/getparticles.jl:246
+└ @ Mera src/read_data/RAMSES/getparticles.jl:246
 ```
 
 ```

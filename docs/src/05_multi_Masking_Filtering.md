@@ -66,7 +66,7 @@ particles filter on age, and on what kind of particle they are (§5).
 ```julia
 # The AVALON run used here is the maintainer's own. Point AVALON at a snapshot of
 # your own, or set the MERA_AVALON environment variable.
-AVALON = get(ENV, "MERA_AVALON", "/Volumes/FASTStorage/Simulations/AVALONpaper/AV05CD/mera_masking")
+AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CD/mera_masking")
 
 using Mera
 
@@ -404,7 +404,7 @@ too, on data anyone can download.
 
 ```julia
 # the public test set, for the one particle type this galaxy has not got
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 tracer_run = "$MERA_EXAMPLES/RAMSES-PUBLIC/sedov3d_grav_part"
 if isdir(tracer_run)
     tp = getparticles(getinfo(3, tracer_run, verbose=false), verbose=false, show_progress=false)

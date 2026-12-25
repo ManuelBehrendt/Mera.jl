@@ -81,3 +81,10 @@ distributed so that Mera's assertions about them can be re-run by anyone.
 
 Each simulation directory also carries a `SOURCE.txt` repeating the origin and this attribution, so
 a folder copied elsewhere keeps it even without this file.
+
+`assets/mini_ramses/output_00002` in the package itself is a RAMSES output of the same kind: 512
+cells of a hydro run on a 8³ grid and 64 dark-matter particles at rest, read by Mera's precompile
+workload so that the first steps of a session are compiled at install time. The particles come from
+an ascii file `ic_part` (`filetype='ascii'`, see the namelist): a 4³ lattice from -0.15 to 0.15 about
+the box centre, spacing 0.1, mass 0.01/64 each, zero velocity. The `makefile.txt` that RAMSES writes beside each output is a
+copy of its source and is left out.

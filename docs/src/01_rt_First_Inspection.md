@@ -40,7 +40,7 @@ profiles.
 ```julia
 using Mera
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES-PUBLIC/ramses_rt_dirac"
 
 info = getinfo(2, path);

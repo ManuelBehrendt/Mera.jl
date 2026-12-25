@@ -166,12 +166,20 @@ function _notebook_code(path::AbstractString)
     return join(cells, "\n\n# ----\n\n")
 end
 
-# "1.8.3", "1.8.3 (repo master)", "1.8.3 (path)", or "stdlib", from a Manifest.toml entry
-function _package_version(e::AbstractDict)
+# "1.8.3", "1.8.3 (repo master)", "1.8.3 (path)", or "stdlib", from a Manifest.toml entry.
+# For a package used from a folder the Manifest keeps the version of the last resolve, which goes
+# stale when the package is bumped, so the version is read from that folder's Project.toml.
+function _package_version(e::AbstractDict, manifest_dir::AbstractString="")
     v = get(e, "version", nothing)
+    if haskey(e, "path")
+        proj = joinpath(manifest_dir, e["path"], "Project.toml")
+        pv = isfile(proj) ? get(try TOML.parsefile(proj) catch; Dict() end, "version", nothing) : nothing
+        pv !== nothing && (v = pv)
+        v === nothing && return "unknown (path)"
+        return "$v (path)"
+    end
     v === nothing && return "stdlib"
     haskey(e, "repo-url") && return "$v (repo $(get(e, "repo-rev", "default branch")))"
-    haskey(e, "path") && return "$v (path)"
     return String(v)
 end
 
@@ -189,7 +197,7 @@ function _sidecar_analysis(; script=_analysis_script(), project=Base.active_proj
             deps = get(TOML.parsefile(man), "deps", Dict())
             direct = sort!(collect(keys(get(TOML.parsefile(project), "deps", Dict()))))
             env["packages"] = OrderedDict{String,Any}(
-                name => (haskey(deps, name) ? _package_version(first(deps[name])) : nothing) for name in direct)
+                name => (haskey(deps, name) ? _package_version(first(deps[name]), dirname(man)) : nothing) for name in direct)
         end
         d["environment"] = env
     end

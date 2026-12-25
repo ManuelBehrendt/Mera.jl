@@ -7,7 +7,7 @@
 # ==============================================================================
 
 using IndexedTables   # used below; do not rely on another test file importing it
-@testset verbose=true "region algebra — exact cell splitting (data-free)" begin
+@testset verbose=true "region algebra and cell splitting (data-free)" begin
     # full uniform 32³ grid in a 1 kpc box (background=:galaxy populates every cell; the
     # density field is irrelevant for the geometric volume tests).
     F   = synthetic_clumps(background=:galaxy, lmax=5)
@@ -92,14 +92,14 @@ using IndexedTables   # used below; do not rely on another test file importing i
     @testset "shell value types (spherical + cylindrical)" begin
         rin, rout = 0.12box, 0.28box
         ss = subregion(gas, sphericalshell(rin, rout; range_unit=:kpc); verbose=false)
-        @test isapprox(vol(ss), (4/3)*pi*(rout^3 - rin^3); rtol=0.02)
+        @test isapprox(vol(ss), (4/3)*pi*(rout^3 - rin^3); rtol=1e-3)
         # a cylindrical shell of half-height H
         H = 0.20box
         cs = subregion(gas, cylindricalshell(rin, rout, H; range_unit=:kpc); verbose=false)
-        @test isapprox(vol(cs), pi*(rout^2 - rin^2)*(2H); rtol=0.02)
+        @test isapprox(vol(cs), pi*(rout^2 - rin^2)*(2H); rtol=1e-10)
         # a tilted cylindrical shell has the same volume (orientation-invariant)
         cst = subregion(gas, cylindricalshell(rin, rout, H; axis=[1.,1.,1.], range_unit=:kpc); verbose=false)
-        @test isapprox(vol(cst), pi*(rout^2 - rin^2)*(2H); rtol=0.03)
+        @test isapprox(vol(cst), pi*(rout^2 - rin^2)*(2H); rtol=1e-3)
         # the spherical shell equals a concentric Sphere-difference
         @test isapprox(vol(ss), vol(subregion(gas, sphere(rout; range_unit=:kpc) \ sphere(rin; range_unit=:kpc); verbose=false)); rtol=1e-6)
     end
@@ -112,11 +112,11 @@ using IndexedTables   # used below; do not rely on another test file importing i
                        vol(subregion(gas, A; verbose=false)) + vol(subregion(gas, B; verbose=false))
                        - vol(subregion(gas, A ∩ B; verbose=false)); rtol=1e-6)         # inclusion–exclusion
         @test isapprox(vol(subregion(gas, A ∩ B; verbose=false)) + vol(subregion(gas, A \ B; verbose=false)),
-                       vol(subregion(gas, A; verbose=false)); rtol=2e-2)               # partition of A
+                       vol(subregion(gas, A; verbose=false)); rtol=1e-12)              # partition of A
         @test isapprox(vol(subregion(gas, !A; verbose=false)), Vbox - vol(subregion(gas, A; verbose=false)); rtol=1e-6)  # complement
         # a concentric difference reproduces the analytic spherical shell
         diff = subregion(gas, sphere(R; range_unit=:kpc) \ sphere(0.15box; range_unit=:kpc); verbose=false)
-        @test isapprox(vol(diff), (4/3)*pi*(R^3 - (0.15box)^3); rtol=0.02)
+        @test isapprox(vol(diff), (4/3)*pi*(R^3 - (0.15box)^3); rtol=1e-3)
         # operator and explicit-constructor forms agree
         @test vol(subregion(gas, A ∩ B; verbose=false)) == vol(subregion(gas, Mera.RegionIntersection(A,B); verbose=false))
         @test (A & B) isa Mera.RegionIntersection && (A | B) isa Mera.RegionUnion
@@ -166,7 +166,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
         Rc = 0.12*box; Hc = 0.18*box; Vc = pi*Rc^2*(2Hc)     # fits inside the box
         v(ax) = vol(subregion(gas, cylinder(Rc, Hc; axis=ax, range_unit=:kpc); verbose=false))
         for ax in ([0.,0.,1.], [1.,0.,0.], [0.,1.,0.], [1.,1.,1.], [1.,2.,3.])
-            @test isapprox(v(ax), Vc; rtol=0.02)             # same volume for any orientation
+            @test isapprox(v(ax), Vc; rtol=1e-3)             # same volume for any orientation
         end
         # default axis == the classic z-aligned cylinder (backward compatible)
         @test v([0.,0.,1.]) == vol(subregion(gas, cylinder(Rc, Hc; range_unit=:kpc); verbose=false))
@@ -218,7 +218,13 @@ using IndexedTables   # used below; do not rely on another test file importing i
         both = subregion(gas, sph ∩ slab, verbose=false)
         V(o) = sum(getvar(o, :volume))
 
-        @test length(ab.data) == length(both.data)          # same cells either way
+        # the same cells either way, up to cells the sphere only grazes: the chained product
+        # keeps them with a fraction below 1e-3, the joint cut may find no overlap there
+        kab = Dict(zip(zip(Mera.select(ab.data, :cx), Mera.select(ab.data, :cy), Mera.select(ab.data, :cz)),
+                       Mera.select(ab.data, :fraction)))
+        kboth = Set(zip(Mera.select(both.data, :cx), Mera.select(both.data, :cy), Mera.select(both.data, :cz)))
+        @test issubset(kboth, keys(kab))
+        @test all(kab[c] < 1e-3 for c in setdiff(keys(kab), kboth))
         @test V(ab) < V(a)                                   # the second cut can only remove volume
         @test V(ab) <= V(both) * 1.02                        # no longer over-counts (was 1.09x)
         # every combined fraction is bounded by each factor
@@ -387,7 +393,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
         tsh = cylindricalshell(0.08box, 0.2box, 0.1box; axis=[1., 2., 0.5],
                                center=[0.55box, 0.45box, 0.5box], range_unit=:kpc)
         @test isapprox(vol(subregion(gas, tsh; verbose=false)),
-                       pi*((0.2box)^2 - (0.08box)^2)*(2*0.1box); rtol=0.03)
+                       pi*((0.2box)^2 - (0.08box)^2)*(2*0.1box); rtol=1e-3)
         # inverse of a small off-corner sphere: pruned-to-zero cells must flip to fraction 1
         s_off = sphere(0.08box; center=[0.25box, 0.25box, 0.7box], range_unit=:kpc)
         v_in  = vol(subregion(gas, s_off; verbose=false))
@@ -430,5 +436,91 @@ using IndexedTables   # used below; do not rely on another test file importing i
         @test (@region unit=:pc begin sphericalshell(1., 2.) end).range_unit === :pc
         @test (@region unit=:pc begin cylindricalshell(1., 2., 1.) end).range_unit === :pc
         @test (@region unit=:pc begin Mera.Sphere(1.) end).range_unit === :pc
+    end
+
+    @testset "exact volumes: cylinders along a grid axis, flat or thin" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box
+        box = gas.boxlen
+        k = (center=[:bc], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        # a cylinder along a grid axis is exact, however its caps lie in the cells
+        for h in (0.013, 0.05, 0.11), ax in ([1,0,0], [0,1,0], [0,0,1], [0,0,-1])
+            @test vol(cylinder(0.3, h; axis=ax, k...)) ≈ pi*0.3^2*2h rtol=1e-10
+        end
+        @test vol(cylindricalshell(0.1, 0.3, 0.05; k...)) ≈ pi*(0.3^2-0.1^2)*0.1 rtol=1e-10
+    end
+
+    @testset "tilted cylinders: columns of exact length" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas
+        box = gas.boxlen
+        k = (center=[:bc], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        @test vol(cylinder(0.2, 0.1; axis=[1,0,1], k...)) ≈ pi*0.2^2*0.2 rtol=1e-3
+        @test vol(cylinder(0.3, 0.01; axis=[sind(20),0,cosd(20)], k...)) ≈ pi*0.3^2*0.02 rtol=1e-3   # thinner than a cell
+        @test vol(cylinder(0.3, 0.05; axis=[1,2,3], k...)) ≈ pi*0.3^2*0.1 rtol=1e-3
+        @test vol(cylindricalshell(0.1, 0.3, 0.05; axis=[1,1,0], k...)) ≈ pi*(0.3^2-0.1^2)*0.1 rtol=1e-3
+        # the roots of the mantle, also for an axis almost along z
+        @test Mera._cyl_mantle_interval(1.0, 0.0, -4.0) == (-2.0, 2.0)
+        @test Mera._cyl_mantle_interval(0.0, 0.0, -1.0) == (-Inf, Inf)
+        @test Mera._cyl_mantle_interval(0.0, 2.0, -4.0) == (-Inf, 2.0)
+        @test vol(cylinder(0.3, 0.05; axis=[1e-9,0,1], k...)) ≈ pi*0.3^2*0.1 rtol=1e-3
+    end
+
+    @testset "a hint when a region holds nothing or everything" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=4).gas
+        old_mode = Mera.verbose_mode; verbose(nothing)   # an earlier test may have set it globally
+        function said(f)
+            Mera.reset_hints()
+            path, io = mktemp()
+            redirect_stdout(io) do; f(); end
+            close(io); txt = read(path, String); rm(path); txt
+        end
+        t = said(() -> subregion(gas, sphere(1e-6; center=[:bc], range_unit=:kpc)))
+        @test occursin("holds none of the", t) && occursin("range_unit = :kpc", t)
+        t = said(() -> subregion(gas, cuboid(xrange=[-1,1], yrange=[-1,1], zrange=[-1,1];
+                                             center=[:bc], range_unit=:standard)))
+        @test occursin("holds all", t) && occursin("range_unit = :standard", t)
+        t = said(() -> subregion(gas, :sphere; radius=0.01, center=[20., 20., 20.]))   # symbol form, kpc read as box units
+        @test occursin("holds none of the", t) && occursin("range_unit = :standard", t)
+        @test !occursin("Hint", said(() -> subregion(gas, sphere(0.2; center=[:bc], range_unit=:standard))))
+        @test said(() -> subregion(gas, sphere(1e-6; center=[:bc]); verbose=false)) == ""
+        # once per session
+        Mera.reset_hints()
+        redirect_stdout(devnull) do; subregion(gas, sphere(1e-6; center=[:bc])); end
+        path, io = mktemp()
+        redirect_stdout(io) do; subregion(gas, sphere(1e-6; center=[:bc])); end
+        close(io); @test !occursin("Hint", read(path, String)); rm(path)
+        verbose(old_mode); Mera.reset_hints()
+    end
+
+    @testset "small regions do not vanish" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # cells of 1/32 of the box
+        box = gas.boxlen
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        off(c) = (center=c, range_unit=:standard)
+        # smaller than a cell, between the cell centres and corners
+        @test vol(sphere(0.008; off([0.507, 0.511, 0.509])...)) ≈ 4pi/3*0.008^3 rtol=0.05
+        @test vol(sphere(0.002; off([0.507, 0.511, 0.509])...)) ≈ 4pi/3*0.002^3 rtol=1e-10   # wholly in one cell
+        @test vol(sphere(0.003; off([0.4999, 0.511, 0.509])...)) ≈ 4pi/3*0.003^3 rtol=0.05   # across a cell face
+        @test vol(cylinder(0.3, 0.001; off([0.507, 0.511, 0.509])...)) ≈ pi*0.3^2*0.002 rtol=1e-10
+        # and a large sphere stays close to exact
+        @test vol(sphere(0.22; center=[:bc], range_unit=:standard)) ≈ 4pi/3*0.22^3 rtol=1e-4
+    end
+
+    @testset "what adds up: a region and its complement, the parts of a cut" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box
+        box = gas.boxlen
+        k = (center=[:bc], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        cu = cuboid(xrange=[-0.21, 0.13], yrange=[-0.1, 0.22], zrange=[-0.07, 0.3]; k...)
+        d = cylinder(0.3, 0.05; k...); s = sphere(0.22; k...)
+        for r in (cu, d, s, d ∩ s, d ∪ s, d \ s)
+            @test vol(r) + vol(!r) ≈ 1 rtol=1e-12
+        end
+        @test vol(d ∩ s) + vol(d \ s) ≈ vol(d) rtol=1e-12
+        @test vol(d ∪ s) + vol(d ∩ s) ≈ vol(d) + vol(s) rtol=1e-12
+        # a cuboid and its complement give the whole mass
+        @test msum(subregion(gas, cu; verbose=false), :Msol) +
+              msum(subregion(gas, !cu; verbose=false), :Msol) ≈ msum(gas, :Msol) rtol=1e-12
     end
 end

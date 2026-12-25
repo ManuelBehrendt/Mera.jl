@@ -42,7 +42,6 @@ using ElasticArrays
 using StructArrays
 using ProgressMeter
 using StatsBase
-using OnlineStats
 using ImageTransformations
 using ImageTransformations.Interpolations
 using Colors           # RGB/parse/Colorant for the immersive ray-caster (image assembly)
@@ -499,6 +498,7 @@ export
 include("types.jl")
 
 include("functions/miscellaneous.jl")
+include("functions/progress_bars.jl")
 include("functions/config.jl")
 include("functions/notifications.jl")
 include("functions/io/enhanced_io.jl")
@@ -682,8 +682,42 @@ end
 # Precompile the hot numerical kernels (off-axis deposit, binning, weighted reductions, camera basis)
 # on small SYNTHETIC arrays — these take plain vectors, so no simulation files are needed at build time.
 # This caches the native code for the math users hit first in projection / profile / phase. Guarded so a
-# workload hiccup can never break precompilation. (The full read→project workload needs a bundled mini
-# output, which we don't ship yet.)
+# workload hiccup can never break precompilation.
+
+# The first steps of a session, run on a tiny RAMSES output that ships with Mera (512 cells and 64
+# particles, written by RAMSES for this purpose): read, map, select, measure. Run by the workload below and again by
+# the Makie extension, because loading Makie invalidates much of this code and the extension's
+# image then holds a copy that is valid with Makie loaded.
+const _MINI_RAMSES = joinpath(@__DIR__, "..", "assets", "mini_ramses")
+function _first_steps_workload()
+    isdir(_MINI_RAMSES) || return nothing
+    q = (verbose=false, show_progress=false)
+    info = getinfo(2, _MINI_RAMSES; verbose=false)
+    gas = gethydro(info; q...)
+    gethydro(info; max_threads=2, q...)   # the build runs on one thread: compile the threaded reader too
+    gethydro(info, [:rho]; q...)
+    gethydro(info; lmax=3, xrange=[-0.2, 0.2], yrange=[-0.2, 0.2], zrange=[-0.2, 0.2], center=[:bc], q...)
+    getvar(gas, :T, :K); getvar(gas, :x, :kpc); getvar(gas, [:rho, :vx]); msum(gas, :Msol)
+    projection(gas, :sd; q...)
+    projection(gas, :sd, :Msol_pc2; q...)
+    projection(gas, :sd; pxsize=[0.1, :kpc], q...)
+    projection(gas, :T, :K; direction=:x, res=16, q...)
+    projection(gas, [:sd, :vx], [:Msol_pc2, :km_s]; center=[:bc], pxsize=[0.1, :standard], q...)
+    sub = subregion(gas, sphere(0.2; center=[:bc], range_unit=:standard); verbose=false)
+    msum(sub, :Msol)
+    subregion(gas, :sphere; radius=0.2, center=[:bc], verbose=false)
+    # particles: 64 dark-matter particles at rest on a 4³ lattice in the same output
+    part = getparticles(info; q...)
+    getparticles(info; max_threads=2, q...)
+    getparticles(info, [:mass]; q...)
+    getparticles(info; xrange=[-0.2, 0.2], yrange=[-0.2, 0.2], zrange=[-0.2, 0.2], center=[:bc], q...)
+    projection(part, :sd, :Msol_pc2; q...)
+    projection(part, :mass; mode=:sum, q...)
+    getvar(part, :mass, :Msol); getvar(part, :vx, :km_s)
+    msum(subregion(part, sphere(0.2; center=[:bc], range_unit=:standard); verbose=false), :Msol)
+    return nothing
+end
+
 @setup_workload begin
     # A synthetic hydro object, built from numbers rather than files, so the table-level
     # paths (getvar and the projection wrapper around it) can be precompiled too. Measured:
@@ -737,6 +771,10 @@ end
                 getvar(_pc_gas, :vx)
                 projection(_pc_gas, :sd, verbose=false, show_progress=false)
             end
+        catch
+        end
+        try
+            _first_steps_workload()
         catch
         end
         # A once-per-session hint records itself in a const Set, which would otherwise be

@@ -44,7 +44,7 @@ or descriptor knowledge, so it is the perfect first look.
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera, PyPlot, Statistics
 rc("figure", dpi=300); rc("savefig", dpi=300)

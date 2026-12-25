@@ -32,7 +32,7 @@ axa = Axis(fig[1,1], title="Volume error vs grid resolution (sphere)", xlabel="c
            ylabel="|relative error|", xscale=log10, yscale=log10, xreversed=true)
 lines!(axa, dxR, max.(e_whole,1e-6); color=:crimson, label="whole-cell")
 scatter!(axa, dxR, max.(e_whole,1e-6); color=:crimson, markersize=9)
-lines!(axa, dxR, max.(e_split,1e-6); color=:seagreen, label="exact split (nsub=8)")
+lines!(axa, dxR, max.(e_split,1e-6); color=:seagreen, label="split (nsub=8)")
 scatter!(axa, dxR, max.(e_split,1e-6); color=:seagreen, markersize=9)
 axislegend(axa; position=:lt, framevisible=false)
 axb = Axis(fig[1,2], title="Split error vs sub-sampling (lmax=5)", xlabel="nsub (sub-points per axis)",
@@ -42,7 +42,7 @@ vlines!(axb, [8]; color=:gray, linestyle=:dash); text!(axb, 8.3, maximum(e_nsub)
 save(joinpath(OUT,"split_accuracy.png"), fig, px_per_unit=2)
 println("wrote ", joinpath(OUT,"split_accuracy.png"))
 
-# ---- projection of split cells: exact region-clipped maps -------------------
+# ---- projection of split cells: region-clipped maps -------------------
 gp = synthetic_clumps(background=:galaxy, lmax=6).gas; bp = gp.boxlen*gp.scale.kpc; Rp = 0.32bp
 projmap(g) = projection(g, :sd, :Msol_pc2; res=256, center=[:bc], verbose=false, show_progress=false).maps[:sd]
 m_whole = projmap(subregion(gp, Mera.Sphere(Rp; range_unit=:kpc); split=false, verbose=false))
@@ -50,7 +50,7 @@ m_split = projmap(subregion(gp, Mera.Sphere(Rp; range_unit=:kpc); split=true,  v
 m_comp  = projmap(subregion(gp, Mera.Sphere(Rp; range_unit=:kpc) \ Mera.Cylinder(0.12bp, 0.6bp; range_unit=:kpc); verbose=false))
 crange = (log10(maximum(m_split))-3, log10(maximum(m_split)))
 fig2 = Figure(size=(1150,400))
-for (i,(ttl,m)) in enumerate((("whole-cell (blocky edge)",m_whole),("exact split (smooth edge)",m_split),
+for (i,(ttl,m)) in enumerate((("whole-cell (blocky edge)",m_whole),("split (smooth edge)",m_split),
                               ("composite: Sphere \\ Cylinder",m_comp)))
     ax = Axis(fig2[1,i], title=ttl, aspect=DataAspect()); hidedecorations!(ax)
     heatmap!(ax, range(0,1,256), range(0,1,256), log10.(m'.+1e-3); colormap=:magma, colorrange=crange)

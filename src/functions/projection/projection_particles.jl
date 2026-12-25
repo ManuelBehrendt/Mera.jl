@@ -1047,6 +1047,10 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     verbose = Mera.checkverbose(verbose)
     show_progress = Mera.checkprogress(show_progress)
 
+    # A unit of the wrong dimension and empty data fail here, before any work.
+    _check_projection_units(vars, units)
+    _check_projection_not_empty(dataobject, "particles")
+
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
     # is not rotation-invariant, so `fov` selects a SPHERE instead and the frame is fixed at every
     # viewing angle. Points carry no footprint, so only the framing differs here — not the deposit.
@@ -1178,7 +1182,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
             append!(selected_vars, [:sd])
         end
 
-        if !in(:mass, keys(dataobject.data[1]) )
+        if !in(:mass, colnames(dataobject.data))
             error("""[Mera]: For mass weighting variable "mass" is necessary.""")
         end
     end
@@ -1361,15 +1365,10 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     maps = SortedDict( )
     maps_mode = SortedDict( )
     maps_unit = SortedDict( )
-    if show_progress
-        p = 1 # show updates
-    else
-        p = length(selected_vars)+2 # do not show updates
-    end
     # Enable strict failure mode if requested via environment variable.
     strict_projection = lowercase(get(ENV, "MERA_PROJECTION_STRICT", "false")) in ["1","true","yes"]
     failed_projection_vars = Symbol[]
-    @showprogress p for i_var in selected_vars #dependencies_part_list @showprogress 1 ""
+    for i_var in _progress_loop(selected_vars, show_progress)
         if !in(i_var, rσanglecheck)  # exclude velocity dispersion symbols and radius/angle maps
             try
                 if weighting == :mass

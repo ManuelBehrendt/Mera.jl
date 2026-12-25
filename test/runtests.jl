@@ -100,7 +100,7 @@ if isempty(_focus)
         tinclude("47_benchmark_tests.jl")  # data-free I/O benchmark (run_benchmark/plot_results) on a temp folder
         tinclude("54_clumpfind_synthetic_tests.jl")  # data-free: all 7 finders + features scored vs synthetic ground truth
         tinclude("84_volumerender_tests.jl")  # data-free: volume rendering (opacity per length, order, look reuse, orbit)
-        tinclude("55_region_algebra_tests.jl")  # data-free: composable regions + exact cell splitting vs analytic volumes
+        tinclude("55_region_algebra_tests.jl")  # data-free: composable regions + cell splitting vs analytic volumes
         tinclude("56_filterdata_tests.jl")  # data-free: value-space filtering on derived quantities (filterdata/getmask)
         tinclude("78_download_testdata_tests.jl")  # data-free: fixture catalogue, layout, already-present short-circuit
         tinclude("79_boundaries_tests.jl")  # data-free: boundary-condition inference from the namelist
@@ -122,6 +122,8 @@ if isempty(_focus)
         tinclude("97_reader_blocks_tests.jl")      # the readers jump to their own block: same bits as record by record
         tinclude("98_reader_cells_tests.jl")       # the readers keep cells in chunked columns: same bits with tiny chunks
         tinclude("99_amroverview_tests.jl")        # the AMR structure from the amr file headers equals what the readers load
+        tinclude("100_projection_checks_tests.jl")  # projection/profile/phase: wrong units, empty data, log axes
+        tinclude("101_column_deposit_tests.jl")     # data-free: adding up columns of cells first changes no map
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities

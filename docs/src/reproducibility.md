@@ -77,8 +77,9 @@ to version control.
 
 Mera can also start the folder for you: `meraproject("my_analysis")` writes a `Project.toml`
 with the Mera you run now, a first `analysis.jl`, an `analysis.toml` for the title, authors and
-license, and a short README. `] instantiate` in that folder then installs Mera there and writes
-the `Manifest.toml`.
+license, a short README, and an `AGENTS.md` that tells a coding assistant in that folder to use
+Mera and where its rules are (`ai=false` leaves it out). `] instantiate` in that folder then
+installs Mera there and writes the `Manifest.toml`.
 
 ## Start Julia in the project
 

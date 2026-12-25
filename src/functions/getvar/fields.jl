@@ -568,9 +568,9 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
         vars = map(_canon_var, vars)
     end
     # Reject a unit whose DIMENSION is wrong for its quantity — here rather than in `getunit`,
-    # because getunit is shared with projection/profile/flux and projection legitimately changes
-    # the dimension (∫ρ dl is a surface density). At this boundary the unit must describe the
-    # quantity as it stands. Fails open on anything untagged; see _check_unit_dimension.
+    # because getunit is also asked for factors that belong to no quantity (pixel sizes, ranges).
+    # projection runs the same check at its start (_check_projection_units). Fails open on
+    # anything untagged; see _check_unit_dimension.
     if !isempty(units)
         for (i, v) in enumerate(vars)
             u = length(units) >= i ? units[i] : units[1]

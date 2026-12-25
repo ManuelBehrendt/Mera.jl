@@ -6,8 +6,9 @@ Participation in this project is governed by the [Code of Conduct](CODE_OF_CONDU
 
 ## Getting Help
 
-Questions, bug reports and feature ideas go to
-[GitHub Issues](https://github.com/ManuelBehrendt/Mera.jl/issues); please search first. Mera.jl
+Questions go to [Discussions](https://github.com/ManuelBehrendt/Mera.jl/discussions), bug reports
+and feature ideas to [GitHub Issues](https://github.com/ManuelBehrendt/Mera.jl/issues); please
+search first. [SUPPORT.md](SUPPORT.md) lists what helps in a bug report. Mera.jl
 is maintained by one person alongside research, so responses are best effort, usually within a
 few weeks. Support covers the latest 1.x release on Julia 1.10 (LTS) and newer. The `multicode`
 development branch is experimental and supported as time allows.

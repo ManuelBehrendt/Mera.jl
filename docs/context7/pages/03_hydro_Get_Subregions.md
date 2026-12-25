@@ -62,7 +62,7 @@ The box centre, written `[:bc]`, is at (24, 24, 24) kpc.
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera, CairoMakie
 CairoMakie.activate!()
@@ -407,13 +407,13 @@ resolution the split value is the one to quote.
 
 **How exact is the fraction?** For a box aligned with the axes, Mera computes it exactly: the
 part of a cell inside the box is the overlap along x times the overlap along y times the overlap
-along z. A curved surface has no such formula. It cuts the cell into an odd shape whose volume
-depends on how the surface passes through the cell, and a combined region (`∩ ∪ \ !`) can have
-any shape at all. What every region can do is say whether a point lies inside it, and a combined
-region only asks its parts: a point is inside `a \ b` if it is inside `a` and not inside `b`. So
-for these regions Mera tests a grid of `nsub × nsub × nsub` points in each boundary cell (default
-`nsub=8`, so 512 points) and counts the ones inside. A sphere has a known volume, (4/3)πR³, so we
-can measure the accuracy, and improve it with a larger `nsub`:
+along z. A cylinder along a box axis is computed exactly as well. A sphere, or a cylinder at an
+angle, cuts the cell into a shape with no simple formula. For these Mera lays straight columns
+through each boundary cell, at least `2nsub × 2nsub` of them (default `nsub=8`, so 256 columns),
+and computes for each column the exact length that lies inside. Only where the boundaries of two
+combined regions (`∩ ∪ \ !`) cut the same cell does Mera test `nsub × nsub × nsub` points and
+count the ones inside. A sphere has a known volume, (4/3)πR³, so we can measure the accuracy,
+and improve it with a larger `nsub`:
 
 ```julia
 # volume error of a split sphere against (4/3)πR³, for several nsub, on two spheres:
@@ -432,7 +432,7 @@ for n in nsubs, (name, reg, R) in spheres
 end
 
 for (k, n) in enumerate(nsubs)
-    println(rpad(n, 6), rpad(n^3, 13),
+    println(rpad(n, 6), rpad((2n)^2, 13),
             lpad(string(round(err[spheres[1][1]][k], sigdigits=2), " %"), 13),
             lpad(string(round(err[spheres[2][1]][k], sigdigits=2), " %"), 14),
             lpad(string(round(tsec[k], digits=2), " s"), 15))
@@ -453,27 +453,27 @@ scatterlines!(ax2, nsubs, tsec)
 fig
 ```
 
-**How to choose `nsub`.** `nsub=1` tests only the cell centre, so it is the centre test again.
-From there the error falls quickly. What sets it is the size of the cut cells compared with the
-region:
+**How to choose `nsub`.** Even `nsub=1` lays two columns per axis through each boundary cell,
+so it is already better than the centre test. From there the error falls with every step. What
+sets it is the size of the cut cells compared with the region:
 
-- For the 10 kpc sphere, the surface crosses mostly small cells, and the default `nsub=8` is
-  already below a hundredth of a per cent (dashed line). At `nsub=1` and `2` the errors of the
-  single cells are large and cancel partly by chance, so the first points do not fall steadily.
+- For the 10 kpc sphere, the surface crosses mostly small cells. Already `nsub=1` is within a
+  few thousandths of a per cent, and the default `nsub=8` is far below a hundredth of a per cent
+  (dashed line).
 - For the small sphere above the disc, the surface crosses a few dozen cells as large as half
-  the radius. Each of them holds a large part of the volume, so the same `nsub` gives a much
-  larger error: 0.23 % at the default, and only `nsub=32` reaches a hundredth of a per cent.
+  the radius. Each of them holds a large part of the volume, so the same `nsub` gives a larger
+  error: 0.023 % at the default, and only `nsub=32` is below a hundredth of a per cent.
 
-The time hardly changes up to `nsub=16`, because most of the work is the selection itself, not
-the sampling. At `nsub=32`, with 32 768 points per boundary cell, it starts to grow. A practical
-rule:
+The time hardly changes up to `nsub=8`, because most of the work is the selection itself, not
+the columns. At `nsub=16` and `32`, with 1024 and 4096 columns per boundary cell, it starts to
+grow. A practical rule:
 
 1. Keep the default `nsub=8` for normal work.
 2. Compare the region with the cells on its boundary: `maximum(getvar(cut, :cellsize, :kpc))`.
    If the region is only a few cells across, use `nsub=16` or `32`.
 3. When the last digits matter, check as here: cut a sphere or cylinder of the same size at the
-   same place and compare its volume with the exact value. A box aligned with the axes needs no
-   check: its fractions are exact for any `nsub`.
+   same place and compare its volume with the exact value. A box aligned with the axes, or a cylinder
+   along a box axis, needs no check: its fractions are exact for any `nsub`.
 
 Now the maps. The second row zooms onto the north-west edge, where the cells are coarse and the
 circle runs at 45° to their faces. It cuts them diagonally, so each rule draws its own edge. (On
@@ -829,7 +829,7 @@ sd_bar!(fig[1, 3])
 fig
 ```
 
-The volume matches the exact value to the usual sampling accuracy. The two views repeat the
+The volume matches the exact value to a few parts in a million. The two views repeat the
 depth lesson of Step 6: the same selection can look like a blur or like a bar, depending on the
 direction of view.
 

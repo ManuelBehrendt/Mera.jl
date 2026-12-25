@@ -78,7 +78,7 @@ Key files:
 | `42_kernel_oracle_tests.jl` | deposit / profile / phase kernels vs closed-form weighted statistics |
 | `40_clumpfind_validation_tests.jl` | structure finder vs analytic profiles, invariance, golden master |
 | `41_covering_grid_tests.jl` | covering grid: paint + mass conservation |
-| `55_region_algebra_tests.jl` | composable regions + exact cell splitting vs analytic volumes |
+| `55_region_algebra_tests.jl` | composable regions + cell splitting vs analytic volumes |
 | `54_clumpfind_synthetic_tests.jl` | all finders scored against synthetic ground truth |
 | `75_mask_equivalence_tests.jl` | masking commutes with per-cell evaluation, on every data type |
 | `82_loadall_tests.jl` | `loadall` and `@loadall` must return exactly what `getinfo` plus the getters do |

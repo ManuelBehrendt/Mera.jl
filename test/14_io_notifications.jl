@@ -712,4 +712,43 @@ else
     end
 end
 
+@testset "MeraHTTPExt: the read timeout under HTTP 1 and 2 (data-free)" begin
+    ext = Base.get_extension(Mera, :MeraHTTPExt)
+    @test ext !== nothing
+    @test ext._timeout_kwargs(7, v"1.10.0") == (connect_timeout=7, readtimeout=7)
+    @test ext._timeout_kwargs(7, v"2.4.0") == (connect_timeout=7, read_idle_timeout=7)
+    @test ext._timeout_kwargs(7.0) isa NamedTuple          # the installed HTTP
+end
+
+@testset "notifyme: what leaves the computer (data-free)" begin
+    # the session metrics name bytes, GC time and pauses, not malloc counts
+    m = Mera._session_metrics()
+    @test occursin("MiB", m) && occursin("GC time", m) && occursin("GC pauses", m)
+    @test !occursin("malloc", m)
+    # the home folder is written as ~
+    @test Mera._redact_home(joinpath(homedir(), "runs", "a.png")) == joinpath("~", "runs", "a.png")
+    @test Mera._redact_home("no path here") == "no path here"
+
+    # the email goes out after capture_output has run, with the whole message and no home folder
+    sent = String[]
+    old_sender = Mera._MAIL_SENDER[]
+    Mera._MAIL_SENDER[] = (address, text) -> push!(sent, text)
+    cfg = joinpath(mktempdir(), "mera.toml"); write(cfg, "")      # no Zulip credentials
+    try
+        withenv("MERA_CONFIG" => cfg, "MERA_EMAIL_TO" => "someone@example.org",
+                "MERA_ZULIP_DRY_RUN" => "true") do
+            notifyme(msg="run finished", capture_output=() -> println("captured line"),
+                     image_path=joinpath(homedir(), "no_such_dir", "missing.png"),
+                     include_timing=true, timing_details=true)
+        end
+    finally
+        Mera._MAIL_SENDER[] = old_sender
+    end
+    @test length(sent) == 1
+    @test occursin("run finished", sent[1])
+    @test occursin("captured line", sent[1])
+    @test occursin("missing.png", sent[1]) && !occursin("no_such_dir", sent[1])
+    @test isempty(homedir()) || !occursin(homedir(), sent[1])
+end
+
 end  # @testset "I/O and Notifications"

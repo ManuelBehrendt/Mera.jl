@@ -464,6 +464,13 @@ end
             dataoverview(clumps)
         end
         @test tbl !== nothing
+        # first column names the rows, every other column holds min and max of that variable
+        select = Mera.IndexedTables.select
+        @test select(tbl, :extrema) == ["min", "max"]
+        for v in propertynames(clumps.data.columns)
+            col = select(clumps.data, v)
+            @test select(tbl, v) == [minimum(col), maximum(col)]
+        end
     end
 
     @testset "amroverview(hydro)" begin
@@ -529,6 +536,46 @@ end
         @test usedmemory(2 * 1024^2,   false)[2] == "MB"
         @test usedmemory(2 * 1024^3,   false)[2] == "GB"
     end
+end
+
+@testset "progress bars without a compile-time link" begin
+    # the loop visits every item, also when a step ends with `continue`, and the bar ends full
+    for show in (false, true)
+        loop = Mera._progress_loop(1:5, show)
+        seen = Int[]
+        for i in loop
+            isodd(i) && continue
+            push!(seen, i)
+        end
+        @test seen == [2, 4]
+        @test length(loop) == 5
+        if show
+            @test loop.bar.counter == 5
+        else
+            @test loop.bar === nothing
+        end
+    end
+    @test collect(Mera._progress_loop(Symbol[], true)) == Symbol[]
+    # set and finish a bar; `nothing` stands for no bar
+    bar = Mera._progress(4; output=devnull)
+    Mera._progress_update!(bar, 2)
+    @test bar.counter == 2
+    Mera._progress_finish!(bar)
+    @test bar.counter == 4
+    @test Mera._progress_update!(nothing, 3) === nothing
+    @test Mera._progress_finish!(nothing) === nothing
+end
+
+@testset "precompile workload on the shipped RAMSES output" begin
+    # the workload swallows its errors, so a broken step would only show as a slow first call
+    info = getinfo(2, Mera._MINI_RAMSES; verbose=false)
+    gas  = gethydro(info; verbose=false, show_progress=false)
+    part = getparticles(info; verbose=false, show_progress=false)
+    @test length(gas.data) == 512
+    @test length(part.data) == 64
+    @test all(==(1), getvar(part, :family))
+    @test sum(getvar(part, :mass)) ≈ 0.01
+    @test Mera._first_steps_workload() === nothing
 end
 
 end  # @testset "Helper & Overview Functions"

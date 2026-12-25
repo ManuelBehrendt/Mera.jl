@@ -28,7 +28,7 @@ The moment your reader returns a valid object:
   gave three numbers in CGS and Mera derived the rest.
 - **Projections**, along an axis or from any viewing angle, with mass, volume, SPH or Voronoi
   weighting.
-- **Regions**: spheres, boxes, cylinders and shells, combined or inverted, with cells split exactly
+- **Regions**: spheres, boxes, cylinders and shells, combined or inverted, with cells split
   at the boundary.
 - **Profiles, phase diagrams, structure finding, time series and movies.**
 - **`filterdata`**, selecting on the value of anything `getvar` can compute.
@@ -45,7 +45,7 @@ code wrote it. The code name is used only to label results, to print an overview
 output files.
 
 Projection is the clearest case. An AMR cell has a known extent on a lattice, so a grid projection
-integrates over real cell geometry and splits cells exactly at a region boundary. A Voronoi cell has
+integrates over real cell geometry and splits cells at a region boundary. A Voronoi cell has
 no such lattice, so a moving-mesh projection has to *deposit* each cell instead, and you choose how:
 
 - `weighting=:mass`, deposit at the cell's point. Fast and mass-conserving, but speckly.

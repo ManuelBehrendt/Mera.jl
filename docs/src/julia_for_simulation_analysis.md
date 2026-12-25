@@ -33,15 +33,16 @@ stack with `] instantiate`. Start Julia with `julia --project=.` to use it.
 
 Julia compiles functions the first time they run with a given argument type. Mera
 precompiles its analysis paths at install time, so the ones you reach first are already
-compiled: in a fresh session a first `projection` takes about 0.05 s and a first `getvar`
-about 0.04 s, the same as every later call. What still carries a one-off cost is the
-readers, roughly 4 s on the first `gethydro` and nothing after it. The pattern below is
-worth knowing anyway, because it applies to any function you write yourself:
+compiled: in a fresh session, in a script, the REPL or Jupyter, a first `projection` takes
+less than 0.1 s and a first `getvar` about 0.04 s, close to every later call. The first
+`gethydro` and the first `getparticles` take a few tenths of a second, most of it reading.
+The pattern below is worth knowing anyway, because it applies to any function you write
+yourself:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera, CairoMakie
 CairoMakie.activate!()
@@ -63,7 +64,7 @@ println("first call: ", round(t1, digits=2), " s   second call: ", round(t2, dig
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
 Mera v1.11.3 | Julia 1.12.7 | 8 threads
-first call: 14.84 s   second call: 0.059 s
+first call: 0.06 s   second call: 0.006 s
 ```
 
 Keep one session alive while you work (REPL, Jupyter, VS Code) instead of re-launching
@@ -93,7 +94,7 @@ println("mass-weighted T (ρ>1e-24 g/cm³): ", round(mwT(rho, T, vol), sigdigits
 ```
 
 ```
-mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.22 ms
+mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.19 ms
 ```
 
 ## 4. Other packages work on Mera's tables
@@ -231,10 +232,10 @@ fig
 
 ```
 Julia threads: 8  ->  testing [1, 2, 4, 8]
-max_threads=1  104.43 s   speedup ×1.0
-max_threads=2  76.67 s   speedup ×1.36
-max_threads=4  53.93 s   speedup ×1.94
-max_threads=8  31.66 s   speedup ×3.3
+max_threads=1  100.89 s   speedup ×1.0
+max_threads=2  73.42 s   speedup ×1.37
+max_threads=4  51.09 s   speedup ×1.97
+max_threads=8  27.68 s   speedup ×3.64
 ```
 
 ![](julia_for_simulation_analysis_files/julia_for_simulation_analysis_11_5.png)
@@ -250,7 +251,7 @@ proj = projection(gas, [:sd, :T, :vx, :vy])    # threads over the four variables
 ```
 
 For off-axis or `:exact` work a single quantity already uses the threads: the sweep above
-reaches 3.59x at 8 threads on one variable, which the axis-aligned path cannot do at any
+reaches 3.64x at 8 threads on one variable, which the axis-aligned path cannot do at any
 thread count. Nothing extra is needed there. Throttle individual calls (`max_threads=4`) when you run several analyses at once or
 share the machine.
 The examples throughout these docs use at most 8 threads, treat that as a sensible laptop

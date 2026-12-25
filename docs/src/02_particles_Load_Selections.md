@@ -113,7 +113,7 @@ Before exploring particle data selection techniques, let's load our simulation a
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
 info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
@@ -816,7 +816,7 @@ Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
 ┌ Warning: [Mera]: requested range extends outside the simulation box; clamped to the box bounds.
-└ @ Mera ~/code-github/Mera.jl/src/functions/prepranges.jl:97
+└ @ Mera src/functions/prepranges.jl:97
 center: [0.5, 1.0416667, 0.5] ==> [24.0 [kpc] :: 50.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]

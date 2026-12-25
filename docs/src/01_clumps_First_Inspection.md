@@ -130,7 +130,7 @@ Let's start by importing Mera.jl and loading simulation information for output 3
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
 info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14");

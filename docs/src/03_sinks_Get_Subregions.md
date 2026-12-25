@@ -26,7 +26,7 @@ this page can be checked by hand.
 ```julia
 using Mera, Printf
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES/sinks3d_multi"
 
 info  = getinfo(2, path, verbose=false)
@@ -54,7 +54,7 @@ end
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 id     r_sphere   r_cyl(z)     z-offset       M [Msol]
 1          0.08       0.07          0.0        2698.33
 2         49.90      49.90          0.0        2366.31

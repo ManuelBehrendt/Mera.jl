@@ -103,7 +103,7 @@ CairoMakie.activate!()
 # This page uses a high-resolution AVALON run (levels 6-13, 5.9 pc finest cell), stored as a
 # Mera file so it reloads in one call. Point AVALON at any output of your own, every step
 # below is code-blind and works the same on a raw RAMSES/PLUTO/AREPO snapshot via getinfo.
-AVALON = get(ENV, "MERA_AVALON", "/Volumes/FASTStorage/Simulations/AVALONpaper/AV05CDhr/mera")
+AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CDhr/mera")
 info = infodata(390, AVALON, verbose=false);                   # metadata only â€” instant
 ```
 
@@ -115,7 +115,7 @@ info = infodata(390, AVALON, verbose=false);                   # metadata only â
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 ```
 
 `info` already knows everything about the snapshot (levels, box size, which files exist,
@@ -137,7 +137,7 @@ Memory used: 12.146 GB
 ```
 
 ```
-(12.145861259661615, "GB")
+(12.145861356519163, "GB")
 ```
 
 That call reads one component. When you want several, `loadall` reads them all with
@@ -208,6 +208,9 @@ println("round-trip ok: ", length(back.data) == length(cold.data), "  (",
 ```
 
 ```
+[Mera] Hint: output_00390.jld2.meta.json records where output_00390.jld2 came from.
+             readsidecar("output_00390.jld2") shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera's messages)
 round-trip ok: true  (4060.3 MB on disk)
 ```
 

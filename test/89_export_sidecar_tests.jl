@@ -347,6 +347,20 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         @test sprint(io -> Mera._print_overview(io, SidecarRecord[], rd)) == "No sidecars in $rd\n"
     end
 
+    @testset "package versions in the analysis environment" begin
+        pv = Mera._package_version
+        @test pv(Dict("version" => "1.2.3")) == "1.2.3"
+        @test pv(Dict{String,Any}()) == "stdlib"
+        @test pv(Dict("version" => "1.2.3", "repo-url" => "https://x/y.git", "repo-rev" => "dev")) == "1.2.3 (repo dev)"
+        mktempdir() do d                       # a folder package bumped after the last resolve
+            mkpath(joinpath(d, "Pkg1"))
+            write(joinpath(d, "Pkg1", "Project.toml"), "name = \"Pkg1\"\nversion = \"2.0.1\"\n")
+            @test pv(Dict("version" => "2.0.0", "path" => "Pkg1"), d) == "2.0.1 (path)"
+            @test pv(Dict("version" => "2.0.0", "path" => "missing"), d) == "2.0.0 (path)"
+            @test pv(Dict("path" => "missing"), d) == "unknown (path)"
+        end
+    end
+
     @testset "mera_install tells registry, branch, checkout and path installs apart" begin
         e = Mera._install_from_entry
         @test e(Dict("git-tree-sha1" => "abc")) == (source=:registry, tree_hash="abc")

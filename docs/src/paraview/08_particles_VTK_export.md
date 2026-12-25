@@ -74,13 +74,13 @@ import Pkg; Pkg.activate("../.")
 ```
 
 ```
-  Activating project at `/Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1`
+  Activating project at `/path/to/project`
 ```
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
 # use compressed Mera file

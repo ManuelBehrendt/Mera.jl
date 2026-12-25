@@ -155,7 +155,7 @@ The two backends split the work differently, so check which one you are on:
   by memory bandwidth and typically gain 2 to 4×, not 8×.
 
 ```julia
-projection(gas,  [:sd, :T, :vx], :km_s)          # cells: threads over the three variables
+projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s])   # cells: threads over the three variables
 projection(part, :sd, max_threads=8)             # particles: threads inside the one map
 ```
 

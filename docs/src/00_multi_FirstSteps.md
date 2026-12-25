@@ -39,23 +39,23 @@ pkgversion(Mera)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 ```
 
 ```
-v"1.8.0"
+v"1.11.3"
 ```
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10"); # output=300 in given path
 ```
 
 ```
-[Mera]: 2026-08-31T13:18:12.034
+[Mera]: 2026-12-25T19:38:09.510
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -88,6 +88,7 @@ clumps:           false
 -------------------------------------------------------
 namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
 -------------------------------------------------------
+boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
 compilation-file: false
 makefile:         true
@@ -161,7 +162,7 @@ println("First 5 constants: $(constant_fields[1:5])")
 ```
 === InfoType Object Exploration ===
 output	= 300
-path	= /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
+path	= /path/to/simulations/RAMSES/mw_L10
 fnames ==> subfields: (:output, :info, :amr, :hydro, :hydro_descriptor, :gravity, :particles, :part_descriptor, :rt, :rt_descriptor, :rt_descriptor_v0, :clumps, :sinks, :timer, :header, :namelist, :compilation, :makefile, :patchfile)
 simcode	= RAMSES
 mtime	= 2023-04-09T05:34:09
@@ -203,6 +204,7 @@ clumps	= false
 sinks	= false
 namelist	= true
 namelist_content ==> dictionary: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+boundaries	= nonperiodic
 headerfile	= true
 makefile	= true
 files_content ==> subfields: (:makefile, :timerfile, :patchfile)
@@ -211,7 +213,7 @@ compilationfile	= false
 patchfile	= true
 Narraysize	= 0
 scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
-grid_info ==> subfields: (:ngridmax, :nstep_coarse, :nx, :ny, :nz, :nlevelmax, :nboundary, :ngrid_current, :bound_key, :cpu_read)
+grid_info ==> subfields: (:ngridmax, :nstep_coarse, :nx, :ny, :nz, :nlevelmax, :nboundary, :ngrid_current, :bound_key, :cpu_read, :amr_header)
 part_info ==> subfields: (:eta_sn, :age_sn, :f_w, :Npart, :Ndm, :Nstars, :Nsinks, :Ncloud, :Ndebris, :Nother, :Nundefined, :other_tracer1, :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer)
 compilation ==> subfields: (:compile_date, :patch_dir, :remote_repo, :local_branch, :last_commit)
 constants ==> subfields: (:Au, :Mpc, :kpc, :pc, :mpc, :ly, :Msol, :Msun, :Mearth, :Mjupiter, :Rsol, :Rsun, :me, :mp, :mn, :mH, :amu, :NA, :c, :G, :kB, :k_B, :h, :hbar, :sigma_SB, :sigma_T, :alpha_fs, :R_gas, :eV, :keV, :MeV, :GeV, :Lsol, :Lsun, :m_u, :day, :hr, :min, :Gyr, :Myr, :yr)
@@ -223,7 +225,7 @@ kpc	= 1.0000000000006481
 pc	= 1000.0000000006482
 mpc	= 1.0000000000006482e6
 ly	= 3261.5637769461323
-Au	= 2.0626480623310105e23
+Au	= 2.0626480623310104e8
 km	= 3.0856775812820004e16
 m	= 3.085677581282e19
 cm	= 3.085677581282e21
@@ -234,7 +236,7 @@ kpc3	= 1.0000000000019444
 pc3	= 1.0000000000019448e9
 mpc3	= 1.0000000000019446e18
 ly3	= 3.469585750743794e10
-Au3	= 8.775571306099254e69
+Au3	= 8.775571306099254e24
 km3	= 2.9379989454983075e49
 m3	= 2.9379989454983063e58
 cm3	= 2.9379989454983065e64
@@ -355,7 +357,7 @@ deg	= 57.29577951308232
 === Physical Constants Available ===
 [Mera]: Constants given in cgs units
 =========================================
-Au	= 0.01495978707
+Au	= 1.495978707e13
 Mpc	= 3.08567758128e24
 kpc	= 3.08567758128e21
 pc	= 3.08567758128e18
@@ -426,11 +428,7 @@ hidedecorations!(ax)
 fig
 ```
 
-```
-[ Info: Mera v1.8.0
-```
-
-![](00_multi_FirstSteps_files/00_multi_FirstSteps_12_6.webp)
+![](00_multi_FirstSteps_files/00_multi_FirstSteps_12_1.webp)
 
 ## Units and constants
 

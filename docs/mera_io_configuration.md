@@ -66,10 +66,10 @@ Automatically analyzes your simulation and applies the best I/O settings.
 **Examples:**
 ```julia
 # Basic optimization
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulations/mw_L10", 300)
 
 # With benchmarking for maximum performance
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300, benchmark=true)
+optimize_mera_io("/path/to/simulations/mw_L10", 300, benchmark=true)
 
 # Quiet mode for production scripts
 optimize_mera_io("/path/to/sim", 300, quiet=true)
@@ -209,7 +209,7 @@ proj = projection(hydro, :rho, res=512)
 using Mera
 
 # Configure for your simulation
-optimize_mera_io("/Volumes/Storage/Simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulations/mw_L10", 300)
 
 # Check that it worked
 show_mera_config()

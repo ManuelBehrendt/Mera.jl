@@ -734,15 +734,16 @@ Returns an IndexedTable with extrema per variable.
 """
 function dataoverview(dataobject::ClumpDataType)
     fn = propertynames(dataobject.data.columns)
-    s = Series(Extrema())
     Ncolumns = length(fn)
     values = Array{Any}(undef, Ncolumns+1, 2)
     values[1,1] = "min"
     values[1,2] = "max"
     for i = 1:Ncolumns
-        a = reduce(s, dataobject.data; select = fn[i])
-        values[i+1, 1] = a.stats[1].min
-        values[i+1, 2] = a.stats[1].max
+        col = select(dataobject.data, fn[i])
+        # an empty table gives (Inf, -Inf), as the running extrema did before
+        lo, hi = isempty(col) ? (Inf, -Inf) : extrema(col)
+        values[i+1, 1] = lo
+        values[i+1, 2] = hi
     end
     column_names = [Symbol("extrema")]
     append!(column_names, fn )

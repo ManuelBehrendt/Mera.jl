@@ -37,7 +37,7 @@ Point `MERA_EXAMPLES` at your own simulation folder, or edit the path below.
 ```julia
 using Mera
 
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests")
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations")
 path = "$MERA_EXAMPLES/RAMSES/mw_L10"
 output = 300;
 ```
@@ -50,7 +50,7 @@ output = 300;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.9.0 | Julia 1.12.7 | 4 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 ```
 
 ## Step 1: what you get for free
@@ -70,7 +70,7 @@ q0 = quicklook(output; path=path, read=false);
 │ time       : 445.9 Myr
 │ particles  : 544515 total  —  stars 544515 · DM 0
 │ (header only — call quicklook(output) to read a sample)
-└─ 0.36 s ──────────────────────────────────
+└─ 0.28 s ──────────────────────────────────
 ```
 
 Note what is already known: the box size, the AMR level range and therefore the finest cell, the
@@ -98,12 +98,12 @@ q = quicklook(output; path=path);
 ```
 
 ```
-[Mera]: quicklook output 300, reading gas: 2026-10-27T16:49:22.820
+[Mera]: quicklook output 300, reading gas: 2026-12-25T19:41:06.902
    640 CPU file(s), levels 6-8 of 10  (budgeted to ~2000000 cells)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:05 ( 8.46 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:38 (60.16 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 9959076 cells
-[Mera]: quicklook output 300, reading particles: 2026-10-27T16:49:34.972
+[Mera]: quicklook output 300, reading particles: 2026-12-25T19:41:49.083
 [ Info: sfr_snapshot: using eta_sn=0.2 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 5.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
 ┌─ Mera quicklook ── output 300 (RAMSES) ───────────────
 │ box        : 48 kpc      levels 6–10  (finest 46.88 pc)
@@ -116,8 +116,8 @@ Processing files: 100%|███████████████████
 │ T range    : 30.22 … 2.41e7 K  ⚠ peaks smoothed (lower bound)
 │ part. mass : stars 4.385e8 M⊙
 │ current SFR: 1.55 (10 Myr) · 1.418 (100 Myr) M⊙/yr
-└─ 26.7 s ──────────────────────────────────
-[Mera]: quicklook output 300 finished: 2026-10-27T16:49:49.547
+└─ 53.4 s ──────────────────────────────────
+[Mera]: quicklook output 300 finished: 2026-12-25T19:42:00.236
 ```
 
 ### What came back
@@ -139,7 +139,7 @@ q.summary
 ```
 
 ```
-(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 26.712878942489624)
+(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 53.32295894622803)
 ```
 
 ```julia
@@ -347,7 +347,7 @@ preview(plan)
 ```
 
 ```
-ReportPlan(300, "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
+ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
 ```
 
 `preview` prints what the plan will do and what it is expected to cost. The estimate comes from a
@@ -369,7 +369,7 @@ calibrate!(output; path=path)
 ```
 
 ```
-CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 16.95251581104666, :phase => 14.058939546666762, :read => 0.7190324705503517, :profile => 68.2045540825601, :scalar => 1.2903505095562213), true)
+CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 15.85732893709193, :phase => 12.148267013216985, :read => 0.7724848441914216, :profile => 62.08176290752008, :scalar => 0.9073141429142682), true)
 ```
 
 ```julia
@@ -378,7 +378,7 @@ estimate(plan)
 ```
 
 ```
-(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.3421510197795372), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.10034708690828868)], read_s = 2.889152998308015, compute_s = 1.442498106687826, total_s = 4.331651104995841, level = 8, cells = 1363520, sampled = true, calibrated = true)
+(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.2554437607442925), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.08670947063353755)], read_s = 3.1039306222636815, compute_s = 1.3421532313778302, total_s = 4.446083853641512, level = 8, cells = 1363520, sampled = true, calibrated = true)
 ```
 
 If the estimate is larger than you want to wait, `downsample` reduces the plan to fit a target
@@ -389,7 +389,7 @@ downsample(plan, 20.0)
 ```
 
 ```
-ReportPlan(300, "/Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
+ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
 ```
 
 ## Which one do I want?

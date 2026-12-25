@@ -110,7 +110,7 @@ Only cell data (hydro, gravity, RT) have boundary cells. Particles, clumps and s
 
 | treatment | how to ask | the mass you get |
 |---|---|---|
-| split | region value, default `split=true` | exact, to the sampling accuracy of `nsub` |
+| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; spheres and tilted cylinders to a few parts in a million |
 | centre test | `split=false`, or classic `cell=false` | an estimate; can be too high or too low |
 | whole cells | classic `cell=true` (the classic default) | always too high: an upper bound |
 
@@ -119,7 +119,7 @@ region.
 
 | keyword (region values) | default | does |
 |---|---|---|
-| `nsub` | `8` | points per axis used to measure the fraction of a cell cut by a curved surface. A box aligned with the axes is computed exactly |
+| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; a cell cut by two combined regions is sampled with `nsub` points per axis. Boxes and cylinders along a box axis are computed exactly |
 | `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 

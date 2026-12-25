@@ -28,7 +28,7 @@ help, a single-variable projection stays flat no matter how many you give it.
 
 ```julia
 gas = gethydro(info, max_threads=4)                       # cap the read
-projection(gas, [:sd, :T, :vx], :km_s, max_threads=3)     # one task per variable
+projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s], max_threads=3)   # one task per variable
 ```
 
 !!! note "What the particle backend parallelises over"

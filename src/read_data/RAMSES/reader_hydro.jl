@@ -215,7 +215,7 @@ function gethydrodata(dataobject::InfoType,
     progress_counter = Threads.Atomic{Int}(0)  # Atomic counter for thread safety
     
     if show_progress
-        progress_bar = Progress(ncpu_read, 
+        progress_bar = _progress(ncpu_read, 
                                desc="Processing files: ",
                                dt=0.1,           # Update frequency
                                showspeed=true,   # Show files/second
@@ -336,14 +336,14 @@ function gethydrodata(dataobject::InfoType,
                 # Update progress bar in thread-safe manner
                 if show_progress && progress_bar !== nothing
                     current = Threads.atomic_add!(progress_counter, 1)
-                    ProgressMeter.update!(progress_bar, current)
+                    _progress_update!(progress_bar, current)
                 end
 
             catch e
                 # Handle errors while maintaining progress tracking
                 if show_progress && progress_bar !== nothing
                     current = Threads.atomic_add!(progress_counter, 1)
-                    ProgressMeter.update!(progress_bar, current)
+                    _progress_update!(progress_bar, current)
                 end
                 println("Error processing file $icpu: $e")
                 rethrow(e)
@@ -365,7 +365,7 @@ function gethydrodata(dataobject::InfoType,
     # ═══════════════════════════════════════════════════════════════════════════════
     
     if show_progress && progress_bar !== nothing
-        finish!(progress_bar)
+        _progress_finish!(progress_bar)
         println("\n✓ File processing complete! Combining results...")
     end
     

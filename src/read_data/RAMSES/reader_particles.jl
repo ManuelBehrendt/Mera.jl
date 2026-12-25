@@ -674,16 +674,9 @@ function readpart(dataobject::InfoType;
     ndim2=Int32(0)                                     # File dimensions
     parti=Int32(0)                                     # Particle counter
 
-    # ===== SETUP PROGRESS BAR =====
-    if show_progress
-        p = 1                    # Show progress updates
-    else
-        p = ncpu_read+2         # Disable progress updates
-    end
-
     # ===== MAIN READING LOOP =====
     # Process each CPU file sequentially with optional progress bar
-    @showprogress p for k=1:ncpu_read
+    for k in _progress_loop(1:ncpu_read, show_progress)
 
        icpu=cpu_list[k]  # Get current CPU number
 

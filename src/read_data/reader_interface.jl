@@ -76,7 +76,8 @@ end
                      gravity=nothing, rt=nothing, clumps=nothing, logs=nothing,
                      physics=nothing, input_files=nothing, outputs=nothing, output_files=nothing)
 
-Register a simulation-code frontend (internal API). `code` is the symbol accepted by
+Register a simulation-code frontend. This is the public extension point for a reader of
+another code (see the page "Adding a Reader for Another Simulation Code"). `code` is the symbol accepted by
 `getinfo(...; code=…)`; `simcodes` lists the `InfoType.simcode` strings the reader
 serves. Entry-function contracts:
 

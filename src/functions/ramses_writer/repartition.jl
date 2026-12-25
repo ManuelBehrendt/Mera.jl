@@ -112,10 +112,14 @@ grids), so the run continues as if it had always used `ncpu` ranks.
 
 Returns a [`RepartitionReport`](@ref).
 
+This is the internal form, on an output folder. Users call the exported
+`repartition(output, path, ncpu; outpath)` or `repartition(info, ncpu; outpath)`,
+which come here.
+
 # Example
 ```julia
-using RamsesConverter
-r = repartition("run_8cpu/output_00006", 3; outpath="run_3cpu")
+using Mera
+r = repartition(6, "run_8cpu", 3; outpath="run_3cpu")
 # then, in run_3cpu:  mpirun -np 3 ramses3d run.nml 6
 ```
 """
