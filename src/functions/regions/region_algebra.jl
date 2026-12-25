@@ -1,15 +1,13 @@
 # =====================================================================================
-#  region_algebra.jl — composable region value types with EXACT edge-cell splitting
+#  region_algebra.jl: composable region value types with edge-cell splitting
 # -------------------------------------------------------------------------------------
-#  Phase 1 prototype. Adds a value-type region API to `subregion` alongside the existing
-#  `subregion(obj, :sphere; …)` symbol API (which is untouched). A region selects cells
-#  and — with `split=true` (default) — attaches a per-cell `:fraction ∈ (0,1]` giving the
-#  exact volume fraction of the cell inside the region, so `getvar(:mass)`/`:volume`/`msum`
-#  report the exact in-region totals (a sphere of radius R returns (4/3)πR³, no edge
-#  over/under-counting). Regions compose with boolean operators (∩ ∪ \ !). Boundary cells of
-#  curved/composite regions are sub-sampled n³ (`nsub`, default 8 — see the convergence study
-#  in test/55: split error is ~100× below whole-cell and converges with resolution). Projection
-#  integration and tilted axes are later phases.
+#  Adds a value-type region API to `subregion` alongside the `subregion(obj, :sphere; …)`
+#  symbol API (which is untouched). A region selects cells and, with `split=true` (default),
+#  attaches a per-cell `:fraction ∈ (0,1]`, the volume fraction of the cell inside the region,
+#  so `getvar(:mass)`/`:volume`/`msum` report the in-region totals. Boxes and cylinders along a
+#  grid axis are exact to rounding; spheres and tilted cylinders integrate columns of exact
+#  length (errors of 1e-4 or below, test/55). Regions compose with boolean operators (∩ ∪ \ !);
+#  the parts of a composite always add up (complement, inclusion and exclusion).
 #
 #  Everything works in the normalised [0,1] box frame, matching the existing region filters
 #  (cell centre = cx/2^level, half-size = 0.5/2^level). Physical centre/lengths are converted
@@ -40,7 +38,7 @@ end
 
 # One-shot discoverability hint: when the legacy symbol API (subregion/shellregion with a
 # :sphere/:cuboid/:cylinder Symbol) is used on hydro, point the user at the value-type form,
-# which adds EXACT edge-cell splitting. Shown once per session, only when verbose.
+# which splits the cells on the boundary. Shown once per session, only when verbose.
 function _region_value_type_hint(shape::Symbol; radius=0., height=0., xrange=[0.,0.], yrange=[0.,0.],
                                  zrange=[0.,0.], center=[:bc], range_unit::Symbol=:standard, shell::Bool=false)
     eq = if shell
@@ -54,9 +52,9 @@ function _region_value_type_hint(shape::Symbol; radius=0., height=0., xrange=[0.
         "cuboid(xrange=$(xrange), yrange=$(yrange), zrange=$(zrange), center=$(center), range_unit=:$(range_unit))"
     end
     hint(:region_value_type_tip,
-         "regions also work as value types, with EXACT edge-cell splitting.",
+         "regions also work as value types, which split the cells on the boundary.",
          "subregion(data, $eq)",
-         "gives exact getvar :mass/:volume/msum and composes with ∩ ∪ \\ !. The symbol form",
+         "weights getvar :mass/:volume/msum by the part inside and composes with ∩ ∪ \\ !. The symbol form",
          "above still works and keeps whole cells; split=false gives the centre test. See ?subregion.")
     return
 end
@@ -67,7 +65,7 @@ Supertype of the composable region value types passed to [`subregion`](@ref):
 [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref),
 [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type;
 `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the
-exact per-cell inside-fraction. Regions compose with the boolean operators
+per-cell inside-fraction. Regions compose with the boolean operators
 `∩` (intersection), `∪` (union), `\\` (difference) and `!`
 (complement) — e.g. `sphere(20) \\ cylinder(5, 30)` drills a cylindrical hole through a ball."""
 abstract type AbstractRegion end
@@ -556,8 +554,9 @@ gravity, RT, particle, clump and sink data.
   fraction, and `split=true` is allowed only for gas cells with a `:volume` (moving-mesh and SPH
   codes), sized as a sphere of the same volume. Clumps and sinks have no `split`.
 - `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
-- `nsub::Int = 8`: sample points per axis for cells on a curved or combined boundary. A cuboid
-  along the box axes is computed exactly.
+- `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the
+  same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a
+  cylinder or ring along a box axis, are computed exactly.
 - `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many
   levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper
   edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
@@ -632,7 +631,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
         hint(:chained_split_region,
              "this object was already split by a region — fractions are being combined.",
              "f = f_previous * f_this is exact unless a cell straddles BOTH boundaries, where it",
-             "approximates the overlap. For the exact joint cut, compose the regions instead:",
+             "approximates the overlap. For the joint cut, compose the regions instead:",
              "subregion(obj, region1 ∩ region2).";
              verbose=verbose)
     end
@@ -645,7 +644,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
         newcols = split ? merge(keptcols, (fraction = fcomb[keep],)) : keptcols
         newdata = IndexedTables.table(newcols; pkey = collect(IndexedTables.pkeynames(data)))
         if verbose
-            println("Region: ", nameof(typeof(region)), split ? "  (exact cell splitting)" : "  (whole cells)")
+            println("Region: ", nameof(typeof(region)), split ? "  (cells split at the boundary)" : "  (whole cells)")
             println("Selected cells: ", length(newdata), " / ", nrows)
         end
         return _copy_with_data(obj, newdata)
@@ -693,7 +692,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # cellsize would otherwise be read as boxlen/2^lmax for every row)
     isempty(lvln) || (out.lmax = max(out.lmax, Int(maximum(lvln))))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (exact cell splitting, ",
+        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ",
                 tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)", ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
     end

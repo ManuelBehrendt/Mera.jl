@@ -139,7 +139,7 @@ shellregion(data, :sphere, radius=[8., 12.], range_unit=:kpc)
 ### Spherical Parameters
 - **`radius`**: ball radius (solid) or `[inner, outer]` (shell)
 
-## Composable regions with exact cell splitting
+## Composable regions with cell splitting
 
 *Reference for the value-type API. For the same material derived step by step on real data,
 one sphere measured three ways, the mass ledger, and how exact "exact" is, see
@@ -147,14 +147,16 @@ one sphere measured three ways, the mass ledger, and how exact "exact" is, see
 
 Alongside the symbol API (`subregion(data, :sphere; …)`), `subregion` accepts a **region value
 type** ([`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@ref), [`sphericalshell`](@ref), [`cylindricalshell`](@ref)). With
-`split=true` (the default for this form), cells straddling the region boundary are **clipped
-exactly**: each kept cell carries a `:fraction ∈ (0,1]` equal to the volume fraction inside the
-region, and [`getvar`](@ref)`(:mass)` / `(:volume)` / [`msum`](@ref) report the **exact in-region
-totals**, a sphere of radius `R` returns `(4/3)πR³`, with no boundary over- or under-counting.
+`split=true` (the default for this form), cells straddling the region boundary are **split**:
+each kept cell carries a `:fraction ∈ (0,1]` equal to the volume fraction inside the region, and
+[`getvar`](@ref)`(:mass)` / `(:volume)` / [`msum`](@ref) report the in-region totals. How close
+this is depends on the shape (see [Accuracy of the splitting](#Accuracy-of-the-splitting)): a
+box, and a cylinder or ring along a grid axis, are exact to rounding; a sphere of radius `R`
+returns `(4/3)πR³` to about one part in 10⁴ or better once `R` spans two cells.
 
 ```julia
 gas_in = subregion(gas, sphere(20.0; center=[:bc], range_unit=:kpc))   # split=true
-msum(gas_in, :Msol)        # exact enclosed mass (boundary cells weighted by their inside-fraction)
+msum(gas_in, :Msol)        # enclosed mass (boundary cells weighted by their inside-fraction)
 
 subregion(gas, cuboid(xrange=[-10,10], yrange=[-10,10], zrange=[-2,2], range_unit=:kpc))
 subregion(gas, sphericalshell(10.0, 20.0; range_unit=:kpc))
@@ -174,7 +176,7 @@ volume splitting and a `:fraction` column), and particles, where it is a point-m
 ```julia
 subregion(particles, sphere(20.0; range_unit=:kpc))                    # stars/DM inside a ball
 subregion(particles, sphere(20.0; range_unit=:kpc) \ cylinder(5.0, 30.0; range_unit=:kpc))
-subregion(gravity,   sphere(20.0; range_unit=:kpc))                    # exact-split gravity cells
+subregion(gravity,   sphere(20.0; range_unit=:kpc))                    # split gravity cells
 ```
 
 ### Boolean combinations
@@ -233,42 +235,52 @@ subregion(gas, cylindricalshell(5.0, 10.0, 4.0; axis=spin, center=[:bc], range_u
 Two shapes need no `axis`. `sphere` and `sphericalshell` are the same in every orientation, so
 tilting them would change nothing. `Cuboid` is **axis-aligned only**: its faces are always parallel
 to the box axes. That is deliberate rather than an oversight, because an axis-aligned box is the one
-shape whose inside-fraction is computed analytically, exact to machine precision, rather than by
-sampling. For a tilted slab use a thin `Cylinder`, which gives the same selection with an
+shape whose inside-fraction is a simple product of three overlaps, exact to rounding. For a tilted slab use a thin `Cylinder`, which gives the same selection with an
 orientation.
 
 ### Accuracy of the splitting
 
-Exact splitting is dramatically more accurate than whole-cell selection, and converges with grid
-resolution. For a sphere, the whole-cell volume error stays at the ~0.5 to 1.5 % level and is erratic
-(it is a step function of which cell centres fall inside), while exact splitting (default
-`nsub=8`) is 10 to 100× smaller and falls smoothly as the cells shrink:
+How the inside-fraction of a boundary cell is found depends on the shape:
+
+| region | method | accuracy |
+|---|---|---|
+| `cuboid` | product of the overlaps along x, y and z | exact to rounding |
+| `cylinder`, `cylindricalshell` along x, y or z | overlap along the axis times the area of the disc inside the cell, in closed form | exact to rounding |
+| `sphere`, `sphericalshell` | columns through the cell, each with its exact length inside the sphere | about 10⁻⁵ for a radius of 10 cells, 10⁻⁶ at 40 cells; ~1 % for a sphere of a quarter cell |
+| tilted `cylinder`, `cylindricalshell` | columns along the grid axis closest to the cylinder axis, each cut exactly by the mantle and the caps | a few 10⁻⁴ or better |
+| `!A` | one minus the fraction of `A` | as `A` |
+| `A ∩ B`, `A ∪ B`, `A \ B` | inclusion and exclusion; the joint part is sampled (`nsub`) only in cells that both boundaries cut | the parts always add up: `A∩B` and `A\B` give `A`, `A` and `!A` give the whole box |
+
+A cell is taken as fully inside or outside from its nearest and farthest point, not from its
+corners, so a region smaller or thinner than one cell is still found. Splitting is much more
+accurate than whole-cell selection. For a sphere the whole-cell volume error stays at the
+0.5 to 1.5 % level and jumps around (it depends on which cell centres fall inside), while the split
+error is orders of magnitude smaller and falls smoothly as the cells shrink:
 
 ![Region splitting accuracy](../assets/regions/split_accuracy.webp)
 
-`nsub` (per-axis sub-sampling of boundary cells, default `8`) trades cost for accuracy; the error
-floor past `nsub≈8` is set by the grid resolution, not the sampling (right panel). Only boundary
-cells are ever sub-sampled, interior/exterior cells are an O(1) corner test, so the cost is
-modest. Cuboids are split analytically (exact, no sampling). The figure is reproduced by
-`test/55_region_algebra_tests.jl` (a CI convergence test) and `docs/make_region_figures.jl`.
+`nsub` sets the sampling of the joint part of combined regions and the least number of columns per
+axis for spheres and tilted cylinders (twice `nsub`). Only boundary cells cost more than an O(1)
+test. The figure is made by `docs/make_region_figures.jl`; `test/55_region_algebra_tests.jl` checks
+the volumes against the analytic values.
 
 ### Projections of split regions
 
 The `:fraction` carries through to [`projection`](@ref) automatically: projection takes its mass
 weight from `getvar(:mass)`, which honours `:fraction`, so a projection of a split subregion is
-**exactly region-clipped**: boundary cells are dimmed by their inside-fraction (a smooth,
-anti-aliased edge instead of a blocky one), and a `:sd` map integrates to the exact enclosed mass.
+**region-clipped**: boundary cells are dimmed by their inside-fraction (a smooth, anti-aliased edge
+instead of a blocky one), and a `:sd` map integrates to the enclosed mass of the subregion.
 
 ```julia
 ball = subregion(gas, sphere(20.0; range_unit=:kpc))                                  # split=true
-projection(ball, :sd, :Msol_pc2; pxsize=[100., :pc])                                  # exact clipped Σ-map
+projection(ball, :sd, :Msol_pc2; pxsize=[100., :pc])                                  # clipped Σ-map
 projection(subregion(gas, sphere(20.0; range_unit=:kpc) \ cylinder(5.0, 40.0; range_unit=:kpc)), :sd, :Msol_pc2)
 ```
 
 ![Projection of split regions](../assets/regions/region_projection.webp)
 
-*Left → right: a sphere selected with whole cells (blocky edge), the same sphere with exact
-splitting (smooth edge), and a composite `sphere \ cylinder` (a ball with a cylindrical hole).*
+*Left → right: a sphere selected with whole cells (blocky edge), the same sphere with split
+cells (smooth edge), and a composite `sphere \ cylinder` (a ball with a cylindrical hole).*
 
 ## Additional Analysis Functions
 

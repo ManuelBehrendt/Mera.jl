@@ -210,7 +210,7 @@ function get_data(  dataobject::HydroDataType,
                 vars_dict[:volume] = convert(Array{Float64,1}, cellsize_vals .^3 .* selected_unit)
             end
             # exact region splitting (subregion(obj, ::AbstractRegion; split=true)): scale the
-            # occupied volume by the per-cell inside-fraction so totals are exact in-region.
+            # occupied volume by the per-cell inside-fraction so totals are the in-region amounts.
             in(:fraction, column_names) && (vars_dict[:volume] .*= select(masked_data, :fraction))
 
         elseif i == :jeanslength
