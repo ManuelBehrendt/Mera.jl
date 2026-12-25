@@ -170,7 +170,12 @@ A published null result, because it is the one most people get wrong.
 Allocated per call: 0.27 GiB for one variable, 3 to 4 GiB for the ten. Since December 2026
 the deposit adds up the cells of each column before it spreads them over the map. A single
 `:sd` map now takes a sixth of the 1.56 s measured in September 2026, and the ten variables
-less than half of the 21.0 s.
+less than half of the 21.0 s. How much a simulation gains depends on its AMR structure, not on
+the map's pixel size: a level gains when many of its cells lie behind each other along the line
+of sight, as in a uniform grid or a disc seen edge-on. A level whose cells form a thin sheet
+across the view, or small patches one cell deep, gains little, and with fewer than two cells per
+column on average Mera deposits cell by cell as before. Reading the data and computing the
+variables take as long as before.
 
 *Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads;
 `benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and
@@ -468,6 +473,9 @@ If you read the same data several times, or want it small and in one file, conve
   read. It includes memory the process kept from that read, so it is an upper bound. The
   same `loaddata` code gave 34 to 81 GB in the four runs, so this page does not quote it
   as a ratio. The allocation, 47.4 GB in every run, is the stable number.
+- The projection speedup since September 2026 was measured on one simulation. It depends on
+  how many cells of a level share a column along the line of sight, so it differs between
+  simulations and between viewing directions of the same one.
 - Projection scaling was measured at one resolution. Locating the crossover precisely
   would need a resolution by thread-count sweep.
 - Peak RSS and Julia live-heap deltas measure different things. RSS covers the whole
