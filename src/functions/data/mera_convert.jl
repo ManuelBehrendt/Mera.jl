@@ -3,7 +3,7 @@
 # PURPOSE:
 # This script solves the JLD2 version mismatch warning that occurs when loading files created
 # with older versions of CodecLz4/TranscodingStreams packages. It provides:
-# - Custom type conversion for LZ4FrameCompressor objects
+# - Upgrade of the stored types to the current ones (_file_typemap in types.jl)
 # - Safe multithreading with memory monitoring
 # - Configurable RAM safety margins to prevent system overload
 # - Comprehensive progress tracking and error handling
@@ -174,25 +174,6 @@ function calculate_safe_thread_count(requested_threads::Int;
 end
 
 # ================================================================================
-# CUSTOM JLD2 TYPE CONVERTER
-# This is the core fix for the version mismatch warning
-# ================================================================================
-
-"""
-    _lz4_typemap()
-
-Create a JLD2 typemap entry for handling old LZ4FrameCompressor objects.
-
-Old files have LZ4FrameCompressor with header::TranscodingStreams.Memory field,
-new code expects header::Vector{UInt8}. We map the old type directly to the
-current type — JLD2 constructs a fresh default compressor, which works because
-the compressor is just metadata (the actual compressed data is separate).
-"""
-function _lz4_typemap()
-    return "CodecLz4.LZ4FrameCompressor" => CodecLz4.LZ4FrameCompressor
-end
-
-# ================================================================================
 # FILE UTILITY FUNCTIONS
 # Handle RAMSES filename parsing and file management operations
 # ================================================================================
@@ -360,21 +341,13 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         end
         
         # ============================================================================
-        # JLD2 TYPE MAPPING CONFIGURATION
-        # Configure JLD2 to use our custom converter for problematic types
-        # ============================================================================
-        
-        typemap = Dict(
-            _lz4_typemap()
-        )
-        
-        # ============================================================================
         # FILE LOADING OPERATION
         # This is typically the most memory-intensive operation
         # Large files can consume 30+ GB of RAM during this phase
+        # The structs of an older file are upgraded to the current ones
         # ============================================================================
         
-        data = JLD2.load(old_path; typemap=typemap)
+        data = JLD2.load(old_path; typemap=_file_typemap)
         
         # ============================================================================
         # POST-LOADING SAFETY CHECK
@@ -396,6 +369,10 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         # ============================================================================
 
         ctype = check_compression(compress, true)
+        # every datatype names the compression of its file, and that is this one from now on
+        for entry in keys(data)
+            endswith(entry, "/information/compression") && (data[entry] = ctype)
+        end
         if ctype === :nothing
             JLD2.save(new_path, data)
         else

@@ -1614,7 +1614,32 @@ function _mera_rconvert(::Type{T}, nt::NamedTuple) where {T}
     return obj
 end
 
+# What the Mera types stored in a file are today; the container types are added in the loop below.
+const _CURRENT_TYPES = Dict{String,Any}(
+    "Mera.PhysicalUnitsType"    => JLD2.Upgrade(PhysicalUnitsType002),
+    "Mera.PhysicalUnitsType001" => JLD2.Upgrade(PhysicalUnitsType002),
+    "Mera.PhysicalUnitsType002" => PhysicalUnitsType002,
+    "Mera.ScalesType"           => JLD2.Upgrade(ScalesType003),
+    "Mera.ScalesType001"        => JLD2.Upgrade(ScalesType003),
+    "Mera.ScalesType002"        => JLD2.Upgrade(ScalesType003),
+    "Mera.ScalesType003"        => ScalesType003,
+    "Mera.InfoType001"          => JLD2.Upgrade(InfoType),
+)
+
 for T in (FileNamesType, GridInfoType, PartInfoType, CompilationInfoType, DescriptorType, InfoType,
           HydroDataType, GravDataType, RtDataType, PartDataType, ClumpDataType, SinkDataType)
     @eval JLD2.rconvert(::Type{$T}, nt::NamedTuple) = _mera_rconvert($T, nt)
+    _CURRENT_TYPES["Mera.$(nameof(T))"] = JLD2.Upgrade(T)
+end
+
+# The `typemap` for JLD2 in every function that reads Mera files (loaddata, infodata, viewdata,
+# batch_convert_mera). JLD2 calls it with the name of each type it finds in the file.
+#
+# Files up to Mera 1.7 hold their LZ4 compressor as an object of CodecLz4. It only tells how the file
+# was written, and its types differ between versions of CodecLz4: JLD2 fails when it fills those of
+# 0.4.7 with the fields of an older one. So they are read as they are stored.
+function _file_typemap(file, name::String, params)
+    haskey(_CURRENT_TYPES, name) && return _CURRENT_TYPES[name]
+    startswith(name, "CodecLz4.") && return JLD2.UnknownType{Symbol(name), Tuple{params...}}
+    return JLD2.default_typemap(file, name, params)
 end
