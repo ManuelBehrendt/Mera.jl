@@ -816,7 +816,7 @@ Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
 ┌ Warning: [Mera]: requested range extends outside the simulation box; clamped to the box bounds.
-└ @ Mera ~/code-github/Mera.jl/src/functions/prepranges.jl:97
+└ @ Mera src/functions/prepranges.jl:97
 center: [0.5, 1.0416667, 0.5] ==> [24.0 [kpc] :: 50.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]

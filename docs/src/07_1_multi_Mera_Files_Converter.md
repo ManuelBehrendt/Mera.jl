@@ -92,9 +92,9 @@ println("JLD2 target   : ", jld_dir)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.3 | Julia 1.12.7 | 4 threads
-RAMSES source : /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/timeseries_sedov3d
-JLD2 target   : /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_4q78hm
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
+RAMSES source : /path/to/simulations/RAMSES/timeseries_sedov3d
+JLD2 target   : /tmp/jl_dyGxGU
 ```
 
 ## Step 1, convert a RAMSES output to a Mera file
@@ -111,9 +111,9 @@ println("size           : ", round(filesize(jld_file)/1024^2, digits=2), " MB")
 ```
 
 ```
-[Mera]: 2026-10-25T11:20:52.005
+[Mera]: 2026-12-25T19:40:15.447
 Requested datatypes: [:hydro]
-Max threads: 4 of 4 available
+Max threads: 8 of 8 available
 Threading applied to: hydro, gravity, particles
 Threading NOT applied to: clumps (single-threaded by design)
 domain:
@@ -124,8 +124,8 @@ reading/writing lmax: 6 of 6
 -----------------------------------
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-- hydro (threaded: max_threads=4)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.40  s/it)
+- hydro (threaded: max_threads=8)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.63  s/it)
 ✓ File processing complete! Combining results...
 [Mera] Hint: output_00001.jld2.meta.json records where output_00001.jld2 came from.
              readsidecar("output_00001.jld2") shows it; sidecar(false) stops writing them.
@@ -135,12 +135,12 @@ Final Statistics:
 - total folder size: 2.159 MB
 - selected data size: 2.148 MB
 - peak memory used: 2.279 MB
-- compressed file size: 142.094 KB
+- compressed file size: 143.32 KB
 - compression ratio: 0.065
-- data reduction: 93.6%
-- total processing time: 9.3 seconds
-- effective threads: 4
-wrote          : /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_4q78hm/output_00001.jld2
+- data reduction: 93.5%
+- total processing time: 7.16 seconds
+- effective threads: 8
+wrote          : /tmp/jl_dyGxGU/output_00001.jld2
 size           : 0.16 MB
 ```
 
@@ -156,7 +156,7 @@ println("total mass     : ", round(msum(gas, :Msol), sigdigits=4), " Msol")
 ```
 
 ```
-[Mera]: 2026-10-25T11:21:02.644
+[Mera]: 2026-12-25T19:40:23.806
 Mera-file output_00001.jld2 contains:
 Datatype: hydro
 merafile_version: 1.0
@@ -167,21 +167,21 @@ JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
 CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.8.3"]
+Mera: VersionNumber[v"1.11.3"]
 -------------------------
-Memory: 2.278575897216797 MB (uncompressed)
+Memory: 2.279205322265625 MB (uncompressed)
 -----------------------------------
 convert stat: true
 -----------------------------------
-Total file size: 166.322 KB
+Total file size: 166.533 KB
 -----------------------------------
-[Mera]: 2026-10-25T11:21:03.140
+[Mera]: 2026-12-25T19:40:24.246
 Open Mera-file output_00001.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
-Memory used for data table :2.2764320373535156 MB
+Memory used for data table :2.2770614624023438 MB
 -------------------------------------------------------
 cells loaded   : 32768
 total mass     : 6.284e-35 Msol
@@ -283,25 +283,39 @@ println("converted dir  : ", sort(readdir(converted_dir)))
 ================================================================================
 Safe Multithreaded JLD2 Batch Converter with Safety Margin Monitoring
 ================================================================================
-Input directory:  /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_4q78hm
-Output directory: /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_ebds5n
+Input directory:  /tmp/jl_dyGxGU
+Output directory: /tmp/jl_eWbZ3k
 Output range:     1 to 3
 System Memory Information:
   Total memory: 32.0 GB
-  Available memory: 10.5 GB
-  Current usage: 67.1%
+  Available memory: 1.2 GB
+  Current usage: 96.2%
   Safety limit: 80.0%
-  ✅ Current memory usage within safety margin
+  ⚠️  WARNING: Current memory usage exceeds safety margin!
+      Consider closing other applications before proceeding.
 Requested threads: 1
+┌ Warning: Current memory usage (96.2%) exceeds safety margin (80.0%).
+│ Consider closing other applications or reducing thread count.
+│ System may become unstable during conversion with high memory usage.
+└ @ Mera src/functions/data/mera_convert.jl:144
 ┌ Warning: Limited memory available within safety margin. Reducing recommended thread count by 50%.
-└ @ Mera ~/code-github/Mera.jl/src/functions/data/mera_convert.jl:163
+└ @ Mera src/functions/data/mera_convert.jl:163
 Recommended thread count (with safety margin): 1
 Files to be converted (3 total):
   - output_00001.jld2 (output 1)
   - output_00002.jld2 (output 2)
   - output_00003.jld2 (output 3)
 Starting multithreaded conversion with safety margin monitoring...
-[3/3] Processing: output_00003.jld2 100%|█████████████████████| Time: 0:00:01 ( 0.34  s/it)
+┌ Warning: Safety margin exceeded (96.2% > 80.0%) while processing output_00001.jld2
+└ @ Mera src/functions/data/mera_convert.jl:357
+  ⚠️  Safety margin exceeded during load of output_00001.jld2 (96.2%)
+[2/3] Processing: output_00002.jld2  67%|██████████████       |  ETA: 0:00:00 ( 0.48  s/it)┌ Warning: Safety margin exceeded (96.3% > 80.0%) while processing output_00002.jld2
+└ @ Mera src/functions/data/mera_convert.jl:357
+  ⚠️  Safety margin exceeded during load of output_00002.jld2 (96.3%)
+[3/3] Processing: output_00003.jld2 100%|█████████████████████| Time: 0:00:01 ( 0.40  s/it)
+┌ Warning: Safety margin exceeded (96.3% > 80.0%) while processing output_00003.jld2
+└ @ Mera src/functions/data/mera_convert.jl:357
+  ⚠️  Safety margin exceeded during load of output_00003.jld2 (96.3%)
 ================================================================================
 Conversion Summary with Safety Margin Report
 ================================================================================
@@ -309,14 +323,18 @@ Files processed:          3
 Successfully converted:   3
 Failed conversions:       0
 Skipped files:            0
-Safety margin violations: 0
-Total conversion time:    1.1 seconds
-Average time per file:    0.37 seconds
+Safety margin violations: 1
+Total conversion time:    1.5 seconds
+Average time per file:    0.49 seconds
 Threads used:             1
-Final memory usage:       67.9%
-✅ No safety margin violations detected during conversion.
+Final memory usage:       96.3%
+⚠️  SAFETY MARGIN VIOLATIONS DETECTED!
+Consider using fewer threads or processing smaller batches for future conversions.
+Recommendation: Reduce thread count by 50% and increase safety margin to 0.9
 Conversion complete!
-return dict    : Dict{String, Real}("conversion_time" => 1.124377965927124, "success" => 3, "threads_used" => 1, "final_memory_usage_percent" => 67.86975860595703, "failed" => 0, "skipped" => 0, "safety_violations" => 0)
+return dict    : ┌ Warning: Safety margin violation detected (96.3% > 80.0%) - file 3/3
+└ @ Mera src/functions/data/mera_convert.jl:872
+Dict{String, Real}("conversion_time" => 1.4660110473632812, "success" => 3, "threads_used" => 1, "final_memory_usage_percent" => 96.2972640991211, "failed" => 0, "skipped" => 0, "safety_violations" => 1)
 converted dir  : ["output_00001.jld2", "output_00001.jld2.meta.json", "output_00002.jld2", "output_00002.jld2.meta.json", "output_00003.jld2", "output_00003.jld2.meta.json"]
 ```
 
@@ -339,7 +357,7 @@ end
 success              => 3
 failed               => 0
 skipped              => 0
-safety_violations    => 0
+safety_violations    => 1
 threads_used         => 1
 ```
 
@@ -355,21 +373,21 @@ println("mass   (orig / converted) : ",
 ```
 
 ```
-[Mera]: 2026-10-25T11:21:06.676
+[Mera]: 2026-12-25T19:40:28.090
 Open Mera-file output_00001.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
-Memory used for data table :2.2764320373535156 MB
+Memory used for data table :2.2770614624023438 MB
 -------------------------------------------------------
-[Mera]: 2026-10-25T11:21:06.682
+[Mera]: 2026-12-25T19:40:28.095
 Open Mera-file output_00001.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 0.5 [cm]
-Memory used for data table :2.2764320373535156 MB
+Memory used for data table :2.2770614624023438 MB
 -------------------------------------------------------
 cells  (orig / converted) : 32768 / 32768
 mass   (orig / converted) : 6.28425e-35 / 6.28425e-35

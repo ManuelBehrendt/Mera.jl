@@ -209,7 +209,7 @@ loadall: output 300 (RAMSES output), components: hydro, particles
 Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.54 ms/it)
 ✓ File processing complete! Combining results...
 ┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera ~/code-github/Mera.jl/src/read_data/RAMSES/getparticles.jl:246
+└ @ Mera src/read_data/RAMSES/getparticles.jl:246
 ```
 
 ```

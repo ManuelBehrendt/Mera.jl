@@ -23,7 +23,7 @@ import Pkg; Pkg.activate("../."); Pkg.build("Mera")
 ```
 
 ```
-  Activating project at `/Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1`
+  Activating project at `/path/to/project`
 ```
 
 ```julia
@@ -44,7 +44,7 @@ Mera v1.8.0
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
 # MERA_EXAMPLES environment variable; every path below is built from it.
-MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/Volumes/FASTStorage/Simulations/Mera-Tests");
+MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14", verbose=false)
 hydro = gethydro(info, :rho, smallr=1e-5, lmax=10)

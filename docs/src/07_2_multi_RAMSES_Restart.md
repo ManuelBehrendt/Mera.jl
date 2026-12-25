@@ -148,7 +148,7 @@ println("dm_gas: ncpu = ", getinfo(4, DMGAS, verbose=false).ncpu, ", particles: 
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.11.3 | Julia 1.12.7 | 8 threads
 sedov:  ncpu = 4, levels 4 to 7, 10000 grids max per rank
 dm_gas: ncpu = 4, particles: 30000
 ```
@@ -288,12 +288,12 @@ d = mkpath(joinpath(WORK, "wrong_ncpu"))
 cp(joinpath(SEDOV, "output_00006"), joinpath(d, "output_00006"))
 cp(joinpath(SEDOV, "sedov3d_amr_lb.nml"), joinpath(d, "run.nml"))
 println("RAMSES finished: ", run_ramses(d, "run.nml", 6, 3))
-foreach(println, filter(l -> occursin(r"ncpu|compatible"i, l), readlines(joinpath(d, "run.log"))))
+# the three ranks write into the same log at once, so only its last line is reliable
+println(last(filter(l -> occursin("ncpu should", l), readlines(joinpath(d, "run.log")))))
 ```
 
 ```
 RAMSES finished: false
- Number of processes not compatible
  ncpu should be set equal to           4
 ```
 
@@ -482,12 +482,12 @@ rep = repartition(6, SEDOV, 3; outpath=joinpath(WORK, "sedov_3cpu"));
 [4/5] writing amr / hydro / grav / rt files
 [5/5] particles, clump tables and text files
 RAMSES output repartitioned: ncpu 4 → 3
-  from : /Volumes/FASTStorage/projects/RamsesConverter/testruns/sedov3d_amr_lb_ncpu4/output_00006
-  to   : /var/folders/k5/gw4hqgwj5_qf8sljz0091x1m0000gp/T/jl_KQM620/sedov_3cpu/output_00006
+  from : /path/to/ramses-testruns/sedov3d_amr_lb_ncpu4/output_00006
+  to   : /tmp/jl_1hgMh1/sedov_3cpu/output_00006
   own grids per rank      : min 335, max 338
   grids in memory per rank: min 592, max 673  (own + ghost + boundary)
   restart namelist needs  : ngridmax ≥ 674
-  14 files written in 0.7 s
+  14 files written in 0.9 s
 ```
 
 The report's last line goes into the restart namelist: `ngridmax` (and `npartmax`) per rank. Fewer
@@ -959,6 +959,9 @@ println("gravity parents in the mera file: ", length(grav2.used_descriptors[:par
 ```
 
 ```
+[Mera] Hint: output_00004.jld2.meta.json records where output_00004.jld2 came from.
+             readsidecar("output_00004.jld2") shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera's messages)
 same octree: true
 leaf cells, largest difference: hydro 0.0e+00, gravity 0.0e+00
 particles: (30000, 30000), largest position difference 0.0e+00

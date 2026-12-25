@@ -109,9 +109,9 @@ r = readsidecar("fig3_maps.h5")
 Sidecar of fig3_maps.h5  (hdf5, projection)  data file: unchanged
   written      2026-11-25 13:11 UTC by Mera 1.11.0; Julia 1.12.7, 4 threads
   source       Mera v1.11.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-  simulation   /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
+  simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
-  environment  /Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
+  environment  /path/to/project: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
   contents     x [kpc] 481
                y [kpc] 481
                T [K] 481×481
@@ -195,9 +195,9 @@ readsidecar("output_00300.jld2")
 Sidecar of output_00300.jld2  (jld2, mera_file)  data file: unchanged
   written      2026-11-25 13:11 UTC by Mera 1.11.0; Julia 1.12.7, 4 threads
   source       Mera v1.11.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-  simulation   /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
+  simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
-  environment  /Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
+  environment  /path/to/project: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
   contents     hydro: 1136840 rows, 11 columns
   sidecar      output_00300.jld2.meta.json
 ```
@@ -237,9 +237,9 @@ readsidecar("fig3.png")
 Sidecar of fig3.png  (png, figure)  data file: unchanged
   written      2026-11-25 13:11 UTC by Mera 1.11.0; Julia 1.12.7, 4 threads
   source       Mera v1.11.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-  simulation   /Volumes/FASTStorage/Simulations/Mera-Tests/RAMSES/mw_L10
+  simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
-  environment  /Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
+  environment  /path/to/project: Project.toml and Manifest.toml (SHA-256 recorded), 24 packages
   contents     x [standard] 481
                y [standard] 481
                T [K] 481×481
@@ -516,7 +516,7 @@ bundle("."; simulation=info, title="Sharing results example",
 
 ```
 ┌ Warning: These files changed after their sidecar was written: fig3_maps.csv. Write them again, or their recorded SHA-256 does not match.
-└ @ Mera ~/code-github/Mera.jl/src/functions/export/bundle.jl:252
+└ @ Mera src/functions/export/bundle.jl:252
 Bundle of .: 9 files, 6 with a sidecar, 1 snapshot, Mera 1.11.0
   → ./ro-crate-metadata.json
 ```
