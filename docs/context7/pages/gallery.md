@@ -35,10 +35,9 @@ to one even if the title does.
 
 The code named at the start of each card is the simulation code that recipe was written against.
 Most of Mera's analysis is code-agnostic, so a RAMSES recipe usually transfers to another code with
-no change beyond the path. Readers for codes other than RAMSES are in development on the `multicode`
-branch and are not part of a 1.x release, so a recipe needing one should say so in its opening
-paragraph. See
-[Other Simulation Codes](other_codes.md).
+no change beyond the path. Coverage is deepest for RAMSES, so a recipe that relies on a reader for
+another code should say so in its opening paragraph. See
+[Other Simulation Codes](multicode.md) for what each reader implements.
 
 ## Why share the workflow behind your paper
 

@@ -1,41 +1,33 @@
 # Mera.jl
 
-*Analyze RAMSES simulations at scale, in pure Julia.*
+*High-performance analysis of astrophysical simulations in pure Julia: RAMSES natively and in full, plus AREPO, GADGET, PLUTO, Athena++, FLASH and Chombo through one unified API*
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3675254.svg)](https://doi.org/10.5281/zenodo.3675254)
 
-**Mera** reads and analyzes astrophysical simulation output natively in Julia. It is built for
-[RAMSES](https://github.com/ramses-organisation/ramses): multi-resolution AMR grids carrying
-hydro and MHD, plus particles, gravity, clumps, sinks and radiative-transfer fields, loaded into
-memory-efficient tables. Cosmological runs are handled throughout, with scale factor, redshift and
-the derived quantities that depend on them. It derives quantities on demand, thermodynamics
-and kinematics, magnetic and gravitational fields, ionisation states, Jeans and virial diagnostics,
-each in any unit. On top of that it provides conservation-correct projections, on axis or from any
-viewing angle, radial and vertical profiles, phase diagrams, structure finding, star-formation rates,
-time series across outputs, animations and VTK export for ParaView, all through one unified,
-multiple-dispatch API.
+**Mera** reads and analyzes astrophysical simulation output natively in Julia. Built for **RAMSES**, multi-resolution AMR grids, particles, gravity, clumps and radiative-transfer fields loaded into memory-efficient tables, and now reading **AREPO, GADGET, PLUTO, Athena++, FLASH** and **Chombo** through the same API. It computes 170+ physics-derived quantities on demand (across hydro, particles, gravity, RT and clumps) and provides conservation-correct projections, profiles, flux budgets and structure finding, all through one unified, multiple-dispatch API.
 
 Formats are read through a registry rather than hard-wired, so the analysis works on the data and
 never learns which code produced it. `quicklook` is the quickest way in: point it at a snapshot you
 have never seen and it reports what is there and draws it.
 
-!!! warning "The released versions read RAMSES"
-    Readers for **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka** are in
-    active development through the same reader interface, on the `multicode` branch. AMReX/BoxLib
-    is also the container used by Castro, Nyx and WarpX. They are not part of a release yet, and
-    nothing on these pages depends on them.
+Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO and GADGET add particles and FoF group catalogues (`getgroups`; subhalos are not read).
 
-    For collaborators who want to try it:
+!!! warning "You are reading the multi-code development docs"
+    This is the `multicode` branch, version 1.12.0+multicode. It is `master` plus the frontends for
+    **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
+    registered, so it is installed by URL:
 
     ```julia
     ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
     ```
 
-    Those readers are newer and narrower than the RAMSES one and are tested mainly against
-    synthetic fixtures. Widening that is mostly reader work rather than core work, because the
-    analysis layer is code-blind, so
-    [contributions and bug reports](https://github.com/ManuelBehrendt/Mera.jl/issues) move it
-    forward quickly.
+    The released 1.x line reads RAMSES only.
+
+The other readers are newer and narrower than the RAMSES one, and tested against synthetic fixtures
+rather than a broad range of real runs: see [how mature is each reader](multicode.md#How-mature-is-each-reader?)
+for what each one implements and how far it has been exercised. Widening that is mostly reader work
+rather than core work, because the analysis layer is code-blind, so
+[contributions and bug reports](multicode.md#Help-us-widen-this) move it forward quickly.
 
 !!! tip "Need a feature for your research?"
     If your project needs an analysis method, a RAMSES variant or a reader for another code that
@@ -58,7 +50,7 @@ In the REPL, `using Mera` greets you with:
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.0` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.0+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public

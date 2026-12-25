@@ -165,7 +165,7 @@ use every thread. See [Performance](../benchmarks/performance.md) for both measu
     This matters most on the particle-based codes (GADGET, AREPO), where the gas
     is particles too, so *every* projection takes this path. `:voronoi` is compute-bound and
     scales well; the deposition schemes are memory-bandwidth bound and gain roughly 2 to 4×. Costs
-    per scheme are documented on the `multicode` branch, with the GADGET/AREPO reader.
+    per scheme are in [GADGET / AREPO](../gadget_reader.md).
 
 ## 3 How many threads, and `max_threads`
 

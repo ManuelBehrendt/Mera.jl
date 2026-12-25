@@ -368,8 +368,8 @@ With `mode=:sum` the velocity components themselves (`:vx` and so on) are still 
     `:volume` column or a smoothing length (`:subfind_hsml`), and otherwise from the distance to
     the nearest neighbours (`sph_neighbours=32`), so it works on RAMSES stars and dark matter
     too. `:voronoi` needs a `:volume` column, which RAMSES particles do not have, so there it
-    raises an error. It exists for moving-mesh gas (AREPO), whose reader lives on the
-    `multicode` branch.
+    raises an error. It exists for moving-mesh gas; see the [AREPO](arepo_reader.md) and
+    [GADGET](gadget_reader.md) reader pages.
 
 ## Masking
 

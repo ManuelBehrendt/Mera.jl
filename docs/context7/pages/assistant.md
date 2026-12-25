@@ -59,6 +59,14 @@ the docs version you are reading:
 | [`llms.txt`](llms.txt) | A compact grounding, about 3200 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
 | [`llms-full.txt`](llms-full.txt) | The conceptual documentation concatenated into one file, about 37 000 words. Attach it when the question needs depth. |
 
+!!! note "Working with a code other than RAMSES"
+    On these multicode docs, both files also cover the other readers: which codes are read and how
+    they are detected, the entry points and units of each, their traps, and how sidecars,
+    simulation records and citations work on every code. `llms.txt` has them in its last section,
+    "The multicode build", and `llms-full.txt` includes the [Multi-code support](multicode.md) page.
+    The files of the released docs cover RAMSES only, so use these when your data come from PLUTO,
+    Chombo, Athena++, FLASH, GADGET, AREPO or AMReX/Quokka.
+
 `llms-full.txt` deliberately leaves out the tutorial pages. Those are generated from notebooks and
 are mostly printed output, which fills an assistant's context without teaching it much.
 
