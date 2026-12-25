@@ -230,9 +230,10 @@ function _prepare(r::CylindricalShell, obj; nsub::Int=8)
 end
 
 # ---- boolean combinators -----------------------------------------------------------
-# Each composes child point-membership predicates; the fraction is sampled from the combined
-# predicate (the only exact route for a non-convex composite). Children resolve in the same
-# normalised frame, so they may even have different centres. Build via the operators below.
+# Each composes its children: the complement is one minus the child's fraction, and union and
+# difference follow from the joint fraction of the two children (`_joint`), which is sampled
+# only in cells that both boundaries cut. Children resolve in the same normalised frame, so they
+# may even have different centres. Build via the operators below.
 # (`Union` is a core Julia builtin, so the combinator types take a `Region` prefix; users
 #  build them through the operators below, not by name.)
 struct RegionIntersection <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
@@ -240,25 +241,41 @@ struct RegionUnion        <: AbstractRegion; a::AbstractRegion; b::AbstractRegio
 struct RegionDifference   <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
 struct RegionComplement   <: AbstractRegion; a::AbstractRegion; end
 
+# The joint fraction of two regions in one cell. It needs sampling only where BOTH boundaries cut
+# the cell; the other combinators follow from it by inclusion and exclusion, so A∩B and A\B add up
+# to A, and a region and its complement to the cell, whatever the children are.
+function _joint(fa, fb, ca, cb, nsub)
+    both(x,y,z) = ca(x,y,z) && cb(x,y,z)
+    return function (nx,ny,nz,h)
+        a = fa(nx,ny,nz,h); a == 0.0 && return 0.0
+        b = fb(nx,ny,nz,h)
+        (b == 0.0 || a == 1.0) && return b
+        b == 1.0 && return a
+        # the bounds hold for any two sets with volumes a and b
+        return clamp(_sample_fraction(both,nx,ny,nz,h;n=nsub), max(0.0, a+b-1.0), min(a, b))
+    end
+end
 function _prepare(r::RegionIntersection, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) && cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    return _joint(fa, fb, ca, cb, nsub), contains
 end
 function _prepare(r::RegionUnion, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) || cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    fj = _joint(fa, fb, ca, cb, nsub)
+    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) + fb(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
 end
 function _prepare(r::RegionDifference, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub); _, cb = _prepare(r.b, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
     contains(x,y,z) = ca(x,y,z) && !cb(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    fj = _joint(fa, fb, ca, cb, nsub)
+    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
 end
 function _prepare(r::RegionComplement, obj; nsub::Int=8)
-    _, ca = _prepare(r.a, obj; nsub=nsub)
+    fa, ca = _prepare(r.a, obj; nsub=nsub)
     contains(x,y,z) = !ca(x,y,z)
-    return ((nx,ny,nz,h) -> _sample_fraction(contains,nx,ny,nz,h;n=nsub)), contains
+    return ((nx,ny,nz,h) -> 1.0 - fa(nx,ny,nz,h)), contains
 end
 
 # region algebra: `A ∩ B`, `A ∪ B`, `A \ B`, `!A` (also ASCII `A & B`, `A | B`)

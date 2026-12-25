@@ -112,7 +112,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
                        vol(subregion(gas, A; verbose=false)) + vol(subregion(gas, B; verbose=false))
                        - vol(subregion(gas, A ∩ B; verbose=false)); rtol=1e-6)         # inclusion–exclusion
         @test isapprox(vol(subregion(gas, A ∩ B; verbose=false)) + vol(subregion(gas, A \ B; verbose=false)),
-                       vol(subregion(gas, A; verbose=false)); rtol=2e-2)               # partition of A
+                       vol(subregion(gas, A; verbose=false)); rtol=1e-12)              # partition of A
         @test isapprox(vol(subregion(gas, !A; verbose=false)), Vbox - vol(subregion(gas, A; verbose=false)); rtol=1e-6)  # complement
         # a concentric difference reproduces the analytic spherical shell
         diff = subregion(gas, sphere(R; range_unit=:kpc) \ sphere(0.15box; range_unit=:kpc); verbose=false)
@@ -430,5 +430,22 @@ using IndexedTables   # used below; do not rely on another test file importing i
         @test (@region unit=:pc begin sphericalshell(1., 2.) end).range_unit === :pc
         @test (@region unit=:pc begin cylindricalshell(1., 2., 1.) end).range_unit === :pc
         @test (@region unit=:pc begin Mera.Sphere(1.) end).range_unit === :pc
+    end
+
+    @testset "what adds up: a region and its complement, the parts of a cut" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box
+        box = gas.boxlen
+        k = (center=[:bc], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / box^3
+        cu = cuboid(xrange=[-0.21, 0.13], yrange=[-0.1, 0.22], zrange=[-0.07, 0.3]; k...)
+        d = cylinder(0.3, 0.05; k...); s = sphere(0.22; k...)
+        for r in (cu, d, s, d ∩ s, d ∪ s, d \ s)
+            @test vol(r) + vol(!r) ≈ 1 rtol=1e-12
+        end
+        @test vol(d ∩ s) + vol(d \ s) ≈ vol(d) rtol=1e-12
+        @test vol(d ∪ s) + vol(d ∩ s) ≈ vol(d) + vol(s) rtol=1e-12
+        # a cuboid and its complement give the whole mass
+        @test msum(subregion(gas, cu; verbose=false), :Msol) +
+              msum(subregion(gas, !cu; verbose=false), :Msol) ≈ msum(gas, :Msol) rtol=1e-12
     end
 end
