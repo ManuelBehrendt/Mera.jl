@@ -1,63 +1,5 @@
-function gethydro(dataobject::InfoType, var::Symbol;
-                    lmax::Real=dataobject.levelmax,
-                    xrange::Array{<:Any,1}=[missing, missing],
-                    yrange::Array{<:Any,1}=[missing, missing],
-                    zrange::Array{<:Any,1}=[missing, missing],
-                    center::CenterType=[0., 0., 0.],
-                    range_unit::Symbol=:standard,
-                    smallr::Real=0.,
-                    smallc::Real=0.,
-                    check_negvalues::Bool=false,
-                    print_filenames::Bool=false,
-                    verbose::Bool=true,
-                    show_progress::Bool=true,
-                    myargs::ArgumentsType=ArgumentsType(),
-                    max_threads::Int=Threads.nthreads())
-
-    return gethydro(dataobject, vars=[var],
-                    lmax=lmax,
-                    xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                    range_unit=range_unit,
-                    smallr=smallr,
-                    smallc=smallc,
-                    check_negvalues=check_negvalues,
-                    print_filenames=print_filenames,
-                    verbose=verbose,
-                    show_progress=show_progress,
-                    myargs=myargs,
-                    max_threads=max_threads)
-end
-
-function gethydro(dataobject::InfoType, vars::Array{Symbol,1};
-                    lmax::Real=dataobject.levelmax,
-                    xrange::Array{<:Any,1}=[missing, missing],
-                    yrange::Array{<:Any,1}=[missing, missing],
-                    zrange::Array{<:Any,1}=[missing, missing],
-                    center::CenterType=[0., 0., 0.],
-                    range_unit::Symbol=:standard,
-                    smallr::Real=0.,
-                    smallc::Real=0.,
-                    check_negvalues::Bool=false,
-                    print_filenames::Bool=false,
-                    verbose::Bool=true,
-                    show_progress::Bool=true,
-                    myargs::ArgumentsType=ArgumentsType(),
-                    max_threads::Int=Threads.nthreads())
-
-    return gethydro(dataobject,
-                    vars=vars,
-                    lmax=lmax,
-                    xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                    range_unit=range_unit,
-                    smallr=smallr,
-                    smallc=smallc,
-                    check_negvalues=check_negvalues,
-                    print_filenames=print_filenames,
-                    verbose=verbose,
-                    show_progress=show_progress,
-                    myargs=myargs,
-                    max_threads=max_threads)
-end
+gethydro(dataobject::InfoType, var::Symbol; kwargs...) = gethydro(dataobject; vars=[var], kwargs...)
+gethydro(dataobject::InfoType, vars::Array{Symbol,1}; kwargs...) = gethydro(dataobject; vars=vars, kwargs...)
 
 """
     gethydro(info::InfoType; vars=[:all], kwargs...) -> HydroDataType
@@ -218,7 +160,8 @@ function gethydro(dataobject::InfoType;
     isamr = checkuniformgrid(dataobject, lmax)
 
     # Prepare variable selection and spatial filtering
-    nvarh_list, nvarh_i_list, nvarh_corr, read_cpu, used_descriptors = prepvariablelist(dataobject, :hydro, vars, lmax, verbose)
+    names = dataobject.variable_list
+    nvarh_list, nvarh_corr, read_cpu = prepvariablelist(names, :hydro, vars, isamr, verbose)
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
 
     # ═══════════════════════════════════════════════════════════════════════════
@@ -240,8 +183,8 @@ function gethydro(dataobject::InfoType;
     # DATA PROCESSING AND VALIDATION
     # ═══════════════════════════════════════════════════════════════════════════
     
-    manageminvalues!(cells, check_negvalues, smallr, smallc, nvarh_list, nvarh_corr)
-    names_constr = preptablenames(dataobject.nvarh, nvarh_list, used_descriptors, read_cpu, isamr)
+    manageminvalues!(cells, check_negvalues, smallr, smallc, names, nvarh_corr)
+    names_constr = column_names(names, nvarh_list, read_cpu, isamr)
 
     # ═══════════════════════════════════════════════════════════════════════════
     # OPTIMIZED TABLE CREATION WITH THREAD CONTROL
@@ -253,7 +196,7 @@ function gethydro(dataobject::InfoType;
     end
     
     # Create IndexedTable with controlled threading
-    data = cells_table(cells, nvarh_corr, nvarh_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
+    data = cells_table(cells, nvarh_corr, nvarh_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
 
     if verbose
         table_time = time() - table_start
@@ -282,7 +225,7 @@ function gethydro(dataobject::InfoType;
     else
         hydrodata.selected_hydrovars = nvarh_list
     end
-    hydrodata.used_descriptors = used_descriptors
+    hydrodata.used_descriptors = Dict(i => names[i] for i in nvarh_list)
     hydrodata.smallr = smallr
     hydrodata.smallc = smallc
     hydrodata.scale = dataobject.scale
@@ -290,14 +233,15 @@ function gethydro(dataobject::InfoType;
     return hydrodata
 end
 
-# Keep your existing helper functions unchanged
 # Apply the floors smallr (density) and smallc (thermal pressure) to the variable columns, or
-# report negative values with check_negvalues.
+# report negative values with check_negvalues. The two are found by name: in an MHD run variable 5
+# is a component of the magnetic field, and the pressure comes after it.
 function manageminvalues!(parts::Vector{CellColumns}, check_negvalues::Bool, smallr::Real, smallc::Real,
-                          nvarh_list::Array{Int,1}, nvarh_corr::Array{Int,1})
-    for (ivar, floor, name) in ((1, smallr, "density"), (5, smallc, "thermal pressure"))
-        in(ivar, nvarh_list) || continue
-        chunks = (chunk for p in parts for chunk in p.vars[nvarh_corr[ivar]])
+                          names::Vector{Symbol}, column::Vector{Int})
+    for (var, floor, name) in ((:rho, smallr, "density"), (:p, smallc, "thermal pressure"))
+        number = findfirst(==(var), names)
+        (number === nothing || column[number] == 0) && continue
+        chunks = (chunk for p in parts for chunk in p.vars[column[number]])
         if floor != 0.
             foreach(chunk -> clamp!(chunk, floor, Inf), chunks)
         elseif check_negvalues
@@ -307,47 +251,3 @@ function manageminvalues!(parts::Vector{CellColumns}, check_negvalues::Bool, sma
     end
     return parts
 end
-
-function preptablenames(nvarh::Int, nvarh_list::Array{Int, 1}, used_descriptors::Dict{Any,Any}, read_cpu::Bool, isamr::Bool)
-    # BUILD BASE COLUMN NAMES (position and metadata)
-    if read_cpu
-        if isamr
-            names_constr = [:level, :cpu, :cx, :cy, :cz]
-        else
-            names_constr = [:cpu, :cx, :cy, :cz]
-        end
-    else
-        if isamr
-            names_constr = [:level, :cx, :cy, :cz]
-        else
-            names_constr = [:cx, :cy, :cz]
-        end
-    end
-
-    # ADD HYDRO VARIABLE NAMES
-    for i=1:nvarh
-        if in(i, nvarh_list)
-            if length(used_descriptors) == 0 || !haskey(used_descriptors, i)
-                var_name = if i == 1
-                    :rho
-                elseif i == 2
-                    :vx
-                elseif i == 3
-                    :vy
-                elseif i == 4
-                    :vz
-                elseif i == 5
-                    :p
-                else
-                    Symbol("var$i")
-                end
-                push!(names_constr, var_name)
-            else
-                push!(names_constr, used_descriptors[i])
-            end
-        end
-    end
-
-    return names_constr
-end
-

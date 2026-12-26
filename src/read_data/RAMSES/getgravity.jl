@@ -1,57 +1,5 @@
- 
-
-function getgravity(dataobject::InfoType, var::Symbol;
-                   lmax::Real=dataobject.levelmax,
-                   xrange::Array{<:Any,1}=[missing, missing],
-                   yrange::Array{<:Any,1}=[missing, missing],
-                   zrange::Array{<:Any,1}=[missing, missing],
-                   center::CenterType=[0., 0., 0.],
-                   range_unit::Symbol=:standard,
-                   print_filenames::Bool=false,
-                   verbose::Bool=true,
-                   show_progress::Bool=true,
-                   myargs::ArgumentsType=ArgumentsType(),
-                   max_threads::Int=Threads.nthreads(),
-                   parents::Bool=false)
-
-    return getgravity(dataobject, vars=[var],
-                     lmax=lmax,
-                     xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                     range_unit=range_unit,
-                     print_filenames=print_filenames,
-                     verbose=verbose,
-                     show_progress=show_progress,
-                     myargs=myargs,
-                     max_threads=max_threads,
-                     parents=parents)
-end
-
-function getgravity(dataobject::InfoType, vars::Array{Symbol,1};
-                   lmax::Real=dataobject.levelmax,
-                   xrange::Array{<:Any,1}=[missing, missing],
-                   yrange::Array{<:Any,1}=[missing, missing],
-                   zrange::Array{<:Any,1}=[missing, missing],
-                   center::CenterType=[0., 0., 0.],
-                   range_unit::Symbol=:standard,
-                   print_filenames::Bool=false,
-                   verbose::Bool=true,
-                   show_progress::Bool=true,
-                   myargs::ArgumentsType=ArgumentsType(),
-                   max_threads::Int=Threads.nthreads(),
-                   parents::Bool=false)
-
-    return getgravity(dataobject,
-                     vars=vars,
-                     lmax=lmax,
-                     xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                     range_unit=range_unit,
-                     print_filenames=print_filenames,
-                     verbose=verbose,
-                     show_progress=show_progress,
-                     myargs=myargs,
-                     max_threads=max_threads,
-                     parents=parents)
-end
+getgravity(dataobject::InfoType, var::Symbol; kwargs...) = getgravity(dataobject; vars=[var], kwargs...)
+getgravity(dataobject::InfoType, vars::Array{Symbol,1}; kwargs...) = getgravity(dataobject; vars=vars, kwargs...)
 
 """
     getgravity(info::InfoType; vars=[:all], kwargs...) -> GravDataType
@@ -67,8 +15,8 @@ level `lmax`. The output files are read in parallel, one group of files per thre
 # Arguments
 - `info::InfoType`: the output to read, from [`getinfo`](@ref).
 - `var`, `vars`: the variables to load, in any order. `:all` (the default) loads `:epot`, `:ax`,
-  `:ay` and `:az`; names without a descriptor are positional (`:grav5`, ...). `:cpu` adds the
-  number of the file each cell came from.
+  `:ay` and `:az` (older outputs have no `:epot`). `:var1`, `:var2`, ... name them by their place.
+  `:cpu` adds the number of the file each cell came from.
 
 # Keywords
 Selection:
@@ -164,7 +112,8 @@ function getgravity(dataobject::InfoType;
     isamr = checkuniformgrid(dataobject, lmax)
 
     # Prepare variable selection and spatial filtering  
-    nvarg_list, nvarg_i_list, nvarg_corr, read_cpu, used_descriptors = prepvariablelist(dataobject, :gravity, vars, lmax, verbose)
+    names = dataobject.gravity_variable_list
+    nvarg_list, nvarg_corr, read_cpu = prepvariablelist(names, :gravity, vars, isamr, verbose)
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
 
     # ═══════════════════════════════════════════════════════════════════════════
@@ -185,8 +134,7 @@ function getgravity(dataobject::InfoType;
     # DATA PROCESSING AND TABLE CREATION
     # ═══════════════════════════════════════════════════════════════════════════
 
-    names_constr = preptablenames_gravity(length(dataobject.gravity_variable_list), nvarg_list, used_descriptors, read_cpu, isamr;
-                                          glist=dataobject.gravity_variable_list)
+    names_constr = column_names(names, nvarg_list, read_cpu, isamr)
 
     # ═══════════════════════════════════════════════════════════════════════════
     # OPTIMIZED TABLE CREATION WITH THREAD CONTROL
@@ -198,7 +146,7 @@ function getgravity(dataobject::InfoType;
     end
 
     # Create IndexedTable with controlled threading
-    data = cells_table(cells, nvarg_corr, nvarg_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
+    data = cells_table(cells, nvarg_corr, nvarg_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
 
     if verbose
         table_time = time() - table_start
@@ -227,49 +175,9 @@ function getgravity(dataobject::InfoType;
     else
         gravitydata.selected_gravvars = nvarg_list
     end
-    gravitydata.used_descriptors = used_descriptors
+    gravitydata.used_descriptors = Dict()
     gravitydata.scale = dataobject.scale
     # the stored values of the refined cells too, for writeramses (see its docstring)
     parents && _attach_gravity_parents!(gravitydata; verbose)
     return gravitydata
 end
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# HELPER FUNCTIONS
-# ═══════════════════════════════════════════════════════════════════════════════
-
-function preptablenames_gravity(nvarg::Int, nvarg_list::Array{Int, 1}, used_descriptors::Dict{Any,Any}, read_cpu::Bool, isamr::Bool;
-                                glist::Vector{Symbol}=[:epot, :ax, :ay, :az])
-    
-    # BUILD BASE COLUMN NAMES (position and metadata)
-    if read_cpu
-        if isamr
-            names_constr = [:level, :cpu, :cx, :cy, :cz]
-        else
-            names_constr = [:cpu, :cx, :cy, :cz]
-        end
-    else
-        if isamr
-            names_constr = [:level, :cx, :cy, :cz]
-        else
-            names_constr = [:cx, :cy, :cz]
-        end
-    end
-
-    # ADD GRAVITY VARIABLE NAMES
-    for i=1:nvarg
-        if in(i, nvarg_list)
-            if length(used_descriptors) == 0 || !haskey(used_descriptors, i)
-                # older outputs hold the forces only: glist is then [:ax, :ay, :az]
-                var_name = i <= length(glist) ? glist[i] : Symbol("grav$i")
-                push!(names_constr, var_name)
-            else
-                push!(names_constr, used_descriptors[i])
-            end
-        end
-    end
-
-    return names_constr
-end
-
-

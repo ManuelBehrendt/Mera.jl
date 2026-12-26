@@ -1,354 +1,52 @@
-function prepvariablelist(dataobject::InfoType, datatype::Symbol, vars::Array{Symbol,1}, lmax::Real, verbose::Bool)
+# Which variables of the files gethydro, getgravity and getrt read, and the columns they become.
 
-    if datatype == :hydro
-        nvarh = dataobject.nvarh
+"""
+    prepvariablelist(names, datatype, vars, isamr, verbose)
 
-        # manage user selected variables
-        #-------------------------------------
-        nvarh_list=Int[]
-        ivar=1
-        read_cpu = false # do not load cpu number by default
-        hydrovar_buffer = copy(vars)
-        used_descriptors = Dict()
+Internal. The variables that a getter was asked for in `vars`, as numbers: their places in `names`,
+the list of all variables in the order of the file. A variable is given by its name (`:p`) or by its
+place (`:var5`). `:all` stands for every variable and `:cpu` for the number of the file each cell
+comes from. `:level`, `:cx`, `:cy` and `:cz` are always read, so naming them changes nothing.
 
-        # When the output has a hydro descriptor (or is a no-descriptor MHD run), variable_list
-        # carries canonical per-index names (incl. :b*_left/:b*_right and :p at its true, shifted
-        # index, plus passive scalars by name e.g. :metallicity), so resolve requested symbols by
-        # NAME from it and name the loaded columns accordingly. Outputs WITHOUT a descriptor keep
-        # the original positional resolution (:p→5, :varN→N) unchanged.
-        vlist_mhd = dataobject.variable_list
-        is_mhd = any(v -> occursin(r"^b[xyz]_(left|right)$", string(v)), vlist_mhd)
-        use_names = is_mhd || dataobject.descriptor.hydrofile
-        if use_names
-            if in(:cpu, hydrovar_buffer) || in(:varn1, hydrovar_buffer)
-                read_cpu = true
-            end
-            if in(:all, hydrovar_buffer)
-                nvarh_list = collect(1:nvarh)
-            else
-                for x in hydrovar_buffer
-                    (x === :cpu || x === :varn1 || x === :all) && continue
-                    idx = findfirst(==(x), vlist_mhd)
-                    if idx !== nothing
-                        push!(nvarh_list, idx)
-                    elseif occursin("var", string(x))     # explicit :varN index still works
-                        push!(nvarh_list, parse(Int, string(x)[4:end]))
-                    else
-                        error("[Mera]: variable :$x not found in this hydro output. " *
-                              "Available names: $(vlist_mhd)")
-                    end
-                end
-            end
-            for i in unique(nvarh_list)
-                used_descriptors[i] = vlist_mhd[i]
-            end
-
-        elseif in(:all, hydrovar_buffer) #hydrovar_buffer == [:all]
-            nvarh_list=[1,2,3,4,5]
-
-            # read_cpu = true
-            if in(:cpu, hydrovar_buffer) || in(:varn1, hydrovar_buffer)
-             read_cpu = true
-            end
-
-            if nvarh > 5
-                for ivar=6:nvarh
-                     append!(nvarh_list, [ivar])
-                end
-            end
-            #if dataobject.descriptor.usehydro == true
-            #    for (i,idvar) in enumerate(dataobject.descriptor.hydro)
-            #        used_descriptors[i] = idvar
-            #    end
-            #end
-
-        else
-            if in(:cpu, hydrovar_buffer) || in(:varn1, hydrovar_buffer)
-             read_cpu = true
-             filter!(e->e≠:cpu, hydrovar_buffer)
-             filter!(e->e≠:varn1, hydrovar_buffer)
-            end
-            if in(:rho, hydrovar_buffer) || in(:var1, hydrovar_buffer)
-             append!(nvarh_list, 1)
-             filter!(e->e≠:rho, hydrovar_buffer)
-             filter!(e->e≠:var1, hydrovar_buffer)
-            end
-            if in(:vx, hydrovar_buffer) || in(:var2, hydrovar_buffer)
-             append!(nvarh_list, 2)
-             filter!(e->e≠:vx, hydrovar_buffer)
-             filter!(e->e≠:var2, hydrovar_buffer)
-            end
-            if in(:vy, hydrovar_buffer) || in(:var3, hydrovar_buffer)
-             append!(nvarh_list, 3)
-             filter!(e->e≠:vy, hydrovar_buffer)
-             filter!(e->e≠:var3, hydrovar_buffer)
-            end
-            if in(:vz, hydrovar_buffer) || in(:var4, hydrovar_buffer)
-             append!(nvarh_list, 4)
-             filter!(e->e≠:vz, hydrovar_buffer)
-             filter!(e->e≠:var4, hydrovar_buffer)
-            end
-            if in(:p, hydrovar_buffer) || in(:var5, hydrovar_buffer)
-             append!(nvarh_list, 5)
-             filter!(e->e≠:p, hydrovar_buffer)
-             filter!(e->e≠:var5, hydrovar_buffer)
-            end
-
-
-            # if dataobject.descriptor.hydro != dataobject.variable_list
-            #     for (ivar,idvar) in enumerate(dataobject.descriptor.hydro)
-            #         if in(idvar, vars)
-            #             append!(nvarh_list, ivar)
-            #             used_descriptors[ivar] = idvar
-            #         end
-            #     end
-            # end
-
-            if length(hydrovar_buffer)>0
-                for x in hydrovar_buffer
-                    if occursin("var", string(x))
-                        append!( nvarh_list, parse(Int, string(x)[4:end]) )
-                    end
-                end
-             #append!( nvarh_list, map(x->parse(Int, string(x)[4:end]), hydrovar_buffer) ) #for Symbols
-             #append!( nvarh_list, map(x->parse(Int,x), hydrovar_buffer) ) #for Strings
-            end
+Returns the numbers in the order of the file, the column that each variable of the file goes to (0:
+not read), and whether `:cpu` is wanted.
+"""
+function prepvariablelist(names::Vector{Symbol}, datatype::Symbol, vars::Vector{Symbol}, isamr::Bool, verbose::Bool)
+    read_cpu = :cpu in vars || :varn1 in vars
+    if :all in vars
+        numbers = collect(eachindex(names))
+    else
+        wanted  = setdiff(vars, (:cpu, :varn1, :level, :cx, :cy, :cz))
+        unknown = filter(v -> variable_number(v, names) === nothing, wanted)
+        if isempty(wanted) || !isempty(unknown)
+            problem = isempty(wanted) ? "name at least one $datatype variable" :
+                      "this output has no $datatype variable $(join(repr.(unknown), ", "))"
+            error("[Mera]: $problem. Available: $(join(repr.(names), ", ")).")
         end
-
-        if length(nvarh_list) == 0
-            error("[Mera]: Simulation vars array is empty!")
-        end
-
-        #clean for double assignment
-        nvarh_list = unique(nvarh_list)
-
-        if maximum(nvarh_list) > maximum(nvarh)
-            error("[Mera]: Simulation maximum variable=$(maximum(nvarh)) < your maximum variable=$(maximum(nvarh_list))")
-        end
-
-
-
-        # create vector to use selected hydrovars
-        nvarh = dataobject.nvarh
-        nvarh_corr = zeros(Int, nvarh )
-        nvarh_i_list=[]
-        for i =1:nvarh
-            if in(i,nvarh_list)
-                nvarh_corr[i] = findall(x -> x == i, nvarh_list)[1]
-                append!(nvarh_i_list, i)
-            end
-        end
-
-        nvarh_list_strings= Symbol[]
-        if read_cpu append!(nvarh_list_strings, [:cpu]) end
-        for i in nvarh_list
-            if haskey(used_descriptors, i)            # MHD / descriptor-named columns
-                append!(nvarh_list_strings, [used_descriptors[i]])
-            elseif i < 6
-                append!(nvarh_list_strings, [Symbol("$(indices_tovariables[i])")])
-            else
-                append!(nvarh_list_strings, [Symbol("var$i")])
-            end
-        end
-
-
-        #println("nvarh_list",nvarh_list)
-        #println("nvarh_corr",nvarh_corr)
-
-        if verbose
-            if lmax != dataobject.levelmin # if AMR
-                println("Key vars=(:level, :cx, :cy, :cz)")
-            else # if uniform grid
-                println("Key vars=(:cx, :cy, :cz)")
-            end
-
-            if read_cpu
-                println("Using var(s)=$(tuple(-1, nvarh_list...)) = $(tuple(nvarh_list_strings...)) ")
-            else
-                println("Using var(s)=$(tuple(nvarh_list...)) = $(tuple(nvarh_list_strings...)) ")
-            end
-            println()
-        end
-
-        return nvarh_list, nvarh_i_list, nvarh_corr, read_cpu, used_descriptors
-
-
-
-
-    elseif datatype == :gravity
-        nvarg = length(dataobject.gravity_variable_list) # :epot, :ax, :ay, :az
-
-        #:level, :x, :y, :z, :id, :cpu, :epot, :ax, :ay, :az]
-        # manage user selected variables
-        #-------------------------------------
-        nvarg_list=Int[]
-        ivar=1
-        read_cpu = false # do not load cpu number by default
-        gravvar_buffer = copy(vars)
-        used_descriptors = Dict()
-
-        # indices into gravity_variable_list: [:epot,:ax,:ay,:az], or [:ax,:ay,:az] for older
-        # outputs without the potential; :varN is positional
-        glist = dataobject.gravity_variable_list
-        if in(:cpu, gravvar_buffer) || in(:varn1, gravvar_buffer)
-            read_cpu = true
-            filter!(e->e≠:cpu, gravvar_buffer)
-            filter!(e->e≠:varn1, gravvar_buffer)
-        end
-        if in(:all, gravvar_buffer)  #gravvar_buffer == [:all]
-            nvarg_list = collect(1:nvarg)
-        else
-            for v in gravvar_buffer
-                i = findfirst(==(v), glist)
-                if i === nothing && occursin(r"^var\d+$", string(v))
-                    i = parse(Int, string(v)[4:end])
-                end
-                i === nothing && v in (:epot, :ax, :ay, :az) &&
-                    error("[Mera]: this output has no gravity variable :$v (it holds $(glist))")
-                i === nothing || append!(nvarg_list, i)
-            end
-        end
-
-        if length(nvarg_list) == 0
-            error("[Mera]: Simulation vars array is empty!")
-        end
-
-        #clean for double assignment; columns keep the file order, as before
-        nvarg_list = sort(unique(nvarg_list))
-
-        if maximum(nvarg_list) > maximum(nvarg)
-            error("[Mera]: Simulation maximum variable=$(maximum(nvarg)) < your maximum variable=$(maximum(nvarg_list))")
-        end
-
-        # create vector to use selected gravvars
-        nvarg = length(dataobject.gravity_variable_list)
-        nvarg_corr = zeros(Int, nvarg )
-        nvarg_i_list=[]
-        for i =1:nvarg
-            if in(i,nvarg_list)
-                nvarg_corr[i] = findall(x -> x == i, nvarg_list)[1]
-                append!(nvarg_i_list, i)
-            end
-        end
-
-        nvarg_list_strings= Symbol[]
-        if read_cpu append!(nvarg_list_strings, [:cpu]) end
-        for i in nvarg_list
-            #if !haskey(used_descriptors, i)
-                if i <= length(glist)
-                    append!(nvarg_list_strings, [glist[i]])
-                #elseif i > 4
-                #    append!(nvarg_list_strings, [Symbol("var$i")])
-                end
-            #else
-            #    append!(nvarg_list_strings, [used_descriptors[i]])
-            #end
-        end
-
-
-        #println("nvarg_list",nvarg_list)
-        #println("nvarg_corr",nvarg_corr)
-
-        if verbose
-            if lmax != dataobject.levelmin # if AMR
-                println("Key vars=(:level, :cx, :cy, :cz)")
-            else # if uniform grid
-                println("Key vars=(:cx, :cy, :cz)")
-            end
-
-            if read_cpu
-                println("Using var(s)=$(tuple(-1, nvarg_list...)) = $(tuple(nvarg_list_strings...)) ")
-            else
-                println("Using var(s)=$(tuple(nvarg_list...)) = $(tuple(nvarg_list_strings...)) ")
-            end
-            println()
-        end
-
-        return nvarg_list, nvarg_i_list, nvarg_corr, read_cpu, used_descriptors
-
-    elseif datatype == :rt
-        # RT variables come from dataobject.rt_variable_list (e.g. :Np1,:Fx1,:Fy1,:Fz1,...)
-        rtnames = dataobject.rt_variable_list
-        nvarrt  = length(rtnames)
-        nvar_list = Int[]
-        read_cpu  = false
-        buf = copy(vars)
-        used_descriptors = Dict()
-
-        if in(:all, buf)
-            nvar_list = collect(1:nvarrt)
-            if in(:cpu, buf) || in(:varn1, buf); read_cpu = true; end
-        else
-            if in(:cpu, buf) || in(:varn1, buf)
-                read_cpu = true
-                filter!(e->e≠:cpu, buf); filter!(e->e≠:varn1, buf)
-            end
-            for (idx, nm) in enumerate(rtnames)
-                if in(nm, buf) || in(Symbol("var$idx"), buf)
-                    append!(nvar_list, idx)
-                    filter!(e->e≠nm, buf); filter!(e->e≠Symbol("var$idx"), buf)
-                end
-            end
-        end
-
-        if length(nvar_list) == 0
-            error("[Mera]: Simulation vars array is empty!")
-        end
-        nvar_list = unique(nvar_list)
-        if maximum(nvar_list) > nvarrt
-            error("[Mera]: Simulation maximum RT variable=$nvarrt < your maximum variable=$(maximum(nvar_list))")
-        end
-
-        nvar_corr   = zeros(Int, nvarrt)
-        nvar_i_list = Int[]
-        for i in 1:nvarrt
-            if in(i, nvar_list)
-                nvar_corr[i] = findall(x -> x == i, nvar_list)[1]
-                append!(nvar_i_list, i)
-            end
-        end
-
-        nvar_list_strings = Symbol[]
-        if read_cpu; append!(nvar_list_strings, [:cpu]); end
-        for i in nvar_list; append!(nvar_list_strings, [rtnames[i]]); end
-
-        if verbose
-            if lmax != dataobject.levelmin
-                println("Key vars=(:level, :cx, :cy, :cz)")
-            else
-                println("Key vars=(:cx, :cy, :cz)")
-            end
-            if read_cpu
-                println("Using var(s)=$(tuple(-1, nvar_list...)) = $(tuple(nvar_list_strings...)) ")
-            else
-                println("Using var(s)=$(tuple(nvar_list...)) = $(tuple(nvar_list_strings...)) ")
-            end
-            println()
-        end
-
-        return nvar_list, nvar_i_list, nvar_corr, read_cpu, used_descriptors
+        numbers = sort(unique(Int[variable_number(v, names) for v in wanted]))
     end
+    column = zeros(Int, length(names))
+    column[numbers] = eachindex(numbers)
 
-
+    if verbose
+        println("Key vars=", isamr ? "(:level, :cx, :cy, :cz)" : "(:cx, :cy, :cz)")
+        shown = read_cpu ? ((-1, numbers...), (:cpu, names[numbers]...)) : ((numbers...,), (names[numbers]...,))
+        println("Using var(s)=$(shown[1]) = $(shown[2]) ")
+        println()
+    end
+    return numbers, column, read_cpu
 end
 
+# the place of a variable in `names`, or nothing
+function variable_number(var::Symbol, names)
+    number = findfirst(==(var), names)
+    number === nothing || return number
+    digits = match(r"^var(\d+)$", string(var))
+    digits === nothing && return nothing
+    number = tryparse(Int, digits[1])
+    return number in eachindex(names) ? number : nothing
+end
 
-
-# index to variable assignment
-global indices_tovariables = SortedDict( -1 =>  "cpu",
-                                          0 => "level",
-
-                                          1 => "rho",
-                                          2 => "vx",
-                                          3 => "vy",
-                                          4 => "vz",
-                                          5 => "p")
-
-
-global indices_togravvariables = SortedDict( -1 =>  "cpu",
-                                            0 => "level",
-
-                                            1 => "epot",
-                                            2 => "ax",
-                                            3 => "ay",
-                                            4 => "az")
+# the columns of the table that cells_table builds, in their order
+column_names(names, numbers, read_cpu::Bool, isamr::Bool) =
+    Symbol[(isamr ? (:level,) : ())..., (read_cpu ? (:cpu,) : ())..., :cx, :cy, :cz, names[numbers]...]
