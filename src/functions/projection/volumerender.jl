@@ -351,8 +351,10 @@ end
 Render a turning sequence with one fixed look and one fixed frame, ready for a movie.
 
 Like [`rotation_sequence`](@ref) it selects a **sphere** around `center`, so every frame shares the
-same field of view and the object does not appear to zoom. The look is resolved once from the
-first angle (or taken from `look=`), so colours and opacity do not flicker.
+same field of view, every frame has the same size, and the object does not appear to zoom. The look
+is resolved once from the first angle (or taken from `look=`), so colours and opacity do not flicker.
+`aperture=:circle` shows the sphere as a disc with empty corners; `aperture=:square` fills the
+square of ±`fov`.
 
 ```julia
 frames = volumeorbit(gas, :rho; unit=:nH, angles=0:2:358, inclination=70,
@@ -387,11 +389,13 @@ function volumeorbit(dataobject::HydroDataType, quantity::Symbol; angles=0:2:358
         throw(ArgumentError("volumeorbit: sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
     aperture in (:circle, :square) ||
         throw(ArgumentError("volumeorbit: aperture must be :circle or :square, got :$aperture"))
-    src, win, fov_code = _rotseq_source(dataobject, fov, fov_unit, aperture, center)
+    src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
+                                                         get(kwargs, :mask, [false]))
     viewof(a) = sweep === :azimuth     ? (inclination=inclination, azimuth=a, axis=axis) :
                 sweep === :inclination ? (inclination=a, axis=axis) :
                                          (inclination=inclination, axis=axis, position_angle=a)
-    common = (center=center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win, kwargs...)
+    common = (; center=center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win, _fov_half=half,
+              kwargs..., mask=inner_mask)
     lookkw = (; unit, scale, colorrange, percentiles, colormap, opacity, opacity_gamma,
               iso, iso_width, iso_alpha, exposure, tone, tau_unit_length, tau_target, background)
     l = look === nothing ?
@@ -432,7 +436,8 @@ Each keyframe is a named tuple; anything you leave out keeps its previous value:
 
 Angles and centres are interpolated in a straight line, the field of view geometrically (so a zoom
 runs at a constant rate), and `smooth=true` eases each segment in and out. `loop=true` returns to
-the first keyframe at the end, for a movie that repeats without a jump.
+the first keyframe at the end, for a movie that repeats without a jump. `axis=:angmom` takes the
+spin axis of the gas in the first frame and keeps it for the whole path.
 
 ```julia
 frames = volumepath(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), tau_unit_length=[300, :pc],
@@ -453,7 +458,8 @@ camera inside the gas you need a perspective renderer.
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`,
 `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first
-keyframe. `res` is the number of pixels across every frame. `supersample`, `verbose` and
+keyframe. `res` is the number of pixels across every frame. `aperture=:square` fills the frame,
+`:circle` leaves its corners empty. `supersample`, `verbose` and
 `max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders frames
 concurrently with one thread each.
 
@@ -480,16 +486,22 @@ function volumepath(dataobject::HydroDataType, quantity::Symbol; keyframes, fram
 
     lookkw = (; unit, scale, colorrange, percentiles, colormap, opacity, opacity_gamma,
               iso, iso_width, iso_alpha, exposure, tone, tau_unit_length, tau_target, background)
-    first_src, first_kw = _volume_path_frame(dataobject, path[1], fov_unit, aperture, res, axis, kwargs)
+    base, inner_mask = _fov_premask(dataobject, get(kwargs, :mask, [false]))
+    viewkw = (; kwargs..., mask=inner_mask)
+    first_src, first_kw = _volume_path_frame(base, path[1], fov_unit, aperture, res, axis, viewkw)
+    # the spin axis is taken once: measured again in every frame, it would turn the camera on its own
+    # while the view zooms in or moves to another place
+    fixed_axis = axis in (:angmom, :L) ?
+        _quietly(() -> angmom(first_src; center=path[1].center, range_unit=fov_unit)) : axis
     l = look === nothing ? volumelook(first_src, quantity; lookkw..., verbose=false, first_kw...) : look
     verbose && println("[Mera]: volume path, ", frames, " frames, ", l)
 
     out = Vector{Any}(undef, frames)
     mt = parallel_frames ? 1 : clamp(max_threads, 1, Threads.nthreads())
     render!(k) = begin
-        src, kw = _volume_path_frame(dataobject, path[k], fov_unit, aperture, res, axis, kwargs)
+        src, kw = _volume_path_frame(base, path[k], fov_unit, aperture, res, fixed_axis, viewkw)
         f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=mt, kw...)
-        out[k] = aperture === :square ? _volume_crop_square(f, 0.0; npix=res) : f
+        out[k] = _volume_crop_square(f, 0.0; npix=res)
     end
     if parallel_frames
         Threads.@threads for k in 1:frames; render!(k); end
@@ -548,23 +560,28 @@ function _volume_path_frame(dataobject, cam, fov_unit::Symbol, aperture::Symbol,
     rsel = aperture === :square ? cam.fov * sqrt(2) : cam.fov
     src = subregion(dataobject, :sphere, radius=rsel, center=cam.center, range_unit=fov_unit, verbose=false)
     win = [-rsel, rsel]
-    kw = (center=cam.center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win,
+    cuw = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    half = rsel / cuw + _fov_margin(dataobject, src, false, rsel, fov_unit, cam.center)
+    kw = (; center=cam.center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win, _fov_half=half,
           pxsize=[2 * cam.fov / res, fov_unit], inclination=cam.inclination, azimuth=cam.azimuth,
           position_angle=cam.position_angle, axis=axis, kwargs...)
     return src, kw
 end
 
-# Square crop of a finished render, the counterpart of `_rotseq_crop_square!`. `npix` forces the
-# result size: the pixel size snaps to the box, so 2·fov/pixsize can round differently from frame
-# to frame, and a movie needs every frame to be exactly the same size.
+# Cut a finished render to the square in its middle, the counterpart of `_rotseq_crop_square!`. That is
+# the ±FOV square, or exactly `npix` pixels: the pixel size snaps to the box, so 2·fov/pixsize can round
+# differently from frame to frame, and a movie needs every frame to be exactly the same size.
 function _volume_crop_square(m::VolumeRenderType, fov_code; npix::Union{Nothing,Int}=nothing)
     nx, ny = size(m.image)
-    nt = clamp(npix === nothing ? round(Int, 2 * fov_code / m.pixsize) : npix, 1, min(nx, ny))
-    i0 = (nx - nt) ÷ 2 + 1; j0 = (ny - nt) ÷ 2 + 1
-    rows = i0:i0+nt-1; cols = j0:j0+nt-1
-    cx = (m.extent[1] + m.extent[2]) / 2; cy = (m.extent[3] + m.extent[4]) / 2; h = nt * m.pixsize / 2
+    nt = npix === nothing ? round(Int, 2 * fov_code / m.pixsize) : npix
+    # the same number of pixels from both sides keeps `center` in the middle
+    npix === nothing && isodd(nx - nt) && (nt += nt < nx ? 1 : -1)
+    nt = clamp(nt, 1, min(nx, ny))
+    i0 = (nx - nt) ÷ 2; j0 = (ny - nt) ÷ 2
+    rows = i0+1:i0+nt; cols = j0+1:j0+nt
+    x0 = m.extent[1] + i0 * m.pixsize; y0 = m.extent[3] + j0 * m.pixsize; width = nt * m.pixsize
     return VolumeRenderType(m.image[rows, cols], m.alpha[rows, cols], m.value[rows, cols], m.look,
-                            m.supersample, [cx - h, cx + h, cy - h, cy + h], m.pixsize, m.los, m.up,
+                            m.supersample, [x0, x0 + width, y0, y0 + width], m.pixsize, m.los, m.up,
                             m.cam_right, m.center, m.boxlen, m.scale, m.info)
 end
 
@@ -691,7 +708,9 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
                        angle_unit::Symbol=:deg, xrange=[missing, missing], yrange=[missing, missing],
                        zrange=[missing, missing], center=[0., 0., 0.], range_unit::Symbol=:standard,
                        res::Union{Nothing,Real}=nothing, pxsize=nothing, mask=[false],
-                       interpolate::Bool=false, verbose::Bool=false, kwargs...)
+                       interpolate::Bool=false, verbose::Bool=false,
+                       _fov_half=nothing,       # internal: fixed half-width of the frame [code units]
+                       kwargs...)
     isempty(kwargs) || throw(ArgumentError(
         "volumerender does not take: $(join(string.(keys(kwargs)), ", ")). Supported view keywords: " *
         "direction, los, up, inclination, azimuth, axis, position_angle, angle_unit, " *
@@ -749,7 +768,15 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
         pixsize = max(max(x1 - x0, y1 - y0) / 1024, finest)
     end
     x0, x1, y0, y1, sel = _offaxis_frame(x_cam, y_cam, sel, cellsize, cam_right, cam_up, pixsize, nothing)
-    nx = max(1, round(Int, (x1 - x0) / pixsize)); ny = max(1, round(Int, (y1 - y0) / pixsize))
+    if _fov_half === nothing
+        nx = max(1, round(Int, (x1 - x0) / pixsize)); ny = max(1, round(Int, (y1 - y0) / pixsize))
+    else
+        # A frame about `center` that is the same at every angle, as in `projection`. Fitted to the
+        # data, its size changes from angle to angle and the object moves about in the picture.
+        pixels(lo, hi) = 2 * max(1, ceil(Int, max(_fov_half + pixsize, -lo, hi) / pixsize))
+        nx = pixels(x0, x1); ny = pixels(y0, y1)
+        x0 = -nx * pixsize / 2; y0 = -ny * pixsize / 2
+    end
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize
 
     # values, colour index and opacity per cell; fully transparent cells are dropped
@@ -770,7 +797,7 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
     end
     return (; idx, xs=x_cam[idx], ys=y_cam[idx], cs=cellsize[idx], vs=v[idx], xvs=xv[idx],
             corners, grid_extent=(x0, x1, y0, y1), nx, ny, pixsize, cam_right, cam_up, cam_w,
-            level, data, ncells, center, pivot, boxlen, info)
+            level, data, ncells, center=_center_code(dataobject, center, range_unit), boxlen, info)
 end
 
 # Trilinear reconstruction of the field inside a cell.
@@ -1046,6 +1073,5 @@ function _volume_render(dataobject::HydroDataType, l::VolumeLook; supersample::U
 
     return VolumeRenderType(image, 1 .- T, value, l, k, collect(Float64, s.grid_extent), s.pixsize,
                             collect(s.cam_w), collect(s.cam_up), collect(s.cam_right),
-                            _center_code(dataobject, s.center, :standard), s.boxlen,
-                            dataobject.scale, s.info)
+                            s.center, s.boxlen, dataobject.scale, s.info)
 end

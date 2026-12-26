@@ -168,6 +168,65 @@ _vmid(m) = (size(m.alpha, 1) ÷ 2, size(m.alpha, 2) ÷ 2)
         @test size(sq[1].image, 1) == size(sq[1].image, 2)       # square aperture gives a square frame
     end
 
+    @testset "orbit and path hold the frame about `center`" begin
+        # a ball next to a face of the box: the data around it are cut there, the frame must not be
+        c = [0.15, 0.5, 0.8]
+        gas = _vr_gas(5; rho=(x, y, z) -> 1e-3 + 100exp(-((x-c[1])^2 + (y-c[2])^2 + (z-c[3])^2) / 0.002))
+        look = (tau_unit_length=[0.05, :standard], colorrange=(0.5, 100.0), verbose=false)
+        # how far the ball lies from the middle of the picture, in pixels
+        function offset(A)
+            nx, ny = size(A)
+            return (sum(sum(A, dims=2)[:] .* (1:nx)) / sum(A) - (nx + 1) / 2,
+                    sum(sum(A, dims=1)[:] .* (1:ny)) / sum(A) - (ny + 1) / 2)
+        end
+        centred(frames) = all(f -> maximum(abs, offset(f.alpha)) < 0.15, frames)
+        for aperture in (:circle, :square)
+            view = (; angles=[0, 40, 80], inclination=40, axis=:z, center=c, fov=0.2, aperture, pxsize=[1/64, :standard])
+            orbit = volumeorbit(gas, :rho; view..., look...)
+            @test allequal(size(f.image) for f in orbit)
+            @test centred(orbit)
+            # the same frame as rotation_sequence, so the two can be overlaid
+            maps = rotation_sequence(gas, :sd; view...)
+            @test size(orbit[1].image) == size(maps[1].maps[:sd])
+            @test orbit[1].extent ≈ maps[1].cextent
+            path = volumepath(gas, :rho; keyframes=[(inclination=40, azimuth=0, fov=0.2, center=c), (azimuth=80, fov=0.1)],
+                              frames=3, res=40, fov_unit=:standard, axis=:z, aperture, look...)
+            @test all(f -> size(f.image) == (40, 40), path)
+            @test centred(path)
+        end
+        # a mask has one entry per cell of the object, not of the sphere that is drawn; the cells it
+        # takes out here lie below the colour range, so the picture stays the same
+        visible = getvar(gas, :rho) .> 0.5
+        view = (angles=[0, 40], inclination=40, axis=:z, center=c, fov=0.2, pxsize=[1/64, :standard])
+        orbit(; kw...) = volumeorbit(gas, :rho; view..., look..., kw...)
+        @test [f.alpha for f in orbit(mask=visible)] == [f.alpha for f in orbit()]
+        dense = getvar(gas, :rho) .> 10
+        @test orbit(mask=dense)[2].alpha == volumeorbit(filterdata(gas, Above(:rho, 10)), :rho; view..., look...)[2].alpha
+        key = [(inclination=40, fov=0.2, center=c)]
+        path(; kw...) = volumepath(gas, :rho; keyframes=key, frames=1, res=20, fov_unit=:standard, axis=:z, look..., kw...)[1]
+        @test path(mask=visible).alpha == path().alpha
+        @test sum(path(mask=dense).alpha) < sum(path().alpha)
+        # a centre in pc (the box is 1000 pc wide): the camera remembers it in code units, and without
+        # `fov` the frame encloses the mass about that very place
+        pc = gas.scale.pc
+        @test volumerender(gas, :rho; center=c .* pc, range_unit=:pc, res=8, look...).center ≈ c
+        auto(; kw...) = size(rotation_sequence(gas, :sd; angles=[0], axis=:z, pxsize=[1/64, :standard], kw...)[1].maps[:sd])
+        @test auto(center=c .* pc, fov_unit=:pc) == auto(center=c)
+    end
+
+    @testset "path: the spin axis is taken once" begin
+        # the ball in the corner turns the other way round: a second look at the axis would flip the camera
+        gas = _vr_gas(4; rho=(x, y, z) -> 1.0)
+        cols = Mera.IndexedTables.columns(gas.data)
+        corner = (getvar(gas, :x) .< 0.4) .& (getvar(gas, :y) .< 0.4)
+        flip(v, about, r) = ifelse.(corner, .-(r .- about) .* (v === :vx ? -1 : 1), cols[v])
+        gas.data = Mera.IndexedTables.table(merge(cols, (vx=flip(:vx, 0.2, getvar(gas, :y)), vy=flip(:vy, 0.2, getvar(gas, :x)))), pkey=[:level, :cx, :cy, :cz])
+        path = volumepath(gas, :rho; keyframes=[(fov=0.3, center=[0.5, 0.5, 0.5]), (fov=0.1, center=[0.2, 0.2, 0.5])],
+                          frames=3, res=16, fov_unit=:standard, axis=:angmom, colorrange=(0.5, 2.0),
+                          tau_unit_length=[0.05, :standard], verbose=false)
+        @test all(f -> f.los ≈ path[1].los, path)
+    end
+
     @testset "exposure and a quiet camera" begin
         gas = _vr_gas(4)
         kw = (scale=:linear, colorrange=(0.0, 2.0), colormap=:viridis, opacity=(0.3, 0.3),

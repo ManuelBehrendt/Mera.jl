@@ -929,31 +929,39 @@ function _rotseq_crop_square!(m, fov_code)
     return m
 end
 
-# Rotation-invariant source and window for an orbit: a SPHERE around `center` projects to the same
-# disc at every angle, so every frame shares one camera FOV and the object does not appear to zoom.
-# `aperture=:square` selects the larger sphere that encloses the ±FOV square at any angle, so the
-# frame can be cropped to a full rectangle afterwards. Returns the subregion, the camera window in
-# `fov_unit` and the FOV radius in code units. Shared by `rotation_sequence` and `volumeorbit`.
-function _rotseq_source(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center)
+# What a turning sequence draws: a SPHERE around `center`. It projects to the same disc at every angle,
+# so every frame shares one field of view and the object does not appear to zoom. `aperture=:square`
+# takes the larger sphere that encloses the ±FOV square at any angle, and its frames are cropped to
+# that square afterwards.
+#
+# `fov=nothing` takes the radius that encloses 99 % of the mass, so the frame fits the object and not
+# the few sparse cells far out; without a mass, the largest radius. The sphere stays inside the box, so
+# data cover the whole frame.
+#
+# A `mask` has one entry per row of the object, and the sphere has fewer rows, so it is applied first.
+#
+# Returns the sphere `src`, its window `win` in `fov_unit`, the field of view `fov_code` and the
+# half-width `half` at which the frame is held (it keeps room for the cells on the edge), both in code
+# units, and the `mask` that is left for the drawing. Shared by `rotation_sequence` and `volumeorbit`.
+function _orbit_source(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center, mask)
     cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
-    # auto FOV: the MASS-ENCLOSED 99% radius, so the frame fits the object itself and is not blown
-    # out by the few sparse outermost cells / a diffuse halo.
-    if fov === nothing
-        r  = getvar(dataobject, :r_sphere, center=center)
-        mw = try getvar(dataobject, :mass) catch; nothing end
-        fov_code = if mw === nothing || isempty(r)
-            isempty(r) ? 0.0 : maximum(r)
-        else
-            o = sortperm(r); cum = cumsum(mw[o]); r[o][searchsortedfirst(cum, 0.99*cum[end])]
-        end
-    else
-        fov_code = float(fov) / cuw
-    end
+    fov_code = fov === nothing ? _mass_radius(dataobject, center, fov_unit) : float(fov) / cuw
     fov_code = min(fov_code, (aperture === :square ? 0.49/sqrt(2) : 0.49) * dataobject.boxlen)
-    rfov = fov_code * cuw
-    rsel = aperture === :square ? rfov * sqrt(2) : rfov
-    src  = subregion(dataobject, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
-    return src, [-rsel, rsel], fov_code
+    rsel = fov_code * cuw * (aperture === :square ? sqrt(2) : 1.0)
+    base, mask = _fov_premask(dataobject, mask)
+    src = subregion(base, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
+    half = rsel / cuw + _fov_margin(dataobject, src, base !== dataobject, rsel, fov_unit, center)
+    return (; src, win=[-rsel, rsel], fov_code, half, mask)
+end
+
+# Radius about `center` that encloses 99 % of the mass, or every cell when there is no mass [code units]
+function _mass_radius(dataobject, center, center_unit::Symbol)
+    r = getvar(dataobject, :r_sphere; center=center, center_unit=center_unit)
+    isempty(r) && return 0.0
+    m = try getvar(dataobject, :mass) catch; nothing end
+    m === nothing && return maximum(r)
+    order = sortperm(r); enclosed = cumsum(m[order])
+    return r[order][searchsortedfirst(enclosed, 0.99 * enclosed[end])]
 end
 
 """
@@ -999,43 +1007,9 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         throw(ArgumentError("sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
     aperture in (:circle, :square) ||
         throw(ArgumentError("aperture must be :circle or :square, got :$aperture"))
-    # window-unit per code unit (xrange with range_unit=:standard is a box FRACTION = code/boxlen;
-    # a physical range_unit converts via getunit). We work in code units, then convert to fov_unit.
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
-    # auto FOV (fov=nothing): the MASS-ENCLOSED 99% radius, so the frame fits the galaxy itself and
-    # is not blown out by the few sparse outermost cells / a diffuse halo (the old `maximum(r)` did,
-    # leaving the galaxy tiny). Falls back to the max radius if there is no mass field.
-    if fov === nothing
-        r  = getvar(dataobject, :r_sphere, center=center)
-        mw = try getvar(dataobject, :mass) catch; nothing end
-        fov_code = if mw === nothing || isempty(r)
-            isempty(r) ? 0.0 : maximum(r)
-        else
-            o = sortperm(r); cum = cumsum(mw[o]); r[o][searchsortedfirst(cum, 0.99*cum[end])]
-        end
-    else
-        fov_code = float(fov) / cuw                               # user fov given in fov_unit → code
-    end
-    # cap so the SELECTION sphere stays inside the box (for :square that sphere has radius √2·fov, so
-    # its cap is tighter) → the framed window is always fully covered by data.
-    fov_code = min(fov_code, (aperture === :square ? 0.49/sqrt(2) : 0.49) * dataobject.boxlen)
-    rfov = fov_code * cuw                                         # FOV radius back in fov_unit
-    # TRUE shared FOV needs a ROTATION-INVARIANT selection — a cubic x/y/z window's rotated
-    # camera-plane bounding box (and the auto-fit frame, pixel scale, empty corners) changes with
-    # angle, so the object visibly "zooms"/jitters. A SPHERE projects to the same disc at every
-    # orientation, so every frame shares one camera FOV.
-    #   aperture=:circle (default) — sphere of radius FOV → a CIRCULAR aperture (corners empty).
-    #   aperture=:square           — sphere of radius √2·FOV (encloses the ±FOV square at any angle),
-    #                                then crop to that square → a FULL RECTANGULAR frame, no circular
-    #                                aperture and no data dropped inside it.
-    rsel = aperture === :square ? rfov * sqrt(2) : rfov
-    win  = [-rsel, rsel]
-    # A `mask` is one entry per row of the object passed in, and the sphere has fewer rows. Apply it
-    # first and cut the sphere from what is left, as `projection(...; fov)` does; handing the mask
-    # on unchanged stopped every frame with a length mismatch.
-    base, inner_mask = _fov_premask(dataobject, get(kwargs, :mask, [false]))
-    src = subregion(base, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
-    margin = _fov_margin(dataobject, src, base !== dataobject, rsel, fov_unit, center)
+    # one sphere and one frame for every angle
+    src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
+                                                         get(kwargs, :mask, [false]))
     # Two ways to use the threads. By default each frame's `projection` multithreads internally and
     # the frames run one after another. With `parallel_frames=true` the FRAMES run concurrently
     # (`Threads.@threads`) and each projection is single-threaded — this fills all cores when there
@@ -1062,10 +1036,9 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         # does not fill the sphere (stars, a mask) gives the same frame at every angle. Only the
         # hydro/RT and particle engines take it; other data types frame as before.
         m = src isa Union{HydroDataType, RtDataType} ?
-                projection(src, [var]; units=[unit], common...,
-                           _fov_half=rsel / cuw + margin) :
+                projection(src, [var]; units=[unit], common..., _fov_half=half) :
             src isa PartDataType ?
-                create_projection(src, [var]; units=[unit], common..., _fov_half=rsel / cuw) :
+                create_projection(src, [var]; units=[unit], common..., _fov_half=half) :
                 projection(src, var, unit; common...)
         aperture === :square && _rotseq_crop_square!(m, fov_code)
         maps[k] = m
