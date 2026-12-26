@@ -54,6 +54,11 @@ unsupported call fails fast with a message naming what IS available for that cod
 That table is generated from the reader registry when this page is built, so it always states what
 the branch actually does, never what it intends to do.
 
+A column that starts with a colon is not a function of its own. `:physics`, `:input_files`, `:outputs`
+and `:output_files` say what [`simulationrecord`](@ref), [`timeseries`](@ref) and the sidecars can ask the
+reader for: the physics of the run, the files that define it, the list of its outputs, and the files of
+one output.
+
 AMReX/BoxLib is the container used by Quokka, and by Castro, Nyx and WarpX, so one reader opens
 several codes at once.
 
