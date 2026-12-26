@@ -31,14 +31,14 @@ function subregioncuboid(dataobject::SinkDataType;
         range_unit::Symbol=:standard,
         inverse::Bool=false,
         periodic=false,
-        verbose::Bool=verbose_mode)
+        verbose::Bool=true)
 
     printtime("", verbose)
     bflags = _periodic_flags(periodic)
 
     boxlen = dataobject.boxlen
     ranges, ranges_raw = prepranges(dataobject.info, range_unit, verbose,
-                                    xrange, yrange, zrange, center; unclamped=true)
+                                    xrange, yrange, zrange, center; periodic, unclamped=true)
     xmin, xmax, ymin, ymax, zmin, zmax = any(bflags) ? ranges_raw : ranges
 
     # all-missing means "the whole box": nothing to select, hand back the object untouched
@@ -76,7 +76,7 @@ function subregioncylinder(dataobject::SinkDataType;
         direction::Symbol=:z,
         inverse::Bool=false,
         periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -90,7 +90,7 @@ function subregioncylinder(dataobject::SinkDataType;
 
     boxlen = dataobject.boxlen
     ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift =
-        prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+        prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
     inside(c, i) = sqrt(_pdiff(c.x[i] - cx_shift*boxlen, boxlen, pflags[1])^2 +
                         _pdiff(c.y[i] - cy_shift*boxlen, boxlen, pflags[2])^2) <= radius_shift*boxlen &&
@@ -116,7 +116,7 @@ function subregionsphere(dataobject::SinkDataType;
         range_unit::Symbol=:standard,
         inverse::Bool=false,
         periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -130,7 +130,7 @@ function subregionsphere(dataobject::SinkDataType;
     boxlen = dataobject.boxlen
     height = 0.
     ranges, cx_shift, cy_shift, cz_shift, radius_shift =
-        prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+        prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
     inside(c, i) = sqrt(_pdiff(c.x[i] - cx_shift*boxlen, boxlen, pflags[1])^2 +
                         _pdiff(c.y[i] - cy_shift*boxlen, boxlen, pflags[2])^2 +

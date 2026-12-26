@@ -14,7 +14,7 @@
 # re-bin anything, and keeping it separate makes clear that no data was recomputed.
 
 """
-    periodic_recenter(m; center=[0., 0., 0.], direction=:z, range_unit=:standard, verbose=verbose_mode)
+    periodic_recenter(m; center=[0., 0., 0.], direction=:z, range_unit=:standard, verbose=true)
 
 Roll a projection so that `center` sits in the middle of the map.
 
@@ -25,6 +25,7 @@ relabels `extent` and `cextent` so both are measured from `center`, which is the
 
 The shift is by whole pixels, so no value is altered and no interpolation happens: the
 sum over the map, and hence any total it represents, is unchanged. Only the frame moves.
+The map has to cover the whole box on an axis that is shifted; a map of a part is refused.
 
 `center` follows the usual convention: box fractions with `range_unit=:standard`
 (the default), or a physical length with `range_unit=:kpc` and friends. `[:bc]` means
@@ -55,7 +56,8 @@ Returns a new map of the same type, with the maps and extents shifted.
 """
 function periodic_recenter(m::DataMapsType; center::CenterType=[0., 0., 0.],
                            direction::Symbol=:z, range_unit::Symbol=:standard,
-                           verbose::Bool=verbose_mode)
+                           verbose::Bool=true)
+    verbose = checkverbose(verbose)
     m.direction === :offaxis && error(
         "periodic_recenter: off-axis projections cannot be rolled. A pixel shift is only " *
         "a periodic translation when the map is aligned with the box axes; a tilted camera " *
@@ -84,6 +86,11 @@ function periodic_recenter(m::DataMapsType; center::CenterType=[0., 0., 0.],
         # pixel holding the requested centre, moved to the middle of the map
         idx = (c[ax] - lo) / m.pixsize
         push!(shifts, round(Int, n / 2 - idx))
+        # what leaves the map on one side comes back on the other only if the map spans the box
+        shifts[k] == 0 || n * m.pixsize > L * (1 - 1e-6) || error(
+            "periodic_recenter: the map covers only $(round(100 * n * m.pixsize / L, digits=1)) % of the box along " *
+            "$("xyz"[ax]), and only a map of the whole box can be rolled. Project without `xrange`, `yrange` and " *
+            "`zrange` first, and cut the map afterwards.")
     end
 
     for (key, map) in m.maps

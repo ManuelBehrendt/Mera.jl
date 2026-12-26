@@ -1,5 +1,32 @@
 # -----------------------------------------------------------------------------
 ##### CUBOID #####-------------------------------------------------------------
+# Cuboid overlap on one axis. A wrapped cuboid is two intervals in box coordinates,
+# which is awkward to test directly; expressed as a distance from the range centre it
+# stays a single comparison, and the minimum image does the wrapping. `half_cell` is
+# zero for point-based selection.
+@inline function _axis_overlaps(cell_mid, lo, hi, half_cell, on::Bool)
+    c = (lo + hi) / 2
+    h = (hi - lo) / 2
+    d = cell_mid - c
+    on && (d -= round(d))          # coordinates run 0..1 here, so the period is 1
+    return abs(d) < h + half_cell
+end
+
+# Which cells belong to a cuboid with these limits: with `cell=true` all that reach into it, else those
+# whose centre lies inside. A cell (cx, cy, cz) has its centre at (cx-0.5, cy-0.5, cz-0.5) cell sizes.
+function _cells_in_cuboid(dataobject, limits, cell::Bool, wraps)
+    xmin, xmax, ymin, ymax, zmin, zmax = limits
+    lmax = dataobject.lmax
+    isamr = checkuniformgrid(dataobject, lmax)                  # a uniform grid has no column :level
+    return _mask_rows(dataobject.data, (c, i) -> begin
+        cellsize = 1 / 2^(isamr ? c.level[i] : lmax)
+        reach = cell ? cellsize / 2 : 0.0
+        _axis_overlaps((c.cx[i] - 0.5) * cellsize, xmin, xmax, reach, wraps[1]) &&
+        _axis_overlaps((c.cy[i] - 0.5) * cellsize, ymin, ymax, reach, wraps[2]) &&
+        _axis_overlaps((c.cz[i] - 0.5) * cellsize, zmin, zmax, reach, wraps[3])
+    end)
+end
+
 """
     subregioncuboid(dataobject::HydroDataType; kwargs...)
 
@@ -25,7 +52,7 @@ over boundary handling in adaptive mesh refinement (AMR) simulations.
   region touches a face: without it the part outside the box is dropped, not wrapped, so a
   sphere on a face returns a hemisphere. `getinfo` reports whether the run is periodic
   (`info.boundaries`). Cylinders wrap in their two radial axes, never along their height.
-- `verbose::Bool=verbose_mode`: Print progress information
+- `verbose::Bool=true`: Print progress information
 
 # Selection Modes
 - **Cell-based (`cell=true`)**: Includes cells that intersect the region boundary
@@ -52,18 +79,6 @@ subregion = subregioncuboid(gas,
 - `subregionsphere`: Spherical subregions
 - `subregion`: Unified interface for all geometries
 """
-# Cuboid overlap on one axis. A wrapped cuboid is two intervals in box coordinates,
-# which is awkward to test directly; expressed as a distance from the range centre it
-# stays a single comparison, and the minimum image does the wrapping. `half_cell` is
-# zero for point-based selection.
-@inline function _axis_overlaps(cell_mid, lo, hi, half_cell, on::Bool)
-    c = (lo + hi) / 2
-    h = (hi - lo) / 2
-    d = cell_mid - c
-    on && (d -= round(d))          # coordinates run 0..1 here, so the period is 1
-    return abs(d) < h + half_cell
-end
-
 function subregioncuboid(dataobject::HydroDataType;
     xrange::Array{<:Any,1}=[missing, missing],
     yrange::Array{<:Any,1}=[missing, missing],
@@ -73,174 +88,19 @@ function subregioncuboid(dataobject::HydroDataType;
     cell::Bool=true,
     inverse::Bool=false,
     periodic=false,
-    verbose::Bool=verbose_mode)
+    verbose::Bool=true)
 
     printtime("", verbose)
-    bflags = _periodic_flags(periodic)
+    wraps = _periodic_flags(periodic)
 
-    boxlen = dataobject.boxlen
-    scale = dataobject.scale
-    lmax = dataobject.lmax
-    isamr = checkuniformgrid(dataobject, lmax)
+    # convert given ranges and print overview on screen; on a periodic axis the clamped range has
+    # already lost the part that wraps
+    ranges, requested = prepranges(dataobject.info, range_unit, verbose,
+                                   xrange, yrange, zrange, center; periodic, unclamped=true)
+    all(ismissing, (xrange..., yrange..., zrange...)) && return dataobject      # the whole box
 
-    # convert given ranges and print overview on screen
-    # on a periodic axis the clamped range has already lost the part that wraps
-    ranges, ranges_raw = prepranges(dataobject.info, range_unit, verbose,
-                                    xrange, yrange, zrange, center; unclamped=true)
-
-    xmin, xmax, ymin, ymax, zmin, zmax = any(bflags) ? ranges_raw : ranges
-
-    #if !(xrange == [dataobject.ranges[1], dataobject.ranges[2]] &&
-    #   yrange == [dataobject.ranges[3], dataobject.ranges[4]] &&
-    #   zrange == [dataobject.ranges[5], dataobject.ranges[6]])
-    if !(xrange[1] === missing && xrange[2] === missing &&
-         yrange[1] === missing && yrange[2] === missing &&
-         zrange[1] === missing && zrange[2] === missing)
-
-        if inverse == false
-            if isamr
-                if cell == true
-                    # Cell-based selection: include cells that overlap with the range
-                    # A cell at index (cx, cy, cz) spans from (cx-1, cy-1, cz-1) to (cx, cy, cz) in grid units;
-                    # its centre is (cx-0.5, cy-0.5, cz-0.5) — the projection-kernel convention
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^c.level[i]
-                        # Cell boundaries in physical coordinates
-                        cell_xmin = (c.cx[i] - 1.0) / level_factor
-                        cell_xmax = c.cx[i] / level_factor
-                        cell_ymin = (c.cy[i] - 1.0) / level_factor
-                        cell_ymax = c.cy[i] / level_factor
-                        cell_zmin = (c.cz[i] - 1.0) / level_factor
-                        cell_zmax = c.cz[i] / level_factor
-                        
-                        # Check for overlap: cell overlaps if its max > range_min AND its min < range_max
-                        hx = (cell_xmax - cell_xmin) / 2
-                        _axis_overlaps((cell_xmin + cell_xmax) / 2, xmin, xmax, hx, bflags[1]) &&
-                        _axis_overlaps((cell_ymin + cell_ymax) / 2, ymin, ymax, hx, bflags[2]) &&
-                        _axis_overlaps((cell_zmin + cell_zmax) / 2, zmin, zmax, hx, bflags[3])
-                    end))
-                else
-                    # Point-based selection: include cells whose centers lie within the range
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^c.level[i]
-                        cell_x = (c.cx[i] - 0.5) / level_factor
-                        cell_y = (c.cy[i] - 0.5) / level_factor
-                        cell_z = (c.cz[i] - 0.5) / level_factor
-                        
-                        _axis_overlaps(cell_x, xmin, xmax, 0.0, bflags[1]) &&
-                        _axis_overlaps(cell_y, ymin, ymax, 0.0, bflags[2]) &&
-                        _axis_overlaps(cell_z, zmin, zmax, 0.0, bflags[3])
-                    end))
-                end
-            else # for uniform grid
-                if cell == true
-                    # Cell-based selection for uniform grid
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^lmax
-                        # Cell boundaries in physical coordinates
-                        cell_xmin = (c.cx[i] - 1.0) / level_factor
-                        cell_xmax = c.cx[i] / level_factor
-                        cell_ymin = (c.cy[i] - 1.0) / level_factor
-                        cell_ymax = c.cy[i] / level_factor
-                        cell_zmin = (c.cz[i] - 1.0) / level_factor
-                        cell_zmax = c.cz[i] / level_factor
-                        
-                        # Check for overlap
-                        _axis_overlaps((cell_xmin + cell_xmax) / 2, xmin, xmax, (cell_xmax - cell_xmin) / 2, bflags[1]) &&
-                        _axis_overlaps((cell_ymin + cell_ymax) / 2, ymin, ymax, (cell_xmax - cell_xmin) / 2, bflags[2]) &&
-                        _axis_overlaps((cell_zmin + cell_zmax) / 2, zmin, zmax, (cell_xmax - cell_xmin) / 2, bflags[3])
-                    end))
-                else
-                    # Point-based selection for uniform grid
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^lmax
-                        cell_x = (c.cx[i] - 0.5) / level_factor
-                        cell_y = (c.cy[i] - 0.5) / level_factor
-                        cell_z = (c.cz[i] - 0.5) / level_factor
-                        
-                        _axis_overlaps(cell_x, xmin, xmax, 0.0, bflags[1]) &&
-                        _axis_overlaps(cell_y, ymin, ymax, 0.0, bflags[2]) &&
-                        _axis_overlaps(cell_z, zmin, zmax, 0.0, bflags[3])
-                    end))
-                end
-            end
-
-        else # inverse == true
-            ranges = dataobject.ranges
-            if isamr
-                if cell == true
-                    # Inverse cell-based selection: include cells that do NOT overlap with the range
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^c.level[i]
-                        # Cell boundaries in physical coordinates
-                        cell_xmin = (c.cx[i] - 1.0) / level_factor
-                        cell_xmax = c.cx[i] / level_factor
-                        cell_ymin = (c.cy[i] - 1.0) / level_factor
-                        cell_ymax = c.cy[i] / level_factor
-                        cell_zmin = (c.cz[i] - 1.0) / level_factor
-                        cell_zmax = c.cz[i] / level_factor
-                        
-                        # No overlap: cell_max <= range_min OR cell_min >= range_max
-                        (cell_xmax <= xmin || cell_xmin >= xmax) ||
-                        (cell_ymax <= ymin || cell_ymin >= ymax) ||
-                        (cell_zmax <= zmin || cell_zmin >= zmax)
-                    end))
-                else
-                    # Inverse point-based selection: include cells whose centers lie outside the range
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^c.level[i]
-                        cell_x = (c.cx[i] - 0.5) / level_factor
-                        cell_y = (c.cy[i] - 0.5) / level_factor
-                        cell_z = (c.cz[i] - 0.5) / level_factor
-                        
-                        !_axis_overlaps(cell_x, xmin, xmax, 0.0, bflags[1]) ||
-                        !_axis_overlaps(cell_y, ymin, ymax, 0.0, bflags[2]) ||
-                        !_axis_overlaps(cell_z, zmin, zmax, 0.0, bflags[3])
-                    end))
-                end
-            else # for uniform grid
-                if cell == true
-                    # Inverse cell-based selection for uniform grid
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^lmax
-                        # Cell boundaries in physical coordinates
-                        cell_xmin = (c.cx[i] - 1.0) / level_factor
-                        cell_xmax = c.cx[i] / level_factor
-                        cell_ymin = (c.cy[i] - 1.0) / level_factor
-                        cell_ymax = c.cy[i] / level_factor
-                        cell_zmin = (c.cz[i] - 1.0) / level_factor
-                        cell_zmax = c.cz[i] / level_factor
-                        
-                        # No overlap condition
-                        (cell_xmax <= xmin || cell_xmin >= xmax) ||
-                        (cell_ymax <= ymin || cell_ymin >= ymax) ||
-                        (cell_zmax <= zmin || cell_zmin >= zmax)
-                    end))
-                else
-                    # Inverse point-based selection for uniform grid
-                    sub_data = _subset_table(dataobject.data,
-                                       _mask_rows(dataobject.data, (c, i) ->begin
-                        level_factor = 2^lmax
-                        cell_x = (c.cx[i] - 0.5) / level_factor
-                        cell_y = (c.cy[i] - 0.5) / level_factor
-                        cell_z = (c.cz[i] - 0.5) / level_factor
-                        
-                        !_axis_overlaps(cell_x, xmin, xmax, 0.0, bflags[1]) ||
-                        !_axis_overlaps(cell_y, ymin, ymax, 0.0, bflags[2]) ||
-                        !_axis_overlaps(cell_z, zmin, zmax, 0.0, bflags[3])
-                    end))
-                end
-            end
-
-        end
-
+    inside = _cells_in_cuboid(dataobject, any(wraps) ? requested : ranges, cell, wraps)
+    sub_data = _subset_table(dataobject.data, inverse ? .!inside : inside)
     printtablememory(sub_data, verbose)
 
     hydrodata = HydroDataType()
@@ -249,20 +109,13 @@ function subregioncuboid(dataobject::HydroDataType;
     hydrodata.lmin = dataobject.lmin
     hydrodata.lmax = dataobject.lmax
     hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = ranges
+    hydrodata.ranges = inverse ? dataobject.ranges : ranges
     hydrodata.selected_hydrovars = dataobject.selected_hydrovars
     hydrodata.used_descriptors = dataobject.used_descriptors
     hydrodata.smallr = dataobject.smallr
     hydrodata.smallc = dataobject.smallc
     hydrodata.scale = dataobject.scale
     return hydrodata
-
-    else
-        return dataobject
-        #println("[Mera]: Nothing to do! Given ranges match data ranges!")
-    end
-
-
 end
 
 # -----------------------------------------------------------------------------
@@ -331,6 +184,12 @@ end
 # -----------------------------------------------------------------------------
 ##### CYLINDER #####-----------------------------------------------------------
 
+# Of the periodic images of `center`, the one nearest `cell_mid`. Coordinates run
+# 0..1 here, so the period is 1. With `on=false` the centre is returned unchanged,
+# which is what every existing caller gets.
+@inline _nearest_image_center(center, cell_mid, on::Bool) =
+    on ? center + round(cell_mid - center) : center
+
 """
     get_radius_cylinder(cx, cy, level, cx_shift, cy_shift, cell)
 
@@ -353,13 +212,6 @@ This function handles both cell-based and point-based selection modes:
 For cell-based selection, finds the closest point on the cell boundary to the
 axis using clamp operations. For point-based selection, uses cell center.
 """
-
-# Of the periodic images of `center`, the one nearest `cell_mid`. Coordinates run
-# 0..1 here, so the period is 1. With `on=false` the centre is returned unchanged,
-# which is what every existing caller gets.
-@inline _nearest_image_center(center, cell_mid, on::Bool) =
-    on ? center + round(cell_mid - center) : center
-
 function get_radius_cylinder(cx, cy, level, cx_shift, cy_shift, cell,
                              periodic=(false, false, false))
     level_factor = 2^level
@@ -476,7 +328,7 @@ It supports both cell-based and point-based selection modes for precise boundary
   region touches a face: without it the part outside the box is dropped, not wrapped, so a
   sphere on a face returns a hemisphere. `getinfo` reports whether the run is periodic
   (`info.boundaries`). Cylinders wrap in their two radial axes, never along their height.
-- `verbose::Bool=verbose_mode`: Print progress information
+- `verbose::Bool=true`: Print progress information
 
 # Selection Modes
 - **Cell-based (`cell=true`)**: Includes cells that intersect the cylinder boundary
@@ -510,7 +362,7 @@ function subregioncylinder(dataobject::HydroDataType;
                             cell::Bool=true,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     cflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -528,7 +380,7 @@ function subregioncylinder(dataobject::HydroDataType;
     isamr = checkuniformgrid(dataobject, lmax)
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
     if inverse == false
         if isamr
@@ -683,7 +535,7 @@ and point-based selection modes for precise boundary handling in AMR simulations
   region touches a face: without it the part outside the box is dropped, not wrapped, so a
   sphere on a face returns a hemisphere. `getinfo` reports whether the run is periodic
   (`info.boundaries`). Cylinders wrap in their two radial axes, never along their height.
-- `verbose::Bool=verbose_mode`: Print progress information
+- `verbose::Bool=true`: Print progress information
 
 # Selection Modes
 - **Cell-based (`cell=true`)**: Includes cells that intersect the sphere boundary
@@ -719,7 +571,7 @@ function subregionsphere(dataobject::HydroDataType;
                             cell::Bool=true,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -738,7 +590,7 @@ function subregionsphere(dataobject::HydroDataType;
 
     # convert given ranges and print overview on screen
     height = 0.
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
 
     if inverse == false

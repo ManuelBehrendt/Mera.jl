@@ -14,7 +14,7 @@ function shellregionsphere(dataobject::SinkDataType;
                             range_unit::Symbol=:standard,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -31,7 +31,7 @@ function shellregionsphere(dataobject::SinkDataType;
     boxlen = dataobject.boxlen
 
     ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift =
-        prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose)
+        prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose; periodic)
 
     rad(c, i) = sqrt( _pdiff(c.x[i] - cx_shift*boxlen, boxlen, pflags[1])^2 +
                       _pdiff(c.y[i] - cy_shift*boxlen, boxlen, pflags[2])^2 +
@@ -63,7 +63,7 @@ function shellregioncylinder(dataobject::SinkDataType;
                               direction::Symbol=:z,
                               inverse::Bool=false,
                               periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -80,7 +80,7 @@ function shellregioncylinder(dataobject::SinkDataType;
 
     ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift =
         prep_cylindrical_shellranges(dataobject.info, center, radius_in, radius_out, height,
-                                     range_unit, verbose)
+                                     range_unit, verbose; periodic)
 
     rad(c, i) = sqrt( _pdiff(c.x[i] - cx_shift*boxlen, boxlen, pflags[1])^2 + _pdiff(c.y[i] - cy_shift*boxlen, boxlen, pflags[2])^2 )
 

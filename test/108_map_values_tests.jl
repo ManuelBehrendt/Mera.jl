@@ -204,6 +204,49 @@ using Test, Mera, Random, Statistics
         @test field(particles(; mass=ones(2), aform=[0.5, 0.9]), :zform).available
     end
 
+    @testset "a region that reaches around the box" begin
+        # cells of two levels: the half of the box with x < L/2 is refined
+        refined = [(3, x, y, z) for x in 1:4 for y in 1:8 for z in 1:8]
+        coarse  = [(2, x, y, z) for x in 3:4 for y in 1:4 for z in 1:4]
+        levels  = sort(vcat(refined, coarse)); M = length(levels); entry(i) = Int32[c[i] for c in levels]
+        names   = [:level, :cx, :cy, :cz]; keys = (entry(i) for i in 1:4)
+        amr = deepcopy(gas); amr.info.levelmin = 2; amr.lmin = 2
+        amr.data = Mera.IndexedTables.table(keys..., 1 .+ rand(rng, M), ones(M); names=[names; :rho; :p], pkey=names)
+        grav = Mera.GravDataType()
+        grav.data = Mera.IndexedTables.table(keys..., randn(rng, M); names=[names; :epot], pkey=names)
+        for field in (:info, :lmin, :lmax, :boxlen, :ranges, :used_descriptors, :scale)
+            setfield!(grav, field, getfield(amr, field))
+        end
+        grav.selected_gravvars = [1]
+
+        shapes = ((subregion, :cuboid, (xrange=[-0.2, 0.13], yrange=[-0.1, 0.2], zrange=[-0.15, 0.1])),
+                  (subregion, :sphere, (radius=0.3,)), (subregion, :cylinder, (radius=0.3, height=0.2)),
+                  (shellregion, :sphere, (radius=[0.1, 0.35],)), (shellregion, :cylinder, (radius=[0.1, 0.35], height=0.2)))
+        for d in (gas, amr, grav, stars), (region, shape, size) in shapes, center in ([0., 0., 0.], [0.95, 0.5, 0.1]),
+            cell in (d === stars ? (true,) : (true, false))
+            select(; kw...) = region(d, shape; center=center, periodic=true, cell=cell, size..., verbose=false, kw...)
+            inside = select()
+            # with its inverse it is the whole box, no cell twice
+            @test 0 < length(inside.data) == length(d.data) - length(select(inverse=true).data)
+            # and a map of it, asked for without ranges, shows both ends of the box
+            d === grav || @test sum(projection(inside, :mass; mode=:sum, res=16, quiet...).maps[:mass]) ≈ msum(inside)
+        end
+        near(v, c, wraps) = (s = v ./ L .- c; abs.(wraps ? s .- round.(s) : s))
+        for wraps in ((true, true, true), (true, false, true))
+            ball = subregion(stars, :sphere; radius=0.3, center=[0.95, 0.9, 0.1], periodic=wraps, verbose=false)
+            @test length(ball.data) == count(<=(0.3), hypot.(near.((kw.x, kw.y, kw.z), (0.95, 0.9, 0.1), wraps)...))
+            @test ball.ranges ≈ [0, 1, (wraps[2] ? (0, 1) : (0.6, 1.2))..., 0, 1]
+        end
+        # only a map of the whole box can be rolled around it
+        whole = projection(amr, :mass; res=16, quiet...)
+        rolled = periodic_recenter(whole; center=[0., 0., 0.], verbose=false)
+        @test rolled.maps[:mass] == circshift(whole.maps[:mass], (8, 8))
+        part = projection(amr, :mass; res=16, xrange=[0.2, 0.6], quiet...)
+        @test_throws "covers only" periodic_recenter(part; center=[0., 0., 0.], verbose=false)
+        # the call of the docs, without `verbose`, which had a default that failed
+        @test redirect_stdout(() -> periodic_recenter(whole; center=[:bc]), devnull).maps == whole.maps
+    end
+
     @testset "a region cuts the cells of a moving mesh" begin
         g = 20; at(i) = (i - 0.5) * L / g; V = (L / g)^3                     # cubes with a density of 1
         lattice = vec([(at(i), at(j), at(k)) for i in 1:g, j in 1:g, k in 1:g]); M = length(lattice)

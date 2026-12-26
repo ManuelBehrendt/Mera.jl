@@ -2,7 +2,7 @@
 
 This page explains how the suite is organised, what each tier proves, and which simulation data
 backs which test — so that a reader (or a reviewer) can tell what has actually been verified
-without reading 71 test files.
+without reading all of them.
 
 ## Quick start
 

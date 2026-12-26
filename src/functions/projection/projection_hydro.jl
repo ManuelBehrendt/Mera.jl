@@ -702,6 +702,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     end
 
     # Validate and normalize input parameters
+    mode in (:standard, :sum) || throw(ArgumentError(
+        "projection: mode must be :standard (weighted mean) or :sum (weighted sum per pixel), got :$mode"))
     verbose = Mera.checkverbose(verbose)
     show_progress = Mera.checkprogress(show_progress)
     

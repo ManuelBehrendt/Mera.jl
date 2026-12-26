@@ -1,11 +1,11 @@
 """
-    printtime(text::String="", verbose::Bool=verbose_mode)
+    printtime(text::String="", verbose::Bool=true)
 
 Print a Mera timestamp with optional text message to the screen when verbose mode is enabled.
 
 # Arguments
 - `text::String=""`: Optional text message to display before the timestamp
-- `verbose::Bool=verbose_mode`: Control output display (uses global `verbose_mode` by default)
+- `verbose::Bool=true`: print or not; left out, the global setting of [`verbose`](@ref) counts
 
 # Examples
 ```julia
@@ -15,13 +15,13 @@ printtime()
 # Print timestamp with custom message
 printtime("Starting calculation")
 
-# Override verbose setting
+# Print it also after verbose(false)
 printtime("Debug info", true)
 ```
 
 Returns `nothing`.
 """
-function printtime(text::String="", verbose::Bool=verbose_mode)
+function printtime(text::String="", verbose::Bool=checkverbose(true))
     if verbose
         printstyled( "[Mera]: $text",now(), "\n", bold=true, color=:normal)
         println()

@@ -23,6 +23,18 @@ function show_region(info::InfoType, center, ranges, lengths::Pair{String}...)
 end
 
 
+# The ranges that a region notes down for later maps. Where it wraps around the box, its cells lie at both
+# ends of that axis, and only the whole axis holds them all.
+function _whole_axes_where_wrapped(ranges, requested, periodic)
+    noted = Float64[ranges...]
+    for (axis, wraps) in enumerate(_periodic_flags(periodic))
+        low, high = requested[2axis-1], requested[2axis]
+        wraps && (low < 0 || high > 1) && (noted[2axis-1:2axis] .= (0.0, 1.0))
+    end
+    return noted
+end
+
+
 """
 cuboid ranges
 convert given ranges and print overview on screen
@@ -36,6 +48,7 @@ function prepranges(    dataobject::InfoType,
                         zrangem::Array{<:Any,1},
                         center::CenterType;
                         dataranges::Array{<:Real,1}=[0.,1., 0.,1., 0.,1.],
+                        periodic=false,
                         unclamped::Bool=false )
 
     xrange = zeros(Float64,2)
@@ -138,10 +151,11 @@ function prepranges(    dataobject::InfoType,
     verbose && show_region(dataobject, center, [xmin, xmax, ymin, ymax, zmin, zmax])
 
 
-    ranges = [xmin, xmax, ymin, ymax, zmin, zmax]
+    requested = [xmin0, xmax0, ymin0, ymax0, zmin0, zmax0]
+    ranges = _whole_axes_where_wrapped([xmin, xmax, ymin, ymax, zmin, zmax], requested, periodic)
     # A periodic selection needs the request BEFORE it was clamped to the box: the
     # half that fell outside is the half that wraps round to the other side.
-    unclamped && return ranges, [xmin0, xmax0, ymin0, ymax0, zmin0, zmax0]
+    unclamped && return ranges, requested
     return ranges
 end
 
@@ -155,7 +169,8 @@ function prepranges(    dataobject::InfoType,
                             radius::Real,
                             height::Real,
                             range_unit::Symbol,
-                            verbose::Bool)
+                            verbose::Bool;
+                            periodic=false)
 
     center = prepboxcenter(dataobject, range_unit, center)
 
@@ -215,10 +230,10 @@ function prepranges(    dataobject::InfoType,
     end
 
 
-    # if xmin < 0. || ymin < 0. || zmin < 0. || xmax > 1. || ymax > 1. || zmax > 1.
-    #     error("[Mera]: Given range(s) outside of box!")
-    # end
     ranges = [xmin, xmax, ymin, ymax, zmin, zmax]
+    wraps = _periodic_flags(periodic)
+    height != 0. && (wraps = (wraps[1], wraps[2], false))          # a cylinder does not wrap along its axis
+    ranges = _whole_axes_where_wrapped(ranges, ranges, wraps)
 
     if height != 0.
         return ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift
@@ -240,7 +255,8 @@ function prep_cylindrical_shellranges(    dataobject::InfoType,
                             radius_out::Real,
                             height::Real,
                             range_unit::Symbol,
-                            verbose::Bool)
+                            verbose::Bool;
+                            periodic=false)
 
     center = prepboxcenter(dataobject, range_unit, center)
 
@@ -291,10 +307,9 @@ function prep_cylindrical_shellranges(    dataobject::InfoType,
                            "Radius diff" => radius_out_shift - radius_in_shift, "Height" => height_shift)
 
 
-    # if xmin < 0. || ymin < 0. || zmin < 0. || xmax > 1. || ymax > 1. || zmax > 1.
-    #     error("[Mera]: Given range(s) outside of box!")
-    # end
     ranges = [xmin, xmax, ymin, ymax, zmin, zmax]
+    wraps = _periodic_flags(periodic)
+    ranges = _whole_axes_where_wrapped(ranges, ranges, (wraps[1], wraps[2], false))   # not along its axis
     return ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift
 end
 
@@ -313,7 +328,8 @@ function prep_spherical_shellranges(    dataobject::InfoType,
                             radius_in::Real,
                             radius_out::Real,
                             range_unit::Symbol,
-                            verbose::Bool)
+                            verbose::Bool;
+                            periodic=false)
 
 
     center = prepboxcenter(dataobject, range_unit, center)
@@ -363,11 +379,8 @@ function prep_spherical_shellranges(    dataobject::InfoType,
                            "Radius diff" => radius_out_shift - radius_in_shift)
 
 
-    # if xmin < 0. || ymin < 0. || zmin < 0. || xmax > 1. || ymax > 1. || zmax > 1.
-    #     error("[Mera]: Given range(s) outside of box!")
-    # end
     ranges = [xmin, xmax, ymin, ymax, zmin, zmax]
-
+    ranges = _whole_axes_where_wrapped(ranges, ranges, periodic)
     return ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift
 end
 

@@ -75,6 +75,8 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
         _region_value_type_hint(shape; radius=radius, height=height, center=center,
                                 range_unit=range_unit, shell=true)
 
+    shape in (:cylinder, :disc, :sphere) || throw(ArgumentError(
+        "shellregion: unknown shape :$shape. Use :cylinder or :sphere."))
     # subregion = wrapper over all subregion shell functions
     if shape == :cylinder || shape == :disc
         # `direction` is not yet implemented for cylindrical shells (radial test always on x,y, height

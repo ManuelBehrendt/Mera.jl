@@ -55,7 +55,6 @@ See also [`shellregion`](@ref), and the region form of `subregion` above.
 """
 function subregion(dataobject::DataSetType, shape::Symbol=:cuboid; kwargs...)
     out = _subregion_shape(dataobject, shape; kwargs...)
-    out isa DataSetType || return out          # an unknown shape gives `nothing`
     # the same keyword resolution as below: a keyword given directly, else myargs, else the default
     myargs = get(kwargs, :myargs, ArgumentsType())
     unit = get(kwargs, :range_unit, myargs.range_unit === missing ? :standard : myargs.range_unit)
@@ -104,6 +103,8 @@ function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
     if cell == false && !(typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType)
         @warn "subregion: `cell` only applies to AMR cell data (hydro/gravity/RT); it is ignored for $(typeof(dataobject))."
     end
+    shape in (:cuboid, :cylinder, :disc, :sphere) || throw(ArgumentError(
+        "subregion: unknown shape :$shape. Use :cuboid, :sphere or :cylinder, or shellregion for a shell."))
     # subregion = wrapper over all subregion functions
     if shape == :cuboid
         # RT is AMR cell data too — forward `cell` (was dropped, making cell=false unreachable)

@@ -8,7 +8,7 @@ function subregioncuboid(dataobject::ClumpDataType;
         range_unit::Symbol=:standard,
         inverse::Bool=false,
         periodic=false,
-        verbose::Bool=verbose_mode)
+        verbose::Bool=true)
 
     printtime("", verbose)
     bflags = _periodic_flags(periodic)
@@ -17,7 +17,7 @@ function subregioncuboid(dataobject::ClumpDataType;
 
        # convert given ranges and print overview on screen
        ranges, ranges_raw = prepranges(dataobject.info, range_unit, verbose,
-                                       xrange, yrange, zrange, center; unclamped=true)
+                                       xrange, yrange, zrange, center; periodic, unclamped=true)
 
 
        xmin, xmax, ymin, ymax, zmin, zmax = any(bflags) ? ranges_raw : ranges
@@ -73,7 +73,7 @@ function subregioncylinder(dataobject::ClumpDataType;
                             direction::Symbol=:z,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -89,7 +89,7 @@ function subregioncylinder(dataobject::ClumpDataType;
     scale = dataobject.scale
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
 
     if inverse == false
@@ -130,7 +130,7 @@ function subregionsphere(dataobject::ClumpDataType;
                             range_unit::Symbol=:standard,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -147,7 +147,7 @@ function subregionsphere(dataobject::ClumpDataType;
 
     # convert given ranges and print overview on screen
     height = 0.
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
     if inverse == false
         sub_data = _subset_table(dataobject.data,
