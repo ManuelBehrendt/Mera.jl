@@ -112,7 +112,9 @@ end
             # variable_list is the canonical image of the descriptor (base vars → :rho/:v*/:p,
             # passive scalars by their descriptor name, e.g. :metallicity, :scalar_00)
             @test info.variable_list == [Mera._canonical_hydro_name(n) for n in info.descriptor.hydro]
-            gas  = gethydro(info, verbose=false, show_progress=false)
+            # the names do not depend on the region, and a small one needs few of the files
+            gas  = gethydro(info; xrange=[0.5, 0.55], yrange=[0.5, 0.55], zrange=[0.5, 0.55], verbose=false, show_progress=false)
+            @test length(gas.data) > 0
             cols = propertynames(gas.data.columns)
             keycols = (:level, :cx, :cy, :cz, :cpu)
             datacols = filter(c -> !(c in keycols), cols)
@@ -164,7 +166,9 @@ end
     # gravity-only :a_magnitude on a gravity object (:escape_speed removed 2026-08-30)
     if haskey(DATASETS, :mlike) && isdir(DATASETS[:mlike].path)
         ds   = DATASETS[:mlike]
-        grav = getgravity(getinfo(ds.output, ds.path, verbose=false), verbose=false, show_progress=false)
+        grav = getgravity(getinfo(ds.output, ds.path, verbose=false); xrange=[0.48, 0.52], yrange=[0.48, 0.52], zrange=[0.48, 0.52],
+                          verbose=false, show_progress=false)
+        @test length(grav.data) > 0
         @test all(isfinite, getvar(grav, :a_magnitude))
     end
     # particle-only :age on a particles object
