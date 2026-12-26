@@ -45,10 +45,10 @@ function _vframe_hint(dataobject, vars, vcenter)
     # to anything. The outer call always fires before any recursion, so the surviving message
     # names a field the caller actually requested.
     hint(:vframe,
-         "getvar($(join(":" .* string.(named), ", "))) has no `vcenter` — " *
-         "velocities are in the BOX frame.",
-         "Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,",
-         "`vcenter=` the frame).")
+         "$(join(":" .* string.(named), ", ")): velocities are in the BOX frame, because no `vcenter` was given.",
+         "For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase",
+         "diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).",
+         "(`center=` sets only the origin.)")
     return nothing
 end
 

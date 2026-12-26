@@ -376,6 +376,7 @@ end
         Mera.reset_hints()
         out = capture_stdout() do; getvar(p, :lz; center=cen); end
         @test occursin("[Mera] Hint:", out) && occursin("BOX frame", out)
+        @test occursin("restframe(data; vcenter=:auto)", out)      # what works before a projection, which has no vcenter
         @test !occursin("BOX frame", capture_stdout() do; getvar(p, :lz; center=cen); end)
 
         # ONE message per session, naming only fields the caller wrote. Keying the hint per
