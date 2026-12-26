@@ -1008,7 +1008,10 @@ CenterType = Union{Symbol, Array{<:Any,1}} # exported
 # A bare `center=:bc` means the same as `[:bc]`. Normalise once, here, so every converter and
 # every downstream index sees a vector and nothing else has to know about the short form.
 _as_center(c::Symbol) = Any[c]
-_as_center(c) = c
+_as_center(c::AbstractVector) = c
+_as_center(c) = collect(c)                  # a tuple
+_is_middle(c) = c === :bc || c === :boxcenter
+_is_position(center) = length(center) == 3 && all(c -> c isa Real || _is_middle(c), center)
 
 """
 Union Type: A vector of masks, one per data object
@@ -1330,10 +1333,10 @@ Base.@kwdef mutable struct ArgumentsType
     position_angle::Union{Real, Missing} = missing
     axis::Union{Symbol, Array{<:Real,1}, Missing} = missing
 
-    center::Union{Array{<:Any,1}, Missing}  = missing
+    center::Union{CenterType, Missing}      = missing
 
     range_unit::Union{Symbol, Missing}      = missing
-    data_center::Union{Array{<:Any,1}, Missing} = missing
+    data_center::Union{CenterType, Missing} = missing
     data_center_unit::Union{Symbol, Missing} = missing
 
     verbose::Union{Bool, Missing}           = missing

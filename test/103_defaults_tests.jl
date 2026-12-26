@@ -3,7 +3,7 @@
 # docs/src/llms.txt lists these defaults for AI assistants ("What a call assumes when you leave
 # something out"). A wrong line there turns into wrong analysis code, so each one is measured here;
 # radiation needs a real run and is in test 32. If a test fails because a default was changed on
-# purpose, change the list as well.
+# purpose, change the list as well. A centre has several forms, so they are compared here too.
 #
 # The box is 10 code units or 20 kpc long: a fraction of the box, a code unit and a kpc all differ.
 
@@ -48,6 +48,13 @@ using Statistics
         @test projection(gas, :sd; fov=0.2, res=64, quiet...).maps[:sd] ==
               projection(gas, :sd; fov=0.2, center=[0., 0., 0.], res=64, quiet...).maps[:sd] != frame.maps[:sd]
 
+        # the origin of the axes is the exception: numbers without a unit are code units
+        from(; kw...) = (m = projection(gas, [:sd, :vr_cylinder]; center=[:bc], res=16, quiet..., kw...); (m.cextent, m.maps[:vr_cylinder]))
+        @test from(data_center=[4., 5., 6.]) == from(data_center=[8., 10., 12.], data_center_unit=:kpc) != from()
+        @test from() == from(data_center=middle_kpc, data_center_unit=:kpc)
+        @test all(from(data_center=bc) == from() for bc in (:bc, [:bc], [:boxcenter], [:bc, 5., :bc], [missing, :bc, 5.]))
+        @test_throws "data_center must be" from(data_center=[1., 2.])
+
         slab(; kw...) = projection(gas, :mass; los=[0., 0., 1.], center=[:bc], res=64, quiet..., kw...).maps[:mass]
         @test sum(slab(depth=0.2)) ≈ sum(slab(depth=4., depth_unit=:kpc)) < msum(gas)
 
@@ -57,6 +64,33 @@ using Statistics
         @test ncells(filterdata(gas, Below(:r_sphere, 6., unit=:kpc); verbose=false)) == count(getvar(gas, :r_sphere, :kpc) .< 6)
         # velocities are those of the box frame
         @test getvar(gas, :v) == getvar(gas, :v; vcenter=[0., 0., 0.]) != getvar(gas, :v; vcenter=:auto)
+    end
+
+    @testset "a centre means the same in every form" begin
+        same(f; code=false) = all(isequal(f(c), f(code ? 10middle : middle)) for c in
+            (:bc, [:bc], :boxcenter, [:boxcenter], [:bc, code ? 5. : 0.5, :boxcenter]))
+        window = (xrange=[-0.2, 0.2], res=16)
+        @test same(c -> getvar(gas, :r_sphere; center=c))
+        @test same(c -> ncells(subregion(gas, :sphere; radius=0.2, center=c, verbose=false)))
+        @test same(c -> msum(subregion(gas, sphere(0.2; center=c, range_unit=:standard); verbose=false)))
+        @test same(c -> projection(gas, :sd; center=c, window..., quiet...).maps[:sd])
+        @test same(c -> projection(gas, :sd; center=c, inclination=30, window..., quiet...).maps[:sd])
+        @test same(c -> projection(gas, :sd; myargs=ArgumentsType(; center=c, window...), quiet...).maps[:sd])
+        @test same(c -> projection(gas, :vr_cylinder; myargs=ArgumentsType(; data_center=c, res=16), quiet...).maps[:vr_cylinder]; code=true)
+        @test same(c -> slice(gas, :rho; center=c, inclination=30, res=16).map)
+        @test same(c -> covering_grid(gas, :rho; center=c, xrange=[-0.2, 0.2], verbose=false).grid)
+        @test same(c -> profile(gas, :r_sphere, :rho; center=c).mean)
+        half = subregion(gas, :cuboid; yrange=[0.5, 1.], verbose=false)                # the whole box does not turn
+        @test same(c -> face_on(half; center=c).los) && same(c -> face_on(half; center=c).center)
+        @test same(c -> periodic_recenter(projection(gas, :sd; res=16, quiet...); center=c, verbose=false).maps[:sd])
+        @test same(c -> volumerender(gas, :rho; center=c, res=16, verbose=false).image)
+        # and a wrong one says what is expected
+        for wrong in ([1., 2.], [:middle], :middle, [:middle, 0.5, 0.5], [0.5, missing, 0.5])
+            @test_throws "center must be [:bc] or a 3-element [x, y, z]" getvar(gas, :r_sphere; center=wrong)
+            @test_throws "center must be [:bc] or a 3-element [x, y, z]" projection(gas, :sd; center=wrong, quiet...)
+        end
+        # a zero in one coordinate is a coordinate like any other
+        @test ncells(subregion(gas, :sphere; radius=0.2, center=[0., 0.5, 0.5], verbose=true)) > 0
     end
 
     @testset "the getters and loaddata do the same, and read every level" begin

@@ -106,6 +106,7 @@ companion file has all of them.
 |---|---|---|
 | `range_unit`, `center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
 | `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
+| `data_center_unit` | code units, unlike the units above; `data_center` itself is `center` when left out | `projection` |
 | `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
 | the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |

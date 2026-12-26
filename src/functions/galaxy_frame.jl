@@ -194,9 +194,10 @@ end
 
 function _galaxy_frame(dataobject; center=:com, aperture=nothing,
                        range_unit::Symbol=:standard, edge::Bool=false)
-    cen = center isa Symbol ?
+    # :com and :densest are found in the data, anything else names a place as every `center` does
+    cen = center isa Symbol && !(center in (:bc, :boxcenter)) ?
           center_of(dataobject; method=center, unit=range_unit) :
-          collect(Float64, center)
+          prepboxcenter(dataobject.info, range_unit, center)
 
     region = dataobject
     if aperture !== nothing
@@ -234,7 +235,7 @@ Return a [`GalaxyFrame`](@ref) oriented **face-on**: the line of sight is the ob
 angular-momentum (spin) axis, so a [`projection`](@ref) with `los=fr.los` sees the disk
 from above.
 
-- `center` — `:com` (default), `:densest`, or an explicit `[x,y,z]` in `range_unit`.
+- `center`: `:com` (default), `:densest`, `[:bc]` for the box centre, or `[x,y,z]` in `range_unit`.
 - `aperture` — optional sphere radius (in `range_unit`) around the centre; measure the
   spin only from gas inside it, to isolate the disk from the halo/outskirts.
 

@@ -748,32 +748,13 @@ end
 
 
 
-function center_in_standardnotation(dataobject::InfoType, center::CenterType, center_unit::Symbol)
+# `center` as fractions of the box: a new vector, the one that was passed in stays as it is
+function center_in_standardnotation(info::InfoType, center::CenterType, center_unit::Symbol)
     center = _as_center(center)
-
-    # check for :bc, :boxcenter. Build a fresh result — never mutate the caller's `center`
-    # array in place (it may be reused across several getvar calls, e.g. by off-axis projection).
-    Ncenter = length(center)
-    if Ncenter == 1
-        if in(:bc, center) || in(:boxcenter, center)
-            return [0.5, 0.5, 0.5]
-        end
-        # a single numeric value is ambiguous and would later index center[3] → BoundsError.
-        error("center must be [:bc] or a 3-element [x,y,z]; got a length-1 numeric center $(center).")
-    end
-    Ncenter == 3 || error("center must be [:bc] or a 3-element [x,y,z]; got length $(Ncenter): $(center).")
-    out = similar(center, Float64)
-    for i = 1:Ncenter
-        if center[i] == :bc || center[i] == :boxcenter
-            out[i] = 0.5
-        elseif center_unit != :standard
-            # physical → fractional: divide by the unit factor (physical-per-code) AND the box length.
-            out[i] = center[i] / getunit(dataobject, center_unit) / dataobject.boxlen
-        else
-            out[i] = center[i]
-        end
-    end
-    return out
+    length(center) == 1 && _is_middle(center[1]) && return [0.5, 0.5, 0.5]
+    _is_position(center) || error("[Mera]: center must be [:bc] or a 3-element [x, y, z], not $center.")
+    fraction(c) = center_unit === :standard ? c : c / getunit(info, center_unit) / info.boxlen
+    return Float64[_is_middle(c) ? 0.5 : fraction(c) for c in center]
 end
 
 

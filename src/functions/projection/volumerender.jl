@@ -503,9 +503,9 @@ end
 # fill in every field of every keyframe, carrying the previous value forward
 function _volume_keyframes(dataobject, keyframes, fov_unit::Symbol)
     cu = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, fov_unit)
-    bc = _center_code(dataobject, [:bc], :standard) .* cu          # box centre in fov_unit
+    place(center) = prepboxcenter(dataobject.info, fov_unit, center)
     state = (inclination=0.0, azimuth=0.0, position_angle=0.0,
-             fov=0.45 * dataobject.boxlen * cu, center=bc)
+             fov=0.45 * dataobject.boxlen * cu, center=place([:bc]))
     out = typeof(state)[]
     for (i, k) in enumerate(keyframes)
         k isa NamedTuple || throw(ArgumentError("volumepath: keyframe $i must be a named tuple, got $(typeof(k))"))
@@ -514,7 +514,7 @@ function _volume_keyframes(dataobject, keyframes, fov_unit::Symbol)
                 throw(ArgumentError("volumepath: keyframe $i has an unknown field :$f; " *
                                     "use inclination, azimuth, position_angle, fov or center"))
         end
-        c = haskey(k, :center) ? (k.center == [:bc] ? bc : collect(float.(k.center))) : state.center
+        c = haskey(k, :center) ? place(k.center) : state.center
         fov = haskey(k, :fov) ? float(k.fov) : state.fov
         fov > 0 || throw(ArgumentError("volumepath: fov must be positive, got $fov"))
         state = (inclination = haskey(k, :inclination) ? float(k.inclination) : state.inclination,
@@ -730,7 +730,7 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
     cam_right, cam_up, cam_w = build_camera_basis(losv, uph; roll=roll)
 
     ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), collect(zrange),
-                        collect(center); dataranges=dataobject.ranges)
+                        _as_center(center); dataranges=dataobject.ranges)
     pivot = [(ranges[1] + ranges[2]) / 2, (ranges[3] + ranges[4]) / 2, (ranges[5] + ranges[6]) / 2]
     dr = dataobject.ranges
     covers(k) = ranges[2k-1] <= dr[2k-1] + 1e-10 && ranges[2k] >= dr[2k] - 1e-10

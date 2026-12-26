@@ -131,6 +131,7 @@ if isempty(_focus)
         tinclude("107_clump_files_tests.jl")        # data-free: clump files written by hand, columns by their names
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
+        tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (synthetic snapshots + stdin-driven batch flows)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities
         tinclude("68_offaxis_api_tests.jl")  # data-free: off-axis API surface (slice alias, view-specifier error)
         tinclude("69_config_tests.jl")  # data-free: ~/.mera.toml resolution, env precedence, legacy fallback
@@ -165,7 +166,6 @@ if isempty(_focus)
     # ------------------------------------------------------------------------
     @testset "Core Functionality" begin
         tinclude("03_data_readers.jl")
-        tinclude("64_datautils_coverage_tests.jl")  # data-utils: viewdata/infodata/mera_convert (RAMSES fixture)
         tinclude("04_basic_calculations.jl")
         tinclude("05_derived_variables.jl")
     end

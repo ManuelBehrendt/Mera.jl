@@ -70,7 +70,7 @@ function covering_grid_memory(obj, vars=:rho; lmax::Int=_cg_default_lmax(obj),
                               center=[0.,0.,0.], xrange=[missing,missing], yrange=[missing,missing],
                               zrange=[missing,missing], range_unit::Symbol=:standard, verbose::Bool=true)
     info = obj isa InfoType ? obj : obj.info
-    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     _, dims = _grid_dims(ranges, lmax)
     nvars = vars isa Symbol ? 1 : length(vars)
     ncells = prod(dims)
@@ -296,7 +296,7 @@ function covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}, units::Ab
     pflags = _periodic_flags(periodic)
     # a window that reaches past a face keeps its full width only if it is not clamped
     ranges, ranges_raw = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange),
-                                    collect(zrange), collect(center); unclamped=true)
+                                    collect(zrange), _as_center(center); unclamped=true)
     any(pflags) && (ranges = ranges_raw)
     return _covering_core(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges, pos_unit,
                           max_bytes, nothing, verbose, pflags)
@@ -311,7 +311,7 @@ function covering_grid(obj::PartDataType, vars::AbstractVector{Symbol}, units::A
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, verbose::Bool=true)
     length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
-    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     return _covering_core_particles(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges,
                                     pos_unit, max_bytes, nothing, verbose)
 end
@@ -389,7 +389,7 @@ function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, un
                pos_unit::Symbol=:standard, verbose::Bool=true)
     length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
     slice_axis in (:x, :y, :z) || throw(ArgumentError("slice_axis must be :x, :y or :z"))
-    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     # collapse the slice axis to one level-L cell at slice_pos (normalized fraction of the box)
     p = slice_unit === :standard ? Float64(slice_pos) :
         Float64(slice_pos) / (obj.boxlen * getfield(obj.scale, slice_unit))

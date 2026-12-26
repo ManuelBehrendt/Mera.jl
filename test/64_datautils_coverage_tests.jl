@@ -258,6 +258,36 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test u == "TB" && v ≈ round(2.0e12 / 1024.0^4, digits=3)
     end
 
+
+    @testset "the overview that a region prints" begin
+        c = Mera.createconstants()
+        info = Mera.InfoType()
+        info.boxlen = 48.0
+        info.scale  = Mera.createscales(c.kpc, c.mH, c.kpc / 1e5, c.mH * c.kpc^3, c)
+        printed(f, args...) = mktemp() do path, io
+            redirect_stdout(() -> f(info, args..., true), io)
+            close(io)
+            return read(path, String)
+        end
+        # up to version 1.12.1 a zero in the centre stopped with an UndefVarError
+        center = [24.0, 24.0, 0.0]
+        shown  = "center: [0.5, 0.5, 0.0] ==> [24.0 [kpc] :: 24.0 [kpc] :: 0.0 [kpc]]\n\ndomain:\n" *
+                 "xmin::xmax: 0.375 :: 0.625  \t==> 18.0 [kpc] :: 30.0 [kpc]\n"
+        text = printed(Mera.prepranges, center, 6.0, 0.0, :kpc)
+        @test startswith(text, shown) && endswith(text, "\n\nRadius: 6.0 [kpc]\n")
+        text = printed(Mera.prepranges, center, 6.0, 0.5, :kpc)
+        @test startswith(text, shown) && endswith(text, "\n\nRadius: 6.0 [kpc]\nHeight: 500.0 [pc]\n")
+        text = printed(Mera.prep_spherical_shellranges, center, 0.0, 6.0, :kpc)
+        @test startswith(text, shown)
+        @test endswith(text, "Inner radius: 0.0 [kpc]\nOuter radius: 6.0 [kpc]\nRadius diff: 6.0 [kpc]\n")
+        text = printed(Mera.prep_cylindrical_shellranges, center, 2.0, 6.0, 1.5, :kpc)
+        @test startswith(text, shown) && endswith(text, "Radius diff: 4.0 [kpc]\nHeight: 1.5 [kpc]\n")
+        limits = [-6.0, 6.0]
+        cuboid(info, verbose) = Mera.prepranges(info, :kpc, verbose, limits, limits, limits, center)
+        text = @test_logs (:warn, r"outside the simulation box") printed(cuboid)
+        @test startswith(text, shown) && endswith(text, "zmin::zmax: 0.0 :: 0.125  \t==> 0.0 [kpc] :: 6.0 [kpc]\n\n")
+    end
+
     @testset "miscellaneous: viewmodule / skiplines / getunit" begin
         # viewmodule prints and returns the export list
         local mlist

@@ -64,14 +64,7 @@ function periodic_recenter(m::DataMapsType; center::CenterType=[0., 0., 0.],
     direction in (:x, :y, :z) || error(
         "periodic_recenter: direction must be :x, :y or :z, got :$(direction).")
     L = m.boxlen
-    # centre in code units, following the same convention as the region functions
-    c = if center isa Array && length(center) == 1 && center[1] === :bc
-        fill(L / 2, 3)
-    else
-        conv = range_unit === :standard ? L : 1 / getfield(m.scale, range_unit)
-        Float64[(x === :bc ? 0.5 * L / conv : Float64(x)) * conv for x in center]
-    end
-    length(c) == 3 || error("periodic_recenter: center needs three components, got $(length(c)).")
+    c = center_in_standardnotation(m.info, center, range_unit) .* L        # in code units
 
     if verbose && isdefined(m.info, :boundaries) && m.info.boundaries === :nonperiodic
         @warn "[Mera]: this run is not periodic (&BOUNDARY_PARAMS closes every axis); " *

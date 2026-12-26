@@ -1,3 +1,27 @@
+# The overview that the region functions print: the centre, the limits and further lengths, as fractions
+# of the box and in units that are easy to read. A zero has no unit of its own and takes a common one.
+function show_region(info::InfoType, center, ranges, lengths::Pair{String}...)
+    readable(x) = humanize(Float64(x * info.boxlen), info.scale, 3, "length")
+    limits = filter(!iszero, ranges[[2, 4, 6, 1, 3, 5]])              # the upper ones first
+    common = isempty(limits) ? "x" : last(readable(first(limits)))
+    function named(x)
+        value, unit = readable(x)
+        return "$value [$(value == 0 ? common : unit)]"
+    end
+
+    if any(!iszero, center)
+        println("center: ", round.(center, digits=7), " ==> [", join(named.(center), " :: "), "]")
+        println()
+    end
+    println("domain:")
+    for (axis, low, high) in zip("xyz", ranges[1:2:5], ranges[2:2:6])
+        println(axis, "min::", axis, "max: ", round(low, digits=7), " :: ", round(high, digits=7),
+                "  \t==> ", named(low), " :: ", named(high))
+    end
+    println()
+    foreach(((what, x),) -> println(what, ": ", named(x)), lengths)
+end
+
 
 """
 cuboid ranges
@@ -111,41 +135,7 @@ function prepranges(    dataobject::InfoType,
     end
 
 
-    if verbose
-        if center != [0., 0., 0.]
-            print("center: $(round.(center, digits=7)) ")
-            center_val1, center_unit1= humanize(center[1] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val2, center_unit2= humanize(center[2] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val3, center_unit3= humanize(center[3] * dataobject.boxlen , dataobject.scale, 3, "length")
-            if center_val1 == 0. center_unit1 = xmax_unit end
-            if center_val2 == 0. center_unit2 = xmax_unit end
-            if center_val3 == 0. center_unit3 = xmax_unit end
-            print("==> [$center_val1 [$center_unit1] :: $center_val2 [$center_unit2] :: $center_val3 [$center_unit3]]\n")
-            println()
-        end
-
-        #println("domain \t \t \t \thuman-readable units")
-        println("domain:")
-
-        print("xmin::xmax: $(round(xmin, digits=7)) :: $(round(xmax, digits=7))  \t")
-        xmin_val, xmin_unit  = humanize(xmin * dataobject.boxlen, dataobject.scale, 3, "length")
-        xmax_val, xmax_unit  = humanize(xmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if xmin_val == 0. xmin_unit = xmax_unit end
-        print("==> $xmin_val [$xmin_unit] :: $xmax_val [$xmax_unit]\n")
-
-        print("ymin::ymax: $(round(ymin, digits=7)) :: $(round(ymax, digits=7))  \t")
-        ymin_val, ymin_unit  = humanize(ymin * dataobject.boxlen, dataobject.scale, 3, "length")
-        ymax_val, ymax_unit  = humanize(ymax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if ymin_val == 0. ymin_unit = xmax_unit end
-        print("==> $ymin_val [$ymin_unit] :: $ymax_val [$ymax_unit]\n")
-
-        print("zmin::zmax: $(round(zmin, digits=7)) :: $(round(zmax, digits=7))  \t")
-        zmin_val, zmin_unit  = humanize(zmin * dataobject.boxlen, dataobject.scale, 3, "length")
-        zmax_val, zmax_unit  = humanize(zmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if zmin_val == 0. zmin_unit = xmax_unit end
-        print("==> $zmin_val [$zmin_unit] :: $zmax_val [$zmax_unit]\n")
-        println()
-    end
+    verbose && show_region(dataobject, center, [xmin, xmax, ymin, ymax, zmin, zmax])
 
 
     ranges = [xmin, xmax, ymin, ymax, zmin, zmax]
@@ -220,46 +210,8 @@ function prepranges(    dataobject::InfoType,
     end
 
     if verbose
-        if center != [0., 0., 0.]
-            print("center: $(round.(center,digits=7)) ")
-            center_val1, center_unit1= humanize(center[1] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val2, center_unit2= humanize(center[2] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val3, center_unit3= humanize(center[3] * dataobject.boxlen , dataobject.scale, 3, "length")
-            if center_val1 == 0. center_unit1 = xmax_unit end
-            if center_val2 == 0. center_unit2 = xmax_unit end
-            if center_val3 == 0. center_unit3 = xmax_unit end
-            print("==> [$center_val1 [$center_unit1] :: $center_val2 [$center_unit2] :: $center_val3 [$center_unit3]]\n")
-            println()
-        end
-
-        #println("domain \t \t \t \thuman-readable units")
-        println("domain:")
-
-        print("xmin::xmax: $(round(xmin,digits=7)) :: $(round(xmax,digits=7))  \t")
-        xmin_val, xmin_unit  = humanize(xmin * dataobject.boxlen , dataobject.scale, 3, "length")
-        xmax_val, xmax_unit  = humanize(xmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if xmin_val == 0. xmin_unit = xmax_unit end
-        print("==> $xmin_val [$xmin_unit] :: $xmax_val [$xmax_unit]\n")
-
-        print("ymin::ymax: $(round(ymin,digits=7)) :: $(round(ymax,digits=7))  \t")
-        ymin_val, ymin_unit  = humanize(ymin * dataobject.boxlen, dataobject.scale, 3, "length")
-        ymax_val, ymax_unit  = humanize(ymax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if ymin_val == 0. ymin_unit = xmax_unit end
-        print("==> $ymin_val [$ymin_unit] :: $ymax_val [$ymax_unit]\n")
-
-        print("zmin::zmax: $(round(zmin,digits=7)) :: $(round(zmax,digits=7))  \t")
-        zmin_val, zmin_unit  = humanize(zmin * dataobject.boxlen, dataobject.scale, 3, "length")
-        zmax_val, zmax_unit  = humanize(zmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if zmin_val == 0. zmin_unit = xmax_unit end
-        print("==> $zmin_val [$zmin_unit] :: $zmax_val [$zmax_unit]\n")
-        println()
-
-        R_val, R_unit  = humanize(radius_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Radius: $R_val [$R_unit]")
-        if height != 0.
-            h_val, h_unit  = humanize(height_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-            println("Height: $h_val [$h_unit]")
-        end
+        lengths = height == 0. ? ("Radius" => radius_shift,) : ("Radius" => radius_shift, "Height" => height_shift)
+        show_region(dataobject, center, [xmin, xmax, ymin, ymax, zmin, zmax], lengths...)
     end
 
 
@@ -334,51 +286,9 @@ function prep_cylindrical_shellranges(    dataobject::InfoType,
         center  =  center / conv
     end
 
-    if verbose
-        if center != [0., 0., 0.]
-            print("center: $(round.(center,digits=7)) ")
-            center_val1, center_unit1= humanize(center[1] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val2, center_unit2= humanize(center[2] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val3, center_unit3= humanize(center[3] * dataobject.boxlen , dataobject.scale, 3, "length")
-            if center_val1 == 0. center_unit1 = xmax_unit end
-            if center_val2 == 0. center_unit2 = xmax_unit end
-            if center_val3 == 0. center_unit3 = xmax_unit end
-            print("==> [$center_val1 [$center_unit1] :: $center_val2 [$center_unit2] :: $center_val3 [$center_unit3]]\n")
-            println()
-        end
-
-        #println("domain \t \t \t \thuman-readable units")
-        println("domain:")
-
-        print("xmin::xmax: $(round(xmin,digits=7)) :: $(round(xmax,digits=7))  \t")
-        xmin_val, xmin_unit  = humanize(xmin * dataobject.boxlen , dataobject.scale, 3, "length")
-        xmax_val, xmax_unit  = humanize(xmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if xmin_val == 0. xmin_unit = xmax_unit end
-        print("==> $xmin_val [$xmin_unit] :: $xmax_val [$xmax_unit]\n")
-
-        print("ymin::ymax: $(round(ymin,digits=7)) :: $(round(ymax,digits=7))  \t")
-        ymin_val, ymin_unit  = humanize(ymin * dataobject.boxlen, dataobject.scale, 3, "length")
-        ymax_val, ymax_unit  = humanize(ymax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if ymin_val == 0. ymin_unit = xmax_unit end
-        print("==> $ymin_val [$ymin_unit] :: $ymax_val [$ymax_unit]\n")
-
-        print("zmin::zmax: $(round(zmin,digits=7)) :: $(round(zmax,digits=7))  \t")
-        zmin_val, zmin_unit  = humanize(zmin * dataobject.boxlen, dataobject.scale, 3, "length")
-        zmax_val, zmax_unit  = humanize(zmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if zmin_val == 0. zmin_unit = xmax_unit end
-        print("==> $zmin_val [$zmin_unit] :: $zmax_val [$zmax_unit]\n")
-        println()
-
-        Rin_val, Rin_unit  = humanize(radius_in_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Inner radius: $Rin_val [$Rin_unit]")
-        Rout_val, Rout_unit  = humanize(radius_out_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Outer radius: $Rout_val [$Rout_unit]")
-        radius_diff_shift = radius_out_shift - radius_in_shift
-        Rdiff_val, Rdiff_unit  = humanize(radius_diff_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Radius diff: $Rdiff_val [$Rdiff_unit]")
-        h_val, h_unit  = humanize(height_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Height: $h_val [$h_unit]")
-    end
+    verbose && show_region(dataobject, center, [xmin, xmax, ymin, ymax, zmin, zmax],
+                           "Inner radius" => radius_in_shift, "Outer radius" => radius_out_shift,
+                           "Radius diff" => radius_out_shift - radius_in_shift, "Height" => height_shift)
 
 
     # if xmin < 0. || ymin < 0. || zmin < 0. || xmax > 1. || ymax > 1. || zmax > 1.
@@ -448,49 +358,9 @@ function prep_spherical_shellranges(    dataobject::InfoType,
         center  =  center / conv
     end
 
-    if verbose
-        if center != [0., 0., 0.]
-            print("center: $(round.(center,digits=7)) ")
-            center_val1, center_unit1= humanize(center[1] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val2, center_unit2= humanize(center[2] * dataobject.boxlen , dataobject.scale, 3, "length")
-            center_val3, center_unit3= humanize(center[3] * dataobject.boxlen , dataobject.scale, 3, "length")
-            if center_val1 == 0. center_unit1 = xmax_unit end
-            if center_val2 == 0. center_unit2 = xmax_unit end
-            if center_val3 == 0. center_unit3 = xmax_unit end
-            print("==> [$center_val1 [$center_unit1] :: $center_val2 [$center_unit2] :: $center_val3 [$center_unit3]]\n")
-            println()
-        end
-
-        #println("domain \t \t \t \thuman-readable units")
-        println("domain:")
-
-        print("xmin::xmax: $(round(xmin,digits=7)) :: $(round(xmax,digits=7))  \t")
-        xmin_val, xmin_unit  = humanize(xmin * dataobject.boxlen , dataobject.scale, 3, "length")
-        xmax_val, xmax_unit  = humanize(xmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if xmin_val == 0. xmin_unit = xmax_unit end
-        print("==> $xmin_val [$xmin_unit] :: $xmax_val [$xmax_unit]\n")
-
-        print("ymin::ymax: $(round(ymin,digits=7)) :: $(round(ymax,digits=7))  \t")
-        ymin_val, ymin_unit  = humanize(ymin * dataobject.boxlen, dataobject.scale, 3, "length")
-        ymax_val, ymax_unit  = humanize(ymax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if ymin_val == 0. ymin_unit = xmax_unit end
-        print("==> $ymin_val [$ymin_unit] :: $ymax_val [$ymax_unit]\n")
-
-        print("zmin::zmax: $(round(zmin,digits=7)) :: $(round(zmax,digits=7))  \t")
-        zmin_val, zmin_unit  = humanize(zmin * dataobject.boxlen, dataobject.scale, 3, "length")
-        zmax_val, zmax_unit  = humanize(zmax * dataobject.boxlen, dataobject.scale, 3, "length")
-        if zmin_val == 0. zmin_unit = xmax_unit end
-        print("==> $zmin_val [$zmin_unit] :: $zmax_val [$zmax_unit]\n")
-        println()
-
-        Rin_val, Rin_unit  = humanize(radius_in_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Inner radius: $Rin_val [$Rin_unit]")
-        Rout_val, Rout_unit  = humanize(radius_out_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Outer radius: $Rout_val [$Rout_unit]")
-        radius_diff_shift = radius_out_shift - radius_in_shift
-        Rdiff_val, Rdiff_unit  = humanize(radius_diff_shift * dataobject.boxlen, dataobject.scale, 3, "length")
-        println("Radius diff: $Rdiff_val [$Rdiff_unit]")
-    end
+    verbose && show_region(dataobject, center, [xmin, xmax, ymin, ymax, zmin, zmax],
+                           "Inner radius" => radius_in_shift, "Outer radius" => radius_out_shift,
+                           "Radius diff" => radius_out_shift - radius_in_shift)
 
 
     # if xmin < 0. || ymin < 0. || zmin < 0. || xmax > 1. || ymax > 1. || zmax > 1.
@@ -503,41 +373,13 @@ end
 
 
 
-function prepboxcenter(dataobject::InfoType, range_unit::Symbol, center::CenterType)
+# `center` as three numbers in `range_unit`, with the box centre put in for :bc and :boxcenter
+function prepboxcenter(info::InfoType, range_unit::Symbol, center::CenterType)
     center = _as_center(center)
-
-    selected_unit = 1.
-    if range_unit != :standard
-        selected_unit = getunit(dataobject, range_unit)
-    end
-
-    # check for :bc, :boxcenter
-    Ncenter = length(center)
-    if Ncenter  == 1
-        if in(:bc, center) || in(:boxcenter, center)
-            if range_unit == :standard
-                bc = 0.5
-            else
-                bc = dataobject.boxlen * 0.5 * selected_unit # use range_unit
-            end
-            centerm = [bc, bc, bc]
-
-        end
-    else
-        centerm = zeros(Float64, length(center))
-        for i = 1:Ncenter
-            if center[i] == :bc || center[i] == :boxcenter
-                if range_unit == :standard
-                    bc =0.5
-                else
-                    bc = dataobject.boxlen * 0.5 * selected_unit # use range_unit
-                end
-                centerm[i] = bc
-            else
-                centerm[i] = center[i]
-            end
-        end
-    end
+    middle = range_unit === :standard ? 0.5 : 0.5 * info.boxlen * getunit(info, range_unit)
+    length(center) == 1 && _is_middle(center[1]) && return fill(middle, 3)
+    _is_position(center) || error("[Mera]: center must be [:bc] or a 3-element [x, y, z], not $center.")
+    centerm = Float64[_is_middle(c) ? middle : c for c in center]
 
     # With range_unit=:standard the centre is a BOX FRACTION in [0,1]. Passing code-unit
     # coordinates instead — the natural thing to do with a group-catalogue position like
@@ -556,56 +398,18 @@ function prepboxcenter(dataobject::InfoType, range_unit::Symbol, center::CenterT
         end
     end
 
-    return  centerm
-
+    return centerm
 end
 
 
-function prepboxcenter(dataobject::InfoType, selected_unit::Real, centerm::Any)
-    # Convert one `data_center` component (in its unit) to a FRACTIONAL box coordinate (0..1), to
-    # match the `center` produced by center_in_standardnotation in prepdatacenter. `selected_unit`
-    # is the physical-per-code factor (1 for :standard, where `centerm` is already in code units),
-    # so fractional = centerm / selected_unit / boxlen. (The old `centerm/boxlen * selected_unit`
-    # was only correct when selected_unit ≈ 1, i.e. :standard/:kpc on 1-code-length-=-1-kpc sims.)
-    if centerm == :bc || centerm == :boxcenter
-        return 0.5
-    end
-    return centerm / selected_unit / dataobject.boxlen
-end
-
-function prepdatacenter(dataobject::InfoType, center::CenterType, range_unit::Symbol, data_centerm::Array{<:Any,1}, data_center_unit::Symbol)
-    center = _as_center(center)
-    data_centerm = _as_center(data_centerm)
-
-    center = center_in_standardnotation(dataobject, center, range_unit)
-    selected_unit = 1.
-    if data_center_unit != :standard
-        selected_unit = getunit(dataobject, data_center_unit)
-    end
-
-    Ndc = length(center)
-    data_center = zeros(Float64, Ndc)
-    if  Ndc == 3
-        if data_centerm[1] === missing
-            data_center[1] = center[1]
-        else
-            data_center[1] = prepboxcenter(dataobject, selected_unit, data_centerm[1])
-        end
-
-        if data_centerm[2] === missing
-            data_center[2] = center[2]
-        else
-            data_center[2] = prepboxcenter(dataobject, selected_unit, data_centerm[2])
-        end
-
-        if data_centerm[3] === missing
-            data_center[3] = center[3]
-        else
-            data_center[3] = prepboxcenter(dataobject, selected_unit, data_centerm[3])
-        end
-    elseif Ndc == 1
-        data_center[1] = data_center[2] = data_center[3] = prepboxcenter(dataobject, selected_unit, data_centerm[1])
-    end
-
-    return data_center
+# The origin of the map axes as fractions of the box: `data_center` where it is given, else `center`.
+# Its unit `:standard` means code units here, while it means fractions of the box for `center`.
+function prepdatacenter(info::InfoType, center::CenterType, range_unit::Symbol, data_center::CenterType, data_center_unit::Symbol)
+    center      = center_in_standardnotation(info, center, range_unit)
+    data_center = _as_center(data_center)
+    length(data_center) == 1 && _is_middle(data_center[1]) && return [0.5, 0.5, 0.5]
+    length(data_center) == 3 || error("[Mera]: data_center must be [:bc] or a 3-element [x, y, z], not $data_center.")
+    in_code_units(d) = data_center_unit === :standard ? d : d / getunit(info, data_center_unit)
+    return Float64[d === missing ? c : _is_middle(d) ? 0.5 : in_code_units(d) / info.boxlen
+                   for (c, d) in zip(center, data_center)]
 end
