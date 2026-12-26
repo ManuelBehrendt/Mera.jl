@@ -744,6 +744,8 @@ function __init__()
     # be re-registered with a different convention via add_unit(:Zsun, 1/0.0134). Registered
     # before the quiet switch below: a quiet session needs the unit as much as any other.
     haskey(USER_UNITS, :Zsun) || add_unit(:Zsun, 1 / MERA_ZSUN_GFM)
+    # no load message while Julia only compiles a package or an extension that uses Mera
+    ccall(:jl_generating_output, Cint, ()) == 1 && return nothing
     # MERA_QUIET=1 silences the load message entirely — for scripts, pipelines, and anyone who
     # has Mera as a dependency and does not want another package's banner in their session.
     lowercase(get(ENV, "MERA_QUIET", "false")) in ("1", "true", "yes") && return nothing
