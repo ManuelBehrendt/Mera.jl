@@ -138,12 +138,6 @@ end
 _floatcolumns(c, valcols) = Vector{Float64}[(x = getproperty(c, v); x isa Vector{Float64} ? x : Vector{Float64}(x))
                                           for v in valcols]
 
-"Mera column of each RAMSES particle field (descriptor name); other fields keep their descriptor name."
-const _PARTCOL = Dict("position_x" => :x, "position_y" => :y, "position_z" => :z, "velocity_x" => :vx,
-    "velocity_y" => :vy, "velocity_z" => :vz, "mass" => :mass, "identity" => :id, "levelp" => :level,
-    "family" => :family, "tag" => :tag, "birth_time" => :birth, "metallicity" => :metals, "partp" => :partp)
-_partcol(name::AbstractString) = get(_PARTCOL, name, Symbol(name))
-
 "Number of records in a Fortran file (a particle file: 8 header records, then one per field)."
 function _nrecords(path)
     n = 0
@@ -168,7 +162,7 @@ function _particle_layout(info, pc)
     end
     names = ["position_x", "position_y", "position_z", "velocity_x", "velocity_y", "velocity_z",
              "mass", "identity", "levelp"]
-    types = [fill('d', 7); 'i'; 'i']
+    types = [fill('d', 7); eltype(pc.id) == Int64 ? 'q' : 'i'; 'i']        # 'q': RAMSES built with LONGINT
     extra = info.particles_variable_list[5:end]            # :birth, then :metals, :var7, ...
     d = _original_dir(info)
     # the birth time is in the files when the run had stars, even before the first one formed
@@ -278,7 +272,7 @@ function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothin
                       "legacy format: the files hold $nfile fields, the Mera data gives $(length(names))")
             end
             # partp of gas tracers is a memory index the writer recomputes; tracers attached to
-            # stars or other particles (family < 0) need the stored host identity, which Mera lacks
+            # stars or other particles (family < 0) need the stored identity of their host
             need = [_partcol(nm) for nm in names if nm != "partp"]
             if "partp" in names && !hasproperty(pc, :partp)
                 hosted = count(f -> f < 0, pc.family)
@@ -290,11 +284,7 @@ function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothin
             missing_ = [v for v in need if !hasproperty(pc, v) && !(v === :level && _uniform(info))]
             check("particle fields", isempty(missing_), isempty(missing_) ? "all $(length(need))" : "missing $missing_")
             np = length(pc.x)
-            pi = info.part_info
-            expected = pi.Npart > 0 ? pi.Npart :
-                       sum((getfield(pi, f) for f in (:Ndm, :Nstars, :Ncloud, :Ndebris, :Nother, :Nundefined,
-                            :other_tracer1, :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer));
-                           init=0)
+            expected = _particles_listed(info)
             if expected == 0 && np > 0
                 # older outputs have no header_*.txt; the count cannot be checked, the region can
                 check("particle count", true, "$np particles (not checkable: the output has no header_*.txt)")
@@ -461,8 +451,8 @@ function writeramses(ncpu::Integer; hydro, gravity=nothing, rt=nothing, particle
         names, types, legacy_particles = _particle_layout(info, pc)
         cols = AbstractVector[]
         for nm in names
-            if nm == "partp" && !hasproperty(pc, :partp)
-                push!(cols, zeros(Int32, length(pc.x)))      # gas tracers: filled per rank by the writer
+            if nm == "partp"        # the writer fills in the cells of gas tracers: never in the caller's data
+                push!(cols, hasproperty(pc, :partp) ? Int32.(pc.partp) : zeros(Int32, length(pc.x)))
             else
                 col = _partcol(nm)
                 push!(cols, col === :level && !hasproperty(pc, :level) && _uniform(info) ?

@@ -681,6 +681,14 @@ function _particle_header_varlist(tokens)
     return vl
 end
 
+# The number of particles of all kinds that header_XXXXX.txt lists; 0 without that file.
+function _particles_listed(info)
+    p = info.part_info
+    p.Npart > 0 && return p.Npart
+    return sum(f -> getfield(p, f), (:Ndm, :Nstars, :Ncloud, :Ndebris, :Nother, :Nundefined, :other_tracer1,
+                                     :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer))
+end
+
 function readparticlesfile1!(dataobject::InfoType)
     Npart = 0
     Ndm = 0
@@ -851,29 +859,13 @@ function readparticlesfile1!(dataobject::InfoType)
         end
         dataobject.nvarp = length(dataobject.particles_variable_list)
     else
-
-        if in(:metallicity, variable_descriptor_list)
-            pre_variable_list = [:position_x, :position_y, :position_z, :velocity_x, :velocity_y, :velocity_z,
-                                 :mass, :identity, :levelp, :birth_time, :metallicity, :family, :tag]
-            addvar_index = Int[]
-            for (i,ival) in enumerate(variable_descriptor_list)
-                if !in(ival, pre_variable_list)
-                    append!(addvar_index, [i])
-                end
-            end
-
-
-            particles_variable_list=[:vx, :vy, :vz, :mass, :family, :tag, :birth, :metals]
-            if length(addvar_index) != 0
-                addvar = variable_descriptor_list[addvar_index]
-                append!(particles_variable_list, addvar)
-            end
-            dataobject.particles_variable_list=particles_variable_list
-            dataobject.nvarp = length(particles_variable_list)
-        else
-            dataobject.particles_variable_list=[:vx, :vy, :vz, :mass, :family, :tag, :birth]
-            dataobject.nvarp = 7
-        end
+        # :family and :tag keep their places (:var5 and :var6), the fields that depend on how RAMSES
+        # was compiled come last, e.g. :potential or :partp
+        fields = [_partcol(string(name)) for name in variable_descriptor_list]
+        list = [:vx, :vy, :vz, :mass, :family, :tag, :birth]
+        :metals in fields && push!(list, :metals)
+        dataobject.particles_variable_list = union(list, setdiff(fields, (:x, :y, :z, :id, :level)))
+        dataobject.nvarp = length(dataobject.particles_variable_list)
 
         # todo: automatic detection of more variables
         #if (dnvar-3) > dataobject.nvarp + 7  # variables + (id,x,y,z,level,family,tag)

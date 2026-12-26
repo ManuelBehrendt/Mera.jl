@@ -126,6 +126,7 @@ if isempty(_focus)
         tinclude("102_old_mera_files_tests.jl")     # data-free: every reader takes a file written by Mera 1.7
         tinclude("103_defaults_tests.jl")           # data-free: the defaults that docs/src/llms.txt lists
         tinclude("104_documented_defaults_tests.jl")  # data-free: the defaults in the docstrings match the code
+        tinclude("105_reader_particles_tests.jl")   # data-free: particle files of every kind of run, written by hand
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities

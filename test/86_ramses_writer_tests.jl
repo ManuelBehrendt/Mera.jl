@@ -545,6 +545,8 @@ end
                     haskey(c.maxdiff, "rt") && @test maximum(c.maxdiff["rt"]) < 1e-13
                     @test c.nparticles[1] == c.nparticles[2] && c.particle_maxdiff == (0.0, 0.0) && c.sink_maxdiff == 0
                 end
+                # writing changed nothing in the data it was given
+                info.particles && @test L.particles.data == d.particles.data
                 # without `ordering`, writeramses keeps the ordering of the run the data came from
                 if strip(t.header.ordering) == "bisection"
                     Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do

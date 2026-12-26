@@ -31,24 +31,6 @@
     @test Mera._mhd_nodescriptor_varlist(13)[12:13] == [:var12, :var13]
 end
 
-@testset "Particle descriptor drives column names (data-free)" begin
-    pv = Mera._particle_varname
-    # descriptor (v1) layout reconstructed from part_file_descriptor.txt, with two
-    # custom fields beyond metallicity at read-index 9,10:
-    pvl = [:vx, :vy, :vz, :mass, :family, :tag, :birth, :metals, :chem_H, :chem_He]
-    @test pv(1, pvl, 1) == :vx && pv(1, pvl, 4) == :mass
-    @test pv(1, pvl, 7) == :birth && pv(1, pvl, 8) == :metals
-    @test pv(1, pvl, 9) == :chem_H && pv(1, pvl, 10) == :chem_He   # custom fields keep their real names…
-    # …instead of the positional :varN fallback that lost them before:
-    @test pv(1, pvl, 9) != Symbol("var9")
-    # family/tag (indices 5,6) are key columns, never emitted as data vars:
-    @test pv(1, pvl, 5) === nothing && pv(1, pvl, 6) === nothing
-    # out-of-range custom field (descriptor shorter than read-index) → safe :varN fallback:
-    @test pv(1, [:vx, :vy, :vz, :mass, :family, :tag, :birth], 9) == Symbol("var9")
-    # legacy v0 layout stays positional (no descriptor names):
-    @test pv(0, Symbol[], 5) == :birth && pv(0, Symbol[], 6) == Symbol("var6")
-end
-
 if !DATA_AVAILABLE
     @warn "Skipping data-awareness data tests - simulation data not available"
     @test_skip "Simulation data not available"
