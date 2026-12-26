@@ -119,47 +119,38 @@ end
 
 
 """
-    storageoverview(dataobject::InfoType; verbose::Bool=true)
+    storageoverview(info::InfoType; verbose::Bool=true) -> Dict
 
-Provide a storage overview for loaded data, showing memory usage and data structure information.
+Show how much disc space an output takes, per kind of file, before anything is loaded.
 
-# Arguments  
-- `dataobject::InfoType`: Simulation info object
-- `verbose`: Control level of output detail
+# Arguments
+- `info::InfoType`: the output, from [`getinfo`](@ref).
+- `verbose::Bool = true`: print the overview.
 
-# Description
-Displays comprehensive information about the storage characteristics of the selected simulation
-output. It helps users understand the resource requirements and structure of their data.
-
-For **RAMSES** outputs it tallies the on-disc size per file type — folder total, and the `amr`,
-`hydro`, `gravity`, `particle`, `clump`, `rt` and `sink` files present — returned in a `Dict`. For
-**other codes** (GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo) every quantity is packed into one file
-or folder, so a per-datatype split is not meaningful; instead the snapshot's disc footprint is reported
-under `:snapshot` (the file size for a single-file snapshot, else the folder total).
+# Returns
+A `Dict` with the sizes in bytes. For **RAMSES** the keys are `:folder` (all files of the output),
+`:amr`, `:hydro`, `:gravity`, `:particle`, `:clump`, `:rt` and `:sink`, with 0 for a kind that the output
+does not have. The files of an output written in IO groups (`group_00001`, ...) are counted as well.
+**Other codes** pack every quantity into one file or folder, so there is only `:snapshot`, the size of
+that file or folder.
 
 # Examples
 ```julia
-# Get storage overview for hydro data
-storageoverview(info, true)
+julia> storageoverview(info);                          # prints the overview
 
-# Brief storage information
-storageoverview(info, false)
+julia> sizes = storageoverview(info, verbose=false);
+
+julia> sizes[:hydro] / 1024^3                          # hydro files in GB
 ```
+
+See also [`usedmemory`](@ref) for the memory of loaded data.
 """
 function storageoverview(dataobject::InfoType; verbose::Bool=true)
-    # todo simplyfy to single function calls
-
     verbose = checkverbose(verbose)
-    dictoutput = Dict()
-
-    output = dataobject.output
     if verbose
-        printstyled("Overview of the used disc space for output: [$output]\n", bold=true, color=:normal)
+        printstyled("Overview of the used disc space for output: [$(dataobject.output)]\n", bold=true, color=:normal)
         printstyled("------------------------------------------------------\n", bold=true, color=:normal)
     end
-    #path = dataobject.path
-    #fnames = createpath(output, path)
-    #println(fnames)
     fnames = dataobject.fnames
 
     # External (non-RAMSES) snapshots have no per-datatype RAMSES output directory — those codes pack
@@ -176,114 +167,28 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
                     isfolder ? "  (folder total; the per-datatype breakdown is RAMSES-specific)" : "")
             println(); println("mtime: ", dataobject.mtime); println("ctime: ", dataobject.ctime)
         end
-        dictoutput[:snapshot] = sz
-        return dictoutput
+        return Dict{Any,Any}(:snapshot => sz)
     end
 
-    all_files = readdir(fnames.output)
-    folder = filesize.(  fnames.output .* "/" .* all_files)
-    folder_size = sum( folder )
-    folder_mean = mean( folder )
-    folder_value, folder_unit =  usedmemory(folder_size, false)
-    folder_meanvalue, folder_meanunit =  usedmemory(folder_mean, false)
-    if verbose
-        println( "Folder:         ", round(folder_value,digits=2),   " ", folder_unit,  " \t<", round(folder_meanvalue, digits=2),  " ", folder_meanunit,">/file" )
+    # the files of the output, also those in the folders of the IO groups
+    folders = [fnames.output; filter(d -> isdir(d) && startswith(basename(d), "group_"), readdir(fnames.output; join=true))]
+    files   = filter(isfile, reduce(vcat, readdir.(folders; join=true)))
+    sizes(prefix) = [filesize(f) for f in files if startswith(basename(f), prefix)]
+    function show_sizes(label, bytes)
+        total, unit    = usedmemory(sum(bytes), false)
+        each, eachunit = usedmemory(sum(bytes) / length(bytes), false)
+        println(rpad(label, 16), round(total, digits=2), " ", unit, " \t<", round(each, digits=2), " ", eachunit, ">/file")
     end
 
-    amr_files = all_files[ startswith.(all_files, "amr_") ]
-    amr = filesize.( fnames.output .* "/" .* amr_files )
-    amr_size = sum( amr )
-    amr_mean = mean( amr )
-    amr_value, amr_unit =  usedmemory(amr_size, false)
-    amr_meanvalue, amr_meanunit =  usedmemory(amr_mean, false)
-    if verbose
-        println( "AMR-Files:      ", round(amr_value, digits=2),     " ", amr_unit,     " \t<", round(amr_meanvalue, digits=2),     " ", amr_meanunit,">/file" )
-    end
-
-    if dataobject.hydro
-        hydro_files = all_files[ startswith.(all_files, "hydro_") ]
-        hydro = filesize.( fnames.output .* "/" .* hydro_files )
-        hydro_size = sum( hydro )
-        hydro_mean = mean( hydro )
-        hydro_value, hydro_unit =  usedmemory(hydro_size, false)
-        hydro_meanvalue, hydro_meanunit =  usedmemory(hydro_mean, false)
-        if verbose
-            println( "Hydro-Files:    ", round(hydro_value, digits=2),   " ", hydro_unit,   " \t<", round(hydro_meanvalue, digits=2),   " ", hydro_meanunit,">/file" )
-        end
-    else
-        hydro_size = 0.
-    end
-
-    if dataobject.gravity
-        gravity_files = all_files[ startswith.(all_files, "grav_") ]
-        gravity = filesize.(fnames.output .* "/" .* gravity_files )
-        gravity_size = sum( gravity )
-        gravity_mean = mean( gravity )
-        gravity_value, gravity_unit =  usedmemory(gravity_size, false)
-        gravity_meanvalue, gravity_meanunit =  usedmemory(gravity_mean, false)
-        if verbose
-            println( "Gravity-Files:  ", round(gravity_value, digits=2), " ", gravity_unit, " \t<", round(gravity_meanvalue, digits=2), " ", gravity_meanunit,">/file" )
-        end
-    else
-        gravity_size = 0.
-    end
-
-    if dataobject.particles
-        particle_files = all_files[ startswith.(all_files, "part_") ]
-        particle = filesize.( fnames.output .* "/" .* particle_files )
-        particle_size = sum( particle )
-        particle_mean = mean( particle )
-        particle_value, particle_unit =  usedmemory(particle_size, false)
-        particle_meanvalue, particle_meanunit =  usedmemory(particle_mean, false)
-        if verbose
-            println( "Particle-Files: ", round(particle_value, digits=2)," ", particle_unit," \t<", round(particle_meanvalue, digits=2)," ", particle_meanunit,">/file" )
-        end
-    else
-        particle_size = 0.
-    end
-
-    if dataobject.clumps
-        clump_files = all_files[ startswith.(all_files, "clump_") ]
-        clump = filesize.( fnames.output .* "/" .* clump_files )
-        clump_size = sum( clump )
-        clump_mean = mean( clump )
-        clump_value, clump_unit =  usedmemory(clump_size, false)
-        clump_meanvalue, clump_meanunit =  usedmemory(clump_mean, false)
-        if verbose
-            println( "Clump-Files:    ", round(clump_value, digits=2),   " ", clump_unit,   " \t<", round(clump_meanvalue, digits=2),   " ", clump_meanunit,">/file" )
-        end
-    else
-        clump_size = 0.
-    end
-
-    if dataobject.rt
-        rt_files = all_files[ startswith.(all_files, "rt_") ]
-        rt = filesize.( fnames.output .* "/" .* rt_files )
-        rt_size = sum( rt )
-        rt_mean = mean( rt )
-        rt_value, rt_unit =  usedmemory(rt_size, false)
-        rt_meanvalue, rt_meanunit =  usedmemory(rt_mean, false)
-        if verbose
-            println( "RT-Files:       ", round(rt_value, digits=2),   " ", rt_unit,   " \t<", round(rt_meanvalue, digits=2),   " ", rt_meanunit,">/file" )
-        end
-    else
-        rt_size = 0.
-    end
-
-
-    # todo: check for sink files
-    if dataobject.sinks
-        sink_files = all_files[ startswith.(all_files, "sink_") ]
-        sink = filesize.( fnames.output .* "/" .* sink_files )
-        sink_size = sum( sink )
-        sink_mean = mean( sink )
-        sink_value, sink_unit =  usedmemory(sink_size, false)
-        sink_meanvalue, sink_meanunit =  usedmemory(sink_mean, false)
-        if verbose
-            println( "Sink-Files:    ", round(sink_value, digits=2),   " ", sink_unit,   " \t<", round(sink_meanvalue, digits=2),   " ", sink_meanunit,">/file" )
-        end
-    else
-        sink_size = 0.
+    result = Dict{Any,Any}(:folder => sum(sizes("")))
+    verbose && show_sizes("Folder:", sizes(""))
+    for (key, label, prefix, there) in ((:amr, "AMR", "amr_", true), (:hydro, "Hydro", "hydro_", dataobject.hydro),
+            (:gravity, "Gravity", "grav_", dataobject.gravity), (:particle, "Particle", "part_", dataobject.particles),
+            (:clump, "Clump", "clump_", dataobject.clumps), (:rt, "RT", "rt_", dataobject.rt),
+            (:sink, "Sink", "sink_", dataobject.sinks))
+        bytes = there ? sizes(prefix) : Int[]
+        result[key] = isempty(bytes) ? 0. : sum(bytes)
+        verbose && !isempty(bytes) && show_sizes("$label-Files:", bytes)
     end
 
     if verbose
@@ -292,19 +197,7 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
         println("mtime: ", dataobject.mtime)
         println("ctime: ", dataobject.ctime)
     end
-
-    # prepare output
-    dictoutput[:folder] = folder_size
-    dictoutput[:amr] = amr_size
-    dictoutput[:hydro] = hydro_size
-    dictoutput[:gravity] = gravity_size
-    dictoutput[:particle] = particle_size
-    dictoutput[:clump] = clump_size
-    dictoutput[:rt] = rt_size
-    dictoutput[:sink] = sink_size
-
-    return dictoutput
-
+    return result
 end
 
 

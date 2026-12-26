@@ -192,6 +192,27 @@ using Random
         end
     end
 
+    @testset "storageoverview counts every file, in $(n == 0 ? "one folder" : "groups of $n")" for n in (0, 1, 3)
+        path, ncpu, expected = mktempdir(), 7, Dict{Symbol,Int}()
+        folder(r) = mkpath(joinpath(path, "output_00007", n == 0 ? "" : "group_" * lpad(cld(r, n), 5, '0')))
+        for (key, name, size) in ((:amr, "amr", 1000), (:hydro, "hydro", 700), (:gravity, "grav", 400), (:particle, "part", 90))
+            foreach(r -> write(joinpath(folder(r), "$(name)_00007.out0000$r"), zeros(UInt8, size + r)), 1:ncpu)
+            expected[key] = ncpu * size + sum(1:ncpu)
+        end
+        write(joinpath(folder(1), "info_00007.txt"), "x"^50)
+        expected[:folder] = sum(values(expected)) + 50
+        info = Mera.InfoType()
+        info.output, info.path, info.fnames, info.simcode = 7, path, Mera.createpath(7, path), "RAMSES"
+        info.hydro = info.gravity = info.particles = true
+        info.clumps = info.rt = info.sinks = false
+        info.mtime = info.ctime = Mera.Dates.now()
+        text = tempname()
+        found = open(io -> redirect_stdout(() -> storageoverview(info), io), text, "w")
+        @test all(found[key] == size for (key, size) in expected)
+        @test found[:clump] == found[:rt] == found[:sink] == 0 && !occursin("NaN", read(text, String))
+        @test found == storageoverview(info, verbose=false)
+    end
+
     @testset "numbers as ranges" begin
         @test Mera._number_ranges([1, 2, 3, 7, 9, 10]) == "1-3, 7, 9-10"
         @test Mera._number_ranges([5]) == "5" && Mera._number_ranges(Int[]) == ""
