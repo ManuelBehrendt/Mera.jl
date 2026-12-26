@@ -49,7 +49,7 @@ function _card_res(c::ProjectionCard, info=nothing)
     u = length(c.pxsize) > 1 ? c.pxsize[2] : :standard
     (v isa Real && v > 0) || return c.res
     f = try
-        u === :standard ? 1.0 : Float64(getfield(info.scale, u))
+        getunit(info, u)
     catch
         return c.res
     end

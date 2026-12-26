@@ -790,7 +790,7 @@ function Mera._plot_amr(ov::NamedTuple; unit::Symbol=:standard, size=(1500, 480)
     col(k) = collect(Mera.IndexedTables.select(t, k))
     lv     = col(:level)
     pos(v) = [x > 0 ? Float64(x) : NaN for x in v]          # log axes cannot show zero
-    scale  = unit === :standard ? 1.0 : getproperty(ov.info.scale, unit)
+    scale  = getunit(ov.info, unit)
     ulabel = unit === :standard ? "code units" : string(unit)
     sizes  = [Mera.Printf.@sprintf("%.3g", c * scale) for c in col(:cellsize)]
 

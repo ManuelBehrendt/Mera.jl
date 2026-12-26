@@ -2,6 +2,7 @@
 #
 #   unit dimension   a unit must have the dimension of its quantity, in every mode, as in getvar
 #   unit factor      squared velocities, quantities in physical units and fields of the user get it once
+#   length units     a typo in the unit of an extent, a grid or a slice is named, and own units work
 #   empty data       a clear ArgumentError instead of a BoundsError or "no finite values to bin"
 #   log axis         every call says how many values of which quantity a log axis leaves out
 #
@@ -170,6 +171,36 @@ end
             @test getvar(gas, :n_HII, :_pc_per_litre) ≈ getvar(gas, :n_HII) .* 1e3
         finally
             delete_unit(:_pc_per_litre)
+        end
+    end
+end
+
+# The extent of a map or a grid, the place of a slice, a cell of `clumping`: these units took no unit
+# of the user, and a typo gave "ScalesType003 has no field".
+@testset "units of lengths" begin
+    info = _pc_load(:sedov3d_amr)
+    if info === nothing
+        @test_skip "sedov3d_amr not available"
+    else
+        gas = gethydro(info, verbose=false, show_progress=false)
+        map = projection(gas, :sd; _PC_KW...)
+        box = info.boxlen
+        calls = Dict(
+            "getextent"     => u -> getextent(map, u)[2],
+            "volumerender"  => u -> getextent(volumerender(gas, :rho; res=16, verbose=false), u)[2],
+            "covering_grid" => u -> covering_grid(gas, :rho; lmax=3, pos_unit=u, verbose=false).extent[2],
+            "slice"         => u -> sum(slice(gas, :rho; lmax=3, slice_pos=0.25box * getunit(info, u), slice_unit=u, verbose=false).grid[:rho]),
+            "clumping"      => u -> clumping(gas; grid=0.25box * getunit(info, u), grid_unit=u, verbose=false).C,
+            "profile"       => u -> maximum(profile(map, :sd; xunit=u).x))
+        add_unit(:_two_kpc, 0.5info.scale.kpc)
+        try
+            for (name, f) in calls
+                @test_throws "is not a known unit" f(:kpcc)
+                scales = name in ("slice", "clumping") ? 1 : 0.5           # these two take a length, the others give one
+                @test f(:_two_kpc) ≈ scales * f(:kpc)
+            end
+        finally
+            delete_unit(:_two_kpc)
         end
     end
 end

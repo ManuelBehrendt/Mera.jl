@@ -800,7 +800,7 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
         vv = getvar(obj, [:vx, :vy, :vz], :cm_s)
         et = obj isa HydroDataType ? getvar(obj, :etherm, :erg)[idx] : zeros(length(idx))
         em = _emag_cgs(obj)[idx]                                                     # magnetic energy (erg), 0 if no B
-        poscm = Float64(getfield(obj.scale, :cm) / getfield(obj.scale, pos_unit))   # pos_unit → cm
+        poscm = getunit(obj.info, :cm) / getunit(obj.info, pos_unit)   # pos_unit → cm
         eps2 = (Float64(softening) * poscm)^2                                        # ε² in cm²
         bargs = (mg=mg, vx=vv[:vx][idx], vy=vv[:vy][idx], vz=vv[:vz][idx], et=et, em=em, poscm=poscm,
                  Gc=obj.info.constants.G, egrav=egrav, direct_max=direct_max, eps2=eps2, grav=nothing)
@@ -1575,7 +1575,7 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
             append!(bvx, vv[:vx][ix]); append!(bvy, vv[:vy][ix]); append!(bvz, vv[:vz][ix])
             append!(bet, o isa HydroDataType ? getvar(o, :etherm, :erg)[ix] : zeros(length(ix)))
             append!(bem, _emag_cgs(o)[ix])
-            poscm = Float64(getfield(o.scale, :cm) / getfield(o.scale, pos_unit)); Gc = o.info.constants.G
+            poscm = getunit(o.info, :cm) / getunit(o.info, pos_unit); Gc = o.info.constants.G
         end
     end
     meta = (dim=Symbol("3D-multi"), components=Tuple(names), threshold=:per_component,

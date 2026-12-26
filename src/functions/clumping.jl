@@ -97,8 +97,7 @@ function clumping(dataobject::DataSetType;
     end
 
     # ---- fixed grid -------------------------------------------------------------------
-    L = Float64(grid) * (grid_unit === :standard ? 1.0 :
-                         1.0 / getfield(dataobject.scale, grid_unit))     # code length
+    L = Float64(grid) / getunit(dataobject.info, grid_unit)              # code length
     L > 0 || throw(ArgumentError("clumping: grid must be a positive length, got $grid."))
 
     x = getvar(dataobject, :x, mask=mask)
@@ -111,7 +110,7 @@ function clumping(dataobject::DataSetType;
     cs = try; getvar(dataobject, :cellsize, mask=mask); catch; Float64[]; end
     if !isempty(cs) && L < median(cs)
         @warn "clumping: grid = $grid $grid_unit is BELOW the median cell size " *
-              "($(round(median(cs) * (grid_unit === :standard ? 1.0 : getfield(dataobject.scale, grid_unit)), sigdigits=4)) $grid_unit). " *
+              "($(round(median(cs) * getunit(dataobject.info, grid_unit), sigdigits=4)) $grid_unit). " *
               "Cells larger than a bin are deposited whole into one bin, so this resolves the " *
               "deposition rather than the gas. Use a grid at or above the cell scale."
     end

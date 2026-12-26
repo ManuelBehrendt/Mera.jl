@@ -472,7 +472,7 @@ the centre-relative extent (`proj.cextent`). Equivalent to `proj.extent .* proj.
 """
 function getextent(proj::DataMapsType, unit::Symbol=:standard; center::Bool=false)
     e = center ? proj.cextent : proj.extent
-    return unit === :standard ? copy(e) : e .* getfield(proj.scale, unit)
+    return e .* getunit(proj.info, unit)
 end
 
 

@@ -162,7 +162,7 @@ function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int
     @inbounds for vi in 1:nv, idx in eachindex(wsum)
         grids[vi][idx] = wsum[idx] > 0 ? grids[vi][idx]/wsum[idx] : NaN   # uncovered output cells → NaN
     end
-    boxcm = obj.boxlen * (pos_unit === :standard ? 1.0 : getfield(obj.scale, pos_unit))
+    boxcm = obj.boxlen * getunit(obj.info, pos_unit)
     extent = [ranges[1], ranges[2], ranges[3], ranges[4], ranges[5], ranges[6]] .* boxcm
     cellsize = boxcm / 2.0^L
     gdict = Dict{Symbol,Array{Float64}}(); udict = Dict{Symbol,Symbol}()
@@ -232,7 +232,7 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
         end
     end
 
-    boxcm = bl * (pos_unit === :standard ? 1.0 : getfield(obj.scale, pos_unit))
+    boxcm = bl * getunit(obj.info, pos_unit)
     extent = [ranges[1], ranges[2], ranges[3], ranges[4], ranges[5], ranges[6]] .* boxcm
     cellsize = boxcm / 2.0^L
     gdict = Dict{Symbol,Array{Float64}}(); udict = Dict{Symbol,Symbol}()
@@ -392,7 +392,7 @@ function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, un
     ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     # collapse the slice axis to one level-L cell at slice_pos (normalized fraction of the box)
     p = slice_unit === :standard ? Float64(slice_pos) :
-        Float64(slice_pos) / (obj.boxlen * getfield(obj.scale, slice_unit))
+        Float64(slice_pos) / (obj.boxlen * getunit(obj.info, slice_unit))
     p = clamp(p, 0.0, 1.0 - 2.0^(-lmax))
     d = _axis_dim(slice_axis); lo = 2d - 1
     icell = floor(Int, p * 2.0^lmax)                       # global level-L index of the slab

@@ -244,7 +244,7 @@ function sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit::Sy
             error("sfr_snapshot: mask length $(length(mask)) ≠ number of particles $(length(age))")
         star = star .& mask
     end
-    yr_per_unit = Float64(getfield(p.scale, :yr) / getfield(p.scale, time_unit))   # window·this → yr
+    yr_per_unit = getunit(p.info, :yr) / getunit(p.info, time_unit)   # window·this → yr
     ws = windows isa Real ? [Float64(windows)] : Float64.(collect(windows))
     sfrw = [sum(massv[star .& (age .>= 0.0) .& (age .<= w)]) / (w * yr_per_unit) for w in ws]
     Mstar  = sum(massv[star])

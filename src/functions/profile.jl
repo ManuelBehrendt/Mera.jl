@@ -509,7 +509,7 @@ function _bootstrap_rng(nboot::Int, ci::Symbol, seed::Int)
 end
 
 # physical-per-code factor for a length unit on a map (:standard → 1)
-_lenfac(scale, u::Symbol) = u === :standard ? 1.0 : Float64(getfield(scale, u))
+_lenfac(scale, u::Symbol) = u === :standard ? 1.0 : Float64(_resolve_unit(scale, u))
 
 """
     profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,

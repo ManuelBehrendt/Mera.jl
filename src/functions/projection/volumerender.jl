@@ -105,8 +105,7 @@ function Base.show(io::IO, m::VolumeRenderType)
     m.supersample > 1 && print(io, ", supersample ", m.supersample)
 end
 
-getextent(m::VolumeRenderType, unit::Symbol=:standard) =
-    unit === :standard ? copy(m.extent) : m.extent .* getfield(m.scale, unit)
+getextent(m::VolumeRenderType, unit::Symbol=:standard) = m.extent .* getunit(m.info, unit)
 
 # ------------------------------------------------------------------------------------
 #  The look
