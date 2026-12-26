@@ -21,11 +21,8 @@ _mera_cache_enabled() = get(ENV, "MERA_CACHE_ENABLED", "true") == "true"
 """
     enhanced_fortran_read(file_path, read_function; use_cache=true)
 
-Read a Fortran record file through Mera's buffered, optionally cached IO path, applying
-`read_function` to the opened stream.
-
-An internal helper behind the RAMSES readers rather than something to call directly; caching
-is additionally gated by `configure_mera_io(cache=…)` and `ENV["MERA_CACHE_ENABLED"]`.
+Return `read_function(file_path)` and keep the result until the file changes. The readers of Mera do not
+use it; `configure_mera_io(cache=false)` or `ENV["MERA_CACHE_ENABLED"]="false"` turn the cache off.
 """
 function enhanced_fortran_read(file_path::String, read_function::Function; use_cache=true)
     # Check cache first for repeated reads
@@ -71,12 +68,10 @@ end
 """
     clear_mera_cache!()
 
-Empty the cache of simulation metadata that Mera keeps between [`getinfo`](@ref) calls, and
-report how many entries were dropped.
+Empty the cache for files and print how many entries were dropped.
 
-Useful when a simulation folder changed on disk during a session and you want the next
-`getinfo` to re-read it rather than reuse what it saw earlier. See
-[`show_mera_cache_stats`](@ref) to inspect the cache first.
+The getters do not use this cache: [`getinfo`](@ref) and the readers read the files of the simulation at
+every call, so a change on disc is seen at once. See [`show_mera_cache_stats`](@ref).
 
 Returns `nothing`.
 """
@@ -93,11 +88,8 @@ end
 """
     show_mera_cache_stats()
 
-Print what the simulation-metadata cache currently holds: the number of entries and the path
-behind each one.
-
-Use it to check whether a [`getinfo`](@ref) call was served from cache before reaching for
-[`clear_mera_cache!`](@ref).
+Print the files in the cache that [`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it
+is empty unless your own code fills it.
 
 Returns `nothing`.
 """

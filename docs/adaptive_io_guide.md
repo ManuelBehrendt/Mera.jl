@@ -1,5 +1,9 @@
 # Adaptive I/O Optimization Guide
 
+> **These settings do not change how fast Mera loads data.** They are recommendations, kept in
+> environment variables that Mera's readers do not use. What makes loading faster: a smaller region or
+> level range, only the variables you need, more threads (`max_threads`) and Mera files (`savedata`).
+
 ## Overview
 
 Mera.jl now includes intelligent I/O optimization that automatically detects your simulation characteristics and configures optimal buffer sizes for maximum performance.

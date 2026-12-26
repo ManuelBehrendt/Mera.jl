@@ -1,75 +1,28 @@
-"""
-# Mera I/O Configuration Module
-
-This module provides easy-to-use functions for configuring Mera's I/O performance
-optimizations. It includes automatic detection, manual configuration, and 
-performance monitoring tools.
-
-## Quick Start
-
-```julia
-using Mera
-
-# Automatic optimization (recommended)
-optimize_mera_io("/path/to/simulation", 300)
-
-# Manual configuration
-configure_mera_io(buffer_size="128KB", cache=true, large_buffers=true)
-
-# Check current settings
-show_mera_config()
-```
-
-## Functions
-
-- `optimize_mera_io()` - Automatic optimization based on simulation analysis
-- `configure_mera_io()` - Manual configuration with user-friendly parameters
-- `show_mera_config()` - Display current I/O configuration
-- `reset_mera_io()` - Reset to default settings
-- `benchmark_mera_io()` - Performance testing and optimization
-"""
+# The recommendation of adaptive_io.jl under names for users, and by hand. See the note there.
 
 """
-    optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false)
+    optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false) -> Bool
 
-Automatically optimize Mera I/O settings based on your simulation characteristics.
+Recommend a buffer size for the files of an output and store it in environment variables: 32 KB below
+50 files, 64 KB below 200, 128 KB below 500, 256 KB below 1000, 512 KB above.
 
-This is the easiest way to get optimal performance - just provide your simulation 
-path and output number, and Mera will analyze your data and apply the best settings.
+$(_IO_SETTINGS_NOTE)
 
 # Arguments
-- `simulation_path`: Path to your RAMSES simulation directory
-- `output_num`: Output number to analyze (e.g., 300)
-- `benchmark=false`: Set to `true` to run performance benchmarks for fine-tuning
-- `quiet=false`: Set to `true` to suppress output messages
+- `simulation_path`: the folder with the RAMSES outputs
+- `output_num`: the number of the output, e.g. 300
+- `benchmark=false`: also time one load for each buffer size, see [`benchmark_mera_io`](@ref)
+- `quiet=false`: print nothing
 
 # Returns
-- `true` if optimization was successful, `false` otherwise
+- `true` when the settings were stored, `false` when the output could not be analysed
 
 # Examples
 ```julia
-# Basic automatic optimization
-optimize_mera_io("/path/to/simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulation", 300)
 
-# With benchmarking for maximum performance
-optimize_mera_io("/path/to/simulations/mw_L10", 300, benchmark=true)
-
-# Quiet mode for scripts
-optimize_mera_io("/path/to/sim", 300, quiet=true)
+optimize_mera_io("/path/to/simulation", 300, quiet=true)
 ```
-
-# What it does
-1. Analyzes your simulation (file count, sizes, AMR structure)
-2. Recommends optimal buffer size based on simulation characteristics
-3. Enables file metadata caching for faster repeat operations
-4. Optionally benchmarks different settings to find the absolute best performance
-
-# Simulation size recommendations
-- Small (< 50 files): 32KB buffer
-- Medium (50-200 files): 64KB buffer  
-- Large (200-500 files): 128KB buffer
-- Very large (500-1000 files): 256KB buffer
-- Huge (> 1000 files): 512KB buffer
 """
 function optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false)
     return smart_io_setup(simulation_path, output_num, benchmark=benchmark, verbose=!quiet)
@@ -78,35 +31,22 @@ end
 """
     configure_mera_io(; buffer_size="auto", cache=true, large_buffers=true, show_config=true)
 
-Manually configure Mera I/O settings with user-friendly parameters.
+Store I/O settings by hand in the environment variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and
+`MERA_LARGE_BUFFERS`.
+
+$(_IO_SETTINGS_NOTE)
 
 # Arguments
-- `buffer_size`: Buffer size as string ("32KB", "64KB", "128KB", "256KB", "512KB") or "auto"
-- `cache=true`: Enable file metadata caching for faster repeat operations
-- `large_buffers=true`: Enable large buffer optimizations
-- `show_config=true`: Display the applied configuration
+- `buffer_size`: one of "16KB", "32KB", "64KB", "128KB", "256KB", "512KB", "1MB", "2MB", or "auto" for 64KB
+- `cache=true`, `large_buffers=true`: the two switches
+- `show_config=true`: print the settings
 
 # Examples
 ```julia
-# Use 128KB buffer with caching
 configure_mera_io(buffer_size="128KB")
 
-# Disable caching
 configure_mera_io(buffer_size="64KB", cache=false)
-
-# Maximum performance for very large simulations
-configure_mera_io(buffer_size="512KB", cache=true, large_buffers=true)
-
-# Minimal settings for small simulations
-configure_mera_io(buffer_size="32KB", large_buffers=false)
 ```
-
-# Buffer size recommendations
-- `"32KB"`: Small simulations (< 50 CPU files)
-- `"64KB"`: Medium simulations (50-200 CPU files) - Default
-- `"128KB"`: Large simulations (200-500 CPU files)
-- `"256KB"`: Very large simulations (500-1000 CPU files)
-- `"512KB"`: Huge simulations (> 1000 CPU files)
 
 Returns `true`.
 """
@@ -145,10 +85,9 @@ end
 """
     show_mera_config()
 
-Display current Mera I/O configuration settings.
+Print the I/O settings that [`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
 
-Shows buffer size, caching status, and performance-related settings in a 
-user-friendly format.
+$(_IO_SETTINGS_NOTE)
 
 # Example
 ```julia
@@ -207,10 +146,9 @@ end
 """
     reset_mera_io()
 
-Reset Mera I/O settings to default values.
+Set the I/O settings of [`configure_mera_io`](@ref) back to their defaults and empty the cache.
 
-This clears any custom buffer sizes, disables optimizations, and clears the cache.
-Useful if you want to start fresh or if you're experiencing issues.
+$(_IO_SETTINGS_NOTE)
 
 # Example
 ```julia
@@ -253,10 +191,12 @@ end
     benchmark_mera_io(simulation_path::String, output_num::Int; 
                      test_sizes=["32KB", "64KB", "128KB", "256KB"])
 
-Benchmark different I/O configurations to find optimal settings for your specific simulation.
+Load the levels up to 6 of an output once for each buffer size, print the times and store the size of the
+fastest load, see [`benchmark_buffer_sizes`](@ref).
 
-This function tests various buffer sizes with your actual data to determine
-which configuration gives the best performance on your system.
+$(_IO_SETTINGS_NOTE)
+
+To measure how fast your storage and your threads read an output, use [`run_reading_benchmark`](@ref).
 
 # Arguments
 - `simulation_path`: Path to your RAMSES simulation directory
@@ -275,17 +215,8 @@ results = benchmark_mera_io("/path/to/simulation", 300)
 results = benchmark_mera_io("/path/to/simulation", 300, 
                            test_sizes=["64KB", "128KB", "256KB", "512KB"])
 
-# Access results
-optimal_buffer = results["optimal_buffer_size"]
-performance_gain = results["performance_improvement"]
+results["optimal_buffer_size"]
 ```
-
-# What it does
-1. Tests each buffer size with your actual simulation data
-2. Measures getinfo() and gethydro() performance
-3. Identifies the optimal buffer size for your system
-4. Automatically applies the best settings
-5. Returns detailed performance comparison
 """
 function benchmark_mera_io(simulation_path::String, output_num::Int; 
                           test_sizes=["32KB", "64KB", "128KB", "256KB"])
@@ -338,9 +269,9 @@ end
 """
     mera_io_status()
 
-Quick status check of Mera I/O configuration and performance.
+Return the settings of [`show_mera_config`](@ref) as one line of text.
 
-Returns a summary of current settings and cache performance in a compact format.
+$(_IO_SETTINGS_NOTE)
 
 # Example
 ```julia

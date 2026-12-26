@@ -71,15 +71,7 @@ IOBenchmark
 benchmarkplot
 filesystem_info
 allocated_cpus
-benchmark_mera_io
-benchmark_buffer_sizes
 ```
-
-## I/O tuning
-
-Buffer sizes and caching interact with thread count on a networked or slow filesystem; these
-are documented with the rest of the I/O controls in the
-[Mera-Files API](mera_files.md#I/O-tuning).
 
 ## Related
 
