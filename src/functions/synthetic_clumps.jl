@@ -42,7 +42,6 @@ const _BG     = 1.0                   # uniform background overdensity (code den
 const _FLOOR  = 8.0                   # a cell "belongs" to a clump above this overdensity
 
 const SYNTH_FILE = "mera_synthetic_clumps.jld2"
-const SYNTH_URL  = "https://github.com/ManuelBehrendt/Mera.jl/releases/download/synthetic-data-v1/" * SYNTH_FILE
 
 # self-consistent, data-free unit system (1 code length = 1 kpc, 1 code vel = 1 km/s,
 # 1 code density = m_H, so nH ≈ 0.76·rho_code and T follows from p/rho).
@@ -280,9 +279,11 @@ Generate the synthetic field with [`synthetic_clumps`](@ref) and write it to
 `path/mera_synthetic_clumps.jld2` (LZ4-compressed). Returns the file path. Stores the
 `gas`, `particles` and `truth` objects; reload with [`load_synthetic_clumps`](@ref).
 """
-function save_synthetic_clumps(path::AbstractString="."; seed::Int=1)
+save_synthetic_clumps(path::AbstractString="."; seed::Int=1) = _write_synthetic_clumps(joinpath(path, SYNTH_FILE), seed)
+
+function _write_synthetic_clumps(fn, seed)
     F = synthetic_clumps(seed=seed)
-    fn = joinpath(path, SYNTH_FILE)
+    mkpath(dirname(abspath(fn)))
     JLD2.jldopen(fn, "w"; compress=JLD2Lz4.Lz4Filter()) do f
         f["gas"]       = F.gas
         f["particles"] = F.particles
@@ -293,29 +294,34 @@ function save_synthetic_clumps(path::AbstractString="."; seed::Int=1)
 end
 
 """
-    load_synthetic_clumps(file_or_dir="."; download=false, url=Mera.SYNTH_URL) -> NamedTuple
+    load_synthetic_clumps(file_or_dir="."; download=false, url=nothing) -> NamedTuple
 
 Load the synthetic clump field, returning `(; gas, particles, truth)`. `file_or_dir` is
 either the `.jld2` file itself or a directory containing `mera_synthetic_clumps.jld2`.
 
-With `download=true` the file is fetched from `url` (the GitHub release asset) when it is not
-already present locally. The stored objects are standard Mera data types, so every Mera verb
-(`getvar`, `projection`, `clumpfind`, …) works on them — `using Mera` is all that is needed.
+With `download=true` a missing file is made first: built on the spot, which takes a few seconds and
+gives the same field as [`synthetic_clumps`](@ref), or fetched from `url` when one is given. The stored
+objects are standard Mera data types, so every Mera verb (`getvar`, `projection`, `clumpfind`, …) works
+on them.
 
 ```julia
-D = load_synthetic_clumps(tempdir(); download=true)   # fetch once, then load
+D = load_synthetic_clumps(tempdir(); download=true)   # makes the file once, then loads it
 clumpfind(D.gas, ThresholdFoF(:rho; threshold=5.0, linking_length=2.0/2^7))
 ```
 """
 function load_synthetic_clumps(file_or_dir::AbstractString="."; download::Bool=false,
-                               url::AbstractString=SYNTH_URL)
+                               url::Union{AbstractString,Nothing}=nothing)
     fn = isdir(file_or_dir) ? joinpath(file_or_dir, SYNTH_FILE) : file_or_dir
     if download && !isfile(fn)
-        mkpath(dirname(abspath(fn)))
-        Downloads.download(url, fn)
+        if url === nothing
+            _write_synthetic_clumps(fn, 1)
+        else
+            mkpath(dirname(abspath(fn)))
+            Downloads.download(url, fn)
+        end
     end
-    isfile(fn) || error("synthetic-clump file not found: $fn — regenerate with " *
-                        "save_synthetic_clumps(), or pass download=true to fetch it.")
+    isfile(fn) || error("synthetic-clump file not found: $fn. Make it with save_synthetic_clumps(), " *
+                        "or pass download=true.")
     return JLD2.jldopen(fn, "r") do f
         (; gas=f["gas"], particles=f["particles"], truth=f["truth"])
     end

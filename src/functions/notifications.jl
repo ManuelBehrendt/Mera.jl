@@ -237,6 +237,11 @@ function _zulip_post_bytes end
 const _MAIL_SENDER = Ref{Any}((address, text) ->
     open(io -> write(io, text), `mail -s "MERA" $address`, "w"))
 
+# What a folder contributes to a message: the files whose names `pattern` matches, newest first
+const _IMAGE_FILES = r"\.(png|jpg|jpeg|gif|svg|webp|bmp|tiff|tif)$"i
+_files_in_folder(folder, pattern::Regex) =
+    sort!(filter(f -> isfile(f) && occursin(pattern, basename(f)), readdir(folder, join=true)); by=mtime, rev=true)
+
 # A message leaves this computer: write the home folder as `~`, so it does not name the user's
 # folders. File names in warnings are given without their folder.
 _redact_home(text::AbstractString) =
@@ -300,6 +305,7 @@ File Attachments (optional):
 - image_path: Single image file to attach
 - attachments: Vector of file paths to attach (multiple files)
 - attachment_folder: Path to folder - all image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
+- file_pattern: Regular expression for the files of attachment_folder, if you want others than the images
 - max_attachments: Maximum number of files to attach when using attachment_folder (default: 10)
  - max_file_size: Maximum file size in bytes for non-image attachments (default: 25_000_000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits – typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
 
@@ -378,7 +384,7 @@ julia> notifyme(msg="Function output:", capture_output=() -> sum(rand(100)))
 """
 function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notification", 
                   image_path=nothing, attachments=nothing, attachment_folder=nothing, 
-                  max_attachments=10, max_file_size=25_000_000, capture_output=nothing, start_time=nothing,
+                  file_pattern::Regex=_IMAGE_FILES, max_attachments=10, max_file_size=25_000_000, capture_output=nothing, start_time=nothing,
                   include_timing=false, timing_details=false, exception_context=nothing,
                   include_stacktrace=true)
     
@@ -577,35 +583,20 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
     # Add files from folder if specified
     if attachment_folder !== nothing
         if isdir(attachment_folder)
-            # Define supported image extensions
-            image_extensions = [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp", ".tiff", ".tif"]
-            
-            # Get all files in the folder
-            all_files = []
-            try
-                all_files = readdir(attachment_folder, join=true)
+            found = try
+                _files_in_folder(attachment_folder, file_pattern)
             catch e
                 msg = msg * "\n\n⚠️ Warning: Could not read attachment folder: $(basename(rstrip(attachment_folder, '/'))) (Error: $e)"
+                String[]
             end
-            
-            # Filter for image files
-            image_files = filter(f -> isfile(f) && any(lowercase(splitext(f)[2]) .== image_extensions), all_files)
-            
-            # Sort by modification time (newest first) and limit count
-            try
-                image_files = sort(image_files, by=f -> stat(f).mtime, rev=true)
-                if length(image_files) > max_attachments
-                    msg = msg * "\n\n📁 Note: Found $(length(image_files)) image files in folder, attaching newest $max_attachments"
-                    image_files = image_files[1:max_attachments]
-                elseif length(image_files) > 0
-                    msg = msg * "\n\n📁 Found $(length(image_files)) image files in folder: $(attachment_folder)"
-                end
-            catch e
-                msg = msg * "\n\n⚠️ Warning: Error sorting files in folder: $e"
+            kind = file_pattern == _IMAGE_FILES ? "image files" : "files"
+            if length(found) > max_attachments
+                msg = msg * "\n\n📁 Note: Found $(length(found)) $kind in folder, attaching newest $max_attachments"
+                found = found[1:max_attachments]
+            elseif !isempty(found)
+                msg = msg * "\n\n📁 Found $(length(found)) $kind in folder: $(attachment_folder)"
             end
-            
-            # Add to attachment list
-            append!(files_to_attach, image_files)
+            append!(files_to_attach, found)
         else
             msg = msg * "\n\n⚠️ Warning: Attachment folder not found: $attachment_folder"
         end
@@ -682,11 +673,9 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                 attachment_links = String[]
                 for (i, file_path) in enumerate(files_to_attach)
                     try
-                        file_ext = lowercase(splitext(file_path)[2])
-                        image_extensions = [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp", ".tiff", ".tif"]
                         optimized_path = file_path
                         was_optimized = false
-                        if file_ext in image_extensions
+                        if occursin(_IMAGE_FILES, file_path)
                             optimized_path, was_optimized = optimize_image_for_zulip(file_path, max_dimension=1024, max_file_size=1_000_000)
                         else
                             file_size = stat(optimized_path).size
@@ -771,9 +760,9 @@ multiple files (plots, data, results) at once.
 
 **Parameters:**
 - msg: Message to send
-- folder: Path to folder containing files to attach
-- file_pattern: Pattern to match files (default: images only)
-- max_files: Maximum number of files to attach (default: 10)
+- source: Folder with the files to attach, or a list of files
+- file_pattern: Regular expression for the files of the folder (default: images only)
+- max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
 - zulip_channel: Zulip channel/stream name (default: "results")
 - zulip_topic: Zulip topic name (default: "Analysis Results")
 
@@ -796,15 +785,17 @@ warning. Images are resized and compressed toward 1 MB instead.
 Returns `nothing`.
 """
 function send_results(msg::String, source; 
-                     file_pattern=r"\.(png|jpg|jpeg|gif|svg|webp|bmp|tiff|tif)$"i,
+                     file_pattern::Regex=_IMAGE_FILES,
                      max_files=10,
                      max_file_size=25_000_000,
                      zulip_channel="results", 
                      zulip_topic="Analysis Results")
-    if isa(source, String) && isdir(source)
+    if source isa AbstractString
+        isdir(source) || error("send_results: \"$source\" is not a folder; give single files as a list, [\"plot.png\"]")
         # Source is a folder - attach matching files
         notifyme(msg=msg, 
                 attachment_folder=source, 
+                file_pattern=file_pattern,
                 max_attachments=max_files,
                 max_file_size=max_file_size,
                 zulip_channel=zulip_channel, 

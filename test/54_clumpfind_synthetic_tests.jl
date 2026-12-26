@@ -191,7 +191,7 @@
         end
     end
 
-    @testset "downloadable dataset round-trips (save -> load)" begin
+    @testset "the dataset round-trips (save -> load)" begin
         dir = mktempdir()
         fn  = save_synthetic_clumps(dir)
         @test isfile(fn)
@@ -200,6 +200,11 @@
         @test length(D.particles.data) == length(part.data)
         # the reloaded object behaves identically under clumpfind
         @test clumpfind(D.gas, fof()).nclumps == clumpfind(gas, fof()).nclumps
+        # download=true makes a missing file without a network, in a folder or under a name of its own
+        for place in (mktempdir(), joinpath(mktempdir(), "new", "field.jld2"))
+            @test load_synthetic_clumps(place; download=true).gas.data == gas.data
+        end
+        @test_throws "not found" load_synthetic_clumps(mktempdir())
     end
 
     @testset "HDBSCAN runs with noise labels (no out-of-bounds)" begin

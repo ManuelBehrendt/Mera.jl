@@ -769,6 +769,24 @@ end
     end
     @test length(sent) == 3 && occursin("Block", sent[1]) && occursin("Argument", sent[2])
     @test occursin("no method matching msum(::Vector{Int64})", sent[3]) && !occursin("999", sent[3])
+
+    # a folder gives its images, or the files that `file_pattern` names; a folder that is not there is an error
+    empty!(sent); dir = mktempdir()
+    foreach(f -> write(joinpath(dir, f), "x"), ["a.png", "b.JPG", "table.csv", "notes.txt"])
+    @test sort(basename.(Mera._files_in_folder(dir, Mera._IMAGE_FILES))) == ["a.png", "b.JPG"]
+    Mera._MAIL_SENDER[] = (address, text) -> push!(sent, text)
+    try
+        withenv("MERA_CONFIG" => cfg, "MERA_EMAIL_TO" => "someone@example.org", "MERA_ZULIP_DRY_RUN" => "true") do
+            send_results("Images", dir)
+            send_results("Tables", dir; file_pattern=r"\.csv$")
+            send_results("Many", dir; file_pattern=r".", max_files=3)
+            @test_throws "is not a folder" send_results("Nowhere", joinpath(dir, "plots"))
+        end
+    finally
+        Mera._MAIL_SENDER[] = old_sender
+    end
+    @test occursin("Found 2 image files", sent[1]) && occursin("Found 1 files", sent[2])
+    @test occursin("Found 4 files in folder, attaching newest 3", sent[3])
 end
 
 end  # @testset "I/O and Notifications"
