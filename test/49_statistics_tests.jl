@@ -56,6 +56,18 @@ end
     @test maximum(pk.pdf) ≈ 1                            # :peak      → max = 1
     @test sum(c.pdf) ≈ sum(w) rtol=1e-6                  # :count     → Σ = total weight
     @test_throws ErrorException Mera._weighted_pdf(v, w; kw..., norm=:bogus)
+
+    # a range that starts at zero has no place on a log axis: it starts at the smallest value then
+    a, b = Mera._weighted_pdf(v, w; bins=12), Mera._weighted_pdf(v, w; bins=12, valrange=(0, maximum(v)))
+    @test a.edges == b.edges && a.pdf == b.pdf
+    @test Mera._weighted_pdf(v, w; bins=12, valrange=(-1, maximum(v))).edges == a.edges
+    @test_throws ArgumentError Mera._weighted_pdf(v, w; valrange=(2.0, 1.0))
+    @test_throws ArgumentError Mera._weighted_pdf(v, w; valrange=(0, 1e-30))            # ends below all values
+    # one value everywhere (uniform initial conditions) fills one bin
+    for logbins in (true, false)
+        one = Mera._weighted_pdf(fill(3.0, 5), ones(5); bins=10, logbins, norm=:probability)
+        @test count(>(0), one.pdf) == 1 && sum(one.pdf) ≈ 1
+    end
 end
 
 # The default `norm=:density` with `logbins` is a density per dex, so `sum(pdf) != 1` — it is

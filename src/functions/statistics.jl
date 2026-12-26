@@ -17,16 +17,18 @@ function _weighted_pdf(values::AbstractVector{<:Real}, weights::AbstractVector{<
         throw(ArgumentError("values and weights must have equal length"))
     keep = isfinite.(values) .& isfinite.(weights) .& (weights .> 0)
     logbins && (keep = keep .& (values .> 0))
-    ax = logbins ? log10.(float.(values[keep])) : float.(values[keep])
+    x  = float.(values[keep])
     ww = float.(weights[keep])
-    isempty(ax) && error(logbins ?
+    isempty(x) && error(logbins ?
         "pdf: no positive values to log-bin — use logbins=false for signed quantities " *
         "(e.g. the potential :epot, velocities)." :
         "pdf: no finite, positively-weighted samples.")
-    lo, hi = valrange === nothing ? extrema(ax) :
-             (logbins ? (log10(float(valrange[1])), log10(float(valrange[2]))) :
-                        (float(valrange[1]), float(valrange[2])))
-    hi > lo || error("pdf: degenerate value range ($lo, $hi).")
+    # the range by the rules of `profile`: a lower end of 0 or below becomes the smallest value on a log
+    # axis, and data with one value everywhere get a range around it
+    axis = logbins ? log10 : identity
+    edges = _bin_edges(x, valrange, logbins ? :log : :linear, bins; verbose=false)
+    lo, hi = axis(first(edges)), axis(last(edges))
+    ax = axis.(x)
     Δ = (hi - lo) / bins
     counts = zeros(Float64, bins)
     @inbounds for i in eachindex(ax)
@@ -79,7 +81,8 @@ Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
     * `:peak` — shape only, scaled so `maximum(pdf) == 1`.
     * `:count` (`:none`) — raw weighted counts, `sum(pdf) ==` total weight.
 - `logbins` — log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
-- `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range).
+- `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range). With
+  `logbins`, a `min` of 0 or below means the smallest positive value.
 - `unit` — unit of `quantity`; `mask` — restrict to selected cells/particles.
 - `verbose` — accepted as in the other Mera functions; `pdf` prints nothing.
 
