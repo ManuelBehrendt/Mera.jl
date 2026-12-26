@@ -234,9 +234,10 @@ The full docstring is `?name` in Julia; the rules and the traps are in llms.txt.
 After the functions come the quantities of `getvar`, those of `projection`, and the units.
 """
 
-const EXPLAINED_IN_HEADER = ("verbose", "show_progress=true", "max_threads=Threads.nthreads()", "myargs", "mask")
-is_explained(keyword, default) = keyword == "verbose" ? default != "false" :
-                                 keyword in EXPLAINED_IN_HEADER || "$keyword=$default" in EXPLAINED_IN_HEADER
+# The keywords the header explains. `verbose` is listed where a function is silent by default.
+is_explained(keyword, default) =
+    keyword in ("mask", "myargs") || (keyword == "verbose" && default != "false") ||
+    "$keyword=$default" in ("show_progress=true", "max_threads=Threads.nthreads()")
 
 # Defaults that stand for "not given"; `:__same__` is that of a unit which follows another one.
 const NOT_GIVEN = ("", "nothing", "missing", "[missing, missing]", "[missing, missing, missing]", ":__same__")
@@ -258,30 +259,36 @@ The keywords of one entry: `name=default` for those with a default, the names of
 whether there may be more, because the function hands `kwargs...` on and its docstring says so too.
 """
 function keyword_lists(name, doc, defs)
-    rows = [(string(k), default_text(d), isempty(x.positional) ? "" : argument_type(x.positional[1]), d === REQUIRED)
+    uses = [(keyword=string(k), default=default_text(d), type=first_type(x), required=d === REQUIRED)
             for x in defs for (k, d) in x.keywords]
-    if any(row -> is_splat(row[1]), rows)      # the code does not name those keywords here, the docstring does
-        known = Set(first.(rows))
-        append!(rows, [(string(k), default_text(d), "", false)
+    if any(u -> is_splat(u.keyword), uses)     # the code does not name those keywords here, the docstring does
+        known = Set(u.keyword for u in uses)
+        append!(uses, [(keyword=string(k), default=default_text(d), type="", required=false)
                        for (k, d) in documented_keywords(name, doc.text) if string(k) ∉ known])
     end
     set, optional = String[], String[]
-    for k in unique(first.(rows))
-        (is_splat(k) || startswith(k, "_")) && continue
-        mine = filter(row -> row[1] == k, rows)
-        all(row -> row[4], mine) && continue                                # shown in the calling form
-        values = unique(row -> row[2], filter(row -> row[2] ∉ NOT_GIVEN, mine))
-        if isempty(values)
-            is_explained(k, "") || push!(optional, k)
-        elseif !is_explained(k, values[1][2])
-            others = [isempty(type) ? default : "$type: $default" for (_, default, type) in values[2:end]]
-            push!(set, string(k, "=", values[1][2], isempty(others) ? "" : " (" * join(others, ", ") * ")"))
+    for keyword in unique(u.keyword for u in uses)
+        (is_splat(keyword) || startswith(keyword, "_")) && continue
+        mine = filter(u -> u.keyword == keyword, uses)
+        all(u -> u.required, mine) && continue                               # shown in the calling form
+        different = unique(u -> u.default, filter(u -> u.default ∉ NOT_GIVEN, mine))
+        if isempty(different)
+            is_explained(keyword, "") || push!(optional, keyword)
+        elseif !is_explained(keyword, first(different).default)
+            push!(set, string(keyword, "=", first(different).default, exceptions(different[2:end])))
         end
     end
-    in_code = any(x -> !isempty(x.keywords) && !any(is_splat ∘ first, x.keywords), defs)
-    in_docs = !any(((form, _),) -> occursin(r"\.\.\.|…|<", form), calling_forms(first(split_docstring(doc.text)), name))
-    return set, optional, !(in_code || in_docs)
+    complete_in_code = any(x -> !isempty(x.keywords) && !any(is_splat ∘ first, x.keywords), defs)
+    complete_in_docs = !any(((form, _),) -> occursin(r"\.\.\.|…|<", form),
+                            calling_forms(first(split_docstring(doc.text)), name))
+    return set, optional, !(complete_in_code || complete_in_docs)
 end
+
+first_type(x::Definition) = isempty(x.positional) ? "" : argument_type(first(x.positional))
+
+# ` (PartDataType: false)`, the defaults for other types of the first argument
+exceptions(uses) = isempty(uses) ? "" :
+    string(" (", join((isempty(u.type) ? u.default : "$(u.type): $(u.default)" for u in uses), ", "), ")")
 
 "The calling forms of one entry, with the keywords that must be given."
 function form_texts(name, doc, defs)
