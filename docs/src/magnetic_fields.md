@@ -81,8 +81,8 @@ info = getinfo(2, "$MERA_EXAMPLES/RAMSES-PUBLIC/ramses_abc_flow");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-26T20:42:01.801
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-26T11:15:57.600
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T15:14:12.234
@@ -208,11 +208,12 @@ fig
 ![](magnetic_fields_files/magnetic_fields_11_1.png)
 
 A projection sums along the line of sight, so it averages away some of the structure. To see a
-plane of the box instead, restrict the third axis: this is a slice one cell thick.
+plane of the box instead, restrict the third axis. The range counts from `center`, so `[0, dz]` is the
+layer of cells just above the middle of the box, one cell thick.
 
 ```julia
-dz = info.boxlen / 2^info.levelmin          # one cell at the coarse level
-sl = projection(gas, :bmag; zrange=[0.5 - dz/2, 0.5 + dz/2], center=[:bc],
+dz = 1 / 2^info.levelmin          # one cell at the coarse level, as a fraction of the box
+sl = projection(gas, :bmag; zrange=[0, dz], center=[:bc],
                 range_unit=:standard, verbose=false, show_progress=false)
 
 fig = Figure(size=(440, 380))
@@ -302,8 +303,8 @@ fraction for the cells the boundary cuts, a magnetic energy summed over a sphere
 inside the sphere, not the energy of every cell the sphere touches.
 
 ```julia
-# The region constructors are lowercase, so no qualification is needed even with
-# plotting package is loaded. `sphere` is unambiguous either way.
+# The region constructors are lowercase, so `sphere` is clear even when a plotting
+# package with its own `Sphere` is loaded.
 region = sphere(0.3; center=[:bc], range_unit=:standard)
 
 sph = subregion(gas, region, verbose=false)
@@ -315,8 +316,8 @@ println("  counting whole cells: ",
 ```
 
 ```
-cells in the sphere   : 4632
-magnetic energy       : 0.000906972
+cells in the sphere   : 4680
+magnetic energy       : 0.000906953
   counting whole cells: 0.000891642
 ```
 

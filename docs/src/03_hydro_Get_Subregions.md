@@ -90,7 +90,7 @@ println("box size     : ", round(gas.boxlen * kpc, sigdigits=4), " kpc, centre [
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
 cells loaded : 18966620
 box size     : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
 ```
@@ -532,12 +532,12 @@ fig
 
 ```
 nsub  columns/cell    r = 10 kpc   r = 1.5 kpc   time, r = 10
-1     4                -0.0026 %         2.6 %         0.19 s
-2     16               -0.0021 %        0.79 %         0.23 s
-4     64               0.00062 %        0.19 %         0.26 s
-8     256              0.00013 %       0.023 %         0.21 s
-16    1024              2.5e-5 %       0.016 %         0.42 s
-32    4096              1.3e-5 %     0.00018 %         0.74 s
+1     4                -0.0026 %         2.6 %         0.27 s
+2     16               -0.0021 %        0.79 %         0.18 s
+4     64               0.00062 %        0.19 %          0.3 s
+8     256              0.00013 %       0.023 %         0.37 s
+16    1024              2.5e-5 %       0.016 %         0.35 s
+32    4096              1.3e-5 %     0.00018 %          0.8 s
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_20_3.webp)
@@ -1552,7 +1552,7 @@ fig
 map mass removed by the display clip : 0.4 %  (cosmetic only: msum is untouched)
 ```
 
-![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_70_2.webp)
+![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_70_3.webp)
 
 ## Step 10. Regions with a purpose
 

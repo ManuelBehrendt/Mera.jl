@@ -119,11 +119,12 @@ fig
 ```
 
 A projection sums along the line of sight, so it averages away some of the structure. To see a
-plane of the box instead, restrict the third axis: this is a slice one cell thick.
+plane of the box instead, restrict the third axis. The range counts from `center`, so `[0, dz]` is the
+layer of cells just above the middle of the box, one cell thick.
 
 ```julia
-dz = info.boxlen / 2^info.levelmin          # one cell at the coarse level
-sl = projection(gas, :bmag; zrange=[0.5 - dz/2, 0.5 + dz/2], center=[:bc],
+dz = 1 / 2^info.levelmin          # one cell at the coarse level, as a fraction of the box
+sl = projection(gas, :bmag; zrange=[0, dz], center=[:bc],
                 range_unit=:standard, verbose=false, show_progress=false)
 
 fig = Figure(size=(440, 380))
@@ -196,8 +197,8 @@ fraction for the cells the boundary cuts, a magnetic energy summed over a sphere
 inside the sphere, not the energy of every cell the sphere touches.
 
 ```julia
-# The region constructors are lowercase, so no qualification is needed even with
-# plotting package is loaded. `sphere` is unambiguous either way.
+# The region constructors are lowercase, so `sphere` is clear even when a plotting
+# package with its own `Sphere` is loaded.
 region = sphere(0.3; center=[:bc], range_unit=:standard)
 
 sph = subregion(gas, region, verbose=false)
