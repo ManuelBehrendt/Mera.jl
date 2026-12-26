@@ -28,6 +28,14 @@ function _edges_by_step(lo::Float64, hi::Float64, Δ::Float64)
     length(e) < 2 ? [lo, hi] : e
 end
 
+# A range for data that hold one value: about `width` wide, with the value in the middle of a bin, so
+# that rounding noise does not spread it over two.
+function _range_around(value, width, n::Int, binsize)
+    step, bins = binsize === nothing ? (width / n, n) : (Float64(binsize), ceil(Int, width / binsize))
+    lo = value - (cld(bins, 2) - 0.5) * step
+    return lo, lo + bins * step
+end
+
 # bin edges: linear, :log (low edge clamped to smallest positive), or :equal (quantile-spaced, so
 # every bin holds ~the same number of points). `binsize` (opt-in) sets a fixed bin WIDTH instead of a
 # count: in xunit for linear, a dex (log10) step for :log, and disallowed for :equal.
@@ -70,6 +78,9 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
         lo, hi = Float64(rng[1]), Float64(rng[2])
         (isfinite(lo) && isfinite(hi)) || throw(ArgumentError("binning range must be finite (got lo=$lo, hi=$hi)"))
     end
+    # One value everywhere up to rounding (uniform density, isothermal gas) gets a range around it, not
+    # bins that divide the rounding noise. A wave with an amplitude of 1e-6 keeps its own range.
+    one_value(lo, hi) = rng === nothing && hi - lo <= 1e-10 * max(abs(lo), abs(hi))
     if scale === :log
         if lo <= 0                                   # clamp low edge to the smallest positive value
             pos = filter(x -> isfinite(x) && x > 0, v)
@@ -78,8 +89,7 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
             _log_drop_note(v, name, verbose)
         end
         hi <= 0 && throw(ArgumentError("log-scale upper bound must be positive (got $hi)"))
-        # every value the same (uniform initial conditions): one dex around it, so it lands in a bin
-        rng === nothing && hi == lo && ((lo, hi) = (lo / sqrt(10.0), hi * sqrt(10.0)))
+        one_value(lo, hi) && ((lo, hi) = 10.0 .^ _range_around(log10(lo), 1.0, n, binsize))
         hi <= lo && throw(ArgumentError("log-scale range is empty: lo=$lo ≥ hi=$hi"))
         e = binsize === nothing ? collect(10.0 .^ range(log10(lo), log10(hi), length=n+1)) :
                                   10.0 .^ _edges_by_step(log10(lo), log10(hi), Float64(binsize))   # binsize = dex step
@@ -103,10 +113,7 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
     scale in (:linear,) || throw(ArgumentError("scale must be :linear, :log or :equal (got :$scale)"))
     # strictly-increasing range (the :log branch guards its own at line 41); a reversed/degenerate
     # linear range would otherwise build collapsed or decreasing edges and silently mis-bin.
-    if rng === nothing && hi == lo                 # every value the same: a range centred on it
-        δ = lo == 0 ? 0.5 : 0.5 * abs(lo)
-        lo, hi = lo - δ, hi + δ
-    end
+    one_value(lo, hi) && ((lo, hi) = _range_around(lo, lo == 0 ? 1.0 : abs(lo), n, binsize))
     hi > lo || throw(ArgumentError("binning range requires lo < hi (got lo=$lo, hi=$hi)"))
     binsize === nothing && return collect(range(lo, hi, length=n+1))
     return _edges_by_step(lo, hi, Float64(binsize))             # binsize = width in xunit

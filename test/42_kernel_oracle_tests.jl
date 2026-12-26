@@ -50,13 +50,23 @@ using Statistics, LinearAlgebra, Random
         ee = Mera._bin_edges(x, nothing, :equal, 10)
         memb = Mera._bin_members(x, ee, 10)
         @test issorted(ee) && all(b -> abs(length(b) - 20) <= 2, memb)   # 200/10 ≈ 20 each
-        # every value the same (uniform initial conditions): the range is centred on the value
-        # instead of failing, and all points land in one bin
-        for (v, scale) in ((7.6e-4, :log), (7.6e-4, :linear), (0.0, :linear), (-3.0, :linear))
-            e1 = Mera._bin_edges(fill(v, 50), nothing, scale, 10)
-            @test issorted(e1) && e1[1] < v < e1[end]
-            @test sum(length, Mera._bin_members(fill(v, 50), e1, 10)) == 50
+        # every value the same (uniform initial conditions): the range lies around the value instead of
+        # failing, and all points land in one bin, also with rounding noise (isothermal gas)
+        noise = 1 .+ eps() .* (-25:24)
+        for (v, scale) in ((7.6e-4, :log), (7.6e-4, :linear), (0.0, :linear), (-3.0, :linear)),
+            (n, binsize) in ((1, nothing), (9, nothing), (10, nothing), (0, 0.1), (0, 3.0)), values in (fill(v, 50), v .* noise)
+            e1 = Mera._bin_edges(values, nothing, scale, n; binsize)
+            members = Mera._bin_members(values, e1, length(e1) - 1)
+            @test issorted(e1, lt=<=) && e1[1] < v < e1[end]
+            @test binsize === nothing ? length(e1) == n + 1 : all(d -> d ≈ binsize, diff(scale === :log ? log10.(e1) : e1))
+            @test count(!isempty, members) == 1 && sum(length, members) == 50
         end
+        # a log axis leaves out zeros, and one positive value remains
+        e3 = @test_logs (:warn,) Mera._bin_edges([0.0, 0.02, 0.02], nothing, :log, 10)
+        @test e3[1] < 0.02 < e3[end]
+        # small but real: a wave of amplitude 1e-6 keeps its own range
+        wave = 1 .+ 1e-6 .* sin.(range(0, 2π, length=50))
+        @test all(b -> !isempty(b), Mera._bin_members(wave, Mera._bin_edges(wave, nothing, :linear, 5), 5))
         @test_throws ArgumentError Mera._bin_edges(fill(2.0, 5), (2.0, 2.0), :log, 10)   # explicit: still an error
     end
 
