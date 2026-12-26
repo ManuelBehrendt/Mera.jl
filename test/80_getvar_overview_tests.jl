@@ -16,7 +16,7 @@
     # quantities the dispatch chains actually handle
     implemented = Set{String}()
     for f in filter(endswith(".jl"), readdir(src))
-        for m in eachmatch(r"i\s*==?=?\s*:([A-Za-z_][A-Za-z0-9_²]*)", read(joinpath(src, f), String))
+        for m in eachmatch(r"i\s*==?=?\s*:([\p{L}_][\p{L}\p{N}_]*)", read(joinpath(src, f), String))
             push!(implemented, m.captures[1])
         end
     end
@@ -29,7 +29,7 @@
         flush(io)
         read(path, String)
     end
-    for m in eachmatch(r":([A-Za-z_][A-Za-z0-9_²]*)", text)
+    for m in eachmatch(r":([\p{L}_][\p{L}\p{N}_]*)", text)
         push!(printed, m.captures[1])
     end
 
