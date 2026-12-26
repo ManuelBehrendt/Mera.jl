@@ -1036,7 +1036,9 @@ else
         # loaded), so backward-compat is verified by reading committed old-format fixtures.
         cdir = joinpath(SIMULATION_PATH, "MERA-FILES/JLD2_complete")
         if isfile(joinpath(cdir, "output_00300.jld2"))
-            @test (viewdata(300, path=cdir, verbose=false); true)  # metadata read of an LZ4 old file doesn't throw
+            overview = viewdata(300, path=cdir, verbose=false)     # the metadata of every datatype
+            @test all(haskey(overview, dt) && haskey(overview[dt], "compression")
+                      for dt in ("hydro", "particles", "gravity"))
 
             gas = loaddata(300, cdir, :hydro, verbose=false)
             @test gas isa HydroDataType && length(gas.data) > 0

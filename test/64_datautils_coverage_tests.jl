@@ -22,7 +22,7 @@
 #       * getunit array method: fallback branches, uname=true, USER_UNITS
 #       * construct_datatype for all four types, fully data-free
 #   src/functions/data/mera_convert.jl
-#       * _lz4_typemap, safe_println, ThreadSafeProgress/update_progress!
+#       * _file_typemap, safe_println, ThreadSafeProgress/update_progress!
 #       * calculate_safe_thread_count under a forced (margin ~ 0) memory limit
 #       * check_safety_margin_violation extremes (always / never violated)
 #       * convert_single_file_safe: failure path + success path with violations
@@ -366,9 +366,10 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     # mera_convert.jl
     # ========================================================================
     @testset "mera_convert: small helpers" begin
-        pr = Mera._lz4_typemap()
-        @test pr.first == "CodecLz4.LZ4FrameCompressor"
-        @test pr.second === CodecLz4.LZ4FrameCompressor
+        # stored Mera types become the current ones, those of CodecLz4 stay as they are stored
+        @test Mera._file_typemap(nothing, "Mera.InfoType", []) == JLD2.Upgrade(InfoType)
+        @test Mera._file_typemap(nothing, "Mera.ScalesType001", []) == JLD2.Upgrade(Mera.ScalesType003)
+        @test Mera._file_typemap(nothing, "CodecLz4.LZ4FrameCompressor", []) <: JLD2.UnknownType
 
         out = capture_stdout() do
             Mera.safe_println("du64-hello")

@@ -173,39 +173,8 @@ function loaddata(output::Int; path::String="./",
     # todo: check if request exists
     dlink = string(datatype) * "/data"
     
-    # Create comprehensive typemap following JLD2 best practices for backward compatibility
-    typemap = Dict(
-        # Map old PhysicalUnitsType versions to the CURRENT one (002) via Upgrade → rconvert, so an
-        # old file's constants reconstruct into the live type (fills new constants with defaults).
-        "Mera.PhysicalUnitsType" => JLD2.Upgrade(PhysicalUnitsType002),
-        "Mera.PhysicalUnitsType001" => JLD2.Upgrade(PhysicalUnitsType002),
-        "Mera.PhysicalUnitsType002" => PhysicalUnitsType002,
-        
-        # Map old ScalesType versions to current one using Upgrade for field conversion
-        "Mera.ScalesType" => JLD2.Upgrade(ScalesType003),
-        "Mera.ScalesType001" => JLD2.Upgrade(ScalesType003),
-        "Mera.ScalesType002" => JLD2.Upgrade(ScalesType003),
-        "Mera.ScalesType003" => ScalesType003,
-
-        # Forward-compatible loading of the container / metadata structs: route them through Upgrade
-        # so a future field addition to any of them does not break already-saved mera files. The
-        # generic _mera_rconvert (src/types.jl) copies present fields and zero-fills new Number fields.
-        "Mera.InfoType" => JLD2.Upgrade(InfoType),
-        "Mera.InfoType001" => JLD2.Upgrade(InfoType),
-        "Mera.FileNamesType" => JLD2.Upgrade(FileNamesType),
-        "Mera.GridInfoType" => JLD2.Upgrade(GridInfoType),
-        "Mera.PartInfoType" => JLD2.Upgrade(PartInfoType),
-        "Mera.CompilationInfoType" => JLD2.Upgrade(CompilationInfoType),
-        "Mera.DescriptorType" => JLD2.Upgrade(DescriptorType),
-        "Mera.HydroDataType" => JLD2.Upgrade(HydroDataType),
-        "Mera.GravDataType" => JLD2.Upgrade(GravDataType),
-        "Mera.RtDataType" => JLD2.Upgrade(RtDataType),
-        "Mera.PartDataType" => JLD2.Upgrade(PartDataType),
-        "Mera.ClumpDataType" => JLD2.Upgrade(ClumpDataType),
-        "Mera.SinkDataType" => JLD2.Upgrade(SinkDataType),
-    )
-    
-    dataobject = JLD2.load(fpath, dlink, typemap=typemap)
+    # the structs of an older file are upgraded to the current ones
+    dataobject = JLD2.load(fpath, dlink; typemap=_file_typemap)
 
     # By default refresh constants/scale from the CURRENT Mera version (so an old file picks up the
     # current physical constants). This is the one part of load that is intentionally NOT byte-for-byte

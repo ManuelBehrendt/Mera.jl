@@ -162,6 +162,10 @@ end
 # so 4 pixels already removes the noise and the lattice pattern.
 _max_smoothing_px(n::Integer) = n > 1_000_000 ? 4 : 16
 
+# NearestNeighbors 1.x searches many points on all Julia threads unless it is told not to, which
+# would go past `max_threads`. Version 0.4 uses one thread and does not know the keyword.
+const _NN_ONE_THREAD = pkgversion(parentmodule(KDTree)) >= v"1" ? (; parallel=false) : (;)
+
 # Half the distance to the k-th nearest neighbour of every particle (positions in code units).
 # Queried in blocks so the neighbour lists of a large run never sit in memory all at once.
 # Above `exact_limit` particles the search is too slow for a quick map (minutes for the 7 million
@@ -176,9 +180,12 @@ function _knn_smoothing(x, y, z; k::Int=32, exact_limit::Int=1_000_000)
     block = 100_000
     for lo in 1:block:n
         hi = min(lo + block - 1, n)
-        _, d = knn(tree, permutedims(hcat(view(x, lo:hi), view(y, lo:hi), view(z, lo:hi))), kk + 1, true)
+        points = permutedims(hcat(view(x, lo:hi), view(y, lo:hi), view(z, lo:hi)))
+        _, d = knn(tree, points, kk + 1; _NN_ONE_THREAD...)
         for (j, dj) in enumerate(d)
-            h[lo + j - 1] = dj[end] / 2           # dj[1] is the particle itself, at distance 0
+            # kk + 1 distances, the particle itself (0) among them, so the largest belongs to the
+            # k-th neighbour. Their order depends on the NearestNeighbors version.
+            h[lo + j - 1] = maximum(dj) / 2
         end
     end
     return h
@@ -435,7 +442,8 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
                 i = ((p-1) % n1) + 1; j = ((p-1) ÷ n1) + 1
                 Q[1,c]=ca[i]; Q[2,c]=cb[j]; Q[3,c]=z
             end
-            idxs, dists = nn(tree, Q)               # nearest generator per LOS sample = its Voronoi cell
+            # nearest generator per LOS sample = its Voronoi cell
+            idxs, dists = nn(tree, Q; _NN_ONE_THREAD...)
             for c in 1:m
                 p = live[p0 + c - 1]
                 i = ((p-1) % n1) + 1; j = ((p-1) ÷ n1) + 1
