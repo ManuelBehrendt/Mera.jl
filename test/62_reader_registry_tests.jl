@@ -49,11 +49,12 @@ end
                 priority = 1,
                 note = "Test-only reader.",
                 info = (out, path; verbose=true) -> (:dummy_info, out, path),
-                hydro = (info; kwargs...) -> :dummy_hydro)
+                hydro = (info; kwargs...) -> :dummy_hydro,
+                physics = info -> nothing)
 
             # capability derivation
             dummy = _registry_stub_info("DUMMY")
-            @test capabilities(dummy) == [:info, :hydro]
+            @test capabilities(dummy) == [:info, :hydro, :physics]
 
             # routing: gethydro on the DUMMY simcode reaches the registered closure
             @test gethydro(dummy) === :dummy_hydro
@@ -61,6 +62,8 @@ end
             err = try; getparticles(dummy); nothing; catch e; e; end
             @test err isa ErrorException
             @test occursin("Dummy (test)", err.msg) && occursin("Test-only reader.", err.msg)
+            # only functions that exist are named: there is no getphysics
+            @test occursin("Available: getinfo, gethydro.", err.msg)
 
             # detection hook wins before the built-in chain; getinfo routes through it
             @test Mera.detect_simcode("/no/such/place/$marker") === :dummycode
@@ -177,6 +180,10 @@ end
         @test occursin("RAMSES", m) && occursin("`:ramses`", m)
         # one header + one separator + one row per registered reader
         @test count(==('\n'), m) == 2 + length(Mera._READERS)
+        # a column is headed by a function only if Mera has it, the others by the capability
+        getters = [Symbol(g.match) for g in eachmatch(r"(?<=`)get\w+(?=` \|)", first(split(m, '\n')))]
+        @test :gethydro in getters && all(g -> isdefined(Mera, g), getters)
+        @test occursin("`:physics`", m)
     end
 
     @testset "an external reader runs the whole analysis (docs: Adding a Reader)" begin
