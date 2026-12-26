@@ -1,7 +1,5 @@
-# Safe element-wise log10 for VTK export, shared by the hydro and particle exporters: log10(v) for
-# v>0, -30.0 for v==0 (instead of -Inf), and log10(|v|) for v<0 (with a count warning). This never
-# emits NaN/Inf — the previous `log10.()` broadcast on possibly-≤0 data produced NaN/-Inf that were
-# then silently overwritten with 0.0 (a valid log value), corrupting the export indistinguishably.
+# The logarithm for both exporters: -30 for zero instead of -Inf, and log10(|v|) for v < 0 with a count
+# of them, so that a viewer can scale its colours. A missing value (NaN) stays one.
 function _safe_log10_vtk(raw, label::AbstractString; verbose::Bool=false)
     out = Vector{Float64}(undef, length(raw))
     nneg = 0
@@ -12,12 +10,16 @@ function _safe_log10_vtk(raw, label::AbstractString; verbose::Bool=false)
         elseif val == 0
             out[i] = -30.0
         else
-            out[i] = log10(abs(val)); nneg += 1
+            out[i] = log10(abs(val)); nneg += val < 0
         end
     end
     (verbose && nneg > 0) && println("  Warning: $nneg negative value(s) for $label exported as log10(abs(val))")
     return out
 end
+
+# `zip` would leave out the scalars without a unit
+_one_unit_each(scalars, units) = length(scalars) == length(units) ||
+    error("[Mera]: `scalars_unit` needs one unit for each of the $(length(scalars)) scalars, not $(length(units)).")
 
 # The sidecars of an export: one per written file, each with the SHA-256 of its file. `files` are
 # (path, what it holds) pairs, `shared` describes what they have in common.
@@ -122,7 +124,7 @@ function export_vtk(
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
     verbose = Mera.checkverbose(verbose)
     printtime("", verbose)
-    verbose && println("Available Threads: ", Threads.nthreads())
+    _one_unit_each(scalars, scalars_unit)
     export_vector = !any(ismissing, vector)
     folder = dirname(outprefix)
     isempty(folder) || mkpath(folder)

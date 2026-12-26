@@ -57,7 +57,29 @@
 #
 # If DATA_AVAILABLE is false the whole file is skipped via @test_skip.
 
+using Random
+
 @testset "VTK Export Tests" begin
+
+    # a box of 10 code units or 20 kpc for the data-free tests
+    info = Mera.InfoType()
+    info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "RAMSES"
+    info.levelmin = 3; info.levelmax = 5; info.gamma = 5/3
+    info.constants = Mera.createconstants()
+    info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
+    info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
+    info.scale = Mera.createscales(info)
+
+    # the numbers of an array in a .vtu file: raw after "<AppendedData ...>_", each with its length in front
+    function numbers(file, name)
+        raw   = read(file)
+        mark  = first(findfirst(codeunits("<AppendedData"), raw))
+        start = findnext(==(UInt8('_')), raw, mark) + 1
+        tag   = match(Regex("<DataArray [^>]*Name=\"$name\"[^>]*>"), String(raw[1:mark-1])).match
+        p     = start + parse(Int, match(r"offset=\"(\d+)\"", tag).captures[1])
+        bytes = only(reinterpret(UInt64, raw[p:p+7]))
+        return collect(reinterpret(Float64, raw[p+8:p+7+bytes]))
+    end
 
     # data-free unit test of the safe-log10 helper shared by both exporters (the HIGH bug was an
     # unsafe log10. broadcast producing NaN/-Inf that were then silently zeroed):
@@ -68,16 +90,35 @@
         @test out[2] == -30.0                    # log10(0) → sentinel, NOT -Inf
         @test out[3] ≈ log10(5.0)                # negative → log10(abs)
         @test out[4] ≈ 2.0                       # log10(100)
+        @test isnan(only(Mera._safe_log10_vtk([NaN], "test")))    # a missing value stays one
+    end
+
+    @testset "particles are written as they are (data-free)" begin
+        n = 300; rng = MersenneTwister(1)
+        part = Mera.PartDataType()
+        part.data = Mera.IndexedTables.table(1:n, fill(1, n), (10 * rand(rng, n) for _ in 1:3)..., (randn(rng, n) for _ in 1:3)...,
+            1 .+ rand(rng, n), -rand(rng, n); names=[:id, :level, :x, :y, :z, :vx, :vy, :vz, :mass, :birth], pkey=[:id])
+        part.info = info; part.lmin = 1; part.lmax = 1; part.boxlen = 10.0; part.ranges = [0., 1., 0., 1., 0., 1.]
+        part.selected_partvars = [:id, :level, :x, :y, :z, :vx, :vy, :vz, :mass, :birth]
+        part.used_descriptors = Dict(); part.scale = info.scale
+        folder = mktempdir()
+        write(name; kw...) = export_vtk(part, joinpath(folder, name); verbose=false, kw...)
+        values3(units...) = vec(stack([getvar(part, v, u) for (v, u) in units]; dims=1))
+        write("all"; scalars=[:mass, :age], scalars_unit=[:Msol, :Myr], vector=[:vx, :vy, :vz], vector_name="v", positions_unit=:kpc)
+        file = joinpath(folder, "all.vtu")
+        @test numbers(file, "Points") == values3((:x, :kpc), (:y, :kpc), (:z, :kpc))
+        @test numbers(file, "v") == values3((:vx, :km_s), (:vy, :km_s), (:vz, :km_s))
+        @test numbers(file, "mass") == getvar(part, :mass, :Msol) && numbers(file, "age") == getvar(part, :age, :Myr)
+        write("log"; scalars_log10=true, max_particles=100)
+        @test numbers(joinpath(folder, "log.vtu"), "mass") ≈ log10.(getvar(part, :mass, :Msol)[1:100])
+        # a wrong request is an error and leaves no file behind
+        @test_throws "nosuch" write("wrong"; scalars=[:mass, :nosuch], scalars_unit=[:Msol, :standard])
+        @test_throws "one unit for each of the 2 scalars" write("wrong"; scalars=[:mass, :age])
+        @test_throws "no particles" write("wrong"; max_particles=0)
+        @test !any(startswith("wrong"), readdir(folder))
     end
 
     @testset "cells finer than lmax are averaged over their volume (data-free)" begin
-        info = Mera.InfoType()
-        info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "RAMSES"
-        info.levelmin = 3; info.levelmax = 5; info.gamma = 5/3
-        info.constants = Mera.createconstants()
-        info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
-        info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
-        info.scale = Mera.createscales(info)
         # level 3 in one half of the box; level 4 in the other, and one in eight of these refined to 5
         fine(x, y, z) = isodd(x) && isodd(y) && isodd(z)
         cells = [(l, x, y, z) for l in 3:5 for x in 1:2^l for y in 1:2^l for z in 1:2^l if
@@ -91,16 +132,6 @@
         gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
         gas.scale = info.scale
 
-        # the numbers of an array in a .vtu file: raw after "<AppendedData ...>_", each with its length in front
-        function numbers(file, name)
-            raw   = read(file)
-            mark  = first(findfirst(codeunits("<AppendedData"), raw))
-            start = findnext(==(UInt8('_')), raw, mark) + 1
-            tag   = match(Regex("<DataArray [^>]*Name=\"$name\"[^>]*>"), String(raw[1:mark-1])).match
-            p     = start + parse(Int, match(r"offset=\"(\d+)\"", tag).captures[1])
-            bytes = only(reinterpret(UInt64, raw[p:p+7]))
-            return collect(reinterpret(Float64, raw[p+8:p+7+bytes]))
-        end
         # where the cells of a file lie: the mean of the eight corners, as an index at `level`
         function places(file, level)
             corners = reshape(numbers(file, "Points"), 3, 8, :)
