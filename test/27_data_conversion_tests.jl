@@ -707,6 +707,18 @@ else
             end
         end
 
+        @testset "convertdata: a wrong name among right ones, a type the output does not have" begin
+            mktempdir() do tmpdir
+                convert(types) = redirect_stdout(devnull) do
+                    convertdata(100, types, path="$SIMULATION_PATH/spiral_clumps", fpath=tmpdir, verbose=false, show_progress=false)
+                end
+                @test_throws "unknown datatype(s) hydros" convert([:clumps, :hydros])
+                @test_throws "none of the requested data types (sinks)" convert(:sinks)
+                @test isempty(readdir(tmpdir))                                    # nothing was started
+                @test keys(convert([:clumps, :sinks])["viewdata"]) == Set(["clumps", "FileSize"])
+            end
+        end
+
         @testset "loaddata non-existent file" begin
             @test_throws Exception loaddata(99999,
                 path="/nonexistent/path/",

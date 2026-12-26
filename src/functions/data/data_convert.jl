@@ -18,145 +18,70 @@ end
 _stored_size(si, k::Symbol) = get(si, k, 0)
 
 """
-#### Converts full simulation data into a compressed/uncompressed JLD2 format:
+    convertdata(output::Int; datatypes=[:all], path="./", fpath="./", kwargs...)
+    convertdata(output::Int, datatypes; path="./", fpath="./", kwargs...)
 
-This function provides a comprehensive data conversion workflow for RAMSES simulation data,
-converting multiple data types into compressed JLD2 format with full benchmarking and 
-threading control capabilities. Snapshots of other codes read by a registered reader are converted
-too; they have no size per data type on disk, so the statistics use the size of the whole snapshot.
+Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which
+[`loaddata`](@ref) reads back much faster.
 
-## Features:
-- **Multi-datatype support**: Handles :hydro, :particles, :gravity, :clumps, :rt, :sinks data types
-- **Threading control**: Configurable threading for performance optimization (excluding clumps)
-- **Compression options**: Multiple compression algorithms with automatic selection
-- **Spatial filtering**: Select specific data ranges with flexible unit support
-- **Benchmarking**: Comprehensive timing and performance statistics storage
-- **Progress tracking**: Optional progress bars and verbose output modes
-- **Memory management**: Automatic memory cleanup and usage tracking
+The data types are read and written one after the other, so only one of them is in memory at a
+time. An existing file of the same name is replaced.
 
-## Data Processing Workflow:
-1. **Configuration**: Parse arguments and setup threading/compression parameters
-2. **Data Loading**: Sequential loading of requested datatypes with optional threading
-3. **Data Writing**: Compressed storage to JLD2 format with timing measurements
-4. **Statistics**: Comprehensive benchmark and threading information storage
+# Arguments
+- `output::Int`: the output number, e.g. `300` for `output_00300`.
+- `datatypes`: one data type or a list of them, as the second argument or as a keyword: `:hydro`,
+  `:gravity`, `:particles`, `:clumps`, `:rt` or `:sinks`. Left out, or with `:all`, every type that
+  the snapshot has is converted. An unknown name is an error.
 
-function convertdata(output::Int; datatypes::Array{<:Any,1}=[missing],
-path::String="./", fpath::String="./",
-fname = "output_",
-compress::Any=nothing,
-comments::Any=nothing,
-lmax::Union{Int, Missing}=missing,
-xrange::Array{<:Any,1}=[missing, missing],
-yrange::Array{<:Any,1}=[missing, missing],
-zrange::Array{<:Any,1}=[missing, missing],
-center::CenterType=[0., 0., 0.],
-range_unit::Symbol=:standard,
-smallr::Real=0.,
-smallc::Real=0.,
-verbose::Bool=true,
-show_progress::Bool=true,
-max_threads::Int=Threads.nthreads(),
-myargs::ArgumentsType=ArgumentsType() )
+# Keywords
+Files:
+- `path::String = "./"`: the folder of the simulation, which holds `output_XXXXX/`.
+- `fpath::String = "./"`: the folder to write to. It is created if it does not exist.
+- `fname = "output_"`: the start of the file name; the five-digit output number follows.
+- `compress`: LZ4 compression is on by default; `compress=false` switches it off.
+- `comments`: a text stored with the data, e.g. a description of the simulation.
 
-return statistics_dictionary
+Selection, as in [`gethydro`](@ref):
+- `lmax = info.levelmax`: the deepest level to read.
+- `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative
+  to `center`. `missing` (the default) means the full extent.
+- `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
+- `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
+  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+- `smallr::Real = 0`, `smallc::Real = 0`: raise densities and pressures below these values to
+  them, in code units. `0` switches it off.
 
+Speed and output:
+- `max_threads::Int = Threads.nthreads()`: the most threads to use for reading.
+- `verbose::Bool = true`: print what is converted and the final statistics.
+- `show_progress::Bool = true`: show progress bars.
+- `myargs::ArgumentsType`: set `lmax`, the ranges, `center`, `range_unit`, `verbose` and
+  `show_progress` in one object. A keyword given directly takes precedence.
 
-## Arguments
+# Returns
+A `Dict` with the statistics, which are also stored in the file:
+- `"benchmark"`: processing time, compression ratio, the selection that was used.
+- `"threading"`: the threads that were asked for and used.
+- `"TimerOutputs"`: time, allocated bytes and calls of each step, as
+  `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` and the same for
+  `"writing"`.
+- `"size"`: the sizes in bytes of the snapshot folder, the selected data, the data in memory and
+  the file.
+- `"viewdata"`: what [`viewdata`](@ref) says about the file.
 
-### Required:
-- **`output`:** RAMSES output number to convert
+# Examples
+```julia
+julia> convertdata(300; path="simulation/", fpath="mera_files/");       # everything it has
 
-### Optional Keywords:
-- **`datatypes`:** Array of datatypes to convert. 
-  - Default: `[missing]` → converts all available data (:hydro, :gravity, :particles, :clumps,
-    :rt, :sinks)
-  - Examples: `[:hydro, :particles]`, `[:hydro]`, `:particles`
-  
-- **`path`:** Path to RAMSES simulation folders (default: `"./"`).
-  
-- **`fpath`:** Output path for JLD2 files (default: `"./"`); created if it does not exist
-  
-- **`fname`:** Base filename for output files (default: `"output_"`)
-  - Final filename: `fname + output_number + ".jld2"`
-  
-- **`compress`:** Compression settings
-  - Default: `nothing` → automatic LZ4 compression
-  - Options: `false` (no compression), `LZ4FrameCompressor()`, `Bzip2Compressor()`, `ZlibCompressor()`
-  - Requires: CodecZlib, CodecBzip2, or CodecLz4 packages for specific compressors
-  
-- **`comments`:** String description of the simulation (stored in file metadata)
-  
-- **`lmax`:** Maximum AMR level to process
-  - Default: `missing` → uses all available levels
-  - Limits data processing to specified refinement level
-  
-- **`xrange, yrange, zrange`:** Spatial selection ranges `[min, max]`
-  - Default: `[missing, missing]` → full simulation box
-  - Units specified by `range_unit`, relative to `center`
-  - Zero-length ranges (min=max=0) converted to maximum extent
-  
-- **`center`:** Coordinate center for spatial ranges
-  - Default: `[0., 0., 0.]` → simulation origin
-  - Special values: `[:bc]`, `[:boxcenter]` → box center
-  - Mixed: `[value, :bc, :bc]` → custom center per axis
-  
-- **`range_unit`:** Units for spatial ranges and center
-  - Options: `:standard` (fractions of the box, 0 to 1), `:Mpc`, `:kpc`, `:pc`, `:mpc`, `:ly`, `:Au`, `:km`, `:cm`
-  - See `viewfields(info.scale)` for available unit conversions
-  
-- **`smallr`:** Lower density threshold (0 = inactive)
-  
-- **`smallc`:** Lower thermal pressure threshold (0 = inactive)
-  
-- **`max_threads`:** Threading control for data loading operations
-  - Default: `Threads.nthreads()` → uses all available Julia threads
-  - **Applied to**: :hydro, :gravity, :particles data loading
-  - **NOT applied to**: :clumps and :sinks data (single-threaded)
-  - Examples: `max_threads=4` (limit to 4 threads), `max_threads=1` (single-threaded)
-  
-- **`verbose`:** Enable detailed console output (default: `true`)
-  
-- **`show_progress`:** Enable progress bars during data loading (default: `true`)
-  
-- **`myargs`:** Pre-configured ArgumentsType struct to override multiple parameters
+julia> convertdata(300, [:hydro, :particles]; path="simulation/", fpath="mera_files/", max_threads=4);
 
-## Return Value:
-Returns a comprehensive statistics dictionary containing:
-- **`TimerOutputs`**: time, allocated bytes and calls of each reading and writing step, as
-  `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` (the key keeps its old name)
-- **`threading`**: Threading configuration and system information  
-- **`benchmark`**: Performance metrics, compression ratios, processing times
-- **`viewdata`**: Metadata about the converted dataset
-- **`size`**: Memory usage and file size information
+julia> stats = convertdata(300, :hydro; path="simulation/", fpath="mera_files/",
+                           xrange=[-10, 10], yrange=[-10, 10], center=[:bc], range_unit=:kpc);
 
-## Method Overloads:
-- `convertdata(output::Int64; ...)` → Full parameter interface
-- `convertdata(output::Int64, datatypes::Vector{Symbol}; ...)` → Direct datatype specification
-- `convertdata(output::Int64, datatypes::Symbol; ...)` → Single datatype conversion
+julia> stats["benchmark"]["total_processing_time_seconds"]
+```
 
-## Threading Behavior:
-- **Threaded operations**: File-level parallelism for :hydro, :gravity, :particles
-- **Single-threaded**: :clumps and :sinks data processing (threading not beneficial)
-- **Thread safety**: All operations use thread-safe file I/O and memory management
-- **Performance**: Optimal threading automatically balances CPU files across threads
-
-## Usage Examples:
-
-### Convert all datatypes with default settings and available threads
-stats = convertdata(42, path, fpath)
-
-### Convert specific datatypes with threading control
-stats = convertdata(42, [:hydro, :particles], path="source/folder", fpath="export/folder", max_threads=4)
-
-### Spatial selection with different compression
-stats = convertdata(42, xrange=[-10, 10], yrange=[-10, 10], range_unit=:Mpc,
-compress=Bzip2Compressor(), max_threads=8)
-
-Access performance statistics
-println("Total time: ", stats["benchmark"]["total_processing_time_seconds"])
-println("Compression ratio: ", stats["benchmark"]["compression_ratio"])
-println("Threads used: ", stats["threading"]["effective_threads"])
-
+See also [`loaddata`](@ref), [`viewdata`](@ref), [`savedata`](@ref), [`batch_convert_mera`](@ref).
 """
 function convertdata(output::Int, datatypes::Array{Symbol, 1};   # Method 1: Vector{Symbol} datatypes
                     path::String="./", fpath::String="./",
@@ -284,26 +209,20 @@ function convertdata(output::Int;
     # SECTION 2: DATATYPE VALIDATION AND SELECTION
     # ============================================================================
     
-    # Handle default datatype selection: convert missing/empty/all to full list
-    if length(datatypes) == 1 &&  datatypes[1] === missing || 
-       length(datatypes) == 0 || 
-       length(datatypes) == 1 &&  datatypes[1] == :all
-       datatypes = [:hydro, :gravity, :particles, :clumps, :rt, :sinks]
-    else
-        # Validate that at least one known datatype is specified
-        if !(:hydro in datatypes) && !(:gravity in datatypes) &&
-           !(:particles in datatypes) && !(:clumps in datatypes) && !(:rt in datatypes) &&
-           !(:sinks in datatypes)
-            error("unknown datatype(s) given...")
-        end
-    end
+    # Nothing given, or :all, means every type. A misspelled name must not leave a gap in the file.
+    known  = [:hydro, :gravity, :particles, :clumps, :rt, :sinks]
+    wanted = filter(d -> !ismissing(d) && d !== :all, datatypes)
+    unknown = setdiff(wanted, known)
+    isempty(unknown) || error("convertdata: unknown datatype(s) $(join(unknown, ", ")). " *
+                              "Known: $(join(known, ", ")).")
+    datatypes = isempty(wanted) || any(isequal(:all), datatypes) ? known : wanted
 
     # Display configuration information if verbose mode enabled
     if verbose
         println("Requested datatypes: ", datatypes)
         println("Max threads: ", max_threads, " of ", Threads.nthreads(), " available")
-        println("Threading applied to: hydro, gravity, particles")
-        println("Threading NOT applied to: clumps (single-threaded by design)")
+        println("Threading applied to: hydro, gravity, particles, rt")
+        println("Threading NOT applied to: clumps, sinks (single-threaded by design)")
         println()
     end
 
@@ -330,8 +249,8 @@ function convertdata(output::Int;
     threading_info["max_threads_requested"] = max_threads
     threading_info["total_threads_available"] = Threads.nthreads()
     threading_info["effective_threads"] = min(max_threads, Threads.nthreads())
-    threading_info["threading_enabled_for"] = ["hydro", "gravity", "particles"]
-    threading_info["threading_disabled_for"] = ["clumps"]
+    threading_info["threading_enabled_for"] = ["hydro", "gravity", "particles", "rt"]
+    threading_info["threading_disabled_for"] = ["clumps", "sinks"]
     threading_info["julia_version"] = string(VERSION)
 
     # ============================================================================
@@ -340,7 +259,14 @@ function convertdata(output::Int;
     
     # Load simulation metadata and validate output number
     info = getinfo(output, path, verbose=false)
-    
+
+    absent = filter(d -> !getfield(info, d), datatypes)
+    absent == datatypes && error("convertdata: output $output has none of the requested data types " *
+                                 "($(join(datatypes, ", "))).")
+    if verbose && datatypes !== known && !isempty(absent)
+        println("Not in this output: ", join(absent, ", "))
+    end
+
     # Set maximum level: use simulation max if not specified
     if lmax === missing 
         lmax = info.levelmax 
@@ -652,7 +578,7 @@ function convertdata(output::Int;
     # Memory usage statistics
     mem["folder"] = [foldersize, "Bytes"]      # Original folder size
     mem["selected"] = [storage_tot, "Bytes"]    # Selected data storage requirement
-    mem["used"] = [memtot, "Bytes"]            # Peak memory usage during processing
+    mem["used"] = [memtot, "Bytes"]            # The data in memory, all types together
     mem["ondisc"] = [final_file_size, "Bytes"] # Final compressed file size
 
     # Detailed benchmark information for performance analysis
@@ -688,7 +614,7 @@ function convertdata(output::Int;
         println("================")
         println("- total folder size: ", fvalue, " ", funit)
         println("- selected data size: ", ovalue, " ", ounit)
-        println("- peak memory used: ", mvalue, " ", munit)
+        println("- size in memory: ", mvalue, " ", munit)
         println("- compressed file size: ", svalue, " ", sunit)
         println("- compression ratio: ", round(benchmark["compression_ratio"], digits=3))
         println("- data reduction: ", round((1.0 - benchmark["data_reduction_factor"]) * 100, digits=1), "%")
