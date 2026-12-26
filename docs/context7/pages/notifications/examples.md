@@ -199,9 +199,10 @@ update_progress!(tracker, 3, "M = $(round(mtot, sigdigits=4)) Msol")
 
 # 4 — a figure to attach
 p   = projection(gas, :sd, :Msol_pc2; center=[:bc], verbose=false)
+e   = getextent(p, :kpc)                       # xmin, xmax, ymin, ymax of the map
 fig = Figure(size=(500, 420))
 ax  = Axis(fig[1,1], aspect=DataAspect(), xlabel="x [kpc]", ylabel="y [kpc]")
-heatmap!(ax, log10.(p.maps[:sd]'), colormap=:inferno)
+heatmap!(ax, e[1:2], e[3:4], log10.(p.maps[:sd]), colormap=:inferno)
 save("spiral_sd.png", fig)
 update_progress!(tracker, 4, "surface-density map written")
 

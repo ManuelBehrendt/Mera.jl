@@ -1247,7 +1247,7 @@ namelist(object::Dict{Any,Any})
 
 Pretty-print the RAMSES namelist content stored in `object`.
 
-For an `InfoType`, the namelist is read from the simulation's `namelist.txt` and stored in `object.namelist_content`.  Each namelist block header and its parameters are printed to stdout.
+For an `InfoType`, the namelist is read from the simulation's `namelist.txt` and stored in `object.namelist_content`.  Each namelist block header and its parameters are printed to stdout, in alphabetical order.
 
 **Examples**
 
@@ -2159,12 +2159,12 @@ getparticles(info::InfoType, vars::Vector{Symbol}; kwargs...) -> PartDataType
 
 Load the particles of a RAMSES output (dark matter, stars, sinks, tracers) into a table in memory.
 
-Each row is one particle: its position, its identity and one column per particle variable, in code units. The output files are read in parallel, one group of files per thread.
+Each row is one particle: its position, its identity and one column per particle variable, in code units. The output files are read in parallel. Particles outside the box, which runs without periodic boundaries can hold close to its edges, are not loaded; a message gives their number.
 
 **Arguments**
 
   * `info::InfoType`: the output to read, from [`getinfo`](@ref).
-  * `var`, `vars`: the variables to load, in any order. `:all` (the default) loads every particle variable of the output, e.g. `:vx`, `:vy`, `:vz`, `:mass`, `:birth`, `:metals`. `:cpu` adds the number of the file each particle came from.
+  * `var`, `vars`: the variables to load, in any order. `:all` (the default) loads every particle variable of the output, listed in `info.particles_variable_list`: `:vx`, `:vy`, `:vz`, `:mass`, `:birth`, and what else the run wrote, e.g. `:metals`, `:potential` or, with Monte-Carlo tracers, `:partp` (for a star tracer the `:id` of its star). `:cpu` adds the number of the file each particle came from. A name that the output does not have gives a warning, or an error if there is no other.
 
 **Keywords**
 
@@ -2175,7 +2175,7 @@ Selection:
   * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
   * `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in current RAMSES outputs and by `:birth > 0` in older ones, so that column must be loaded.
   * `subsample::Real = 1.0`: read only every n-th output file, with n = 1/`subsample`. Each file holds one part of the box, so the result is a patchy subset, not a random sample: use it for quick looks at very large runs.
-  * `lmax`: ignored for particles; a warning says so if it is set.
+  * `lmax`: has no effect, every particle is read; a warning says so if it is set. The `lmax` of `myargs` is meant for the cells and gives no warning.
 
 Output and performance:
 
