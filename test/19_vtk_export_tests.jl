@@ -113,7 +113,7 @@ using Random
         @test numbers(joinpath(folder, "log.vtu"), "mass") ≈ log10.(getvar(part, :mass, :Msol)[1:100])
         # a wrong request is an error and leaves no file behind
         @test_throws "nosuch" write("wrong"; scalars=[:mass, :nosuch], scalars_unit=[:Msol, :standard])
-        @test_throws "one unit for each of the 2 scalars" write("wrong"; scalars=[:mass, :age])
+        @test_throws "2 quantities but 1 unit" write("wrong"; scalars=[:mass, :age])
         @test_throws "no particles" write("wrong"; max_particles=0)
         @test !any(startswith("wrong"), readdir(folder))
     end

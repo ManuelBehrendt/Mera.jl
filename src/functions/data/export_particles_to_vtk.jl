@@ -22,7 +22,7 @@ function export_vtk(
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
     verbose = Mera.checkverbose(verbose)
     printtime("", verbose)
-    _one_unit_each(scalars, scalars_unit)
+    scalars_unit = _one_unit_each(scalars, scalars_unit, "export_vtk")
     export_vector = !any(ismissing, vector)
     total = length(dataobject.data)
     n     = min(total, max_particles)

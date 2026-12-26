@@ -17,10 +17,6 @@ function _safe_log10_vtk(raw, label::AbstractString; verbose::Bool=false)
     return out
 end
 
-# `zip` would leave out the scalars without a unit
-_one_unit_each(scalars, units) = length(scalars) == length(units) ||
-    error("[Mera]: `scalars_unit` needs one unit for each of the $(length(scalars)) scalars, not $(length(units)).")
-
 # The sidecars of an export: one per written file, each with the SHA-256 of its file. `files` are
 # (path, what it holds) pairs, `shared` describes what they have in common.
 function _vtk_sidecars(files, dataobject, shared; anonymize, note, include_script, verbose)
@@ -124,7 +120,7 @@ function export_vtk(
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
     verbose = Mera.checkverbose(verbose)
     printtime("", verbose)
-    _one_unit_each(scalars, scalars_unit)
+    scalars_unit = _one_unit_each(scalars, scalars_unit, "export_vtk")
     export_vector = !any(ismissing, vector)
     folder = dirname(outprefix)
     isempty(folder) || mkpath(folder)

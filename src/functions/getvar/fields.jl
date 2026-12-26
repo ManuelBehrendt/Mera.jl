@@ -590,11 +590,9 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
     # because getunit is also asked for factors that belong to no quantity (pixel sizes, ranges).
     # projection runs the same check at its start (_check_projection_units). Fails open on
     # anything untagged; see _check_unit_dimension.
-    if !isempty(units)
-        for (i, v) in enumerate(vars)
-            u = length(units) >= i ? units[i] : units[1]
-            u === :standard || _check_unit_dimension(v, u)
-        end
+    units = _one_unit_each(vars, units, "getvar")
+    for (v, u) in zip(vars, units)
+        u === :standard || _check_unit_dimension(v, u)
     end
     _center_hint(vars, center)   # frame-relative quantity about the box corner? say so once
     kind = _field_kind(dataobject)
@@ -604,13 +602,6 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
     # identical to the previous behaviour.
     if reg === nothing || isempty(reg) || !any(v -> haskey(reg, v), vars)
         return _call_get_data(dataobject, vars, units, direction, center, mask, ref_time, hydro_data)
-    end
-
-    # The default `units=[:standard]` may be shorter than `vars` (get_data broadcasts it);
-    # normalise so the per-var split below keeps every requested variable.
-    if length(units) != length(vars)
-        base = isempty(units) ? :standard : units[1]
-        units = fill(base, length(vars))
     end
 
     builtin = Symbol[]; builtin_units = Symbol[]

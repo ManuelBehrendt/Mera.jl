@@ -44,6 +44,9 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
         @test_throws ArgumentError projection(gas, [:sd, :T, :vx], :km_s; _PC_KW...)
         @test_throws ArgumentError projection(gas, [:sd, :T], [:Msol_pc2, :km_s]; _PC_KW...)
         @test_throws ArgumentError projection(gas, [:sd, :T]; units=[:Msol_pc2, :km_s], _PC_KW...)
+        # another number of units: the rest came in code units, and the unit too many went to :sd
+        @test_throws "2 quantities but 1 unit" projection(gas, [:sd, :T], [:Msol_pc2]; _PC_KW...)
+        @test_throws "2 quantities but 3 unit" projection(gas, [:vx, :vy], [:km_s, :km_s, :km_s]; _PC_KW...)
         # an unknown unit keeps its own message
         @test occursin("is not a known unit", _pc_err(() -> projection(gas, :sd, :Msol_pc_2; _PC_KW...)))
 
@@ -52,7 +55,6 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
         @test all(isfinite, p.maps[:sd])
         @test projection(gas, :rho, :g_cm3; _PC_KW...) isa Mera.DataMapsType
         @test projection(gas, :mass, :Msol; mode=:sum, _PC_KW...) isa Mera.DataMapsType
-        @test projection(gas, [:sd, :T], [:Msol_pc2]; _PC_KW...) isa Mera.DataMapsType   # :T in :standard
         # quantities outside the table, and user units, pass as before
         @test projection(gas, :mach, :km_s; _PC_KW...) isa Mera.DataMapsType
         Mera.USER_UNITS[:_pc_test_unit] = 2.0

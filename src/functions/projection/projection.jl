@@ -1218,13 +1218,13 @@ end
 # density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
 # give numbers without meaning and no warning. Same rule and same message as getvar
 # (`_check_unit_dimension`); quantities outside its table, :standard and USER_UNITS pass as before.
-# Units pair with vars by position, a var without a unit is in :standard (as in `getunit`).
+# Returns one unit for each quantity.
 function _check_projection_units(vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
-    for (i, v) in enumerate(vars)
-        u = length(units) >= i ? units[i] : :standard
+    units = _one_unit_each(vars, units, "projection")
+    for (v, u) in zip(vars, units)
         u === :standard || _check_unit_dimension(_canon_var(v), u)
     end
-    return nothing
+    return units
 end
 
 

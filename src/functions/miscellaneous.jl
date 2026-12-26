@@ -772,6 +772,16 @@ function getunit(dataobject, quantity::Symbol, vars::Array{Symbol,1}, units::Arr
 
 end
 
+# One unit for each quantity. Without any, all are in code units. A list of another length is an
+# error: it used to leave the rest in code units without a word.
+function _one_unit_each(quantities, units, what::AbstractString)
+    length(units) == length(quantities) && return units
+    isempty(units) || units == [:standard] || throw(ArgumentError(
+        "$what: $(length(quantities)) quantities but $(length(units)) unit(s). Give one unit for each, " *
+        "`:standard` for code units, or a single symbol for all of them."))
+    return fill(:standard, length(quantities))
+end
+
 function getunit(dataobject::InfoType, unit::Symbol; uname::Bool=false)
     if unit == :standard
         if uname == false

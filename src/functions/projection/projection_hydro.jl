@@ -618,7 +618,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if !(myargs.verbose_threads === missing) && isequal(verbose_threads, false) verbose_threads = myargs.verbose_threads end
 
     # A unit of the wrong dimension and empty data fail here, before any work.
-    _check_projection_units(vars, units)
+    units = _check_projection_units(vars, units)
     _check_projection_not_empty(dataobject, "cells")
 
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the

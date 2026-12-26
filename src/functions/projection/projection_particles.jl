@@ -1059,7 +1059,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     show_progress = Mera.checkprogress(show_progress)
 
     # A unit of the wrong dimension and empty data fail here, before any work.
-    _check_projection_units(vars, units)
+    units = _check_projection_units(vars, units)
     _check_projection_not_empty(dataobject, "particles")
 
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window

@@ -292,7 +292,7 @@ function covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}, units::Ab
                        lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing],
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, periodic=false, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
+    units = _one_unit_each(vars, units, "covering_grid")
     pflags = _periodic_flags(periodic)
     # a window that reaches past a face keeps its full width only if it is not clamped
     ranges, ranges_raw = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange),
@@ -310,7 +310,7 @@ function covering_grid(obj::PartDataType, vars::AbstractVector{Symbol}, units::A
                        lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing],
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
+    units = _one_unit_each(vars, units, "covering_grid")
     ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     return _covering_core_particles(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges,
                                     pos_unit, max_bytes, nothing, verbose)
@@ -387,7 +387,7 @@ function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, un
                lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing], yrange=[missing,missing],
                zrange=[missing,missing], range_unit::Symbol=:standard, max_bytes::Real=4e9,
                pos_unit::Symbol=:standard, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
+    units = _one_unit_each(vars, units, "slice")
     slice_axis in (:x, :y, :z) || throw(ArgumentError("slice_axis must be :x, :y or :z"))
     ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     # collapse the slice axis to one level-L cell at slice_pos (normalized fraction of the box)
