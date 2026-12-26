@@ -39,8 +39,8 @@
 #   but only when DATA_AVAILABLE (RAMSES fixtures). 13/22 cover the basic
 #   humanize/getunit/createscales paths. 28 covers construct_datatype with real
 #   data. Everything below is either a branch none of them reach, or a
-#   data-free re-anchor of a metadata path (viewdata/infodata) built on a tiny
-#   a RAMSES output (the PLUTO-based variant is on the `multicode` branch).
+#   data-free re-anchor of a metadata path (viewdata/infodata) built on the tiny
+#   RAMSES output that comes with Mera, assets/mini_ramses.
 # ==============================================================================
 
 using IndexedTables   # used below; do not rely on another test file importing it
@@ -59,17 +59,12 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     verbose(nothing)
     showprogress(nothing)
 
-    # ---- shared fixture: a RAMSES output -> mera JLD2 file --------------------
-    # This was a synthetic PLUTO snapshot, which made the file data-free. The PLUTO frontend
-    # lives on the `multicode` branch now, so the source is a real RAMSES output instead and
-    # the file is gated on DATA_AVAILABLE. What is covered here — savedata / loaddata /
-    # viewdata / infodata / mera_convert — is reader-agnostic; only the source object changed.
-    info = getinfo(100, joinpath(SIMULATION_PATH, "RAMSES/spiral_clumps"), verbose=false)
-    gas  = gethydro(info, lmax=7, verbose=false, show_progress=false)
+    # ---- shared fixture: the RAMSES output that comes with Mera -> mera JLD2 file ----
+    info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+    gas  = gethydro(info, verbose=false, show_progress=false)
     merap = mktempdir()
     savedata(gas, merap; fmode=:write, verbose=false)
-    # the mera file is named for the SOURCE snapshot's output number, so derive both rather
-    # than hardcoding 0 the way the synthetic-PLUTO fixture could
+    # the mera file is named for the output number of the source
     const_out = info.output
     outtag    = lpad(const_out, 5, '0')
     merafile  = joinpath(merap, "output_$(outtag).jld2")
@@ -261,11 +256,11 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
 
     @testset "the overview that a region prints" begin
         c = Mera.createconstants()
-        info = Mera.InfoType()
-        info.boxlen = 48.0
-        info.scale  = Mera.createscales(c.kpc, c.mH, c.kpc / 1e5, c.mH * c.kpc^3, c)
+        run = Mera.InfoType()
+        run.boxlen = 48.0
+        run.scale  = Mera.createscales(c.kpc, c.mH, c.kpc / 1e5, c.mH * c.kpc^3, c)
         printed(f, args...) = mktemp() do path, io
-            redirect_stdout(() -> f(info, args..., true), io)
+            redirect_stdout(() -> f(run, args..., true), io)
             close(io)
             return read(path, String)
         end
