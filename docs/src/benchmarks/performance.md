@@ -158,43 +158,46 @@ savedata(gas, "/tmp/lz4",  :write)                   # and compressed
 The two effects also explain why the read is fast: a MERA file has less to read *and*
 less to reconstruct, because there is no hierarchy to walk.
 
-## Projection: threads only pay when there is work per cell
+## Projection: threads help tilted views, and several quantities at once
 
-A published null result, because it is the one most people get wrong.
+One light map along a box axis does not get faster with more threads. This null result is published
+here because it is the one most people get wrong.
 
 | workload | 1 thread | 2 | 4 | 8 | speedup |
 |---|---:|---:|---:|---:|---:|
-| one variable, `:sd` | 0.257 s | 0.258 s | 0.254 s | 0.253 s | **1.01x**, flat |
-| ten variables, one call | 7.27 s | 6.77 s | 5.13 s | 4.97 s | **1.46x** |
+| one variable, `:sd`, along a box axis | 0.285 s | 0.271 s | 0.268 s | 0.262 s | **1.09x**, flat |
+| ten variables in one call, along a box axis | 6.70 s | 5.70 s | 5.27 s | 5.01 s | **1.34x** |
+| one variable, tilted view, `binning=:overlap` (the default) | 9.64 s | 5.63 s | 3.63 s | 2.59 s | **3.72x** |
+| one variable, tilted view, `binning=:exact` | 185 s | 109 s | 62 s | 36 s | **5.10x** |
 
-Allocated per call: 0.27 GiB for one variable, 3 to 4 GiB for the ten. Since December 2026
-the deposit adds up the cells of each column before it spreads them over the map. A single
-`:sd` map now takes a sixth of the 1.56 s measured in September 2026, and the ten variables
-less than half of the 21.0 s. How much a simulation gains depends on its AMR structure, not on
-the map's pixel size: a level gains when many of its cells lie behind each other along the line
-of sight, as in a uniform grid or a disc seen edge-on. A level whose cells form a thin sheet
-across the view, or small patches one cell deep, gains little, and with fewer than two cells per
-column on average Mera deposits cell by cell as before. Reading the data and computing the
-variables take as long as before.
-
-*Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads;
-`benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and
-dispersions such as `:v`, `:σ` and `:vr_cylinder`. A laptop measurement, not the server run
-the rest of this page uses: the point here is which axis the work divides along, which does
-not depend on the machine.*
+*Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads. The first two rows are
+`benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and dispersions
+such as `:v`, `:σ` and `:vr_cylinder`. The tilted views are
+`projection(gas, :sd; inclination=60, azimuth=30, center=[:bc], binning=..., max_threads=...)`. A
+laptop measurement, not the server run the rest of this page uses: the point here is which axis the
+work divides along, which does not depend on the machine.*
 
 **Giving a single light projection more threads does nothing**, and the reason is
 structural rather than a matter of workload size. An axis-aligned `projection` divides its
 work **by variable**: it uses `min(max_threads, nthreads(), number_of_variables)` threads,
 so one quantity runs on exactly one thread whatever you offer it. Ten quantities can use
-ten.
+ten, and gain a third here.
 
 The rotated and off-axis deposit kernels divide **by cell** instead, so there a single
-quantity does use every thread. On the same laptop, the off-axis `:exact` kernel on a
-single variable reaches **3.56x at 8 threads**, which an axis-aligned projection of the
-same quantity cannot approach at any thread count. The difference is what gets divided,
-not how heavy the work is. With ten variables there is something to divide, and they gain
-1.46x. Most of it arrives between 2 and 4 threads, and 8 threads add little more.
+quantity does use every thread. Each thread gets a part of the cells with similar work. Up to
+Mera 1.12.1 each got the same number of cells, and because a coarse cell covers many more pixels
+than a fine one, most threads waited for the one with the coarse cells: the same two maps gained
+only 1.5x and 3.4x with 8 threads.
+
+Along a box axis, the deposit adds up the cells of each column before it spreads them over the map,
+since December 2026. A single `:sd` map takes a sixth of the 1.56 s measured in September 2026, and
+the ten variables a third of the 21.0 s. How much a simulation gains depends on its AMR structure,
+not on the map's pixel size: a level gains when many of its cells lie behind each other along the
+line of sight, as in a uniform grid or a disc seen edge-on. A level whose cells form a thin sheet
+across the view, or small patches one cell deep, gains little, and with fewer than two cells per
+column on average Mera deposits cell by cell as before. Reading the data and computing the
+variables take as long as before. A call allocates 0.69 GiB for one variable and 12.8 GiB for the
+ten, everything added up.
 
 The practical consequence is one line, and it buys twice: the data is walked once instead
 of four times, **and** the four variables are what makes the threading possible at all.
