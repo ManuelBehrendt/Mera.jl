@@ -1,11 +1,10 @@
 # Reading GADGET data (experimental)
 
 !!! tip "Run it yourself"
-    The GADGET particle load **and** the AREPO/IllustrisTNG gas-cell analysis below (physical
-    `getvar(:rho/:T/:metallicity)`, PDFs/profiles, point and SPH-kernel maps on a real TNG halo) are
-    exercised end-to-end in the runnable
-    [`16_multi_OtherCodes.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/16_multi_OtherCodes.ipynb)
-    notebook, which also drives Mera's coverage.
+    [GADGET: First Inspection](44_gadget_First_Inspection.md) opens a snapshot you can download and goes
+    step by step from `getinfo` to a map. It is also a notebook:
+    [`44_gadget_First_Inspection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/44_gadget_First_Inspection.ipynb).
+    [AGORA CosmoRun](46_multi_AGORA_CosmoRun.md) analyses GADGET-3 and GIZMO runs next to two other codes.
 
 Mera's analysis layer is **code-blind**, so a reader only has to fill the standard structs. This
 page adds a **frontend for the [GADGET](https://wwwmpa.mpa-garching.mpg.de/gadget4/) HDF5 snapshot

@@ -17,7 +17,7 @@ you it assumed a value.
 | The SPH kernel | the kernel a GADGET-4 run records | | `sph_kernel=` for other runs |
 | Cosmological units (`a`, `h`) | applied automatically | | |
 | PartType5: black holes or boundary dark matter | decided from its fields | | |
-| The adiabatic index γ | read from the run where it is stored | when it assumes 5/3 | `gamma=` |
+| The adiabatic index γ | read from the run where it is stored | when it assumes 5/3 | `gamma=` (Athena++, PLUTO, Chombo, AMReX) |
 | Physical units | read from the run where they are stored | when the data stay in code units | `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) |
 
 ## How the gas is stored
@@ -68,7 +68,9 @@ See [Cosmological Units](cosmological_units.md).
 
 γ enters the temperature, the sound speed, the Mach number and the thermal energy. A wrong γ
 changes them by large factors while the total energy can still look right: in a run with γ = 1.4
-read as 5/3, the pressure came out 67 % too high.
+read as 5/3, the pressure came out 67 % too high. Isothermal runs are the extreme case: their γ is
+often a value just above 1, such as 1.0001, and with 5/3 the gas seems several thousand times too
+hot. The [Chombo page](41_chombo_First_Inspection.md) shows one.
 
 ## Time and cosmology
 

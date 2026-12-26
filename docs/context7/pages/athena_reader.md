@@ -65,8 +65,8 @@ both time and memory. A full-box load keeps the fast single-read-per-dataset pat
 ## Worked example: the yt AM06 sample
 
 A good way to see the frontend on real data is the **AM06** snapshot from the
-[yt sample-data collection](https://yt-project.org/data/), a Cartesian **AMR MHD** run
-(`128³` root grid + 4 refinement levels, 3424 MeshBlocks of `16³` = 14,024,704 cells, with both a
+[yt sample-data collection](https://yt-project.org/data/), the sloshing gas of a galaxy cluster in a
+Cartesian **AMR MHD** run (`128³` root grid + 4 refinement levels, 3424 MeshBlocks of `16³` = 14,024,704 cells, with both a
 `prim` and a `B` dataset). `getinfo` auto-detects it from the `.athdf` file and prints the overview:
 
 ```julia
@@ -96,7 +96,7 @@ projections work on Athena++ data too.
 
 **Magnetic-field streamlines** over the column density come from a vector projection of the
 in-plane field. Note this is the **mass-weighted** field, so the streamlines trace field
-*morphology*, not a flux-rigorous line integral (a small box-car smoother tidies the turbulent
+*morphology*, not a flux-rigorous line integral (a small box-car smoother tidies the tangled
 field into clean lines):
 
 A **density–|B| phase diagram** is just `getvar` on the loaded cells plus a mass-weighted 2-D
@@ -119,14 +119,15 @@ treated as dimensionless (`unit_* = 1`). Pass the run's CGS `unit_length` / `uni
 physical:
 
 ```julia
-# e.g. UNIT_LENGTH = 1 kpc, UNIT_DENSITY = m_p, UNIT_VELOCITY = 1 km/s
-info = getinfo_athena(5, "/path/to/run"; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)
-getvar(gethydro(info), :x, :kpc)              # now physically correct
+# the AM06 sample counts in kpc, solar masses and Myr
+kpc, Msun, Myr = 3.0857e21, 1.9884e33, 3.1558e13                # cm, g, s
+info = getinfo(400, "/data/athena_AM06/AM06"; unit_length=kpc, unit_density=Msun/kpc^3, unit_velocity=kpc/Myr)
+getvar(gethydro(info), :bmag, :muG)           # the field strength in microgauss
 ```
 
 Without these keywords `getinfo` says that the data stay in code units. The adiabatic index comes
-from `gamma` in the `<hydro>` block of the run's `athinput` file, when it sits beside the output;
-otherwise Mera assumes 5/3 and says so. See [Differences between Codes](differences_between_codes.md).
+from `gamma` in the `<hydro>` block of the run's `athinput` file, when it sits beside the output, or
+from the keyword `gamma=`; otherwise Mera assumes 5/3 and says so. See [Differences between Codes](differences_between_codes.md).
 
 ## Variable names
 
