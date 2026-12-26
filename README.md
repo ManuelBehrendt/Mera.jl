@@ -56,7 +56,7 @@ transfer, and handles cosmological runs throughout.
   documentation by itself.
 - **Teach your assistant Mera's rules for good:**
   [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill),
-  one line in a terminal or a ZIP for the Claude app.
+  one command in a terminal or a ZIP for the Claude app.
 - **See how the code computes something:** [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl),
   a wiki of Mera's source code with its own chat for questions about the code.
 - **Any other chat:** paste the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt) into it.

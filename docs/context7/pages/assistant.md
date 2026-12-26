@@ -36,7 +36,7 @@ None of these are exotic. They are what anyone infers from the function names al
 | ask a quick question | [the chat](#Ask-the-chat) | nothing, it is on every page |
 | work in ChatGPT, Claude, Gemini or another chat | [the grounding file](#Give-a-chat-the-grounding-file) | paste one file |
 | let a coding assistant look up the documentation | [Context7](#Connect-a-coding-assistant) | one setup line |
-| teach a coding assistant Mera's rules for every session | [the Mera skill](#Install-the-Mera-skill) | one line, or a ZIP |
+| teach a coding assistant Mera's rules for every session | [the Mera skill](#Install-the-Mera-skill) | one command, or a ZIP |
 | see how the code computes something | [DeepWiki](#Look-inside-the-code-with-DeepWiki) | nothing (website), or one line |
 | look up the documentation without Context7 | [GitMCP](#Use-GitMCP-instead-of-Context7) | one setup line |
 
@@ -99,17 +99,21 @@ guessing:
 
 A skill is a small instruction file that a coding assistant keeps on your computer. It knows the
 skill in every session and reads it whenever the work is about Mera, so it gets Mera's data model,
-units and common traps right without looking anything up, even offline. The Mera skill is the
-text of [`llms.txt`](llms.txt) in the skill format, published as [`mera_skill.txt`](mera_skill.txt).
+units and common traps right without looking anything up, even offline. The Mera skill has two
+files: the text of [`llms.txt`](llms.txt) in the skill format, published as
+[`mera_skill.txt`](mera_skill.txt), and [`llms-functions.txt`](llms-functions.txt), in which the
+assistant looks up what a function does and which defaults it has.
 
-**Install it** with one line in a terminal (the shell, not the Julia REPL), then restart the
+**Install it** with one command in a terminal (the shell, not the Julia REPL), then restart the
 assistant:
 
 ```bash
 # Claude Code
-mkdir -p ~/.claude/skills/mera && curl -fsSL -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+curl -fsSL --create-dirs -o ~/.claude/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt \
+     -o ~/.claude/skills/mera/llms-functions.txt https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt
 # Codex
-mkdir -p ~/.agents/skills/mera && curl -fsSL -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt
+curl -fsSL --create-dirs -o ~/.agents/skills/mera/SKILL.md https://manuelbehrendt.github.io/Mera.jl/stable/mera_skill.txt \
+     -o ~/.agents/skills/mera/llms-functions.txt https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt
 ```
 
 **In the Claude app** (web or desktop) no terminal is needed: download
@@ -121,7 +125,7 @@ the list. From then on, ask Mera questions as usual, and the assistant uses the 
 > Load output 400 from /data/sim and compute the gas mass hotter than 10⁴ K within 10 kpc of the
 > box centre.
 
-**Keep it current.** Your copy does not update itself, so run the same line again after you update
+**Keep it current.** Your copy does not update itself, so run the same command again after you update
 Mera. If you forget, the skill notices that it is older than the Mera you use, tells the assistant
 to read the current rules online, and reminds you to update it.
 

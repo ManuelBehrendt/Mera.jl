@@ -111,7 +111,8 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
     skill again updates it:
     https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
 
-    The ZIP of this skill also holds `llms-functions.txt`, the list of all functions described below.
+    Next to this file lies `llms-functions.txt`, the list of all functions that is described below. If it
+    is missing, read it at https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt
 
     """
     write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
