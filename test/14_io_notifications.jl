@@ -749,6 +749,26 @@ end
     @test occursin("captured line", sent[1])
     @test occursin("missing.png", sent[1]) && !occursin("no_such_dir", sent[1])
     @test isempty(homedir()) || !occursin(homedir(), sent[1])
+
+    # timed_notify and safe_execute take the code as a block or as the second argument. A report about
+    # an error names the types of the arguments and does not print the data behind them.
+    empty!(sent); table = collect(1:1000)
+    Mera._MAIL_SENDER[] = (address, text) -> push!(sent, text)
+    try
+        withenv("MERA_CONFIG" => cfg, "MERA_EMAIL_TO" => "someone@example.org", "MERA_ZULIP_DRY_RUN" => "true") do
+            redirect_stdout(devnull) do
+                @test timed_notify(() -> 6 * 7, "Block") == timed_notify("Argument", () -> 6 * 7) == 42
+                @test safe_execute(() -> 6 * 7, "Block") == safe_execute("Argument", () -> 6 * 7) == 42
+                @test_throws MethodError safe_execute("Wrong call") do
+                    msum(table)
+                end
+            end
+        end
+    finally
+        Mera._MAIL_SENDER[] = old_sender
+    end
+    @test length(sent) == 3 && occursin("Block", sent[1]) && occursin("Argument", sent[2])
+    @test occursin("no method matching msum(::Vector{Int64})", sent[3]) && !occursin("999", sent[3])
 end
 
 end  # @testset "I/O and Notifications"

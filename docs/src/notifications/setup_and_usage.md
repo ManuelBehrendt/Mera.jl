@@ -231,18 +231,14 @@ notifyme("Analysis finished!", include_timing=true, timing_details=true)
 `timed_notify` wraps this pattern: it runs a block, times it, and notifies:
 
 ```julia
-timed_notify("Hydro projection",
-             () -> begin
-                 gas = gethydro(getinfo(300, "/path/to/sim"), verbose=false)
-                 projection(gas, :sd, verbose=false)
-             end;
-             zulip_channel="timing", zulip_topic="Execution Times")
+timed_notify("Hydro projection"; zulip_channel="timing", zulip_topic="Execution Times") do
+    gas = gethydro(getinfo(300, "/path/to/sim"), verbose=false)
+    projection(gas, :sd, verbose=false)
+end
 ```
 
-!!! warning "No `do` blocks"
-    `timed_notify` and `safe_execute` take the block as their **second** argument, so
-    `timed_notify("name") do … end` raises a `MethodError`, Julia's `do` syntax passes
-    the function *first*. Use `() -> …` as above.
+Before Mera 1.12.2 give the block as the second argument: `timed_notify("name", () -> …)`. This form
+still works, and `safe_execute` takes both forms too.
 
 ## Exception handling
 

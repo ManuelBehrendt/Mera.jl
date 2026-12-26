@@ -425,7 +425,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
     if exception_context !== nothing
         exception_info = "\n\n❌ **Exception Details:**"
         exception_info *= "\n**Error Type:** $(typeof(exception_context))"
-        exception_info *= "\n**Error Message:** $(string(exception_context))"
+        exception_info *= "\n**Error Message:** $(sprint(showerror, exception_context))"   # `string` would print the arguments of the call, also a whole table
         
         if include_stacktrace
             try
@@ -983,6 +983,11 @@ and sends a notification with timing details.
 # Time a function execution
 timed_notify("Data processing", () -> process_large_dataset())
 
+# or as a block
+timed_notify("Data processing") do
+    process_large_dataset()
+end
+
 # Time with detailed metrics
 timed_notify("Complex analysis", () -> analyze_galaxy_formation(), 
              include_details=true, zulip_channel="research")
@@ -994,6 +999,8 @@ timed_notify("Simulation run #47", () -> run_simulation(params),
 
 `max_file_size` (25 MB) is the largest attachment sent; larger files are skipped with a
 warning. Images are resized and compressed toward 1 MB instead.
+
+Returns the value of the code. On an error it sends the notification and then raises the error again.
 """
 function timed_notify(task_name::String, code_block::Function; 
                      zulip_channel="timing", zulip_topic="Execution Times",
@@ -1025,6 +1032,8 @@ function timed_notify(task_name::String, code_block::Function;
         rethrow(e)
     end
 end
+
+timed_notify(code_block::Function, task_name::String; kwargs...) = timed_notify(task_name, code_block; kwargs...)   # do ... end
 
 """
 ### Progress tracking with automatic time-based notifications
@@ -1271,3 +1280,5 @@ function safe_execute(task_description::String, code_block::Function;
         rethrow(e)
     end
 end
+
+safe_execute(code_block::Function, task_description::String; kwargs...) = safe_execute(task_description, code_block; kwargs...)   # do ... end

@@ -410,7 +410,7 @@ round-off.
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
   (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (1.12). Without a
   configuration it sends nothing. Never write addresses or API keys into the script.
-  `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
+  `safe_execute("task", () -> …)` also reports a failure, and `timed_notify("task", () -> …)`
   adds the run time. Suggest it for long runs only, not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight
