@@ -386,6 +386,7 @@ original output), which the restart namelist names.
 function writeramses(ncpu::Integer; hydro, gravity=nothing, rt=nothing, particles=nothing, sinks=nothing,
                      outpath::AbstractString, overwrite::Bool=false, verbose::Bool=true, force::Bool=false,
                      iogroupsize::Integer=0, ordering::Symbol=:auto)
+    verbose = checkverbose(verbose)
     info = hydro.info
     ok, rep = restart_completeness(hydro; gravity, rt, particles, sinks)
     if !ok
@@ -516,6 +517,7 @@ Returns the data types that were upgraded, as a `Vector{Symbol}`.
 function upgrade_merafile(output::Integer, path::AbstractString;
                           datatypes=[:hydro, :gravity, :particles, :rt, :clumps, :sinks],
                           simulation=nothing, parents::Bool=true, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     # load everything first: the same file is written again below
     objs = Pair{Symbol,Any}[]
     for dt in datatypes

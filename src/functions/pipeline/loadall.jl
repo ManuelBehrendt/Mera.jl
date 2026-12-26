@@ -53,7 +53,7 @@ d.info.levelmax
   rather than failing.
 - `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point
   of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
-- `verbose`: passed through; defaults to Mera's global setting.
+- `verbose::Bool = true`: print what is read.
 - any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work
   directly without a bundle. A keyword that none of them knows is an error.
 
@@ -79,8 +79,9 @@ See also: [`@loadall`](@ref), [`getinfo`](@ref), [`ArgumentsType`](@ref).
 function loadall(path::AbstractString, output::Int;
                  components=nothing,
                  myargs::ArgumentsType=ArgumentsType(),
-                 verbose::Bool=verbose_mode === nothing ? true : verbose_mode,
+                 verbose::Bool=true,
                  kwargs...)
+    verbose = checkverbose(verbose)
     merafile = _is_merafile(path, output)
     info  = merafile ? infodata(output, string(path), verbose=false) :
                        getinfo(output, string(path), verbose=false)

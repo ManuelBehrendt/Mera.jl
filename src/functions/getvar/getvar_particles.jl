@@ -711,6 +711,7 @@ phase(parts, :r_cylinder, :vz; mask=getparticlemask(parts, :dm), center=[:bc], r
 ```
 """
 function getparticlemask(dataobject::PartDataType, select; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     cols = colnames(dataobject.data)
     n    = length(dataobject.data)
     havefam = in(:family, cols)

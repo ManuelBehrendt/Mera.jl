@@ -144,6 +144,7 @@ function loaddata(output::Int; path::String="./",
     if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
+    verbose = checkverbose(verbose)
 
 
     printtime("",verbose)

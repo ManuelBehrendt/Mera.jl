@@ -331,6 +331,7 @@ function volumerender(dataobject::HydroDataType, quantity::Symbol; look::Union{N
                       exposure::Real=1.0, tone::Symbol=:aces, tau_unit_length=nothing, tau_target::Real=1.5,
                       background=:black, supersample::Union{Symbol,Integer}=:auto,
                       mask=[false], verbose::Bool=true, max_threads::Int=Threads.nthreads(), kwargs...)
+    verbose = checkverbose(verbose)
     l = look === nothing ?
         volumelook(dataobject, quantity; unit=unit, scale=scale, colorrange=colorrange,
                    percentiles=percentiles, colormap=colormap, opacity=opacity,
@@ -385,6 +386,7 @@ function volumeorbit(dataobject::HydroDataType, quantity::Symbol; angles=0:2:358
                      exposure::Real=1.0, tone::Symbol=:aces, tau_unit_length=nothing, tau_target::Real=1.5,
                      background=:black, supersample::Union{Symbol,Integer}=:auto,
                      verbose::Bool=true, max_threads::Int=Threads.nthreads(), kwargs...)
+    verbose = checkverbose(verbose)
     sweep in (:azimuth, :inclination, :position_angle) ||
         throw(ArgumentError("volumeorbit: sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
     aperture in (:circle, :square) ||
@@ -475,6 +477,7 @@ function volumepath(dataobject::HydroDataType, quantity::Symbol; keyframes, fram
                     exposure::Real=1.0, tone::Symbol=:aces, tau_unit_length=nothing, tau_target::Real=1.5,
                     background=:black, supersample::Union{Symbol,Integer}=:auto,
                     verbose::Bool=true, max_threads::Int=Threads.nthreads(), kwargs...)
+    verbose = checkverbose(verbose)
     isempty(keyframes) && throw(ArgumentError("volumepath: give at least one keyframe"))
     frames >= 1 || throw(ArgumentError("volumepath: frames must be at least 1"))
     aperture in (:circle, :square) ||

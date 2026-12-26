@@ -111,6 +111,7 @@ function getmovie(path::String, quantity::Symbol;
                   binning=nothing, nmax=nothing,
                   angles=nothing, sweep=nothing, angle_var::Symbol=:azimuth,
                   time_unit::Symbol=:Myr, verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     # `projection` has no method for gravity or clumps on its own: gravity is only reachable as the
     # hydro+gravity pair, and clumps have no projection at all. _timeseries_load will happily load
@@ -459,6 +460,7 @@ function savemovie(m::MeraMovie, file::AbstractString="movie.gif";
                    save_frames=nothing, source=nothing, sidecar::Bool=true,
                    anonymize::Bool=false, note::AbstractString="", include_script::Bool=false,
                    verbose::Bool=true)
+    verbose = checkverbose(verbose)
     isempty(m.frames) && error("savemovie: the movie has no frames.")
     if endswith(file, ".jld2")            # persist the MeraMovie object (no rendering) → loadmovie
         JLD2.jldsave(file; meramovie = m)
@@ -550,6 +552,7 @@ moviefromframes("frames/", "movie.gif"; fps=12)
 """
 function moviefromframes(dir::AbstractString, file::AbstractString="movie.gif";
                          pattern=r"\.(png|jpg|jpeg|tif|tiff)$"i, fps::Real=10, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     isdir(dir) || error("moviefromframes: directory \"$dir\" does not exist.")
     files = sort!(filter(f -> occursin(pattern, f), readdir(dir)))
     isempty(files) && error("moviefromframes: no image files matching $pattern in \"$dir\".")
@@ -570,6 +573,7 @@ round-trip exactly, so you can re-`savemovie` it to a GIF (with different tags/c
 re-running [`getmovie`](@ref). JLD2-native, like [`loadmap`](@ref).
 """
 function loadmovie(filename::AbstractString; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
     m = JLD2.load(fn, "meramovie")
     m isa MeraMovie || error("loadmovie: $(fn) does not contain a MeraMovie (got $(typeof(m))).")

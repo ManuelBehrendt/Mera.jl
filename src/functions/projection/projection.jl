@@ -1158,6 +1158,7 @@ Returns the file name written, as a `String`.
 function savemap(p::DataMapsType, filename::AbstractString; sidecar::Bool=true,
                  anonymize::Bool=false, note::AbstractString="", include_script::Bool=false,
                  verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
     JLD2.jldsave(fn; meramap = p)
     if checksidecar(sidecar)
@@ -1178,6 +1179,7 @@ extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-tri
 units, geometry, camera basis, and `info` — ready to plot, re-project, or carry [`provenance`](@ref).
 """
 function loadmap(filename::AbstractString; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
     p = JLD2.load(fn, "meramap")
     p isa DataMapsType ||

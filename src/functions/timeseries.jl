@@ -82,6 +82,7 @@ function timeseries(path::String, reducer;
                     time_unit::Symbol = :Myr,
                     verbose::Bool = true,
                     notify::Bool = false)
+    verbose = checkverbose(verbose)
 
     sel = _timeseries_outputs(path; mera_files=mera_files, outputs=outputs)
     isempty(sel) && error("timeseries: no matching outputs found in \"$path\" " *

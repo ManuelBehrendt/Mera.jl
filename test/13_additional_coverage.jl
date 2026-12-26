@@ -395,6 +395,43 @@ end
     end
 end
 
+# Every exported function that prints, or draws a progress bar, has to ask the global switches.
+# A new function that forgets it is named here.
+@testset "exported functions follow verbose() and showprogress()" begin
+    walk(f, ex) = (f(ex); ex isa Expr && foreach(a -> walk(f, a), ex.args))
+    function mentions(body, names...)
+        found = false
+        walk(e -> (e in names || (e isa QuoteNode && e.value in names)) && (found = true), body)
+        return found
+    end
+    unwrap(sig) = sig isa Expr && sig.head in (:where, :(::)) ? unwrap(sig.args[1]) : sig
+    keyword(k) = k isa Expr ? keyword(k.args[1]) : k            # `name::Type=default` -> name
+    keywords(sig) = [keyword(k) for a in sig.args if a isa Expr && a.head === :parameters for k in a.args]
+
+    exported = Set(names(Mera))
+    silent_forgotten = String[]           # methods that print and do not ask `checkverbose`
+    asks_progress = Dict{Symbol,Bool}()   # functions with a progress bar: does a method ask `checkprogress`?
+    source = joinpath(pkgdir(Mera), "src")
+    for (folder, _, files) in walkdir(source), file in filter(endswith(".jl"), files)
+        occursin(joinpath("src", "dev"), folder) && continue     # never shipped
+        file == "repartition.jl" && continue     # internal module, its public form in ramses_api.jl asks
+        path = joinpath(folder, file)
+        walk(Meta.parseall(read(path, String); filename=path)) do ex
+            ex isa Expr && ex.head in (:function, :(=)) && length(ex.args) == 2 || return
+            sig, body = unwrap(ex.args[1]), ex.args[2]
+            sig isa Expr && sig.head === :call && sig.args[1] in exported || return
+            name = sig.args[1]
+            :verbose in keywords(sig) && mentions(body, :println, :print, :printtime) &&
+                !mentions(body, :checkverbose) && push!(silent_forgotten, "$name in $(relpath(path, source))")
+            :show_progress in keywords(sig) &&
+                (asks_progress[name] = get(asks_progress, name, false) || mentions(body, :checkprogress))
+        end
+    end
+    @test silent_forgotten == String[]
+    @test length(asks_progress) >= 5
+    @test [name for (name, asks) in asks_progress if !asks] == Symbol[]
+end
+
 # ============================================================================
 # 11. gettime with units
 # ============================================================================

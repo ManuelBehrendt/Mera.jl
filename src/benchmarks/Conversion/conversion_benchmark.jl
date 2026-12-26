@@ -144,6 +144,7 @@ function benchmark_conversion(path::AbstractString, output::Int;
                               lmax=missing,
                               verbose::Bool=true,
                               kwargs...)
+    verbose = checkverbose(verbose)
     nthr = max_threads > 0 ? min(max_threads, Threads.nthreads()) :
                              min(Threads.nthreads(), allocated_cpus())
     info = getinfo(output, string(path), verbose=false)

@@ -185,6 +185,7 @@ Returns `true` when the settings were stored, `false` when the simulation could 
 and the defaults are kept.
 """
 function configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true)
+    verbose = checkverbose(verbose)
     if verbose
         println("🔍 Analyzing simulation characteristics...")
     end
@@ -261,6 +262,7 @@ when no buffer size could be timed.
 """
 function benchmark_buffer_sizes(simulation_path::String, output_num::Int; 
                                test_sizes=[32768, 65536, 131072, 262144], verbose=true)
+    verbose = checkverbose(verbose)
     
     if verbose
         println("🧪 BUFFER SIZE BENCHMARK")
@@ -361,6 +363,7 @@ $(_IO_SETTINGS_NOTE)
 Returns `true` when the analysis worked and the settings were stored, `false` otherwise.
 """
 function smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true)
+    verbose = checkverbose(verbose)
     if verbose
         println("🚀 SMART I/O OPTIMIZATION SETUP")
         println("="^50)

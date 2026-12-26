@@ -24,6 +24,7 @@ render(r::QuickReport, backend::Symbol; kwargs...) = render(r, Val(backend); kwa
 render(r::QuickReport, ::Val{:ascii}; io::IO=stdout, verbose::Bool=true) = (_render_ascii(r, io); r)
 
 function render(r::QuickReport, ::Val{:jld2}; filename::String="quickreport.jld2", verbose::Bool=true)
+    verbose = checkverbose(verbose)
     JLD2.jldsave(filename; merareport_version=1, report=r)
     verbose && println("report saved → $filename")
     return filename
@@ -31,6 +32,7 @@ end
 
 function render(r::QuickReport, ::Val{:file}; prefix::String="quickreport", mode::Symbol=:bundle,
                 verbose::Bool=true)
+    verbose = checkverbose(verbose)
     if mode === :bundle
         jld = "$(prefix).jld2"; txt = "$(prefix)_summary.txt"
         JLD2.jldsave(jld; merareport_version=1, report=r)

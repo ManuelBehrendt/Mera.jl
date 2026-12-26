@@ -72,6 +72,7 @@ function clumping(dataobject::DataSetType;
                   max_bins::Real=5e7,
                   mask::MaskType=[false],
                   verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     weight in (:volume, :mass, :none) || throw(ArgumentError(
         "clumping: weight=:$weight is not supported; use :volume (default), :mass or :none."))

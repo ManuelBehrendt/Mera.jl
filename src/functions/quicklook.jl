@@ -308,6 +308,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
                    datatypes::Vector{Symbol}=[:hydro, :stars, :dm],
                    directions::Vector{Symbol}=[:z, :x, :y], verbose::Bool=true,
                    X_frac::Union{Real,Nothing}=nothing, mu::Union{Real,Nothing}=nothing, kwargs...)
+    verbose = checkverbose(verbose)
     t0 = time()
     # Extra keywords reach getinfo. A format that does not record its unit constants (PLUTO,
     # AMReX) takes them as keywords, and without this quicklook could only ever report that

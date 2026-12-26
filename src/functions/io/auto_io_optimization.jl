@@ -20,6 +20,7 @@ $(_IO_SETTINGS_NOTE)
 - `true` when a recommendation is stored, `false` when it failed
 """
 function ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false)
+    verbose = checkverbose(verbose)
     # Check if we need to optimize
     current_sim_signature = (
         path = info.path,

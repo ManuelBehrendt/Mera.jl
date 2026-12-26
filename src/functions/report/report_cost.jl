@@ -153,6 +153,7 @@ once. (The model also self-calibrates passively after every real [`report`](@ref
 `verbose=true` prints the report runs and the calibrated correction.
 """
 function calibrate!(output::Int; path::String=".", budget::Int=200_000, verbose::Bool=false)
+    verbose = checkverbose(verbose)
     cards = ReportCard[
         ProjectionCard(:hydro, :sd; unit=:Msol_pc2, res=128, center=[:bc]),
         PhaseCard(:hydro, :rho, :T; weight=:mass, nbins=(64, 64), xunit=:nH, yunit=:K),

@@ -154,6 +154,7 @@ function getparticles( dataobject::InfoType;
 
     # ===== INITIALIZATION AND VALIDATION =====
     verbose = checkverbose(verbose)                    # Validate and normalize verbose setting
+    show_progress = checkprogress(show_progress)
     printtime("Get particle data: ", verbose)         # Print timestamp if verbose mode
     checkfortype(dataobject, :particles)              # Verify dataobject contains particle data
 

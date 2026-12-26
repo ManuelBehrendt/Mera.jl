@@ -124,6 +124,14 @@ end
         @test_throws "colorrange must be" savemovie(movie(A), f("e.gif"); colorrange=:frame, verbose=false)
         @test_throws "lo < hi" savemovie(movie(A), f("e.gif"); colorrange=(1, -3), verbose=false)
         @test !isfile(f("e.gif"))
+        # the global switch silences the movie functions as well
+        Mera.verbose(false)
+        try
+            savemovie(movie(A), f("q.jld2"); tags=:output)
+            @test capture_stdout(() -> (savemovie(movie(A), f("q.gif"); tags=:output); loadmovie(f("q.jld2")))) == ""
+        finally
+            Mera.verbose(nothing)
+        end
     end
 end
 

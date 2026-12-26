@@ -65,6 +65,7 @@ function reading_sweep(output::Int, path::AbstractString;
                        max_threads::Int=0,
                        verbose::Bool=true,
                        kwargs...)
+    verbose = checkverbose(verbose)
     # Named explicitly rather than left to kwargs: forwarded to the reader it would
     # override the per-level thread count and make every point of the sweep identical,
     # silently, which is the one failure a sweep must not have.
