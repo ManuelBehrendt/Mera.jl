@@ -22,9 +22,9 @@
 #       * two @where clauses: result is subset of single-condition filter
 #       * IQR composition: q25 <= rho < q75
 #
-#   transform_field_references (internal helper):
-#       * QuoteNode -> getfield expression
-#       * Symbol / literal passthrough
+#   data-free (a small table):
+#       * columns on both sides, fields of an object (`gas.lmax`), names of the
+#         code around the macro, operators defined there, clear errors
 #
 # Pattern note
 # ------------
@@ -45,6 +45,37 @@
 # =============================================================================
 
 @testset "Filter Macros" begin
+
+@testset "conditions on a small table (data-free)" begin
+    tbl = Mera.IndexedTables.table((id=[1, 2, 3, 4], a=[1.0, 2.0, 3.0, 4.0], b=[1.0, 3.0, 2.0, 4.0]); pkey=:id)
+    ids(t) = Mera.IndexedTables.select(t, :id)
+    # a column may stand on both sides; on the right it was once taken for a value, and `==` found nothing
+    @test ids(@where tbl :a == :b) == [1, 4]
+    @test ids(@where tbl :a > :b) == [3]
+    @test ids(@where tbl abs(:a - :b) >= 0.5 * :a) == [2]
+    @test ids(@apply tbl begin
+        @where :a <= :b
+        @where :b < 4
+    end) == [1, 2]
+    # names of the code around the macro, also those the macro could use itself, and fields of an object
+    limit = (a = 3.0, b = (id = 2,)); row = 2.5; value = 1; rhs_val = 0.0
+    @test ids(@where tbl :a >= limit.a) == [3, 4]
+    @test ids(@where tbl :a - limit.b.id > 1) == [4]
+    @test ids(@where tbl :a + rhs_val < row * value) == [1, 2]
+    @test ids(@filter tbl :a >= limit.a) == [3, 4]
+    # an operator of one's own
+    near(x, y) = abs(x - y) < 1.5
+    @test ids(@where tbl near(:a, row)) == [2, 3]
+    @test ids(@filter tbl near(:a, 1.0)) == [1, 2]
+    # what cannot work is said when the line is read
+    msg(ex) = try macroexpand(@__MODULE__, ex); "" catch e; sprint(showerror, e isa LoadError ? e.error : e) end
+    @test occursin("use @where", msg(:(@filter tbl :a == :b)))
+    @test occursin("Expected one comparison", msg(:(@where tbl 0 < :a < 3)))
+    @test occursin("Expected one comparison", msg(:(@filter tbl :a > 1 && :b > 1)))
+    @test occursin("quoted column name", msg(:(@filter tbl a > 1)))
+    @test occursin("begin...end block", msg(:(@apply tbl :a > 1)))
+    @test occursin("Only lines like", msg(:(@apply tbl begin; :a > 1; end)))
+end
 
 if DATA_AVAILABLE
 
@@ -110,6 +141,7 @@ if DATA_AVAILABLE
             # @filter on a column that doesn't exist must throw, not
             # silently return all rows or zero rows.
             @test_throws Exception (@filter gas.data :nonexistent_column_xyz >= 0)
+            @test_throws Exception (@where gas.data :rho >= :nonexistent_column_xyz)
         end
 
         @testset "@filter on particles" begin
@@ -218,23 +250,6 @@ if DATA_AVAILABLE
             @test length(filtered) < nrows_original
             @test all(rho_q25 <= row.rho < rho_q75 for row in filtered)
         end
-    end
-
-    # ========================================================================
-    # transform_field_references (internal helper)
-    # ========================================================================
-    @testset "transform_field_references" begin
-        # QuoteNode → getfield call
-        result = Mera.transform_field_references(QuoteNode(:rho))
-        @test result isa Expr
-        @test result.head == :call
-
-        # Symbol passthrough
-        @test Mera.transform_field_references(:x) === :x
-
-        # Literal passthrough
-        @test Mera.transform_field_references(42) == 42
-        @test Mera.transform_field_references(3.14) == 3.14
     end
 
 else
