@@ -70,6 +70,77 @@
         @test out[4] ≈ 2.0                       # log10(100)
     end
 
+    @testset "cells finer than lmax are averaged over their volume (data-free)" begin
+        info = Mera.InfoType()
+        info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "RAMSES"
+        info.levelmin = 3; info.levelmax = 5; info.gamma = 5/3
+        info.constants = Mera.createconstants()
+        info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
+        info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
+        info.scale = Mera.createscales(info)
+        # level 3 in one half of the box; level 4 in the other, and one in eight of these refined to 5
+        fine(x, y, z) = isodd(x) && isodd(y) && isodd(z)
+        cells = [(l, x, y, z) for l in 3:5 for x in 1:2^l for y in 1:2^l for z in 1:2^l if
+                 l == 3 ? x <= 4 : l == 4 ? x > 8 && !fine(x, y, z) : x > 16 && fine(cld(x, 2), cld(y, 2), cld(z, 2))]
+        n = length(cells); column(i) = Int32[c[i] for c in cells]
+        gas = Mera.HydroDataType()
+        gas.data = Mera.IndexedTables.table(column(1), column(2), column(3), column(4), 10.0 .^ (1:n) .^ 0.1,
+            sin.(1:n), cos.(1:n), sin.(2:n+1), ones(n);
+            names=[:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p], pkey=[:level, :cx, :cy, :cz])
+        gas.info = info; gas.lmin = 3; gas.lmax = 5; gas.boxlen = 10.0; gas.ranges = [0., 1., 0., 1., 0., 1.]
+        gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
+        gas.scale = info.scale
+
+        # the numbers of an array in a .vtu file: raw after "<AppendedData ...>_", each with its length in front
+        function numbers(file, name)
+            raw   = read(file)
+            mark  = first(findfirst(codeunits("<AppendedData"), raw))
+            start = findnext(==(UInt8('_')), raw, mark) + 1
+            tag   = match(Regex("<DataArray [^>]*Name=\"$name\"[^>]*>"), String(raw[1:mark-1])).match
+            p     = start + parse(Int, match(r"offset=\"(\d+)\"", tag).captures[1])
+            bytes = only(reinterpret(UInt64, raw[p:p+7]))
+            return collect(reinterpret(Float64, raw[p+8:p+7+bytes]))
+        end
+        # where the cells of a file lie: the mean of the eight corners, as an index at `level`
+        function places(file, level)
+            corners = reshape(numbers(file, "Points"), 3, 8, :)
+            return [CartesianIndex(Tuple(floor.(Int, sum(corners[:, :, i]; dims=2) ./ 8 ./ (10 / 2^level)) .+ 1)) for i in axes(corners, 3)]
+        end
+        folder = mktempdir()
+        write(name; kw...) = export_vtk(gas, joinpath(folder, name); scalars=[:rho], scalars_unit=[:standard],
+                                        vector=[:vx, :vy, :vz], vector_unit=:standard, compress=false, verbose=false, kw...)
+
+        for lmax in (3, 4)
+            files, vectors, vtm, _ = write("mean$lmax"; lmax=lmax)
+            @test basename.(files) == ["mean$(lmax)_L$l.vtu" for l in 3:lmax]
+            @test all(f -> occursin(basename(f), read(vtm, String)), files)
+            # every cell holds what the covering grid of that level holds
+            grid = covering_grid(gas, [:rho, :vx, :vy, :vz]; lmax=lmax, verbose=false)
+            at = places(files[end], lmax)
+            @test allunique(at) && numbers(files[end], "rho") ≈ grid[:rho][at]
+            @test numbers(vectors[end], "velocity") ≈ vec(stack([grid[v][at] for v in (:vx, :vy, :vz)]; dims=1))
+            # and the mass is that of the gas
+            @test sum(sum(numbers(f, "rho")) * (10 / 2^l)^3 for (l, f) in zip(3:lmax, files)) ≈ msum(gas)
+            # the logarithm is taken of the mean
+            logs = first(write("log$lmax"; lmax=lmax, scalars_log10=true))
+            @test numbers(logs[end], "rho") ≈ log10.(numbers(files[end], "rho"))
+        end
+        # nothing is averaged: every cell as it is
+        plain = first(write("plain"))
+        @test sum(length(numbers(f, "rho")) for f in plain) == n
+        @test vcat((numbers(f, "rho") for f in plain)...) == getvar(gas, :rho)
+        @test length(numbers(last(first(write("off"; lmax=4, interpolate_higher_levels=false))), "rho")) == count(==(4), column(1))
+        # a selection that has only finer cells than lmax
+        half = subregion(gas, :cuboid; xrange=[0.5, 1.], verbose=false)
+        coarse = export_vtk(half, joinpath(folder, "half"); lmax=3, compress=false, verbose=false)[1]
+        @test only(coarse) |> basename == "half_L3.vtu" && length(numbers(only(coarse), "rho")) == 256
+        # max_cells keeps the coarse cells that hold the most fine ones
+        few = first(write("few"; lmax=4, max_cells=5))
+        at = places(few[end], 4)
+        @test length(at) == 5 && all(c -> fine(Tuple(c)...), at)
+        @test_throws "No levels in [6,7]" write("none"; lmin=6, lmax=7)
+    end
+
     if !DATA_AVAILABLE
         @warn "Skipping VTK Export tests - simulation data not available"
         @test_skip "Simulation data not available"
