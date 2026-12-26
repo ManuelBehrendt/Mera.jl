@@ -31,7 +31,7 @@ Frame:
 
   * `center = [0, 0, 0]`: the origin for quantities measured about a point or an axis, such as radii, cylindrical and spherical velocities and angular momenta. `[:bc]` is the box centre.
   * `center_unit::Symbol = :standard`: the unit of `center`; `:standard` means fractions of the box.
-  * `direction::Symbol = :z`: the axis of cylindrical quantities; it also comes last in Cartesian output, as for [`getpositions`](@ref).
+  * `direction::Symbol = :z`: the axis of the cylindrical and spherical quantities, `:x`, `:y` or `:z`. In Cartesian output (`:x`, `:vx`, `:lx`, ...) it comes last, as for [`getpositions`](@ref).
   * `vcenter = nothing`: the velocity of the frame for velocity quantities: a vector `[vx, vy, vz]` in `vunit`, `:auto` for the bulk velocity of `data` ([`bulk_velocity`](@ref)), or a function `f(x, y, z)` of the position (code units, from `center`) for an ordered flow such as rotation. Without it, velocities are in the frame of the box.
   * `vunit::Symbol = :standard`: the unit of `vcenter`.
 
@@ -2760,7 +2760,7 @@ One file per output holds any number of data types (hydro, particles, gravity, c
   * `merafile_version::Float64 = 1.0`: the file layout version; there is only one.
   * `sidecar::Bool = true`: also write `output_XXXXX.jld2.meta.json`, a readable record of the data types in the file, their provenance and the environment; an append adds to it. The global switch [`sidecar`](@ref) overrides this keyword.
   * `anonymize::Bool = false`: in the sidecar, keep only the last two parts of the simulation path.
-  * `note::String = ""`: a free text stored in the sidecar.
+  * `note::String = ""`: a free text stored in the sidecar. An append without a note keeps the one that is there.
   * `include_script::Bool = false`: also store the full text of the running script (or the code cells of the notebook) in the sidecar. Its name and SHA-256 are always recorded, when Julia knows the script.
   * `verbose::Bool = true`: print what is written.
 
@@ -3206,7 +3206,7 @@ convertdata(output::Int, datatypes; path="./", fpath="./", kwargs...)
 
 Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which [`loaddata`](@ref) reads back much faster.
 
-The data types are read and written one after the other, so only one of them is in memory at a time. An existing file of the same name is replaced.
+The data types are read and written one after the other, so only one of them is in memory at a time. An existing file of the same name is replaced. A sidecar, `output_XXXXX.jld2.meta.json`, records what the file holds and where it came from ([`sidecar`](@ref)`(false)` stops writing them).
 
 **Arguments**
 
@@ -5230,6 +5230,8 @@ upgrade_merafile(output, path; datatypes=[:hydro, :gravity, :particles, :rt, :cl
 
 Brings a mera file saved by an older Mera up to date: fills `grid_info.amr_header` from the original simulation (`simulation` = its directory, default the path recorded in the file) and saves every data type of the file again. With `parents=true` complete gravity data also gets the stored values of its refined cells (see `getgravity(...; parents=true)`). Old files load fine without this; the upgrade makes them self-contained, e.g. for writing a RAMSES restart after the simulation is deleted.
 
+`datatypes` names the data types to bring up to date; the others stay in the file as they are. The new file takes the place of the old one only when all of it was read and written: if a data type cannot be read, the function stops with an error and the old file stays.
+
 Returns the data types that were upgraded, as a `Vector{Symbol}`.
 
 ## Structure Finding API Reference
@@ -6608,7 +6610,7 @@ render(report::QuickReport, backend::Symbol; kwargs...)
 
 Render a [`QuickReport`] to a backend: `:ascii` (text dashboard, default), `:jld2` (full round-trip via [`loadreport`](@ref)), `:file` (a `.jld2` + `_summary.txt` bundle), or `:plot` (requires a Makie package extension: `using CairoMakie`).
 
-Keywords per backend: `io` (default `stdout`) for `:ascii`; `filename` (default `"quickreport.jld2"`) for `:jld2`; for `:file`, `prefix` (default `"quickreport"`) and `mode`, which is `:bundle` (writes `<prefix>.jld2` and `<prefix>_summary.txt`) or `:dir` (a folder `<prefix>` with `report.jld2` and `summary.txt`). `verbose=true` prints where it was written.
+Keywords per backend: `io` (default `stdout`) for `:ascii`; `filename` (default `"quickreport.jld2"`) for `:jld2`; for `:file`, `prefix` (default `"quickreport"`) and `mode`, which is `:bundle` (writes `<prefix>.jld2` and `<prefix>_summary.txt`) or `:dir` (a folder `<prefix>` with `report.jld2` and `summary.txt`); for `:plot`, `ncols` (default 2, the cards side by side) and `size` (of the figure in pixels). `verbose=true` prints where a file was written.
 
 Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:file` the named tuple `(jld2, summary)` of the written files, or the folder with `mode=:dir`, which also holds one picture per card and needs a Makie backend; for `:plot` the figure.
 

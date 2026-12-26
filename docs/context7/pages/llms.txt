@@ -123,6 +123,7 @@ companion file has all of them.
 | `lmax` | the finest level: everything is read | getters |
 | `split` | `true` for the cells a region value cuts, `false` with `fov` and `depth` | `subregion(gas, sphere(r))`, `projection` |
 | composition | hydrogen mass fraction X = 0.76 and μ = 1/X = 1.32 in every cell; an RT run brings its own X and ionisation (trap 15) | `:nH`, `:T` |
+| `direction` | z, the axis of all cylindrical and spherical quantities. `:x` or `:y` takes another axis of the box (since 1.12.2); in a map it only sets the view | `getvar`, `projection` |
 | `vcenter`, `periodic` | the box frame, no wrapping at the faces | velocities, distances, regions |
 
 So `sphere(10)` is a ball of 10 kpc about the box centre, while `subregion(gas, :sphere; radius=10)`
