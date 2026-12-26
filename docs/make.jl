@@ -157,7 +157,7 @@ makedocs(modules = [Mera],
 		# would not shrink it; currently ~2.3 MiB.
 		search_size_threshold_warn = 5_000_000,   # ~4.8 MiB; default was 500 KiB
 		assets = ["assets/custom.css", "assets/custom.js"],
-		canonical = "https://manuelbehrendt.github.io/Mera.jl/",
+		canonical = "https://manuelbehrendt.github.io/Mera.jl/stable/",  # the address search engines should list; without stable/ it is a 404
 		footer = "© $(_YEAR) Manuel Behrendt. Built with [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl) and [Julia](https://julialang.org). [Privacy](https://manuelbehrendt.github.io/Mera.jl/dev/privacy/): page views are counted without cookies or personal data.",
 		collapselevel = 1,  # Optimize section collapsing for left sidebar
 		mathengine = Documenter.KaTeX(),  # Better math rendering performance
