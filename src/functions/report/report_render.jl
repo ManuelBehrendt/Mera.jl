@@ -14,7 +14,8 @@ round-trip via [`loadreport`](@ref)), `:file` (a `.jld2` + `_summary.txt` bundle
 Keywords per backend: `io` (default `stdout`) for `:ascii`; `filename` (default
 `"quickreport.jld2"`) for `:jld2`; for `:file`, `prefix` (default `"quickreport"`) and `mode`,
 which is `:bundle` (writes `<prefix>.jld2` and `<prefix>_summary.txt`) or `:dir` (a folder
-`<prefix>` with `report.jld2` and `summary.txt`). `verbose=true` prints where it was written.
+`<prefix>` with `report.jld2` and `summary.txt`); for `:plot`, `ncols` (default 2, the cards side by
+side) and `size` (of the figure in pixels). `verbose=true` prints where a file was written.
 
 Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:file` the named
 tuple `(jld2, summary)` of the written files, or the folder with `mode=:dir`, which also holds one
@@ -59,7 +60,7 @@ end
 render(r::QuickReport, ::Val{:plot}; kwargs...) = _plot_report(r; kwargs...)
 _plot_report(r; kwargs...) =
     error("render(report, :plot) needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
-_save_card_pngs(r, dir; kwargs...) =
+_save_card_pngs(r, dir) =
     error("render(report, :file; mode=:dir) (per-card PNGs) needs a Makie backend — `using CairoMakie`.")
 
 render(r::QuickReport, ::Val{B}; kwargs...) where {B} =

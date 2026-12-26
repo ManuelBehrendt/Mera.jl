@@ -18,7 +18,8 @@ coordinate axes and supports both cell-based and point-based selection modes.
 - `height::Real=0.`: Total cylinder height (extends ±height/2 from center plane)
 - `center::CenterType=[0.,0.,0.]`: Cylinder center position
 - `range_unit::Symbol=:standard`: Units (:standard, :kpc, :Mpc, etc.)
-- `direction::Symbol=:z`: Cylinder axis orientation (:x, :y, or :z)
+- `direction::Symbol=:z`: Cylinder axis orientation, only `:z` is implemented (`shellregion` raises an error
+  for others); for any axis use the region value `cylindricalshell(...; axis=[...])` with `subregion`
 - `cell::Bool=true`: Cell-based (true) vs point-based (false) selection mode
 - `inverse::Bool=false`: Select outside the shell instead of inside
 - `periodic=false`: Wrap the region around the box faces. `true` applies to all three axes;

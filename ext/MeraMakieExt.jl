@@ -140,7 +140,7 @@ _drawable(r::Mera.QuickReport) =
     [c for c in r.cards if !(c.func in (:skipped, :error)) && c.kind !== :scalar]
 
 # render(report, :plot; ncols=2, size=…) → Figure
-function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing, kwargs...)
+function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing)
     cards = _drawable(r)
     isempty(cards) && error("render(report, :plot): no drawable cards (only scalars / skipped / errored).")
     nrows = cld(length(cards), ncols)
@@ -156,7 +156,7 @@ function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing, kwar
 end
 
 # per-card PNGs for render(report, :file; mode=:dir)
-function Mera._save_card_pngs(r::Mera.QuickReport, dir::AbstractString; kwargs...)
+function Mera._save_card_pngs(r::Mera.QuickReport, dir::AbstractString)
     files = String[]
     for c in _drawable(r)
         fig = Makie.Figure(; size=(560, 460))
