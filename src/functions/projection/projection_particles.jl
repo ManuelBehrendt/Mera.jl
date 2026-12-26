@@ -1177,7 +1177,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
 
     slab = _particle_slab(dataobject.info, thickness, thickness_unit, offset, offset_unit, range_unit)
     cut_center = _cut_center(dataobject.info, center, range_unit, ranges)
-    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, position_angle=position_angle, direction=direction)
+    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
         return projection_offaxis_particles(dataobject, selected_vars, units, res, weighting,
                                             ranges, data_centerm, range_unit, mask,
                                             los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,

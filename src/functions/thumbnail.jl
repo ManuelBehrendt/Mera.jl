@@ -41,7 +41,7 @@ makethumb("media/wide_strip.png", "card.png"; mode=:crop, anchor=:top)
 ```
 
 See also [`Gallery and shared workflows`](@ref Gallery-and-shared-workflows) for how these are
-used, and `savefits` for exporting the data rather than a picture.
+used, and [`exportdata`](@ref) for exporting the data rather than a picture.
 """
 function makethumb(source::AbstractString, out::AbstractString;
                    width::Integer = 800, height::Integer = 450,

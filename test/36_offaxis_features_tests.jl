@@ -630,6 +630,17 @@ end
         # info form loads + projects; off-axis (needs angular momentum → velocities) works via full read
         me = project(info, :sd, :Msol_pc2; direction=:edgeon, verbose=false)
         @test me isa Mera.AMRMapsType && haskey(me.maps, :sd)
+        # `axis` alone: the view down the spin axis, for project, projection, slice and volumerender
+        view = (axis=:angmom, center=[:bc], res=64, verbose=false)
+        face = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=[:bc], res=64, verbose=false, show_progress=false)
+        @test projection(gas, :sd, :Msol_pc2; view..., show_progress=false).maps[:sd] ≈ face.maps[:sd]
+        @test project(info, :sd, :Msol_pc2; view...).maps[:sd] ≈ face.maps[:sd]
+        @test slice(gas, :rho; view...).los ≈ face.los
+        @test volumerender(gas, :rho; axis=:angmom, center=[:bc], res=32, verbose=false).los ≈ face.los
+        # the weighting needs its own variable; pxsize sets the pixels
+        w = (weighting=[:T, missing], center=[:bc], verbose=false)
+        @test project(info, :rho, :nH; w..., res=64).maps[:rho] == projection(gas, :rho, :nH; w..., res=64, show_progress=false).maps[:rho]
+        @test project(info, :sd; pxsize=[2., :kpc], verbose=false).pixsize * info.scale.kpc ≤ 2
         # path+output one-call form, with the smart capped auto-resolution (= min(2^lmax, 1024))
         mp = project(dc.path, dc.output, :sd, :Msol_pc2; direction=:z, verbose=false)
         @test size(mp.maps[:sd]) == (min(2^info.levelmax, 1024), min(2^info.levelmax, 1024))

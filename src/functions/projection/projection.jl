@@ -336,9 +336,14 @@ end
 # wrong-but-plausible figure can never be produced silently (a real risk for a science tool).
 # `up`, `position_angle` (roll), `angle_unit` and `binning` are modifiers and are always allowed.
 function _check_view_specifiers(los, direction, inclination, azimuth, theta, phi, axis)
+    if (direction === :faceon || direction === :edgeon) && axis !== nothing
+        throw(ArgumentError("`axis` is not used with `direction=:$direction` — these presets " *
+            "already use the object's angular momentum L. Use `inclination`/`azimuth` together " *
+            "with `axis` for a general tilt, or drop `axis`."))
+    end
     given = String[]
     (los !== nothing)                                            && push!(given, "los")
-    (inclination !== nothing || azimuth !== nothing)             && push!(given, "inclination/azimuth")
+    any(!isnothing, (inclination, azimuth, axis))                && push!(given, "inclination/azimuth/axis")
     (theta !== nothing || phi !== nothing)                       && push!(given, "theta/phi")
     (direction isa Symbol && direction in (:x,:y,:faceon,:edgeon)) && push!(given, "direction=:$direction")
     length(given) > 1 && throw(ArgumentError(
@@ -349,11 +354,6 @@ function _check_view_specifiers(los, direction, inclination, azimuth, theta, phi
         "  theta=60, phi=30                           spherical angles about the box axes\n" *
         "                                             (note: azimuth = phi + 90 when axis=:z)\n" *
         "  direction=:faceon   (or :edgeon)           presets using the object's angular momentum"))
-    if (direction === :faceon || direction === :edgeon) && axis !== nothing
-        throw(ArgumentError("`axis` is not used with `direction=:$direction` — these presets " *
-            "already use the object's angular momentum L. Use `inclination`/`azimuth` together " *
-            "with `axis` for a general tilt, or drop `axis`."))
-    end
     return nothing
 end
 
@@ -370,6 +370,7 @@ in `angle_unit` (**`:deg`** by default, or `:rad`):
    (0 ⇒ looking straight down the axis, 90° ⇒ perpendicular to it) and rotate around the axis
    by `azimuth`. `axis` defaults to the box `:z`; use `:x`/`:y`/`:z`, a 3-vector, or `:angmom` (alias `:L`)
    (the object's angular momentum `L`, for disks). The reference axis is kept pointing "up".
+   `axis` alone looks down that axis, as with `inclination=0`.
 3. spherical angles `(theta, phi)` about the box axes (`los=[sinθcosφ, sinθsinφ, cosθ]`).
    **Deprecated in 1.8, removed in 2.0.** Use `inclination`/`azimuth`, see the note below,
 4. preset `direction`: `:x`/`:y`/`:z`, `:faceon` (look along `L`), `:edgeon` (⟂ `L`, up = `L̂`).
@@ -408,7 +409,7 @@ function resolve_los(; los=nothing, theta=nothing, phi=nothing,
     end
 
     # (2) inclination / azimuth about a reference axis (object-agnostic, user-oriented)
-    if inclination !== nothing || azimuth !== nothing
+    if inclination !== nothing || azimuth !== nothing || axis !== nothing
         f  = _angle_factor(angle_unit)
         i  = (inclination === nothing ? 0.0 : float(inclination)) * f
         az = (azimuth     === nothing ? 0.0 : float(azimuth))     * f
@@ -478,14 +479,9 @@ end
 
 # True when the requested view is not an axis-aligned preset (i.e. needs the off-axis path).
 # A bare `position_angle` (image roll) also routes through the off-axis path.
-function is_offaxis(; los=nothing, theta=nothing, phi=nothing,
-                      inclination=nothing, azimuth=nothing, position_angle=nothing, direction=:z)
-    los !== nothing && return true
-    (theta !== nothing || phi !== nothing) && return true
-    (inclination !== nothing || azimuth !== nothing) && return true
-    position_angle !== nothing && return true
-    return !(direction in (:x, :y, :z))
-end
+is_offaxis(; los=nothing, theta=nothing, phi=nothing, inclination=nothing, azimuth=nothing, axis=nothing,
+           position_angle=nothing, direction=:z) =
+    any(!isnothing, (los, theta, phi, inclination, azimuth, axis, position_angle)) || !(direction in (:x, :y, :z))
 
 
 

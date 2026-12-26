@@ -594,7 +594,7 @@ end
 
 # line of sight and up hint; :x/:y/:z match the image orientation of the axis-aligned maps
 function _volume_view(direction, los, up, inclination, azimuth, axis)
-    if los === nothing && inclination === nothing && azimuth === nothing && direction in (:x, :y, :z)
+    if all(isnothing, (los, inclination, azimuth, axis)) && direction in (:x, :y, :z)
         l, u = direction === :x ? ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]) :     # image (y, z)
                direction === :y ? ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]) :    # image (x, z)
                                   ([0.0, 0.0, 1.0], [0.0, 1.0, 0.0])       # image (x, y)

@@ -157,6 +157,8 @@
             @test Set(Mera._project_autovars(info, :sd))                    == Set([:rho])
             @test Set(Mera._project_autovars(info, :vz))                    == Set([:rho, :vz])
             @test Set(Mera._project_autovars(info, :sd; direction=:edgeon)) == Set([:rho, :vx, :vy, :vz])
+            @test Set(Mera._project_autovars(info, :sd; axis=:angmom))      == Set([:rho, :vx, :vy, :vz])
+            @test Set(Mera._project_autovars(info, :vz; weighting=[:T, missing])) == Set([:rho, :vz, :p])
             # the one-call (auto-narrowed) map equals the full-read projection
             a = project(info, :sd, :Msol_pc2; direction=:z, res=64, verbose=false)
             b = projection(gethydro(info, verbose=false, show_progress=false), :sd, :Msol_pc2;

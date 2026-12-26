@@ -30,7 +30,8 @@ refinement.)
 
 **Off-axis** views work too: pass the same view keywords as [`projection`](@ref) — `los`/`up`,
 `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or
-`direction=:faceon`/`:edgeon`. Each cell centre is projected through the camera basis and drawn
+`direction=:faceon`/`:edgeon`. For a map made with `angmom_radius` or a `mask`, pass its own view,
+`los=p.los, up=p.up`. Each cell centre is projected through the camera basis and drawn
 as a cell-sized square (an approximate indicator; the true tilted-cube silhouette is a hexagon).
 Off-axis overlays are *not* edge-de-duplicated, so on dense AMR pick a coarser `level` or a
 sub-region to keep the segment count manageable.
@@ -87,7 +88,7 @@ function gridoverlay(dataobject; level=:max, direction::Symbol=:z,
         # in camera (right/up) coordinates — an approximate grid indicator aligned with an
         # off-axis projection (the true tilted-cube silhouette is a hexagon).
         Lvec = (direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L) ?
-            angmom(d; center=center, range_unit=range_unit) : nothing
+            angmom(dataobject; center=center, range_unit=range_unit) : nothing   # the view of the map
         losv, uph = resolve_los(los=los, theta=theta, phi=phi, inclination=inclination,
                                 azimuth=azimuth, axis=axis, direction=direction,
                                 angle_unit=angle_unit, up=up, L=Lvec)

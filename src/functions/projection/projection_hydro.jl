@@ -470,7 +470,8 @@ View (give one of these ways; without any, the axis-aligned view runs):
 - `direction::Symbol = :z`: `:x`, `:y`, `:z`, or `:faceon`/`:edgeon` for a disc, oriented by its
   angular momentum.
 - `inclination`, `azimuth`, `axis`: tilt the view away from a reference `axis` (`:z` by default,
-  `:angmom` for the object's own spin, or a vector) and turn it about that axis.
+  `:angmom` for the object's own spin, or a vector) and turn it about that axis. `axis` alone looks
+  down that axis.
   `position_angle` rolls the finished image. `angle_unit = :deg` (or `:rad`).
 - `los`, `up`: the line of sight as a vector, and optionally the up direction of the image.
 - `theta`, `phi`: spherical angles of the line of sight; deprecated since 1.8, removed in 2.0.
@@ -626,9 +627,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # image height (at i=60 a +/-22 kpc window came out +/-55 kpc), and the window's own faces
     # appear as straight edges across the map. Say so once — nothing is wrong with the result.
     if fov === nothing
-        _offaxis = los !== nothing || theta !== nothing || phi !== nothing ||
-                   inclination !== nothing || azimuth !== nothing ||
-                   (direction === :faceon || direction === :edgeon)
+        _offaxis = is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
+                              axis=axis, direction=direction)
         _windowed = !(xrange[1] === missing && xrange[2] === missing) ||
                     !(yrange[1] === missing && yrange[2] === missing)
         _deep     =   zrange[1] === missing && zrange[2] === missing
@@ -779,7 +779,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # path below is left completely unchanged and runs whenever no off-axis
     # specifier is given (los/up/theta/phi or direction=:faceon/:edgeon).
     # ------------------------------------------------------------------
-    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, position_angle=position_angle, direction=direction)
+    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
         # `depth` is a camera-space cut, so it only has a meaning on the off-axis path. On a box-axis
         # view the line of sight IS a box axis and `zrange` already does this, exactly.
         return projection_offaxis(dataobject, selected_vars, units, lmax_projected, res,
