@@ -19,8 +19,9 @@
 Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used`
 (level actually read, `nothing` for a header-only call), `ncells` (cells read),
 `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple`
-of surface-density projections: gas `x, y, z`, face-on `stars`/`dm` when particles are present,
-plus a face-on magnetic-field map `bmag` (μG) on an MHD run, or `nothing`), `phase` (the ρ–T
+of surface-density projections: gas `x, y, z`, and with particles `stars` and `dm` face-on and
+`stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the
+ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T
 histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot
 budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary`
 (a `NamedTuple` of facts + estimates).
@@ -59,8 +60,6 @@ const _QL_CMAP = Dict(:z => :viridis, :x => :viridis, :y => :viridis,
                       :dm => :cividis, :dm_x => :cividis, :dm_y => :cividis, :phase => :roma,
                       :bmag => :plasma, :xHII => :cividis)
 
-# choose the level to read so the predicted leaf-cell count stays within `budget`;
-# full resolution if it already fits, else the coarse levels (levelmin .. levelmin+2).
 # Estimate the leaf-cell count from the hydro files on disk.
 #
 # RAMSES puts no leaf-cell total in the info file. `ngrid_current` looks like one but is not: it
@@ -112,13 +111,6 @@ function _display_units(info)
             density=(D..., sc.nH > 0 ? f(D[1]) / sc.nH : 1.0), sigma=S, bfield=B)
 end
 
-# Where the structure of a periodic box lies, for `periodic_recenter`. The weight of a cell is how far
-# its density is from the typical (median) value, times its volume, so a blast, a halo or a sink's
-# surroundings count and the uniform background does not. Along each periodic axis the position is
-# the circular mean of the cells (a blast split over the box corners averages to the corner, not to
-# the middle). The maps move only when that point is well defined (the cells agree on it: mean
-# resultant length ≥ 0.5) and more than an eighth of the box away from the middle on some axis.
-# Returns the centre in code length (the box middle on axes that stay), or `nothing`.
 # what the run's namelist says about the boundaries; readers of other codes do not set it, or
 # leave a blank symbol
 function _boundaries(info)
@@ -126,6 +118,13 @@ function _boundaries(info)
     return b in (:periodic, :nonperiodic, :mixed) ? b : :unknown
 end
 
+# Where the structure of a periodic box lies, for `periodic_recenter`. The weight of a cell is how far
+# its density is from the typical (median) value, times its volume, so a blast, a halo or a sink's
+# surroundings count and the uniform background does not. Along each periodic axis the position is
+# the circular mean of the cells (a blast split over the box corners averages to the corner, not to
+# the middle). The maps move only when that point is well defined (the cells agree on it: mean
+# resultant length ≥ 0.5) and more than an eighth of the box away from the middle on some axis.
+# Returns the centre in code length (the box middle on axes that stay), or `nothing`.
 function _quicklook_shift(gas, info)
     _boundaries(info) === :unknown && return nothing      # no namelist: periodicity is not known
     ax = periodic_axes(info.namelist_content)
@@ -164,6 +163,8 @@ function _qnum(x)
     return isinteger(v) && abs(v) >= 1 ? string(Int(v)) : string(v)
 end
 
+# The level to read, so that the predicted number of leaf cells stays within `budget`, and whether that
+# leaves out finer levels: everything if it fits, else the finest level that does.
 function _quicklook_level(info, budget::Int)
     est = _quicklook_cells_ondisk(info)
     if est === nothing                                       # no hydro files to measure
@@ -178,11 +179,6 @@ function _quicklook_level(info, budget::Int)
     return info.levelmin, true
 end
 
-# star / dark-matter selection masks for a particle object. The NEW RAMSES particle format carries a
-# `family` column — the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other) — so cloud,
-# debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
-# has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
-# The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
 # the particles that are gas: those with a valid size of their own (:hsml or :volume)
 function _particle_gas_mask(p)
     t = getfield(p, :data); cols = propertynames(t.columns)
@@ -193,28 +189,36 @@ function _particle_gas_mask(p)
     return mask
 end
 
+# star / dark-matter selection masks for a particle object. The NEW RAMSES particle format carries a
+# `family` column — the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other) — so cloud,
+# debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
+# has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
+# The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
+# A run that never formed stars may store no birth times either: then all particles are dark matter.
 function _star_dm_masks(p)
-    cols = propertynames(getfield(p, :data).columns)
+    t = getfield(p, :data); cols = propertynames(t.columns)
     if :family in cols
-        fam = getvar(p, :family)
+        fam = select(t, :family)
         fc = _family_codes(p.info)
         return (in(fc.stars).(fam), in(fc.dm).(fam))   # RAMSES tracers are family ≤ 0 (see _tracer_count)
+    elseif !(:birth in cols)
+        return (falses(length(t)), trues(length(t)))
     else
-        b = getvar(p, :birth)
+        b = select(t, :birth)
         return (b .!= 0.0, b .== 0.0)
     end
 end
+
+# tracer particles: RAMSES families 0 (gas tracers) to -5; they carry no mass of their own. Other
+# formats use the family column differently (GADGET: the PartType, 0 = gas), so only RAMSES counts.
+_tracer_count(p) = (p.info.simcode == "RAMSES" && :family in propertynames(getfield(p, :data).columns)) ?
+                   count(<=(0), getvar(p, :family)) : 0
 
 # global snapshot budget — gas mass (from hydro) plus, when a particle object `p` is given, the
 # stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime
 # mean). Particle masses/SFR are exact (all particles read); gas mass follows the hydro read.
 # `pscale` (= 1/subsample-fraction) scales the extensive particle quantities up to whole-snapshot
 # estimates when the particles were read as a subsample (pscale = 1 ⇒ exact, full read).
-# tracer particles: RAMSES families 0 (gas tracers) to -5; they carry no mass of their own. Other
-# formats use the family column differently (GADGET: the PartType, 0 = gas), so only RAMSES counts.
-_tracer_count(p) = (p.info.simcode == "RAMSES" && :family in propertynames(getfield(p, :data).columns)) ?
-                   count(<=(0), getvar(p, :family)) : 0
-
 function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
     base = (gas_mass_Msol=gas_mass_Msol, stellar_mass_Msol=nothing, dm_mass_Msol=nothing,
             n_stars=0, n_dm=0, n_tracers=0, sfr10=nothing, sfr100=nothing, sfr_mean=nothing,
@@ -636,10 +640,10 @@ end
     quicklookplot(q::QuickLookResult; kwargs...) -> Makie.Figure
 
 Render a [`QuickLookResult`](@ref) as a multi-panel dashboard that adapts to what was read: gas
-surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), face-on stellar and
-dark-matter surface density when particles are present, the ρ–T phase diagram, and a text census
-(cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; colormaps are the
-colorblind-safe viridis/inferno. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the
+surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), stellar and
+dark-matter surface density along the same axes when particles are present, the ρ–T phase diagram,
+and a text census (cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; every
+panel has a colormap that is safe for colour-blind readers. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the
 figure is returned, so save it with `Makie.save("ql.png", fig)`.
 
 ```julia

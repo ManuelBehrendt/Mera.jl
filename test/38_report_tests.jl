@@ -46,6 +46,31 @@
         # default preset: gas Σ map + ρ–T phase + disk density profile + SFR history
         plan = ReportPlan(1; cards=:default)
         @test length(plan.cards) == 4 && all(c -> c isa ReportCard, plan.cards)
+        # stars and dark matter are parts of the particles: one read, and the card keeps its name
+        st = ProjectionCard(:stars, :sd)
+        @test st.kind === :stars && Mera.card_datatype(st) === :particles && Mera._card_supported(st)
+        @test st.label == "stars_sd_map"
+        # what would give a wrong number is refused when the card is made
+        @test_throws "reduce must be" ScalarCard(:hydro, :rho; reduce=:max)
+        @test_throws "share of the total" ScalarCard(:hydro, :rho; reduce=:mean, fraction=true)
+        @test_throws "M⊙/yr" SFRCard(; unit=:g_s)
+    end
+
+    @testset "cards for stars and dark matter (data-free)" begin
+        # 2 dark matter particles, 2 stars and 1 tracer in the format with families; the stars of a
+        # cosmological run have negative birth times
+        particles(columns...) = begin
+            p = Mera.PartDataType(); p.info = Mera.InfoType(); p.info.simcode = "RAMSES"
+            p.data = Mera.IndexedTables.table((; id=1:5, mass=[1.0, 2.0, 4.0, 8.0, 16.0], columns...))
+            p
+        end
+        total(p, kind) = sum(Mera.select(Mera._of_kind(p, kind).data, :mass))
+        p = particles(:family => [1, 1, 2, 2, 0], :birth => [0.0, 0.0, -3.0, -1.0, 0.0])
+        @test (total(p, :particles), total(p, :stars), total(p, :dm)) == (31.0, 12.0, 3.0)
+        p = particles(:birth => [0.0, 0.0, -3.0, -1.0, 0.0])                # older format: no families
+        @test (total(p, :stars), total(p, :dm)) == (12.0, 19.0)
+        p = particles()                                                     # and no star was ever formed
+        @test (total(p, :stars), total(p, :dm)) == (0.0, 31.0)
     end
 
     @testset "ProjectionCard pxsize (data-free)" begin
@@ -473,6 +498,56 @@
 
             # active calibration helper runs
             @test calibrate!(dc.output; path=dc.path, verbose=false) isa Mera.CostModel
+
+            # the estimate knows roughly how much there is to read, so a budget leaves the resolution
+            # alone when there is time enough
+            for ds in (dc, DATASETS[:spiral_clumps])
+                info = getinfo(ds.output, ds.path, verbose=false)
+                full = length(gethydro(info, [:rho], verbose=false, show_progress=false).data)
+                @test 0.5 < Mera._predicted_cells(info, info.levelmax) / full < 3
+                @test Mera._predicted_cells(info, info.levelmin) >= 8^info.levelmin
+                plan = ReportPlan(ds.output; path=ds.path, budget=10 * full)
+                parts = getparticles(info, verbose=false, show_progress=false)
+                # the header also counts particles that left the box and are not loaded
+                @test only(c[4] for c in estimate(plan).per_card if c[3] === :particles) ≈ length(parts.data) rtol=0.01
+                report(plan; output=:none, verbose=false)
+                took = @elapsed report(plan; output=:none, verbose=false)
+                @test downsample(plan, 10 * took).lmax in (-1, info.levelmax)
+            end
+        end
+
+        @testset "stars, dark matter and shares of the total" begin
+            info = getinfo(dc.output, dc.path, verbose=false)
+            p = getparticles(info, verbose=false, show_progress=false)
+            gas = gethydro(info, verbose=false, show_progress=false)
+            m = getvar(p, :mass, :Msol); star, dm = Mera._star_dm_masks(p)
+            Mg, Ms, Md = sum(getvar(gas, :mass, :Msol)), sum(m[star]), sum(m[dm])
+            cold = o -> getvar(o, :T, :K) .< 1e4
+            rep = report(ReportPlan(dc.output; path=dc.path, cards=[
+                ScalarCard(:stars, :mass; unit=:Msol, label="stars"),
+                ScalarCard(:dm, :mass; unit=:Msol, label="dm"),
+                ScalarCard(:hydro, :rho; reduce=:count, mask=cold, label="cold cells"),
+                ScalarCard(:hydro, :rho; reduce=:count, mask=cold, fraction=true, label="share of the cells"),
+                ScalarCard(:hydro, :mass; mask=cold, fraction=true, label="share of the mass"),
+                ProjectionCard(:stars, :sd; unit=:Msol_pc2, res=32),
+                ScalarCard(:hydro, :rho; reduce=:extrema, unit=:nH, label="density"),
+                baryon_fraction(),
+                CombinedCard(d -> sum(getvar(d[:hydro], :mass)) / sum(getvar(d[:stars], :mass)), [:hydro, :stars]; label="gas to stars"),
+            ]); output=:none, verbose=false)
+            got = Dict(c.label => c.data for c in rep.cards)
+            c = cold(gas)
+            @test got["stars"] ≈ Ms && got["dm"] ≈ Md
+            @test got["cold cells"] == count(c) && got["share of the cells"] ≈ count(c) / length(c)
+            @test got["share of the mass"] ≈ sum(getvar(gas, :mass)[c]) / sum(getvar(gas, :mass))
+            @test got["baryon_fraction"] ≈ (Mg + Ms) / (Mg + Ms + Md)
+            @test got["gas to stars"] ≈ Mg / Ms
+            map = projection(p, :sd, :Msol_pc2; res=32, center=[:bc], mask=star, verbose=false, show_progress=false)
+            @test isequal(got["stars_sd_map"].z, map.maps[:sd])
+            @test Mera._card_title(rep.cards[6]) == "Stars Σ (along z)"
+            txt = sprint(io -> Mera._render_ascii(rep, io))
+            @test occursin(r"stars\s+= [\d.e]+ M⊙ ", txt) && !occursin("ERROR", txt)
+            @test occursin("= $(count(c))   (", txt)                      # a number of cells: all digits, no unit
+            @test occursin(r"density\s+= [\d.e-]+ … [\d.e-]+ cm⁻³", txt)
         end
 
         @testset "Phase 3: plotting backend (graceful without Makie)" begin

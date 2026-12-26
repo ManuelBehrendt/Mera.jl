@@ -36,7 +36,6 @@ const COST = Ref(CostModel(5e-3, 3e-7, 1e-6, 1e-8, 5e-9, 5e-8, 1e-6,
                            Dict{Symbol,Float64}(), false))
 
 _corr(k::Symbol) = get(COST[].corr, k, 1.0)
-_ema(old, new; α=0.5) = old <= 0 ? new : (1 - α) * old + α * new
 
 # cost-relevant parameters per card kind (for the model)
 # A card's pixel count. With `pxsize` the count depends on the box, so `info` is required —
@@ -95,17 +94,18 @@ end
 function _estimate_core(info, cards, luse::Int)
     sampled = luse < info.levelmax
     Nhydro = _predicted_cells(info, luse)
-    Npart  = info.particles ? info.part_info.Npart : 0
+    Npart  = info.particles ? _particles_listed(info) : 0
     order = unique(card_datatype.(cards))
     per = Tuple{String,Symbol,Symbol,Float64,Float64}[]
     read_s = 0.0; comp_s = 0.0
     for dt in order
         group = filter(c -> card_datatype(c) == dt, cards)
         avail = _datatype_available(info, dt)
-        N = dt === :hydro ? Float64(Nhydro) : dt === :particles ? Float64(Npart) : 0.0
+        # gravity and radiation sit on the cells of the gas
+        N = dt in (:hydro, :gravity, :rt) ? Float64(Nhydro) : dt === :particles ? Float64(Npart) : 0.0
         if avail
             nvars = dt === :hydro ? (r = _hydro_readset(info, group); r === nothing ? info.nvarh : length(r)) :
-                    dt === :particles ? info.nvarp : 1
+                    dt === :particles ? info.nvarp : length(_datatype_varlist(info, dt))
             read_s += _raw_read(N, nvars, info.ncpu) * _corr(:read)
         end
         for c in group
@@ -123,22 +123,27 @@ function _estimate_core(info, cards, luse::Int)
 end
 
 # ---- calibration -----------------------------------------------------------------------
-# learn per-class correction factors from a finished run (measured vs model)
-function _calibrate_from_run!(readtimes, ncells::Dict{Symbol,Int}, results, info)
+# learn per-class correction factors from a finished run (measured vs model). The first run of a session
+# includes the time to compile, so a faster measurement replaces the earlier one; a slower one counts by half.
+function _learn!(kind::Symbol, factor::Real)
+    old = get(COST[].corr, kind, Inf)
+    COST[].corr[kind] = factor <= old ? factor : (old + factor) / 2
+end
+
+function _calibrate_from_run!(readtimes, ncells::Dict{Symbol,Int}, nvars::Dict{Symbol,Int}, results, info)
     for (dt, t) in readtimes
         N = get(ncells, dt, 0); N == 0 && continue
-        nvars = dt === :hydro ? info.nvarh : dt === :particles ? info.nvarp : 1
-        raw = _raw_read(N, nvars, info.ncpu)
-        raw > 0 && t > 0 && (COST[].corr[:read] = _ema(_corr(:read), t / raw))
+        raw = _raw_read(N, nvars[dt], info.ncpu)
+        raw > 0 && t > 0 && _learn!(:read, t / raw)
     end
     for r in results
         (r.func === :skipped || r.func === :error) && continue
         t = get(r.meta, :cost_s, 0.0); t > 0 || continue
-        N = Float64(get(ncells, r.datatype, 0)); N == 0 && continue
+        N = Float64(get(ncells, _norm_dt(r.datatype), 0)); N == 0 && continue
         p = (nbins=get(r.meta, :nbins, 40) isa AbstractVector ? prod(r.meta.nbins) : get(r.meta, :nbins, 40),
              res=get(r.meta, :res, 256))
         raw = _raw_compute(r.kind, p, N)
-        raw > 0 && (COST[].corr[r.kind] = _ema(_corr(r.kind), t / raw))
+        raw > 0 && _learn!(r.kind, t / raw)
     end
     COST[].calibrated = true
     return COST[]
@@ -147,7 +152,8 @@ end
 """    calibrate!(output; path=".", budget=200_000) -> CostModel
 
 Actively calibrate the cost model for this machine/output by running a tiny report (one coarse
-level + small projection/phase/profile/scalar) and learning the timing coefficients. ~0.5–3 s,
+level + small projection/phase/profile/scalar) and learning the timing coefficients. The report runs
+twice, and only the second run counts: the first one includes the time to compile. A few seconds,
 once. (The model also self-calibrates passively after every real [`report`](@ref).)
 
 `verbose=true` prints the report runs and the calibrated correction.
@@ -161,7 +167,10 @@ function calibrate!(output::Int; path::String=".", budget::Int=200_000, verbose:
                     range_unit=:kpc, xunit=:kpc, unit=:nH),
         ScalarCard(:hydro, :mass; reduce=:sum, unit=:Msol),
     ]
-    report(ReportPlan(output; path=path, cards=cards, budget=budget); output=:none, verbose=verbose)
+    plan = ReportPlan(output; path=path, cards=cards, budget=budget)
+    report(plan; output=:none, verbose=verbose)
+    empty!(COST[].corr)
+    report(plan; output=:none, verbose=verbose)
     verbose && println("cost model calibrated: $(COST[].corr)")
     return COST[]
 end

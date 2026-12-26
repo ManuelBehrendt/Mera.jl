@@ -60,7 +60,9 @@ showing the exponential disk and its outer break), and the star-formation histor
 ### The cards
 
 Each card names a **datatype** (first argument), a **quantity**, optional **unit**, and card-specific
-options. Any name `getvar` understands works, including your own [`add_field`](@ref) fields.
+options. The datatype is `:hydro`, `:particles`, `:gravity`, `:rt` or `:clumps`; `:stars` and `:dm`
+take only the stars or only the dark matter among the particles. Any quantity `getvar` understands
+works, including your own [`add_field`](@ref) fields.
 
 Resolution on a `ProjectionCard` is set either by `pxsize=[value, unit]` (physical size of a
 pixel) or by `res` (pixels per side); `pxsize` wins when both are given. Budget mode scales
@@ -71,7 +73,7 @@ whichever you used, so `report(...; budget_s=...)` works the same either way.
 | [`ProjectionCard`](@ref) | [`projection`](@ref) | `ProjectionCard(:hydro, :sd; unit=:Msol_pc2, pxsize=[100., :pc], direction=:edgeon)` |
 | [`PhaseCard`](@ref) | [`phase`](@ref) | `PhaseCard(:hydro, :rho, :T; weight=:mass, xunit=:nH, yunit=:K)` |
 | [`ProfileCard`](@ref) | [`profile`](@ref) | `ProfileCard(:hydro, :r_sphere, :vz; weight=:mass, nbins=40)` |
-| [`ScalarCard`](@ref) | a reduction | `ScalarCard(:particles, :mass; reduce=:sum, unit=:Msol)` |
+| [`ScalarCard`](@ref) | a reduction | `ScalarCard(:stars, :mass; reduce=:sum, unit=:Msol)` |
 | [`SFRCard`](@ref) | [`sfr`](@ref) | `SFRCard(:particles; tbinsize=50.0, mode=:probability)` |
 | [`CombinedCard`](@ref) | cross-datatype | `baryon_fraction()` |
 | [`ClumpCard`](@ref) | [`clumpfind`](@ref) | `ClumpCard(:hydro, :rho; threshold=1e2, threshold_unit=:nH, linking_length=0.2)` |
@@ -79,7 +81,8 @@ whichever you used, so `report(...; budget_s=...)` works the same either way.
 #### Absolute values vs fractions
 
 Every aggregating card supports a fraction toggle. `ScalarCard(...; fraction=true)` divides by the
-total of `relative_to` (or the same variable); `mask` restricts the rows:
+total of `relative_to` (or the same variable), and with `reduce=:count` by the number of rows; `mask`
+restricts the rows:
 
 ```julia
 ScalarCard(:hydro, :mass; reduce=:sum, unit=:Msol)                        # absolute  [M⊙]
@@ -118,8 +121,8 @@ baryon_fraction()        # (gas + stars) / (gas + stars + dark matter)   [hydro 
 clump_mass_fraction()    # total clump mass / total gas mass             [clumps + hydro]
 
 # your own:
-CombinedCard([:hydro, :particles]; label="gas_to_star") do d
-    sum(getvar(d[:hydro], :mass, :Msol)) / sum(getvar(d[:particles], :mass, :Msol))
+CombinedCard([:hydro, :stars]; label="gas_to_star") do d
+    sum(getvar(d[:hydro], :mass, :Msol)) / sum(getvar(d[:stars], :mass, :Msol))
 end
 ```
 
@@ -144,8 +147,8 @@ ProfileCard(:hydro, :r_cylinder, :vmag; weight=:mass, nbins=40)            # use
 
 ### Datatypes & graceful skipping
 
-Scalar and profile cards work on **hydro, particles, gravity, and clumps**; projection cards work on
-**hydro and particles** (gravity/RT projection needs hydro pairing). A card is **skipped with a note**,
+Scalar and profile cards work on **hydro, particles, gravity, RT and clumps**; projection cards work on
+**hydro, particles and RT** (a map of gravity needs the gas as well). A card is **skipped with a note**,
 never an error, when its datatype is absent from the output, or when it needs a variable that
 isn't stored (e.g. an RT `:xHII` card on a non-RT run). So a "kitchen-sink" plan runs unchanged on a
 hydro-only output.
@@ -179,7 +182,8 @@ preview(plan)        # prints a per-card cells/time table + total
 estimate(plan)       # the same numbers as a NamedTuple
 ```
 
-The model **self-calibrates**, every real `report` learns this machine's timing; `calibrate!(400; path="/sim")`
+The number of cells is estimated from the size of the files, within about a factor of two. The model
+**self-calibrates**, every real `report` learns this machine's timing; `calibrate!(400; path="/sim")`
 runs a quick active calibration. Keep a run within a wall-time target with the **budget**, which drops
 the read level first, then shrinks resolution/bins:
 

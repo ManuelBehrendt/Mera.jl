@@ -1784,13 +1784,12 @@ A report card that runs [`clumpfind`](@ref) and reports the clump count + total 
 ClumpCard(kind::Symbol, field::Symbol=:rho; threshold::Real, linking_length::Real,
           threshold_unit::Symbol=:standard, pos_unit::Symbol=:kpc, mass_unit::Symbol=:Msol,
           min_members::Int=1, label::String="") =
-    ClumpCard(_norm_dt(kind), field, Float64(threshold), threshold_unit, Float64(linking_length),
+    ClumpCard(_card_kind(kind), field, Float64(threshold), threshold_unit, Float64(linking_length),
               pos_unit, mass_unit, min_members, label == "" ? "$(field)_clumps" : label)
 
-card_datatype(c::ClumpCard) = c.kind
 card_result_kind(::ClumpCard) = :clumps
 card_vars(c::ClumpCard) = [c.field]
-_card_supported(c::ClumpCard) = c.kind in (:hydro, :particles)
+_card_supported(c::ClumpCard) = card_datatype(c) in (:hydro, :particles)
 
 function card_compute(c::ClumpCard, data)
     cat = clumpfind(data, c.field; threshold=c.threshold, threshold_unit=c.threshold_unit,

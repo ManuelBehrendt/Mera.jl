@@ -13,9 +13,19 @@
 #  gravity·RT·clumps / cross-datatype cards are later phases.)
 # =====================================================================================
 
-# ---- data-type normalisation: user-facing reader key (plural) vs registry kind (singular)
-_norm_dt(k::Symbol) = (k === :particle || k === :stars || k === :dm) ? :particles : k
+# ---- what a card names (its `kind`) and what has to be read for it: `:stars` and `:dm` are parts of
+# the particles. The registry of derived fields says `:particle`.
+_card_kind(k::Symbol) = k === :particle ? :particles : k
+_norm_dt(k::Symbol) = k in (:particle, :stars, :dm) ? :particles : k
 _regkind(dt::Symbol) = dt === :particles ? :particle : dt
+
+# the part of a loaded object that a card of this kind is about
+function _of_kind(data, kind::Symbol)
+    kind in (:stars, :dm) || return data
+    stars, dm = _star_dm_masks(data)
+    return _copy_with_data(data, _subset_table(getfield(data, :data), kind === :stars ? stars : dm))
+end
+
 _datatype_available(info, dt::Symbol) =
     dt === :hydro ? info.hydro : dt === :particles ? info.particles :
     dt === :gravity ? info.gravity : dt === :rt ? info.rt : dt === :clumps ? info.clumps : false
@@ -28,9 +38,12 @@ _finite_extrema(a) = (v = filter(isfinite, vec(a)); isempty(v) ? (NaN, NaN) : ex
 """
 Abstract supertype of the recipe cards you compose into a [`report`](@ref).
 
-A card describes one panel — what to compute and how to draw it — and its concrete type
+A card describes one panel, what to compute and how to draw it, and its concrete type
 selects which Mera function runs. `ProjectionCard` is the most common; others cover phase
 diagrams, profiles and scalars. Build a list of cards and hand it to `report`.
+
+The first argument of a card says what it is about: `:hydro`, `:particles`, `:stars` or `:dm` (the
+stars or the dark matter among the particles), `:gravity`, `:rt` or `:clumps`.
 """
 abstract type ReportCard end
 
@@ -48,15 +61,17 @@ end
 A [`projection`](@ref) card (surface-density / mass-weighted map) for a [`ReportPlan`](@ref).
 
 Resolution is set either by `res` (pixels per side) or by `pxsize=[value, unit]` (physical size
-of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. Because a card is built
+of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. `weight` is what a mean along the
+line of sight is weighted by. With `:mass`, particles that carry a size of their own are smoothed over
+it, as in [`projection`](@ref); for particles `:sph` and `:voronoi` are possible as well. Because a card is built
 before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report`
 runs — `estimate`/`preview` therefore resolve it against the box at that point.
 """
 ProjectionCard(kind::Symbol, var::Symbol; unit::Symbol=:standard, weight::Symbol=:mass,
                res::Int=256, pxsize=nothing, direction::Symbol=:z, center=[:bc],
                range_unit::Symbol=:standard, label::String="") =
-    ProjectionCard(_norm_dt(kind), var, unit, weight, res, direction, collect(Any, _as_center(center)),
-                   range_unit, label == "" ? "$(_norm_dt(kind))_$(var)_map" : label,
+    ProjectionCard(_card_kind(kind), var, unit, weight, res, direction, collect(Any, _as_center(center)),
+                   range_unit, label == "" ? "$(_card_kind(kind))_$(var)_map" : label,
                    pxsize === nothing ? nothing : collect(Any, pxsize))
 
 struct PhaseCard <: ReportCard
@@ -69,7 +84,7 @@ A [`phase`](@ref) (2-D histogram) card for a [`ReportPlan`](@ref)."""
 PhaseCard(kind::Symbol, xvar::Symbol, yvar::Symbol; weight::Symbol=:mass, nbins=(80, 80),
           xscale::Symbol=:log, yscale::Symbol=:log, xunit::Symbol=:standard, yunit::Symbol=:standard,
           label::String="") =
-    PhaseCard(_norm_dt(kind), xvar, yvar, weight, (Int(nbins[1]), Int(nbins[2])), xscale, yscale,
+    PhaseCard(_card_kind(kind), xvar, yvar, weight, (Int(nbins[1]), Int(nbins[2])), xscale, yscale,
               xunit, yunit, label == "" ? "$(xvar)_$(yvar)_phase" : label)
 
 struct ProfileCard <: ReportCard
@@ -86,7 +101,7 @@ suits a halo/spheroid. `yscale` sets the y-axis when plotted: `:log`/`:log10` (l
 ProfileCard(kind::Symbol, xvar::Symbol, yvar::Union{Symbol,Nothing}=nothing; weight::Symbol=:mass,
             nbins::Int=40, geometry::Symbol=:none, unit::Symbol=:standard, xunit::Symbol=:standard,
             range_unit::Symbol=:standard, center=[:bc], yscale::Symbol=:auto, label::String="") =
-    ProfileCard(_norm_dt(kind), xvar, yvar, weight, nbins, geometry, unit, xunit, range_unit,
+    ProfileCard(_card_kind(kind), xvar, yvar, weight, nbins, geometry, unit, xunit, range_unit,
                 collect(Any, _as_center(center)), yscale, label == "" ? "$(yvar === nothing ? xvar : yvar)_profile" : label)
 
 struct ScalarCard <: ReportCard
@@ -95,13 +110,19 @@ struct ScalarCard <: ReportCard
 end
 """    ScalarCard(kind, var; reduce=:sum, unit=:standard, fraction=false, relative_to=nothing, mask=nothing, label="")
 
-A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`). `fraction=true` divides by the
-total of `relative_to` (or `var`); `mask=obj->BitVector` restricts the rows."""
-ScalarCard(kind::Symbol, var::Symbol; reduce::Symbol=:sum, unit::Symbol=:standard, fraction::Bool=false,
-           relative_to::Union{Symbol,Nothing}=nothing, mask::Union{Function,Nothing}=nothing,
-           label::String="") =
-    ScalarCard(_norm_dt(kind), var, reduce, unit, fraction, relative_to, mask,
-               label == "" ? "$(var)_$(reduce)$(fraction ? "_frac" : "")" : label)
+A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`); `mask=obj->BitVector` restricts the
+rows. `fraction=true` divides by the total of `relative_to` (or `var`) over all rows, and with
+`reduce=:count` by the number of all rows."""
+function ScalarCard(kind::Symbol, var::Symbol; reduce::Symbol=:sum, unit::Symbol=:standard, fraction::Bool=false,
+                    relative_to::Union{Symbol,Nothing}=nothing, mask::Union{Function,Nothing}=nothing,
+                    label::String="")
+    reduce in (:sum, :mean, :extrema, :count) ||
+        throw(ArgumentError("ScalarCard: reduce must be :sum, :mean, :extrema or :count, not :$reduce"))
+    fraction && !(reduce in (:sum, :count)) &&
+        throw(ArgumentError("ScalarCard: a fraction is a share of the total, so it needs reduce=:sum or :count, not :$reduce"))
+    return ScalarCard(_card_kind(kind), var, reduce, unit, fraction, relative_to, mask,
+                      label == "" ? "$(var)_$(reduce)$(fraction ? "_frac" : "")" : label)
+end
 
 struct SFRCard <: ReportCard
     kind::Symbol; tbinsize::Float64; trange::Vector{Any}; unit::Symbol; mode::Symbol
@@ -109,12 +130,15 @@ struct SFRCard <: ReportCard
 end
 """    SFRCard(kind=:particles; tbinsize=10.0, trange=[0.0,missing], unit=:Msol_yr, mode=:none, mass=:auto, mask=nothing, label="")
 
-A star-formation-history card ([`sfr`](@ref)). `mode=:probability` gives the normalised SFH
-(a fraction); `mass=:auto` prefers a stored initial-mass field; `mask=obj->BitVector` subselects."""
-SFRCard(kind::Symbol=:particles; tbinsize::Real=10.0, trange=[0.0, missing], unit::Symbol=:Msol_yr,
-        mode::Symbol=:none, mass::Symbol=:auto, mask::Union{Function,Nothing}=nothing, label::String="") =
-    SFRCard(_norm_dt(kind), Float64(tbinsize), collect(Any, trange), unit, mode, mass, mask,
-            label == "" ? "sfr$(mode === :probability ? "_frac" : "")" : label)
+A star-formation-history card ([`sfr`](@ref)), in M⊙/yr, the only `unit` there is. `mode=:probability`
+gives the normalised SFH (a fraction); `mass=:auto` prefers a stored initial-mass field;
+`mask=obj->BitVector` subselects."""
+function SFRCard(kind::Symbol=:particles; tbinsize::Real=10.0, trange=[0.0, missing], unit::Symbol=:Msol_yr,
+                 mode::Symbol=:none, mass::Symbol=:auto, mask::Union{Function,Nothing}=nothing, label::String="")
+    unit === :Msol_yr || throw(ArgumentError("SFRCard: the rate comes in M⊙/yr (unit=:Msol_yr), not in :$unit"))
+    return SFRCard(_card_kind(kind), Float64(tbinsize), collect(Any, trange), unit, mode, mass, mask,
+                   label == "" ? "sfr$(mode === :probability ? "_frac" : "")" : label)
+end
 
 struct CombinedCard <: ReportCard
     datatypes::Vector{Symbol}; compute::Function; unit::Symbol; label::String
@@ -123,10 +147,11 @@ end
     CombinedCard(datatypes; unit=:fraction, label="combined") do datas … end
 
 A cross-datatype scalar card. `compute(datas)` receives a `Dict{Symbol,Any}` of the read data
-objects for `datatypes` and returns a number. Computed only if all `datatypes` are present.
+objects for `datatypes` and returns a number. `:stars` and `:dm` give the stars and the dark matter
+among the particles. Computed only if all `datatypes` are present.
 See the built-ins [`baryon_fraction`](@ref) and [`clump_mass_fraction`](@ref)."""
 CombinedCard(compute::Function, datatypes; unit::Symbol=:fraction, label::String="combined") =
-    CombinedCard(_norm_dt.(collect(Symbol, datatypes)), compute, unit, label)
+    CombinedCard(_card_kind.(collect(Symbol, datatypes)), compute, unit, label)
 CombinedCard(datatypes::AbstractVector, compute::Function; kwargs...) =
     CombinedCard(compute, datatypes; kwargs...)
 
@@ -137,11 +162,8 @@ Cross-datatype card: (gas + stars) / (gas + stars + dark matter), reading hydro 
 Returns a `CombinedCard`, to pass to [`report`](@ref).
 """
 baryon_fraction(; label::String="baryon_fraction") =
-    CombinedCard([:hydro, :particles], unit=:fraction, label=label) do d
-        gas   = sum(getvar(d[:hydro], :mass, :Msol))
-        b     = getvar(d[:particles], :birth)
-        m     = getvar(d[:particles], :mass, :Msol)
-        stars = sum(m[b .> 0.0]); dm = sum(m[b .<= 0.0])
+    CombinedCard([:hydro, :stars, :dm], unit=:fraction, label=label) do d
+        gas, stars, dm = (sum(getvar(d[kind], :mass, :Msol); init=0.0) for kind in (:hydro, :stars, :dm))
         (gas + stars) / (gas + stars + dm)
     end
 
@@ -157,7 +179,7 @@ clump_mass_fraction(; label::String="clump_mass_fraction") =
     end
 
 # ---- traits the engine/renderers dispatch on -------------------------------------------
-card_datatype(c::ReportCard) = c.kind
+card_datatype(c::ReportCard) = _norm_dt(c.kind)       # what has to be read
 card_datatype(::CombinedCard) = :combined
 card_result_kind(::ProjectionCard) = :map
 card_result_kind(::PhaseCard)      = :phase
@@ -187,7 +209,7 @@ card_vars(::SFRCard)         = [:mass, :birth]
 # and RT (an RtDataType projects its photon fields, e.g. :Np1 — mass-weighting auto-falls back to
 # volume since RT carries no mass); gravity projection needs hydro pairing and clumps has no projection.
 _card_supported(c::ReportCard) = true
-_card_supported(c::ProjectionCard) = c.kind in (:hydro, :particles, :rt)
+_card_supported(c::ProjectionCard) = card_datatype(c) in (:hydro, :particles, :rt)
 card_has_mask(c::ReportCard) = false
 card_has_mask(c::ScalarCard) = c.mask !== nothing
 card_has_mask(c::SFRCard)    = c.mask !== nothing
@@ -222,11 +244,10 @@ end
 # =====================================================================================
 function card_compute(c::ProjectionCard, data)
     # pxsize wins when set; otherwise fall back to the pixel count
-    p = c.pxsize === nothing ?
-        projection(data, c.var, c.unit; res=c.res, direction=c.direction, center=c.center,
-                   weighting=[c.weight, missing], range_unit=c.range_unit, verbose=false, show_progress=false) :
-        projection(data, c.var, c.unit; pxsize=c.pxsize, direction=c.direction, center=c.center,
-                   weighting=[c.weight, missing], range_unit=c.range_unit, verbose=false, show_progress=false)
+    pixels = c.pxsize === nothing ? (res=c.res,) : (pxsize=c.pxsize,)
+    weighting = !(data isa PartDataType) ? [c.weight, missing] : c.weight === :mass ? :auto : c.weight
+    p = projection(data, c.var, c.unit; pixels..., direction=c.direction, center=c.center,
+                   weighting=weighting, range_unit=c.range_unit, verbose=false, show_progress=false)
     z = p.maps[c.var]
     # projection extent is code length → the length unit picked for the run (kpc for a galaxy)
     lu = _display_units(data.info).length
@@ -259,11 +280,13 @@ end
 function card_compute(c::ScalarCard, data)
     vals = getvar(data, c.var, c.unit)
     v = c.mask === nothing ? vals : vals[c.mask(data)]
-    reduced = c.reduce === :sum ? sum(v) : c.reduce === :mean ? Statistics.mean(v) :
-              c.reduce === :extrema ? _finite_extrema(v) : c.reduce === :count ? length(v) : sum(v)
+    reduced = c.reduce === :sum     ? sum(v; init=0.0) :
+              c.reduce === :mean    ? Statistics.mean(v) :
+              c.reduce === :extrema ? _finite_extrema(v) : length(v)
     if c.fraction
-        denom = sum(getvar(data, c.relative_to === nothing ? c.var : c.relative_to, c.unit))
-        reduced = reduced / denom
+        total = c.reduce === :count       ? length(vals) :
+                c.relative_to === nothing ? sum(vals; init=0.0) : sum(getvar(data, c.relative_to, c.unit); init=0.0)
+        reduced = reduced / total
     end
     ReportResultCard(c.label, :scalar, c.kind, :scalar, reduced,
                      (var=c.var, reduce=c.reduce, unit=c.fraction ? :fraction : c.unit,
@@ -372,30 +395,33 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
     # datatypes to read: those used by single cards + those any combined card needs
     needed = Symbol[]
     for c in singles;  dt = card_datatype(c); dt in needed || push!(needed, dt); end
-    for c in combined, dt in c.datatypes;     dt in needed || push!(needed, dt); end
+    for c in combined, dt in _norm_dt.(c.datatypes); dt in needed || push!(needed, dt); end
 
     # read each available datatype ONCE (hydro needs-based via its single cards), keep the objects
     datas = Dict{Symbol,Any}(); readtimes = Tuple{Symbol,Float64}[]; ncells = Dict{Symbol,Int}()
+    nvars = Dict{Symbol,Int}()
     for dt in needed
         _datatype_available(info, dt) || continue
         grp = [c for c in singles if card_datatype(c) == dt]
         tr = time()
         datas[dt] = _read_for(info, dt, grp, luse)
         push!(readtimes, (dt, time() - tr)); ncells[dt] = length(datas[dt].data)
+        nvars[dt] = count(!in((:level, :cx, :cy, :cz, :cpu)), propertynames(getfield(datas[dt], :data).columns))
     end
 
     # compute every card in plan order
     results = ReportResultCard[]
     for c in plan.cards
         if c isa CombinedCard
-            if !all(dt -> haskey(datas, dt), c.datatypes)
+            if !all(kind -> haskey(datas, _norm_dt(kind)), c.datatypes)
                 push!(results, ReportResultCard(c.label, :scalar, :combined, :skipped, nothing,
                     (note="needs $(c.datatypes) — not all present", cost_s=0.0)))
                 continue
             end
             tc = time()
             rc = try
-                ReportResultCard(c.label, :scalar, :combined, :combined, c.compute(datas),
+                given = merge(datas, Dict{Symbol,Any}(kind => _of_kind(datas[_norm_dt(kind)], kind) for kind in c.datatypes))
+                ReportResultCard(c.label, :scalar, :combined, :combined, c.compute(given),
                                  (unit=c.unit, cost_s=time() - tc))
             catch err
                 ReportResultCard(c.label, :scalar, :combined, :error, nothing,
@@ -410,7 +436,7 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
         end
         if !_card_supported(c)
             push!(results, ReportResultCard(card_label(c), card_result_kind(c), dt, :skipped,
-                nothing, (note="projection cards support hydro/particles only", cost_s=0.0))); continue
+                nothing, (note="no map of $dt data on its own", cost_s=0.0))); continue
         end
         if c isa SFRCard && haskey(datas, dt) && !(:birth in propertynames(getfield(datas[dt], :data).columns))
             push!(results, ReportResultCard(card_label(c), card_result_kind(c), dt, :skipped,
@@ -422,7 +448,8 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
         end
         tc = time()
         rc = try
-            _withcost(card_compute(c, datas[dt]), time() - tc)
+            rc = card_compute(c, _of_kind(datas[dt], c.kind))
+            _withcost(rc, time() - tc)
         catch err
             ReportResultCard(card_label(c), card_result_kind(c), dt, :error, nothing,
                              (note="failed: $(sprint(showerror, err))", cost_s=time() - tc))
@@ -439,7 +466,7 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
             per_card=[(r.label, get(r.meta, :cost_s, 0.0)) for r in results])
     rep = QuickReport(results, summary, provenance, cost, info)
 
-    _calibrate_from_run!(readtimes, ncells, results, info)   # learn cost coefficients from this run
+    _calibrate_from_run!(readtimes, ncells, nvars, results, info)   # learn cost coefficients from this run
     output === :none || render(rep, output; verbose=verbose)
     return rep
 end
@@ -511,11 +538,12 @@ function _report_summary(info, luse, sampled, ncards)
      ncards=ncards)
 end
 
-# predicted leaf cells at a level (generalises the quicklook budget heuristic; used by the cost model)
+# Leaf cells that a read down to level `lmax` gives, for the cost model: estimated from the size of the
+# files as in quicklook, an eighth for each level left out, and never fewer than the base grid.
 function _predicted_cells(info, lmax::Int)
-    base = info.grid_info.ngrid_current
-    lmax <= info.levelmin && return base
-    return base * 2^(info.ndim * (lmax - info.levelmin))
+    base = 2.0^(info.ndim * info.levelmin)
+    all_levels = something(_quicklook_cells_ondisk(info), base)
+    return round(Int, max(base, all_levels / 2.0^(info.ndim * (info.levelmax - lmax))))
 end
 
 # minimal hydro read-set a group of cards needs (or `nothing` ⇒ full read); shared by engine & cost
