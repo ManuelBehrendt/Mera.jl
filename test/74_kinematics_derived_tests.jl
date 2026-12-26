@@ -420,9 +420,11 @@ end
             @test getvar(p, ascii; center=cen) == getvar(p, greek; center=cen)
         end
 
-        # a multi-var request comes back keyed by the CANONICAL name, not the alias
-        d = getvar(p, [:vtheta_sphere, :vphi_sphere]; center=cen)
-        @test sort(collect(keys(d))) == sort([:vθ_sphere, :vϕ_sphere])
+        # a call for several quantities gives each value under the name asked for and under the Greek one
+        d = getvar(p, [:vtheta_sphere, :vphi_sphere, :mass]; center=cen)
+        @test Set(keys(d)) == Set([:vtheta_sphere, :vphi_sphere, :vθ_sphere, :vϕ_sphere, :mass])
+        @test d[:vtheta_sphere] == d[:vθ_sphere] == getvar(p, :vθ_sphere; center=cen)
+        @test d[:vphi_sphere] == d[:vϕ_sphere] == getvar(p, :vϕ_sphere; center=cen)
 
         # and a genuinely unknown name says what is valid instead of naming a missing key
         err = try; getvar(p, :v_theta_sphere; center=cen); "no error"

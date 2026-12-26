@@ -148,7 +148,7 @@ end
 const _CENTER_RELATIVE_VARS = Set{Symbol}([
     :r_sphere, :r_cylinder, :ϕ,
     :vr_sphere, :vθ_sphere, :vϕ_sphere, :vr_cylinder, :vϕ_cylinder,
-    :vr_cylinder2, :vϕ_cylinder2,
+    :vr_cylinder2, :vϕ_cylinder2, :vr_sphere2, :vθ_sphere2, :vϕ_sphere2,
     :ar_sphere, :aθ_sphere, :aϕ_sphere, :ar_cylinder, :aϕ_cylinder,
     :lr_sphere, :lθ_sphere, :lϕ_sphere, :lr_cylinder, :lϕ_cylinder,
     :lx, :ly, :lz, :l, :hx, :hy, :hz, :h,

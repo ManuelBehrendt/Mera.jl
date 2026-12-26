@@ -41,7 +41,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
   :hydro => Dict{Symbol,Vector{Symbol}}(
     :cellsize=>[:level], :volume=>[:cellsize],
     :mass=>[:rho],
-    :cs=>[:p,:rho],
+    :cs=>[:p,:rho], :σ_thermal=>[:p,:rho], :sigma_thermal=>[:p,:rho], :mu=>Symbol[],
     :T=>[:p,:rho], :Temp=>[:p,:rho], :Temperature=>[:p,:rho], :T_rt=>[:p,:rho],
     :overdensity=>[:rho], :delta=>[:rho],
     :entropy_specific=>[:p,:rho], :entropy_index=>[:p,:rho],
@@ -63,6 +63,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :vϕ_cylinder=>[:x,:y,:vx,:vy], :vϕ_cylinder2=>[:x,:y,:vx,:vy],
     :vr_sphere=>[:x,:y,:z,:vx,:vy,:vz], :vθ_sphere=>[:x,:y,:z,:vx,:vy,:vz],
     :vϕ_sphere=>[:x,:y,:vx,:vy],
+    :vr_sphere2=>[:vr_sphere], :vθ_sphere2=>[:vθ_sphere], :vϕ_sphere2=>[:vϕ_sphere],
     :hx=>[:x,:y,:z,:vx,:vy,:vz], :hy=>[:x,:y,:z,:vx,:vy,:vz], :hz=>[:x,:y,:z,:vx,:vy,:vz],
     :h=>[:hx,:hy,:hz],
     :lx=>[:mass,:hx], :ly=>[:mass,:hy], :lz=>[:mass,:hz], :l=>[:mass,:h],
@@ -83,6 +84,11 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     # Alfvén speed |B|/√ρ, magnetic energy per cell (B²/2)·V
     :bmag=>[:bx,:by,:bz], :pmag=>[:bx,:by,:bz], :beta=>[:p,:bx,:by,:bz],
     :v_alfven=>[:bx,:by,:bz,:rho], :e_magnetic=>[:bx,:by,:bz,:volume],
+    # the field in cylindrical and spherical components about `center`
+    :br_cylinder=>[:x,:y,:bx,:by,:bz], :bϕ_cylinder=>[:x,:y,:bx,:by,:bz],
+    :b_magnitude_cylinder=>[:x,:y,:bx,:by,:bz],
+    :br_sphere=>[:x,:y,:z,:bx,:by,:bz], :bθ_sphere=>[:x,:y,:z,:bx,:by,:bz],
+    :bϕ_sphere=>[:x,:y,:z,:bx,:by,:bz],
     :ekin=>[:mass,:v], :etherm=>[:p,:volume],
   ),
 
@@ -92,6 +98,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :a_magnitude=>[:ax,:ay,:az],
     :specific_gravitational_energy=>[:epot],
     :ar_cylinder=>[:x,:y,:ax,:ay], :aϕ_cylinder=>[:x,:y,:ax,:ay],
+    :a_magnitude_cylinder=>[:x,:y,:ax,:ay],
     :ar_sphere=>[:x,:y,:z,:ax,:ay,:az], :aθ_sphere=>[:x,:y,:z,:ax,:ay,:az],
     :aϕ_sphere=>[:x,:y,:z,:ax,:ay,:az],
     :r_cylinder=>[:x,:y], :r_sphere=>[:x,:y,:z], :ϕ=>[:x,:y],
@@ -117,6 +124,8 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :vr_cylinder=>[:x,:y,:vx,:vy], :vϕ_cylinder=>[:x,:y,:vx,:vy],
     :vr_sphere=>[:x,:y,:z,:vx,:vy,:vz], :vθ_sphere=>[:x,:y,:z,:vx,:vy,:vz],
     :vϕ_sphere=>[:x,:y,:vx,:vy],
+    :vr_cylinder2=>[:vr_cylinder], :vϕ_cylinder2=>[:vϕ_cylinder],
+    :vr_sphere2=>[:vr_sphere], :vθ_sphere2=>[:vθ_sphere], :vϕ_sphere2=>[:vϕ_sphere],
     :hx=>[:x,:y,:z,:vx,:vy,:vz], :hy=>[:x,:y,:z,:vx,:vy,:vz], :hz=>[:x,:y,:z,:vx,:vy,:vz],
     :h=>[:hx,:hy,:hz],
     :lx=>[:mass,:hx], :ly=>[:mass,:hy], :lz=>[:mass,:hz], :l=>[:mass,:h],
@@ -127,6 +136,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :age=>[:birth], :zform=>[:birth], :formation_redshift=>[:birth], :formation_time=>[:birth],
     # AREPO/GADGET gas thermodynamics (see the note above this Dict)
     :volume=>[:rho], :cellsize=>[:volume], :p=>[:rho,:u], :cs=>[:u],
+    :pressure=>[:rho,:u], :sound_speed=>[:u],
     # radiative cooling (AREPO/TNG GFM_CoolingRate -> :coolrate)
     :t_cool=>[:rho,:u,:coolrate], :l_cool=>[:rho,:u,:coolrate],
     :T=>[:u], :Temp=>[:u], :Temperature=>[:u],
@@ -157,6 +167,81 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :r_sphere_periodic=>[:x,:y,:z], :r_cylinder_periodic=>[:x,:y],
   ),
 )
+
+# -------------------------------------------------------------------------------------
+# Fields that depend on the run: name => the columns it needs, for one loaded object with the columns
+# `have`. The table above holds for every run and cannot name them. They are the photon groups of
+# RT data, the ionization fractions in the gas of an RT run, and the radiation groups of gas that
+# stores radiation energies (:Erad_0, …).
+# -------------------------------------------------------------------------------------
+function _run_fields(kind::Symbol, info, have)
+    kind === :rt && return _photon_fields(info)
+    kind === :hydro && return merge(_ion_fields(info), _radiation_energy_fields(have))
+    return Dict{Symbol,Vector{Symbol}}()
+end
+
+function _photon_fields(info)
+    fields = Dict{Symbol,Vector{Symbol}}()
+    groups = 1:(info.nvarrt ÷ 4)
+    photons(g) = Symbol(:Np, g)
+    flux(g) = [Symbol(:Fx, g), Symbol(:Fy, g), Symbol(:Fz, g)]
+    for g in groups
+        fields[Symbol(:Fmag, g)] = flux(g)
+        fields[Symbol(:reducedflux, g)] = [photons(g); flux(g)]
+    end
+    fields[:Np_total] = photons.(groups)
+    # in physical units, for which the file info_rt_*.txt gives the numbers
+    rtd = _rt_descriptor(info)
+    haskey(rtd, :unit_pf) && haskey(rtd, :group_egy) || return fields
+    for g in groups
+        fields[Symbol(:Fmag, g, :_cgs)] = flux(g)
+        for name in (Symbol(:Np, g, :_cgs), Symbol(:photon_energy_density, g), Symbol(:Gamma_HI, g),
+                     Symbol(:photoheating_HI, g))
+            fields[name] = [photons(g)]
+        end
+    end
+    for name in (:rad_energy_density, :rad_temperature, :Gamma_HI, :photoheating_HI)
+        fields[name] = photons.(groups)
+    end
+    return fields
+end
+
+function _ion_fields(info)
+    fields = Dict{Symbol,Vector{Symbol}}()
+    ions = _rt_ion_columns(info)
+    isempty(ions) && return fields
+    names = info.variable_list
+    sp = _rt_species(_rt_descriptor(info), names)
+    max(sp.iHI, sp.iHII, sp.iHeII, sp.iHeIII) <= length(names) || return fields
+    HII = names[sp.iHII]
+    HI = sp.isH2 ? names[sp.iHI] : HII              # without H2 chemistry xHI = 1 - xHII
+    electrons = sp.isH2 ? filter(!=(HI), ions) : ions
+    fields[:xHI] = [HI]; fields[:xHII] = [HII]
+    fields[:n_HI] = [:rho, HI]; fields[:n_HII] = [:rho, HII]; fields[:n_e] = [:rho; electrons]
+    fields[:em_recomb] = [:rho, HII]
+    fields[:mu] = ions
+    fields[:T_rt] = fields[:recomb_rate] = [:p; :rho; ions]
+    if sp.isHe
+        fields[:xHeII] = [names[sp.iHeII]]; fields[:xHeIII] = [names[sp.iHeIII]]
+    end
+    if sp.isH2
+        fields[:xH2] = [HI, HII]; fields[:n_H2] = [:rho, HI, HII]
+    end
+    return fields
+end
+
+function _radiation_energy_fields(have)
+    fields = Dict{Symbol,Vector{Symbol}}()
+    stored = sort!([parse(Int, m[1]) for m in match.(r"^Erad_(\d+)$", string.(collect(have))) if m !== nothing])
+    isempty(stored) && return fields
+    energy(g) = Symbol(:Erad_, g)
+    fields[:rad_energy_density] = fields[:rad_temperature] = energy.(stored)
+    for g in stored                                 # :Erad_0 is group 1, as for RAMSES-RT
+        fields[Symbol(:photon_energy_density, g + 1)] = [energy(g)]
+        fields[Symbol(:reducedflux, g + 1)] = [energy(g), Symbol(:Fradx_, g), Symbol(:Frady_, g), Symbol(:Fradz_, g)]
+    end
+    return fields
+end
 
 # -------------------------------------------------------------------------------------
 # User-registered fields. USER_FIELDS[kind][name] => (; compute, depends_on, unit, description)
@@ -404,10 +489,9 @@ list_fields(:hydro)                 # only the fields you added
 list_fields(:hydro; builtin=true)   # built-in registry fields ∪ your custom fields
 ```
 
-Note: `builtin=true` reflects the dependency registry, which covers most but not every built-in
-quantity (a few specialised fields, e.g. some RT-ionization variables, are computed directly in
-`getvar` without a registry entry). For the full human-readable catalogue call `getvar()` with no
-arguments.
+Fields that depend on the run are not in this list: the photon groups of an RT run, its ionization
+fractions, and what follows from them (`:Gamma_HI`, `:n_e`, …). `list_fields(data)` with a loaded
+object names them as well. `getvar()` without arguments prints a catalogue of everything.
 """
 function list_fields(kind::Symbol=:hydro; builtin::Bool=false)
     kind = _canon_kind(kind)
@@ -433,6 +517,9 @@ Each entry is `(name, available, missing, using_optional, note)`:
 - `using_optional` — optional columns that ARE loaded and will therefore be used;
 - `note` — the variant description, when the field has one.
 
+Quantities that need a second object (`:Fg` and `:gravitational_energy` need the gas,
+`:photoionizations` and `:ionization_balance` as well) are not listed.
+
 This exists because a field's *value* can depend on what was loaded, not only on the
 snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a
 neutral-primordial μ ≈ 1.22 otherwise — up to a factor ~2 apart for ionised gas — so the same
@@ -457,10 +544,13 @@ function list_fields(data; io=nothing)
         "list_fields: $(typeof(data)) is not a Mera data object. Pass a kind symbol " *
         "(e.g. list_fields(:particles)) or a loaded hydro/particle/gravity/rt/clump/sink object."))
     have = Set{Symbol}(propertynames(data.data.columns))
+    of_this_run = _run_fields(kind, data.info, have)
+    foreach(name -> delete!(of_this_run, name), list_fields(kind))     # your own field of that name counts
     out = NamedTuple[]
-    for name in list_fields(kind; builtin=true)
+    for name in union(list_fields(kind; builtin=true), keys(of_this_run))
         opt  = _field_optional(kind, name)
-        miss = _missing_for(kind, name, have, data.info)
+        miss = haskey(of_this_run, name) ? setdiff(of_this_run[name], have) :
+                                           _missing_for(kind, name, have, data.info)
         push!(out, (name=name, available=isempty(miss), missing=miss,
                     using_optional=Symbol[o for o in opt if o in have],
                     note=_field_variants(kind, name)))
@@ -527,9 +617,8 @@ _call_get_data(obj, vars, units, dir, center, mask, ref_time, hydro_data) =
 ASCII spellings of the Greek-lettered coordinate components.
 
 The canonical names carry the actual Greek letter (`:vθ_sphere`, `:vϕ_cylinder`) because that
-is what the physics is written with, but `:vtheta_sphere` is the natural thing to type and used
-to die with a bare `KeyError` from deep inside `get_data`. Both spellings now work; the
-canonical one is what comes back as a Dict key.
+is what the physics is written with, but `:vtheta_sphere` is the natural thing to type. Both
+spellings work, and a `getvar` call for several quantities returns the values under both.
 """
 const _VAR_ASCII = Dict{Symbol,Symbol}(
     :vtheta_sphere   => :vθ_sphere,    :vphi_sphere    => :vϕ_sphere,
@@ -611,8 +700,13 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
                              direction::Symbol, center, mask, ref_time; hydro_data=nothing)
     # Accept the ASCII spelling of any Greek-lettered component before anything else looks at
     # the names, so aliases work uniformly for every data kind and every code path.
-    if any(v -> haskey(_VAR_ASCII, v), vars)
-        vars = map(_canon_var, vars)
+    is_alias(v) = haskey(_VAR_ASCII, v) && _user_field(dataobject, v) === nothing
+    if any(is_alias, vars)
+        greek = [is_alias(v) ? _canon_var(v) : v for v in vars]
+        result = get_data_userfields(dataobject, greek, units, direction, center, mask, ref_time; hydro_data=hydro_data)
+        length(vars) == 1 && return result
+        for (v, g) in zip(vars, greek); result[v] = result[g]; end      # under the name asked for as well
+        return result
     end
     # Reject a unit whose DIMENSION is wrong for its quantity — here rather than in `getunit`,
     # because getunit is also asked for factors that belong to no quantity (pixel sizes, ranges).

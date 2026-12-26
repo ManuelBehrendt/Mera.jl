@@ -13,7 +13,7 @@ end
 # and c̃ the reduced light speed of the cell's level (it can differ per level). A rate
 # c̃·N·σ needs no c̃: it is Np · unit_pf · σ.
 function _rt_np_cgs(dataobject, masked_data, var)
-    rtd = dataobject.info.descriptor.rt
+    rtd = _rt_descriptor(dataobject.info)
     haskey(rtd, :unit_pf) || error("getvar :$var needs descriptor :unit_pf (RT info_rt).")
     c = dataobject.info.constants.c
     fr = get(rtd, :rt_c_frac_levels, [get(rtd, :rt_c_frac, 1.0)])
@@ -225,7 +225,7 @@ function get_data(dataobject::RtDataType,
         elseif (m = match(r"^Fmag(\d+)_cgs$", string(i))) !== nothing
             g = m.captures[1]
             check_rt_group(dataobject, parse(Int, g), i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :$i needs descriptor :unit_pf (RT info_rt).")
             fx = select(masked_data, Symbol("Fx" * g))
             fy = select(masked_data, Symbol("Fy" * g))
@@ -238,7 +238,7 @@ function get_data(dataobject::RtDataType,
         # descriptor (:group_egy) and N_g the physical photon density (:Np<g>_cgs).
         elseif (m = match(r"^photon_energy_density(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1])
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :group_egy) ||
                 error("getvar :$i needs descriptor :group_egy (RT info_rt).")
             g <= length(rtd[:group_egy]) ||
@@ -248,7 +248,7 @@ function get_data(dataobject::RtDataType,
 
         # Total radiation energy density summed over all photon groups [erg cm^-3]
         elseif i == :rad_energy_density
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :group_egy) ||
                 error("getvar :rad_energy_density needs descriptor :group_egy (RT info_rt).")
             eV = dataobject.info.constants.eV
@@ -271,14 +271,14 @@ function get_data(dataobject::RtDataType,
         # (the stored Np is c̃·N, see _rt_np_cgs; σ_csn from rtPhotonGroups[g][:csn_cm2][1] = HI).
         elseif (m = match(r"^Gamma_HI(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1]); check_rt_group(dataobject, g, i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :$i needs descriptor :unit_pf (RT info_rt).")
             csn = dataobject.info.descriptor.rtPhotonGroups[g][:csn_cm2][1]
             vars_dict[i] = select(masked_data, Symbol("Np$g")) .* (rtd[:unit_pf] * csn)
 
         # Total HI photoionization rate summed over groups [s^-1]
         elseif i == :Gamma_HI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :Gamma_HI needs descriptor :unit_pf (RT info_rt).")
             pg = dataobject.info.descriptor.rtPhotonGroups
             total = select(masked_data, :Np1) .* 0.0
@@ -291,7 +291,7 @@ function get_data(dataobject::RtDataType,
         #   = c̃ · N_g · σ_cse,g(HI) · (egy_g − 13.6 eV) = Np_g · unit_pf · σ_cse · (egy_g − 13.6 eV)
         elseif (m = match(r"^photoheating_HI(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1]); check_rt_group(dataobject, g, i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             (haskey(rtd, :unit_pf) && haskey(rtd, :group_egy)) ||
                 error("getvar :$i needs descriptor :unit_pf and :group_egy (RT info_rt).")
             cse = dataobject.info.descriptor.rtPhotonGroups[g][:cse_cm2][1]
@@ -300,7 +300,7 @@ function get_data(dataobject::RtDataType,
 
         # Total HI photoheating rate per HI atom [erg s^-1]
         elseif i == :photoheating_HI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             (haskey(rtd, :unit_pf) && haskey(rtd, :group_egy)) ||
                 error("getvar :photoheating_HI needs descriptor :unit_pf and :group_egy (RT info_rt).")
             pg = dataobject.info.descriptor.rtPhotonGroups

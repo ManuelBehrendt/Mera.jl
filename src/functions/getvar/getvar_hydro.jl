@@ -38,12 +38,15 @@ function _rt_species(rtd, vlist)
             iHeIII = isHe ? iHII + 2 : 0)
 end
 
+# What the file info_rt_*.txt says about the run. Empty for a run without radiation, and for data built
+# in memory or read from an older Mera file, which may carry no descriptor at all.
+_rt_descriptor(info) =
+    isdefined(info, :descriptor) && isdefined(info.descriptor, :rt) ? info.descriptor.rt : Dict{Any,Any}()
+
 # The variable_list names of the ionization fractions an RT run stores; empty for other runs.
 # Readers that load only some variables add these so the temperature can use μ per cell.
 function _rt_ion_columns(info)
-    # data built in memory, and older Mera files, may carry no RT descriptor at all
-    (isdefined(info, :descriptor) && isdefined(info.descriptor, :rt)) || return Symbol[]
-    rtd = info.descriptor.rt
+    rtd = _rt_descriptor(info)
     haskey(rtd, :iIons) || return Symbol[]
     vl = info.variable_list
     sp = _rt_species(rtd, vl)
@@ -332,7 +335,7 @@ function get_data(  dataobject::HydroDataType,
             ions = _rt_ion_columns(dataobject.info)
             if !isempty(ions) && all(in(propertynames(masked_data.columns)), ions)
                 mu_const = dataobject.info.scale.K / dataobject.info.scale.T_mu
-                vars_dict[i] = T_const .* (_rt_mu(dataobject, masked_data, dataobject.info.descriptor.rt) ./ mu_const)
+                vars_dict[i] = T_const .* (_rt_mu(dataobject, masked_data, _rt_descriptor(dataobject.info)) ./ mu_const)
             else
                 isempty(ions) || @warn "getvar :$i: this RT run's ionization fractions ($(join(ions, ", "))) " *
                     "were not loaded, so the temperature uses the constant μ. Load them with gethydro " *
@@ -355,7 +358,7 @@ function get_data(  dataobject::HydroDataType,
         # position is given by the RT descriptor (iIons), in RAMSES order
         # HII, HeII, HeIII. So :xHII = variable iIons, :xHeII = iIons+1, etc.
         elseif i == :xHII || i == :xHeII || i == :xHeIII
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :$i needs the RT ionization fractions (descriptor :iIons); load an RT run.")
             sp = _rt_species(rtd, dataobject.info.variable_list)   # H2-aware species layout
             ion_idx = i == :xHII ? sp.iHII : (i == :xHeII ? sp.iHeII : sp.iHeIII)
@@ -368,7 +371,7 @@ function get_data(  dataobject::HydroDataType,
         # variable identified by the RT descriptor (iIons). Project with mode=:sum
         # for a mock recombination-line (e.g. Hα) emission map of an HII region.
         elseif i == :em_recomb
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if !haskey(rtd, :iIons)
                 error("getvar :em_recomb needs the RT ionization fraction (descriptor :iIons); load an RT run.")
             end
@@ -383,7 +386,7 @@ function get_data(  dataobject::HydroDataType,
         # density n_e sums H and (if tracked) He contributions:
         # n_e = n_HII + n_HeII + 2·n_HeIII, with n_He = n_H · Y/(4X) from the descriptor.
         elseif i == :n_HII || i == :n_HI || i == :n_e
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if !haskey(rtd, :iIons)
                 error("getvar :$i needs the RT ionization fractions (descriptor :iIons); load an RT run.")
             end
@@ -416,7 +419,7 @@ function get_data(  dataobject::HydroDataType,
         # xHII as SEPARATE stored scalars, so xHI is read directly; without H2 it is the
         # closure 1 − xHII (located via the descriptor).
         elseif i == :xHI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :xHI needs the RT ionization fraction (descriptor :iIons); load an RT run.")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             selected_unit = getunit(dataobject, :xHI, vars, units)
@@ -428,7 +431,7 @@ function get_data(  dataobject::HydroDataType,
         # Molecular-hydrogen fraction (H2 chemistry only): xH2 = (1 − xHI − xHII)/2, the
         # RAMSES-RT closure — H *molecules* per H nucleus (½ ⇒ fully molecular).
         elseif i == :xH2
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :xH2 needs an RT run with H2 chemistry (descriptor :iIons).")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             sp.isH2 || error("getvar :xH2: this run has no H2 chemistry (nIons=$(get(rtd,:nIons,0)) is odd ⇒ xHI is not stored).")
@@ -440,7 +443,7 @@ function get_data(  dataobject::HydroDataType,
 
         # Molecular-hydrogen number density [cm^-3]: n_H2 = n_H · xH2 (molecules per H nucleus).
         elseif i == :n_H2
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :n_H2 needs an RT run with H2 chemistry (descriptor :iIons).")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             sp.isH2 || error("getvar :n_H2: this run has no H2 chemistry (nIons=$(get(rtd,:nIons,0)) is odd).")
@@ -460,7 +463,7 @@ function get_data(  dataobject::HydroDataType,
         #    with getvar(:T, :K).
         elseif i == :mu
             selected_unit = getunit(dataobject, :mu, vars, units)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if haskey(rtd, :iIons)
                 vars_dict[:mu] = _rt_mu(dataobject, masked_data, rtd) .* selected_unit
             else
@@ -474,7 +477,7 @@ function get_data(  dataobject::HydroDataType,
         #  • Non-RT run: uses the constant assumed μ, so it equals getvar(:T, :K).
         # Returns Kelvin directly (via the μ-independent scale.T_mu × μ).
         elseif i == :T_rt
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             T_over_mu = select(masked_data, :p) ./ select(masked_data, :rho) .* dataobject.info.scale.T_mu
             if haskey(rtd, :iIons)
                 vars_dict[:T_rt] = T_over_mu .* _rt_mu(dataobject, masked_data, rtd)   # [K]
@@ -488,7 +491,7 @@ function get_data(  dataobject::HydroDataType,
         # temperature T_rt. Pairs with the RT photoionization rate to test the
         # ionization balance (getvar(rt, :ionization_balance, hydro_data=gas)).
         elseif i == :recomb_rate
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :recomb_rate needs the RT ionization fractions (descriptor :iIons); load an RT run.")
             T    = getvar(filtered_dataobject, :T_rt,  mask=use_mask_in_recursion)
             ne   = getvar(filtered_dataobject, :n_e,   mask=use_mask_in_recursion)

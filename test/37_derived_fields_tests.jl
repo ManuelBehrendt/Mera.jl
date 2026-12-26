@@ -62,6 +62,36 @@
         end
     end
 
+    @testset "every quantity that getvar computes is listed (data-free)" begin
+        # the names in the branches `i == :name` and `i in (:a, :b)` of the source
+        function computed(kind)
+            names = Set{Symbol}()
+            symbols(ex) = ex isa QuoteNode ? [ex.value] : ex isa Expr && ex.head === :tuple ? reduce(vcat, symbols.(ex.args)) : Symbol[]
+            function walk(ex)
+                ex isa Expr || return
+                ex.head === :call && length(ex.args) == 3 && ex.args[1] in (:(==), :(===), :in) && ex.args[2] === :i &&
+                    union!(names, filter(n -> n isa Symbol, symbols(ex.args[3])))
+                foreach(walk, ex.args)
+            end
+            walk(Meta.parseall(read(joinpath(pkgdir(Mera), "src", "functions", "getvar", "getvar_$kind.jl"), String)))
+            return names
+        end
+        columns = [:cx, :cy, :cz, :level, :x, :y, :z, :epot, :ax, :ay, :az, :mass, :vx, :vy, :vz,
+                   :id, :birth, :family, :tag, :sfr]
+        elsewhere = Dict(           # listed by list_fields(data) for a run that has them, or not a field of one object
+            :hydro     => [:xHI, :xHII, :xHeII, :xHeIII, :xH2, :n_HI, :n_HII, :n_H2, :n_e, :em_recomb, :recomb_rate,
+                           :rad_energy_density, :rad_temperature, :ncell],
+            :particles => [:npart, :metals, :metallicity],
+            :gravity   => [:Fg, :Fx, :Fy, :Fz, :gravitational_energy, :total_binding_energy],        # with the gas
+            :rt        => [:Np_total, :rad_energy_density, :rad_temperature, :Gamma_HI, :photoheating_HI,
+                           :photoionizations, :ionization_balance])
+        for (kind, others) in elsewhere
+            found = computed(kind)
+            @test length(found) > 5
+            @test sort(collect(setdiff(found, list_fields(kind; builtin=true), columns, others)), by=string) == Symbol[]
+        end
+    end
+
     @testset "list_fields: custom-only default vs builtin=true (data-free)" begin
         @test list_fields(:hydro) == Symbol[]                       # no custom fields registered yet
         bi = list_fields(:hydro; builtin=true)
@@ -148,9 +178,11 @@
                 :hydro    => Set([:delta, :overdensity,                       # cosmological only
                                   :bx, :by, :bz,                              # need magnetic field
                                   :bmag, :pmag, :beta, :v_alfven, :e_magnetic,# need magnetic field
+                                  :br_cylinder, :bϕ_cylinder, :b_magnitude_cylinder, :br_sphere, :bθ_sphere, :bϕ_sphere,
                                   :mach_alfven, :mach_fast, :mach_slow]),     # need magnetic field
                 :gravity  => Set{Symbol}(),
                 :particle => Set([:T, :Temp, :Temperature, :cs, :p, :volume, :cellsize,  # AREPO/GADGET GAS
+                                  :pressure, :sound_speed,
                           :t_cool, :l_cool,                # + need GFM_CoolingRate (:coolrate)
                                   # ^ these need the gas columns :u/:rho that PartType0 carries.
                                   #   A RAMSES particle file is stars/DM and has neither, so
