@@ -595,6 +595,52 @@ end
         end
     end
 
+    PUBLIC_AVAILABLE && @testset "a mera file written again keeps all it holds" begin
+        fx = PUBLIC_FIXTURES[:sedov3d_grav_part]; o = 3; dir = mktempdir()
+        name = "output_00003.jld2"; file = joinpath(dir, name)
+        quiet = (verbose=false, show_progress=false)
+        info = getinfo(o, fx.path; verbose=false)
+        gas, grav, part = gethydro(info; quiet...), getgravity(info; quiet...), getparticles(info; quiet...)
+        info.grid_info.amr_header = Dict{Symbol,Any}()              # as in a file from before 1.8.0
+        savedata(gas, dir, :write; comments="first run", note="my note", verbose=false)
+        savedata(grav, dir, :append; verbose=false)
+        savedata(part, dir, :append; verbose=false)
+        header(kind) = loaddata(o, dir, kind; verbose=false).info.grid_info.amr_header
+
+        # only the hydro data are brought up to date, the others stay in the file
+        @test upgrade_merafile(o, dir; datatypes=[:hydro], verbose=false) == [:hydro]
+        @test !isempty(header(:hydro)) && isempty(header(:gravity)) && isempty(header(:particles))
+        @test loaddata(o, dir, :hydro; verbose=false).data == gas.data
+        @test loaddata(o, dir, :gravity; verbose=false).data == grav.data
+        @test loaddata(o, dir, :particles; verbose=false).data == part.data
+        @test viewdata(o; path=dir, verbose=false)["hydro"]["comments"] == "first run"
+        record = readsidecar(file)
+        @test record.status === :unchanged && record["note"] == "my note"
+        @test Set(string.(keys(record["result"]["contents"]))) == Set(["hydro", "gravity", "particles"])
+        @test readdir(dir) == [name, name * ".meta.json"]
+        @test Set(upgrade_merafile(o, dir; verbose=false)) == Set([:hydro, :gravity, :particles])
+        @test !isempty(header(:gravity)) && !isempty(header(:particles))
+        @test haskey(loaddata(o, dir, :gravity; verbose=false).used_descriptors, :parents)
+        @test_throws ErrorException upgrade_merafile(o, dir; datatypes=[:sinks], verbose=false)
+
+        # a data type that cannot be read stops the upgrade, and the old file stays
+        Mera.JLD2.jldopen(f -> (f["clumps/info"] = 1; f["clumps/data"] = 2), file, "a+")
+        before = read(file)
+        @test_throws Exception upgrade_merafile(o, dir; verbose=false)
+        @test read(file) == before && readdir(dir) == [name, name * ".meta.json"]
+
+        # the file of `convertdata` matches its sidecar, and keeps its statistics in an upgrade
+        conv = mktempdir()
+        convertdata(o; path=fx.path, fpath=conv, quiet...)
+        record = readsidecar(joinpath(conv, name))
+        @test record.status === :unchanged
+        @test Set(string.(keys(record["result"]["contents"]))) == Set(["hydro", "gravity", "particles"])
+        @test record["result"]["contents"]["hydro"]["rows"] == length(gas.data)
+        upgrade_merafile(o, conv; verbose=false)
+        @test haskey(viewdata(o; path=conv, verbose=false), "convertstat")
+        @test readsidecar(joinpath(conv, name)).status === :unchanged
+    end
+
     # What the data do not say (walls, ordering, the energy rule of the parents, the files written once
     # per output) is taken from the original output, also when its files lie in IO groups.
     PUBLIC_AVAILABLE && isdir(PUBLIC_FIXTURES[:sedov3d_iogroups].path) &&

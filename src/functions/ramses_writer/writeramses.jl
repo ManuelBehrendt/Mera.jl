@@ -519,27 +519,29 @@ stored values of its refined cells (see `getgravity(...; parents=true)`).
 Old files load fine without this; the upgrade makes them self-contained,
 e.g. for writing a RAMSES restart after the simulation is deleted.
 
+`datatypes` names the data types to bring up to date; the others stay in the
+file as they are. The new file takes the place of the old one only when all
+of it was read and written: if a data type cannot be read, the function stops
+with an error and the old file stays.
+
 Returns the data types that were upgraded, as a `Vector{Symbol}`.
 """
 function upgrade_merafile(output::Integer, path::AbstractString;
                           datatypes=[:hydro, :gravity, :particles, :rt, :clumps, :sinks],
                           simulation=nothing, parents::Bool=true, verbose::Bool=true)
     verbose = checkverbose(verbose)
-    # load everything first: the same file is written again below
-    objs = Pair{Symbol,Any}[]
-    for dt in datatypes
-        obj = try
-            loaddata(output, path, dt; verbose=false)
-        catch
-            continue                      # this data type is not in the file
-        end
-        push!(objs, dt => obj)
-    end
-    isempty(objs) && error("[Mera]: no data found in $path for output $output")
+    file = joinpath(path, "output_" * lpad(output, 5, '0') * ".jld2")
+    entries = isfile(file) ? Symbol.(jldopen(keys, file)) : Symbol[]
+    stored = filter(in((:hydro, :gravity, :particles, :rt, :clumps, :sinks)), entries)
+    upgraded = filter(in(stored), collect(Symbol, datatypes))
+    isempty(upgraded) && error("[Mera]: no data found in $path for output $output")
+    # load everything first, also what is not upgraded: the new file replaces the old one
+    objs = [dt => loaddata(Int(output), String(path), dt; verbose=false) for dt in stored]
     for (dt, obj) in objs
+        dt in upgraded || continue
         info = obj.info
+        simulation === nothing || (info.path = simulation)
         if isempty(info.grid_info.amr_header)
-            simulation === nothing || (info.path = simulation)
             h, src = amr_header_of(info)
             src == :approximate && error("[Mera]: original simulation not found at $(info.path); pass simulation=…")
             info.grid_info.amr_header = h
@@ -549,21 +551,26 @@ function upgrade_merafile(output::Integer, path::AbstractString;
             _attach_gravity_parents!(obj; verbose)
         end
     end
-    # write to a temporary directory, then replace the file: an interrupted upgrade never
-    # leaves a half-written mera file behind
-    tmp = mktempdir()
-    upgraded = Symbol[]
-    for (i, (dt, obj)) in enumerate(objs)
-        savedata(obj, tmp, i == 1 ? :write : :append; verbose=false)
-        push!(upgraded, dt)
+    _write_and_replace(file) do new
+        ctype, contents = check_compression(nothing, true), OrderedDict{String,Any}()
+        for (i, (dt, obj)) in enumerate(objs)
+            comments = _stored_comments(file, dt)
+            savedata(obj, dirname(new), i == 1 ? :write : :append; comments=comments, sidecar=false, verbose=false)
+            contents[string(dt)] = _sidecar_entry(obj, ctype, comments)
+        end
+        if :convertstat in entries                            # the statistics of `convertdata`
+            stat = _read_convertstat(file)
+            haskey(stat, "unreadable") || jldopen(f -> (f["convertstat"] = stat), new, "a+")
+        end
+        checksidecar(true) &&
+            _merafile_sidecar(new, contents, last(first(objs)); note=_kept_from_sidecar(file).note)
     end
-    fname = "output_" * lpad(output, 5, '0') * ".jld2"
-    isfile(joinpath(tmp, fname)) || error("[Mera]: upgraded file was not written")
-    mv(joinpath(tmp, fname), joinpath(path, fname); force=true)
-    # the new sidecar describes the upgraded file; an old one would carry the old SHA-256
-    sc = _sidecar_file(fname)
-    isfile(joinpath(tmp, sc)) && mv(joinpath(tmp, sc), joinpath(path, sc); force=true)
-    rm(tmp; recursive=true)
     verbose && println("[Mera]: upgraded $(upgraded) in ", path)
     return upgraded
+end
+
+# The comments that were saved with a data type of a mera file.
+_stored_comments(file, datatype) = jldopen(file) do f
+    key = "$datatype/information/comments"
+    return haskey(f, key) ? f[key] : nothing
 end

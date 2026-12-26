@@ -380,12 +380,11 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         for entry in keys(data)
             endswith(entry, "/information/compression") && (data[entry] = ctype)
         end
-        if ctype === :nothing
-            JLD2.save(new_path, data)
-        else
-            JLD2.save(new_path, data; compress=ctype)
+        # moved to its place when complete: the next run would skip a half-written file as converted
+        _write_and_replace(new_path) do path
+            ctype === :nothing ? JLD2.save(path, data) : JLD2.save(path, data; compress=ctype)
+            checksidecar(sidecar) && _convert_sidecar(path, old_path, data, ctype)
         end
-        checksidecar(sidecar) && _convert_sidecar(new_path, old_path, data, ctype)
         
         # ============================================================================
         # MEMORY CLEANUP
@@ -421,23 +420,11 @@ end
 function _convert_sidecar(new_path::String, old_path::String, data, ctype)
     objs = sort!([(String(chop(k; tail=5)), v) for (k, v) in data
                   if k isa AbstractString && endswith(k, "/data") && v isa DataSetType]; by=first)
-    contents = OrderedDict{String,Any}()
-    for (dt, obj) in objs
-        field(f) = hasproperty(obj, f) ? getproperty(obj, f) : nothing
-        contents[dt] = OrderedDict{String,Any}(
-            "columns"     => string.(collect(colnames(obj.data))),
-            "rows"        => length(obj.data),
-            "lmin"        => field(:lmin),
-            "lmax"        => field(:lmax),
-            "ranges"      => field(:ranges),
-            "compression" => string(ctype))
-    end
-    result = OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
-                                     "layout" => "a Mera file: reload with loaddata",
-                                     "contents" => contents,
-                                     "converted_from" => OrderedDict{String,Any}(
-                                         "name" => basename(old_path), "bytes" => filesize(old_path)))
-    return _write_sidecar(new_path, result, isempty(objs) ? nothing : last(first(objs)))
+    contents = OrderedDict{String,Any}(
+        dt => _sidecar_entry(obj, ctype, get(data, "$dt/information/comments", nothing)) for (dt, obj) in objs)
+    origin = OrderedDict{String,Any}("name" => basename(old_path), "bytes" => filesize(old_path))
+    return _merafile_sidecar(new_path, contents, isempty(objs) ? nothing : last(first(objs));
+                             more=("converted_from" => origin,), note=_kept_from_sidecar(old_path).note)
 end
 
 # ================================================================================

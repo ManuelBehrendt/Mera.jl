@@ -116,7 +116,8 @@ table together with the simulation information and the options it was loaded wit
   data types in the file, their provenance and the environment; an append adds to it. The global
   switch [`sidecar`](@ref) overrides this keyword.
 - `anonymize::Bool = false`: in the sidecar, keep only the last two parts of the simulation path.
-- `note::String = ""`: a free text stored in the sidecar.
+- `note::String = ""`: a free text stored in the sidecar. An append without a note keeps the one
+  that is there.
 - `include_script::Bool = false`: also store the full text of the running script (or the code
   cells of the notebook) in the sidecar. Its name and SHA-256 are always recorded, when Julia
   knows the script.
@@ -225,9 +226,8 @@ function savedata( dataobject::DataSetType;
             f[dt * "/info"] = dataobject.info
         end
         checksidecar(sidecar) &&
-            _savedata_sidecar(fpath, dataobject, datatype, column_names, ctype, comments,
-                              jld2mode == "w"; anonymize=anonymize, note=note,
-                              include_script=include_script)
+            _savedata_sidecar(fpath, dataobject, datatype, ctype, comments, jld2mode == "w";
+                              anonymize=anonymize, note=note, include_script=include_script)
     end
 
 
@@ -366,24 +366,44 @@ function check_datasource(dataobject::DataSetType)
 end
 
 
-# The sidecar of a Mera file lists every data type in it. An append adds this one to the list
-# read from the existing sidecar; a fresh write starts the list again.
-function _savedata_sidecar(fpath, dataobject, datatype, column_names, ctype, comments, fresh::Bool;
-                           anonymize::Bool=false, note::AbstractString="", include_script::Bool=false)
-    prior = fresh ? OrderedDict{String,Any}() : get(_read_sidecar_result(fpath), "contents", Dict())
-    contents = OrderedDict{String,Any}(string(k) => v for (k, v) in prior)
+# The sidecar of a Mera file lists every data type in it. An append adds this one to the list of the
+# existing sidecar and keeps its note, unless it brings a new one; a fresh write starts again.
+function _savedata_sidecar(fpath, dataobject, datatype, ctype, comments, fresh::Bool;
+                           note::AbstractString="", kwargs...)
+    kept = fresh ? (contents=OrderedDict{String,Any}(), note="") : _kept_from_sidecar(fpath)
+    kept.contents[string(datatype)] = _sidecar_entry(dataobject, ctype, comments)
+    return _merafile_sidecar(fpath, kept.contents, dataobject; note=isempty(note) ? kept.note : note, kwargs...)
+end
+
+# What the sidecar of a Mera file says about one of its data types.
+function _sidecar_entry(dataobject::DataSetType, ctype, comments=nothing)
     field(f) = hasproperty(dataobject, f) ? getproperty(dataobject, f) : nothing
-    contents[string(datatype)] = OrderedDict{String,Any}(
-        "columns"     => string.(column_names),
+    return OrderedDict{String,Any}(
+        "columns"     => string.(collect(colnames(dataobject.data))),
         "rows"        => length(dataobject.data),
         "lmin"        => field(:lmin),
         "lmax"        => field(:lmax),
         "ranges"      => field(:ranges),
         "compression" => string(ctype),
         "comments"    => comments === nothing ? nothing : string(comments))
-    result = OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
-                                     "layout" => "a Mera file: reload with loaddata",
-                                     "contents" => contents)
-    return _write_sidecar(fpath, result, dataobject; anonymize=anonymize, note=note,
-                          include_script=include_script)
+end
+
+# The sidecar of a finished Mera file with the data types `contents` (name => _sidecar_entry). Its
+# checksum covers the whole file, so it is written after the last change of the file.
+_merafile_sidecar(fpath, contents, source; more=(), kwargs...) =
+    _write_sidecar(fpath, OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
+                                                  "layout" => "a Mera file: reload with loaddata",
+                                                  "contents" => contents, more...), source; kwargs...)
+
+# Write `file` with `write(path)` in a folder beside its place, and move it there, with its sidecar,
+# when it is complete. If a step fails or is interrupted, what was there before stays as it was.
+function _write_and_replace(write, file::AbstractString)
+    folder = dirname(abspath(file))
+    mktempdir(folder) do tmp
+        write(joinpath(tmp, basename(file)))
+        for name in readdir(tmp)                                  # the file, then its sidecar
+            Base.Filesystem.rename(joinpath(tmp, name), joinpath(folder, name))
+        end
+    end
+    return file
 end

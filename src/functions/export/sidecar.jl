@@ -285,16 +285,19 @@ _sidecar_explain(file, sc) =
     hint(:sidecar_written, "$(basename(sc)) records where $(basename(file)) came from.",
          "readsidecar(\"$(basename(file))\") shows it; sidecar(false) stops writing them.")
 
-# The `result` entry of an existing sidecar, or an empty one.
-function _read_sidecar_result(file::AbstractString)
-    sc = _sidecar_file(file)
-    isfile(sc) || return OrderedDict{String,Any}()
+# What a Mera file that is added to or written again keeps of its sidecar: the list of its data types
+# and the note of the user. Both are empty without a sidecar that can be read.
+function _kept_from_sidecar(file::AbstractString)
+    contents, note = OrderedDict{String,Any}(), ""
     try
-        r = JSON3.read(read(sc, String), OrderedDict{String,Any})
-        return haskey(r, "result") ? OrderedDict{String,Any}(r["result"]) : OrderedDict{String,Any}()
+        record = JSON3.read(read(_sidecar_file(file), String), OrderedDict{String,Any})
+        note = string(get(record, "note", ""))
+        for (name, entry) in record["result"]["contents"]
+            contents[string(name)] = entry
+        end
     catch
-        return OrderedDict{String,Any}()
     end
+    return (; contents, note)
 end
 
 # ---- a sidecar for any file ----------------------------------------------------------

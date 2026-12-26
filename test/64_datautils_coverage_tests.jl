@@ -452,6 +452,16 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test JLD2.load(dstf, "payload") == collect(1.0:16.0)
     end
 
+    @testset "a mera file is replaced only by a complete one" begin
+        dir = mktempdir(); name = "output_00001.jld2"; file = joinpath(dir, name)
+        write(file, "old")
+        stops(path) = (write(path, "half"); error("disk full"))
+        @test_throws ErrorException Mera._write_and_replace(stops, file)
+        @test read(file, String) == "old" && readdir(dir) == [name]
+        Mera._write_and_replace(path -> (write(path, "new"); write(path * ".meta.json", "{}")), file)
+        @test read(file, String) == "new" && readdir(dir) == [name, name * ".meta.json"]
+    end
+
     @testset "mera_convert: batch confirmation prompt" begin
         ind = mktempdir()
         jldopen(joinpath(ind, "output_00001.jld2"), "w") do f
@@ -531,6 +541,16 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         # converted (non-skipped) files round-trip
         @test JLD2.load(joinpath(outd, "output_00005.jld2"), "x") == fill(5.0, 8)
         @test JLD2.load(joinpath(outd, "output_00012.jld2"), "x") == fill(12.0, 8)
+
+        # the same folder for both: every file is converted in its place
+        stats = _du64_quietly() do
+            redirect_stdout(devnull) do
+                batch_convert_mera(ind, ind, 1, 12; show_confirmation=false, requested_threads=2,
+                                   safety_margin=1.0, skip_existing=false, sidecar=false)
+            end
+        end
+        @test stats["success"] == 12 && length(readdir(ind)) == 12
+        @test JLD2.load(joinpath(ind, "output_00007.jld2"), "x") == fill(7.0, 8)
     end
 
     @testset "mera_convert: interactive_mera_converter" begin

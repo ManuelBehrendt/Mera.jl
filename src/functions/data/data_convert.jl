@@ -25,7 +25,8 @@ Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld
 [`loaddata`](@ref) reads back much faster.
 
 The data types are read and written one after the other, so only one of them is in memory at a
-time. An existing file of the same name is replaced.
+time. An existing file of the same name is replaced. A sidecar, `output_XXXXX.jld2.meta.json`, records
+what the file holds and where it came from ([`sidecar`](@ref)`(false)` stops writing them).
 
 # Arguments
 - `output::Int`: the output number, e.g. `300` for `output_00300`.
@@ -283,9 +284,9 @@ function convertdata(output::Int;
     # SECTION 5: PROCESSING SETUP AND INFORMATION DISPLAY  
     # ============================================================================
     
+    ctype = check_compression(compress, true)
     if verbose
         # Display compression configuration
-        ctype = check_compression(compress, true)
         println()
         println("reading/writing lmax: ", lmax, " of ", info.levelmax)
         println("-----------------------------------")
@@ -296,6 +297,16 @@ function convertdata(output::Int;
     # Initialize flags for file operations
     first_amrflag = true  # Track if AMR data has been included in storage count
     first_flag = true     # Track if this is first write operation (determines file mode)
+    contents = OrderedDict{String,Any}() # What the sidecar says about each data type
+
+    # Write one data type to the file. The sidecar comes last, when the file is complete.
+    function store(dataobject, name)
+        first_flag, fmode = JLD2flag(first_flag)
+        @section wt name savedata(dataobject, path=fpath, fname=fname, fmode=fmode, compress=compress,
+                                  comments=comments, sidecar=false, verbose=false)
+        contents[name] = _sidecar_entry(dataobject, ctype, comments)
+        return nothing
+    end
 
     # ============================================================================
     # SECTION 6: HYDRO DATA PROCESSING (WITH THREADING)
@@ -331,14 +342,7 @@ function convertdata(output::Int;
         end
 
         # Write data to JLD2 file with timing measurement
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "hydro" savedata(gas, 
-                                   path=fpath, 
-                                   fname=fname, 
-                                   fmode=fmode, 
-                                   compress=compress, 
-                                   comments=comments, 
-                                   verbose=false)
+        store(gas, "hydro")
 
         # Explicit memory cleanup to prevent accumulation
         gas = 0.
@@ -377,14 +381,7 @@ function convertdata(output::Int;
         end
 
         # Write gravity data to file
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "gravity" savedata(grav, 
-                                     path=fpath, 
-                                     fname=fname, 
-                                     fmode=fmode, 
-                                     compress=compress, 
-                                     comments=comments, 
-                                     verbose=false)
+        store(grav, "gravity")
 
         # Memory cleanup
         grav = 0.
@@ -422,14 +419,7 @@ function convertdata(output::Int;
         end
 
         # Write particle data to file
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "particles" savedata(part, 
-                                       path=fpath, 
-                                       fname=fname, 
-                                       fmode=fmode, 
-                                       compress=compress, 
-                                       comments=comments, 
-                                       verbose=false)
+        store(part, "particles")
 
         # Memory cleanup
         part = 0.
@@ -460,14 +450,7 @@ function convertdata(output::Int;
         storage_tot += _stored_size(si, :clump)
 
         # Write clumps data to file
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "clumps" savedata(clumps, 
-                                    path=fpath, 
-                                    fname=fname, 
-                                    fmode=fmode, 
-                                    compress=compress, 
-                                    comments=comments, 
-                                    verbose=false)
+        store(clumps, "clumps")
 
         # Memory cleanup
         clumps = 0.
@@ -496,14 +479,7 @@ function convertdata(output::Int;
         memtot += Base.summarysize(sinks)
         storage_tot += _stored_size(si, :sink)
 
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "sinks" savedata(sinks,
-                                    path=fpath,
-                                    fname=fname,
-                                    fmode=fmode,
-                                    compress=compress,
-                                    comments=comments,
-                                    verbose=false)
+        store(sinks, "sinks")
 
         sinks = 0.
         GC.gc()
@@ -541,14 +517,7 @@ function convertdata(output::Int;
         end
 
         # Write RT data to file
-        first_flag, fmode = JLD2flag(first_flag)
-        @section wt "rt" savedata(rt,
-                                 path=fpath,
-                                 fname=fname,
-                                 fmode=fmode,
-                                 compress=compress,
-                                 comments=comments,
-                                 verbose=false)
+        store(rt, "rt")
 
         # Memory cleanup
         rt = 0.
@@ -642,6 +611,7 @@ function convertdata(output::Int;
     jldopen(fullpath, jld2mode) do f
         f["convertstat"] = stored
     end
+    checksidecar(true) && _merafile_sidecar(fullpath, contents, info)
 
     # Return complete statistics dictionary for immediate use
     return overview

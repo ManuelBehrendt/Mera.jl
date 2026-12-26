@@ -589,12 +589,25 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
     @testset "savedata and loaddata: a Mera file of synthetic data" begin
         s   = synthetic_clumps(; lmax=4)
         dir = joinpath(mktempdir(), "new", "mera_files")             # does not exist yet
-        savedata(s.gas, :write; path=dir, verbose=false)
+        savedata(s.gas, :write; path=dir, note="run A", verbose=false)
         fn = joinpath(dir, "output_00001.jld2")
         @test isfile(fn) && isfile(fn * ".meta.json")                # the folder was made
         @test _sidecar_json(fn)["source"]["complete"] == false      # read from no files
         savedata(s.particles, :append; path=dir, verbose=false)
         @test Set(string.(keys(_sidecar_json(fn)["result"]["contents"]))) == Set(["hydro", "particles"])
+        @test _sidecar_json(fn)["note"] == "run A"                   # an append without a note keeps it
+
+        # the converter keeps the note too, and a new note takes its place
+        converted = redirect_stdout(devnull) do
+            batch_convert_mera(dir, dir, 1, 1; show_confirmation=false, requested_threads=1,
+                               safety_margin=1.0, skip_existing=false)
+        end
+        @test converted["success"] == 1 && readsidecar(fn).status === :unchanged
+        @test _sidecar_json(fn)["note"] == "run A"
+        savedata(s.gas, :write; path=dir, verbose=false)
+        @test !haskey(_sidecar_json(fn), "note")                     # a new file starts without a note
+        savedata(s.particles, :append; path=dir, note="run B", verbose=false)
+        @test _sidecar_json(fn)["note"] == "run B"
 
         gas2  = loaddata(1, dir, :hydro; verbose=false)
         part2 = loaddata(1, dir, :particles; verbose=false)
