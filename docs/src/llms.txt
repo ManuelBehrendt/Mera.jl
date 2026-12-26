@@ -83,8 +83,9 @@ Every quantity takes a unit symbol, and the unit is part of the question:
 
 `getvar(obj, :q)` without a unit returns **code units**, which mean something different in the next
 simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentError` in `getvar`,
-`profile` and (1.12) `projection`. Several quantities in one `projection` take one unit
-each: `projection(gas, [:sd, :T], [:Msol_pc2, :K])`; a single unit would apply to all of them.
+`profile` and (1.12) `projection`. Several quantities in one call take one unit each, as in
+`projection(gas, [:sd, :T], [:Msol_pc2, :K])`, or one symbol for all of them. A list of units of
+another length is an error (1.12.2); before, the quantities left over came in code units.
 `getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
 `viewfields(obj)` shows what an object holds.
 
@@ -262,6 +263,14 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    so border pixels were too bright where cells are larger than pixels. This still holds for cells
    on the edge of the LOADED data: load one coarse cell more than you draw, or cut the data with
    `cuboid(...)` first. Along the line of sight whole cells are taken; `cuboid` cuts there too.
+18. **Numbers to compute again when they come from 1.12.1 or older.** These were wrong without an
+   error message and are right from 1.12.2 on. A region loaded with `xrange`, `yrange`, `zrange` that
+   is narrower than two of the coarsest cells could miss cells. `getclumps(info, [names])` returned
+   the first columns of the file under these names. `getvar(gas, [:cellsize, :volume], units)` gave a
+   wrong volume, separate calls a right one. `center_of_mass` of three or more objects in one list was
+   wrong. So were maps of a squared velocity such as `:vx2` in another unit, and particle maps of a
+   density with `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box.
+   `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
 
 ## Write it so a person can read it
 
