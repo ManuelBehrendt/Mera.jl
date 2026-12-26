@@ -397,18 +397,16 @@ function get_data(dataobject::PartDataType,
 
        elseif i == :r_cylinder
            selected_unit = getunit(dataobject, :r_cylinder, vars, units)
-
-           vars_dict[:r_cylinder] = select( masked_data, (apos, bpos)=>p->
-                                               selected_unit * sqrt( (p[apos] - center[1] * boxlen )^2 +
-                                                                  (p[bpos] - center[2] * boxlen )^2 ) )
-
+           a, b = select(masked_data, apos), select(masked_data, bpos)
+           vars_dict[:r_cylinder] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
+                                                             (b - center[2] * boxlen)^2 )
 
        elseif i == :r_sphere
            selected_unit = getunit(dataobject, :r_sphere, vars, units)
-           vars_dict[:r_sphere] = select( masked_data, (apos, bpos, cpos)=>p->
-                                          selected_unit * sqrt( (p[apos] - center[1] * boxlen )^2  +
-                                                                  (p[bpos] - center[2] * boxlen )^2 +
-                                                                  (p[cpos] - center[3] * boxlen )^2 )  )
+           a, b, c = select(masked_data, apos), select(masked_data, bpos), select(masked_data, cpos)
+           vars_dict[:r_sphere] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
+                                                           (b - center[2] * boxlen)^2 +
+                                                           (c - center[3] * boxlen)^2 )
 
        # Periodic (minimum-image) radii. :r_sphere / :r_cylinder measure the DIRECT separation
        # from `center`; RAMSES boxes are periodic, so for a centre within half a box of a face
@@ -416,16 +414,18 @@ function get_data(dataobject::PartDataType,
        # These variants wrap each component into [-boxlen/2, +boxlen/2] first.
        elseif i == :r_sphere_periodic
            selected_unit = getunit(dataobject, :r_sphere_periodic, vars, units)
-           vars_dict[:r_sphere_periodic] = select( masked_data, (apos, bpos, cpos)=>p->
-               selected_unit * sqrt( _minimum_image(p[apos] - center[1] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[bpos] - center[2] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[cpos] - center[3] * boxlen, boxlen)^2 )  )
-       
+           a, b, c = select(masked_data, apos), select(masked_data, bpos), select(masked_data, cpos)
+           vars_dict[:r_sphere_periodic] = @. selected_unit * sqrt(
+                                     _minimum_image(a - center[1] * boxlen, boxlen)^2 +
+                                     _minimum_image(b - center[2] * boxlen, boxlen)^2 +
+                                     _minimum_image(c - center[3] * boxlen, boxlen)^2 )
+
        elseif i == :r_cylinder_periodic
            selected_unit = getunit(dataobject, :r_cylinder_periodic, vars, units)
-           vars_dict[:r_cylinder_periodic] = select( masked_data, (apos, bpos)=>p->
-               selected_unit * sqrt( _minimum_image(p[apos] - center[1] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[bpos] - center[2] * boxlen, boxlen)^2 )  )
+           a, b = select(masked_data, apos), select(masked_data, bpos)
+           vars_dict[:r_cylinder_periodic] = @. selected_unit * sqrt(
+                                     _minimum_image(a - center[1] * boxlen, boxlen)^2 +
+                                     _minimum_image(b - center[2] * boxlen, boxlen)^2 )
 
        # Spherical velocity components
        elseif i == :vr_sphere
