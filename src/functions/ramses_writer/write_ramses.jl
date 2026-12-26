@@ -285,12 +285,12 @@ function write_ramses(inp::LeafInput, ncpu::Integer; outpath::AbstractString, me
     write_info_new(joinpath(gdst, "info_$(lpad(iout, 5, '0')).txt"), dec, merge(meta, Dict{Symbol,Any}(:ngridmax => gmax)))
     isempty(namelist_text) || write(joinpath(gdst, "namelist.txt"), namelist_text)
     info_on_top(dst, iout, iogroupsize)
-    copied = String[]
     if copy_from !== nothing && isdir(copy_from)
-        for f in readdir(copy_from)
-            is_global_file(f) || continue
+        gsrc = global_dir(copy_from)
+        for f in readdir(gsrc)
+            is_global_file(f) && isfile(joinpath(gsrc, f)) || continue
             isfile(joinpath(gdst, f)) && continue         # what we generated wins
-            cp(joinpath(copy_from, f), joinpath(gdst, f)); push!(copied, f)
+            cp(joinpath(gsrc, f), joinpath(gdst, f))
         end
     end
     own = [Int(sum(view(owned, k, :))) for k in 1:ncpu]

@@ -12,10 +12,16 @@ const _RW = RamsesWriter
 
 "Namelist group from Mera's `namelist_content` as `key => [values…]`."
 function _nml_group(info, group)
-    g = get(info.namelist_content, group, nothing)
-    g === nothing && return Dict{String,Vector{String}}()
-    # keys can carry blanks (`"nboundary "`) and values a trailing comment, as Mera stores them
-    return Dict{String,Vector{String}}(lowercase(strip(string(k))) => _RW.nml_values(string(v)) for (k, v) in g)
+    out = Dict{String,Vector{String}}()
+    for (name, g) in info.namelist_content
+        # mera files of older versions keep a group name as the namelist spells it, often in lower case
+        uppercase(strip(string(name))) == group || continue
+        # keys can carry blanks (`"nboundary "`) and values a trailing comment, as Mera stores them
+        for (k, v) in g
+            out[lowercase(strip(string(k)))] = _RW.nml_values(string(v))
+        end
+    end
+    return out
 end
 
 """
@@ -73,8 +79,9 @@ end
 
 "The original RAMSES output directory of a Mera object, if it still exists."
 function _original_dir(info)
-    d = joinpath(info.path, "output_" * lpad(info.output, 5, '0'))
-    return isfile(joinpath(d, "amr_" * lpad(info.output, 5, '0') * ".out00001")) ? d : nothing
+    n = lpad(info.output, 5, '0')
+    d = joinpath(info.path, "output_" * n)
+    return isfile(joinpath(_RW.global_dir(d), "amr_" * n * ".out00001")) ? d : nothing     # rank 1: also in IO groups
 end
 
 """
@@ -106,7 +113,6 @@ function amr_header_of(info)
                             :ifout => info.output + 1), :approximate
 end
 
-"Leaf cells of a Mera table in the converter's absolute cell coordinates."
 # RAMSES names of the hydro variables, in file order. Taken from the descriptor when the output has
 # one; otherwise from Mera's layout (older MHD outputs have no descriptor, and Mera places the B
 # faces from nvarh), so the writer knows which slot is the pressure and which are the faces.
@@ -120,6 +126,7 @@ function _hydro_names(info)
     return [get(_RAMSES_HYDRO_NAME, v, String(v)) for v in info.variable_list]
 end
 
+"Leaf cells of a Mera table in the converter's absolute cell coordinates."
 function _leafcells(obj, names::Vector{String}, valcols::Vector{Symbol}, cmin; like=nothing)
     c = columns(obj.data)
     n = length(c.cx)

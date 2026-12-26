@@ -44,21 +44,40 @@ cell_filename(dir, kind, iout, icpu, gs=groupsize_of(dir)) =
 "Number of header records of each per-cell file kind."
 const CELL_HEADER_RECORDS = Dict("hydro" => 6, "grav" => 4, "rt" => 6)
 
-# Read an Int32 at byte position p (1-based) of a byte vector.
-@inline _i32(d::Vector{UInt8}, p::Int) = unsafe_load(Ptr{Int32}(pointer(d, p)))
+# Read an Int32 at byte position p (1-based) of a byte vector. Checked: it reads the record markers,
+# also of files that were cut off. `_f64` is used on records whose place in the file is known.
+@inline function _i32(d::Vector{UInt8}, p::Int)
+    checkbounds(Bool, d, p:p+3) || error("a file ends too early (an empty or incomplete copy?)")
+    return unsafe_load(Ptr{Int32}(pointer(d, p)))
+end
 @inline _f64(d::Vector{UInt8}, p::Int) = unsafe_load(Ptr{Float64}(pointer(d, p)))
+
+"The bytes of a file, memory-mapped."
+function _mapfile(path)
+    filesize(path) > 0 || error("$path is empty or missing")
+    return open(Mmap.mmap, path)
+end
 
 "Byte position just after the record starting at `p` (skips marker, payload, marker)."
 _skip(d, p) = p + 8 + _i32(d, p)
+
+"The bytes of the record starting at `p` and the position just after it. The file has to hold all of it."
+function _record(d, p, path)
+    n = p + 3 <= length(d) ? Int(_i32(d, p)) : -1
+    0 <= n && p + 7 + n <= length(d) || error("$path ends too early (an incomplete copy?)")
+    return p+4:p+3+n, p + 8 + n
+end
 
 # Offsets of the own list (rank `icpu`) and the boundary lists of one cell file, starting at byte
 # `p` after the header, for `nvar` Float64 records per cell. Walks every block; `nothing` unless the
 # blocks read the file exactly to its end.
 function _cell_blocks(d, p, nlevelmax, ncpu, nboundary, icpu, ndim, nvar)
     b = Matrix{Tuple{Int,Int}}(undef, nlevelmax, 1 + nboundary)
+    readable(p) = p >= 1 && p + 7 <= length(d)             # the marker at p and the number after it
     for l in 1:nlevelmax, ib in 1:ncpu+nboundary
-        p + 8 <= length(d) && _i32(d, p + 4) == l || return nothing
+        readable(p) && _i32(d, p + 4) == l || return nothing
         p = _skip(d, p)
+        readable(p) || return nothing
         ncache = Int(_i32(d, p + 4))
         p = _skip(d, p)
         ib == icpu && (b[l, 1] = (ncache, p))
@@ -91,15 +110,16 @@ length or list records disagree is walked record by record instead.
 """
 function open_cell_files(dir, kind, iout, ncpu, nlevelmax, nboundary, ndim=3;
                          lists::Vector{FileLists}=FileLists[])
-    isfile(cell_filename(dir, kind, iout, 1)) || return nothing
+    path(icpu) = cell_filename(dir, kind, iout, icpu)
+    isfile(path(1)) || return nothing
     nhead = CELL_HEADER_RECORDS[kind]
     # file 1 gives the header and the number of variables
-    d1 = open(io -> Mmap.mmap(io), cell_filename(dir, kind, iout, 1))
+    d1 = _mapfile(path(1))
     header = Vector{UInt8}[]
     p1 = 1
     for _ in 1:nhead
-        push!(header, d1[p1+4:p1+3+_i32(d1, p1)])
-        p1 = _skip(d1, p1)
+        bytes, p1 = _record(d1, p1, path(1))
+        push!(header, d1[bytes])
     end
     nvar = Int(reinterpret(Int32, header[2])[1])
     # A gravity file whose header says ndim can hold phi + ndim forces (RAMSES versions that wrote
@@ -114,17 +134,18 @@ function open_cell_files(dir, kind, iout, ncpu, nlevelmax, nboundary, ndim=3;
     data = Vector{Vector{UInt8}}(undef, ncpu)
     blocks = Vector{Union{Nothing,Matrix{Tuple{Int,Int}}}}(undef, ncpu)
     Threads.@threads for icpu in 1:ncpu
-        d = icpu == 1 ? d1 : open(io -> Mmap.mmap(io), cell_filename(dir, kind, iout, icpu))
+        d = icpu == 1 ? d1 : _mapfile(path(icpu))
         p = 1
         for _ in 1:nhead
-            p = _skip(d, p)
+            _, p = _record(d, p, path(icpu))
         end
         data[icpu] = d
         b = known ? _cell_blocks(d, p, lists[icpu], nvar) : nothing
         blocks[icpu] = b !== nothing ? b : _cell_blocks(d, p, nlevelmax, ncpu, nboundary, icpu, ndim, nvar)
     end
     bad = findfirst(isnothing, blocks)
-    bad === nothing || error("$(kind) file $bad: the level records do not match $nvar variables per cell")
+    bad === nothing || error("$(path(bad)): its records do not fit the tree and $nvar variables per cell " *
+                             "(an incomplete copy?)")
     return CellFileSet(kind, header, nvar, ncpu, data, Vector{Matrix{Tuple{Int,Int}}}(blocks))
 end
 

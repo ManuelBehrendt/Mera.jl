@@ -142,9 +142,9 @@ end
 # G = (r-1)÷n + 1 (amr/output_amr.f90), and the files written once per output into group_00001/.
 # The same rule as the RAMSES writer's `rank_dir`.
 
-# the folder that holds the once-per-output files: the output itself, or its group_00001/
+# the folder that holds the once-per-output files: the output itself, or its group_00001/. A copy of
+# the info file on top does not make it a plain output: RAMSES looks for it there before a restart.
 function _iogroup_dir(outdir::AbstractString, info_file::AbstractString)
-    isfile(joinpath(outdir, info_file)) && return outdir
     g1 = joinpath(outdir, "group_00001")
     isfile(joinpath(g1, info_file)) || return outdir
     lock(() -> delete!(_IOGROUP_SIZE, outdir), _IOGROUP_LOCK)    # files may have been added since

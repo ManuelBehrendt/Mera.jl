@@ -322,7 +322,14 @@ end
             @test filter(startswith("group_"), readdir(g)) == ["group_00001", "group_00002", "group_00003"]
             @test isfile(RW.amr_filename(g, o, 5)) && dirname(RW.amr_filename(g, o, 5)) == joinpath(g, "group_00003")
             @test isfile(joinpath(g, "info_" * lpad(o, 5, '0') * ".txt"))
-            # a grouped output is read like any other, here back to a plain one Mera can read
+            # Mera reads it like any other, although a copy of the info file lies on top
+            ig = getinfo(o, out, verbose=false)
+            @test basename(dirname(ig.fnames.info)) == "group_00001" && ig.ncpu == 5
+            @test ig.hydro == info.hydro && ig.gravity == info.gravity && ig.particles == info.particles
+            gg, g0 = gethydro(ig; q...), gethydro(info; q...)
+            @test length(gg.data) == length(g0.data)
+            @test msum(gg) ≈ msum(g0) rtol=1e-14
+            # and so does repartition, here back to a plain one
             RW.repartition(g, info.ncpu; outpath=joinpath(tmp, "ungrouped"), verbose=false)
             c = compareramses(o, fx.path, joinpath(tmp, "ungrouped"))
             @test c.same_tree && all(v -> all(iszero, v), values(c.maxdiff))
@@ -351,6 +358,17 @@ end
                 io.gravity ? getgravity(io; q...) : nothing, particles=io.particles ? getparticles(io; q...) : nothing,
                 outpath=own, overwrite=true, verbose=false)
             @test isfile(RW.amr_filename(joinpath(own, basename(dir)), o, 1))
+            # a file that was not copied, or not to its end, is named (reading past it could crash Julia)
+            hydro1 = RW.cell_filename(joinpath(own, basename(dir)), "hydro", o, 1)
+            for (bytes, words) in ((0, " is empty or missing"), (filesize(hydro1) ÷ 2, ": its records do not fit"), (30, " ends too early"))
+                chmod(hydro1, 0o644); write(hydro1, read(RW.cell_filename(dir, "hydro", o, 1))[1:bytes])
+                @test_throws hydro1 * words repartition(o, own, 2; outpath=joinpath(tmp, "broken"), overwrite=true, verbose=false)
+            end
+            if info.particles
+                cut = joinpath(tmp, "cut.out00001")
+                write(cut, read(RW.part_filename(dir, o, 1))[1:end-100])
+                @test_throws cut * " ends too early" RW.open_part_file(cut)
+            end
         end
 
         @testset "what a mera file must carry" begin
@@ -446,6 +464,13 @@ end
             @testset "$key, output $o" begin
                 q = (verbose=false, show_progress=false); tmp = mktempdir()
                 dir = joinpath(fx.path, "output_" * lpad(o, 5, '0'))
+                info = getinfo(o, fx.path, verbose=false)
+                mass = msum(gethydro(info; q...)); cells = length(gethydro(info; q...).data)
+                # what was written is an output Mera reads, with all cells and all of their mass
+                function mera_reads(out)
+                    gas = gethydro(getinfo(o, out, verbose=false); q...)
+                    return length(gas.data) == cells && isapprox(msum(gas), mass; rtol=1e-12)
+                end
                 # RAMSES's own rank files, from the output's own walls or tree
                 t = RW.read_global_tree(dir, o; verbose=false)
                 ncpu = Int(t.header.ncpu)
@@ -494,14 +519,9 @@ end
                     c = compareramses(o, fx.path, out)
                     @test ordering_of(out, o) == string(kw.ordering)
                     @test c.same_tree && allzero(c) && c.particle_maxdiff == (0.0, 0.0) && c.sink_maxdiff == 0
+                    @test mera_reads(out)
                 end
-                # Mera data, through a mera file, to RAMSES files. Mera's readers need a plain output,
-                # so an output in IO-group folders is first repartitioned to one (same ranks)
-                mpath = fx.path
-                if RW.groupsize_of(dir) > 0
-                    mpath = joinpath(tmp, "plain"); RW.repartition(dir, ncpu; outpath=mpath, verbose=false)
-                end
-                info = getinfo(o, mpath, verbose=false)
+                # Mera data, through a mera file, to RAMSES files
                 uniform = info.levelmin == info.levelmax
                 d = (hydro = gethydro(info; q...),
                      gravity = info.gravity ? getgravity(info; parents=true, q...) : nothing,
@@ -544,6 +564,7 @@ end
                     # RT refined cells are averages too (round-off); gravity ones are stored, so exact
                     haskey(c.maxdiff, "rt") && @test maximum(c.maxdiff["rt"]) < 1e-13
                     @test c.nparticles[1] == c.nparticles[2] && c.particle_maxdiff == (0.0, 0.0) && c.sink_maxdiff == 0
+                    @test mera_reads(out)
                 end
                 # writing changed nothing in the data it was given
                 info.particles && @test L.particles.data == d.particles.data
@@ -572,6 +593,33 @@ end
             @test covered ⊇ Set([:hydro, :amr, :uniform, :hilbert, :bisection, :iogroups, :gravity, :rt, :mhd,
                                  :particles, :legacy_particles, :sinks, :clumps, :walls, :cosmological])
         end
+    end
+
+    # What the data do not say (walls, ordering, the energy rule of the parents, the files written once
+    # per output) is taken from the original output, also when its files lie in IO groups.
+    PUBLIC_AVAILABLE && isdir(PUBLIC_FIXTURES[:sedov3d_iogroups].path) &&
+    @testset "the original lies in IO groups" begin
+        fx = PUBLIC_FIXTURES[:sedov3d_iogroups]; o = fx.output; tmp = mktempdir()
+        name = "output_" * lpad(o, 5, '0'); own = mkpath(joinpath(tmp, "own"))
+        cp(joinpath(fx.path, name), joinpath(own, name))
+        gas = gethydro(getinfo(o, own, verbose=false); verbose=false, show_progress=false)
+        @test Mera._original_dir(gas.info) == joinpath(own, name)
+        writeramses(3; hydro=gas, outpath=joinpath(tmp, "w"), verbose=false)
+        once(d) = filter(f -> isfile(joinpath(d, f)) && !occursin(r"\.out\d+$", f), readdir(d))
+        @test once(joinpath(tmp, "w", name)) == once(joinpath(own, name, "group_00001"))
+        @test compareramses(o, own, joinpath(tmp, "w")).same_tree
+        # writing over the original would delete it: refused, even with overwrite
+        @test_throws ErrorException writeramses(3; hydro=gas, outpath=own, overwrite=true, verbose=false)
+        @test isfile(RW.amr_filename(joinpath(own, name), o, 1))
+        # mera files of older versions keep the names of the namelist groups as they were written
+        info = deepcopy(gas.info)
+        groups = Dict(k => v for (k, v) in info.namelist_content)
+        empty!(info.namelist_content)
+        for (k, v) in groups; info.namelist_content[lowercase(string(k))] = v; end
+        for group in ("&RUN_PARAMS", "&AMR_PARAMS")
+            @test !isempty(Mera._nml_group(info, group)) && Mera._nml_group(info, group) == Mera._nml_group(gas.info, group)
+        end
+        rm(tmp; recursive=true)
     end
 
     # Three community samples, run when present:

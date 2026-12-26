@@ -1158,6 +1158,16 @@ end
         @test sum(getvar(gas, :volume)) ≈ f.boxlen^3 rtol=1e-12
         @test sum(getvar(gas, :mass)) ≈ f.boxlen^3 rtol=1e-6      # ρ = 1 initially, mass conserved
         @test quicklook(f.output; path=f.path, verbose=false).summary.ncells == length(gas.data)
+        # a copy of the info file on top, where RAMSES looks for it before a restart, changes nothing
+        name = "output_" * lpad(f.output, 5, '0'); infofile = "info_" * lpad(f.output, 5, '0') * ".txt"
+        mktempdir() do dir
+            cp(joinpath(f.path, name), joinpath(dir, name))
+            chmod(joinpath(dir, name), 0o755)
+            cp(joinpath(f.path, name, "group_00001", infofile), joinpath(dir, name, infofile))
+            top = getinfo(f.output, dir, verbose=false)
+            @test basename(dirname(top.fnames.info)) == "group_00001" && top.hydro
+            @test length(gethydro(top, verbose=false, show_progress=false).data) == length(gas.data)
+        end
     else
         @test_skip "sedov3d_iogroups not available"
     end
