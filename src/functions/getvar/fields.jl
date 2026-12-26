@@ -422,7 +422,9 @@ call on the same snapshot gives different temperatures depending on the `vars=` 
 time. This is the only place that says so.
 
 ```julia
-gas = getparticles(info; families=[0], vars=[:rho, :u])        # no :ne
+[f.name for f in list_fields(gas) if f.available]             # everything getvar(gas, ...) can derive
+
+# gas particles of an AREPO or GADGET run, loaded without :ne
 for f in list_fields(gas)
     f.name === :T && println(f.note, "   using: ", f.using_optional)
 end

@@ -113,17 +113,17 @@ subregion(data, :sphere, radius=15., center=[24,24,24], range_unit=:kpc)
 ### Shell Regions
 ```julia
 # Cylindrical shell (annular cylinder)
-shellregion(data, :cylinder, radius=[5., 10.], height=2., range_unit=:kpc)
+shellregion(data, :cylinder, radius=[5., 10.], height=2., center=[:bc], range_unit=:kpc)
 
 # Spherical shell (hollow sphere)
-shellregion(data, :sphere, radius=[8., 12.], range_unit=:kpc)
+shellregion(data, :sphere, radius=[8., 12.], center=[:bc], range_unit=:kpc)
 ```
 
 ## Coordinate Systems & Parameters
 
 ### Common Parameters
-- **`center`**: Spatial center coordinates `[x, y, z]`
-- **`range_unit`**: Units for spatial parameters (`:kpc`, `:pc`, `:Mpc`, `:standard`)
+- **`center`**: Spatial center coordinates `[x, y, z]`, or `[:bc]` for the box center. Left out, it is the corner of the box
+- **`range_unit`**: Units for spatial parameters (`:kpc`, `:pc`, `:Mpc`). Left out, they are fractions of the box (0 to 1)
 - **`inverse`**: Select region outside the specified geometry
 - **`periodic`**: wrap the region around the box faces (`true`, or per axis `(x=true, y=true, z=false)`)
 - **`verbose`**: Control output verbosity

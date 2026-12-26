@@ -17,6 +17,7 @@ exists, what does not, and how to try it.
 | Chombo | `multicode` branch | in development |
 | Athena++ | `multicode` branch | in development |
 | FLASH | `multicode` branch | in development |
+| AMReX / Quokka | `multicode` branch | in development, plotfiles of Quokka and of other AMReX codes |
 | GADGET / AREPO | `multicode` branch | in development, one reader for the shared HDF5 family |
 
 Coverage is deepest for RAMSES. It is the only code with dedicated `getgravity`, `getrt` and
@@ -68,7 +69,7 @@ name it:
 info = getinfo(path, code=:gadget)
 ```
 
-Those six symbols are the whole list, one per reader:
+These symbols are the whole list, one per reader:
 
 | symbol | reads |
 |---|---|
@@ -78,6 +79,8 @@ Those six symbols are the whole list, one per reader:
 | `:chombo` | Chombo |
 | `:athena` | Athena++ |
 | `:flash` | FLASH |
+| `:quokka` | Quokka plotfiles |
+| `:amrex` | plotfiles of other AMReX / BoxLib codes |
 
 `code=` names the **reader**, not the code that wrote the file, and one reader serves the whole
 GADGET-HDF5 family. So there is no `:arepo` to pass: for an AREPO snapshot, use `code=:gadget`.

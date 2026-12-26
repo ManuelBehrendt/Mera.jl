@@ -274,8 +274,8 @@ Wind particles — which TNG marks with `a_form < 0` — return `NaN`, as does a
 `unit` accepts `:Gyr` (default), `:Myr`, `:yr`, `:s`.
 
 ```julia
-stars = getparticles(info; families=[4])
-ages  = age_from_aform(info, getvar(stars, :aform))          # [Gyr]
+age_from_aform(info, [0.5, 0.9])                             # [Gyr], for formation at a = 0.5 and 0.9
+age_from_aform(info, getvar(stars, :aform))                  # star particles of an AREPO or TNG run
 ```
 """
 age_from_aform(info::InfoType, aform; unit::Symbol=:Gyr) =

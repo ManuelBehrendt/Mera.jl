@@ -210,10 +210,10 @@ fixed in the camera plane, use `fov`:
 
 ```julia
 # world-space box: the frame grows with tilt, the window faces are visible
-projection(gas, :sd; inclination=60, xrange=[-22, 22], yrange=[-22, 22], range_unit=:kpc)
+projection(gas, :sd; inclination=60, xrange=[-22, 22], yrange=[-22, 22], center=[:bc], range_unit=:kpc)
 
 # camera-plane frame: identical at every angle
-projection(gas, :sd; inclination=60, fov=22, fov_unit=:kpc, aperture=:square)
+projection(gas, :sd; inclination=60, fov=22, fov_unit=:kpc, center=[:bc], aperture=:square)
 ```
 
 `aperture=:circle` (the default) frames a sphere of radius `fov`, so the corners of the frame are
@@ -325,8 +325,9 @@ on `center` with the same pixel edges, so [`matchframe`](@ref) puts one map on t
 for an overlay or a ratio. With `aperture=:square` the two maps are already the same size.
 
 ```julia
-gas   = projection(hydro, :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-stars = projection(part,  :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+gas   = projection(hydro, :sd, :Msol_pc2; view...)
+stars = projection(part,  :sd, :Msol_pc2; view...)
 s = matchframe(stars, gas)              # the star map on the gas frame
 ratio = s.maps[:sd] ./ gas.maps[:sd]
 ```
