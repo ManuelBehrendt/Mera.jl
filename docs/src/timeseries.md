@@ -45,6 +45,7 @@ memory stays bounded on a laptop.
 MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
+using Mera: timeseries      # Makie, loaded below, exports this name as well
 run  = joinpath(MERA_EXAMPLES, "RAMSES/timeseries_sedov3d")
 
 # discover the outputs available in the run
@@ -417,7 +418,9 @@ fig
 If you have converted a run to mera files with [`savedata`](@ref), point `timeseries` at
 the folder of `output_*.jld2` files and set `mera_files=true`. The reducer and the
 resulting table are identical, mera files are typically several times smaller and faster
-to read.
+to read. A region (`xrange`, `yrange`, `zrange`) is cut out of them as well; Mera 1.12.1 and older
+ignore it here and return the whole box. `lmax` has no effect, a mera file holds the cells it was
+saved with.
 
 ## Other data types, gravity, particles, clumps, RT
 
@@ -436,6 +439,9 @@ type, special keywords, pass a `loader` (`info -> data`). It overrides the built
 loading, e.g. `loader = info -> gethydro(info, [:rho]; lmax = 6)`.
 
 ## Options
+
+Makie exports a function `timeseries` too. In a script that loads both, write
+`Mera.timeseries(...)`, or add `using Mera: timeseries` as in the first cell of this page.
 
 | keyword | default | meaning |
 |---------|---------|---------|
