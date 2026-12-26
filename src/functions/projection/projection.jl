@@ -58,8 +58,8 @@ function projection()
     println("  position_angle= (image roll),  binning=:cic|:ngp|:overlap|:exact")
     println("    (:overlap/:exact integrate a cell's footprint; point particles have none,")
     println("     so on particle data they fall back to :cic)")
-    println("  thickness=, offset= (particles): project a SLAB of finite depth instead of the")
-    println("     full column, and move it along the line of sight")
+    println("  thickness=, offset= (particles): project a SLAB of finite depth about center=")
+    println("     instead of the full column, and move it along the line of sight")
     println()
     println("  line-of-sight tools (same view kwargs):")
     println("    :vlos  / :σlos                -> along the line of sight (what a spectrum measures)")
@@ -141,6 +141,33 @@ const _SIGMA_TO_V = SortedDict(
     :σϕ_sphere   => [:vϕ_sphere,   :vϕ_sphere2] )
 
 const _SIGMA_NAMES = collect(keys(_SIGMA_TO_V))
+
+# The unit of a squared velocity is squared too, as in `getvar`: `:vx2` with `:km_s` is in km²/s²
+const _SQUARED_VELOCITIES = Set(last(pair) for pair in values(_SIGMA_TO_V))
+
+# The factor and the name of the unit that was asked for one map
+function _map_unit(dataobject, v::Symbol, vars, units)
+    factor, unit_name = getunit(dataobject, v, vars, units, uname=true)
+    return (v in _SQUARED_VELOCITIES ? factor^2 : factor), unit_name
+end
+
+# The point from which a cut along the line of sight is measured, as fractions of the box: `center`, or
+# the middle of the ranges when the call names no centre. The camera turns about that middle, while the
+# default of `center` is the box corner, where a slab would be empty.
+_cut_center(info, center, range_unit::Symbol, ranges) = isequal(center, [0., 0., 0.]) ?
+    [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 : center_in_standardnotation(info, center, range_unit)
+
+# Maps that need no data: the distance of each pixel centre from the origin of the map axes, and its
+# angle about that origin, counted from the first map axis towards the second (0 to 2π).
+const _PIXEL_MAPS = (:r_cylinder, :r_sphere, :ϕ)
+
+function _pixel_map(v::Symbol, dataobject, vars, units, extent_center, pixsize::Real, npixels::NTuple{2,Int})
+    a = [extent_center[1] + (i - 0.5) * pixsize for i in 1:npixels[1]]
+    b = [extent_center[3] + (j - 0.5) * pixsize for j in 1:npixels[2]]
+    v === :ϕ && return [mod2pi(atan(y, x)) for x in a, y in b], :radian
+    factor, unit_name = _map_unit(dataobject, v, vars, units)
+    return [hypot(x, y) * factor for x in a, y in b], unit_name
+end
 
 # Camera-frame kinematics. These are NOT getvar fields and never can be: the component depends on
 # where the camera is, so there is nothing to store per cell. They are built in the off-axis
@@ -529,7 +556,7 @@ end
 # would drop in-box corner cells and lose mass.
 function _offaxis_view(info, boxlen, xrange, yrange, zrange, center, range_unit, dataranges)
     ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange),
-                        collect(zrange), collect(center); dataranges=dataranges)
+                        collect(zrange), _as_center(center); dataranges=dataranges)
     pivot = [(ranges[1]+ranges[2])/2, (ranges[3]+ranges[4])/2, (ranges[5]+ranges[6])/2]
     full  = (ranges[1]==0.0 && ranges[2]==1.0, ranges[3]==0.0 && ranges[4]==1.0,
              ranges[5]==0.0 && ranges[6]==1.0)
@@ -1057,8 +1084,9 @@ pixel by pixel. A typical case is a star map and a gas map made with the same `f
 is a little larger, because it keeps room for the cells on the edge of the sphere.
 
 ```julia
-gas   = projection(hydro, :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-stars = projection(part,  :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+gas   = projection(hydro, :sd, :Msol_pc2; view...)
+stars = projection(part,  :sd, :Msol_pc2; view...)
 s = matchframe(stars, gas)
 size(s.maps[:sd]) == size(gas.maps[:sd])     # true
 ratio = s.maps[:sd] ./ gas.maps[:sd]

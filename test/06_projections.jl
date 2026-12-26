@@ -1538,18 +1538,17 @@ end
         end
 
         @testset "Particle Weighting" begin
-            proj_mass = projection(particles, :vx, weighting=:mass,   res=32,
-                                   verbose=false, show_progress=false)
-            proj_vol  = projection(particles, :vx, weighting=:volume, res=32,
-                                   verbose=false, show_progress=false)
-
-            @test proj_mass isa Mera.PartMapsType
-            @test proj_vol  isa Mera.PartMapsType
-            @test haskey(proj_mass.maps, :vx)
-            @test haskey(proj_vol.maps,  :vx)
-            # If `weighting=` were silently ignored both maps would be
-            # identical -- assert they're not.
-            @test proj_mass.maps[:vx] != proj_vol.maps[:vx]
+            weighted(w) = projection(particles, :vx, weighting=w, res=32, verbose=false, show_progress=false)
+            by_mass = weighted(:mass)
+            @test by_mass isa Mera.PartMapsType
+            @test by_mass.maps_mode[:vx] === :mass_weighted && any(isfinite, by_mass.maps[:vx])
+            # RAMSES particles have no volume, so there is no mean over it, and the map says so.
+            # Particles that have one are in 108_map_values_tests.jl.
+            by_volume = weighted(:volume)
+            @test by_volume.maps_mode[:vx] === :failed && all(isnan, by_volume.maps[:vx])
+            withenv("MERA_PROJECTION_STRICT" => "true") do
+                @test_throws "needs a :volume column" weighted(:volume)
+            end
         end
 
         # Particle mask by :family column (when present).  Exercises the

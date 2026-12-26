@@ -481,7 +481,8 @@ Off-axis frame:
 - `fov`, `fov_unit = :standard`, `aperture = :circle`: a frame of half-width `fov` fixed in the
   camera plane, the same at every angle; `aperture=:square` fills the rectangle, and
   `fov=[wx, wy]` makes it rectangular.
-- `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight.
+- `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight,
+  about `center` (without one, about the middle of the box or of the ranges).
 - `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or
   the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
 - `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels;
@@ -493,7 +494,8 @@ Averaging:
 - `mode::Symbol = :standard`: `:standard` gives the weighted mean, `:sum` the weighted sum per
   pixel. `:sd` and `:mass` are not affected.
 - `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and
-  spherical quantities, when it should differ from `center`.
+  spherical quantities, when it should differ from `center`. Name the unit: without it the
+  numbers are code units, not fractions of the box as for `center`.
 - `gravity_data`: a gravity object, as an alternative to passing `grav` as an argument.
 
 Output and performance:
@@ -815,7 +817,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         println()
     end
 
-    x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, length1_center, length2_center, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
+    x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
     pixsize = dataobject.boxlen / res # in code units
     if verbose
@@ -1162,7 +1164,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # velocity dispersion maps
         for ivar in selected_vars
             if in(ivar, σcheck)
-                selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, ivar, selected_vars, units)
                 selected_v = σ_to_v[ivar]
 
                 # A dispersion is a width, so it is built from the weighted MEANS <v> and <v^2>
@@ -1191,15 +1193,15 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                 maps_mode[ivar] = :standard
                 
                 # assign units 
-                selected_unit, unit_name= getunit(dataobject, selected_v[1], selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, selected_v[1], selected_vars, units)
                 maps_unit[selected_v[1]]  = unit_name
                 imaps[selected_v[1]] = imaps[selected_v[1]] .* selected_unit
                 maps_weight[selected_v[1]] = weighting
                 maps_mode[selected_v[1]] = mode
                 
-                selected_unit, unit_name= getunit(dataobject, selected_v[2], selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, selected_v[2], selected_vars, units)
                 maps_unit[selected_v[2]]  = unit_name
-                imaps[selected_v[2]] = imaps[selected_v[2]] .* selected_unit^2
+                imaps[selected_v[2]] = imaps[selected_v[2]] .* selected_unit
                 maps_weight[selected_v[2]] = weighting
                 maps_mode[selected_v[2]] = mode
                 
@@ -1210,7 +1212,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # finish projected data and revise weighting
         for ivar in keys(data_dict)
-            selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
+            selected_unit, unit_name= _map_unit(dataobject, ivar, selected_vars, units)
 
             if ivar == :sd
                 maps_weight[ivar] = :nothing
@@ -1236,56 +1238,10 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
 
 
-        # create radius map
-    for ivar in selected_vars
-        if in(ivar, rcheck)
-            selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
-            # Direct allocation for radius map (no memory pool needed)
-            map_R = zeros(Float64, length1, length2)
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen / res
-                    y = j * dataobject.boxlen / res
-                    radius = sqrt((x-length1_center)^2 + (y-length2_center)^2)
-                    map_R[i,j] = radius * selected_unit
-                end
-            end
-            maps_mode[ivar] = :nothing
-            maps_weight[ivar] = :nothing
-            imaps[ivar] = map_R
-            maps_unit[ivar] = unit_name
-        end
-    end
-
-
-    # create ϕ-angle map
-    for ivar in selected_vars
-        if in(ivar, anglecheck)
-            # Direct allocation for angle map (no memory pool needed)
-            map_ϕ = zeros(Float64, length1, length2)
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen /res - length1_center
-                    y = j * dataobject.boxlen / res - length2_center
-                    if x > 0. && y >= 0.
-                        map_ϕ[i,j] = atan(y / x)
-                    elseif x > 0. && y < 0.
-                        map_ϕ[i,j] = atan(y / x) + 2. * pi
-                    elseif x < 0.
-                        map_ϕ[i,j] = atan(y / x) + pi
-                    elseif x==0 && y > 0
-                        map_ϕ[i,j] = pi/2.
-                    elseif x==0 && y < 0
-                        map_ϕ[i,j] = 3. * pi/2.
-                    end
-                end
-            end
-
-            maps_mode[ivar] = :nothing
-            maps_weight[ivar] = :nothing
-            imaps[ivar] = map_ϕ
-            maps_unit[ivar] = :radian
-        end
+    for ivar in intersect(selected_vars, _PIXEL_MAPS)
+        imaps[ivar], maps_unit[ivar] = _pixel_map(ivar, dataobject, selected_vars, units, extent_center,
+                                                  pixsize, (length1, length2))
+        maps_weight[ivar] = :nothing; maps_mode[ivar] = :nothing
     end
 
 
@@ -1445,8 +1401,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         # therefore the box centre when no window was given. The window the user asked for is about
         # `center`, so shift it by however far `center` lies along the line of sight from the pivot.
         # Without this a slab "about center" silently cuts through the box centre instead.
-        ctr_code = _center_code(dataobject, center, range_unit)
-        off = sum((ctr_code .- pivot .* boxlen) .* cam_w)
+        off = sum((_cut_center(dataobject.info, center, range_unit, ranges) .- pivot) .* cam_w) * boxlen
         if split
             # weight each cell by the fraction of its volume inside the slab, so the cut does not
             # step by half a cell at each face. Cells with no overlap fall out of `sel` as before.
@@ -1673,7 +1628,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
             end
         end
 
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
+        selected_unit, unit_name = _map_unit(dataobject, ivar, selected_vars, units)
         imaps[ivar]       = m .* selected_unit
         maps_unit[ivar]   = unit_name
         # :ncell is carried through the pipeline like any variable so units and metadata are set
@@ -1694,7 +1649,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     for ivar in σ_want
         c1, c2 = _SIGMA_TO_V[ivar]
         (haskey(σ_raw, c1) && haskey(σ_raw, c2)) || continue
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
+        selected_unit, unit_name = _map_unit(dataobject, ivar, selected_vars, units)
         imaps[ivar]       = sqrt.(max.(σ_raw[c2] .- σ_raw[c1] .^ 2, 0.0)) .* selected_unit
         maps_unit[ivar]   = unit_name
         maps_weight[ivar] = weighting
@@ -1811,10 +1766,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[3:4] = [extent[3]-rl2, extent[4]-rl2] * boxlen / res
         extent = extent .* boxlen ./ res
 
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[2] * boxlen - extent[3]
-
     elseif direction == :y
         x_coord = :cx
         y_coord = :cz
@@ -1834,10 +1785,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[3:4] = [extent[3]-rl3, extent[4]-rl3] * boxlen / res
         extent = extent .* boxlen ./ res
 
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
-
      elseif direction == :x
         x_coord = :cy
         y_coord = :cz
@@ -1856,10 +1803,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[1:2] = [extent[1]-rl2, extent[2]-rl2] * boxlen / res
         extent_center[3:4] = [extent[3]-rl3, extent[4]-rl3] * boxlen / res
         extent = extent .* boxlen ./ res
-
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[2] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
     end
 
     # prepare maps
@@ -1868,7 +1811,7 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
     #map = zeros(Float64, length1, length2, length(selected_vars)  ) # 2d map vor each variable
     #map_weight = zeros(Float64, length1 , length2, length(selected_vars) );
 
-    return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, length1_center, length2_center, rangez
+    return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez
 end
 
 
@@ -2328,29 +2271,6 @@ function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
     if binning == :ngp
         @inbounds for i in 1:n
             ix = clamp(floor(Int, (x_cam[i] - x_min) * inv_px) + 1, 1, nx)
-# Where to cut 1:n into contiguous chunks of similar work, one per thread: chunk t is
-# bounds[t]:bounds[t+1]-1. Equal numbers of cells are not equal work, because a coarse cell covers
-# many more pixels than a fine one. `cost(i)` is the work of cell i in any unit; at most 2^16 cells,
-# evenly spaced, are asked. The cuts depend on the data only, so the same call with the same number
-# of threads gives the same map to the last bit.
-function _work_bounds(cost, n::Int, nchunks::Int)
-    step   = max(1, cld(n, 2^16))
-    total  = sum(cost(i) for i in 1:step:n; init=0.0)
-    bounds = fill(n + 1, nchunks + 1)
-    bounds[1] = 1
-    done, t = 0.0, 2
-    for i in 1:step:n
-        c = cost(i)
-        while t <= nchunks && done + c / 2 >= total * (t - 1) / nchunks
-            bounds[t] = i
-            t += 1
-        end
-        done += c
-    end
-    return bounds
-end
-
-
             iy = clamp(floor(Int, (y_cam[i] - y_min) * inv_py) + 1, 1, ny)
             w::Float64 = weights[i]
             grid[ix, iy]        += values[i] * w
@@ -2405,6 +2325,29 @@ function block_sum_reduce(fine::AbstractMatrix{Float64}, s::Int)
         out[(i-1)÷s + 1, (j-1)÷s + 1] += fine[i, j]
     end
     return out
+end
+
+
+# Where to cut 1:n into contiguous chunks of similar work, one per thread: chunk t is
+# bounds[t]:bounds[t+1]-1. Equal numbers of cells are not equal work, because a coarse cell covers
+# many more pixels than a fine one. `cost(i)` is the work of cell i in any unit; at most 2^16 cells,
+# evenly spaced, are asked. The cuts depend on the data only, so the same call with the same number
+# of threads gives the same map to the last bit.
+function _work_bounds(cost, n::Int, nchunks::Int)
+    step   = max(1, cld(n, 2^16))
+    total  = sum(cost(i) for i in 1:step:n; init=0.0)
+    bounds = fill(n + 1, nchunks + 1)
+    bounds[1] = 1
+    done, t = 0.0, 2
+    for i in 1:step:n
+        c = cost(i)
+        while t <= nchunks && done + c / 2 >= total * (t - 1) / nchunks
+            bounds[t] = i
+            t += 1
+        end
+        done += c
+    end
+    return bounds
 end
 
 

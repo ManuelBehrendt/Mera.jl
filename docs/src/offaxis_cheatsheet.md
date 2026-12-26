@@ -136,7 +136,7 @@ coarse cell wider than `fov`, so a gas map and a star map share a pixel grid onl
 |---|---|
 | `depth=2`, `depth_unit=:kpc` | keep a slab of half-thickness 2 about `center`, measured **along the view** |
 | `depth=[-2, 6]` | an explicit window, foreground and background need not match |
-| particles: `thickness=2, thickness_unit=:kpc` | a slab of that depth along the view, moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
+| particles: `thickness=2, thickness_unit=:kpc` | a slab of that full depth about `center` (so `thickness=4` goes with `depth=2`), moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
 
 `zrange` is world space and does not follow the camera; `depth` does. On an axis-aligned call the
 line of sight **is** a box axis, so `zrange` already cuts this slab and `depth` is refused.

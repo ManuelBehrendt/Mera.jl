@@ -241,7 +241,9 @@ background need not match. The column then integrates the same distance everywhe
 It applies to off-axis views of grid data only: on a box-axis view the line of sight is a box
 axis, so `zrange` already cuts this slab, and `depth` raises an error that says so. For particles
 the same idea is `thickness`/`offset`: a cutting plane through point particles is empty, so the
-useful analogue of a slice is a projection of finite depth.
+useful analogue of a slice is a projection of finite depth. `thickness` is the full depth of the
+slab, twice the `depth` of a gas map, and it works in views along a box axis too. Without a `center`
+both slabs lie in the middle of the box, or of the window that the ranges set.
 
 ### Partial cells: `split`, `refine`, `refine_to`
 

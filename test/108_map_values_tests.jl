@@ -1,0 +1,194 @@
+# 108_map_values_tests.jl: what the pixels of a map hold (DATA-FREE)
+# ==================================================================================================
+# Every number is compared with a sum over the cells or particles, written out here, or with a call
+# that must give the same. The box is 10 code units or 20 kpc long, and a code velocity is not one
+# km/s, so a unit that is dropped, doubled or not squared shows.
+
+using Test, Mera, Random, Statistics
+
+@testset "what a map holds (data-free)" begin
+    info = Mera.InfoType()
+    info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "AREPO"
+    info.levelmin = 3; info.levelmax = 3; info.gamma = 5/3
+    info.constants = Mera.createconstants()
+    info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
+    info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
+    info.scale = Mera.createscales(info)
+    L = info.boxlen; kpc = info.scale.kpc; km_s = info.scale.km_s
+    quiet = (verbose=false, show_progress=false)
+    rng = MersenneTwister(1)
+    same(a, b) = size(a) == size(b) && isnan.(a) == isnan.(b) && isapprox(a[.!isnan.(a)], b[.!isnan.(b)]; rtol=1e-9)
+
+    cells = [(x, y, z) for x in 1:8 for y in 1:8 for z in 1:8]; n = length(cells)
+    column(i) = Int32[c[i] for c in cells]
+    gas = Mera.HydroDataType()
+    gas.data = Mera.IndexedTables.table(fill(Int32(3), n), column(1), column(2), column(3), 1 .+ rand(rng, n),
+        randn(rng, n), randn(rng, n), randn(rng, n), ones(n);
+        names=[:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p], pkey=[:level, :cx, :cy, :cz])
+    gas.info = info; gas.lmin = 3; gas.lmax = 3; gas.boxlen = L; gas.ranges = [0., 1., 0., 1., 0., 1.]
+    gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
+    gas.scale = info.scale
+
+    function particles(; kw...)
+        names = Symbol[:id, :level]; N = length(first(values(kw))); cols = Any[collect(1:N), fill(1, N)]
+        for (k, v) in pairs(kw); push!(names, k); push!(cols, v); end
+        p = Mera.PartDataType()
+        p.data = Mera.IndexedTables.table(cols...; names=names, pkey=[:id])
+        p.info = info; p.lmin = 1; p.lmax = 1; p.boxlen = L; p.ranges = [0., 1., 0., 1., 0., 1.]
+        p.selected_partvars = names[3:end]; p.used_descriptors = Dict(); p.scale = info.scale
+        return p
+    end
+    N = 3000
+    kw = (x=L .* rand(rng, N), y=L .* rand(rng, N), z=L .* rand(rng, N), vx=1 .+ randn(rng, N), vy=randn(rng, N),
+          vz=randn(rng, N), mass=1 .+ rand(rng, N))
+    stars = particles(; kw...)
+    V = 0.1 .+ rand(rng, N)
+    cellgas = particles(; kw..., rho=kw.mass ./ V, volume=V)            # gas cells of a moving mesh
+    mass(p) = getvar(p, :mass)
+
+    @testset "radius and angle belong to the pixel centre" begin
+        for d in (gas, stars), direction in (:x, :y, :z)
+            m = projection(d, [:r_cylinder, :ϕ], [:kpc, :standard]; center=[:bc], direction=direction, res=6, quiet...)
+            # the box centre is a pixel corner: the four pixels around it share one radius
+            a = [(i - 3.5) * L / 6 for i in 1:6]
+            @test m.maps[:r_cylinder] ≈ [hypot(x, y) * kpc for x in a, y in a]
+            @test m.maps[:ϕ] ≈ [mod2pi(atan(y, x)) for x in a, y in a]
+            @test (m.maps_unit[:r_cylinder], m.maps_unit[:ϕ]) == (:kpc, :radian)
+        end
+        m = projection(stars, :r_cylinder; center=[0.2, 0.7, 0.], res=10, quiet...)        # not in the middle
+        @test m.maps[:r_cylinder] ≈ [hypot(i - 2.5, j - 7.5) for i in 1:10, j in 1:10]
+    end
+
+    @testset "the unit of a squared velocity is squared" begin
+        for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), v in (:vx2, :v2, :vr_cylinder2)
+            code = projection(d, v; res=8, view..., quiet...).maps[v]
+            @test same(projection(d, v, :km_s; res=8, view..., quiet...).maps[v], code .* km_s^2)
+            @test same(projection(d, [v, :vx, :σx, :σ], :km_s; res=8, view..., quiet...).maps[v], code .* km_s^2)
+        end
+        @test getvar(stars, :vx2, :km_s) ≈ getvar(stars, :vx2) .* km_s^2                  # as getvar does
+    end
+
+    @testset "a dispersion does not depend on the units of its velocity" begin
+        for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), mode in (:standard, :sum)
+            alone = projection(d, :σx, :km_s; res=6, mode=mode, view..., quiet...).maps[:σx]
+            for unit in (:standard, :km_s, :m_s, :cm_s), vars in ([:vx, :vx2, :σx], [:σx, :vx, :vx2])
+                units = [v === :σx ? :km_s : unit for v in vars]
+                @test projection(d, vars, units; res=6, mode=mode, view..., quiet...).maps[:σx] ≈ alone
+            end
+        end
+        # and it is the width of the velocities in the pixel
+        p = projection(stars, :σx; res=2, quiet...).maps[:σx][1, 2]
+        k = findall(@. kw.x < L/2 && kw.y >= L/2); w = kw.mass[k]; v = kw.vx[k]
+        @test p ≈ sqrt(sum(w .* v .^ 2) / sum(w) - (sum(w .* v) / sum(w))^2)
+    end
+
+    @testset "the density of particles is the mass over the volume behind the pixel" begin
+        content(m, depth) = sum(m.maps[:rho]) * m.pixsize^2 * depth
+        window = (center=[:bc], xrange=[-0.25, 0.25], yrange=[-0.25, 0.25], res=8)
+        inside(lo, hi) = @. abs(kw.x / L - 0.5) < 0.25 && abs(kw.y / L - 0.5) < 0.25 && lo <= kw.z / L <= hi
+        @test content(projection(stars, :rho; res=8, quiet...), L) ≈ sum(kw.mass)
+        @test content(projection(stars, :rho; window..., quiet...), L) ≈ sum(kw.mass[inside(0, 1)])
+        thin = projection(stars, :rho; window..., zrange=[-0.05, 0.05], quiet...)            # a tenth of the box
+        @test content(thin, 0.1L) ≈ sum(kw.mass[inside(0.45, 0.55)])
+        @test 0.5 < mean(thin.maps[:rho]) / (sum(kw.mass) / L^3) < 2                          # not 0.1
+        tilted = (los=[0.3, 0.2, 1.], center=[:bc], res=8)
+        for weighting in (:mass, :sph)
+            slab = (thickness=2., thickness_unit=:kpc, weighting=weighting)                   # one code unit
+            @test projection(stars, :rho; tilted..., slab..., quiet...).maps[:rho] ≈
+                  projection(stars, :sd;  tilted..., slab..., quiet...).maps[:sd] ./ 1.0
+        end
+        layer = projection(stars, [:rho, :sd]; center=[:bc], thickness=0.1, res=8, quiet...)  # along a box axis
+        @test layer.maps[:rho] ≈ layer.maps[:sd] ./ 0.1L
+        ball = projection(stars, [:rho, :sd]; fov=0.3, tilted..., quiet...)                   # 0.3 of the box: the radius
+        @test ball.maps[:rho] ≈ ball.maps[:sd] ./ (2 * 0.3L)
+        # gas that stores its density gives the mean of that density where it is smoothed
+        m = projection(cellgas, [:rho, :sd]; res=4, quiet...).maps[:rho]
+        @test all(minimum(kw.mass ./ V) .<= m .<= maximum(kw.mass ./ V))
+    end
+
+    @testset "a slab along the line of sight lies about `center`" begin
+        total(d; kw...) = sum(filter(isfinite, projection(d, :mass; mode=:sum, res=8, kw..., quiet...).maps[:mass]))
+        c = [0.3, 0.6, 0.35]
+        for (k, direction) in enumerate((:x, :y, :z)), view in ((los=Float64.(1:3 .== k),), (direction=direction,))
+            slab(middle) = sum(kw.mass[abs.(kw[k] ./ L .- middle) .<= 0.1])
+            @test total(stars; center=c, thickness=0.2, view...) ≈ slab(c[k])
+            @test total(stars; center=20c, range_unit=:kpc, thickness=4., view...) ≈ slab(c[k])
+            @test total(stars; center=c, thickness=0.2, offset=0.15, view...) ≈ slab(c[k] + 0.15)
+            # without a centre it lies in the middle of the box, or of the window
+            @test total(stars; thickness=4., thickness_unit=:kpc, offset=-2., offset_unit=:kpc, view...) ≈ slab(0.4)
+        end
+        window = (xrange=[0., 1.], yrange=[0., 1.], zrange=[0.2, 0.6])
+        @test total(stars; window..., thickness=0.2) ≈ total(stars; window..., thickness=0.2, los=[0., 0., 1.]) ≈
+              sum(kw.mass[abs.(kw.z ./ L .- 0.4) .<= 0.1])
+        # `depth` of the gas is measured from the same point; it is half as deep as `thickness`
+        layer(middle) = sum(getvar(gas, :mass)[abs.(getvar(gas, :z) ./ L .- middle) .<= 0.1])
+        @test total(gas; los=[0., 0., 1.], center=c, depth=0.1, binning=:ngp) ≈ layer(c[3])
+        @test total(gas; los=[0., 0., 1.], depth=0.1, binning=:ngp) ≈ layer(0.5) > 0
+        for view in ((direction=:z,), (los=[0.3, 0.2, 1.],))
+            @test_throws "must be positive" projection(stars, :sd; thickness=0, view..., quiet...)
+            @test_throws "needs `thickness` too" projection(stars, :sd; offset=0.1, view..., quiet...)
+        end
+    end
+
+    @testset "sums and means over the particles of a pixel" begin
+        # which pixel of the map `m` holds a particle: the map says how its camera stood
+        function pixels(m)
+            r = hcat(kw.x, kw.y, kw.z) .- m.center' .* L
+            index(axis, from) = floor.(Int, (r * axis .- from) ./ m.pixsize) .+ 1
+            return CartesianIndex.(index(m.cam_right, m.extent[1]), index(m.up, m.extent[3]))
+        end
+        total(m, q) = (s = zeros(size(first(values(m.maps)))); foreach((i, x) -> s[i] += x, pixels(m), q); s)
+        view = (los=[0.3, 0.2, 1.], binning=:ngp, res=5, quiet...)
+        for (weighting, w) in ((:mass, kw.mass), (:volume, V))
+            m = projection(cellgas, :vx; view..., weighting=weighting)
+            filled = total(m, w) .> 0
+            @test m.maps[:vx][filled] ≈ (total(m, w .* kw.vx) ./ total(m, w))[filled]
+            s = projection(cellgas, [:vx, :mass]; view..., weighting=weighting, mode=:sum)
+            @test s.maps[:vx] ≈ total(s, kw.vx) && s.maps[:mass] ≈ total(s, kw.mass)
+            @test s.maps_mode[:vx] === :sum
+        end
+        # kernels spread a particle over several pixels; far from the edge nothing is lost
+        ball() = L .* (0.4 .+ 0.2 .* rand(rng, N))
+        middle = particles(; kw..., x=ball(), y=ball(), z=ball(), rho=kw.mass ./ (V ./ 1000), volume=V ./ 1000)
+        for view in ((;), (inclination=30, axis=:z, center=[:bc], fov=0.4))
+            m = projection(middle, [:mass, :vx], [:Msol, :standard]; weighting=:sph, mode=:sum, res=50, view..., quiet...)
+            @test sum(m.maps[:mass]) ≈ msum(middle, :Msol) rtol=1e-6
+            @test sum(m.maps[:vx]) ≈ sum(kw.vx) rtol=1e-6
+        end
+        m = projection(cellgas, [:npart, :sd]; view..., weighting=:sph)
+        @test m.maps[:npart] == total(m, ones(N))
+
+        @test_throws "needs a :volume column" projection(stars, :vx; view..., weighting=:volume)
+        @test_throws "mode=:sum adds up particles" projection(cellgas, :mass; weighting=:voronoi, mode=:sum, quiet...)
+    end
+
+    @testset "a mask is the same as leaving the particles out" begin
+        keep = kw.vx .> 1; part = particles(; map(c -> c[keep], kw)...)
+        for weighting in (:mass, :sph), view in ((;), (los=[0.3, 0.2, 1.],))
+            a = projection(stars, [:sd, :vx, :σx]; mask=keep, weighting=weighting, res=8, view..., quiet...)
+            b = projection(part,  [:sd, :vx, :σx]; weighting=weighting, res=8, view..., quiet...)
+            @test all(same(a.maps[v], b.maps[v]) for v in (:sd, :vx, :σx))
+        end
+        before = propertynames(stars.data.columns)
+        @test_throws "array-mask length" projection(stars, :sd; mask=trues(3), quiet...)
+        @test propertynames(stars.data.columns) == before
+    end
+
+    @testset "stars beside the cells of a moving mesh do not own space" begin
+        g = 12; at(i) = (i - 0.5) * L / g
+        lattice = vec([(at(i), at(j), at(k)) for i in 1:g, j in 1:g, k in 1:g]); M = length(lattice)
+        position(i, extra) = vcat(getindex.(lattice, i), extra)
+        v = randn(rng, M); q = L .* (0.2 .+ 0.6 .* rand(rng, 200, 3)); none = fill(NaN, 200)
+        table(stars) = particles(; x=position(1, stars ? q[:, 1] : Float64[]), y=position(2, stars ? q[:, 2] : Float64[]),
+            z=position(3, stars ? q[:, 3] : Float64[]), vx=vcat(v, stars ? zeros(200) : Float64[]), mass=fill((L/g)^3, M + 200stars),
+            rho=vcat(ones(M), stars ? none : Float64[]), volume=vcat(fill((L/g)^3, M), stars ? none : Float64[]))
+        for view in ((;), (los=[0.3, 0.2, 1.],))
+            alone = projection(table(false), [:sd, :vx]; weighting=:voronoi, res=24, view..., quiet...)
+            mixed = projection(table(true),  [:sd, :vx]; weighting=:voronoi, res=24, view..., quiet...)
+            @test sum(alone.maps[:sd]) * alone.pixsize^2 ≈ L^3 rtol=0.05
+            @test all(same(alone.maps[k], mixed.maps[k]) for k in (:sd, :vx))
+            meanv(stars) = projection(table(stars), :vx; weighting=:volume, binning=:ngp, res=6, view..., quiet...).maps[:vx]
+            @test same(meanv(false), meanv(true)) && any(isfinite, meanv(true))
+        end
+    end
+end

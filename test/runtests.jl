@@ -129,9 +129,10 @@ if isempty(_focus)
         tinclude("105_reader_particles_tests.jl")   # data-free: particle files of every kind of run, written by hand
         tinclude("106_files_of_a_region_tests.jl")  # a region reads every file that holds some of its data
         tinclude("107_clump_files_tests.jl")        # data-free: clump files written by hand, columns by their names
+        tinclude("108_map_values_tests.jl")         # data-free: map pixels against sums over particles and cells
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
-        tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (synthetic snapshots + stdin-driven batch flows)
+        tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities
         tinclude("68_offaxis_api_tests.jl")  # data-free: off-axis API surface (slice alias, view-specifier error)
         tinclude("69_config_tests.jl")  # data-free: ~/.mera.toml resolution, env precedence, legacy fallback
