@@ -202,11 +202,11 @@ function check_documented_defaults()
         for (doc, defs) in zip(docs, share_out(get(code, name, Definition[]), docs)),
             (keyword, default) in documented_keywords(name, doc.text)
 
-            written = value_of(default)
-            actual  = [value_of(d) for x in defs for (k, d) in x.keywords if k === keyword && d !== REQUIRED]
+            in_code = [d for x in defs for (k, d) in x.keywords if k === keyword && d !== REQUIRED]
+            written, actual = value_of(default), value_of.(in_code)
             (ismissing(written) || isempty(actual) || any(ismissing, actual)) && continue
             compared += 1
-            any(isequal(written), actual) ||
+            default in in_code || any(isequal(written), actual) ||
                 push!(wrong, "$name: `$keyword` is $(join(unique(repr.(actual)), " or ")), the docstring says $(repr(written))")
         end
     end
