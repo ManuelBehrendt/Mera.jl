@@ -5,12 +5,15 @@ description: Analyse astrophysical simulation output with the Julia package Mera
 
 ## Keeping this skill current
 
-This copy was made for Mera 1.12.0+multicode. A user's copy does not update itself. When the
+This copy was made for Mera 1.12.1+multicode. A user's copy does not update itself. When the
 project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
 https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
 (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
 skill again updates it:
 https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
+
+Next to this file lies `llms-functions.txt`, the list of all functions that is described below. If it
+is missing, read it at https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt
 
 # Mera.jl
 
@@ -22,11 +25,15 @@ https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skil
 
 This file is a compact grounding for an AI assistant. It is not a tutorial. It states the data
 model, the vocabulary, the mistakes that are easy to make, and how to check that an answer is
-right. The current release is Mera 1.12.0 (`pkg> add Mera`); version numbers in docstring
-examples are illustrations. Everything below holds for Mera 1.12. Versions before 1.8 have none of
-the region values, `filterdata` or the off-axis features named here. Items marked (1.9) need
-Mera 1.9 or later: `exportdata`, the sidecar files and the functions around them. Items marked
-(1.10) need 1.10, items marked (1.12) need 1.12.
+right. Its companion lists every exported function with the defaults of its keywords, and all
+quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
+1.12.1 on). Look a function up there before you call it.
+
+The current release is Mera 1.12.1 (`pkg> add Mera`); version numbers in docstring examples are
+illustrations. Everything below holds for Mera 1.12. Versions before 1.8 have none of the region
+values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
+`exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
+marked (1.12) or (1.12.1) that version.
 
 ## Data model
 
@@ -57,7 +64,7 @@ folder holding `output_NNNNN.jld2` through `loaddata`. Prefer it when the code s
 
 Limit the read rather than trimming afterwards. Every getter, and `loadall`, takes
 `xrange`/`yrange`/`zrange` with `center` and `range_unit`, and applies them while reading. The
-defaults are the box corner and code units, so pass `center=[:bc], range_unit=:kpc`.
+defaults are the box corner and fractions of the box, so pass `center=[:bc], range_unit=:kpc`.
 
 `checkoutputs(path)` lists the output numbers that exist in a run folder.
 (1.12) `amroverview(info)` reads only the amr file headers and lists the cells per level, and the cells
@@ -104,6 +111,35 @@ without the unit it is in code units too. In a cosmological run it is the age of
 Own derived quantities: `add_field(:name, (obj, deps) -> ...; depends_on=[:rho, :T], unit=...)`
 registers one that then works in `getvar`, `projection`, `profile` and `phase` like a built-in.
 The kernel returns code units. `list_fields(:hydro; builtin=true)` lists everything known.
+
+## What a call assumes when you leave something out
+
+None of these raises an error, so a wrong guess gives a wrong number. Write the keyword out where the
+result depends on it. These are the defaults that matter most, checked by Mera's test suite; the
+companion file has all of them.
+
+| left out | Mera takes | in |
+|---|---|---|
+| `range_unit`, `center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
+| `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
+| `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
+| `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
+| the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |
+| the unit of a result | fractions of the box, km/s over kpc, time in Myr | `center_of`, `velocitydispersion`, `timeseries` |
+| `threshold_unit`, `pos_unit` | code units for the threshold, but kpc for `linking_length` | `clumpfind` |
+| `weighting`, `weight` | mass, so a mean is mass-weighted (radiation maps: volume) | `projection`, `profile`, `phase`, `pdf`, `bulk_velocity` |
+| `weight` | none: every cell or pixel counts once, whatever its size | `wstat`, and `profile` or `phase` of a map |
+| `nbins`, `scale`, `xscale`, `yscale` | 50 linear bins, or 100 x 100 (`pdf`: 60 logarithmic ones) | `profile`, `phase` |
+| `pxsize`, `res` | pixels as large as the finest cell, `2^lmax` across the box | `projection` |
+| `lmax` | the finest level: everything is read | getters |
+| `split` | `true` for the cells a region value cuts, `false` with `fov` and `depth` | `subregion(gas, sphere(r))`, `projection` |
+| composition | hydrogen mass fraction X = 0.76 and μ = 1/X = 1.32 in every cell; an RT run brings its own X and ionisation (trap 15) | `:nH`, `:T` |
+| `vcenter`, `periodic` | the box frame, no wrapping at the faces | velocities, distances, regions |
+
+So `sphere(10)` is a ball of 10 kpc about the box centre, while `subregion(gas, :sphere; radius=10)`
+asks for ten box lengths about the corner. The composition is the RAMSES convention for neutral gas:
+in ionised gas (μ near 0.6) `:T` then comes out about twice too high. State it with
+`setcomposition!(info; X_frac=0.711, mu=0.614)` before loading, or on the loaded object.
 
 ## Regions are values
 
@@ -203,8 +239,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 9. **Radii and velocities need a frame.** `getvar`, `filterdata`, the getters and `projection`
    measure from the box corner unless you pass `center` (`center=[:bc]` for the box centre).
    Region constructors and `profile` default to `[:bc]`, so a region and a getter given the same
-   numbers can mean different places. Velocity quantities such as `:mach` or `:vϕ_cylinder` are in
-   the box frame unless you pass `vcenter`.
+   numbers can mean different places (see the list of defaults above). Velocity quantities such as
+   `:mach` or `:vϕ_cylinder` are in the box frame unless you pass `vcenter`.
 10. **Distances are not periodic unless you ask.** Use `:r_sphere_periodic` or
    `:r_cylinder_periodic`, and `center_of_mass(...; periodic=true)`. `getinfo` reports what the
    namelist implies as `info.boundaries`, and Mera never acts on it by itself.
@@ -233,6 +269,12 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 16. **Before 1.11, a gas projection with `fov` ignores `myargs`.** The camera angles, `center`
    and `pxsize` set in an `ArgumentsType` are lost, and `:vlos` then fails for want of a camera.
    On those versions pass them to `projection` (or `@project`) as keywords.
+17. **The border of a map.** `xrange`/`yrange` in `projection` cut through cells, and (1.12.1) only
+   the part of a cell inside the window counts: the map is that piece of the whole map, and its
+   total is less than the `msum` of the data. Before, the whole cell went onto the pixels inside,
+   so border pixels were too bright where cells are larger than pixels. This still holds for cells
+   on the edge of the LOADED data: load one coarse cell more than you draw, or cut the data with
+   `cuboid(...)` first. Along the line of sight whole cells are taken; `cuboid` cuts there too.
 
 ## Write it so a person can read it
 
@@ -261,7 +303,8 @@ An assistant should not hand back a number without one of these. They are cheap.
 
 Same for `filterdata(gas, cond)` against `filterdata(gas, !cond)`. This catches an inverted
 comparison, a wrong unit and a mis-specified region in one line. A projected map should also total
-its `msum` when it has no `fov`, or when `fov` is used with `split=true`.
+its `msum` when it shows the whole selection: without `xrange`/`yrange` and without `fov`, or with
+`fov` and `split=true`.
 
 **Physics.** Prefer a case with a known answer. `download_testdata()` fetches fifteen public test
 simulations, about 300 MB together (or one by name, `download_testdata("sedov3d_amr")`), chosen for
@@ -351,9 +394,9 @@ round-off.
 - Radiation (`getrt`): `:rad_energy_density` and `:photon_energy_density<g>` (erg cm⁻³),
   `:reducedflux<g>` (|F|/cN, 0 to 1) and, (1.12), `:rad_temperature` ((u/a)^¼ in K). The same
   names work (1.12) on gas that stores radiation as energy density per group (Quokka's `:Erad_<n>` columns).
-- `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). It returns
-  code units unless `unit` is given, so pass the result on with the same `range_unit`:
-  `center=c, range_unit=:kpc`.
+- `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). Pass the result
+  on with the same unit: `center=c, range_unit=:kpc`. Without `unit` it returns fractions of the
+  box, ready for a call without `range_unit`; `center_of_mass` returns code units there.
 - `slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5)` cuts a plane without integrating; any
   off-axis view keyword makes it an off-axis cut. It samples the nearest cell, so it conserves
   nothing: use `projection` for totals.
@@ -398,7 +441,7 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 
 ## The multicode build: other simulation codes
 
-This part applies to the `multicode` branch (Mera 1.12.0+multicode, installed with
+This part applies to the `multicode` branch (Mera 1.12.1+multicode, installed with
 `] add https://github.com/ManuelBehrendt/Mera.jl#multicode`). It replaces two statements above:
 here `getinfo` is not RAMSES-only, and Mera reads more than RAMSES. Everything else above holds for
 every code.
