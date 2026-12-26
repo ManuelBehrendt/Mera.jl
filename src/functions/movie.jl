@@ -527,7 +527,7 @@ function _perframe_norm(B, i, j)
 end
 
 """
-    moviefromframes(dir, file="movie.gif"; pattern=r"\\.png\$"i, fps=10, verbose=true) -> file
+    moviefromframes(dir, file="movie.gif"; pattern=r"\\.(png|jpg|jpeg|tif|tiff)\$"i, fps=10, verbose=true) -> file
 
 Assemble an animated GIF from **existing image files** in `dir` (e.g. PNG frames you rendered
 yourself, or wrote earlier with `savemovie(...; save_frames=dir)`). Files matching `pattern`

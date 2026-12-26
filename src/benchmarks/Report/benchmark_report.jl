@@ -32,7 +32,7 @@ struct BenchmarkReport
 end
 
 """
-    benchmark_report(path, output; merapath, components=[:hydro], lmax=missing,
+    benchmark_report(path, output; merapath, components=nothing, lmax=missing,
                      runs=3, nfiles=64, outdir=homedir(), force=false, stages=:all)
 
 Run Mera's performance benchmarks on one snapshot and print a report that can be

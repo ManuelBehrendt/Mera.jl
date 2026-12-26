@@ -406,7 +406,7 @@ _wprov(weight) = weight isa AbstractVector ? :vector : weight
 """
     profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
-            xunit=:standard, unit=:standard, center=[:bc], center_unit=:standard,
+            xunit=:standard, unit=:standard, center=[:bc], range_unit=:standard,
             quantiles=[0.16, 0.5, 0.84], mask=[false],
             bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 
@@ -506,7 +506,7 @@ _lenfac(scale, u::Symbol) = u === :standard ? 1.0 : Float64(getfield(scale, u))
 """
     profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, statistic=nothing,
-            xunit=:standard, center=nothing, center_unit=:standard, quantiles=[0.16,0.5,0.84])
+            xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84])
         -> NamedTuple
 
 **1D profile from a projected 2D map** (a [`projection`](@ref) result). Bin the pixels of `m.maps[var]`
@@ -577,7 +577,7 @@ end
 """
     phase(dataobject, xvar, yvar [, cvar]; weight=:mass, nbins=(100,100), xrange=nothing,
           yrange=nothing, xscale=:linear, yscale=:linear, xunit=:standard, yunit=:standard,
-          cunit=:standard, weight_unit=:standard, center=[:bc], center_unit=:standard,
+          cunit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
           mask=[false], verbose=true) -> NamedTuple
 
 **2D phase diagram** — the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted
@@ -769,8 +769,8 @@ end
 """
     velocitydispersion(dataobject; rvar=:r_cylinder, components=(:vr_cylinder,:vϕ_cylinder,:vz),
                        weight=:mass, vunit=:km_s, nbins=50, xrange=nothing, scale=:linear, binsize=nothing,
-                       center=[:bc], center_unit=:standard, xunit=:kpc, mask=[false],
-                       thermal=false, mu=1.0, Tvar=:T) -> NamedTuple
+                       center=[:bc], range_unit=:standard, xunit=:kpc, mask=[false],
+                       thermal=false, mu=:auto, Tvar=:T_rt) -> NamedTuple
 
 **Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard
 deviation of each velocity `component` — the *rest-frame* dispersion (about the per-bin mean, so net
@@ -1185,7 +1185,7 @@ end
     profile3d(dataobject, xvar, yvar, zvar [, cvar]; weight=:mass, nbins=(50,50,50),
               xrange=nothing, yrange=nothing, zrange=nothing, xscale=:linear, yscale=:linear,
               zscale=:linear, xunit=:standard, yunit=:standard, zunit=:standard, cunit=:standard,
-              center=[:bc], center_unit=:standard, normalize=:none, mask=[false]) -> NamedTuple
+              center=[:bc], range_unit=:standard, normalize=:none, mask=[false]) -> NamedTuple
 
 **3D profile** — the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D
 generalization of [`phase`](@ref). `H[i,j,k]` is the total weight in the (i,j,k) cell, and

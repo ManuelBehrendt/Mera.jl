@@ -82,6 +82,12 @@ let conceptual = ["index.md", "where_to_start.md", "ramses_howto.md", "first_loo
     @info "wrote llms-full.txt"
 end
 
+# llms-functions.txt: every exported function with the defaults of its keywords, for looking up.
+include("function_index.jl")
+let n = FunctionIndex.write_index(joinpath(@__DIR__, "src", "llms-functions.txt"))
+    @info "wrote llms-functions.txt: $n names"
+end
+
 # mera_skill.txt: llms.txt as an Agent Skill, the SKILL.md format that coding assistants load from
 # their skills folder (docs/src/assistant.md says where). Generated like llms-full.txt, so it never
 # drifts from llms.txt. Not named .md, or Documenter would render it as a page.
@@ -105,6 +111,8 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
     skill again updates it:
     https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill
 
+    The ZIP of this skill also holds `llms-functions.txt`, the list of all functions described below.
+
     """
     write(joinpath(@__DIR__, "src", "mera_skill.txt"), head * llms)
     @info "wrote mera_skill.txt"
@@ -117,6 +125,7 @@ let llms = read(joinpath(@__DIR__, "src", "llms.txt"), String)
         mktempdir() do tmp
             mkpath(joinpath(tmp, "mera"))
             write(joinpath(tmp, "mera", "SKILL.md"), head * llms)
+            cp(joinpath(@__DIR__, "src", "llms-functions.txt"), joinpath(tmp, "mera", "llms-functions.txt"))
             run(Cmd(`zip -q -r $zipfile mera`; dir=tmp))
         end
         @info "wrote mera_skill.zip"

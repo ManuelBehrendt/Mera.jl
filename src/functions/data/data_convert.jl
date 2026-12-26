@@ -101,7 +101,7 @@ return statistics_dictionary
   - Mixed: `[value, :bc, :bc]` → custom center per axis
   
 - **`range_unit`:** Units for spatial ranges and center
-  - Options: `:standard` (code units), `:Mpc`, `:kpc`, `:pc`, `:mpc`, `:ly`, `:au`, `:km`, `:cm`
+  - Options: `:standard` (fractions of the box, 0 to 1), `:Mpc`, `:kpc`, `:pc`, `:mpc`, `:ly`, `:Au`, `:km`, `:cm`
   - See `viewfields(info.scale)` for available unit conversions
   
 - **`smallr`:** Lower density threshold (0 = inactive)
