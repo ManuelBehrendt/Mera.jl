@@ -49,11 +49,18 @@ end
 """
     get_available_memory_gb() -> Float64
 
-Get currently available (free) system memory in GB.
-Uses Sys.free_memory() which returns bytes, converts to GB for readability.
+Memory in GB that programs can still take. macOS fills unused memory with its file cache and gives
+it back on demand; `Sys.free_memory()` counts it as used there, so the kernel is asked instead.
 """
 function get_available_memory_gb()
-    return Sys.free_memory() / (1024^3)  # Convert bytes to GB
+    bytes = Float64(Sys.free_memory())
+    if Sys.isapple()
+        percent, size = Ref{Cint}(0), Ref{Csize_t}(sizeof(Cint))
+        failed = @ccall sysctlbyname("kern.memorystatus_level"::Cstring, percent::Ptr{Cvoid}, size::Ptr{Csize_t},
+                                     C_NULL::Ptr{Cvoid}, 0::Csize_t)::Cint
+        failed == 0 && (bytes = max(bytes, percent[] / 100 * Sys.total_memory()))
+    end
+    return bytes / (1024^3)  # Convert bytes to GB
 end
 
 """

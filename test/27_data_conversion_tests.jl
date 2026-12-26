@@ -635,6 +635,8 @@ else
             avail = Mera.get_available_memory_gb()
             @test avail >= 0
             @test avail <= mem_gb
+            # macOS: what the kernel can still give, not only the unused pages
+            Sys.isapple() && @test 100avail / mem_gb ≈ parse(Int, readchomp(`sysctl -n kern.memorystatus_level`)) atol=5
 
             usage_pct = Mera.get_memory_usage_percentage()
             @test 0.0 <= usage_pct <= 100.0

@@ -1258,7 +1258,7 @@ function safe_execute(task_description::String, code_block::Function;
             error_msg *= "\n• Julia version: $(VERSION)"
             error_msg *= "\n• Hostname: $(gethostname())"
             error_msg *= "\n• Working directory: $(pwd())"
-            error_msg *= "\n• Available memory: $(Sys.free_memory() ÷ 1024^2) MB"
+            error_msg *= "\n• Available memory: $(round(Int, 1024 * get_available_memory_gb())) MB"
         end
         
         notifyme(error_msg,
