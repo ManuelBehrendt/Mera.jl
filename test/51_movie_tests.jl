@@ -21,6 +21,7 @@ const MV_PATH = joinpath(SIMULATION_PATH, "RAMSES/timeseries_sedov3d")
     @test_throws ErrorException Mera._movie_cmap(:nope)
     f = t -> (t, 0.0, 1 - t)                         # a user colormap function passes through
     @test Mera._movie_cmap(f)(0.25) == (0.25, 0.0, 0.75)
+    @test Mera._movie_cmap(:inferno)(1.0) isa Mera.Colorant      # any name of ColorSchemes
 
     m = MeraMovie([zeros(4, 4), ones(4, 4)], [1, 2], [0.0, 1.0], [0.,1.,0.,1.],
                   :sd, :standard, :Myr)
@@ -71,6 +72,59 @@ end
     Mera._draw_label!(img2, ["X"]; position=(40, 100), scale=2)
     @test count(c -> c != Mera.RGB(0.0,0.0,0.0), img2[35:end, 90:end]) > 0
     @test_throws ErrorException Mera._draw_label!(img2, ["X"]; position=:middle)
+end
+
+@testset "from a map to a picture (data-free)" begin
+    movie(frames...) = MeraMovie([Float64.(A) for A in frames], collect(1:length(frames)), zeros(length(frames)),
+                                 [0., 1., 0., 1.], :sd, :standard, :Myr)
+    # brightness of the pictures, [row from the top, column, frame], read back from the PNGs and the GIF
+    function brightness(m; kw...)
+        mktempdir() do d
+            gif = joinpath(d, "m.gif")
+            savemovie(m, gif; colormap=:gray, save_frames=joinpath(d, "png"), sidecar=false, verbose=false, kw...)
+            level(img) = Float64.(Mera.red.(Mera.RGB.(img)))
+            pngs = [level(Mera.FileIO.load(f)) for f in sort(readdir(joinpath(d, "png"), join=true))]
+            return cat(pngs...; dims=3), level(Mera.FileIO.load(gif))
+        end
+    end
+
+    # x to the right and y upwards: the corner with the largest x and the smallest y is at the bottom right
+    corner = zeros(6, 4); corner[6, 1] = 1
+    for picture in brightness(movie(corner, corner); log=false)
+        @test size(picture) == (4, 6, 2)
+        @test all(k -> findall(>(0.5), picture[:, :, k]) == [CartesianIndex(4, 6)], 1:2)
+    end
+
+    # the scale runs over the values that are there: neither the empty pixels nor the NaN stretch it
+    A = [1e-4 0.0; 1e-2 1.0]; A2 = [NaN 0.0; 1.0 100.0]
+    middle(picture, ix, iy, k) = picture[end + 1 - iy, ix, k]
+    single, _ = brightness(movie(A, A2); colorrange=:perframe)
+    @test middle(single, 2, 1, 1) ≈ 0.5 atol=0.01                # 1e-2 is half way from 1e-4 to 1
+    @test middle(single, 2, 2, 1) == 1 && middle(single, 1, 1, 1) == 0 && middle(single, 1, 2, 1) == 0
+    @test middle(single, 2, 2, 2) == 1 && middle(single, 2, 1, 2) == 0 && middle(single, 1, 1, 2) == 0
+    steady, _ = brightness(movie(A, A2))                          # one range, 1e-4 to 100
+    @test middle(steady, 2, 2, 1) ≈ 4/6 atol=0.01
+    @test middle(steady, 2, 1, 2) ≈ 4/6 atol=0.01
+    @test middle(brightness(movie(A, A2); colorrange=(-4, 0))[1], 2, 1, 1) ≈ 0.5 atol=0.01
+    # `clip` cuts the range, also frame by frame
+    ramp = reshape(1.0:100.0, 10, 10)
+    @test count(==(1), brightness(movie(ramp, ramp); log=false, clip=(0.0, 0.5), colorrange=:perframe)[1][:, :, 1]) == 51
+
+    # a colour, not only a tuple, may come out of a colormap function
+    mktempdir() do d
+        f(name) = joinpath(d, name)
+        @test isfile(savemovie(movie(A), f("a.gif"); colormap=t -> Mera.RGB(t, t, t), verbose=false))
+        @test isfile(savemovie(movie(A), f("b.gif"); colormap=:viridis, verbose=false))
+        signed = movie([-1.0 1.0; 2.0 -2.0])
+        @test_logs (:warn, r"negative values") match_mode=:any savemovie(signed, f("c.gif"); verbose=false)
+        @test_logs savemovie(signed, f("d.gif"); log=false, sidecar=false, verbose=false)
+        # what cannot be drawn is said
+        @test_throws "nothing to scale" savemovie(movie(zeros(3, 3)), f("e.gif"); verbose=false)
+        @test_throws "different sizes" savemovie(movie(zeros(3, 3), ones(3, 4)), f("e.gif"); verbose=false)
+        @test_throws "colorrange must be" savemovie(movie(A), f("e.gif"); colorrange=:frame, verbose=false)
+        @test_throws "lo < hi" savemovie(movie(A), f("e.gif"); colorrange=(1, -3), verbose=false)
+        @test !isfile(f("e.gif"))
+    end
 end
 
 # ------------------------------------------------------------------ PART B
