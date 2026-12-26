@@ -147,9 +147,7 @@ function infodata(output::Int;
     # the structs of an older file are upgraded to the current ones
     dataobject = JLD2.load(fpath, inflink; typemap=_file_typemap)
 
-    # update constants and scales
-    dataobject.constants = Mera.createconstants()
-    dataobject.scale = Mera.createscales(dataobject)
+    _renew_scales!(dataobject)
 
     printsimoverview(dataobject, verbose) # print overview on screen
     return dataobject

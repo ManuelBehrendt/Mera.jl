@@ -269,7 +269,7 @@ State the gas composition of a run, and rebuild the unit table from it.
 
 Two quantities depend on composition, and most simulation outputs do not record it:
 
-- `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH`
+- `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH` and a surface density to `:NH_cm2`
 - `mu`, the mean molecular weight, converts pressure over density to a temperature in `:K`
 
 The defaults are the RAMSES convention, X = 0.76 with `mu = 1/X`, and they are what every
@@ -304,6 +304,19 @@ function setcomposition!(dataobject::DataSetType; X_frac::Real=0.76, mu::Real=1/
     setcomposition!(dataobject.info; X_frac=X_frac, mu=mu)
     dataobject.scale = dataobject.info.scale
     return dataobject
+end
+
+# A Mera file holds the constants and the scales of the version that wrote it. This replaces them with
+# those of today and keeps the composition of the gas, which only the stored scales know. A file of
+# Mera 1.1 or older has no `:T` (read as 1), and its composition was always the default.
+function _renew_scales!(info::InfoType)
+    old = info.scale
+    X_frac, mu = old.nH * info.constants.mH / info.unit_d, old.T / old.T_mu
+    createconstants!(info)
+    default = old.T == 1 || (X_frac ≈ 0.76 && mu ≈ 1 / 0.76)
+    !default && 0 < X_frac <= 1 && 0 < mu < Inf && return setcomposition!(info; X_frac, mu)
+    createscales!(info)
+    return _rt_composition!(info)
 end
 
 # Old serialized constants (PhysicalUnitsType001, from pre-002 mera-files): convert and
@@ -424,7 +437,8 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     scale.erg_cm3_K     = unit_d                                                 # [erg/(cm³·K)] entropy density
     # 1 erg/cm^3 = 1e-7 J / 1e-6 m^3 = 1e-1 J/m^3. The old 1e1 had the sign of the exponent wrong.
     scale.J_m3_K        = scale.erg_cm3_K * 1e-1                                 # [J/(m³·K)] SI entropy density
-    scale.kB_per_particle = constants.k_B                                        # [erg/K per particle] Boltzmann constant
+    # :entropy_per_particle is in erg/K already, so this divides by the Boltzmann constant
+    scale.kB_per_particle = 1 / constants.k_B                                    # [k_B per particle]
     
     # Angular momentum units
     scale_g_cm2_s       = unit_m * (unit_l^2 / unit_t)   # cgs angular momentum, shared below
@@ -481,8 +495,8 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     scale.microJy   = scale.Jy * 1e6                                             # [μJy] Micro-Jansky
     
     # Column density (corrected)
-    scale.atoms_cm2 = unit_d * unit_l / mH                                      # [atoms/cm²] Column density
-    scale.NH_cm2    = scale.atoms_cm2                                            # [H/cm²] Hydrogen column density
+    scale.atoms_cm2 = unit_d * unit_l / mH                                      # [m_H/cm²] all the mass, counted in hydrogen masses
+    scale.NH_cm2    = X_frac * scale.atoms_cm2                                   # [H/cm²] Hydrogen column density, as :nH
     scale.g_cm2     = unit_d * unit_l                                            # [g/cm²] Surface density
 
     # Gravitational and acceleration unit scales

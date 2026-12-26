@@ -69,6 +69,50 @@
         @test scale.poisson_source ≈ 1.0 / unit_t^2                 # [s⁻²]
     end
 
+    # Every unit against its definition, written down here a second time: how many cm^l g^m s^t one unit
+    # is. The tests above compare units with each other; :kB_per_particle (k_B in place of 1/k_B) and
+    # :NH_cm2 (all the mass counted as hydrogen) passed them.
+    @testset "the size of every unit" begin
+        c = Mera.createconstants()
+        X, B = 0.76, 1 / sqrt(4π)                      # Mera's field is B/sqrt(4π), so that B²/2 is a pressure
+        K = c.kB / c.mH                                # p/ρ of 1 K, for μ = 1
+        lengths = (Mpc=1e6c.pc, kpc=1e3c.pc, pc=c.pc, mpc=1e-3c.pc, ly=c.ly, Au=c.Au, km=1e5, m=1e2, cm=1, mm=0.1, μm=1e-4)
+        ones(names...) = map(_ -> 1, NamedTuple{names}(names))
+        units = [
+            (1, 0, 0)   => (; lengths..., ones(:lambda_J, :jeans_length_gravity, :r_cylinder, :r_sphere)...),
+            (3, 0, 0)   => NamedTuple{Symbol.(keys(lengths), 3)}(values(lengths) .^ 3),
+            (0, 1, 0)   => (; Msol=c.Msol, Msun=c.Msol, Mearth=c.Mearth, Mjupiter=c.Mjupiter, erg_K=1, J_K=1e7,
+                              ones(:g, :M_J, :jeans_mass_gravity, :jeansmass)...),
+            (0, 0, 1)   => (Gyr=1e9c.yr, Myr=1e6c.yr, yr=c.yr, s=1, ms=1e-3, t_ff=1, freefall_time_gravity=1),
+            (-3, 1, 0)  => (Msol_pc3=c.Msol / c.pc^3, Msun_pc3=c.Msol / c.pc^3, g_cm3=1, nH=c.mH / X, n_e=c.mH / X,
+                            erg_cm3_K=1, J_m3_K=10),
+            (-2, 1, 0)  => (Msol_pc2=c.Msol / c.pc^2, Msun_pc2=c.Msol / c.pc^2, g_cm2=1, atoms_cm2=c.mH, NH_cm2=c.mH / X),
+            (-3, 0, 0)  => (cm_3=1, pc_3=c.pc^-3),
+            (1, 0, -1)  => (km_s=1e5, m_s=1e2, cm_s=1, v_esc=1, escape_speed=1),
+            (1, 0, -2)  => (; cm_s2=1, m_s2=1e2, km_s2=1e5, pc_Myr2=c.pc / (1e6c.yr)^2, ones(:ax, :ay, :az, :a_mag,
+                              :a_magnitude, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere)...),
+            (1, 1, -2)  => (dyne=1, Fg=1),
+            (2, 1, -2)  => (; eV=c.eV, keV=1e3c.eV, MeV=1e6c.eV, ones(:erg, :erg_cell, :ekin, :etherm,
+                              :total_binding_energy, :gravitational_work)...),
+            (2, 0, -2)  => (erg_g=1, J_kg=1e4, km2_s2=1e10, epot=1, specific_gravitational_energy=1, T_mu=K, K_mu=K, T=K * X, K=K * X),
+            (-1, 1, -2) => (; p_kB=c.kB, K_cm3=c.kB, ones(:Ba, :g_cm_s2, :g_cms2, :u_grav, :gravitational_energy_density,
+                              :gravitational_binding_energy)...),
+            (2, 1, -1)  => (g_cm2_s=1, J_s=1e7, kg_m2_s=1e7),
+            (-1//2, 1//2, -1) => (Gauss=B, muG=1e-6B, microG=1e-6B, nG=1e-9B, Tesla=1e4B),
+            (2, 1, -3)  => (erg_s=1, Lsol=c.Lsol, Lsun=c.Lsol),
+            (2, 0, -3)  => (erg_g_s=1,),
+            (-1, 1, -3) => (erg_cm3_s=1,),
+            (0, 1, -3)  => (erg_cm2_s=1,),
+            (0, 1, -2)  => (Jy=1e-23, mJy=1e-26, microJy=1e-29),
+            (0, 0, -2)  => (s_2=1, poisson_source=1),
+            (0, 0, 0)   => (; deg=π / 180, kB_per_particle=c.k_B, ones(:rad, :ϕ, :dimensionless, :alpha_vir, :erg_g_K, :keV_cm2,
+                              :virial_parameter_local, :delta_rho, :gravitational_redshift)...),
+        ]
+        sizes = Dict(name => size / (unit_l^l * unit_m^float(m) * unit_t^t) for ((l, m, t), group) in units for (name, size) in pairs(group))
+        @test isempty(symdiff(keys(sizes), fieldnames(typeof(scale))))
+        @test isempty([name => getfield(scale, name) * size for (name, size) in sizes if !(getfield(scale, name) * size ≈ 1)])
+    end
+
     @testset "getunit rejects an impossible factor" begin
         # simulate the old bug: a field that exists but was never assigned
         broken = Mera.ScalesType003()

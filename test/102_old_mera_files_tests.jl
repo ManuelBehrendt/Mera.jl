@@ -30,6 +30,28 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
         end
     end
 
+    # Only the scales of a file know the composition of the gas. Up to 1.12.1 loaddata replaced it by the
+    # default, so :nH and :T of a run with another one changed on the way through a file.
+    @testset "the composition of the gas is kept" begin
+        factors(info) = (info.scale.nH, info.scale.NH_cm2, info.scale.K, info.scale.T_mu)
+        gas, dir = deepcopy(direct.hydro), mktempdir()
+        for composition in ((X_frac=0.711, mu=0.614), (X_frac=0.76, mu=0.6), (X_frac=1.0, mu=1.0), (X_frac=0.76, mu=1/0.76))
+            setcomposition!(gas; composition...)
+            savedata(gas, dir; fmode=:write, verbose=false)
+            loaded = loaddata(2, dir, :hydro; verbose=false)
+            @test all(factors(loaded.info) .≈ factors(gas.info)) && loaded.scale === loaded.info.scale
+            @test all(factors(infodata(2, dir, :hydro; verbose=false)) .≈ factors(gas.info))
+        end
+
+        # a file of Mera 1.7, and one without :T (Mera 1.1), have the default composition
+        @test factors(infodata(2; path=olddir, verbose=false)) == factors(info)
+        older = deepcopy(info); older.scale.T = older.scale.K = 1.0
+        @test factors(Mera._renew_scales!(older)) == factors(info)
+        # unless it is a run with radiative transfer that states its own
+        older.rt = true; older.descriptor.rt = Dict(:X_fraction => 1.0)
+        @test Mera._renew_scales!(older).scale.nH ≈ info.scale.nH / 0.76
+    end
+
     @testset "viewdata" begin
         overview = viewdata(2, path=olddir, verbose=false)
         for dt in ("hydro", "particles")

@@ -103,7 +103,8 @@ Selection:
 File:
 - `fname = "output_"`: the start of the file name, as given to [`savedata`](@ref).
 - `regenerate_scales::Bool = true`: recompute the physical constants and unit scales with the
-  current Mera version. `false` keeps exactly what was stored.
+  current Mera version, for the composition of the gas that was saved (see
+  [`setcomposition!`](@ref)). `false` keeps exactly what was stored.
 
 Output:
 - `verbose::Bool = true`: print what is read.
@@ -180,8 +181,7 @@ function loaddata(output::Int; path::String="./",
     # current physical constants). This is the one part of load that is intentionally NOT byte-for-byte
     # with the saved file; pass regenerate_scales=false to keep exactly the stored constants/scale.
     if regenerate_scales
-        dataobject.info.constants = Mera.createconstants()
-        dataobject.info.scale = Mera.createscales(dataobject.info)
+        _renew_scales!(dataobject.info)
         dataobject.scale = dataobject.info.scale
     end
 

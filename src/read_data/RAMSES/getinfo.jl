@@ -431,7 +431,7 @@ end
 # the output records the composition, so the unit scales start from X = 0.76; an RT run that
 # states another X (a pure-hydrogen Strömgren test has X = 1) gets its own value instead.
 function _rt_composition!(info::InfoType)
-    info.rt || return info
+    info.rt && isdefined(info.descriptor, :rt) || return info
     X = get(info.descriptor.rt, :X_fraction, nothing)
     (X isa Real && 0 < X <= 1 && X != 0.76) || return info
     return setcomposition!(info; X_frac=X, mu=1/X)
