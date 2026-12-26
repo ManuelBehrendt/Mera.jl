@@ -78,6 +78,7 @@ end
             """)
         info = getinfo_athena(0, d, verbose=false)
         @test info.gamma == 1.4
+        @test getinfo(0, d; gamma=1.1, verbose=false).gamma == 1.1      # the keyword wins
         @test occursin("does not store physical units", capture_stdout(() -> getinfo_athena(0, d)))
         @test !occursin("physical units",
                         capture_stdout(() -> getinfo_athena(0, d; unit_density=1.67e-24)))
