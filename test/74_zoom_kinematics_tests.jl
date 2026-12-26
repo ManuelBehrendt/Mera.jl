@@ -6,6 +6,8 @@
 # reaching 2.35 R200c). The data-backed counterparts live in 73_arepo_realdata_validation.jl.
 # ==============================================================================
 
+using IndexedTables, Random   # used below; do not rely on another test file importing it
+
 # A minimal AREPO-like info: a scale where NO unit factor is 1, so a dropped or doubled
 # conversion cannot pass by coincidence (scale.kpc == 1 has hidden real bugs in this repo).
 # boxlen is deliberately NOT 1. With boxlen == 1 a radius expressed as a box fraction and the

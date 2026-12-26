@@ -128,6 +128,7 @@ if isempty(_focus)
         tinclude("103_defaults_tests.jl")           # data-free: the defaults that docs/src/llms.txt lists
         tinclude("104_documented_defaults_tests.jl")  # data-free: the defaults in the docstrings match the code
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
+        tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (synthetic snapshots + stdin-driven batch flows)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
         tinclude("67_center_hint_tests.jl")  # data-free: the getvar `center` reminder for frame-relative quantities
         tinclude("68_offaxis_api_tests.jl")  # data-free: off-axis API surface (slice alias, view-specifier error)
@@ -137,12 +138,13 @@ if isempty(_focus)
         tinclude("75_mask_equivalence_tests.jl")     # data-free metamorphic: getvar(mask=m) == getvar()[m] on every data type
         tinclude("76_public_fixtures_tests.jl")     # analytic oracles on the reproducible public RAMSES fixtures (self-guarded)
         tinclude("77_sinks_tests.jl")            # data-free: the sink-particle reader (synthetic csv is the oracle)
+        tinclude("52_pluto_reader_tests.jl")   # data-free: PLUTO format parsers; the parts with real runs are skipped without them
         tinclude("57_athena_reader_tests.jl")  # data-free: Athena++ .athdf reader contract (synthetic HDF5)
         tinclude("58_flash_reader_tests.jl")  # data-free: FLASH HDF5 PARAMESH reader contract (synthetic HDF5)
         tinclude("59_multicode_contract_tests.jl")  # data-free: cross-reader contract (PLUTO/Athena++/FLASH satisfy the same invariants)
         tinclude("60_gadget_reader_tests.jl")  # data-free: GADGET HDF5 particle reader contract (synthetic HDF5)
-        tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (synthetic snapshots + stdin-driven batch flows)
         tinclude("66_chombo_reader_tests.jl")  # data-free: Chombo/PLUTO-AMR reader contract (synthetic 2-level HDF5; leaf extraction + Orion mapping)
+        tinclude("72_gadget_logs_tests.jl")    # data-free: run-time logs of AREPO and GADGET (sfr.txt, info.txt, ...)
         tinclude("83_amrex_reader_tests.jl")          # data-free: AMReX/BoxLib container + Quokka layer (synthetic 2-level plotfile; geometry, leaves, temperature cascade, particles)
         tinclude("93_checking_claims_tests.jl")   # every block of docs/src/checking_claims.md runs and its checks are true (public data)
         tinclude("38_report_tests.jl")           # report cards, units, colormaps; the engine tests self-gate on data
@@ -170,7 +172,6 @@ if isempty(_focus)
     # ------------------------------------------------------------------------
     @testset "Core Functionality" begin
         tinclude("03_data_readers.jl")
-        tinclude("64_datautils_coverage_tests.jl")  # data-utils: viewdata/infodata/mera_convert (RAMSES fixture)
         tinclude("04_basic_calculations.jl")
         tinclude("05_derived_variables.jl")
     end
@@ -200,8 +201,6 @@ if isempty(_focus)
         tinclude("07_regions.jl")
         tinclude("63_region_coverage_tests.jl")       # RT/gravity/particle sub- & shellregion paths (cell modes, inverse partitions, uniform-grid branch)
         tinclude("71_info_initialization_tests.jl")   # every reader fills InfoType/scale/constants — no field left holding uninitialized memory
-        tinclude("52_pluto_reader_tests.jl")          # PLUTO code frontend (multi-code reader): data-free format parsers + 3D Sedov fixture; analysis layer runs unchanged
-        tinclude("72_gadget_logs_tests.jl")           # data-free: AREPO/GADGET run-time ASCII logs (sfr.txt, info.txt, …)
     end
 
     # ------------------------------------------------------------------------
