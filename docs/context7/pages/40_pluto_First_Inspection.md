@@ -166,7 +166,7 @@ size(proj.maps[:sd])
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="PLUTO Sedov blast, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:inferno)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [code units]")
 fig
 ```

@@ -119,7 +119,7 @@ per cell instead and there is nothing to set.
 `:nH` is a separate question and needs no change here: it uses the hydrogen **mass fraction**,
 and 0.76 is the primordial value AREPO assumes.
 
-## 5. Projection: why the weighting matters here
+## 6. Projection: why the weighting matters here
 
 A grid code projects a cell over the area it covers. A moving-mesh cell has no fixed footprint, so
 Mera has to **deposit** it, and you choose how. The choice is visible, not cosmetic:
@@ -159,7 +159,7 @@ lo, hi = quantile(vec(L), 0.90), quantile(vec(L), 0.999)
 fig = Figure(size=(660, 610))
 ax  = Axis(fig[1,1]; title="AREPO cluster merger, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, L'; colormap=:magma, colorrange=(lo, hi))
+hm = heatmap!(ax, L; colormap=:magma, colorrange=(lo, hi))
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```

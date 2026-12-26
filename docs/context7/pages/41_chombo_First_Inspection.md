@@ -23,26 +23,31 @@ The run here is a collapsing isothermal sphere: a dense core, refined where the 
 
 `quicklook` reads the gas, projects it along each axis, builds a density-temperature diagram and
 prints a summary. Unlike many formats, this one already stores its data in CGS, so there are no
-unit constants to supply.
+unit constants to supply. Two other things are missing in the file, and the call gives them: the
+adiabatic index γ of the run and the composition of its gas.
 
 ```julia
 using Mera, CairoMakie
 
 path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "CHOMBO/chombo_3d/IsothermalSphere")
-ql = quicklook(0; path=path);
+
+# The gas is isothermal, which this run gets from an adiabatic index just above 1,
+# and it is molecular: X = 0.71, mu = 2.33.
+ql = quicklook(0; path, gamma=1.0001, X_frac=0.71, mu=2.33);
 ```
 
 ```julia
 quicklookplot(ql)
 ```
 
-A dense core in the middle of a small box. The numbers are physical straight away: about
-1.2 solar masses inside 0.12 parsec.
+A dense, cold core in the middle of a small box: about 1.2 solar masses of gas at 9 K inside
+0.12 parsec.
 
 ## 2. The details: `getinfo`
 
 ```julia
-info = getinfo(0, path);
+info = getinfo(0, path; gamma=1.0001);
+setcomposition!(info; X_frac=0.71, mu=2.33);
 ```
 
 ```julia
@@ -106,16 +111,18 @@ extrema(getvar(gas, :rho, :nH))     # hydrogen number density, cm^-3
 ```
 
 `:nH` converts a mass density to a hydrogen number density, which needs the hydrogen **mass
-fraction**. No simulation format records it, so Mera starts from the RAMSES value, X = 0.76. If
-your run assumes something else, say so once and everything downstream follows:
+fraction**. The format does not record it, so we gave it above, together with μ. Without
+`setcomposition!` Mera starts from the RAMSES values, X = 0.76 and μ = 1.32.
 
-```julia
-setcomposition!(info; X_frac=0.711, mu=0.614)   # for example, PLUTO defaults
-```
+The temperature is flat, 9 K in every cell, because this is an *isothermal* sphere. That is also
+why the phase diagram above is a single line rather than a cloud: the setup fixes the temperature,
+so there is no thermal structure to show.
 
-The temperature here is flat, 25970 K per unit μ in every cell, because this is an *isothermal*
-sphere. That is also why the phase diagram above is a single line rather than a cloud: the setup
-fixes the temperature, so there is no thermal structure to show.
+!!! warning "The temperature needs the γ of the run"
+    The file holds the energy of the gas, and its pressure follows from the energy with γ. A code
+    keeps gas isothermal with a γ just above 1, here 1.0001. The sound speed shows that this is the
+    right one: `getvar(gas, :cs, :km_s)` gives exactly 0.18 km/s. Without the keyword Mera assumes
+    5/3 and says so, and the same gas would seem to have 60 000 K.
 
 ```julia
 extrema(getvar(gas, :gpot))         # the stored gravitational potential
@@ -135,7 +142,7 @@ size(proj.maps[:sd])
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="Isothermal sphere, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:magma)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:magma)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [g/cm²]")
 fig
 ```

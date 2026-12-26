@@ -131,7 +131,7 @@ size(proj.maps[:sd])
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="GADGET gas, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]' .+ 1e-12); colormap=:magma)
+hm = heatmap!(ax, log10.(proj.maps[:sd] .+ 1e-12); colormap=:magma)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```

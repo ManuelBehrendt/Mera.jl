@@ -64,7 +64,7 @@ info.time * info.scale.Gyr          # snapshot time in Gyr
 capabilities(info)
 ```
 
-## 3. Load the gas, and look at the refinement
+## 4. Load the gas, and look at the refinement
 
 ```julia
 gas = gethydro(info);
@@ -82,7 +82,7 @@ gas.data
 msum(gas, :Msol)                    # total gas mass
 ```
 
-## 4. Temperature and density
+## 5. Temperature and density
 
 Most formats do not store a temperature, so Mera derives it from pressure and density. That
 needs the mean molecular weight, and **FLASH records it**: `eos_singlespeciesa` in the runtime
@@ -114,10 +114,11 @@ recorded mean charge do not describe a pure hydrogen-helium mix, so any value wo
 invention. The error is about 1%, and if your run assumes something else, state it:
 
 ```julia
-setcomposition!(info; X_frac=0.75)   # mu stays as the file recorded it
+mu = info.scale.T / info.scale.T_mu          # the mean molecular weight that the file recorded
+setcomposition!(info; X_frac=0.75, mu=mu)    # without `mu` it would become 1/X_frac
 ```
 
-## 5. A projection
+## 6. A projection
 
 ```julia
 proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
@@ -128,7 +129,7 @@ size(proj.maps[:sd])
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="FLASH GasSloshing, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:inferno)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```
