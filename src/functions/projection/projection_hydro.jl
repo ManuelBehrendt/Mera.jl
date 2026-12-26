@@ -1871,7 +1871,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
         
         # Apply z-range masking with improved thin range handling. Cell c of level l covers
         # [c-1, c]/2^l, so the cells that reach into [lo, hi] are floor(lo*2^l)+1 to ceil(hi*2^l),
-        # the same rule as for the picture axes (prep_level_range).
+        # the same rule as for the picture axes.
         if rangez[1] != rangez[2]
             # Normal range case: rangez[1] != rangez[2]
             if rangez[1] != 0.
@@ -1991,48 +1991,6 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
         
         return data_dict, xval, yval, leveldata, weightval, imaps
 end
-
-
-
-function prep_level_range(direction, level, ranges, lmin)
-
-    if direction == :z
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[1] * 2^level)  + 1
-        rl2 = ceil(Int,  ranges[2] * 2^level)  
-        rl3 = floor(Int, ranges[3] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[4] * 2^level) 
-
-
-    elseif direction == :y
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[1] * 2^level)  + 1
-        rl2 = ceil(Int,  ranges[2] * 2^level) 
-        rl3 = floor(Int, ranges[5] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[6] * 2^level) 
-
-
-    elseif direction == :x
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[3] * 2^level) + 1
-        rl2 = ceil(Int,  ranges[4] * 2^level) 
-        rl3 = floor(Int, ranges[5] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[6] * 2^level) 
-
-
-    end
-
-    # range of current level grid
-    new_level_range1 = range(rl1, stop=rl2, length=(rl2-rl1)+1  )
-    new_level_range2 = range(rl3, stop=rl4, length=(rl4-rl3)+1  )
-
-    # length of current level grid
-    length_level1=length( new_level_range1 )+1
-    length_level2=length( new_level_range2 )+1
-
-    return new_level_range1, new_level_range2, length_level1, length_level2
-end
-
 
 function check_mask(dataobject, mask, verbose)
     skipmask=true
