@@ -10,9 +10,13 @@ const CHUNK_VALUES = Ref(2^20)          # values per chunk: 8 MiB for Float64 or
 
 const Chunks{T} = Vector{Vector{T}}
 
+# How many values chunk number k takes. The first ones are small: Julia counts reserved memory too, and
+# a load of a few cells would spend its time on garbage collection if it reserved large chunks.
+chunk_capacity(k, chunk) = min(chunk, 2^12 << min(k - 1, 40))
+
 function push_chunked!(c::Chunks{T}, x, chunk::Int) where {T}
-    if isempty(c) || length(c[end]) == chunk
-        push!(c, sizehint!(T[], chunk))
+    if isempty(c) || length(c[end]) == chunk_capacity(length(c), chunk)
+        push!(c, sizehint!(T[], chunk_capacity(length(c) + 1, chunk)))
     end
     push!(c[end], x)
     return c
@@ -21,10 +25,14 @@ end
 nvalues(c::Chunks) = sum(length, c; init=0)
 
 # Keep the first n values.
-function truncate_chunks!(c::Chunks, n::Integer, chunk::Int)
-    nfull, rest = divrem(n, chunk)
-    resize!(c, nfull + (rest > 0))
-    rest > 0 && resize!(c[end], rest)
+function truncate_chunks!(c::Chunks, n::Integer)
+    k = 0
+    while n > 0
+        k += 1
+        n -= length(c[k])
+    end
+    resize!(c, k)
+    n < 0 && resize!(c[k], length(c[k]) + n)
     return c
 end
 
@@ -44,9 +52,9 @@ ncells(parts::Vector{CellColumns}) = sum(ncells, parts; init=0)
 
 # Undo the cells a file added, to read the file again.
 function drop_cells!(c::CellColumns, n::Integer)
-    foreach(v -> truncate_chunks!(v, n, c.chunk), c.vars)
-    foreach(v -> truncate_chunks!(v, n, c.chunk), c.pos)
-    nvalues(c.cpus) > n && truncate_chunks!(c.cpus, n, c.chunk)
+    foreach(v -> truncate_chunks!(v, n), c.vars)
+    foreach(v -> truncate_chunks!(v, n), c.pos)
+    nvalues(c.cpus) > n && truncate_chunks!(c.cpus, n)
     return c
 end
 
@@ -120,7 +128,8 @@ end
 
 # Julia frees dropped chunks only in a full collection, and a young one does not reach them: they
 # were made during the read. Without collections, the table phase holds the chunks and the finished
-# columns at once. A full collection takes some 10 to 100 ms, so it runs once this much is dropped.
+# columns at once. A full collection takes some 10 to 100 ms, so it runs once this much is dropped,
+# and a small load, which takes a few ms, leaves its chunks to Julia.
 const FREE_EVERY_BYTES = Ref(2^29)      # 512 MiB (tests use 0)
 
 """

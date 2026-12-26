@@ -27,13 +27,26 @@ using Random
         foreach(x -> Mera.push_chunked!(c, x, 3), 1:10)
         @test length.(c) == [3, 3, 3, 1]
         @test Mera.nvalues(c) == 10
-        Mera.truncate_chunks!(c, 7, 3)
+        Mera.truncate_chunks!(c, 7)
         @test length.(c) == [3, 3, 1]
-        Mera.truncate_chunks!(c, 6, 3)
+        Mera.truncate_chunks!(c, 6)
         @test length.(c) == [3, 3]
         foreach(x -> Mera.push_chunked!(c, x, 3), 20:21)
         @test Mera.join_chunks!(c) == [1:6; 20:21]
         @test all(isempty, c)
+
+        # the first chunks are small and double in size, up to the full one
+        @test Mera.chunk_capacity.((1, 2, 3, 9, 10, 1000), 2^20) == (2^12, 2^13, 2^14, 2^20, 2^20, 2^20)
+        c = Vector{Int}[]
+        foreach(x -> Mera.push_chunked!(c, x, 10_000), 1:30_000)
+        @test length.(c) == [4096, 8192, 10_000, 7712]
+        for n in (30_000, 12_289, 12_288, 4097, 1)                    # drop values, then add some again
+            Mera.truncate_chunks!(c, n)
+            @test Mera.nvalues(c) == n && reduce(vcat, c) == 1:n
+        end
+        foreach(x -> Mera.push_chunked!(c, x, 10_000), 2:5000)
+        @test length.(c) == [4096, 904] && Mera.join_chunks!(c) == 1:5000
+        @test isempty(Mera.truncate_chunks!([[1, 2], [3]], 0))
 
         # a reader undoes what a file added before it gave up
         cells = with_chunks(() -> Mera.CellColumns(2, true), 2, 0)
@@ -120,5 +133,9 @@ using Random
         end
         @test all(==(1e10), getvar(floor, :rho, unit = :standard))
         @test all(==(1e10), getvar(floor, :p, unit = :standard))
+        # a small region reserves little memory, not a large chunk per column and thread
+        region = (xrange = [0.4, 0.42], yrange = [0.4, 0.42], zrange = [0.4, 0.42], verbose = false, show_progress = false)
+        gethydro(info; region...)
+        @test (@allocated gethydro(info; region...)) < 2^25
     end
 end

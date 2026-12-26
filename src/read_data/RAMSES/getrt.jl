@@ -120,7 +120,6 @@ function getrt(dataobject::InfoType;
     names_constr = preptablenames_rt(dataobject.rt_variable_list, nvar_list, read_cpu, isamr)
 
     data = cells_table(cells, nvar_corr, nvar_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
-    GC.gc()
 
     printtablememory(data, verbose)
 

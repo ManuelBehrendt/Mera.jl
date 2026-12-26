@@ -261,10 +261,8 @@ function gethydro(dataobject::InfoType;
     end
 
     # ═══════════════════════════════════════════════════════════════════════════
-    # MEMORY CLEANUP AND RESULT PREPARATION
+    # RESULT PREPARATION
     # ═══════════════════════════════════════════════════════════════════════════
-    
-    GC.gc()
 
     printtablememory(data, verbose)
 
