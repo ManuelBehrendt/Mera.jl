@@ -444,27 +444,30 @@ function Mera.gridoverlay!(ax, go; color=(:white, 0.3), linewidth::Real=0.4)
 end
 
 # ── overviewplot: one-figure visual statistics overview (AMR cells / particles) ──────────────
-# weighted 1-D histogram of the finite entries of `x` into `nb` equal bins (weights `w`, or counts)
-function _ov_hist1d(x, w, nb)
-    m = isfinite.(x); xs = x[m]; ws = w === nothing ? ones(length(xs)) : w[m]
-    isempty(xs) && return Float64[], Float64[]
-    lo, hi = extrema(xs); hi == lo && (hi = lo + 1)
-    edges = range(lo, hi; length=nb + 1); h = zeros(nb)
-    @inbounds for k in eachindex(xs)
-        b = clamp(searchsortedlast(edges, xs[k]), 1, nb); h[b] += ws[k]
-    end
-    return collect((edges[1:end-1] .+ edges[2:end]) ./ 2), h
+# which values of `x` can be drawn on an axis, linear or logarithmic
+_ov_usable(x, log) = log ? isfinite.(x) .& (x .> 0) : isfinite.(x)
+# the bin edges for the values `x`, and the bin of each value. The edges of a logarithmic axis are
+# returned as log10, like the values on the axis. Same edges as in `profile` and `phase`, so data with
+# one value up to rounding (isothermal gas) fill one bin.
+function _ov_bins(x, nb, log)
+    edges::Vector{Float64} = Mera._bin_edges(x, nothing, log ? :log : :linear, nb; verbose=false)
+    return (log ? log10.(edges) : edges), [clamp(searchsortedlast(edges, v), 1, nb) for v in x]
 end
-# weighted 2-D histogram (x,y already in the desired axis space, e.g. log10)
-function _ov_hist2d(x, y, w, nb)
-    m = isfinite.(x) .& isfinite.(y); xs = x[m]; ys = y[m]; ws = w === nothing ? ones(length(xs)) : w[m]
-    isempty(xs) && return Float64[], Float64[], zeros(nb, nb)
-    xlo, xhi = extrema(xs); ylo, yhi = extrema(ys); xhi == xlo && (xhi = xlo + 1); yhi == ylo && (yhi = ylo + 1)
-    xe = range(xlo, xhi; length=nb + 1); ye = range(ylo, yhi; length=nb + 1); H = zeros(nb, nb)
-    @inbounds for k in eachindex(xs)
-        i = clamp(searchsortedlast(xe, xs[k]), 1, nb); j = clamp(searchsortedlast(ye, ys[k]), 1, nb); H[i, j] += ws[k]
-    end
-    return collect((xe[1:end-1] .+ xe[2:end]) ./ 2), collect((ye[1:end-1] .+ ye[2:end]) ./ 2), H
+_ov_mid(edges) = (edges[1:end-1] .+ edges[2:end]) ./ 2
+# weighted 1-D histogram of `x` in `nb` bins (weights `w`, or counts): the bin centres and the sums
+function _ov_hist1d(x, w, nb; log=false)
+    use = findall(_ov_usable(x, log)); isempty(use) && return Float64[], Float64[]
+    edges, bin = _ov_bins(x[use], nb, log); h = zeros(nb)
+    for (k, b) in zip(use, bin); h[b] += w === nothing ? 1.0 : w[k]; end
+    return _ov_mid(edges), h
+end
+# the same in two dimensions, `log` says which of the axes are logarithmic
+function _ov_hist2d(x, y, w, nb; log=(false, false))
+    use = findall(_ov_usable(x, log[1]) .& _ov_usable(y, log[2])); H = zeros(nb, nb)
+    isempty(use) && return Float64[], Float64[], H
+    (xe, i), (ye, j) = _ov_bins(x[use], nb, log[1]), _ov_bins(y[use], nb, log[2])
+    for (k, a, b) in zip(use, i, j); H[a, b] += w === nothing ? 1.0 : w[k]; end
+    return _ov_mid(xe), _ov_mid(ye), H
 end
 _ov_loghm(H) = map(v -> v > 0 ? log10(v) : NaN, H)   # log10 with empty bins → NaN (transparent)
 
@@ -485,15 +488,15 @@ function Mera._plot_overview(gas::Mera.HydroDataType; size=(960, 720))
     fig = Makie.Figure(; size=size, fontsize=13)
     Makie.Label(fig[0, 1:2], "Mera overview - hydro: $(n) cells, levels $(lmin)-$(lmax), " *
                 "Mtot = $(round(sum(mass), sigdigits=4)) Msol"; fontsize=16, font=:bold)
-    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10)
+    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
-    a2 = Makie.Axis(fig[1,2]; title="mass per level", xlabel="level", ylabel="M [M⊙]", yscale=log10)
+    a2 = Makie.Axis(fig[1,2]; title="mass per level", xlabel="level", ylabel="M [M⊙]", yscale=log10, xticks=levs)
     Makie.barplot!(a2, levs[pop], max.(mpl[pop], eps()); color=:darkorange)
     a3 = Makie.Axis(fig[2,1]; title="density PDF (mass-weighted)", xlabel="log₁₀ nH [cm⁻³]", ylabel="M [M⊙]")
-    c, h = _ov_hist1d(log10.(nH), mass, 50); !isempty(c) && Makie.stairs!(a3, c, h; step=:center, color=:black)
+    c, h = _ov_hist1d(nH, mass, 50; log=true); !isempty(c) && Makie.stairs!(a3, c, h; step=:center, color=:black)
     if T !== nothing
         a4 = Makie.Axis(fig[2,2][1,1]; title="ρ–T phase (mass-weighted)", xlabel="log₁₀ nH [cm⁻³]", ylabel="log₁₀ T [K]")
-        xc, yc, H = _ov_hist2d(log10.(nH), log10.(T), mass, 60)
+        xc, yc, H = _ov_hist2d(nH, T, mass, 60; log=(true, true))
         hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:inferno)
         Makie.Colorbar(fig[2,2][1,2], hm; label="log₁₀ M [M⊙]", width=10)
     else
@@ -514,7 +517,7 @@ function Mera._plot_overview(p::Mera.PartDataType; size=(960, 720))
                     xticks=(Float64.(fams), string.(fams)))
     Makie.barplot!(a1, Float64.(fams), max.(counts, 1); color=:teal)
     a2 = Makie.Axis(fig[1,2]; title="mass distribution", xlabel="log₁₀ m [M⊙]", ylabel="N", yscale=log10)
-    c, h = _ov_hist1d(log10.(m[m .> 0]), nothing, 50); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
+    c, h = _ov_hist1d(m, nothing, 50; log=true); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
     a3 = Makie.Axis(fig[2,1][1,1]; title="projected density (x–y)", xlabel="x [kpc]", ylabel="y [kpc]", aspect=Makie.DataAspect())
     xc, yc, H = _ov_hist2d(x, y, nothing, 80); hm = Makie.heatmap!(a3, xc, yc, _ov_loghm(H); colormap=:viridis)
     Makie.Colorbar(fig[2,1][1,2], hm; label="log₁₀ N", width=10)
@@ -537,14 +540,14 @@ function Mera._plot_overview(grav::Mera.GravDataType; size=(960, 720))
     epot = Mera.getvar(grav, :epot)            # gravitational potential (code; negative = bound)
     fig = Makie.Figure(; size=size, fontsize=13)
     Makie.Label(fig[0, 1:2], "Mera overview - gravity: $(n) cells, levels $(lmin)-$(lmax)"; fontsize=16, font=:bold)
-    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10)
+    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
     a2 = Makie.Axis(fig[1,2]; title="acceleration |a| (code)", xlabel="log10 |a|", ylabel="N", yscale=log10)
-    c, h = _ov_hist1d(log10.(amag[amag .> 0]), nothing, 50); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
+    c, h = _ov_hist1d(amag, nothing, 50; log=true); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
     a3 = Makie.Axis(fig[2,1]; title="potential epot (code)", xlabel="epot", ylabel="N", yscale=log10)
     c2, h2 = _ov_hist1d(epot, nothing, 50); !isempty(c2) && Makie.stairs!(a3, c2, max.(h2, 0.5); step=:center, color=:black)
     a4 = Makie.Axis(fig[2,2][1,1]; title="|a| - potential", xlabel="log10 |a| (code)", ylabel="epot (code)")
-    xc, yc, H = _ov_hist2d(log10.(amag), epot, nothing, 60); hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:viridis)
+    xc, yc, H = _ov_hist2d(amag, epot, nothing, 60; log=(true, false)); hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:viridis)
     Makie.Colorbar(fig[2,2][1,2], hm; label="log10 N", width=10)
     return fig
 end

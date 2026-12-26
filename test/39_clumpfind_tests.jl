@@ -281,6 +281,11 @@
                 fo = overviewplot(gas); @test occursin("Figure", string(typeof(fo)))
                 po = getparticles(info, verbose=false, show_progress=false)
                 fp = overviewplot(po); @test occursin("Figure", string(typeof(fp)))
+                # isothermal gas fills one row of the phase diagram, not the whole axis with rounding noise
+                ext = Base.get_extension(Mera, :MeraMakieExt)
+                x = 10.0 .^ range(-2, 2, length=1000); T = (x .* 0.7 ./ 3) ./ x
+                _, _, H = ext._ov_hist2d(x, T, nothing, 60; log=(true, true))
+                @test length(unique(T)) > 1 && sum(H) == 1000 && count(>(0), sum(H; dims=1)) == 1
             end
             # empty catalog refuses to plot with a clear message
             empty = clumpfind(gas, :rho; threshold=1e30, threshold_unit=:nH, linking_length=0.5)
