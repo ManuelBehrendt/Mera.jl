@@ -105,35 +105,9 @@ function infodata(output::Int;
 
     # check if request exists
     if datatype == :nothing
-        find_dt_flag = true
-        if "hydro" in fkeys && find_dt_flag
-            dtype = "hydro"
-            find_dt_flag = false
-        end
-
-        if "particles" in fkeys && find_dt_flag
-            dtype = "particles"
-            find_dt_flag = false
-        end
-
-        if "clumps" in fkeys && find_dt_flag
-            dtype = "clumps"
-            find_dt_flag = false
-        end
-
-        if "gravity" in fkeys && find_dt_flag
-            dtype = "gravity"
-            find_dt_flag = false
-        end
-
-        if "rt" in fkeys && find_dt_flag
-            dtype = "rt"
-            find_dt_flag = false
-        end
-
-        if find_dt_flag
-            error("No datatype found...")
-        end
+        stored = filter(in(fkeys), ["hydro", "particles", "clumps", "gravity", "rt", "sinks"])
+        isempty(stored) && error("No datatype found...")
+        dtype = first(stored)
     else
         if string(datatype) in fkeys
             dtype = string(datatype)

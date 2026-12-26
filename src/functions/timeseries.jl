@@ -33,7 +33,8 @@ stays bounded — suited to a laptop with limited RAM. Loading respects
 - `outputs = :all` : `:all`, a range (`1:10`), or an explicit vector of output numbers.
   Numbers not present on disk are skipped.
 - `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of
-  raw RAMSES outputs.
+  raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect,
+  a Mera file holds the cells it was saved with.
 - `loader = nothing` : custom `info -> data` to fully control loading (overrides
   `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
 - `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
@@ -54,11 +55,13 @@ ts = timeseries("/data/sim/timeseries_sedov3d", d -> (
         rho_max = maximum(getvar(d, :rho)),
      ))
 
-# same, but from mera files and only every region of interest (less RAM)
+# the mass in the inner region, from mera files
 ts = timeseries("/data/sim/timeseries_sedov3d_mera",
                 d -> msum(d, :Msol);
                 mera_files=true, xrange=[0.4,0.6], yrange=[0.4,0.6], zrange=[0.4,0.6])
 ```
+
+Makie exports a function of the same name: with `using Mera, CairoMakie`, write `Mera.timeseries(...)`.
 
 See also [`checkoutputs`](@ref), [`gettime`](@ref), [`gethydro`](@ref), [`loaddata`](@ref).
 
@@ -83,6 +86,11 @@ function timeseries(path::String, reducer;
     sel = _timeseries_outputs(path; mera_files=mera_files, outputs=outputs)
     isempty(sel) && error("timeseries: no matching outputs found in \"$path\" " *
                           "(mera_files=$mera_files, outputs=$outputs).")
+
+    if mera_files && loader === nothing && (lmax !== nothing || smallr != 0)
+        @warn "timeseries: `lmax` and `smallr` have no effect with mera files, which hold the cells " *
+              "they were saved with."
+    end
 
     verbose && println("timeseries: $(length(sel)) snapshot(s) from \"$path\" " *
                        "($(mera_files ? "mera files" : "$(detect_simcode(path)) outputs"), :$datatype)")
@@ -142,10 +150,12 @@ end
 # --- loading -------------------------------------------------------------------------
 function _timeseries_load(n, path, datatype, mera_files, loader;
                           lmax, xrange, yrange, zrange, center, range_unit, smallr)
-    # mera files carry their own info — load directly, no RAMSES getinfo on this path
-    mera_files && return loaddata(n, path, datatype; verbose=false)
+    if mera_files && loader === nothing
+        return loaddata(n, path, datatype; xrange=xrange, yrange=yrange, zrange=zrange,
+                        center=center, range_unit=range_unit, verbose=false)
+    end
 
-    info = getinfo(n, path; verbose=false)
+    info = mera_files ? infodata(n, path; verbose=false) : getinfo(n, path; verbose=false)
     loader === nothing || return loader(info)
 
     lvl = lmax === nothing ? info.levelmax : lmax

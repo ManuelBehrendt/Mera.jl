@@ -174,13 +174,13 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
 
         # auto-detect priority for files that carry only one (non-hydro) datatype
         autod = mktempdir()
-        for (num, grp) in ((11, "particles"), (12, "clumps"), (13, "gravity"), (14, "rt"))
+        for (num, grp) in ((11, "particles"), (12, "clumps"), (13, "gravity"), (14, "rt"), (15, "sinks"))
             fn = joinpath(autod, Mera.outputname("output_", num) * ".jld2")
             jldopen(fn, "w") do f
                 f[grp * "/info"] = info
             end
         end
-        for num in (11, 12, 13, 14)
+        for num in 11:15
             ia = infodata(num, path=autod, verbose=false)
             @test ia isa Mera.InfoType && ia.boxlen ≈ info.boxlen
         end
