@@ -357,17 +357,17 @@ legend(loc="upper right"); title("Ionization balance (Γ·n_HI vs α·n_e·n_HII
 `getinfo` parsed the RT descriptor (`info_rt`) into `info.descriptor.rt`: the unit factors
 `unit_np`/`unit_pf`, the per-group `group_egy`, and `rtPhotonGroups` (cross-sections, band edges).
 Two ways to physical units: **dedicated cgs symbols** (`:Np1_cgs`, `:Fmag1_cgs`,
-`:rad_energy_density`, these return fixed cgs and ignore a unit argument), and the general
-`getvar(obj, :var, :unit)` route for plain quantities (as we used for radius in kpc). We lead with
-the radiation energy density `u = Np·unit_np·egy`, it carries the eV factor and is genuinely
-`~10⁻¹³ erg cm⁻³`. (Here `Np1_cgs` happens to equal the code value only because `unit_np≈1` in
-this run.)
+`:rad_energy_density`), which are always in the same cgs unit and need no unit argument, and the
+general `getvar(obj, :var, :unit)` route for plain quantities (as we used for radius in kpc). We lead
+with the radiation energy density, the photon density of each group times its mean photon energy,
+here a few `10⁻¹⁴ erg cm⁻³` at most. RAMSES-RT stores the photon density times the reduced light
+speed, `c̃·N`, so `:Np1_cgs` divides the stored `:Np1` by `c̃`: in this run it is a third of it.
 
 ```julia
 @show info.descriptor.rt[:group_egy]
 @show info.descriptor.rtPhotonGroups[1]                 # band 1: egy_eV, csn_cm2, cse_cm2
 @show maximum(getvar(rt, :rad_energy_density))          # [erg cm^-3]
-@show extrema(getvar(rt, :Np1_cgs))                     # = code value here only (unit_np≈1)
+@show extrema(getvar(rt, :Np1_cgs))                     # [photons cm^-3]
 um = projection(rt, :rad_energy_density, mode=:sum, verbose=false, show_progress=false)
 show_map(um.maps[:rad_energy_density]; logscale=true, cmap="magma",
          clabel=L"$\log_{10}\,\Sigma\,u_{\rm rad}\,V$", ttl="Radiation energy density (Σ over column)")

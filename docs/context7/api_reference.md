@@ -52,6 +52,10 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     This `center` is a different argument from the `center` that places a region, as in `sphere(10; center=[:bc])`. For positions `:x`, `:y`, `:z` the corner is right: they are the simulation's own coordinates. For radii, rotation and angular momentum it is almost never meant, and gives a plausible but wrong number, so Mera reminds you once per quantity. Give the same origin as the region.
 
 
+!!! note "A unit has to fit its quantity"
+    A unit of another kind, such as `:km_s` for `:T`, is an error. A squared velocity (`:v2`, `:vx2`, …) takes the unit of a velocity, `:km_s` for km²/s², or a squared one, `:km2_s2` for the same. Quantities of the radiative transfer that are in a physical unit already (`:n_HII` in cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit and accept only its name.
+
+
 !!! note "`:mass` and `:volume` count only the part inside a region"
     A selection made with a region value, `subregion(gas, sphere(10))`, stores for each cell the fraction that lies inside (`:fraction`). `:volume` and `:mass` use it, so totals are the amounts inside the boundary, and neighbouring regions add up exactly. Selections by the loaders' ranges or the older `subregion(gas, :sphere; ...)` keep whole cells.
 
@@ -3473,51 +3477,33 @@ Conservative interactive mode for large files interactive*mera*converter("/data/
 ### `optimize_mera_io`
 
 ```julia
-optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false)
+optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false) -> Bool
 ```
 
-Automatically optimize Mera I/O settings based on your simulation characteristics.
+Recommend a buffer size for the files of an output and store it in environment variables: 32 KB below 50 files, 64 KB below 200, 128 KB below 500, 256 KB below 1000, 512 KB above.
 
-This is the easiest way to get optimal performance - just provide your simulation  path and output number, and Mera will analyze your data and apply the best settings.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Arguments**
 
-  * `simulation_path`: Path to your RAMSES simulation directory
-  * `output_num`: Output number to analyze (e.g., 300)
-  * `benchmark=false`: Set to `true` to run performance benchmarks for fine-tuning
-  * `quiet=false`: Set to `true` to suppress output messages
+  * `simulation_path`: the folder with the RAMSES outputs
+  * `output_num`: the number of the output, e.g. 300
+  * `benchmark=false`: also time one load for each buffer size, see [`benchmark_mera_io`](@ref)
+  * `quiet=false`: print nothing
 
 **Returns**
 
-  * `true` if optimization was successful, `false` otherwise
+  * `true` when the settings were stored, `false` when the output could not be analysed
 
 **Examples**
 
 ```julia
-# Basic automatic optimization
-optimize_mera_io("/path/to/simulations/mw_L10", 300)
+optimize_mera_io("/path/to/simulation", 300)
 
-# With benchmarking for maximum performance
-optimize_mera_io("/path/to/simulations/mw_L10", 300, benchmark=true)
-
-# Quiet mode for scripts
-optimize_mera_io("/path/to/sim", 300, quiet=true)
+optimize_mera_io("/path/to/simulation", 300, quiet=true)
 ```
-
-**What it does**
-
-1. Analyzes your simulation (file count, sizes, AMR structure)
-2. Recommends optimal buffer size based on simulation characteristics
-3. Enables file metadata caching for faster repeat operations
-4. Optionally benchmarks different settings to find the absolute best performance
-
-**Simulation size recommendations**
-
-  * Small (< 50 files): 32KB buffer
-  * Medium (50-200 files): 64KB buffer
-  * Large (200-500 files): 128KB buffer
-  * Very large (500-1000 files): 256KB buffer
-  * Huge (> 1000 files): 512KB buffer
 
 ### `configure_mera_io`
 
@@ -3525,38 +3511,25 @@ optimize_mera_io("/path/to/sim", 300, quiet=true)
 configure_mera_io(; buffer_size="auto", cache=true, large_buffers=true, show_config=true)
 ```
 
-Manually configure Mera I/O settings with user-friendly parameters.
+Store I/O settings by hand in the environment variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and `MERA_LARGE_BUFFERS`.
+
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Arguments**
 
-  * `buffer_size`: Buffer size as string ("32KB", "64KB", "128KB", "256KB", "512KB") or "auto"
-  * `cache=true`: Enable file metadata caching for faster repeat operations
-  * `large_buffers=true`: Enable large buffer optimizations
-  * `show_config=true`: Display the applied configuration
+  * `buffer_size`: one of "16KB", "32KB", "64KB", "128KB", "256KB", "512KB", "1MB", "2MB", or "auto" for 64KB
+  * `cache=true`, `large_buffers=true`: the two switches
+  * `show_config=true`: print the settings
 
 **Examples**
 
 ```julia
-# Use 128KB buffer with caching
 configure_mera_io(buffer_size="128KB")
 
-# Disable caching
 configure_mera_io(buffer_size="64KB", cache=false)
-
-# Maximum performance for very large simulations
-configure_mera_io(buffer_size="512KB", cache=true, large_buffers=true)
-
-# Minimal settings for small simulations
-configure_mera_io(buffer_size="32KB", large_buffers=false)
 ```
-
-**Buffer size recommendations**
-
-  * `"32KB"`: Small simulations (< 50 CPU files)
-  * `"64KB"`: Medium simulations (50-200 CPU files) - Default
-  * `"128KB"`: Large simulations (200-500 CPU files)
-  * `"256KB"`: Very large simulations (500-1000 CPU files)
-  * `"512KB"`: Huge simulations (> 1000 CPU files)
 
 Returns `true`.
 
@@ -3566,9 +3539,11 @@ Returns `true`.
 show_mera_config()
 ```
 
-Display current Mera I/O configuration settings.
+Print the I/O settings that [`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
 
-Shows buffer size, caching status, and performance-related settings in a  user-friendly format.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Example**
 
@@ -3591,9 +3566,11 @@ Returns `nothing`.
 reset_mera_io()
 ```
 
-Reset Mera I/O settings to default values.
+Set the I/O settings of [`configure_mera_io`](@ref) back to their defaults and empty the cache.
 
-This clears any custom buffer sizes, disables optimizations, and clears the cache. Useful if you want to start fresh or if you're experiencing issues.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Example**
 
@@ -3615,9 +3592,11 @@ Returns `nothing`.
 mera_io_status()
 ```
 
-Quick status check of Mera I/O configuration and performance.
+Return the settings of [`show_mera_config`](@ref) as one line of text.
 
-Returns a summary of current settings and cache performance in a compact format.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Example**
 
@@ -3633,9 +3612,13 @@ benchmark_mera_io(simulation_path::String, output_num::Int;
                  test_sizes=["32KB", "64KB", "128KB", "256KB"])
 ```
 
-Benchmark different I/O configurations to find optimal settings for your specific simulation.
+Load the levels up to 6 of an output once for each buffer size, print the times and store the size of the fastest load, see [`benchmark_buffer_sizes`](@ref).
 
-This function tests various buffer sizes with your actual data to determine which configuration gives the best performance on your system.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
+
+To measure how fast your storage and your threads read an output, use [`run_reading_benchmark`](@ref).
 
 **Arguments**
 
@@ -3657,56 +3640,58 @@ results = benchmark_mera_io("/path/to/simulation", 300)
 results = benchmark_mera_io("/path/to/simulation", 300, 
                            test_sizes=["64KB", "128KB", "256KB", "512KB"])
 
-# Access results
-optimal_buffer = results["optimal_buffer_size"]
-performance_gain = results["performance_improvement"]
+results["optimal_buffer_size"]
 ```
-
-**What it does**
-
-1. Tests each buffer size with your actual simulation data
-2. Measures getinfo() and gethydro() performance
-3. Identifies the optimal buffer size for your system
-4. Automatically applies the best settings
-5. Returns detailed performance comparison
 
 ### `smart_io_setup`
 
 ```julia
-smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true)
+smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true) -> Bool
 ```
 
-Intelligent I/O setup that combines analysis and optional benchmarking.
+[`configure_adaptive_io`](@ref), and with `benchmark=true` [`benchmark_buffer_sizes`](@ref) after it.
 
-Returns `true` when the automatic analysis worked and the settings were applied, `false` otherwise.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
+
+Returns `true` when the analysis worked and the settings were stored, `false` otherwise.
 
 ### `configure_adaptive_io`
 
 ```julia
-configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true)
+configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true) -> Bool
 ```
 
-Automatically configure I/O settings based on simulation characteristics.
+Recommend a buffer size for the files of an output and store it in environment variables.
 
-Returns `true` when the settings were applied, `false` when the simulation could not be analysed and the defaults are kept.
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
+
+Returns `true` when the settings were stored, `false` when the simulation could not be analysed and the defaults are kept.
 
 ### `ensure_optimal_io!`
 
 ```julia
-ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false)
+ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false) -> Bool
 ```
 
-Automatically ensures optimal I/O settings based on simulation characteristics. This function is called transparently by gethydro(), getparticles(), and getgravity().
+Store a recommended buffer size for a simulation in environment variables. The getters call this.
+
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 **Arguments**
 
-  * `info`: InfoType object from getinfo()
-  * `force_reoptimize=false`: Force re-optimization even if already optimized
-  * `verbose=false`: Enable detailed output (usually disabled for transparent operation)
+  * `info`: the output, from [`getinfo`](@ref)
+  * `force_reoptimize=false`: store it again for the same simulation
+  * `verbose=false`: print what is stored
 
 **Returns**
 
-  * `true` if optimization was applied/verified, `false` if failed
+  * `true` when a recommendation is stored, `false` when it failed
 
 ### `reset_auto_optimization!`
 
@@ -3714,7 +3699,7 @@ Automatically ensures optimal I/O settings based on simulation characteristics. 
 reset_auto_optimization!()
 ```
 
-Reset the automatic optimization state, forcing re-optimization on next data load.
+Forget for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation, so that the next load stores one again.
 
 Returns `nothing`.
 
@@ -3724,7 +3709,7 @@ Returns `nothing`.
 show_auto_optimization_status()
 ```
 
-Display the current status of automatic I/O optimization.
+Print for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation.
 
 Returns `nothing`.
 
@@ -3735,17 +3720,23 @@ benchmark_buffer_sizes(simulation_path::String, output_num::Int;
                       test_sizes=[32768, 65536, 131072, 262144], verbose=true)
 ```
 
-Benchmark different buffer sizes to find the optimal setting for this specific simulation.
+Load the levels up to 6 of an output once for each buffer size and time it.
+
+!!! note "This does not change how fast Mera loads data"
+    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
+
+The times differ only by chance, or because the first load reads the files from the disc and the later ones find them in memory.
 
 Returns a `Dict` with `"optimal_buffer"`, `"optimal_time"` and `"all_results"`, or `nothing` when no buffer size could be timed.
 
 ### `get_simulation_characteristics`
 
 ```julia
-get_simulation_characteristics(simulation_path::String, output_num::Int)
+get_simulation_characteristics(simulation_path::String, output_num::Int) -> Dict
 ```
 
-Analyze simulation folder to determine optimal I/O settings. Returns a dictionary with simulation characteristics and recommended settings.
+Count the files of an output and read its size from the info file: number of files per kind, average size of the hydro files, `ncpu`, `ndim`, `levelmin` and `levelmax`. The `Dict` is empty when there is no such output.
 
 ### `show_mera_cache_stats`
 
@@ -3753,9 +3744,7 @@ Analyze simulation folder to determine optimal I/O settings. Returns a dictionar
 show_mera_cache_stats()
 ```
 
-Print what the simulation-metadata cache currently holds: the number of entries and the path behind each one.
-
-Use it to check whether a [`getinfo`](@ref) call was served from cache before reaching for [`clear_mera_cache!`](@ref).
+Print the files in the cache that [`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it is empty unless your own code fills it.
 
 Returns `nothing`.
 
@@ -3765,9 +3754,9 @@ Returns `nothing`.
 clear_mera_cache!()
 ```
 
-Empty the cache of simulation metadata that Mera keeps between [`getinfo`](@ref) calls, and report how many entries were dropped.
+Empty the cache for files and print how many entries were dropped.
 
-Useful when a simulation folder changed on disk during a session and you want the next `getinfo` to re-read it rather than reuse what it saw earlier. See [`show_mera_cache_stats`](@ref) to inspect the cache first.
+The getters do not use this cache: [`getinfo`](@ref) and the readers read the files of the simulation at every call, so a change on disc is seen at once. See [`show_mera_cache_stats`](@ref).
 
 Returns `nothing`.
 
@@ -4473,6 +4462,11 @@ Convenience function that automatically tracks execution time of a code block an
 # Time a function execution
 timed_notify("Data processing", () -> process_large_dataset())
 
+# or as a block
+timed_notify("Data processing") do
+    process_large_dataset()
+end
+
 # Time with detailed metrics
 timed_notify("Complex analysis", () -> analyze_galaxy_formation(), 
              include_details=true, zulip_channel="research")
@@ -4483,6 +4477,8 @@ timed_notify("Simulation run #47", () -> run_simulation(params),
 ```
 
 `max_file_size` (25 MB) is the largest attachment sent; larger files are skipped with a warning. Images are resized and compressed toward 1 MB instead.
+
+Returns the value of the code. On an error it sends the notification and then raises the error again.
 
 ### `send_results`
 
@@ -6391,7 +6387,7 @@ Fill `info.constants` with Mera's CGS constant table and return `info`. The in-p
 delete_field(name::Symbol; datatypes=:all)
 ```
 
-Remove a previously [`add_field`](@ref)-registered field. `datatypes=:all` (default) removes it from every kind; otherwise pass a kind symbol or collection.
+Remove a previously [`add_field`](@ref)-registered field. `datatypes=:all` (default) removes it from every kind; otherwise pass a kind symbol or collection. A quantity of Mera with the same name is available again.
 
 Returns `nothing`.
 

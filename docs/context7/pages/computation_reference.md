@@ -143,7 +143,7 @@ quantities measured about another, and **they default differently**, for histori
 | Default `center` | Functions |
 |---|---|
 | **box corner**, `[0., 0., 0.]` | `getvar`, `projection`, the classic symbol `subregion`/`shellregion`, `covering_grid` |
-| **box centre**, `[:bc]` | the value-type regions (`Sphere`, `Cuboid`, `Cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
+| **box centre**, `[:bc]` | the region values (`sphere`, `cuboid`, `cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
 
 The rule of thumb: **pass `center` explicitly whenever a quantity's name contains a geometry**,
 and pass the same origin you gave the region.
@@ -576,6 +576,10 @@ On a **non-RT** run, `:mu` returns the constant `scale.K/scale.T_mu` and `:T` us
 with ``n_\mathrm{He} = n_H\,Y/(4X)`` (the He term in ``n_e`` enters only when He is tracked; H₂ is
 neutral and contributes no electrons). `:xH2`/`:n_H2` require an H₂-chemistry run (even
 ``n_\mathrm{Ions}``) and error otherwise.
+
+The number densities are in cm⁻³ and `:T_rt` is in K, whatever the units of the run. They need no
+unit, and `getvar` and `projection` accept only the name of the unit they are in: `:cm_3` or `:nH`
+for a density, `:K` for `:T_rt`.
 
 ### Recombination
 

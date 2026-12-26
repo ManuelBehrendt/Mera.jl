@@ -86,6 +86,8 @@ simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentErro
 `profile` and (1.12) `projection`. Several quantities in one call take one unit each, as in
 `projection(gas, [:sd, :T], [:Msol_pc2, :K])`, or one symbol for all of them. A list of units of
 another length is an error (1.12.2); before, the quantities left over came in code units.
+A squared velocity such as `:vx2` takes `:km_s` or `:km2_s2`, and both give km²/s². `:n_HI`, `:n_HII`,
+`:n_e` (cm⁻³), `:T_rt` (K) and the RT quantities in physical units need no unit.
 `getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
 `viewfields(obj)` shows what an object holds.
 
@@ -270,6 +272,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    wrong volume, separate calls a right one. `center_of_mass` of three or more objects in one list was
    wrong. So were maps of a squared velocity such as `:vx2` in another unit, and particle maps of a
    density with `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box.
+   A unit was applied twice in `getvar(gas, :vx2, :km2_s2)`, in maps of `:T_rt` in `:K` and in maps of
+   an own field in the unit it was registered with; `getvar(gas, :n_HII, :cm_3)` was far off.
    `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
 
 ## Write it so a person can read it
@@ -410,7 +414,7 @@ round-off.
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
   (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (1.12). Without a
   configuration it sends nothing. Never write addresses or API keys into the script.
-  `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
+  `safe_execute("task", () -> …)` also reports a failure, and `timed_notify("task", () -> …)`
   adds the run time. Suggest it for long runs only, not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight

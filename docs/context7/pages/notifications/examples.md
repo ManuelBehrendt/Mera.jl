@@ -55,18 +55,17 @@ notifyme(msg="Surface-density projection ready!",
 ## Time a batch and report  *(email + Zulip)*
 
 ```julia
-timed_notify("Mera-file conversion",
-             () -> for out in (250, 300, 350)
-                 info = getinfo(out, "/path/to/simulation", verbose=false)
-                 savedata(gethydro(info, verbose=false), "/path/to/jld2", :write, verbose=false)
-             end;
-             zulip_channel="timing", zulip_topic="Execution Times", include_details=true)
+timed_notify("Mera-file conversion"; zulip_channel="timing", zulip_topic="Execution Times",
+             include_details=true) do
+    for out in (250, 300, 350)
+        info = getinfo(out, "/path/to/simulation", verbose=false)
+        savedata(gethydro(info, verbose=false), "/path/to/jld2", :write, verbose=false)
+    end
+end
 ```
 
-!!! warning "No `do` blocks"
-    `timed_notify` and `safe_execute` take the block as their **second** argument, so
-    `timed_notify("name") do … end` raises a `MethodError`, Julia's `do` syntax passes
-    the function *first*. Use `() -> …` as above.
+Before Mera 1.12.2 give the block as the second argument: `timed_notify("name", () -> …)`. This form
+still works.
 
 ## Notify on success or failure  *(email + Zulip)*
 
@@ -181,23 +180,23 @@ path    = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "RAMSES/sp
 tracker = create_progress_tracker(4; task_name="Spiral disc analysis",
                                   zulip_channel="progress", zulip_topic="Spiral disc")
 
-# 1 — metadata. safe_execute reports a failure to Zulip and rethrows, so a wrong path
-#     shows up in the channel instead of only in the terminal.
+# 1. The metadata. safe_execute reports a failure to Zulip and rethrows, so a wrong path
+#    shows up in the channel instead of only in the terminal.
 info = safe_execute("Read simulation metadata",
                     () -> getinfo(100, path, verbose=false))
 update_progress!(tracker, 1, "output 100, lmax $(info.levelmax)")
 
-# 2 — the expensive read, timed. The block is the SECOND argument (see the warning below).
+# 2. The expensive read, timed
 gas = timed_notify("Load hydro (lmax 7)",
                    () -> gethydro(info, lmax=7, verbose=false, show_progress=false))
 update_progress!(tracker, 2, "$(length(gas.data)) cells")
 
-# 3 — science
+# 3. The science
 mtot = msum(gas, :Msol)
 com  = center_of_mass(gas, :kpc)
 update_progress!(tracker, 3, "M = $(round(mtot, sigdigits=4)) Msol")
 
-# 4 — a figure to attach
+# 4. A figure to attach
 p   = projection(gas, :sd, :Msol_pc2; center=[:bc], verbose=false)
 e   = getextent(p, :kpc)                       # xmin, xmax, ymin, ymax of the map
 fig = Figure(size=(500, 420))
@@ -255,11 +254,8 @@ trace, before rethrowing:
 result = safe_execute("Load snapshot 300", () -> gethydro(getinfo(300, path)))
 ```
 
-!!! warning "Argument order"
-    The function is the **second** argument, so `do`-block syntax does **not** work here,
-    `safe_execute("desc") do … end` raises a `MethodError`, because `do` passes the block
-    as the *first* argument. Use `() -> …` as shown. Note also that `safe_execute`
-    **rethrows** after notifying: it reports failures rather than swallowing them.
+`safe_execute` **rethrows** after notifying: it reports failures rather than swallowing them. For
+several lines use a block, `safe_execute("desc") do … end` (from Mera 1.12.2 on).
 
 ## Organising a Zulip channel  *(Zulip)*
 
