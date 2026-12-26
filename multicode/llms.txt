@@ -12,7 +12,8 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.12.1 (`pkg> add Mera`); version numbers in docstring examples are
+The current release is Mera 1.12.1 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+the current stable release, is recommended. Version numbers in docstring examples are
 illustrations. Everything below holds for Mera 1.12. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
