@@ -1262,8 +1262,12 @@ _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, 
 _deposited(view, name) = get!(() -> view.deposit(_weights(view, name)), view.sums, name)
 
 # The masses or the volumes. Stars and dark matter in a file of a moving mesh have no volume (NaN) and
-# do not count in a mean over the volume.
-_weights(view, name) = (w = view.column(name); name === :volume ? ifelse.(isnan.(w), 0.0, w) : w)
+# do not count in a mean over the volume. Of a cell that a region cuts only the part inside counts.
+function _weights(view, name)
+    w = view.column(name)
+    name === :volume && (w = ifelse.(isnan.(w), 0.0, w))
+    return :fraction in view.names ? w .* view.column(:fraction) : w
+end
 
 # The word for `maps_mode`
 _map_mode(view) = view.weighting === :mass ? :mass_weighted : view.weighting === :volume ? :volume_weighted : view.weighting
@@ -1378,6 +1382,7 @@ function _voronoi_columns(q, dataobject, a, b, z, column, names, edges_a, edges_
         "Use weighting=:mass or :sph."))
     owner = _valid_length.(column(:volume))                 # stars and dark matter have no volume
     V, ρ  = column(:volume)[owner], column(:rho)[owner]
+    :fraction in names && (ρ = ρ .* column(:fraction)[owner])                   # of a cut cell the part inside
     reach = _voronoi_reach(V, _cells_fill_region(dataobject), dataobject.boxlen)
     n = nlos === nothing ? clamp(round(Int, (to - from) / min(pixsize, 0.5 * median(V)^(1/3))), 1, 4096) : max(1, nlos)
     verbose && println("Voronoi LOS samples (nlos): ", n, nlos === nothing ? "" : " (set by keyword)")
@@ -1599,7 +1604,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
 
     names  = propertynames(dataobject.data.columns)
     stored = Dict{Symbol,Vector{Float64}}()
-    column(name) = get!(() -> float64(getvar(dataobject, name)[sel]), stored, name)
+    column(name) = get!(() -> float64(select(dataobject.data, name)[sel]), stored, name)
     quantity(v)  = float64(getvar(dataobject, v, center=data_centerm, ref_time=ref_time)[sel])
 
     # The kernel and the nearest generator are ROTATION-INVARIANT, which is why the samplers of the

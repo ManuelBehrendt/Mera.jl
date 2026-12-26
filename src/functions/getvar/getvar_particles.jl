@@ -94,6 +94,9 @@ function get_data(dataobject::PartDataType,
                 vars_dict[i] = collect(select(masked_data, i))
             else
                 vars_dict[i] =  select(masked_data, i) .* selected_unit
+                # of a gas cell that a region cuts (subregion(obj, region; split=true)), the part inside
+                i in (:mass, :volume, :sfr) && in(:fraction, column_names) &&
+                    (vars_dict[i] .*= select(masked_data, :fraction))
             end
 
         # quantities that are derived from the variables in the data table
@@ -207,7 +210,8 @@ function get_data(dataobject::PartDataType,
             # with a nonlinear map. For V = k³, k = 1…8: median(V)^(1/3) = 4.5549 vs
             # median(V^(1/3)) = 4.5. Small, but not zero, and it is only ever zero by luck.
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = (getvar(filtered_dataobject, :volume, mask=use_mask_in_recursion) .^ (1/3)) .* selected_unit
+            in(:volume, column_names) || _unknown_var_error(dataobject, :volume)
+            vars_dict[i] = select(masked_data, :volume) .^ (1/3) .* selected_unit   # of the whole cell, also where a region cuts it
 
         elseif i == :p || i == :pressure
             # ideal-gas pressure p = (γ-1)·ρ·u

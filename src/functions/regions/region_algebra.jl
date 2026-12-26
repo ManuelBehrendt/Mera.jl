@@ -496,6 +496,20 @@ function _keeploop!(keep::Vector{Bool}, contains::C, xs, ys, zs, bl::Float64, in
     return keep
 end
 
+# The part of each cell of a moving mesh that lies inside, the cell taken as a ball of its volume. A
+# particle without a volume (stars, dark matter) is a point.
+function _ballfracloop!(frac::Vector{Float64}, contains::C, xs, ys, zs, volume, bl::Float64,
+                        inverse::Bool, nsub::Int) where {C}
+    @inbounds for i in eachindex(frac)
+        px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
+        v = Float64(volume[i])
+        f = isfinite(v) && v > 0 ? _sphere_fraction(contains, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl; n=nsub) :
+            contains(px, py, pz) ? 1.0 : 0.0
+        frac[i] = inverse ? 1.0 - f : f
+    end
+    return frac
+end
+
 # Hot loop behind a FUNCTION BARRIER: `cellfrac`/`contains` come out of `_prepare` as
 # non-concrete closures; passing them as parametric arguments lets Julia compile one
 # specialized loop per region type (≈10× over the dynamic-dispatch loop).
@@ -738,26 +752,20 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
     bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
     nrows = length(data)
     if split
-        Vc = IndexedTables.select(data, :volume)
-        frac = Vector{Float64}(undef, nrows)
-        blf = Float64(bl)
-        @inbounds for i in 1:nrows
-            px = xs[i]/blf; py = ys[i]/blf; pz = zs[i]/blf
-            rr = (3.0 * Float64(Vc[i]) / (4π)) ^ (1/3) / blf        # r_eff, normalised
-            f = _sphere_fraction(contains, px, py, pz, rr; n=nsub)
-            frac[i] = inverse ? 1.0 - f : f
-        end
-        keep = frac .> 1e-12
         cols = IndexedTables.columns(data)
-        kept = map(c -> c[keep], cols)
-        newdata = IndexedTables.table(merge(kept, (fraction = frac[keep],));
+        frac = Vector{Float64}(undef, nrows)
+        _ballfracloop!(frac, contains, xs, ys, zs, cols.volume, Float64(bl), inverse, nsub)
+        :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
+        inside = frac .> 1e-12
+        kept = map(c -> c[inside], cols)
+        newdata = IndexedTables.table(merge(kept, (fraction = frac[inside],));
                                       pkey = collect(IndexedTables.pkeynames(data)))
         if verbose
             println("Region: ", nameof(typeof(region)), "  (particles, split)")
-            println("Selected particles: ", count(keep), " / ", nrows,
+            println("Selected particles: ", length(newdata), " / ", nrows,
                     "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
         end
-        _coverage_hint(count(keep), nrows, _region_unit(region), "particles";
+        _coverage_hint(length(newdata), nrows, _region_unit(region), "particles";
                        whole=all(>=(1.0), frac), verbose=verbose)
         return _copy_with_data(obj, newdata)
     end

@@ -689,7 +689,8 @@ M_\mathrm{total} = \sum_i m_i .
     `bulk_velocity`, `wstat`, and `projection` (which weights by mass). It does **not** apply to
     cuts made any other way, the loaders' `xrange/yrange/zrange`, the classic symbol
     `subregion`/`shellregion`, or `covering_grid` attach no `:fraction`, so there `mᵢ` is the whole
-    cell. Particles and clumps are points and have no fraction by construction.
+    cell. Particles and clumps are points and have no fraction by construction; the gas cells of a
+    moving mesh, which are read as particles with a `:volume`, get one with `split=true`.
 
     The one assumption: ``f_i \rho_i V_i`` treats the density as uniform within the cell, which is
     exactly the piecewise-constant data model of the AMR grid.

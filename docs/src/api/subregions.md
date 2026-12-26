@@ -171,7 +171,8 @@ subregion(gas, cylinder(15.0, 3.0; range_unit=:kpc); split=false)      # classic
 
 The value-type form works on **all data types**: hydro, gravity and RT (AMR cells, with exact
 volume splitting and a `:fraction` column), and particles, where it is a point-membership test
-(particles are points, so `split`/`nsub` do not apply and no `:fraction` is attached).
+(particles are points, so `split`/`nsub` do not apply and no `:fraction` is attached; only the gas
+cells of a moving mesh, particles with a `:volume`, can be cut, with `split=true`).
 
 ```julia
 subregion(particles, sphere(20.0; range_unit=:kpc))                    # stars/DM inside a ball

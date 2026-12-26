@@ -191,4 +191,36 @@ using Test, Mera, Random, Statistics
             @test same(meanv(false), meanv(true)) && any(isfinite, meanv(true))
         end
     end
+
+    @testset "a region cuts the cells of a moving mesh" begin
+        g = 20; at(i) = (i - 0.5) * L / g; V = (L / g)^3                     # cubes with a density of 1
+        lattice = vec([(at(i), at(j), at(k)) for i in 1:g, j in 1:g, k in 1:g]); M = length(lattice)
+        extra = 5 .+ 1.5 .* randn(rng, 100, 3); none = fill(NaN, 100)       # and stars of mass 2V in the same file
+        position(i) = vcat(getindex.(lattice, i), extra[:, i])
+        file = particles(; x=position(1), y=position(2), z=position(3), vx=randn(rng, M + 100), mass=vcat(fill(V, M), fill(2V, 100)),
+                         rho=vcat(ones(M), none), volume=vcat(fill(V, M), none))
+        cells = deepcopy(file); cells.data = file.data[1:M]                  # without the stars
+        ball = sphere(6.); split = (split=true, verbose=false)              # 6 kpc are 3 code units
+        cut  = subregion(cells, ball; split...)
+        @test msum(cut) ≈ 4/3 * π * 3^3 rtol=0.01                            # the mass inside, not that of the cells
+        @test sum(getvar(cut, :volume)) ≈ msum(cut)
+        @test msum(cut) + msum(subregion(cells, ball; inverse=true, split...)) ≈ msum(cells)
+        @test all(≈(L / g), getvar(cut, :cellsize))                          # a cut cell keeps its size
+        # a second cut counts on top of the first
+        @test msum(subregion(cut, sphere(9.); split...)) ≈ msum(cut)
+        slab(from, to) = cuboid(xrange=[from, to], yrange=[-20, 20], zrange=[-20, 20])
+        parts = [msum(subregion(cut, slab(a, a + 3.3); split...)) for a in -9.9:3.3:6.6]
+        @test sum(parts) ≈ msum(cut) rtol=1e-3
+        # stars have no volume: a point is inside or not
+        mixed = subregion(file, ball; split...)
+        star(p) = isnan.(getvar(p, :rho))
+        @test count(star(mixed)) == count(<=(3), hypot.((extra[:, i] .- 5 for i in 1:3)...)) == count(star(subregion(file, ball; verbose=false)))
+        @test msum(mixed) ≈ msum(cut) + 2V * count(star(mixed))
+        # And every map holds the mass inside; kernels reach over the edge of a tilted map, and the
+        # outermost cells of a cutout, without a neighbour there, a little too far. Whole cells hold 1.4 times as much.
+        for view in ((;), (los=[0.3, 0.2, 1.],)), (weighting, rtol) in ((:mass, 1e-9), (:volume, 1e-9), (:sph, 0.01), (:voronoi, 0.15))
+            m = projection(cut, [:sd, :vx]; weighting=weighting, res=40, view..., quiet...)
+            @test sum(m.maps[:sd]) * m.pixsize^2 ≈ msum(cut) rtol=rtol
+        end
+    end
 end
