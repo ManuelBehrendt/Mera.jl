@@ -174,6 +174,9 @@ else
             info = getinfo(1, f.path, verbose=false)
             @test info.boundaries === expect
             @test Mera.periodic_axes(info.namelist_content) == axes
+            # comments with a `&` in these files are no groups, a comment behind a name is not part of it
+            @test all(k -> occursin(r"^&[A-Z_]+$", k), keys(info.namelist_content))
+            key === :stromgren3d && @test haskey(info.namelist_content["&RT_GROUPS"], "group_egy")
         end
     end
 

@@ -937,54 +937,44 @@ function _namelist_float(v)
     return x === nothing ? tryparse(Float64, replace(t, r"[dD]" => "e")) : x
 end
 
-function readnamelistfile!(dataobject::InfoType)
-    namelist_file = false
-    asciifile = false
-    namelist = Dict()
-    variables = Dict()
-    if  isfile(dataobject.fnames.namelist)
+"""
+    _namelist_groups(lines) -> Dict
 
-        f = open(dataobject.fnames.namelist )
-        lines = readlines(f)
-        #check for ASCII content
+Internal. The groups of a RAMSES namelist, as `"&GROUP" => Dict("key" => "value")`.
 
-        for i in lines
-            if occursin("&RUN_PARAMS", i)
-                asciifile = true
-                namelist_file = true
-            end
+As in Fortran, a group starts at a line that begins with `&` and ends at a line `/`, its name may be
+written in lower case, and of a group that appears twice only the first one counts. Names are stored
+in upper case, without a comment behind them. A `&` inside a comment (`!&SF_PARAMS`,
+`! mpirun ... 2>&1`) starts nothing. Values are kept as written, with their comments.
+"""
+function _namelist_groups(lines)
+    groups = Dict()
+    group = nothing
+    for line in lines
+        code = strip(first(split(line, '!')))          # the line without its comment
+        header = isvalid(code) ? match(r"^&\s*(\w+)\s*(.*)$", code) : nothing
+        if header !== nothing
+            name = "&" * uppercase(header[1])
+            group = haskey(groups, name) ? Dict() : (groups[name] = Dict())
+            line = header[2]                           # `&RUN_PARAMS hydro=.true.` on one line
+        elseif code == "/"
+            group = nothing
         end
-
-        if asciifile
-            iheader = "false"
-            Nlines = length(lines)
-            for (j,i) in enumerate(lines)
-                if iheader != "false"
-                    if occursin("=", i)
-                        # strip whitespace: a namelist line "eta_sn = 0.1" otherwise yields the key
-                        # "eta_sn " (trailing space), which never matches the exact-string lookups
-                        # below (e.g. == "eta_sn"), silently leaving feedback/age constants at defaults.
-                        variable = String(strip(rsplit(i, "=" )[1]))
-                        content = String(strip(rsplit(i, "=" )[2]))
-                        variables[variable] = content
-                    end
-                end
-
-                if occursin("&", i) || j == Nlines
-                    if iheader != "false"
-                        namelist[iheader]= variables
-                        variables = Dict()
-                    end
-                    iheader = i
-                end
-
-            end
+        if group !== nothing && occursin("=", line)
+            key, value = split(line, "=")
+            group[String(strip(key))] = String(strip(value))
         end
     end
+    return groups
+end
 
-    dataobject.namelist = namelist_file
-    dataobject.namelist_content = namelist
-    dataobject.boundaries = infer_boundaries(namelist)
+function readnamelistfile!(dataobject::InfoType)
+    file = dataobject.fnames.namelist
+    groups = isfile(file) ? _namelist_groups(eachline(file)) : Dict()
+    # some RAMSES versions leave an empty or broken copy: without &RUN_PARAMS it is no namelist
+    dataobject.namelist = haskey(groups, "&RUN_PARAMS")
+    dataobject.namelist_content = dataobject.namelist ? groups : Dict()
+    dataobject.boundaries = infer_boundaries(dataobject.namelist_content)
     return dataobject
 end
 
