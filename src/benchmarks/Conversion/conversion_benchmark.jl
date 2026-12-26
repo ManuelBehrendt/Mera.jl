@@ -116,6 +116,7 @@ Above it, convert.
 # Returns
 A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`,
 `warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven` and `components`.
+`breakeven` is `NaN` when the MERA file is not faster to read, as on a very small snapshot.
 
 ```julia
 # on your own simulation

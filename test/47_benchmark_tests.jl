@@ -73,9 +73,9 @@ end
     @test Mera._dirsize(d) == 1500.0
     @test Mera._dirsize(joinpath(d, "does_not_exist")) == 0.0
 
-    datadir = get(ENV, "MERA_TEST_DATA", "")
+    datadir = SIMULATION_PATH
     simpath = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_amr")
-    if !isempty(datadir) && isdir(simpath)
+    if isdir(simpath)
         r = benchmark_conversion(simpath, 7; runs=2, verbose=false)
 
         # this fixture is hydro only: the function must notice rather than ask for
@@ -102,7 +102,7 @@ end
         # halfway through
         @test_throws ErrorException benchmark_conversion(simpath, 7; components=[:gravity])
     else
-        @info "benchmark_conversion data-backed tests skipped (set MERA_TEST_DATA)"
+        @info "benchmark_conversion data-backed tests skipped (no RAMSES-PUBLIC/sedov3d_amr)"
     end
 end
 
@@ -110,7 +110,7 @@ end
 # benchmark_report — the single entry point a server user runs
 # ============================================================================
 @testset "benchmark_report" begin
-    datadir = get(ENV, "MERA_TEST_DATA", "")
+    datadir = SIMULATION_PATH
     simpath = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_amr")
 
     # filesystem_info must answer on any platform and never throw, since a benchmark
@@ -121,7 +121,7 @@ end
     @test fs.type isa AbstractString
     @test filesystem_info("/definitely/not/a/path") isa NamedTuple   # must not throw
 
-    if !isempty(datadir) && isdir(simpath)
+    if isdir(simpath)
         out = mktempdir()
 
         # a missing snapshot is a clear error, not a failure part way through
@@ -142,7 +142,9 @@ end
         # is recorded rather than rediscovered.
         @test r.reading["components"] == ["hydro"]     # fixture is hydro only
         @test r.conversion.components == [:hydro]
-        @test r.conversion.breakeven > 0
+        # a file this small may be as quick to read from RAMSES: then there is no break-even
+        c = r.conversion; saving = c.read_time - c.warm_read
+        @test saving > 0 ? c.breakeven ≈ c.convert_total / saving : isnan(c.breakeven)
 
         # the report file is the deliverable, and must carry the provenance that
         # makes a server number defensible
@@ -153,7 +155,7 @@ end
             @test occursin(field, txt)
         end
     else
-        @info "benchmark_report data-backed tests skipped (set MERA_TEST_DATA)"
+        @info "benchmark_report data-backed tests skipped (no RAMSES-PUBLIC/sedov3d_amr)"
     end
 end
 
@@ -199,9 +201,9 @@ end
 # reading_sweep — the "how many threads should I read with" answer
 # ============================================================================
 @testset "reading_sweep" begin
-    datadir = get(ENV, "MERA_TEST_DATA", "")
+    datadir = SIMULATION_PATH
     simpath = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_amr")
-    if !isempty(datadir) && isdir(simpath)
+    if isdir(simpath)
         r = reading_sweep(7, simpath; threads=[1, 2], runs=1, verbose=false)
 
         @test r.threads == [1, 2]
@@ -223,7 +225,7 @@ end
         rall = benchmark_report(simpath, 7; merapath=joinpath(out, "mf"), outdir=out)
         @test rall.sweep === nothing
     else
-        @info "reading_sweep tests skipped (set MERA_TEST_DATA)"
+        @info "reading_sweep tests skipped (no RAMSES-PUBLIC/sedov3d_amr)"
     end
 end
 
@@ -246,9 +248,9 @@ end
     cheap = Mera._read_cost(() -> 1 + 1)
     @test cheap.allocated < 1_000_000
 
-    datadir = get(ENV, "MERA_TEST_DATA", "")
+    datadir = SIMULATION_PATH
     simpath = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_amr")
-    if !isempty(datadir) && isdir(simpath)
+    if isdir(simpath)
         out = mktempdir()
         r = benchmark_conversion(simpath, 7; merapath=joinpath(out, "mf"),
                                  runs=2, verbose=false)
@@ -291,7 +293,7 @@ end
 # the sweep must drive the stages that follow it
 # ============================================================================
 @testset "sweep drives later stages" begin
-    simpath = joinpath(get(ENV, "MERA_TEST_DATA", ""), "RAMSES-PUBLIC", "sedov3d_amr")
+    simpath = joinpath(SIMULATION_PATH, "RAMSES-PUBLIC", "sedov3d_amr")
 
     # max_threads must be a named parameter of reading_sweep. If it reached the reader
     # through kwargs it would override the per-level count and make every point of the
@@ -326,7 +328,7 @@ end
     # stage honoured lmax, so one report held two different workloads under one heading.
     @test :lmax in Base.kwarg_decl(first(methods(benchmark_conversion)))
 
-    simpath = joinpath(get(ENV, "MERA_TEST_DATA", ""), "RAMSES-PUBLIC", "sedov3d_amr")
+    simpath = joinpath(SIMULATION_PATH, "RAMSES-PUBLIC", "sedov3d_amr")
     if isdir(simpath)
         out = mktempdir()
         capped = benchmark_conversion(simpath, 7; lmax=5, runs=1, verbose=false,
@@ -348,7 +350,7 @@ end
 # the economical point: a flat curve makes the 5% band arbitrary
 # ============================================================================
 @testset "economical thread count" begin
-    simpath = joinpath(get(ENV, "MERA_TEST_DATA", ""), "RAMSES-PUBLIC", "sedov3d_amr")
+    simpath = joinpath(SIMULATION_PATH, "RAMSES-PUBLIC", "sedov3d_amr")
     if isdir(simpath) && Threads.nthreads() >= 4
         r = reading_sweep(7, simpath; threads=[1, 2, 4], runs=1, verbose=false)
         @test haskey(r, :economical)
