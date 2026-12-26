@@ -86,6 +86,17 @@ function _rt_nH(dataobject, data, rtd)
     return select(data, :rho) .* (dataobject.info.unit_d * X / dataobject.info.constants.mH)
 end
 
+# Entropy per mass, k_B/m_u ln(P/rho^gamma)/(gamma - 1) in cgs, with P and rho in code units. All
+# other entropies are made from it.
+function _entropy_specific(dataobject, data)
+    gamma = dataobject.info.gamma
+    k_B = dataobject.info.constants.k_B
+    m_u = dataobject.info.constants.m_u
+    pressure = select(data, :p)
+    density = select(data, :rho)
+    return @. k_B / m_u * log(pressure / density^gamma) / (gamma - 1)
+end
+
 function get_data(  dataobject::HydroDataType,
                     vars::Array{Symbol,1},
                     units::Array{Symbol,1},
@@ -201,14 +212,9 @@ function get_data(  dataobject::HydroDataType,
             end
         elseif i == :volume
             selected_unit = getunit(dataobject, :volume, vars, units)
-            # For volume calculation, we can use the cellsize from vars_dict if it's already calculated
-            if haskey(vars_dict, :cellsize)
-                vars_dict[:volume] = convert(Array{Float64,1}, vars_dict[:cellsize] .^3 .* selected_unit)
-            else
-                # Calculate cellsize on the fly using filtered data
-                cellsize_vals = getvar(filtered_dataobject, :cellsize, mask=use_mask_in_recursion)
-                vars_dict[:volume] = convert(Array{Float64,1}, cellsize_vals .^3 .* selected_unit)
-            end
+            # from the size in code units: a size in `vars_dict` is in the unit that was asked for it
+            cellsize = getvar(filtered_dataobject, :cellsize, mask=use_mask_in_recursion)
+            vars_dict[:volume] = convert(Array{Float64,1}, cellsize .^3 .* selected_unit)
             # exact region splitting (subregion(obj, ::AbstractRegion; split=true)): scale the
             # occupied volume by the per-cell inside-fraction so totals are the in-region amounts.
             in(:fraction, column_names) && (vars_dict[:volume] .*= select(masked_data, :fraction))
@@ -496,18 +502,7 @@ function get_data(  dataobject::HydroDataType,
 
         elseif i == :entropy_specific
             selected_unit = getunit(dataobject, :entropy_specific, vars, units)
-            # Entropy S = k_B * ln(P / rho^gamma) / (m_u * (gamma - 1))
-            # Full physical entropy calculation
-            gamma = dataobject.info.gamma
-            k_B = dataobject.info.constants.k_B  # Boltzmann constant
-            m_u = dataobject.info.constants.m_u  # Atomic mass unit
-            
-            pressure = select(masked_data, :p)
-            density = select(masked_data, :rho)
-            
-            # Calculate entropy per unit mass: S = (k_B / m_u) * ln(P / rho^gamma) / (gamma - 1)
-            entropy_term = @. log(pressure / (density ^ gamma))
-            vars_dict[:entropy_specific] = (k_B / m_u) * entropy_term / (gamma - 1) .* selected_unit
+            vars_dict[:entropy_specific] = _entropy_specific(dataobject, masked_data) .* selected_unit
 
         elseif i == :entropy_index
             # Dimensionless entropy index: K = P/ρ^γ (adiabatic constant)
@@ -517,63 +512,20 @@ function get_data(  dataobject::HydroDataType,
             density = select(masked_data, :rho)
             vars_dict[:entropy_index] = pressure ./ (density .^ gamma)
 
-        elseif i == :entropy_density
-            # Entropy per unit volume: s = ρ × (specific entropy)
-            # Units: [erg/(cm³·K)] or [J/(m³·K)]
+        elseif i == :entropy_density          # per volume
             selected_unit = getunit(dataobject, :entropy_density, vars, units)
-            # Calculate specific entropy directly if not already calculated
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            density = select(masked_data, :rho)
-            vars_dict[:entropy_density] = density .* specific_entropy .* selected_unit
+            vars_dict[:entropy_density] = select(masked_data, :rho) .*
+                                          _entropy_specific(dataobject, masked_data) .* selected_unit
 
-        elseif i == :entropy_per_particle
-            # Entropy per particle: s_particle = s_specific × m_u
+        elseif i == :entropy_per_particle     # per particle of the mass m_u
             selected_unit = getunit(dataobject, :entropy_per_particle, vars, units)
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            m_u = dataobject.info.constants.m_u
-            vars_dict[:entropy_per_particle] = specific_entropy .* m_u .* selected_unit
+            vars_dict[:entropy_per_particle] = _entropy_specific(dataobject, masked_data) .*
+                                               dataobject.info.constants.m_u .* selected_unit
 
-        elseif i == :entropy_total
-            # Total entropy: S_total = (specific entropy) × mass
+        elseif i == :entropy_total            # of the whole cell
             selected_unit = getunit(dataobject, :entropy_total, vars, units)
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            # We still need to call getvar for mass since it's a complex calculation
-            # Use filtered dataobject to maintain consistency
             mass = getvar(filtered_dataobject, :mass, mask=use_mask_in_recursion)
-            vars_dict[:entropy_total] = specific_entropy .* mass .* selected_unit
+            vars_dict[:entropy_total] = _entropy_specific(dataobject, masked_data) .* mass .* selected_unit
 
         elseif i == :vx2
             selected_unit = getunit(dataobject, :vx2, vars, units)

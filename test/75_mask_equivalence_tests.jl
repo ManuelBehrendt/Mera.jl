@@ -143,6 +143,24 @@ using Random
         end
     end
 
+    @testset "several quantities in one call: each comes in its own unit" begin
+        # A quantity that is made from another one of the same call (the volume from the cell size)
+        # must not start from numbers that were already converted. Both orders are tried.
+        candidates = (:pc, :km_s, :Msol, :erg, :Myr, :K, :g_cm3, :pc3, :Ba, :cm_s2, :erg_g_K, :km2_s2)
+        for d in (_hydro(200), _grav(200), _part(200))
+            works(v, u) = try getvar(d, v, u; center=[:bc]) isa AbstractVector catch; false end
+            names = unique(vcat([f.name for f in list_fields(d) if f.available], collect(propertynames(d.data.columns))))
+            filter!(v -> works(v, :standard), names)
+            unit(v) = (k = findfirst(u -> works(v, u), candidates); k === nothing ? :standard : candidates[k])
+            for order in (names, reverse(names))
+                all = getvar(d, order, unit.(order); center=[:bc])
+                @test [v for v in order if !isequal(all[v], getvar(d, v, unit(v); center=[:bc]))] == Symbol[]
+            end
+        end
+        g = _hydro(200); two = getvar(g, [:cellsize, :volume], [:pc, :pc3])
+        @test two[:volume] ≈ two[:cellsize] .^ 3
+    end
+
     @testset "edge masks: all-true, single row, and a mask selecting nothing" begin
         g = _hydro(200)
         all_true = trues(200)
