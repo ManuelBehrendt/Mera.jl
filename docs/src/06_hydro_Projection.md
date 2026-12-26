@@ -134,8 +134,8 @@ gas = gethydro(info, smallr=1e-11, lmax=12);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-27T05:11:52.408
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-26T11:26:53.157
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -162,7 +162,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -176,7 +176,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-09-27T05:11:54.147
+[Mera]: Get hydro data: 2026-12-26T11:26:54.200
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -186,19 +186,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 2048
    Files to be processed: 2048
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:33 (16.54 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (18.03 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 18966620 cells, 7 variables
-Creating Table from 18966620 cells with max 8 threads...
-  Threading: 8 threads for 11 columns
-  Max threads requested: 8
-  Available threads: 8
-  Using parallel processing with 8 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 26.955 seconds
+Creating Table from 18966620 cells with max 4 threads...
+✓ Table created in 1.329 seconds
 Memory used for data table :1.5544367535039783 GB
 -------------------------------------------------------
 ```
@@ -253,6 +248,7 @@ further possibilities: :rho, :density, :ρ
 :mass, :cellsize, :freefall_time
 :ncell  (how many cells fed each pixel, off-axis)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :t, :Temp, :Temperature with p/rho
 ==================[particles]:==================
         all the non derived  vars:
@@ -330,7 +326,7 @@ proj_x = projection(gas, :sd, :Msol_pc2, direction=:x, zrange=[0.45,0.55], verbo
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:00.155
+[Mera]: 2026-12-26T11:27:34.575
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -341,12 +337,11 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ℹ️  Sequential: Insufficient variables (1 < 2)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03
 ```
 
 #### Spatial Range Selection
@@ -367,7 +362,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:15.020
+[Mera]: 2026-12-26T11:27:38.534
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -379,8 +374,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
@@ -398,7 +393,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:17.500
+[Mera]: 2026-12-26T11:27:40.236
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -410,8 +405,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
@@ -425,7 +420,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:19.150
+[Mera]: 2026-12-26T11:27:40.934
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -437,8 +432,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
@@ -456,7 +451,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:21.370
+[Mera]: 2026-12-26T11:27:42.402
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -468,8 +463,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
@@ -498,7 +493,7 @@ proj1_x = projection(gas, [:sd],                # Single variable in array
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:22.967
+[Mera]: 2026-12-26T11:27:43.222
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -510,8 +505,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
@@ -533,7 +528,7 @@ proj1_z = projection(gas, [:sd, :vx],           # Surface density + x-velocity
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:24.368
+[Mera]: 2026-12-26T11:27:43.736
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -545,8 +540,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, vx)
 Processing mode: Variable-based parallel (2 threads)
 ```
@@ -567,7 +562,7 @@ proj1_z = projection(gas, [:sd, :vx], [:Msol_pc2, :km_s],  # Required positional
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:26.153
+[Mera]: 2026-12-26T11:27:44.516
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -579,8 +574,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, vx)
 Processing mode: Variable-based parallel (2 threads)
 ```
@@ -601,7 +596,7 @@ projvel_z = projection(gas, [:vx, :vy, :vz],    # Velocity components
 ```
 
 ```
-[Mera]: 2026-09-27T05:13:27.716
+[Mera]: 2026-12-26T11:27:45.067
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -613,8 +608,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 4 (sd, vx, vy, vz)
 Processing mode: Variable-based parallel (4 threads)
 ```
@@ -651,8 +646,8 @@ proj1_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 2 entries:
-  :sd => [10.8651 10.8651 … 13.7688 13.7688; 10.8651 10.8651 … 13.7688 13.7688;…
-  :vx => [48.3311 48.3311 … 35.0161 35.0161; 48.3311 48.3311 … 35.0161 35.0161;…
+  :sd => [2.38088 2.38088 … 3.02089 3.02089; 2.38088 2.38088 … 3.02089 3.02089;…
+  :vx => [48.4525 48.4525 … 34.3681 34.3681; 48.4525 48.4525 … 34.3681 34.3681;…
 ```
 
 The maps can be accessed by giving the name of the dictionary:
@@ -663,32 +658,32 @@ proj1_z.maps[:sd]
 
 ```
 1708×342 Matrix{Float64}:
- 10.8651   10.8651   10.8651   10.8651   …  13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
-  7.37147   7.37147   7.37147   7.37147  …  11.6166   11.6166   11.6166
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169  …  10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  ⋮                                      ⋱             ⋮
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657   …   9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 15.4173   15.4173   15.4173   15.4173       9.74628   9.74628   9.74628
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296   …  10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
+ 2.38088  2.38088  2.38088  2.38088  …  3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088  …  3.02089  3.02089  3.02089  3.02089
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303  …  3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ ⋮                                   ⋱                    ⋮
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153   …  2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646   …  2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
 ```
 
 The units of the maps are stored in:
@@ -825,10 +820,6 @@ proj_x = projection(gas, :sd, :Msol_pc2,
                     direction=:x);
 ```
 
-```
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03
-```
-
 #### matplotlib Configuration
 
 Configure plotting libraries and color schemes for professional scientific visualization:
@@ -885,7 +876,7 @@ cb = colorbar(im,
 ![](06_hydro_Projection_files/06_hydro_Projection_51_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x14ef28730>
+PyObject <matplotlib.colorbar.Colorbar object at 0x1647947f0>
 ```
 
 ```julia
@@ -920,7 +911,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 ![](06_hydro_Projection_files/06_hydro_Projection_53_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x15149ded0>
+PyObject <matplotlib.colorbar.Colorbar object at 0x164d65f90>
 ```
 
 ### Where the map's axes are measured from: `data_center`
@@ -974,7 +965,7 @@ proj_z = projection(gas, [:v, :σ, :σx, :σy, :σz],  # Velocity magnitude and 
 ```
 
 ```
-[Mera]: 2026-09-27T05:14:18.898
+[Mera]: 2026-12-26T11:28:09.501
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -990,10 +981,10 @@ Simulation min.: 11.719 [pc]
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
              `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 9 (sd, v, v2, vx, vx2, vy, vy2, vz, vz2)
-Processing mode: Variable-based parallel (8 threads)
+Processing mode: Variable-based parallel (4 threads)
 ```
 
 #### Velocity Dispersion Implementation
@@ -1010,19 +1001,19 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 13 entries:
-  :sd  => [0.00356095 0.00356095 … 0.00263323 0.00263323; 0.00356095 0.00356095…
-  :v   => [88.4473 88.4473 … 75.9405 75.9405; 88.4473 88.4473 … 75.9405 75.9405…
-  :v2  => [1.97031 1.97031 … 1.61925 1.61925; 1.97031 1.97031 … 1.61925 1.61925…
-  :vx  => [0.95769 0.95769 … -0.581239 -0.581239; 0.95769 0.95769 … -0.581239 -…
-  :vx2 => [0.967715 0.967715 … 0.830687 0.830687; 0.967715 0.967715 … 0.830687 …
-  :vy  => [0.318338 0.318338 … 0.0583665 0.0583665; 0.318338 0.318338 … 0.05836…
-  :vy2 => [0.226201 0.226201 … 0.136131 0.136131; 0.226201 0.226201 … 0.136131 …
-  :vz  => [-0.846478 -0.846478 … -0.308257 -0.308257; -0.846478 -0.846478 … -0.…
-  :vz2 => [0.776394 0.776394 … 0.652433 0.652433; 0.776394 0.776394 … 0.652433 …
-  :σ   => [25.4882 25.4882 … 34.5833 34.5833; 25.4882 25.4882 … 34.5833 34.5833…
-  :σx  => [14.7426 14.7426 … 46.0359 46.0359; 14.7426 14.7426 … 46.0359 46.0359…
-  :σy  => [23.1716 23.1716 … 23.8899 23.8899; 23.1716 23.1716 … 23.8899 23.8899…
-  :σz  => [16.0451 16.0451 … 48.9585 48.9585; 16.0451 16.0451 … 48.9585 48.9585…
+  :sd  => [0.000482669 0.000482669 … 0.000436186 0.000436186; 0.000482669 0.000…
+  :v   => [91.1578 91.1578 … 75.5507 75.5507; 91.1578 91.1578 … 75.5507 75.5507…
+  :v2  => [2.09927 2.09927 … 1.60599 1.60599; 2.09927 2.09927 … 1.60599 1.60599…
+  :vx  => [0.98753 0.98753 … -0.632902 -0.632902; 0.98753 0.98753 … -0.632902 -…
+  :vx2 => [1.03347 1.03347 … 0.923459 0.923459; 1.03347 1.03347 … 0.923459 0.92…
+  :vy  => [0.379694 0.379694 … -0.00977698 -0.00977698; 0.379694 0.379694 … -0.…
+  :vy2 => [0.287496 0.287496 … 0.143428 0.143428; 0.287496 0.287496 … 0.143428 …
+  :vz  => [-0.84906 -0.84906 … -0.318666 -0.318666; -0.84906 -0.84906 … -0.3186…
+  :vz2 => [0.778308 0.778308 … 0.539106 0.539106; 0.778308 0.778308 … 0.539106 …
+  :σ   => [26.7839 26.7839 … 34.613 34.613; 26.7839 26.7839 … 34.613 34.613; … …
+  :σx  => [15.8267 15.8267 … 47.4184 47.4184; 15.8267 15.8267 … 47.4184 47.4184…
+  :σy  => [24.826 24.826 … 24.8263 24.8263; 24.826 24.826 … 24.8263 24.8263; … …
+  :σz  => [15.7116 15.7116 … 43.3769 43.3769; 15.7116 15.7116 … 43.3769 43.3769…
 ```
 
 ```julia
@@ -1051,7 +1042,7 @@ usedmemory(proj_z);
 ```
 
 ```
-Memory used: 311.886 MB
+Memory used: 311.903 MB
 ```
 
 ```julia
@@ -1109,7 +1100,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-09-27T05:14:26.543
+[Mera]: 2026-12-26T11:28:13.827
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1121,10 +1112,10 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 11 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)
+Processing mode: Variable-based parallel (4 threads)
 ```
 
 ```julia
@@ -1133,24 +1124,24 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   => [14.1256 14.1173 … 14.1366 14.1449; 14.1173 14.109 … 14.1283…
-  :sd           => [0.00356095 0.00356095 … 0.00263323 0.00263323; 0.00356095 0…
-  :v            => [88.4473 88.4473 … 75.9405 75.9405; 88.4473 88.4473 … 75.940…
-  :v2           => [1.97031 1.97031 … 1.61925 1.61925; 1.97031 1.97031 … 1.6192…
-  :vr_cylinder  => [-59.1678 -59.1678 … 29.6577 29.6577; -59.1678 -59.1678 … 29…
-  :vr_cylinder2 => [0.975919 0.975919 … 0.608635 0.608635; 0.975919 0.975919 … …
-  :vx           => [0.95769 0.95769 … -0.581239 -0.581239; 0.95769 0.95769 … -0…
-  :vx2          => [0.967715 0.967715 … 0.830687 0.830687; 0.967715 0.967715 … …
-  :vy           => [0.318338 0.318338 … 0.0583665 0.0583665; 0.318338 0.318338 …
-  :vy2          => [0.226201 0.226201 … 0.136131 0.136131; 0.226201 0.226201 … …
-  :vϕ_cylinder  => [29.646 29.646 … 24.2449 24.2449; 29.646 29.646 … 24.2449 24…
-  :vϕ_cylinder2 => [0.217997 0.217997 … 0.358183 0.358183; 0.217997 0.217997 … …
-  :σ            => [25.4882 25.4882 … 34.5833 34.5833; 25.4882 25.4882 … 34.583…
-  :σr_cylinder  => [26.3768 26.3768 … 41.6848 41.6848; 26.3768 26.3768 … 41.684…
-  :σx           => [14.7426 14.7426 … 46.0359 46.0359; 14.7426 14.7426 … 46.035…
-  :σy           => [23.1716 23.1716 … 23.8899 23.8899; 23.1716 23.1716 … 23.889…
-  :σϕ_cylinder  => [7.6504 7.6504 … 30.8612 30.8612; 7.6504 7.6504 … 30.8612 30…
-  :ϕ            => [3.92699 3.9264 … 2.35541 2.35483; 3.92758 3.92699 … 2.35483…
+  :r_cylinder   => [14.1366 14.1283 … 14.1366 14.1449; 14.1283 14.12 … 14.1283 …
+  :sd           => [0.000482669 0.000482669 … 0.000436186 0.000436186; 0.000482…
+  :v            => [91.1578 91.1578 … 75.5507 75.5507; 91.1578 91.1578 … 75.550…
+  :v2           => [2.09927 2.09927 … 1.60599 1.60599; 2.09927 2.09927 … 1.6059…
+  :vr_cylinder  => [-63.3965 -63.3965 … 28.8935 28.8935; -63.3965 -63.3965 … 28…
+  :vr_cylinder2 => [1.12206 1.12206 … 0.623674 0.623674; 1.12206 1.12206 … 0.62…
+  :vx           => [0.98753 0.98753 … -0.632902 -0.632902; 0.98753 0.98753 … -0…
+  :vx2          => [1.03347 1.03347 … 0.923459 0.923459; 1.03347 1.03347 … 0.92…
+  :vy           => [0.379694 0.379694 … -0.00977698 -0.00977698; 0.379694 0.379…
+  :vy2          => [0.287496 0.287496 … 0.143428 0.143428; 0.287496 0.287496 … …
+  :vϕ_cylinder  => [28.1846 28.1846 … 29.8002 29.8002; 28.1846 28.1846 … 29.800…
+  :vϕ_cylinder2 => [0.198908 0.198908 … 0.443213 0.443213; 0.198908 0.198908 … …
+  :σ            => [26.7839 26.7839 … 34.613 34.613; 26.7839 26.7839 … 34.613 3…
+  :σr_cylinder  => [28.3877 28.3877 … 42.9772 42.9772; 28.3877 28.3877 … 42.977…
+  :σx           => [15.8267 15.8267 … 47.4184 47.4184; 15.8267 15.8267 … 47.418…
+  :σy           => [24.826 24.826 … 24.8263 24.8263; 24.826 24.826 … 24.8263 24…
+  :σϕ_cylinder  => [7.80743 7.80743 … 31.9032 31.9032; 7.80743 7.80743 … 31.903…
+  :ϕ            => [3.92699 3.9264 … 2.35619 2.35561; 3.92758 3.92699 … 2.35561…
 ```
 
 ```julia
@@ -1294,7 +1285,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-09-27T05:14:39.022
+[Mera]: 2026-12-26T11:28:24.786
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1306,10 +1297,10 @@ Effective resolution: 64^2
 Map size: 28 x 28
 Pixel size: 750.0 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)
+Processing mode: Variable-based parallel (4 threads)
 ```
 
 ```julia
@@ -1390,7 +1381,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-09-27T05:14:47.299
+[Mera]: 2026-12-26T11:28:31.519
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1402,10 +1393,10 @@ Effective resolution: 97^2
 Map size: 41 x 41
 Pixel size: 494.845 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)
+Processing mode: Variable-based parallel (4 threads)
 ```
 
 ```julia
@@ -1477,7 +1468,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-09-27T05:14:54.417
+[Mera]: 2026-12-26T11:28:37.550
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1489,24 +1480,24 @@ Effective resolution: 49^2
 Map size: 21 x 21
 Pixel size: 979.592 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)
-🚀 Variable-based parallel processing with 8 threads
+Processing mode: Variable-based parallel (4 threads)
+🚀 Variable-based parallel processing with 4 threads
    ├─ Variables: 13 across AMR levels 6 to 12
-   ├─ Total cells: 18590638
-   ├─ Cells per variable: 1430049
+   ├─ Total cells: 18569410
+   ├─ Cells per variable: 1428416
 🚀 Using variable-based parallel processing
    Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
    Processing levels 6 to 12
-   🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4, vr_cylinder2→T5, vx→T6, vx2→T7, vy→T8
-✅ Variable-based parallel processing completed in 1.577s
+   🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4
+✅ Variable-based parallel processing completed in 0.702s
    ⚡ No combining phase needed - direct variable assignment eliminates overhead!
    📊 Performance Metrics:
-      ├─ Total operations: 241678294 (18590638 cells × 13 vars)
-      ├─ Processing rate: 153239313 cells/second
-      ├─ Threads utilized: 8 / 8 available
+      ├─ Total operations: 241402330 (18569410 cells × 13 vars)
+      ├─ Processing rate: 343923915 cells/second
+      ├─ Threads utilized: 4 / 4 available
       └─ Memory benefit: Direct allocation (no intermediate combining buffers)
 ```
 
@@ -1589,7 +1580,7 @@ proj_x = projection(gas, :cs, :km_s,           # X-direction sound speed
 ```
 
 ```
-[Mera]: 2026-09-27T05:15:00.675
+[Mera]: 2026-12-26T11:28:42.997
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1600,11 +1591,11 @@ Effective resolution: 4096^2
 Map size: 820 x 820
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)
-[Mera]: 2026-09-27T05:15:02.096
+[Mera]: 2026-12-26T11:28:43.877
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1615,8 +1606,8 @@ Effective resolution: 4096^2
 Map size: 820 x 410
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)
 ```
@@ -1713,7 +1704,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-09-27T05:15:04.816
+[Mera]: 2026-12-26T11:28:45.903
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1725,12 +1716,11 @@ Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
 :mask provided by function
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03
-[Mera]: 2026-09-27T05:15:08.861
+[Mera]: 2026-12-26T11:28:46.775
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1742,11 +1732,10 @@ Map size: 4096 x 410
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
 :mask provided by function
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03
 ```
 
 ```julia
@@ -1780,7 +1769,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-09-27T05:15:14.873
+[Mera]: 2026-12-26T11:28:49.558
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1791,11 +1780,10 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (cs)
 Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:17
 ```
 
 #### Custom Weighting with Units
@@ -1809,7 +1797,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-09-27T05:15:55.724
+[Mera]: 2026-12-26T11:28:50.490
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1820,11 +1808,10 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (cs)
 Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:17
 ```
 
 ## Specialized Applications
@@ -1845,7 +1832,7 @@ proj_y = projection(gas, [:sd, :v], [:Msol_pc2, :km_s],
 ```
 
 ```
-[Mera]: 2026-09-27T05:16:37.982
+[Mera]: 2026-12-26T11:28:52.296
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1857,8 +1844,8 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, v)
 Processing mode: Variable-based parallel (2 threads)
 ```

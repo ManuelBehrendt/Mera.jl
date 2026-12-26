@@ -90,7 +90,7 @@ println("box            : ", round(gas.boxlen * info.scale.kpc, sigdigits=4),
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
 gas cells      : 37055386
 star particles : 627896
 box            : 48.0 kpc, levels 6 to 12
@@ -298,7 +298,7 @@ sel = nothing; p = nothing; m2 = nothing; GC.gc()
 ```
 
 ```
-object route : 28685752 cells, map max Σ = 10.4 Msol/pc²
+object route : 28685752 cells, map max Σ = 10.46 Msol/pc²
 mask route   : 28685752 cells, mass = 2.49945e9 Msol
 same mass    : true
 cells satisfying both : 16154492
@@ -542,7 +542,7 @@ disc = nothing; rest_d = nothing; other = nothing; GC.gc()
 ```
 cold (< 1e3 K) in the disc : 3.0897e9 Msol
 rest (≥ 1e3 K) in the disc : 2.3385e9 Msol
-cold + rest  vs  disc      : 5.42822765e9  vs  5.42822765e9 Msol
+cold + rest  vs  disc      : 5.42820405e9  vs  5.42820405e9 Msol
 filter→region == region→filter cells : true
 ```
 
@@ -703,7 +703,7 @@ sel = nothing; GC.gc()
 
 ```
 hand-built cylinder + density : 29798 rows, 2.2217e8 Msol
-region × condition            : 29847 rows, 2.22173e8 Msol   (split boundary)
+region × condition            : 29853 rows, 2.22173e8 Msol   (split boundary)
 ```
 
 The two numbers differ, and the difference is the point of the sub-region pages:

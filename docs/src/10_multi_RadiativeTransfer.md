@@ -81,8 +81,8 @@ show_map(p.maps[:Np_total]; logscale=true,
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-12-25T19:40:34.430
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-26T11:14:10.264
 Code: RAMSES
 output [3] summary:
 mtime: 2026-08-20T16:57:42.963
@@ -121,7 +121,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 0.13  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.12  s/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -270,9 +270,9 @@ maximum(getvar(rt, :reducedflux1)) = 0.9888163855508687
 maximum(getvar(rt, :Fmag1)) = 0.0001338306154295702
 ```
 
-![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_2.webp)
-
 ![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_3.webp)
+
+![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_4.webp)
 
 ## Photon groups & energy bands
 
@@ -510,7 +510,7 @@ round(sum(pion[core]) / sum(rec[core]), digits = 2) = 1.37
 maximum(getvar(rt, :ionization_balance, hydro_data = gas)) = 1.0161473703382636e-18
 ```
 
-![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_32_3.webp)
+![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_32_4.webp)
 
 ## Physical units & the descriptor
 
