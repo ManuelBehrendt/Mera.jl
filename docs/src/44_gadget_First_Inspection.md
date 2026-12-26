@@ -42,9 +42,9 @@ info = getinfo(200, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 [Mera]: neither this snapshot nor a parameter file beside it records units; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= or unit_velocity= if your run used others.
-[Mera]: 2026-12-05T10:55:34.441
+[Mera]: 2026-12-26T15:40:56.201
 Code: GADGET
 output: 200  time: 0.34483  redshift: 1.9
 boxlen = 64000.0
@@ -61,7 +61,7 @@ ql = quicklook(200; path=path);
 ```
 
 ```
-[Mera]: quicklook output 200, reading particles: 2026-12-05T10:55:47.953
+[Mera]: quicklook output 200, reading particles: 2026-12-26T15:40:59.090
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 4334546 gas particles/cells
 ┌─ Mera quicklook ── output 200 (GADGET) ───────────────
 │ box        : 31.53 Mpc (91.43 Mpc comoving)
@@ -71,8 +71,8 @@ ql = quicklook(200; path=path);
 │ n_H range  : 1.882e-7 … 1902 cm⁻³
 │ T range    : 20 … 1.302e8 K
 │ part. mass : stars 1.767e12 M⊙  ·  DM 2.897e16 M⊙
-└─ 17.8 s ──────────────────────────────────
-[Mera]: quicklook output 200 finished: 2026-12-05T10:56:05.691
+└─ 16.9 s ──────────────────────────────────
+[Mera]: quicklook output 200 finished: 2026-12-26T15:41:15.905
 ```
 
 ```julia
@@ -245,7 +245,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-05T10:56:37.761
+[Mera]: 2026-12-26T15:41:31.157
 [Mera] Hint: projection: the gas carries its own size, so it is smoothed (weighting=:sph).
              Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.
              weighting=:mass deposits each at its position, weighting=:voronoi samples the
@@ -271,7 +271,7 @@ Smoothing length h (adaptive, one per particle, at least one pixel):
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="GADGET gas, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]' .+ 1e-12); colormap=:magma)
+hm = heatmap!(ax, log10.(proj.maps[:sd] .+ 1e-12); colormap=:magma)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```

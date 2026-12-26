@@ -41,8 +41,8 @@ info = getinfo(150, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
-[Mera]: 2026-12-05T10:59:16.096
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T15:41:45.631
 Code: AREPO
 output: 150  time: 1.5381  redshift: 0.0
 boxlen = 40000.0
@@ -60,7 +60,7 @@ ql = quicklook(150; path=path);
 ```
 
 ```
-[Mera]: quicklook output 150, reading particles: 2026-12-05T10:59:30.420
+[Mera]: quicklook output 150, reading particles: 2026-12-26T15:41:49.039
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 12865831 gas particles/cells
 ┌─ Mera quicklook ── output 150 (AREPO) ───────────────
 │ box        : 40 Mpc
@@ -70,8 +70,8 @@ ql = quicklook(150; path=path);
 │ n_H range  : 1.397e-8 … 0.01814 cm⁻³
 │ T range    : 9.925 … 5.164e8 K
 │ part. mass : stars 2.043e13 M⊙  ·  DM 9.049e14 M⊙
-└─ 41.6 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-12-05T11:00:11.981
+└─ 35.7 s ──────────────────────────────────
+[Mera]: quicklook output 150 finished: 2026-12-26T15:42:24.686
 ```
 
 ```julia
@@ -227,7 +227,7 @@ per cell instead and there is nothing to set.
 `:nH` is a separate question and needs no change here: it uses the hydrogen **mass fraction**,
 and 0.76 is the primordial value AREPO assumes.
 
-## 5. Projection: why the weighting matters here
+## 6. Projection: why the weighting matters here
 
 A grid code projects a cell over the area it covers. A moving-mesh cell has no fixed footprint, so
 Mera has to **deposit** it, and you choose how. The choice is visible, not cosmetic:
@@ -273,13 +273,13 @@ lo, hi = quantile(vec(L), 0.90), quantile(vec(L), 0.999)
 fig = Figure(size=(660, 610))
 ax  = Axis(fig[1,1]; title="AREPO cluster merger, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, L'; colormap=:magma, colorrange=(lo, hi))
+hm = heatmap!(ax, L; colormap=:magma, colorrange=(lo, hi))
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```
 
 ```
-[Mera]: 2026-12-05T11:00:44.890
+[Mera]: 2026-12-26T15:42:58.672
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]

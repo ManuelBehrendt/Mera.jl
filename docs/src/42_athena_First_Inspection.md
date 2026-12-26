@@ -14,8 +14,9 @@
 Athena++ writes `.athdf` HDF5 files, with the domain split into MeshBlocks that can be refined
 independently. This page opens one, looks at the refinement, and makes a map.
 
-The run is **AM06**, a magnetised turbulence snapshot: five refinement levels and about 22 million
-cells, so it is also a fair test of whether the machinery holds up on something real.
+The run is **AM06**: the hot, magnetised gas of a galaxy cluster, sloshing back and forth in the
+cluster's gravity. With five refinement levels and about 22 million cells it is also a fair test of
+whether the machinery holds up on something real.
 
 !!! note "You can download this snapshot"
     It is the `AM06` sample from the yt project:
@@ -31,7 +32,13 @@ cells, so it is also a fair test of whether the machinery holds up on something 
 using Mera, CairoMakie
 
 path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "ATHENA/athena_AM06/AM06")
-ql = quicklook(500; path=path);
+
+# Athena++ stores neither its units nor the gas composition in the output.
+# This run counts in kpc, solar masses and Myr; the hot gas is fully ionised.
+kpc, Msun, Myr = 3.0857e21, 1.9884e33, 3.1558e13                # cm, g, s
+units = (unit_length = kpc, unit_density = Msun / kpc^3, unit_velocity = kpc / Myr)
+
+ql = quicklook(500; path, units..., X_frac=0.76, mu=0.59);
 ```
 
 ```
@@ -42,20 +49,20 @@ ql = quicklook(500; path=path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: quicklook output 500, reading gas: 2026-11-25T16:23:15.804
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 500, reading gas: 2026-12-26T15:54:15.858
    5300 CPU file(s), levels 7-11 of 11  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 21708800 cells
 ┌─ Mera quicklook ── output 500 (Athena++) ───────────────
-│ box        : 40 m      levels 7–11  (finest 1.953 cm)
+│ box        : 4 Mpc      levels 7–11  (finest 1.953 kpc)
 │ grid       : ndim 3 · ncpu 5300 · nvarh 8
-│ time       : 5000 s
+│ time       : 5 Gyr
 │ read       : 21708800 cells  (full resolution)
-│ gas mass   : 9.395e13 g
-│ ρ range    : 48.75 … 1.147e6 g/cm³
-│ T range    : 9.839e-10 … 2.325e-8 K
-└─ 48.5 s ──────────────────────────────────
-[Mera]: quicklook output 500 finished: 2026-11-25T16:24:03.276
+│ gas mass   : 9.392e13 M⊙
+│ n_H range  : 1.511e-6 … 0.03555 cm⁻³
+│ T range    : 4.218e6 … 9.967e7 K
+└─ 10.2 s ──────────────────────────────────
+[Mera]: quicklook output 500 finished: 2026-12-26T15:54:24.803
 ```
 
 ```julia
@@ -67,21 +74,22 @@ quicklookplot(ql)
 Unlike the two previous pages, the density-temperature diagram here has real structure. This run
 has a genuine spread of temperatures, so the plane fills instead of collapsing to a line.
 
-!!! warning "This run is in code units"
-    Athena++ keeps its unit constants in the problem setup, not in the output, so Mera cannot
-    read them and treats one code unit as one CGS unit. The lengths, masses and densities printed
-    above (in cm, g and g/cm³) are therefore arithmetic rather than physics. Pass `unit_length=`, `unit_density=` and
-    `unit_velocity=` if you know them; everything below stays in code units, which is honest for
-    a turbulence box.
+!!! note "Where the units come from"
+    Athena++ keeps its unit constants in the problem setup, not in the output, so Mera cannot read
+    them. Without the three keywords it treats one code unit as one CGS unit, and says so. The units
+    of this sample are the ones [yt](https://yt-project.org) uses in its own tests of it. The result
+    confirms them: a box of 4 Mpc filled with gas of some 10⁷ to 10⁸ K is a galaxy cluster.
 
 ## 2. The details: `getinfo`
 
 ```julia
-info = getinfo(500, path);
+info = getinfo(500, path; units...);
+setcomposition!(info; X_frac=0.76, mu=0.59);
 ```
 
 ```
-[Mera]: 2026-11-25T16:24:17.939
+[Mera]: no athinput file with <hydro> gamma beside the output; assuming gamma = 5/3. Pass gamma= to getinfo if the run used another value.
+[Mera]: 2026-12-26T15:54:37.496
 Code: Athena++
 output: 500  time: 5000.0 [code units]
 root grid: 128³ (level 7), MaxLevel 4 ⇒ levels 7:11, boxlen = 4000.0
@@ -184,11 +192,11 @@ Columns:
 The file stores the field components. Everything built on them is derived when you ask.
 
 ```julia
-extrema(getvar(gas, :bmag))         # field strength
+extrema(getvar(gas, :bmag, :muG))   # field strength in microgauss
 ```
 
 ```
-(0.00233421313187907, 284.8326304134499)
+(0.0002104800775791721, 25.683856083116467)
 ```
 
 ```julia
@@ -199,30 +207,31 @@ extrema(getvar(gas, :beta))         # plasma beta, thermal over magnetic pressur
 (2.8932108195477637, 1.381807941683557e8)
 ```
 
-β runs from a few to more than 10⁸, so this box contains both strongly magnetised gas and regions
-where the field is irrelevant. That range is the reason to look at β rather than at |B| alone.
+β runs from about 3 to more than 10⁸. The gas pressure is larger than the magnetic pressure
+everywhere, as is usual in a galaxy cluster. In some places the field comes close to it, in others it
+does not matter at all. That range is the reason to look at β rather than at |B| alone.
 
 ## 7. A projection
 
-Column density along z, on a fixed 256² grid.
+Column density along z, with pixels of 16 kpc.
 
 ```julia
-proj = projection(gas, :sd, direction=:z, res=256);
+proj = projection(gas, :sd, :Msol_pc2, direction=:z, pxsize=[16, :kpc]);
 size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-11-25T16:24:54.738
+[Mera]: 2026-12-26T15:54:39.785
 domain:
-xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 4000.0 [cm]
-ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 4000.0 [cm]
-zmin::zmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 4000.0 [cm]
+xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 4.0 [Mpc]
+ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 4.0 [Mpc]
+zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 4.0 [Mpc]
 Selected var(s)=(:sd,)
 Weighting      = :mass
-Effective resolution: 256^2
-Map size: 256 x 256
-Pixel size: 15.625 [cm]
-Simulation min.: 1.953 [cm]
+Effective resolution: 251^2
+Map size: 251 x 251
+Pixel size: 15.936 [kpc]
+Simulation min.: 1.953 [kpc]
 Available threads: 4
 Requested max_threads: 4
 Variables: 1 (sd)
@@ -230,15 +239,15 @@ Processing mode: Sequential (single thread)
 ```
 
 ```
-(256, 256)
+(251, 251)
 ```
 
 ```julia
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="Athena++ AM06, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:turbo)
-Colorbar(fig[1,2], hm, label="log₁₀ Σ [code units]")
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:turbo)
+Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```
 

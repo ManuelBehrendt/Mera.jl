@@ -45,8 +45,8 @@ ql = quicklook(150; path=path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: quicklook output 150, reading gas: 2026-11-25T16:25:23.482
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 150, reading gas: 2026-12-26T15:40:21.891
    2169 CPU file(s), levels 7-10 of 10  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 7774208 cells
 ┌─ Mera quicklook ── output 150 (FLASH) ───────────────
@@ -57,8 +57,8 @@ Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
 │ gas mass   : 5.215e13 M⊙
 │ ρ range    : 3.331e-30 … 5.922e-26 g/cm³
 │ T range    : 8.136e6 … 1.043e8 K
-└─ 25.3 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-11-25T16:25:47.418
+└─ 7.07 s ──────────────────────────────────
+[Mera]: quicklook output 150 finished: 2026-12-26T15:40:27.412
 ```
 
 ```julia
@@ -74,10 +74,10 @@ info = getinfo(150, path);
 ```
 
 ```
-[Mera]: 2026-11-25T16:26:01.958
+[Mera]: 2026-12-26T15:40:41.903
 Code: FLASH
 output: 150  time: 1.1835e17 [code units]
-root grid: 16³ (level 4), FLASH lrefine 4:7 ⇒ levels 7:10, boxlen = 7.40544e24
+root grid: 16×16×16 (level 4), FLASH lrefine 4:7 ⇒ levels 7:10, boxlen = 7.40544e24
 blocks: 2169 (16³ cells each)   variables: (rho, temp, p, gpot, divb, vx, vy, vz, bx, by, bz, magp)
 -------------------------------------------------------
 [Mera]: FLASH eos_singlespeciesa = 0.5924 used as the mean molecular weight.
@@ -130,7 +130,7 @@ capabilities(info)
  :output_files
 ```
 
-## 3. Load the gas, and look at the refinement
+## 4. Load the gas, and look at the refinement
 
 ```julia
 gas = gethydro(info);
@@ -193,7 +193,7 @@ msum(gas, :Msol)                    # total gas mass
 5.214760643349828e13
 ```
 
-## 4. Temperature and density
+## 5. Temperature and density
 
 Most formats do not store a temperature, so Mera derives it from pressure and density. That
 needs the mean molecular weight, and **FLASH records it**: `eos_singlespeciesa` in the runtime
@@ -237,10 +237,11 @@ recorded mean charge do not describe a pure hydrogen-helium mix, so any value wo
 invention. The error is about 1%, and if your run assumes something else, state it:
 
 ```julia
-setcomposition!(info; X_frac=0.75)   # mu stays as the file recorded it
+mu = info.scale.T / info.scale.T_mu          # the mean molecular weight that the file recorded
+setcomposition!(info; X_frac=0.75, mu=mu)    # without `mu` it would become 1/X_frac
 ```
 
-## 5. A projection
+## 6. A projection
 
 ```julia
 proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
@@ -248,7 +249,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-11-25T16:26:20.141
+[Mera]: 2026-12-26T15:40:43.633
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 2.4 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 2.4 [Mpc]
@@ -273,7 +274,7 @@ Processing mode: Sequential (single thread)
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="FLASH GasSloshing, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:inferno)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [M⊙/pc²]")
 fig
 ```

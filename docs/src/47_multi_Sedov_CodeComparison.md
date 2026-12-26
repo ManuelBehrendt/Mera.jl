@@ -69,7 +69,7 @@ runs = [(name="FLASH",    dir="flash",  outs=0:3, color="#1f77b4", kw=NamedTuple
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3+multicode | Julia 1.13.4 | 8 threads
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 ```
 
 ## The exact solution
@@ -151,11 +151,11 @@ end
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
              `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
-FLASH    γ = 1.4   30 s
-RAMSES   γ = 1.4   17 s
-Athena++ γ = 1.4   7 s
-gPLUTO   γ = 1.4   7 s
-Quokka   γ = 1.4   26 s
+FLASH    γ = 1.4   12 s
+RAMSES   γ = 1.4   22 s
+Athena++ γ = 1.4   12 s
+gPLUTO   γ = 1.4   12 s
+Quokka   γ = 1.4   20 s
 ```
 
 ## Mass, energy and the shock front
@@ -217,14 +217,7 @@ Colorbar(fig[1, length(results) + 1], hm; label="density")
 keep(fig, "sedov_density_slices.png", [r.info for r in results]; note="3-D Sedov, five codes, t = 0.03")
 ```
 
-```
-[Mera] Hint: The sidecar records the shared Julia environment, which changes whenever a package is added.
-             For an analysis you want to repeat, give it its own folder and environment:
-             meraproject("my_analysis"), then start Julia there with julia --project=.
-             (shown once per session; verbose(false) silences Mera's messages)
-```
-
-![](47_multi_Sedov_CodeComparison_files/47_multi_Sedov_CodeComparison_10_3.webp)
+![](47_multi_Sedov_CodeComparison_files/47_multi_Sedov_CodeComparison_10_1.webp)
 
 ## Profiles against the exact solution
 
@@ -291,7 +284,7 @@ bib = read(joinpath(outdir, "software.bib"), String)
 
 ```
 6-element Vector{SubString{String}}:
- "Mera_1_11_3_multicode"
+ "Mera_1_12_1_multicode"
  "Fryxell2000"
  "Teyssier2002"
  "Stone2020"

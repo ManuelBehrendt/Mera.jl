@@ -85,7 +85,7 @@ runs = [(code="RAMSES",  name="RAMSES",   snap=154, p3=nothing, sd=nothing, inte
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3+multicode | Julia 1.13.5 | 8 threads
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 ```
 
 ## The halo AGORA tracked
@@ -271,10 +271,10 @@ end
 ```
 
 ```
-RAMSES   127 s
-AREPO    32 s
-GADGET-3 29 s
-GIZMO    28 s
+RAMSES   23 s
+AREPO    63 s
+GADGET-3 64 s
+GIZMO    72 s
 ```
 
 ## Does Mera read every code correctly?
@@ -439,14 +439,7 @@ fig = maprow(r -> r.sd, rich("Σ", subscript("gas"), " (g cm⁻²)"), :viridis, 
 keep(fig, "gas_surface_density.png", [r.gasmap for r in results]; note="after AGORA Paper III, Fig. 15")
 ```
 
-```
-[Mera] Hint: The sidecar records the shared Julia environment, which changes whenever a package is added.
-             For an analysis you want to repeat, give it its own folder and environment:
-             meraproject("my_analysis"), then start Julia there with julia --project=.
-             (shown once per session; verbose(false) silences Mera's messages)
-```
-
-![](46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_24_3.webp)
+![](46_multi_AGORA_CosmoRun_files/46_multi_AGORA_CosmoRun_24_1.webp)
 
 ### Temperature, density-weighted
 
@@ -718,7 +711,7 @@ bib = read(joinpath(outdir, "software.bib"), String)
 
 ```
 5-element Vector{SubString{String}}:
- "Mera_1_11_3_multicode"
+ "Mera_1_12_1_multicode"
  "Teyssier2002"
  "Springel2010"
  "Springel2005"

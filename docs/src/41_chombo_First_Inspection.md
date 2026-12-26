@@ -30,13 +30,17 @@ The run here is a collapsing isothermal sphere: a dense core, refined where the 
 
 `quicklook` reads the gas, projects it along each axis, builds a density-temperature diagram and
 prints a summary. Unlike many formats, this one already stores its data in CGS, so there are no
-unit constants to supply.
+unit constants to supply. Two other things are missing in the file, and the call gives them: the
+adiabatic index γ of the run and the composition of its gas.
 
 ```julia
 using Mera, CairoMakie
 
 path = joinpath(get(ENV, "MERA_EXAMPLES", "/path/to/simulations"), "CHOMBO/chombo_3d/IsothermalSphere")
-ql = quicklook(0; path=path);
+
+# The gas is isothermal, which this run gets from an adiabatic index just above 1,
+# and it is molecular: X = 0.71, mu = 2.33.
+ql = quicklook(0; path, gamma=1.0001, X_frac=0.71, mu=2.33);
 ```
 
 ```
@@ -47,20 +51,20 @@ ql = quicklook(0; path=path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: quicklook output 0, reading gas: 2026-11-25T16:22:27.062
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 0, reading gas: 2026-12-26T15:53:44.813
    1 CPU file(s), levels 5-7 of 7  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 646248 cells
 ┌─ Mera quicklook ── output 0 (CHOMBO) ───────────────
 │ box        : 24850 AU      levels 5–7  (finest 194.2 AU)
-│ grid       : ndim 3 · ncpu 1 · nvarh 6
+│ grid       : ndim 3 · ncpu 1 · nvarh 9
 │ time       : 0.0 s
 │ read       : 646248 cells  (full resolution)
 │ gas mass   : 1.219 M⊙
 │ ρ range    : 2.456e-20 … 2.261e-17 g/cm³
-│ T range    : 34170 … 34170 K
-└─ 7.14 s ──────────────────────────────────
-[Mera]: quicklook output 0 finished: 2026-11-25T16:22:32.988
+│ T range    : 9.076 … 9.076 K
+└─ 5.22 s ──────────────────────────────────
+[Mera]: quicklook output 0 finished: 2026-12-26T15:53:48.753
 ```
 
 ```julia
@@ -69,13 +73,14 @@ quicklookplot(ql)
 
 ![](41_chombo_First_Inspection_files/41_chombo_First_Inspection_4_1.webp)
 
-A dense core in the middle of a small box. The numbers are physical straight away: about
-1.2 solar masses inside 0.12 parsec.
+A dense, cold core in the middle of a small box: about 1.2 solar masses of gas at 9 K inside
+0.12 parsec.
 
 ## 2. The details: `getinfo`
 
 ```julia
-info = getinfo(0, path);
+info = getinfo(0, path; gamma=1.0001);
+setcomposition!(info; X_frac=0.71, mu=2.33);
 ```
 
 ```
@@ -83,7 +88,7 @@ Code: CHOMBO  (PLUTO-AMR / Orion format)
 output: 0  time: 0.0 [code units]
 AMR levels 5–7  boxlen = 3.71787206996e17
 components: (density, X-momentum, Y-momentum, Z-momentum, X-magnfield, Y-magnfield, Z-magnfield, energy-density, gravitational-potential)
-variables: (rho, vx, vy, vz, p, gpot)
+variables: (rho, vx, vy, vz, bx, by, bz, p, gpot)
 -------------------------------------------------------
 [Mera]: composition not recorded by this format; using X = 0.76, mu = 1.32 (RAMSES convention) for :nH and :T. Change with setcomposition!(info; X_frac=…, mu=…).
 ```
@@ -93,7 +98,7 @@ info.simcode, info.levelmin, info.levelmax, info.variable_list
 ```
 
 ```
-("CHOMBO", 5, 7, [:rho, :vx, :vy, :vz, :p, :gpot])
+("CHOMBO", 5, 7, [:rho, :vx, :vy, :vz, :bx, :by, :bz, :p, :gpot])
 ```
 
 Note the level range. This is a **refined** grid, not a uniform one, so cells exist at more than
@@ -133,7 +138,7 @@ gas = gethydro(info);
 ```
 
 ```
-[Mera]: CHOMBO AMR → 646248 leaf cells, levels 5–7, vars rho, vx, vy, vz, p, gpot
+[Mera]: CHOMBO AMR → 646248 leaf cells, levels 5–7, vars rho, vx, vy, vz, bx, by, bz, p, gpot
 ```
 
 ## 5. What the data looks like
@@ -145,7 +150,7 @@ gas.data
 ```
 
 ```
-Table with 646248 rows, 10 columns:
+Table with 646248 rows, 13 columns:
 Columns:
 #   colname  type
 ────────────────────
@@ -157,8 +162,11 @@ Columns:
 6   vx       Float64
 7   vy       Float64
 8   vz       Float64
-9   p        Float64
-10  gpot     Float64
+9   bx       Float64
+10  by       Float64
+11  bz       Float64
+12  p        Float64
+13  gpot     Float64
 ```
 
 Compared with a uniform grid there is one extra column: **`level`**. Each cell records which
@@ -210,20 +218,22 @@ extrema(getvar(gas, :rho, :nH))     # hydrogen number density, cm^-3
 ```
 
 ```
-(11244.756676104671, 1.0351161344590483e7)
+(10504.970052676732, 9.67016388770953e6)
 ```
 
 `:nH` converts a mass density to a hydrogen number density, which needs the hydrogen **mass
-fraction**. No simulation format records it, so Mera starts from the RAMSES value, X = 0.76. If
-your run assumes something else, say so once and everything downstream follows:
+fraction**. The format does not record it, so we gave it above, together with μ. Without
+`setcomposition!` Mera starts from the RAMSES values, X = 0.76 and μ = 1.32.
 
-```julia
-setcomposition!(info; X_frac=0.711, mu=0.614)   # for example, PLUTO defaults
-```
+The temperature is flat, 9 K in every cell, because this is an *isothermal* sphere. That is also
+why the phase diagram above is a single line rather than a cloud: the setup fixes the temperature,
+so there is no thermal structure to show.
 
-The temperature here is flat, 25970 K per unit μ in every cell, because this is an *isothermal*
-sphere. That is also why the phase diagram above is a single line rather than a cloud: the setup
-fixes the temperature, so there is no thermal structure to show.
+!!! warning "The temperature needs the γ of the run"
+    The file holds the energy of the gas, and its pressure follows from the energy with γ. A code
+    keeps gas isothermal with a γ just above 1, here 1.0001. The sound speed shows that this is the
+    right one: `getvar(gas, :cs, :km_s)` gives exactly 0.18 km/s. Without the keyword Mera assumes
+    5/3 and says so, and the same gas would seem to have 60 000 K.
 
 ```julia
 extrema(getvar(gas, :gpot))         # the stored gravitational potential
@@ -244,7 +254,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-11-25T16:22:50.331
+[Mera]: 2026-12-26T15:54:03.455
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [mpc] :: 120.488 [mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [mpc] :: 120.488 [mpc]
@@ -269,7 +279,7 @@ Processing mode: Sequential (single thread)
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="Isothermal sphere, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:magma)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:magma)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [g/cm²]")
 fig
 ```

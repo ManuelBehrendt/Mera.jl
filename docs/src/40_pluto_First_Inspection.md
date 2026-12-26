@@ -48,8 +48,8 @@ ql = quicklook(5; path=path, unit_length=UL, unit_density=UD, unit_velocity=UV,
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
-[Mera]: quicklook output 5, reading gas: 2026-11-25T16:21:40.925
+Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 5, reading gas: 2026-12-26T15:53:17.344
    1 CPU file(s), levels 6-6 of 6  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 262144 cells
 ┌─ Mera quicklook ── output 5 (PLUTO) ───────────────
@@ -60,8 +60,8 @@ Mera v1.11.0+multicode | Julia 1.12.7 | 4 threads
 │ gas mass   : 5.601e15 g
 │ n_H range  : 0.001293 … 2.895 cm⁻³
 │ T range    : 0.0007382 … 4760 K
-└─ 4.33 s ──────────────────────────────────
-[Mera]: quicklook output 5 finished: 2026-11-25T16:21:44.938
+└─ 2.9 s ──────────────────────────────────
+[Mera]: quicklook output 5 finished: 2026-12-26T15:53:19.324
 ```
 
 `quicklook` prints the summary and keeps the maps it made. It does not draw them,
@@ -100,7 +100,7 @@ setcomposition!(info; X_frac=0.711, mu=0.614);
 ```
 
 ```
-[Mera]: 2026-11-25T16:21:59.574
+[Mera]: 2026-12-26T15:53:32.187
 Code: PLUTO
 output: 5  time: 0.5 [code units]
 grid: 64³ uniform Cartesian, level 6, boxlen = 1.0
@@ -279,7 +279,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-11-25T16:22:01.095
+[Mera]: 2026-12-26T15:53:32.920
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 1.496e13 [cm]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 1.496e13 [cm]
@@ -304,7 +304,7 @@ Processing mode: Sequential (single thread)
 fig = Figure(size=(430, 400))
 ax  = Axis(fig[1,1]; title="PLUTO Sedov blast, column density", aspect=DataAspect())
 hidedecorations!(ax)
-hm = heatmap!(ax, log10.(proj.maps[:sd]'); colormap=:inferno)
+hm = heatmap!(ax, log10.(proj.maps[:sd]); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log₁₀ Σ [code units]")
 fig
 ```
