@@ -139,19 +139,9 @@ function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_d
     return info
 end
 
-# Type-stable cell fills (function barriers): the HDF5 datasets come back as `Any` from `read`,
+# Type-stable cell fill (function barrier): the HDF5 datasets come back as `Any` from `read`,
 # so the per-element work MUST happen behind a typed-argument function or it boxes every value
 # (a real Athena++ AMR snapshot is ~1e7 cells × ~8 vars).
-function _athena_fill_idx!(cx, cy, cz, lvl, nblk, nx1, nx2, nx3, ll, levels, rootlevel)
-    k = 0
-    @inbounds for m in 1:nblk
-        L = Int32(rootlevel + levels[m]); l1 = Int(ll[1,m]); l2 = Int(ll[2,m]); l3 = Int(ll[3,m])
-        for c in 1:nx3, b in 1:nx2, a in 1:nx1
-            k += 1
-            cx[k] = l1*nx1 + a; cy[k] = l2*nx2 + b; cz[k] = l3*nx3 + c; lvl[k] = L
-        end
-    end
-end
 function _athena_fill_col!(col::Vector{Float64}, arr::AbstractArray{<:Real,5}, li::Int,
                            nblk::Int, nx1::Int, nx2::Int, nx3::Int)
     k = 0
@@ -161,7 +151,7 @@ function _athena_fill_col!(col::Vector{Float64}, arr::AbstractArray{<:Real,5}, l
     end
 end
 
-# --- block I/O pruning: read only the MeshBlocks a spatial window intersects (yt-style) ---
+# --- block I/O pruning: read only the MeshBlocks a spatial window intersects ---
 
 # normalised bounding box [x0,x1,y0,y1,z0,z1] of MeshBlock at level L, logical loc (l1,l2,l3)
 @inline function _athena_block_bbox(L::Int, l1::Int, l2::Int, l3::Int, nx1::Int, nx2::Int, nx3::Int)

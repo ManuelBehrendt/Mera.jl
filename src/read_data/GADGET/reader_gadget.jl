@@ -616,12 +616,6 @@ _gadget_params(f) = (!(f isa _GBinFile) && haskey(f, "Parameters")) ? attributes
 # StellarFormationTime is a scale factor only in a cosmological run (see _GADGET_STAR_FIELDS)
 _gadget_star_field(ds, info) = ds != "StellarFormationTime" || iscosmological(info)
 
-# read selected columns of a (3,N) row (function barrier: HDF5 read is boxed `Any`)
-_gadget_row(a::AbstractArray{<:Real,2}, r::Int, keep) = Float64.(@view a[r, keep])
-
-# read selected entries of a 1-D dataset (function barrier, as above)
-_gadget_col(a::AbstractVector{<:Real}, keep) = Float64.(@view a[keep])
-
 # ── in-place chunk writers ───────────────────────────────────────────────────────────────────
 # The loop below writes each chunk straight into its slice of the destination column. The earlier
 # form built one temporary Float64 column per field per chunk and `append!`ed it, which allocated
