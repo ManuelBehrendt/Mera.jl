@@ -2169,7 +2169,7 @@ Selection:
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
   * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
-  * `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in current RAMSES outputs and by `:birth > 0` in older ones, so that column must be loaded.
+  * `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in current RAMSES outputs and by `:birth != 0` in older ones, so that column must be loaded.
   * `subsample::Real = 1.0`: read only every n-th output file, with n = 1/`subsample`. Each file holds one part of the box, so the result is a patchy subset, not a random sample: use it for quick looks at very large runs.
   * `lmax`: has no effect, every particle is read; a warning says so if it is set. The `lmax` of `myargs` is meant for the cells and gives no warning.
 
@@ -5395,8 +5395,8 @@ clumpfind(components::AbstractVector; linking_length, pos_unit=:kpc, mass_unit=:
 ```julia
 cat = clumpfind([
     (obj=gas,   field=:rho,  threshold=1e2, threshold_unit=:nH, name=:gas),
-    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).>0),
-    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).<=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).!=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).==0),
 ]; linking_length=0.5, boundedness=true)
 cat[1].components.gas.mass        # gas mass in the most massive structure
 cat[1].bound                      # self-bound across all three species?

@@ -416,8 +416,8 @@ catalog reports a per-component mass/count breakdown per clump:
 ```julia
 cat = clumpfind([
     (obj=gas,   field=:rho,  threshold=1e2, threshold_unit=:nH, name=:gas),
-    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o -> getvar(o,:birth) .> 0),
-    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o -> getvar(o,:birth) .<= 0),
+    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o -> getvar(o,:birth) .!= 0),
+    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o -> getvar(o,:birth) .== 0),
 ]; linking_length=0.5)
 
 cat[1].mass                  # total mass of the largest structure

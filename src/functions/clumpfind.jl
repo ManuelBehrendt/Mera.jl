@@ -1543,8 +1543,8 @@ gas + stars + DM while the `components` breakdown remains the per-species mass b
 ```julia
 cat = clumpfind([
     (obj=gas,   field=:rho,  threshold=1e2, threshold_unit=:nH, name=:gas),
-    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).>0),
-    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).<=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).!=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).==0),
 ]; linking_length=0.5, boundedness=true)
 cat[1].components.gas.mass        # gas mass in the most massive structure
 cat[1].bound                      # self-bound across all three species?

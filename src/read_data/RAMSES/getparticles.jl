@@ -30,7 +30,7 @@ Selection:
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
   fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
 - `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in
-  current RAMSES outputs and by `:birth > 0` in older ones, so that column must be loaded.
+  current RAMSES outputs and by `:birth != 0` in older ones, so that column must be loaded.
 - `subsample::Real = 1.0`: read only every n-th output file, with n = 1/`subsample`. Each file
   holds one part of the box, so the result is a patchy subset, not a random sample: use it for
   quick looks at very large runs.
@@ -207,8 +207,8 @@ function getparticles( dataobject::InfoType;
     #   - New format (pversion > 0): drop rows with family == 2 (RAMSES
     #     star family code).
     #   - Legacy format (pversion == 0, no :family column): drop rows with
-    #     birth > 0 (legacy convention: DM has birth == 0, stars have
-    #     non-zero formation time).
+    #     birth != 0 (legacy convention: DM has birth == 0, stars have a
+    #     non-zero formation time, a negative one in cosmological runs).
     # If neither column is present in the loaded variable subset (e.g. a
     # legacy output read with vars=[:vx]) the filter is skipped --
     # without family/birth there is no way to identify stars at this
@@ -222,7 +222,7 @@ function getparticles( dataobject::InfoType;
                            _mask_rows(data, (c, i) -> c.family[i] != 2))
         elseif :birth in col_names
             data = _subset_table(data,
-                           _mask_rows(data, (c, i) -> c.birth[i] <= 0.0))
+                           _mask_rows(data, (c, i) -> c.birth[i] == 0.0))
         else
             @warn "getparticles(stars=false): cannot identify stars without a :family or :birth column in the loaded vars — the star filter was skipped (all particles returned). Add :family (or :birth) to `vars` to enable it."
         end

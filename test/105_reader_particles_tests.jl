@@ -28,7 +28,8 @@ using Random
     # an output with these fields after the mass; `info` as getinfo fills it for the particles
     letter = Dict(Float64 => "d", Float32 => "f", Int64 => "q", Int32 => "i", Int8 => "b")
     function write_output(fields; nstar = 150, descriptor = true, header = "", outside = Int[])
-        rnd   = MersenneTwister(105)
+        local info, truth                                           # not those of the testset below
+        local rnd = MersenneTwister(105)
         start = rand(rnd, 3, npart)
         ngrid = 2.0 .^ (rand(rnd, 3:nlevelmax, npart) .- 1)         # grids per box side at the particle's level
         file  = map(1:npart) do i
@@ -197,6 +198,16 @@ using Random
         @test occursin("Using var(s)=(-1, 8) = (:cpu, :metals)", text)
         @test occursin("Found 4.000000e+02 particles", text)
         @test all(c -> occursin("part_00001.out0000$c", text), 1:ncpu)
+    end
+
+    # stars have a family or, in old files, a birth time other than 0: a negative one in cosmological runs
+    @testset "without the stars" begin
+        times = [k % 3 == 0 ? 0.0 : k % 3 == 1 ? -rand(rnd) : rand(rnd) for k in 1:npart]
+        info_old, truth_old = write_output(old(ids, "birth_time" => times); descriptor = false)
+        @test same(getparticles(info_old; stars = false, kw...), truth_old, findall(iszero, times))
+        @test same(getparticles(info; stars = false, kw...), truth, findall(!=(2), family))
+        part = @test_logs (:warn, r"star filter was skipped") getparticles(info_old, :mass; stars = false, kw...)
+        @test length(part.data) == npart
     end
 
     @testset "particles outside the box are counted, not loaded" begin
