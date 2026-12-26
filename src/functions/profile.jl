@@ -286,10 +286,11 @@ function _bin_quantiles(y, w, m, qs)
     tot <= 0 && (v = ys[p[1]]; return (v, fill(v, nq)))
     cw = Vector{Float64}(undef, k); acc = 0.0
     @inbounds for i in 1:k; acc += ws[p[i]]; cw[i] = acc; end
-    qval(q) = @inbounds ys[p[clamp(searchsortedfirst(cw, q*tot), 1, k)]]
-    out = Vector{Float64}(undef, nq); @inbounds for j in 1:nq; out[j] = qval(qs[j]); end
-    return (qval(0.5), out)
+    return (_at_quantile(ys, p, cw, tot, 0.5), [_at_quantile(ys, p, cw, tot, q) for q in qs])
 end
+
+# the first of the values `ys`, in the order `p`, whose cumulative weight `cw` reaches the part `q` of the total
+_at_quantile(ys, p, cw, tot, q) = ys[p[clamp(searchsortedfirst(cw, q * tot), 1, length(p))]]
 
 # per-bin weighted statistics of ONE value field over precomputed bin members. Always returns the
 # weighted mean/std/sem/min/max/median/quantiles plus the weighted shape moments skewness & (excess)
