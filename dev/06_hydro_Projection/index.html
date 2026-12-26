@@ -43,8 +43,8 @@ gas = gethydro(info, smallr=1e-11, lmax=12);</code></pre><pre><code class="nohig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-27T05:11:52.408
+Mera v1.12.1 | Julia 1.12.7 | 4 threads
+[Mera]: 2026-12-26T11:26:53.157
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -71,7 +71,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --&gt; (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --&gt; (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -85,7 +85,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-09-27T05:11:54.147
+[Mera]: Get hydro data: 2026-12-26T11:26:54.200
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -95,19 +95,14 @@ zmin::zmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 2048
    Files to be processed: 2048
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:33 (16.54 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (18.03 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 18966620 cells, 7 variables
-Creating Table from 18966620 cells with max 8 threads...
-  Threading: 8 threads for 11 columns
-  Max threads requested: 8
-  Available threads: 8
-  Using parallel processing with 8 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 26.955 seconds
+Creating Table from 18966620 cells with max 4 threads...
+✓ Table created in 1.329 seconds
 Memory used for data table :1.5544367535039783 GB
 -------------------------------------------------------</code></pre><pre><code class="language-julia hljs"># Inspect the loaded hydro data structure
 # This shows the available fields and data organization
@@ -138,6 +133,7 @@ further possibilities: :rho, :density, :ρ
 :mass, :cellsize, :freefall_time
 :ncell  (how many cells fed each pixel, off-axis)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :t, :Temp, :Temperature with p/rho
 ==================[particles]:==================
         all the non derived  vars:
@@ -190,7 +186,7 @@ proj_z = projection(gas, :sd, :Msol_pc2, zrange=[0.45,0.55], verbose=false)
 # X-direction projection (side view)
 # Integrates mass along x-axis: Σ(y,z) = ∫ ρ(x,y,z) dx
 # Shows structure when viewed from the side
-proj_x = projection(gas, :sd, :Msol_pc2, direction=:x, zrange=[0.45,0.55], verbose=false);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:00.155
+proj_x = projection(gas, :sd, :Msol_pc2, direction=:x, zrange=[0.45,0.55], verbose=false);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:34.575
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -201,12 +197,11 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-ℹ️  Sequential: Insufficient variables (1 &lt; 2)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03</code></pre><h4 id="Spatial-Range-Selection"><a class="docs-heading-anchor" href="#Spatial-Range-Selection">Spatial Range Selection</a><a id="Spatial-Range-Selection-1"></a><a class="docs-heading-anchor-permalink" href="#Spatial-Range-Selection" title="Permalink"></a></h4><p>Control the spatial region for projection analysis by specifying coordinate ranges relative to a chosen center point. This enables focused analysis of specific structures or regions of interest.</p><pre><code class="language-julia hljs"># Define center point: box center in physical units
+ℹ️  Sequential: Insufficient variables (1 &lt; 2)</code></pre><h4 id="Spatial-Range-Selection"><a class="docs-heading-anchor" href="#Spatial-Range-Selection">Spatial Range Selection</a><a id="Spatial-Range-Selection-1"></a><a class="docs-heading-anchor-permalink" href="#Spatial-Range-Selection" title="Permalink"></a></h4><p>Control the spatial region for projection analysis by specifying coordinate ranges relative to a chosen center point. This enables focused analysis of specific structures or regions of interest.</p><pre><code class="language-julia hljs"># Define center point: box center in physical units
 cv = (gas.boxlen / 2.) * gas.scale.kpc  # Convert to kpc
 
 # Project specific spatial region around center
@@ -215,7 +210,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
                     yrange=[-10.,10.],     # ±10 kpc in y-direction
                     zrange=[-2.,2.],       # ±2 kpc integration depth
                     center=[cv,cv,cv],     # Center at box center
-                    range_unit=:kpc);       # Specify range units</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:15.020
+                    range_unit=:kpc);       # Specify range units</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:38.534
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -227,14 +222,14 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)</code></pre><p><strong>Convenience Notation for Box Center:</strong></p><p>Use shorthand notation <code>:bc</code> or <code>:boxcenter</code> to automatically reference the simulation box center without manual calculation:</p><pre><code class="language-julia hljs"># Use :boxcenter shorthand for automatic box center calculation
 proj_z = projection(gas, :sd, :Msol_pc2,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:boxcenter],   # Automatic box center
-                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:17.500
+                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:40.236
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -246,14 +241,14 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)</code></pre><pre><code class="language-julia hljs"># Alternative abbreviated notation
 proj_z = projection(gas, :sd, :Msol_pc2,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:bc],          # :bc shorthand for box center
-                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:19.150
+                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:40.934
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -265,14 +260,14 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)</code></pre><p><strong>Dimension-Specific Center Control:</strong></p><p>Apply box center notation to individual spatial dimensions while specifying custom values for others:</p><pre><code class="language-julia hljs"># Mixed center specification: box center for x,z; custom value for y
 proj_z = projection(gas, :sd, :Msol_pc2,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:bc, 24., :bc],  # [x_center, y_center, z_center]
-                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:21.370
+                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:42.402
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -284,8 +279,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)</code></pre><h3 id="Multi-Quantity-Projections"><a class="docs-heading-anchor" href="#Multi-Quantity-Projections">Multi-Quantity Projections</a><a id="Multi-Quantity-Projections-1"></a><a class="docs-heading-anchor-permalink" href="#Multi-Quantity-Projections" title="Permalink"></a></h3><h4 id="Single-Quantity-Arrays"><a class="docs-heading-anchor" href="#Single-Quantity-Arrays">Single Quantity Arrays</a><a id="Single-Quantity-Arrays-1"></a><a class="docs-heading-anchor-permalink" href="#Single-Quantity-Arrays" title="Permalink"></a></h4><p>Efficiently compute multiple projections in a single function call by passing arrays of quantities and units. This approach optimizes performance and ensures consistent spatial sampling across all requested variables.</p><p><strong>Syntax Requirements:</strong></p><ul><li><strong>Variables</strong>: Array format <code>[:var1, :var2, ...]</code> for multiple quantities</li><li><strong>Units</strong>: Plural keyword <code>units=</code> (not <code>unit=</code>) for array specification</li><li><strong>Consistency</strong>: Each variable requires corresponding unit specification</li></ul><pre><code class="language-julia hljs"># Single quantity in array format (demonstrates array syntax)
 proj1_x = projection(gas, [:sd],                # Single variable in array
@@ -295,7 +290,7 @@ proj1_x = projection(gas, [:sd],                # Single variable in array
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],      # Custom center coordinates
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:22.967
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:43.222
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -307,8 +302,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)</code></pre><h4 id="Multiple-Quantities-with-Different-Units"><a class="docs-heading-anchor" href="#Multiple-Quantities-with-Different-Units">Multiple Quantities with Different Units</a><a id="Multiple-Quantities-with-Different-Units-1"></a><a class="docs-heading-anchor-permalink" href="#Multiple-Quantities-with-Different-Units" title="Permalink"></a></h4><p>Combine different physical quantities in a single projection call, each with appropriate units:</p><pre><code class="language-julia hljs"># Multiple quantities with different units
 proj1_z = projection(gas, [:sd, :vx],           # Surface density + x-velocity
@@ -318,7 +313,7 @@ proj1_z = projection(gas, [:sd, :vx],           # Surface density + x-velocity
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:24.368
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:43.736
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -330,8 +325,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, vx)
 Processing mode: Variable-based parallel (2 threads)</code></pre><h4 id="Positional-Argument-Syntax"><a class="docs-heading-anchor" href="#Positional-Argument-Syntax">Positional Argument Syntax</a><a id="Positional-Argument-Syntax-1"></a><a class="docs-heading-anchor-permalink" href="#Positional-Argument-Syntax" title="Permalink"></a></h4><p>Streamline function calls by using positional arguments in the correct order: <code>dataobject</code>, <code>variables</code>, <code>units</code>:</p><pre><code class="language-julia hljs"># Positional arguments: data, variables, units (keywords follow)
 proj1_z = projection(gas, [:sd, :vx], [:Msol_pc2, :km_s],  # Required positional args
@@ -340,7 +335,7 @@ proj1_z = projection(gas, [:sd, :vx], [:Msol_pc2, :km_s],  # Required positional
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:26.153
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:44.516
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -352,8 +347,8 @@ Effective resolution: 4096^2
 Map size: 1708 x 342
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, vx)
 Processing mode: Variable-based parallel (2 threads)</code></pre><h4 id="Uniform-Units-for-Multiple-Quantities"><a class="docs-heading-anchor" href="#Uniform-Units-for-Multiple-Quantities">Uniform Units for Multiple Quantities</a><a id="Uniform-Units-for-Multiple-Quantities-1"></a><a class="docs-heading-anchor-permalink" href="#Uniform-Units-for-Multiple-Quantities" title="Permalink"></a></h4><p>When all quantities share the same unit, use single unit specification rather than array format:</p><pre><code class="language-julia hljs"># All velocity components with uniform units
 projvel_z = projection(gas, [:vx, :vy, :vz],    # Velocity components
@@ -362,7 +357,7 @@ projvel_z = projection(gas, [:vx, :vy, :vz],    # Velocity components
                        yrange=[-10.,10.],
                        zrange=[-2.,2.],
                        center=[24.,24.,24.],
-                       range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:13:27.716
+                       range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:27:45.067
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -374,40 +369,40 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 4 (sd, vx, vy, vz)
 Processing mode: Variable-based parallel (4 threads)</code></pre><h2 id="Projection-Output-Structure"><a class="docs-heading-anchor" href="#Projection-Output-Structure">Projection Output Structure</a><a id="Projection-Output-Structure-1"></a><a class="docs-heading-anchor-permalink" href="#Projection-Output-Structure" title="Permalink"></a></h2><h3 id="Data-Organization-and-Access"><a class="docs-heading-anchor" href="#Data-Organization-and-Access">Data Organization and Access</a><a id="Data-Organization-and-Access-1"></a><a class="docs-heading-anchor-permalink" href="#Data-Organization-and-Access" title="Permalink"></a></h3><p>Projection results are stored in a structured object containing 2D maps, metadata, and spatial information. Understanding this organization enables efficient data access and further analysis.</p><h4 id="Object-Properties"><a class="docs-heading-anchor" href="#Object-Properties">Object Properties</a><a id="Object-Properties-1"></a><a class="docs-heading-anchor-permalink" href="#Object-Properties" title="Permalink"></a></h4><p>Examine the structure of projection output objects:</p><pre><code class="language-julia hljs"># List all available fields in the projection object
 propertynames(proj1_z)</code></pre><pre><code class="nohighlight hljs">(:maps, :maps_unit, :maps_lmax, :maps_weight, :maps_mode, :lmax_projected, :lmin, :lmax, :ranges, :extent, :cextent, :ratio, :effres, :pixsize, :boxlen, :smallr, :smallc, :scale, :info, :los, :up, :cam_right, :center)</code></pre><h4 id="Projection-Maps-Dictionary"><a class="docs-heading-anchor" href="#Projection-Maps-Dictionary">Projection Maps Dictionary</a><a id="Projection-Maps-Dictionary-1"></a><a class="docs-heading-anchor-permalink" href="#Projection-Maps-Dictionary" title="Permalink"></a></h4><p>The main results are stored in a dictionary structure where each key corresponds to a projected quantity:</p><p>A pixel that no cell reaches holds <code>0.0</code>, not <code>NaN</code>. The maps start as zeros and only pixels that received weight are written.</p><pre><code class="language-julia hljs"># Access the maps dictionary containing all projected quantities
 proj1_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 2 entries:
-  :sd =&gt; [10.8651 10.8651 … 13.7688 13.7688; 10.8651 10.8651 … 13.7688 13.7688;…
-  :vx =&gt; [48.3311 48.3311 … 35.0161 35.0161; 48.3311 48.3311 … 35.0161 35.0161;…</code></pre><p>The maps can be accessed by giving the name of the dictionary:</p><pre><code class="language-julia hljs">proj1_z.maps[:sd]</code></pre><pre><code class="nohighlight hljs">1708×342 Matrix{Float64}:
- 10.8651   10.8651   10.8651   10.8651   …  13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
- 10.8651   10.8651   10.8651   10.8651      13.7688   13.7688   13.7688
-  7.37147   7.37147   7.37147   7.37147  …  11.6166   11.6166   11.6166
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169  …  10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  5.59169   5.59169   5.59169   5.59169     10.5203   10.5203   10.5203
-  ⋮                                      ⋱             ⋮
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657   …   9.14651   9.14651   9.14651
- 10.2657   10.2657   10.2657   10.2657       9.14651   9.14651   9.14651
- 15.4173   15.4173   15.4173   15.4173       9.74628   9.74628   9.74628
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296   …  10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236
- 25.5296   25.5296   25.5296   25.5296      10.9236   10.9236   10.9236</code></pre><p>The units of the maps are stored in:</p><pre><code class="language-julia hljs">proj1_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 2 entries:
+  :sd =&gt; [2.38088 2.38088 … 3.02089 3.02089; 2.38088 2.38088 … 3.02089 3.02089;…
+  :vx =&gt; [48.4525 48.4525 … 34.3681 34.3681; 48.4525 48.4525 … 34.3681 34.3681;…</code></pre><p>The maps can be accessed by giving the name of the dictionary:</p><pre><code class="language-julia hljs">proj1_z.maps[:sd]</code></pre><pre><code class="nohighlight hljs">1708×342 Matrix{Float64}:
+ 2.38088  2.38088  2.38088  2.38088  …  3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088     3.02089  3.02089  3.02089  3.02089
+ 2.38088  2.38088  2.38088  2.38088  …  3.02089  3.02089  3.02089  3.02089
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303  …  3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ 2.39303  2.39303  2.39303  2.39303     3.00048  3.00048  3.00048  3.00048
+ ⋮                                   ⋱                    ⋮
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153   …  2.42027  2.42027  2.42027  2.42027
+ 5.4153   5.4153   5.4153   5.4153      2.42027  2.42027  2.42027  2.42027
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646   …  2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656
+ 5.6646   5.6646   5.6646   5.6646      2.39656  2.39656  2.39656  2.39656</code></pre><p>The units of the maps are stored in:</p><pre><code class="language-julia hljs">proj1_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 2 entries:
   :sd =&gt; :Msol_pc2
   :vx =&gt; :km_s</code></pre><p><code>maps_lmax</code> is a leftover field. Both projection engines create it empty and never write to it, so it always prints as an empty <code>SortedDict</code>. Everything you asked for is in <code>maps</code>, on the single grid set by <code>lmax</code>, <code>res</code> or <code>pxsize</code>.</p><pre><code class="language-julia hljs">proj1_z.maps_lmax</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering}()</code></pre><p>The following fields are helpful for further calculations or plots.</p><pre><code class="language-julia hljs">proj1_z.ranges # normalized to the domain=[0:1]</code></pre><pre><code class="nohighlight hljs">6-element Vector{Float64}:
  0.29166666666647767
@@ -444,7 +439,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
                     center=[:boxcenter],
                     range_unit=:kpc,
                     verbose=false,
-                    direction=:x);</code></pre><pre><code class="nohighlight hljs">Progress: 100%|█████████████████████████████████████████| Time: 0:00:03</code></pre><h4 id="matplotlib-Configuration"><a class="docs-heading-anchor" href="#matplotlib-Configuration">matplotlib Configuration</a><a id="matplotlib-Configuration-1"></a><a class="docs-heading-anchor-permalink" href="#matplotlib-Configuration" title="Permalink"></a></h4><p>Configure plotting libraries and color schemes for professional scientific visualization:</p><pre><code class="language-julia hljs">using PyPlot
+                    direction=:x);</code></pre><h4 id="matplotlib-Configuration"><a class="docs-heading-anchor" href="#matplotlib-Configuration">matplotlib Configuration</a><a id="matplotlib-Configuration-1"></a><a class="docs-heading-anchor-permalink" href="#matplotlib-Configuration" title="Permalink"></a></h4><p>Configure plotting libraries and color schemes for professional scientific visualization:</p><pre><code class="language-julia hljs">using PyPlot
 rc(&quot;figure&quot;, dpi=300); rc(&quot;savefig&quot;, dpi=300)
 using ColorSchemes
 
@@ -481,7 +476,7 @@ ylabel(&quot;z [kpc]&quot;)
 cb = colorbar(im,
              label=L&quot;\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}&quot;,
              orientation=&quot;horizontal&quot;,
-             pad=0.2)</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_51_1.webp" alt/></p><pre><code class="nohighlight hljs">PyObject &lt;matplotlib.colorbar.Colorbar object at 0x14ef28730&gt;</code></pre><pre><code class="language-julia hljs">proj_z = projection(gas, :sd, :Msol_pc2,
+             pad=0.2)</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_51_1.webp" alt/></p><pre><code class="nohighlight hljs">PyObject &lt;matplotlib.colorbar.Colorbar object at 0x1647947f0&gt;</code></pre><pre><code class="language-julia hljs">proj_z = projection(gas, :sd, :Msol_pc2,
                     xrange=[-5,0],
                     yrange=[-5,0],
                     zrange=[-2.,2.], center=[:bc], range_unit=:kpc,
@@ -502,7 +497,7 @@ subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin=&quot;lower&quot;, aspect=proj_x.ratio, extent=proj_x.cextent) #, vmin=0, vmax=3)
 xlabel(&quot;x [kpc]&quot;)
 ylabel(&quot;z [kpc]&quot;)
-cb = colorbar(im, label=L&quot;\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}&quot;)</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_53_1.webp" alt/></p><pre><code class="nohighlight hljs">PyObject &lt;matplotlib.colorbar.Colorbar object at 0x15149ded0&gt;</code></pre><h3 id="Where-the-map&#39;s-axes-are-measured-from:-data_center"><a class="docs-heading-anchor" href="#Where-the-map&#39;s-axes-are-measured-from:-data_center">Where the map&#39;s axes are measured from: <code>data_center</code></a><a id="Where-the-map&#39;s-axes-are-measured-from:-data_center-1"></a><a class="docs-heading-anchor-permalink" href="#Where-the-map&#39;s-axes-are-measured-from:-data_center" title="Permalink"></a></h3><p><code>center</code> says which part of the box to project. <code>data_center</code> says what the map&#39;s coordinate axes are measured <em>relative to</em>, it sets the origin of <code>cextent</code>, so it controls the numbers on the axes and the reference point for cylindrical and spherical quantities such as <code>:vr_cylinder</code> or <code>:σr_cylinder</code>.</p><p>They are usually the same point, and <code>data_center=[:boxcenter]</code> is the common choice. Set them differently when you want a map centred on one structure but measured from another, for example projecting a satellite while keeping radii relative to the host&#39;s centre:</p><pre><code class="language-julia hljs">projection(gas, :sd, :Msol_pc2;
+cb = colorbar(im, label=L&quot;\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}&quot;)</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_53_1.webp" alt/></p><pre><code class="nohighlight hljs">PyObject &lt;matplotlib.colorbar.Colorbar object at 0x164d65f90&gt;</code></pre><h3 id="Where-the-map&#39;s-axes-are-measured-from:-data_center"><a class="docs-heading-anchor" href="#Where-the-map&#39;s-axes-are-measured-from:-data_center">Where the map&#39;s axes are measured from: <code>data_center</code></a><a id="Where-the-map&#39;s-axes-are-measured-from:-data_center-1"></a><a class="docs-heading-anchor-permalink" href="#Where-the-map&#39;s-axes-are-measured-from:-data_center" title="Permalink"></a></h3><p><code>center</code> says which part of the box to project. <code>data_center</code> says what the map&#39;s coordinate axes are measured <em>relative to</em>, it sets the origin of <code>cextent</code>, so it controls the numbers on the axes and the reference point for cylindrical and spherical quantities such as <code>:vr_cylinder</code> or <code>:σr_cylinder</code>.</p><p>They are usually the same point, and <code>data_center=[:boxcenter]</code> is the common choice. Set them differently when you want a map centred on one structure but measured from another, for example projecting a satellite while keeping radii relative to the host&#39;s centre:</p><pre><code class="language-julia hljs">projection(gas, :sd, :Msol_pc2;
            center=[:boxcenter], range_unit=:kpc,
            data_center=[24., 24., 24.], data_center_unit=:kpc)</code></pre><h2 id="Advanced-Kinematic-Analysis"><a class="docs-heading-anchor" href="#Advanced-Kinematic-Analysis">Advanced Kinematic Analysis</a><a id="Advanced-Kinematic-Analysis-1"></a><a class="docs-heading-anchor-permalink" href="#Advanced-Kinematic-Analysis" title="Permalink"></a></h2><h3 id="Derived-Velocity-and-Dispersion-Fields"><a class="docs-heading-anchor" href="#Derived-Velocity-and-Dispersion-Fields">Derived Velocity and Dispersion Fields</a><a id="Derived-Velocity-and-Dispersion-Fields-1"></a><a class="docs-heading-anchor-permalink" href="#Derived-Velocity-and-Dispersion-Fields" title="Permalink"></a></h3><p>MERA.jl computes sophisticated kinematic quantities from fundamental velocity data, enabling detailed analysis of gas dynamics and turbulence properties.</p><h4 id="Cartesian-Coordinate-Velocities"><a class="docs-heading-anchor" href="#Cartesian-Coordinate-Velocities">Cartesian Coordinate Velocities</a><a id="Cartesian-Coordinate-Velocities-1"></a><a class="docs-heading-anchor-permalink" href="#Cartesian-Coordinate-Velocities" title="Permalink"></a></h4><p>Derive kinematic properties from fundamental velocity fields:</p><p><strong>Available Quantities:</strong></p><ul><li><strong><code>:v</code></strong>: Total velocity magnitude |<strong>v</strong>| = √(vₓ² + vᵧ² + vᵤ²)</li><li><strong><code>:σ</code></strong>: Total velocity dispersion (3D random motion)</li><li><strong><code>:σx, :σy, :σz</code></strong>: Directional velocity dispersions along coordinate axes</li></ul><p><strong>Technical Implementation:</strong></p><ul><li>Mass-weighted projections by default</li><li>Velocity dispersion: σₓ = √(⟨vₓ²⟩ - ⟨vₓ⟩²) following standard statistical definition</li><li>Unicode symbols supported: use <code>\sigma + tab</code> for <strong>σ</strong> in Julia</li></ul><p><strong>What a dispersion map measures.</strong> Each pixel holds the spread about <em>that pixel&#39;s own</em> mean, not about any global mean. It therefore carries the velocity gradient down the column, so an ordered flow such as disc rotation raises σ wherever a column crosses it. How the total spread divides between the within-pixel part plotted here and the between-pixel part you see as structure in the mean-velocity map depends on the pixel size: coarser pixels move spread out of the map of means and into σ, finer pixels move it back. The sum of the two does not depend on the grid, which is the law of total variance.</p><pre><code class="language-julia hljs"># Project comprehensive kinematic quantities
 proj_z = projection(gas, [:v, :σ, :σx, :σy, :σz],  # Velocity magnitude and dispersions
@@ -511,7 +506,7 @@ proj_z = projection(gas, [:v, :σ, :σx, :σy, :σz],  # Velocity magnitude and 
                     yrange=[-10.,10.],
                     zrange=[-2.,2.],
                     center=[24.,24.,24.],
-                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:14:18.898
+                    range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:09.501
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -527,23 +522,23 @@ Simulation min.: 11.719 [pc]
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
              `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera&#39;s messages)
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 9 (sd, v, v2, vx, vx2, vy, vy2, vz, vz2)
-Processing mode: Variable-based parallel (8 threads)</code></pre><h4 id="Velocity-Dispersion-Implementation"><a class="docs-heading-anchor" href="#Velocity-Dispersion-Implementation">Velocity Dispersion Implementation</a><a id="Velocity-Dispersion-Implementation-1"></a><a class="docs-heading-anchor-permalink" href="#Velocity-Dispersion-Implementation" title="Permalink"></a></h4><p>Additional intermediate maps are automatically created for velocity dispersion calculations:</p><p><strong>Mathematical Formula:</strong> σₓ = √(⟨vₓ²⟩ - ⟨vₓ⟩²)</p><p>This requires computation of both first and second moments of the velocity distribution, stored as separate map components.</p><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 13 entries:
-  :sd  =&gt; [0.00356095 0.00356095 … 0.00263323 0.00263323; 0.00356095 0.00356095…
-  :v   =&gt; [88.4473 88.4473 … 75.9405 75.9405; 88.4473 88.4473 … 75.9405 75.9405…
-  :v2  =&gt; [1.97031 1.97031 … 1.61925 1.61925; 1.97031 1.97031 … 1.61925 1.61925…
-  :vx  =&gt; [0.95769 0.95769 … -0.581239 -0.581239; 0.95769 0.95769 … -0.581239 -…
-  :vx2 =&gt; [0.967715 0.967715 … 0.830687 0.830687; 0.967715 0.967715 … 0.830687 …
-  :vy  =&gt; [0.318338 0.318338 … 0.0583665 0.0583665; 0.318338 0.318338 … 0.05836…
-  :vy2 =&gt; [0.226201 0.226201 … 0.136131 0.136131; 0.226201 0.226201 … 0.136131 …
-  :vz  =&gt; [-0.846478 -0.846478 … -0.308257 -0.308257; -0.846478 -0.846478 … -0.…
-  :vz2 =&gt; [0.776394 0.776394 … 0.652433 0.652433; 0.776394 0.776394 … 0.652433 …
-  :σ   =&gt; [25.4882 25.4882 … 34.5833 34.5833; 25.4882 25.4882 … 34.5833 34.5833…
-  :σx  =&gt; [14.7426 14.7426 … 46.0359 46.0359; 14.7426 14.7426 … 46.0359 46.0359…
-  :σy  =&gt; [23.1716 23.1716 … 23.8899 23.8899; 23.1716 23.1716 … 23.8899 23.8899…
-  :σz  =&gt; [16.0451 16.0451 … 48.9585 48.9585; 16.0451 16.0451 … 48.9585 48.9585…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 13 entries:
+Processing mode: Variable-based parallel (4 threads)</code></pre><h4 id="Velocity-Dispersion-Implementation"><a class="docs-heading-anchor" href="#Velocity-Dispersion-Implementation">Velocity Dispersion Implementation</a><a id="Velocity-Dispersion-Implementation-1"></a><a class="docs-heading-anchor-permalink" href="#Velocity-Dispersion-Implementation" title="Permalink"></a></h4><p>Additional intermediate maps are automatically created for velocity dispersion calculations:</p><p><strong>Mathematical Formula:</strong> σₓ = √(⟨vₓ²⟩ - ⟨vₓ⟩²)</p><p>This requires computation of both first and second moments of the velocity distribution, stored as separate map components.</p><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 13 entries:
+  :sd  =&gt; [0.000482669 0.000482669 … 0.000436186 0.000436186; 0.000482669 0.000…
+  :v   =&gt; [91.1578 91.1578 … 75.5507 75.5507; 91.1578 91.1578 … 75.5507 75.5507…
+  :v2  =&gt; [2.09927 2.09927 … 1.60599 1.60599; 2.09927 2.09927 … 1.60599 1.60599…
+  :vx  =&gt; [0.98753 0.98753 … -0.632902 -0.632902; 0.98753 0.98753 … -0.632902 -…
+  :vx2 =&gt; [1.03347 1.03347 … 0.923459 0.923459; 1.03347 1.03347 … 0.923459 0.92…
+  :vy  =&gt; [0.379694 0.379694 … -0.00977698 -0.00977698; 0.379694 0.379694 … -0.…
+  :vy2 =&gt; [0.287496 0.287496 … 0.143428 0.143428; 0.287496 0.287496 … 0.143428 …
+  :vz  =&gt; [-0.84906 -0.84906 … -0.318666 -0.318666; -0.84906 -0.84906 … -0.3186…
+  :vz2 =&gt; [0.778308 0.778308 … 0.539106 0.539106; 0.778308 0.778308 … 0.539106 …
+  :σ   =&gt; [26.7839 26.7839 … 34.613 34.613; 26.7839 26.7839 … 34.613 34.613; … …
+  :σx  =&gt; [15.8267 15.8267 … 47.4184 47.4184; 15.8267 15.8267 … 47.4184 47.4184…
+  :σy  =&gt; [24.826 24.826 … 24.8263 24.8263; 24.826 24.826 … 24.8263 24.8263; … …
+  :σz  =&gt; [15.7116 15.7116 … 43.3769 43.3769; 15.7116 15.7116 … 43.3769 43.3769…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 13 entries:
   :sd  =&gt; :standard
   :v   =&gt; :km_s
   :v2  =&gt; :standard
@@ -556,7 +551,7 @@ Processing mode: Variable-based parallel (8 threads)</code></pre><h4 id="Velocit
   :σ   =&gt; :km_s
   :σx  =&gt; :km_s
   :σy  =&gt; :km_s
-  :σz  =&gt; :km_s</code></pre><pre><code class="language-julia hljs">usedmemory(proj_z);</code></pre><pre><code class="nohighlight hljs">Memory used: 311.886 MB</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 5.5))
+  :σz  =&gt; :km_s</code></pre><pre><code class="language-julia hljs">usedmemory(proj_z);</code></pre><pre><code class="nohighlight hljs">Memory used: 311.903 MB</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 5.5))
 
 subplot(2, 3, 1)
 title(&quot;v [km/s]&quot;)
@@ -594,7 +589,7 @@ proj_z = projection(gas,
     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
     center=[:boxcenter], range_unit=:kpc,
     # Coordinate transformation center
-    data_center=[24.,24.,24.], data_center_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:14:26.543
+    data_center=[24.,24.,24.], data_center_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:13.827
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -606,28 +601,28 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 11 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)</code></pre><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   =&gt; [14.1256 14.1173 … 14.1366 14.1449; 14.1173 14.109 … 14.1283…
-  :sd           =&gt; [0.00356095 0.00356095 … 0.00263323 0.00263323; 0.00356095 0…
-  :v            =&gt; [88.4473 88.4473 … 75.9405 75.9405; 88.4473 88.4473 … 75.940…
-  :v2           =&gt; [1.97031 1.97031 … 1.61925 1.61925; 1.97031 1.97031 … 1.6192…
-  :vr_cylinder  =&gt; [-59.1678 -59.1678 … 29.6577 29.6577; -59.1678 -59.1678 … 29…
-  :vr_cylinder2 =&gt; [0.975919 0.975919 … 0.608635 0.608635; 0.975919 0.975919 … …
-  :vx           =&gt; [0.95769 0.95769 … -0.581239 -0.581239; 0.95769 0.95769 … -0…
-  :vx2          =&gt; [0.967715 0.967715 … 0.830687 0.830687; 0.967715 0.967715 … …
-  :vy           =&gt; [0.318338 0.318338 … 0.0583665 0.0583665; 0.318338 0.318338 …
-  :vy2          =&gt; [0.226201 0.226201 … 0.136131 0.136131; 0.226201 0.226201 … …
-  :vϕ_cylinder  =&gt; [29.646 29.646 … 24.2449 24.2449; 29.646 29.646 … 24.2449 24…
-  :vϕ_cylinder2 =&gt; [0.217997 0.217997 … 0.358183 0.358183; 0.217997 0.217997 … …
-  :σ            =&gt; [25.4882 25.4882 … 34.5833 34.5833; 25.4882 25.4882 … 34.583…
-  :σr_cylinder  =&gt; [26.3768 26.3768 … 41.6848 41.6848; 26.3768 26.3768 … 41.684…
-  :σx           =&gt; [14.7426 14.7426 … 46.0359 46.0359; 14.7426 14.7426 … 46.035…
-  :σy           =&gt; [23.1716 23.1716 … 23.8899 23.8899; 23.1716 23.1716 … 23.889…
-  :σϕ_cylinder  =&gt; [7.6504 7.6504 … 30.8612 30.8612; 7.6504 7.6504 … 30.8612 30…
-  :ϕ            =&gt; [3.92699 3.9264 … 2.35541 2.35483; 3.92758 3.92699 … 2.35483…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
+Processing mode: Variable-based parallel (4 threads)</code></pre><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
+  :r_cylinder   =&gt; [14.1366 14.1283 … 14.1366 14.1449; 14.1283 14.12 … 14.1283 …
+  :sd           =&gt; [0.000482669 0.000482669 … 0.000436186 0.000436186; 0.000482…
+  :v            =&gt; [91.1578 91.1578 … 75.5507 75.5507; 91.1578 91.1578 … 75.550…
+  :v2           =&gt; [2.09927 2.09927 … 1.60599 1.60599; 2.09927 2.09927 … 1.6059…
+  :vr_cylinder  =&gt; [-63.3965 -63.3965 … 28.8935 28.8935; -63.3965 -63.3965 … 28…
+  :vr_cylinder2 =&gt; [1.12206 1.12206 … 0.623674 0.623674; 1.12206 1.12206 … 0.62…
+  :vx           =&gt; [0.98753 0.98753 … -0.632902 -0.632902; 0.98753 0.98753 … -0…
+  :vx2          =&gt; [1.03347 1.03347 … 0.923459 0.923459; 1.03347 1.03347 … 0.92…
+  :vy           =&gt; [0.379694 0.379694 … -0.00977698 -0.00977698; 0.379694 0.379…
+  :vy2          =&gt; [0.287496 0.287496 … 0.143428 0.143428; 0.287496 0.287496 … …
+  :vϕ_cylinder  =&gt; [28.1846 28.1846 … 29.8002 29.8002; 28.1846 28.1846 … 29.800…
+  :vϕ_cylinder2 =&gt; [0.198908 0.198908 … 0.443213 0.443213; 0.198908 0.198908 … …
+  :σ            =&gt; [26.7839 26.7839 … 34.613 34.613; 26.7839 26.7839 … 34.613 3…
+  :σr_cylinder  =&gt; [28.3877 28.3877 … 42.9772 42.9772; 28.3877 28.3877 … 42.977…
+  :σx           =&gt; [15.8267 15.8267 … 47.4184 47.4184; 15.8267 15.8267 … 47.418…
+  :σy           =&gt; [24.826 24.826 … 24.8263 24.8263; 24.826 24.826 … 24.8263 24…
+  :σϕ_cylinder  =&gt; [7.80743 7.80743 … 31.9032 31.9032; 7.80743 7.80743 … 31.903…
+  :ϕ            =&gt; [3.92699 3.9264 … 2.35619 2.35561; 3.92758 3.92699 … 2.35561…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
   :r_cylinder   =&gt; :kpc
   :sd           =&gt; :standard
   :v            =&gt; :km_s
@@ -710,7 +705,7 @@ proj_z = projection(gas,
     :km_s,
     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
     center=[:boxcenter], range_unit=:kpc,
-    lmax=6);  # 2^6 = 64 grid cells per dimension</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:14:39.022
+    lmax=6);  # 2^6 = 64 grid cells per dimension</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:24.786
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -722,10 +717,10 @@ Effective resolution: 64^2
 Map size: 28 x 28
 Pixel size: 750.0 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)</code></pre><pre><code class="language-julia hljs"># this corresponds to an effective resolution of:
+Processing mode: Variable-based parallel (4 threads)</code></pre><pre><code class="language-julia hljs"># this corresponds to an effective resolution of:
 proj_z.effres</code></pre><pre><code class="nohighlight hljs">64</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 8.5))
 
 subplot(3, 3, 1)
@@ -777,7 +772,7 @@ proj_z = projection(gas,
     :km_s,
     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
     center=[:boxcenter], range_unit=:kpc,
-    pxsize=[0.5, :kpc]);  # 0.5 kpc pixels (~96x96 over the 48 kpc box)</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:14:47.299
+    pxsize=[0.5, :kpc]);  # 0.5 kpc pixels (~96x96 over the 48 kpc box)</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:31.519
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -789,10 +784,10 @@ Effective resolution: 97^2
 Map size: 41 x 41
 Pixel size: 494.845 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 8.5))
+Processing mode: Variable-based parallel (4 threads)</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 8.5))
 
 subplot(3, 3, 1)
 title(&quot;v [km/s]&quot;)
@@ -844,7 +839,7 @@ proj_z = projection(gas,
     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
     center=[:boxcenter], range_unit=:kpc,
     pxsize=[1000., :pc],      # 1000 pc per pixel (1 kpc/pixel)
-    verbose_threads=true);     # Show threading information</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:14:54.417
+    verbose_threads=true);     # Show threading information</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:37.550
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -856,24 +851,24 @@ Effective resolution: 49^2
 Map size: 21 x 21
 Pixel size: 979.592 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-Processing mode: Variable-based parallel (8 threads)
-🚀 Variable-based parallel processing with 8 threads
+Processing mode: Variable-based parallel (4 threads)
+🚀 Variable-based parallel processing with 4 threads
    ├─ Variables: 13 across AMR levels 6 to 12
-   ├─ Total cells: 18590638
-   ├─ Cells per variable: 1430049
+   ├─ Total cells: 18569410
+   ├─ Cells per variable: 1428416
 🚀 Using variable-based parallel processing
    Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
    Processing levels 6 to 12
-   🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4, vr_cylinder2→T5, vx→T6, vx2→T7, vy→T8
-✅ Variable-based parallel processing completed in 1.577s
+   🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4
+✅ Variable-based parallel processing completed in 0.702s
    ⚡ No combining phase needed - direct variable assignment eliminates overhead!
    📊 Performance Metrics:
-      ├─ Total operations: 241678294 (18590638 cells × 13 vars)
-      ├─ Processing rate: 153239313 cells/second
-      ├─ Threads utilized: 8 / 8 available
+      ├─ Total operations: 241402330 (18569410 cells × 13 vars)
+      ├─ Processing rate: 343923915 cells/second
+      ├─ Threads utilized: 4 / 4 available
       └─ Memory benefit: Direct allocation (no intermediate combining buffers)</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 8.5))
 
 subplot(3, 3, 1)
@@ -929,7 +924,7 @@ proj_x = projection(gas, :cs, :km_s,           # X-direction sound speed
                     zrange=[0.45,0.55],        # Same spatial selection
                     xrange=[0.4, 0.6],
                     yrange=[0.4, 0.6],
-                    direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:15:00.675
+                    direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:42.997
 domain:
 xmin::xmax: 0.4 :: 0.6  	==&gt; 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==&gt; 19.2 [kpc] :: 28.8 [kpc]
@@ -940,11 +935,11 @@ Effective resolution: 4096^2
 Map size: 820 x 820
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)
-[Mera]: 2026-09-27T05:15:02.096
+[Mera]: 2026-12-26T11:28:43.877
 domain:
 xmin::xmax: 0.4 :: 0.6  	==&gt; 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==&gt; 19.2 [kpc] :: 28.8 [kpc]
@@ -955,8 +950,8 @@ Effective resolution: 4096^2
 Map size: 820 x 410
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 3.5))
 
@@ -1000,7 +995,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 proj_x = projection(gas, :sd, :Msol_pc2,
                     zrange=[0.45,0.55],
                     mask=mask_tot,        # Same mask for consistency
-                    direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:15:04.816
+                    direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:45.903
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -1012,12 +1007,11 @@ Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
 :mask provided by function
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03
-[Mera]: 2026-09-27T05:15:08.861
+[Mera]: 2026-12-26T11:28:46.775
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -1029,11 +1023,10 @@ Map size: 4096 x 410
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
 :mask provided by function
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (sd)
-Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:03</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 3.5))
+Processing mode: Sequential (single thread)</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 3.5))
 subplot(1,2,1)
 im = imshow( log10.( permutedims(proj_z.maps[:sd])), cmap=cmap, aspect=proj_z.ratio, origin=&quot;lower&quot;, extent=proj_z.cextent, vmin=-1, vmax=1)
 xlabel(&quot;x [kpc]&quot;)
@@ -1047,7 +1040,7 @@ ylabel(&quot;z [kpc]&quot;)
 cb = colorbar(im, label=L&quot;\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}&quot;,orientation=&quot;horizontal&quot;, pad=0.2);
 tight_layout()</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_92_1.webp" alt/></p><h2 id="Weighting-and-Integration-Schemes"><a class="docs-heading-anchor" href="#Weighting-and-Integration-Schemes">Weighting and Integration Schemes</a><a id="Weighting-and-Integration-Schemes-1"></a><a class="docs-heading-anchor-permalink" href="#Weighting-and-Integration-Schemes" title="Permalink"></a></h2><h3 id="Alternative-Weighting-Methods"><a class="docs-heading-anchor" href="#Alternative-Weighting-Methods">Alternative Weighting Methods</a><a id="Alternative-Weighting-Methods-1"></a><a class="docs-heading-anchor-permalink" href="#Alternative-Weighting-Methods" title="Permalink"></a></h3><p>Customize projection weighting to emphasize different physical aspects:</p><pre><code class="language-julia hljs"># Volume-weighted projection (alternative to mass-weighted default)
 proj_z = projection(gas, :cs, :km_s,
-                    weighting=[:volume]);  # Volume weighting instead of mass</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:15:14.873
+                    weighting=[:volume]);  # Volume weighting instead of mass</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:49.558
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -1058,13 +1051,12 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (cs)
-Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:17</code></pre><h4 id="Custom-Weighting-with-Units"><a class="docs-heading-anchor" href="#Custom-Weighting-with-Units">Custom Weighting with Units</a><a id="Custom-Weighting-with-Units-1"></a><a class="docs-heading-anchor-permalink" href="#Custom-Weighting-with-Units" title="Permalink"></a></h4><p>Use any predefined quantity as weighting with specified units:</p><pre><code class="language-julia hljs"># Volume-weighted with explicit units
+Processing mode: Sequential (single thread)</code></pre><h4 id="Custom-Weighting-with-Units"><a class="docs-heading-anchor" href="#Custom-Weighting-with-Units">Custom Weighting with Units</a><a id="Custom-Weighting-with-Units-1"></a><a class="docs-heading-anchor-permalink" href="#Custom-Weighting-with-Units" title="Permalink"></a></h4><p>Use any predefined quantity as weighting with specified units:</p><pre><code class="language-julia hljs"># Volume-weighted with explicit units
 proj_z = projection(gas, :cs, :km_s,
-                    weighting=[:volume, :cm3]);  # Volume in cm³ units</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:15:55.724
+                    weighting=[:volume, :cm3]);  # Volume in cm³ units</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:50.490
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -1075,16 +1067,15 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 1 (cs)
-Processing mode: Sequential (single thread)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:17</code></pre><h2 id="Specialized-Applications"><a class="docs-heading-anchor" href="#Specialized-Applications">Specialized Applications</a><a id="Specialized-Applications-1"></a><a class="docs-heading-anchor-permalink" href="#Specialized-Applications" title="Permalink"></a></h2><h3 id="Ultra-Thin-Slice-Analysis"><a class="docs-heading-anchor" href="#Ultra-Thin-Slice-Analysis">Ultra-Thin Slice Analysis</a><a id="Ultra-Thin-Slice-Analysis-1"></a><a class="docs-heading-anchor-permalink" href="#Ultra-Thin-Slice-Analysis" title="Permalink"></a></h3><p>Create quasi-2D cuts through 3D data using extremely narrow projection ranges:</p><p>This is still a projection: every cell the thin slab touches is integrated through. If you want the values <em>at</em> a depth rather than through it, use <code>slice</code>, which returns a cutting plane and takes the same view keywords as <code>projection</code>. See <a href="../covering_grid/">Covering grid and slices</a>.</p><pre><code class="language-julia hljs"># Ultra-thin slice: effectively 2D cut through 3D data
+Processing mode: Sequential (single thread)</code></pre><h2 id="Specialized-Applications"><a class="docs-heading-anchor" href="#Specialized-Applications">Specialized Applications</a><a id="Specialized-Applications-1"></a><a class="docs-heading-anchor-permalink" href="#Specialized-Applications" title="Permalink"></a></h2><h3 id="Ultra-Thin-Slice-Analysis"><a class="docs-heading-anchor" href="#Ultra-Thin-Slice-Analysis">Ultra-Thin Slice Analysis</a><a id="Ultra-Thin-Slice-Analysis-1"></a><a class="docs-heading-anchor-permalink" href="#Ultra-Thin-Slice-Analysis" title="Permalink"></a></h3><p>Create quasi-2D cuts through 3D data using extremely narrow projection ranges:</p><p>This is still a projection: every cell the thin slab touches is integrated through. If you want the values <em>at</em> a depth rather than through it, use <code>slice</code>, which returns a cutting plane and takes the same view keywords as <code>projection</code>. See <a href="../covering_grid/">Covering grid and slices</a>.</p><pre><code class="language-julia hljs"># Ultra-thin slice: effectively 2D cut through 3D data
 proj_y = projection(gas, [:sd, :v], [:Msol_pc2, :km_s],
                     yrange=[0.0001,0.0001],   # Extremely narrow range (0.1 pc)
                     center=[:bc],
                     range_unit=:kpc,
-                    direction=:y)  ;           # Y-direction slice</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:16:37.982
+                    direction=:y)  ;           # Y-direction slice</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T11:28:52.296
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -1096,8 +1087,8 @@ Effective resolution: 4096^2
 Map size: 4096 x 4096
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (sd, v)
 Processing mode: Variable-based parallel (2 threads)</code></pre><pre><code class="language-julia hljs"># Visualize ultra-thin slice velocity field
 figure(figsize=(10, 3.5))
@@ -1109,4 +1100,4 @@ xlabel(&quot;y [kpc]&quot;)
 ylabel(&quot;z [kpc]&quot;)
 cb = colorbar(im, label=L&quot;\mathrm{log10(v) \ [km \ s^{-1}]}&quot;);
 
-# Note: Ultra-thin slices provide all cells that intersect the 2D plane</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_99_1.webp" alt/></p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><p>This tutorial covered the comprehensive projection capabilities of MERA.jl for hydrodynamical data analysis. You&#39;ve learned how to:</p><h3 id="Core-Functionality"><a class="docs-heading-anchor" href="#Core-Functionality">Core Functionality</a><a id="Core-Functionality-1"></a><a class="docs-heading-anchor-permalink" href="#Core-Functionality" title="Permalink"></a></h3><ul><li><strong>Create basic projections</strong> with <code>projection(data, :variable, :unit)</code></li><li><strong>Control projection directions</strong> (x, y, z) for different viewing angles</li><li><strong>Select spatial regions</strong> using <code>xrange</code>, <code>yrange</code>, <code>zrange</code> parameters</li><li><strong>Access projection results</strong> through the structured output object</li></ul><h3 id="Advanced-Techniques"><a class="docs-heading-anchor" href="#Advanced-Techniques">Advanced Techniques</a><a id="Advanced-Techniques-1"></a><a class="docs-heading-anchor-permalink" href="#Advanced-Techniques" title="Permalink"></a></h3><ul><li><strong>Multi-quantity projections</strong> for efficient batch processing</li><li><strong>Cylindrical coordinate analysis</strong> for galactic disk studies</li><li><strong>Resolution control</strong> via <code>lmax</code>, <code>res</code>, and <code>pxsize</code> parameters</li><li><strong>Masking and filtering</strong> for targeted physical analysis</li><li><strong>Custom weighting schemes</strong> beyond default mass-weighting</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../galaxyframe/">« Auto-Frame (center &amp; orient)</a><a class="docs-footer-nextpage" href="../06_particles_Projection/">Particles »</a><div class="flexbox-break"></div><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 10:28">Saturday 26 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+# Note: Ultra-thin slices provide all cells that intersect the 2D plane</code></pre><p><img src="../06_hydro_Projection_files/06_hydro_Projection_99_1.webp" alt/></p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><p>This tutorial covered the comprehensive projection capabilities of MERA.jl for hydrodynamical data analysis. You&#39;ve learned how to:</p><h3 id="Core-Functionality"><a class="docs-heading-anchor" href="#Core-Functionality">Core Functionality</a><a id="Core-Functionality-1"></a><a class="docs-heading-anchor-permalink" href="#Core-Functionality" title="Permalink"></a></h3><ul><li><strong>Create basic projections</strong> with <code>projection(data, :variable, :unit)</code></li><li><strong>Control projection directions</strong> (x, y, z) for different viewing angles</li><li><strong>Select spatial regions</strong> using <code>xrange</code>, <code>yrange</code>, <code>zrange</code> parameters</li><li><strong>Access projection results</strong> through the structured output object</li></ul><h3 id="Advanced-Techniques"><a class="docs-heading-anchor" href="#Advanced-Techniques">Advanced Techniques</a><a id="Advanced-Techniques-1"></a><a class="docs-heading-anchor-permalink" href="#Advanced-Techniques" title="Permalink"></a></h3><ul><li><strong>Multi-quantity projections</strong> for efficient batch processing</li><li><strong>Cylindrical coordinate analysis</strong> for galactic disk studies</li><li><strong>Resolution control</strong> via <code>lmax</code>, <code>res</code>, and <code>pxsize</code> parameters</li><li><strong>Masking and filtering</strong> for targeted physical analysis</li><li><strong>Custom weighting schemes</strong> beyond default mass-weighting</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../galaxyframe/">« Auto-Frame (center &amp; orient)</a><a class="docs-footer-nextpage" href="../06_particles_Projection/">Particles »</a><div class="flexbox-break"></div><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 10:44">Saturday 26 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
