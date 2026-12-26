@@ -1016,17 +1016,16 @@ else
         end
     end
 
-    @testset "backward-compat: load a pre-existing (old-schema) mera file" begin
-        # Guards against silent struct-layout breakage of the serialized scale/info types: an OLD
-        # JLD2 mera file (written by an earlier Mera) must still load. Adding a field to ScalesType002
-        # once broke exactly this — old files reconstructed to a mismatched layout and threw on load.
+    @testset "a mera file written by another run loads" begin
+        # The docs notebook 07_multi_Mera_Files writes this file anew at every run, with the Mera,
+        # Julia and JLD2 of that day. The really old file is in the next test.
         jdir = joinpath(SIMULATION_PATH, "MERA-FILES/JLD2_files")
         if isfile(joinpath(jdir, "output_00300.jld2"))
             gas = loaddata(300, jdir, :hydro, verbose=false)
             @test gas isa HydroDataType && length(gas.data) > 0
-            @test gas.scale.Msol > 0 && gas.scale.Gauss > 0   # the scale type that regressed is intact
+            @test gas.scale.Msol > 0 && gas.scale.Gauss > 0
         else
-            @test_skip "old-schema mera file (JLD2_files/output_00300.jld2) not available"
+            @test_skip "mera file JLD2_files/output_00300.jld2 not available"
         end
     end
 
@@ -1036,6 +1035,8 @@ else
         # (getvar), not just loadable. JLD2_complete holds an old hydro+particles+gravity file.
         # NOTE: we cannot WRITE an older JLD2 version from within one test run (only one JLD2 is
         # loaded), so backward-compat is verified by reading committed old-format fixtures.
+        # It also guards the layout of the stored scale and info types: a field added to
+        # ScalesType002 once broke every old file on load.
         cdir = joinpath(SIMULATION_PATH, "MERA-FILES/JLD2_complete")
         if isfile(joinpath(cdir, "output_00300.jld2"))
             overview = viewdata(300, path=cdir, verbose=false)     # the metadata of every datatype
@@ -1044,6 +1045,7 @@ else
 
             gas = loaddata(300, cdir, :hydro, verbose=false)
             @test gas isa HydroDataType && length(gas.data) > 0
+            @test gas.scale.Msol > 0 && gas.scale.Gauss > 0       # the scale type that once broke
             @test all(getvar(gas, :rho) .> 0)                     # decompressed + usable
             @test sum(getvar(gas, :mass, :Msol)) > 0
 
