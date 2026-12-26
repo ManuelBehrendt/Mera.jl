@@ -1058,7 +1058,7 @@ function readclumpfile1!(dataobject::InfoType)
     header= Symbol[]
     if  isfile(dataobject.fnames.clumps * "txt00001")
         clump_files = true
-        header, NColumns = getclumpvariables(dataobject, [:all], dataobject.fnames)
+        header = Symbol.(split(readline(dataobject.fnames.clumps * "txt00001")))
     end
 
     dataobject.clumps     = clump_files

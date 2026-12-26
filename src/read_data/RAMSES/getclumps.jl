@@ -1,51 +1,9 @@
-# function getclumps(dataobject::InfoType, var::Symbol;
-#                     xrange::Array{<:Any,1}=[missing, missing],
-#                     yrange::Array{<:Any,1}=[missing, missing],
-#                     zrange::Array{<:Any,1}=[missing, missing],
-#                     center::CenterType=[0., 0., 0.],
-#                     range_unit::Symbol=:standard,
-#                     print_filenames::Bool=false,
-#                     verbose::Bool=verbose_mode)
-#
-#     return  getclumps(dataobject, vars=[var],
-#                     xrange=xrange,
-#                     yrange=yrange,
-#                     zrange=zrange,
-#                     center=center,
-#                     range_unit=range_unit,
-#                     print_filenames=print_filenames,
-#                     verbose=verbose)
-#
-# end
-
-
-function getclumps(dataobject::InfoType, vars::Array{Symbol,1};
-                    xrange::Array{<:Any,1}=[missing, missing],
-                    yrange::Array{<:Any,1}=[missing, missing],
-                    zrange::Array{<:Any,1}=[missing, missing],
-                    center::CenterType=[0., 0., 0.],
-                    range_unit::Symbol=:standard,
-                    print_filenames::Bool=false,
-                    verbose::Bool=true,
-                    myargs::ArgumentsType=ArgumentsType() )
-
-    return  getclumps(dataobject,
-                    vars=vars,
-                    xrange=xrange,
-                    yrange=yrange,
-                    zrange=zrange,
-                    center=center,
-                    range_unit=range_unit,
-                    print_filenames=print_filenames,
-                    verbose=verbose,
-                    myargs=myargs)
-
-end
-
-
+getclumps(dataobject::InfoType, var::Symbol; kwargs...) = getclumps(dataobject; vars=[var], kwargs...)
+getclumps(dataobject::InfoType, vars::Array{Symbol,1}; kwargs...) = getclumps(dataobject; vars=vars, kwargs...)
 
 """
     getclumps(info::InfoType; vars=[:all], kwargs...) -> ClumpDataType
+    getclumps(info::InfoType, var::Symbol; kwargs...) -> ClumpDataType
     getclumps(info::InfoType, vars::Vector{Symbol}; kwargs...) -> ClumpDataType
 
 Load the clump catalogue that the RAMSES clump finder (PHEW) wrote with an output.
@@ -55,17 +13,17 @@ clumps found by Mera itself on any data, use [`clumpfind`](@ref) instead.
 
 # Arguments
 - `info::InfoType`: the output to read, from [`getinfo`](@ref).
-- `vars`: the columns to read. `[:all]` (the default) takes the names from the file header,
-  e.g. `:index`, `:lev`, `:parent`, `:ncell`, `:peak_x`, `:peak_y`, `:peak_z`, `:rho_av`,
-  `:mass_cl`. A custom list must follow the order of the file columns; it may be shorter, to
-  read the first columns only, or longer, when the files hold more columns than the header
-  names. Names with a dash are written `Symbol("rho-")`.
+- `var`, `vars`: the columns to read, by their names in the file header and in any order. `:all`
+  (the default) reads every column of the header, e.g. `:index`, `:lev`, `:parent`, `:ncell`,
+  `:peak_x`, `:peak_y`, `:peak_z`, `:rho_av`, `:mass_cl`. Names with a dash are written
+  `Symbol("rho-")`. Some runs write more columns than their header names, such as the velocity: to
+  read them, give all names of the header in their order and then your own names for the rest.
 
 # Keywords
 Selection:
 - `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to
-  `center`. A clump is kept when its peak (`:peak_x`, `:peak_y`, `:peak_z`) lies inside, so
-  these columns must be read; the extent of the clump is not tested.
+  `center`. A clump is kept when its peak (`:peak_x`, `:peak_y`, `:peak_z`) lies inside; the
+  extent of the clump is not tested.
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre;
   single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
@@ -94,7 +52,7 @@ julia> propertynames(clumps.data.columns)
 (:index, :halo, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"),
  Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 
-julia> clumps = getclumps(info, [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z]);
+julia> clumps = getclumps(info, [:index, :mass_cl, :peak_x, :peak_y, :peak_z]);
 
 julia> clumps = getclumps(info; xrange=[-10, 10], yrange=[-10, 10], zrange=[-2, 2],
                           center=[:bc], range_unit=:kpc);   # clumps peaking in a slab
@@ -130,126 +88,71 @@ function getclumps(dataobject::InfoType;
     printtime("Get clump data: ", verbose)
     checkfortype(dataobject, :clumps)
 
-    boxlen = dataobject.boxlen
-
     # convert given ranges and print overview on screen
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
 
-    fnames = createpath(dataobject.output, dataobject.path)
-
-    # read clumps-data of the selected variables
-    column_names, NColumns = getclumpvariables(dataobject, vars, fnames)
-
-
+    header = dataobject.clumps_variable_list
+    numbers, names = clump_columns(header, vars)
     if verbose
-        println("Read $NColumns colums: ")
-        println(column_names)
+        println("Read $(length(names)) columns: ")
+        println(names)
     end
 
+    # a clump lies in the region if its peak does
+    peak = indexin([:peak_x, :peak_y, :peak_z], header)
+    whole_box = ranges == [0., 1., 0., 1., 0., 1.]
+    whole_box || !any(isnothing, peak) ||
+        error("[Mera]: these clump files have no :peak_x, :peak_y and :peak_z, so no region can be selected.")
+    limits = ranges .* dataobject.boxlen
+    inside(value) = whole_box || all(k -> limits[2k-1] <= value(peak[k]) <= limits[2k], 1:3)
 
-    data = readclumps(dataobject, fnames, NColumns, column_names, print_filenames)
-
-
-    # filter data out of selected ranges
-    if ranges[1] !=0. || ranges[2] !=1. || ranges[3] !=0. || ranges[4] !=1. || ranges[5] !=0. || ranges[6] !=1.
-        # the spatial filter keys on the peak position columns; give a clear error if they were not
-        # loaded instead of an opaque "column :peak_x not found" from `filter`.
-        if length(data) > 0 && !all(in(propertynames(data.columns)), (:peak_x, :peak_y, :peak_z))
-            error("[Mera]: getclumps spatial range selection requires the :peak_x/:peak_y/:peak_z columns, which are not in the loaded `vars`. Include them (or load all columns) to use xrange/yrange/zrange.")
-        end
-        data = _subset_table(data,
-                       _mask_rows(data, (c, i) ->       c.peak_x[i] >=  ranges[1] * boxlen &&
-                                c.peak_x[i] <=  ranges[2] * boxlen  &&
-                                c.peak_y[i] >=  ranges[3] * boxlen  &&
-                                c.peak_y[i] <=  ranges[4] * boxlen  &&
-                                c.peak_z[i] >=  ranges[5] * boxlen  &&
-                                c.peak_z[i] <=  ranges[6] * boxlen))
-    end
-
+    path = createpath(dataobject.output, dataobject.path).clumps
+    data = table(read_clump_files(path, dataobject.ncpu, numbers, inside, print_filenames)...; names)
     printtablememory(data, verbose)
-
 
     clumpdata = ClumpDataType()
     clumpdata.data = data
     clumpdata.info = dataobject
     clumpdata.boxlen = dataobject.boxlen
     clumpdata.ranges = ranges
-    clumpdata.selected_clumpvars = column_names
+    clumpdata.selected_clumpvars = names
     clumpdata.used_descriptors = Dict()
     clumpdata.scale = dataobject.scale
     return clumpdata
 end
 
-
-function getclumpvariables(dataobject::InfoType, vars::Array{Symbol,1}, fnames::FileNamesType)
-    if vars == [:all]
-        # MERA: Read column names
-        #--------------------------------------------
-
-        # get header of first clump file
-        f = open(dataobject.fnames.clumps * "txt00001")
-        lines = readlines(f)
-        column_names = Symbol.( split(lines[1]) )
-        NColumns = length(split(lines[1]))
-        close(f)
-
-    else
-        NColumns = length(vars)
-        column_names = vars
+# The columns of the clump files that `vars` asks for, as numbers in the order of the file, and their
+# names. A list that begins with the whole header and goes on names the columns after it.
+function clump_columns(header::Vector{Symbol}, vars::Vector{Symbol})
+    :all in vars && return collect(eachindex(header)), copy(header)
+    length(vars) > length(header) && vars[eachindex(header)] == header && return collect(eachindex(vars)), copy(vars)
+    unknown = setdiff(vars, header)
+    if isempty(vars) || !isempty(unknown)
+        problem = isempty(vars) ? "name at least one clump variable" :
+                  "this output has no clump variable $(join(repr.(unknown), ", "))"
+        error("[Mera]: $problem. Available: $(join(repr.(header), ", ")).")
     end
-
-    return column_names, NColumns
+    numbers = findall(in(vars), header)
+    return numbers, header[numbers]
 end
 
-
-function readclumps(dataobject::InfoType, fnames::FileNamesType, NColumns::Int, column_names::Array{Symbol,1}, print_filenames::Bool=false)
-
-
-    clcol = zeros(Float64, 1, NColumns)
-    NCpu = dataobject.ncpu
-    data = 0.
-    create_table = 1
-    line_beginning = 1
-    for NC=1:NCpu
-
-
-        clumpspath = getproc2string(fnames.clumps, true, NC)
-
-
-        if print_filenames println(clumpspath) end
-        f = open(clumpspath)
-
-        lines = readlines(f)
-
-        if length(lines) > 1
-
-            for i=2:length(lines)
-                    #NColumns = length(split(lines[i]))
-                    for j = 1:NColumns
-                        #println(i, " ", j)
-                        clcol[j] = parse(Float64, split(lines[i])[j] )
-                    end
-
-
-                if create_table == 0
-                    data_buffer = table( [clcol[:, k ] for k = 1:NColumns ]...,names=collect(column_names) )
-                    data = merge(data, data_buffer)
-
-                end
-
-
-                if create_table == 1
-                    data = table( [clcol[:, k ] for k = 1:NColumns ]...,names=collect(column_names) )
-                    create_table = 0
-                end
-
-
-
-            end
+# The columns `numbers` of all clump files, one row per clump that is `inside`. The files of one output
+# hold the clumps of one part of the box each; the first line of every file is the header.
+function read_clump_files(path, ncpu, numbers, inside, print_filenames)
+    _require_files(path, 1:ncpu; text=true)
+    columns = [Float64[] for _ in numbers]
+    for cpu in 1:ncpu
+        file = getproc2string(path, true, cpu)
+        print_filenames && println(file)
+        for line in Iterators.drop(eachline(file), 1)
+            words = split(line)
+            isempty(words) && continue
+            length(words) >= maximum(numbers) ||
+                error("[Mera]: `vars` names $(maximum(numbers)) columns, but $file has only $(length(words)).")
+            value(i) = parse(Float64, words[i])
+            inside(value) || continue
+            foreach((column, i) -> push!(column, value(i)), columns, numbers)
         end
-        close(f)
-
     end
-
-    return data
+    return columns
 end

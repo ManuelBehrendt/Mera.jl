@@ -55,21 +55,22 @@ function _files_in_region(info, ranges; lmax=info.levelmax, drift=0)
 end
 
 """
-    _require_files(path, files)
+    _require_files(path, files; text=false)
 
 Internal. Stop with a clear message if the output folder does not hold all `files` (file numbers) of
-one kind; `path` is the start of their names. A copy of a large output with only the files of one
-region can be completed with it.
+one kind; `path` is the start of their names, and `text` says that they end in `.txt` and a number
+instead of `.out` and a number. A copy of a large output with only the files of one region can be
+completed with it.
 """
-function _require_files(path, files)
-    names  = [getproc2string(path, f) for f in files]
+function _require_files(path, files; text=false)
+    names  = [text ? getproc2string(path, true, f) : getproc2string(path, f) for f in files]
     listed = Set(f for d in unique(dirname.(names)) if isdir(d) for f in readdir(d))
     lost   = files[[!(basename(name) in listed) for name in names]]
     isempty(lost) && return nothing
     folder = dirname(path)
     basename(folder) == "group_00001" && (folder = dirname(folder))
     error("[Mera]: $(length(lost)) of the $(length(files)) files needed here are missing in $folder: ",
-          basename(path), "out, number ", _number_ranges(lost), ". Without them the data could be incomplete.")
+          basename(path), text ? "txt" : "out", ", number ", _number_ranges(lost), ". Without them the data could be incomplete.")
 end
 
 # [1, 2, 3, 7] as "1-3, 7"

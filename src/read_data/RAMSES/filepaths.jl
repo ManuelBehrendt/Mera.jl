@@ -165,7 +165,7 @@ function _count_iogroup(outdir)
         group = match(r"^group_(\d{5})$", folder)
         group === nothing && continue
         for file in readdir(joinpath(outdir, folder))
-            rank = match(r"\.out(\d{5})$", file)
+            rank = match(r"\.(?:out|txt)(\d{5})$", file)
             rank === nothing || (n = max(n, cld(parse(Int, rank[1]), parse(Int, group[1]))))
         end
     end
