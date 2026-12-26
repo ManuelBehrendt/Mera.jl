@@ -726,23 +726,23 @@ pdf(dataobject, quantity; weight=:mass, norm=:density, logbins=true, bins=60,
     valrange=nothing, unit=:standard, mask=[false]) -> NamedTuple
 ```
 
-Probability distribution function of a [`getvar`](@ref) `quantity` over the cells/particles of `dataobject` — works on **hydro, particle, gravity, and RT** data (any quantity/weight `getvar` supports; for signed fields like the potential `:epot` use `logbins=false`). The classic use is the **density PDF** — the log-normal (with a power-law high-density tail) signature of supersonic turbulence and star formation. To take the PDF of a projected 2D map (the column-density / N-PDF), pass a [`projection`](@ref) result instead (see below).
+Probability distribution function of a [`getvar`](@ref) `quantity` over the cells/particles of `dataobject`. It works on **hydro, particle, gravity, and RT** data (any quantity/weight `getvar` supports; for signed fields like the potential `:epot` use `logbins=false`). The classic use is the **density PDF**, the log-normal (with a power-law high-density tail) signature of supersonic turbulence and star formation. To take the PDF of a projected 2D map (the column-density / N-PDF), pass a [`projection`](@ref) result instead (see below).
 
 Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
 
 **Keywords**
 
-  * `weight` — `:mass` (default), `:volume`, or `:cells`/`:count` (number-weighted).
-  * `norm` — how `pdf` is normalised:
+  * `weight`: `:mass` (default), `:volume`, or `:cells`/`:count` (number-weighted).
+  * `norm`: how `pdf` is normalised:
 
-      * `:density` (default) — a probability **density** on the binning axis (`log10(quantity)` when `logbins`, so *per dex*); unit area, `sum(pdf .* diff(logbins ? log10.(edges) : edges)) == 1`. The bin-width-independent proper PDF.
-      * `:probability` — per-bin probability mass, `sum(pdf) == 1`.
-      * `:peak` — shape only, scaled so `maximum(pdf) == 1`.
-      * `:count` (`:none`) — raw weighted counts, `sum(pdf) ==` total weight.
-  * `logbins` — log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
-  * `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range). With `logbins`, a `min` of 0 or below means the smallest positive value.
-  * `unit` — unit of `quantity`; `mask` — restrict to selected cells/particles.
-  * `verbose` — accepted as in the other Mera functions; `pdf` prints nothing.
+      * `:density` (default): a probability **density** on the binning axis (`log10(quantity)` when `logbins`, so *per dex*); unit area, `sum(pdf .* diff(logbins ? log10.(edges) : edges)) == 1`. The bin-width-independent proper PDF.
+      * `:probability`: per-bin probability mass, `sum(pdf) == 1`.
+      * `:peak`: shape only, scaled so `maximum(pdf) == 1`.
+      * `:count` (`:none`): raw weighted counts, `sum(pdf) ==` total weight.
+  * `logbins`: log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
+  * `bins`: number of bins; `valrange`: `(min, max)` of the quantity (default: data range). With `logbins`, a `min` of 0 or below means the smallest positive value.
+  * `unit`: unit of `quantity`; `mask`: restrict to selected cells/particles.
+  * `verbose`: accepted as in the other Mera functions; `pdf` prints nothing.
 
 ```julia
 P  = pdf(gas, :rho)                          # mass-weighted density PDF (area = 1)
@@ -752,13 +752,13 @@ Pk = pdf(gas, :rho; norm=:peak)              # peak = 1 (compare shapes)
 # plot: lines(log10.(P.centers), P.pdf)
 ```
 
-!!! warning "`sum(P.pdf)` is not 1 — and should not be"
-    With the default `norm=:density` the result is a probability **density in log₁₀ space**, not per-bin probability mass. `sum(P.pdf)` is `1/Δlog₁₀` (e.g. `10.64` for 60 bins over ~5.6 dex) — it is `sum(P.pdf) * Δlog₁₀` that equals `1.000000`:
+!!! warning "`sum(P.pdf)` is not 1, and should not be"
+    With the default `norm=:density` the result is a probability **density in log₁₀ space**, not per-bin probability mass. `sum(P.pdf)` is `1/Δlog₁₀` (e.g. `10.64` for 60 bins over ~5.6 dex). It is `sum(P.pdf) * Δlog₁₀` that equals `1.000000`:
 
     ```julia
     P = pdf(gas, :rho)
     dlog10 = diff(log10.(P.edges))
-    sum(P.pdf)              # 10.6376  — NOT 1, this is a density
+    sum(P.pdf)              # 10.6376, NOT 1: this is a density
     sum(P.pdf .* dlog10)    # 1.000000
     ```
 
@@ -5098,8 +5098,8 @@ project(path::AbstractString, output::Integer, var [, unit]; kwargs...)  # getin
 
 **One-call projection.** A high-level convenience that loads the data (when given an `InfoType` or a `path`+`output`) and projects in a single call.
 
-  * **Smart resolution** — if neither `res` nor `pxsize` is given, `res` is `2^lmax` *capped at 1024*, so a deep AMR run doesn't silently allocate an enormous map (pass `res=` to override; a note is printed when capped).
-  * **Loading** — reads only the variables that `var`, the weighting and the view need, or the full hydro state if Mera cannot tell; `vars=[:rho]` names them yourself.
+  * **Smart resolution**: if neither `res` nor `pxsize` is given, `res` is `2^lmax` *capped at 1024*, so a deep AMR run doesn't silently allocate an enormous map (pass `res=` to override; a note is printed when capped).
+  * **Loading**: reads only the variables that `var`, the weighting and the view need, or the full hydro state if Mera cannot tell; `vars=[:rho]` names them yourself.
   * All other keywords (`direction`, `los`, `center`, `range_unit`, `weighting`, `mode`, `pxsize`, …) are forwarded to [`projection`](@ref); the return value is the same map object.
 
 `verbose=true` prints what is read and a note when the default resolution is coarser than the finest level.
@@ -6377,7 +6377,7 @@ list_fields(kind::Symbol=:hydro; builtin::Bool=false) -> Vector{Symbol}
 
 The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`), sorted.
 
-By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned — this is the back-compatible behaviour. With `builtin=true` the result also includes the **built-in** derived quantities known to the dependency registry (`FIELD_DEPS[kind]`), so you get a single combined list of everything resolvable for that kind:
+By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned: this is the back-compatible behaviour. With `builtin=true` the result also includes the **built-in** derived quantities known to the dependency registry (`FIELD_DEPS[kind]`), so you get a single combined list of everything resolvable for that kind:
 
 ```julia
 list_fields(:hydro)                 # only the fields you added
@@ -6390,18 +6390,18 @@ Fields that depend on the run are not in this list: the photon groups of an RT r
 list_fields(data; io=stdout) -> Vector{NamedTuple}
 ```
 
-Which derived fields are available **for this loaded object**, and — where it matters — which *variant* of a field would actually run. Unlike `list_fields(:particles)`, which answers for a data *kind*, this answers for the columns you actually read.
+Which derived fields are available **for this loaded object**, and, where it matters, which *variant* of a field would actually run. Unlike `list_fields(:particles)`, which answers for a data *kind*, this answers for the columns you actually read.
 
 Each entry is `(name, available, missing, using_optional, note)`:
 
-  * `available` — nothing is missing, so `getvar(data, name)` will work;
-  * `missing` — the required columns that are absent, and `:cosmological_run` for a field that only such a run has (empty when `available`);
-  * `using_optional` — optional columns that ARE loaded and will therefore be used;
-  * `note` — the variant description, when the field has one.
+  * `available`: nothing is missing, so `getvar(data, name)` will work;
+  * `missing`: the required columns that are absent, and `:cosmological_run` for a field that only such a run has (empty when `available`);
+  * `using_optional`: optional columns that ARE loaded and will therefore be used;
+  * `note`: the variant description, when the field has one.
 
 Quantities that need a second object (`:Fg` and `:gravitational_energy` need the gas, `:photoionizations` and `:ionization_balance` as well) are not listed.
 
-This exists because a field's *value* can depend on what was loaded, not only on the snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a neutral-primordial μ ≈ 1.22 otherwise — up to a factor ~2 apart for ionised gas — so the same call on the same snapshot gives different temperatures depending on the `vars=` used at load time. This is the only place that says so.
+This exists because a field's *value* can depend on what was loaded, not only on the snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a neutral-primordial μ ≈ 1.22 otherwise, up to a factor ~2 apart for ionised gas, so the same call on the same snapshot gives different temperatures depending on the `vars=` used at load time. This is the only place that says so.
 
 ```julia
 [f.name for f in list_fields(gas) if f.available]             # everything getvar(gas, ...) can derive
@@ -6674,15 +6674,15 @@ Star-formation history from the star particles: `t_Myr` are the left bin edges [
 
 Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (non-star particles have `birth == 0`); the sign/scale of the stored birth time varies between runs, so a `birth > 0` test is *not* reliable. The **formation-time axis is physical** and RAMSES-version aware:
 
-  * **non-cosmological** runs — the proper birth time `getvar(:birth, :Myr)` (formation time in the run's own time coordinate; it may be negative — the origin is arbitrary and does not affect the SFH shape).
-  * **cosmological** runs — `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical time, so `sfr` bins the physical `getvar(:formation_time, :Myr)` (cosmic time of formation, from the Friedmann table) instead.
-  * `tbinsize` — bin width in Myr.
-  * `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar formation time, so the bins span exactly the star-formation history. Stars at both ends count.
-  * `mass` — mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial* stellar mass; current mass underestimates it by post-formation mass loss.
-  * `mask` — a Bool vector over the particles (length == number of particles) to subselect.
-  * `mode` — `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
-  * `closed` — which edge belongs to a bin, `:left` or `:right`.
-  * `eta_sn`, `t_sn_delay` — **SN mass-loss correction** for runs that store only the *current* mass: a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`) and says on screen that it did, because it changes the numbers. `eta_sn=0` switches it off, a number sets it by hand. Ignored (with a warning) when an initial-mass field is used, which is already the birth mass, and a no-op when the run records no `eta_sn`.
+  * **non-cosmological** runs: the proper birth time `getvar(:birth, :Myr)` (formation time in the run's own time coordinate; it may be negative, the origin is arbitrary and does not affect the SFH shape).
+  * **cosmological** runs: `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical time, so `sfr` bins the physical `getvar(:formation_time, :Myr)` (cosmic time of formation, from the Friedmann table) instead.
+  * `tbinsize`: bin width in Myr.
+  * `trange`: `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar formation time, so the bins span exactly the star-formation history. Stars at both ends count.
+  * `mass`: mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial* stellar mass; current mass underestimates it by post-formation mass loss.
+  * `mask`: a Bool vector over the particles (length == number of particles) to subselect.
+  * `mode`: `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
+  * `closed`: which edge belongs to a bin, `:left` or `:right`.
+  * `eta_sn`, `t_sn_delay`: **SN mass-loss correction** for runs that store only the *current* mass: a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`) and says on screen that it did, because it changes the numbers. `eta_sn=0` switches it off, a number sets it by hand. Ignored (with a warning) when an initial-mass field is used, which is already the birth mass, and a no-op when the run records no `eta_sn`.
 
 ```julia
 t, s = sfr(parts; tbinsize=50.0)            # SFR [M⊙/yr] vs t [Myr]

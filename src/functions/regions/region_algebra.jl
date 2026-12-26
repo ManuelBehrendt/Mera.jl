@@ -745,7 +745,7 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
     cols = IndexedTables.columns(obj.data)
     :volume in propertynames(cols) || throw(ArgumentError(
         "subregion(particles; split=true) needs a :volume column to size each " *
-        "cell (AREPO/GADGET gas). Point particles have no extent — use split=false."))
+        "cell (AREPO/GADGET gas). Point particles have no extent, use split=false."))
     _, contains = _prepare(region, obj)
     nrows = length(obj.data)
     frac = Vector{Float64}(undef, nrows)

@@ -479,7 +479,7 @@ end
 The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`,
 `:particle`, `:clump`, `:sink`), sorted.
 
-By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned —
+By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned:
 this is the back-compatible behaviour. With `builtin=true` the result also includes the
 **built-in** derived quantities known to the dependency registry (`FIELD_DEPS[kind]`), so you get
 a single combined list of everything resolvable for that kind:
@@ -505,24 +505,24 @@ end
 """
     list_fields(data; io=stdout) -> Vector{NamedTuple}
 
-Which derived fields are available **for this loaded object**, and — where it matters — which
+Which derived fields are available **for this loaded object**, and, where it matters, which
 *variant* of a field would actually run. Unlike `list_fields(:particles)`, which answers for a
 data *kind*, this answers for the columns you actually read.
 
 Each entry is `(name, available, missing, using_optional, note)`:
 
-- `available` — nothing is missing, so `getvar(data, name)` will work;
-- `missing` — the required columns that are absent, and `:cosmological_run` for a field that only
+- `available`: nothing is missing, so `getvar(data, name)` will work;
+- `missing`: the required columns that are absent, and `:cosmological_run` for a field that only
   such a run has (empty when `available`);
-- `using_optional` — optional columns that ARE loaded and will therefore be used;
-- `note` — the variant description, when the field has one.
+- `using_optional`: optional columns that ARE loaded and will therefore be used;
+- `note`: the variant description, when the field has one.
 
 Quantities that need a second object (`:Fg` and `:gravitational_energy` need the gas,
 `:photoionizations` and `:ionization_balance` as well) are not listed.
 
 This exists because a field's *value* can depend on what was loaded, not only on the
 snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a
-neutral-primordial μ ≈ 1.22 otherwise — up to a factor ~2 apart for ionised gas — so the same
+neutral-primordial μ ≈ 1.22 otherwise, up to a factor ~2 apart for ionised gas, so the same
 call on the same snapshot gives different temperatures depending on the `vars=` used at load
 time. This is the only place that says so.
 

@@ -337,7 +337,7 @@ end
 # `up`, `position_angle` (roll), `angle_unit` and `binning` are modifiers and are always allowed.
 function _check_view_specifiers(los, direction, inclination, azimuth, theta, phi, axis)
     if (direction === :faceon || direction === :edgeon) && axis !== nothing
-        throw(ArgumentError("`axis` is not used with `direction=:$direction` — these presets " *
+        throw(ArgumentError("`axis` is not used with `direction=:$direction`: these presets " *
             "already use the object's angular momentum L. Use `inclination`/`azimuth` together " *
             "with `axis` for a general tilt, or drop `axis`."))
     end
@@ -347,7 +347,7 @@ function _check_view_specifiers(los, direction, inclination, azimuth, theta, phi
     (theta !== nothing || phi !== nothing)                       && push!(given, "theta/phi")
     (direction isa Symbol && direction in (:x,:y,:faceon,:edgeon)) && push!(given, "direction=:$direction")
     length(given) > 1 && throw(ArgumentError(
-        "ambiguous off-axis view — $(length(given)) line-of-sight specifiers given: " *
+        "ambiguous off-axis view: $(length(given)) line-of-sight specifiers given: " *
         join(given, ", ") * ".\nGive exactly ONE of:\n" *
         "  los=[1, 0, 0.5]                            explicit viewing direction (any length)\n" *
         "  inclination=60, azimuth=30, axis=:angmom   tilt off a reference axis (degrees)\n" *
@@ -362,7 +362,7 @@ end
                   direction=:z, angle_unit=:deg, up=nothing, L=nothing) -> (los_vec, up_hint)
 
 Resolve a user-facing view specification into a `(los_vec, up_hint)` pair. Give **exactly one**
-of the alternatives below (a second one raises an error — no silent precedence). All angles are
+of the alternatives below (a second one raises an error, none is silently preferred). All angles are
 in `angle_unit` (**`:deg`** by default, or `:rad`):
 
 1. explicit `los` 3-vector,
@@ -752,7 +752,7 @@ _fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing
 
 Internal. Turn a camera-plane field of view into a ROTATION-INVARIANT selection, the same way
 [`rotation_sequence`](@ref) does: a cubic `xrange`/`yrange`/`zrange` window is a world-space box,
-so its projected outline — and the auto-fitted frame around it — changes with viewing angle, and
+so its projected outline, and the auto-fitted frame around it, changes with viewing angle, and
 its faces show up as straight edges across the image. A **sphere** projects to the same disc at
 every orientation, so the frame is fixed.
 

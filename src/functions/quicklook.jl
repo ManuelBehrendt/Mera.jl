@@ -190,7 +190,7 @@ function _particle_gas_mask(p)
 end
 
 # star / dark-matter selection masks for a particle object. The NEW RAMSES particle format carries a
-# `family` column — the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other) — so cloud,
+# `family` column, the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other), so cloud,
 # debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
 # has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
 # The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
@@ -214,7 +214,7 @@ end
 _tracer_count(p) = (p.info.simcode == "RAMSES" && :family in propertynames(getfield(p, :data).columns)) ?
                    count(<=(0), getvar(p, :family)) : 0
 
-# global snapshot budget — gas mass (from hydro) plus, when a particle object `p` is given, the
+# global snapshot budget: gas mass (from hydro) plus, when a particle object `p` is given, the
 # stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime
 # mean). Particle masses/SFR are exact (all particles read); gas mass follows the hydro read.
 # `pscale` (= 1/subsample-fraction) scales the extensive particle quantities up to whole-snapshot

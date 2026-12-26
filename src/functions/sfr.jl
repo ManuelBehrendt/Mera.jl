@@ -131,23 +131,23 @@ Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (
 have `birth == 0`); the sign/scale of the stored birth time varies between runs, so a `birth > 0`
 test is *not* reliable. The **formation-time axis is physical** and RAMSES-version aware:
 
-* **non-cosmological** runs — the proper birth time `getvar(:birth, :Myr)` (formation time in the
-  run's own time coordinate; it may be negative — the origin is arbitrary and does not affect the
+* **non-cosmological** runs: the proper birth time `getvar(:birth, :Myr)` (formation time in the
+  run's own time coordinate; it may be negative, the origin is arbitrary and does not affect the
   SFH shape).
-* **cosmological** runs — `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical
+* **cosmological** runs: `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical
   time, so `sfr` bins the physical `getvar(:formation_time, :Myr)` (cosmic time of formation, from
   the Friedmann table) instead.
 
-* `tbinsize` — bin width in Myr.
-* `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar
+* `tbinsize`: bin width in Myr.
+* `trange`: `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar
   formation time, so the bins span exactly the star-formation history. Stars at both ends count.
-* `mass` — mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column
+* `mass`: mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column
   (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial*
   stellar mass; current mass underestimates it by post-formation mass loss.
-* `mask` — a Bool vector over the particles (length == number of particles) to subselect.
-* `mode` — `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
-* `closed` — which edge belongs to a bin, `:left` or `:right`.
-* `eta_sn`, `t_sn_delay` — **SN mass-loss correction** for runs that store only the *current* mass:
+* `mask`: a Bool vector over the particles (length == number of particles) to subselect.
+* `mode`: `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
+* `closed`: which edge belongs to a bin, `:left` or `:right`.
+* `eta_sn`, `t_sn_delay`: **SN mass-loss correction** for runs that store only the *current* mass:
   a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth
   mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto`
   takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`)
