@@ -1,7 +1,6 @@
 function get_data(dataobject::ClumpDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
-                direction::Symbol,
                 center::CenterType,
                 mask::MaskType,
                 ref_time::Real)
@@ -10,33 +9,6 @@ function get_data(dataobject::ClumpDataType,
     #vars = unique(vars)
     boxlen = dataobject.boxlen
     descriptor =[:x, :y, :z, :mass]
-
-    if direction == :z
-        apos = :peak_x
-        bpos = :peak_y
-        cpos = :peak_z
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :peak_z
-        bpos = :peak_x
-        cpos = :peak_y
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :peak_z
-        bpos = :peak_y
-        cpos = :peak_x
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
-    end
 
     column_names = propertynames(dataobject.data.columns)
 
@@ -48,18 +20,12 @@ function get_data(dataobject::ClumpDataType,
             selected_unit = getunit(dataobject, i, vars, units)
 
             if i == :peak_x || i == :x
-                vars_dict[i] = ( select(dataobject.data, apos) .-  boxlen * center[1]) .* selected_unit
+                vars_dict[i] = ( select(dataobject.data, :peak_x) .-  boxlen * center[1]) .* selected_unit
             elseif i == :peak_y || i == :y
-                vars_dict[i] = ( select(dataobject.data, bpos) .-  boxlen * center[2]) .* selected_unit
+                vars_dict[i] = ( select(dataobject.data, :peak_y) .-  boxlen * center[2]) .* selected_unit
             elseif i == :peak_z || i == :z
-                vars_dict[i] = ( select(dataobject.data, cpos) .-  boxlen * center[3]) .* selected_unit
+                vars_dict[i] = ( select(dataobject.data, :peak_z) .-  boxlen * center[3]) .* selected_unit
 
-            elseif i == :vx
-                vars_dict[i] =  select(dataobject.data, avel) .* selected_unit
-            elseif i == :vy
-                vars_dict[i] =  select(dataobject.data, bvel) .* selected_unit
-            elseif i == :vz
-                vars_dict[i] =  select(dataobject.data, cvel) .* selected_unit
             elseif i == :mass
                 vars_dict[i] =  select(dataobject.data, :mass_cl) .* selected_unit
             else

@@ -1,7 +1,6 @@
 function get_data(dataobject::PartDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
-                direction::Symbol,
                 center::CenterType,
                 mask::MaskType,
                 ref_time::Real)
@@ -26,33 +25,6 @@ function get_data(dataobject::PartDataType,
         filtered_dataobject = dataobject
         masked_data = dataobject.data
         use_mask_in_recursion = mask  # Use original mask for recursive calls
-    end
-
-    if direction == :z
-        apos = :x
-        bpos = :y
-        cpos = :z
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :z
-        bpos = :x
-        cpos = :y
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :z
-        bpos = :y
-        cpos = :x
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
     end
 
     column_names = propertynames(masked_data.columns)
@@ -82,13 +54,13 @@ function get_data(dataobject::PartDataType,
 
             if i == :x
                 #selected_unit = (dataobject, :x, vars, units)
-                vars_dict[:x] =  (select(masked_data, apos) .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  (select(masked_data, :x) .-  boxlen * center[1] )  .* selected_unit
             elseif i == :y
                 #selected_unit = (dataobject, :y, vars, units)
-                vars_dict[:y] =  (select(masked_data, bpos) .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  (select(masked_data, :y) .- boxlen * center[2] )  .* selected_unit
             elseif i == :z
                 #selected_unit = (dataobject, :z, vars, units)
-                vars_dict[:z] =  (select(masked_data, cpos)  .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  (select(masked_data, :z)  .- boxlen * center[3] )  .* selected_unit
             elseif i in (:id, :family, :tag) && selected_unit == 1
                 # labels, not measurements: keep the integer type, so an id above 2^53 stays exact
                 vars_dict[i] = collect(select(masked_data, i))
@@ -378,13 +350,13 @@ function get_data(dataobject::PartDataType,
 
        elseif i == :r_cylinder
            selected_unit = getunit(dataobject, :r_cylinder, vars, units)
-           a, b = select(masked_data, apos), select(masked_data, bpos)
+           a, b = select(masked_data, :x), select(masked_data, :y)
            vars_dict[:r_cylinder] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
                                                              (b - center[2] * boxlen)^2 )
 
        elseif i == :r_sphere
            selected_unit = getunit(dataobject, :r_sphere, vars, units)
-           a, b, c = select(masked_data, apos), select(masked_data, bpos), select(masked_data, cpos)
+           a, b, c = select(masked_data, :x), select(masked_data, :y), select(masked_data, :z)
            vars_dict[:r_sphere] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
                                                            (b - center[2] * boxlen)^2 +
                                                            (c - center[3] * boxlen)^2 )
@@ -395,7 +367,7 @@ function get_data(dataobject::PartDataType,
        # These variants wrap each component into [-boxlen/2, +boxlen/2] first.
        elseif i == :r_sphere_periodic
            selected_unit = getunit(dataobject, :r_sphere_periodic, vars, units)
-           a, b, c = select(masked_data, apos), select(masked_data, bpos), select(masked_data, cpos)
+           a, b, c = select(masked_data, :x), select(masked_data, :y), select(masked_data, :z)
            vars_dict[:r_sphere_periodic] = @. selected_unit * sqrt(
                                      _minimum_image(a - center[1] * boxlen, boxlen)^2 +
                                      _minimum_image(b - center[2] * boxlen, boxlen)^2 +
@@ -403,7 +375,7 @@ function get_data(dataobject::PartDataType,
 
        elseif i == :r_cylinder_periodic
            selected_unit = getunit(dataobject, :r_cylinder_periodic, vars, units)
-           a, b = select(masked_data, apos), select(masked_data, bpos)
+           a, b = select(masked_data, :x), select(masked_data, :y)
            vars_dict[:r_cylinder_periodic] = @. selected_unit * sqrt(
                                      _minimum_image(a - center[1] * boxlen, boxlen)^2 +
                                      _minimum_image(b - center[2] * boxlen, boxlen)^2 )

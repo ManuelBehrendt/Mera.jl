@@ -103,7 +103,6 @@ end
 function get_data(  dataobject::HydroDataType,
                     vars::Array{Symbol,1},
                     units::Array{Symbol,1},
-                    direction::Symbol,
                     center::CenterType,
                     mask::MaskType,
                     ref_time::Real)
@@ -132,34 +131,6 @@ function get_data(  dataobject::HydroDataType,
         use_mask_in_recursion = mask  # Use original mask for recursive calls
     end
 
-    if direction == :z
-        apos = :cx
-        bpos = :cy
-        cpos = :cz
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :cz
-        bpos = :cx
-        cpos = :cy
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :cz
-        bpos = :cy
-        cpos = :cx
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
-    end
-
-
     column_names = propertynames(masked_data.columns)
 
     for i in vars
@@ -171,21 +142,21 @@ function get_data(  dataobject::HydroDataType,
             if i == :cx
                 if isamr
                     # For AMR, we need level information - but now using pre-filtered data
-                    vars_dict[i] = select(masked_data, apos) .- 2 .^select(masked_data, :level) .* center[1]
+                    vars_dict[i] = select(masked_data, :cx) .- 2 .^select(masked_data, :level) .* center[1]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, apos) .- 2^lmax .* center[1]
+                    vars_dict[i] = select(masked_data, :cx) .- 2^lmax .* center[1]
                 end
             elseif i == :cy
                 if isamr
-                    vars_dict[i] = select(masked_data, bpos) .- 2 .^select(masked_data, :level) .* center[2]
+                    vars_dict[i] = select(masked_data, :cy) .- 2 .^select(masked_data, :level) .* center[2]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, bpos) .- 2^lmax .* center[2]
+                    vars_dict[i] = select(masked_data, :cy) .- 2^lmax .* center[2]
                 end
             elseif i == :cz
                 if isamr
-                    vars_dict[i] = select(masked_data, cpos) .- 2 .^select(masked_data, :level) .* center[3]
+                    vars_dict[i] = select(masked_data, :cz) .- 2 .^select(masked_data, :level) .* center[3]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, cpos) .- 2^lmax .* center[3]
+                    vars_dict[i] = select(masked_data, :cz) .- 2^lmax .* center[3]
                 end
             else
                 # For all other variables, just apply units to pre-filtered data
@@ -644,23 +615,23 @@ function get_data(  dataobject::HydroDataType,
         elseif i == :x
             selected_unit = getunit(dataobject, :x, vars, units)
             if isamr
-                vars_dict[:x] =  ((getvar(filtered_dataobject, apos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .-  boxlen * center[1] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:x] =  ((getvar(filtered_dataobject, apos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
             end
         elseif i == :y
             selected_unit = getunit(dataobject, :y, vars, units)
             if isamr
-                vars_dict[:y] =  ((getvar(filtered_dataobject, bpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[2] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:y] =  ((getvar(filtered_dataobject, bpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
             end
         elseif i == :z
             selected_unit = getunit(dataobject, :z, vars, units)
             if isamr
-                vars_dict[:z] =  ((getvar(filtered_dataobject, cpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[3] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:z] =  ((getvar(filtered_dataobject, cpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
             end
 
         elseif i == :hx # specific angular momentum
@@ -975,8 +946,6 @@ function get_data(  dataobject::HydroDataType,
             vars_dict[:etherm] = pressure .* volume .* selected_unit
 
         elseif i == :r_cylinder
-            # build from the fast type-stable getvar(:x/:y/:z) (code units) + @.sqrt — ~10× faster than
-            # the dynamic `p[apos]` NamedTuple closure, and reuses the same path as the velocity components.
             selected_unit = getunit(dataobject, :r_cylinder, vars, units)
             x = getvar(filtered_dataobject, :x, center=center, mask=use_mask_in_recursion)
             y = getvar(filtered_dataobject, :y, center=center, mask=use_mask_in_recursion)

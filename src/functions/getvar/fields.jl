@@ -608,10 +608,57 @@ end
 # -------------------------------------------------------------------------------------
 # Call the existing per-type `get_data`, threading `hydro_data` only when supplied (the
 # hydro/particle/clump overloads don't accept that kwarg; gravity/rt do).
-_call_get_data(obj, vars, units, dir, center, mask, ref_time, hydro_data) =
+_call_get_data(obj, vars, units, center, mask, ref_time, hydro_data) =
     hydro_data === nothing ?
-        get_data(obj, vars, units, dir, center, mask, ref_time) :
-        get_data(obj, vars, units, dir, center, mask, ref_time; hydro_data=hydro_data)
+        get_data(obj, vars, units, center, mask, ref_time) :
+        get_data(obj, vars, units, center, mask, ref_time; hydro_data=hydro_data)
+
+# `direction=:x` or `:y`: another axis of the box in the role of z.
+#
+# In Cartesian output the chosen axis comes last: :x, :y, :z give z, y, x for `:x` and z, x, y for `:y`, and
+# the components of velocities, accelerations, fields and angular momenta change places in the same way.
+# This needs no computation, only the name of the axis that is asked for.
+#
+# All other quantities are computed about z from the same data with its axes renamed in cyclic order. The
+# chosen axis is then the axis of the cylindrical and spherical quantities, and a rotation keeps its sense.
+const _CARTESIAN_NAME = r"^(|c|v|a|F|b|h|l|mach|Frad|peak_)([xyz])(\d*|_\d+|_left|_right)$"
+const _CHOSEN_AXIS_LAST = Dict(:x => (x=:z, y=:y, z=:x), :y => (x=:z, y=:x, z=:y))
+const _CHOSEN_AXIS_IS_Z = Dict(:x => (x=:y, y=:z, z=:x), :y => (x=:z, y=:x, z=:y))
+
+# :vx with `axes = (x=:z, ...)` is :vz; a name without an axis stays as it is
+function _with_axis(name::Symbol, axes)
+    m = match(_CARTESIAN_NAME, String(name))
+    return m === nothing ? name : Symbol(m[1], axes[Symbol(m[2])], m[3])
+end
+
+# The same rows with their axes renamed. The table gets no key, which would sort the rows again.
+function _turned(data, axes)
+    columns = IndexedTables.columns(data.data)
+    names   = filter(name -> haskey(columns, _with_axis(name, axes)), keys(columns))
+    renamed = NamedTuple{names}(map(name -> columns[_with_axis(name, axes)], names))
+    return construct_datatype(IndexedTables.table(renamed; copy=false), data)
+end
+_turned(::Nothing, axes) = nothing
+_turned_center(center, axes) = center === _CORNER ? center : [center[findfirst(==(a), (:x, :y, :z))] for a in axes]
+
+function _get_data_along(direction, dataobject, vars, units, center, mask, ref_time, hydro_data)
+    haskey(_CHOSEN_AXIS_LAST, direction) || throw(ArgumentError("direction must be :x, :y or :z, not :$direction"))
+    results = Dict{Symbol,Any}()
+    function compute!(places, name, data, gas, origin)
+        isempty(places) && return
+        asked = name.(vars[places])
+        found = get_data_userfields(data, asked, units[places], :z, origin, mask, ref_time; hydro_data=gas)
+        for (v, a) in zip(vars[places], asked)
+            results[v] = length(asked) == 1 ? found : found[a]
+        end
+    end
+    cartesian = [occursin(_CARTESIAN_NAME, String(v)) && _user_field(dataobject, v) === nothing for v in vars]
+    swapped, turned = _CHOSEN_AXIS_LAST[direction], _CHOSEN_AXIS_IS_Z[direction]
+    compute!(findall(cartesian), v -> _with_axis(v, swapped), dataobject, hydro_data, center)
+    compute!(findall(.!cartesian), identity, _turned(dataobject, turned), _turned(hydro_data, turned),
+             _turned_center(center, turned))
+    return length(vars) == 1 ? results[vars[1]] : results
+end
 
 """
 ASCII spellings of the Greek-lettered coordinate components.
@@ -708,6 +755,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
         for (v, g) in zip(vars, greek); result[v] = result[g]; end      # under the name asked for as well
         return result
     end
+    direction === :z || return _get_data_along(direction, dataobject, vars, units, center, mask, ref_time, hydro_data)
     # Reject a unit whose DIMENSION is wrong for its quantity — here rather than in `getunit`,
     # because getunit is also asked for factors that belong to no quantity (pixel sizes, ranges).
     # projection runs the same check at its start (_check_projection_units). Fails open on
@@ -735,7 +783,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
     # Fast path: nothing user-registered for this kind, or none requested → byte-for-byte
     # identical to the previous behaviour.
     if reg === nothing || isempty(reg) || !any(v -> haskey(reg, v), vars)
-        return _call_get_data(dataobject, vars, units, direction, center, mask, ref_time, hydro_data)
+        return _call_get_data(dataobject, vars, units, center, mask, ref_time, hydro_data)
     end
 
     builtin = Symbol[]; builtin_units = Symbol[]
@@ -747,7 +795,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
 
     results = Dict{Symbol,Any}()
     if !isempty(builtin)
-        r = _call_get_data(dataobject, builtin, builtin_units, direction, center, mask, ref_time, hydro_data)
+        r = _call_get_data(dataobject, builtin, builtin_units, center, mask, ref_time, hydro_data)
         if length(builtin) == 1
             results[builtin[1]] = r
         else

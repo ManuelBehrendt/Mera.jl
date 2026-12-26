@@ -222,8 +222,8 @@ Frame:
 - `center = [0, 0, 0]`: the origin for quantities measured about a point or an axis, such as
   radii, cylindrical and spherical velocities and angular momenta. `[:bc]` is the box centre.
 - `center_unit::Symbol = :standard`: the unit of `center`; `:standard` means fractions of the box.
-- `direction::Symbol = :z`: the axis of cylindrical quantities; it also comes last in Cartesian
-  output, as for [`getpositions`](@ref).
+- `direction::Symbol = :z`: the axis of the cylindrical and spherical quantities, `:x`, `:y` or `:z`.
+  In Cartesian output (`:x`, `:vx`, `:lx`, ...) it comes last, as for [`getpositions`](@ref).
 - `vcenter = nothing`: the velocity of the frame for velocity quantities: a vector
   `[vx, vy, vz]` in `vunit`, `:auto` for the bulk velocity of `data` ([`bulk_velocity`](@ref)), or
   a function `f(x, y, z)` of the position (code units, from `center`) for an ordered flow such as

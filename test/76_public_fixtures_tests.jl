@@ -709,6 +709,71 @@ end
         end
     end
 
+    # ------------------------------------------------------------------ another axis of the box
+    @testset "getvar about the x or y axis on every data type" begin
+        kw = (verbose=false, show_progress=false)
+        data(get, name, n) = (f = PUBLIC_FIXTURES[name]; get(getinfo(n, f.path; verbose=false); kw...))
+        gas, grav, part = (data(get, :sedov3d_grav_part, 3) for get in (gethydro, getgravity, getparticles))
+        c = [0.4, 0.55, 0.7]                                   # no two components alike
+        # the axis comes last in Cartesian output, and is the third in cyclic order: x to y to z to x
+        axes = ((:x, [3, 2, 1], (2, 3, 1)), (:y, [3, 1, 2], (3, 1, 2)))
+
+        for (d, v, (radial, azimuthal, polar)) in (
+                (gas,  [:vx, :vy, :vz], (:vr_cylinder, :vphi_cylinder, :vtheta_sphere)),
+                (part, [:vx, :vy, :vz], (:vr_cylinder, :vphi_cylinder, :vtheta_sphere)),
+                (grav, [:ax, :ay, :az], (:ar_cylinder, :aphi_cylinder, :atheta_sphere)))
+            P = [getvar(d, n; center=c) for n in (:x, :y, :z)]
+            V = [getvar(d, n) for n in v]
+            r = sqrt.(P[1].^2 .+ P[2].^2 .+ P[3].^2)
+            for (axis, order, (a, b, o)) in axes
+                q(name) = getvar(d, name; center=c, direction=axis)
+                @test q.([:x, :y, :z]) == P[order]
+                @test q.(v) == V[order]
+                R = hypot.(P[a], P[b])
+                outward = (P[a] .* V[a] .+ P[b] .* V[b]) ./ R
+                @test q(:r_cylinder) ≈ R
+                @test q(:r_sphere) ≈ r
+                @test q(:ϕ) ≈ atan.(P[b], P[a])
+                @test q(radial) ≈ outward
+                @test q(azimuthal) ≈ (P[a] .* V[b] .- P[b] .* V[a]) ./ R
+                @test q(polar) ≈ (outward .* P[o] .- V[o] .* R) ./ r
+            end
+        end
+
+        # several quantities, units and a mask in one call; other quantities stay as they are
+        names, units = [:x, :vx, :r_cylinder, :vphi_cylinder, :rho], [:pc, :km_s, :pc, :km_s, :nH]
+        some = getvar(gas, :rho) .> median(getvar(gas, :rho))
+        together = getvar(gas, names, units; center=c, direction=:x, mask=some)
+        for (n, u) in zip(names, units)
+            @test together[n] == getvar(gas, n, u; center=c, direction=:x)[some]
+        end
+        @test getvar(gas, :rho; direction=:x) == getvar(gas, :rho)
+        @test getvar(gas, :lz; center=c, direction=:x) == getvar(gas, :lx; center=c)
+        x, y, z = getpositions(gas, :pc; center=c)
+        @test getpositions(gas, :pc; center=c, direction=:x) == (z, y, x)
+        @test getpositions(gas, :pc; center=c, direction=:y) == (z, x, y)
+        vx, vy, vz = getvelocities(part, :km_s)
+        @test getvelocities(part, :km_s; direction=:x) == (vz, vy, vx)
+        @test_throws ArgumentError getvar(gas, :r_cylinder; center=c, direction=:faceon)
+
+        # a force takes the mass from the gas of the same cells
+        @test getvar(grav, gas, :Fphi_cylinder; center=c, direction=:y) ≈
+              getvar(gas, :mass) .* getvar(grav, :aphi_cylinder; center=c, direction=:y)
+
+        # the magnetic field, the photon flux, sinks and clumps
+        mhd = data(gethydro, :ramses_abc_flow, 2)
+        y, z, by, bz = (getvar(mhd, n; center=c) for n in (:y, :z, :by, :bz))
+        @test getvar(mhd, :bphi_cylinder; center=c, direction=:x) ≈ (y .* bz .- z .* by) ./ hypot.(y, z)
+        rt = data(getrt, :ramses_rt_dirac, 2)
+        @test getvar(rt, :Fx1; direction=:x) == getvar(rt, :Fz1)
+        @test getvar(rt, :r_cylinder; center=c, direction=:x) ≈ hypot.(getvar(rt, :y; center=c), getvar(rt, :z; center=c))
+        sinks = getsinks(getinfo(2, PUBLIC_FIXTURES[:sinks3d].path; verbose=false); verbose=false)
+        @test getvar(sinks, :r_cylinder; center=c, direction=:x) ≈ hypot.(getvar(sinks, :y; center=c), getvar(sinks, :z; center=c))
+        clumps = getclumps(getinfo(4, PUBLIC_FIXTURES[:clumps3d].path; verbose=false); verbose=false)
+        @test getvar(clumps, :x; center=c, direction=:y) == getvar(clumps, :z; center=c)
+        @test getvar(clumps, :peak_z; center=c, direction=:y) == getvar(clumps, :peak_y; center=c)
+    end
+
     # ------------------------------------------------------------------ mera files (JLD2)
     @testset "sedov3d_amr_mera: loaddata reproduces gethydro exactly" begin
         f = PUBLIC_FIXTURES[:sedov3d_amr_mera]

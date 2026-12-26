@@ -176,6 +176,11 @@ Positions ``x,y,z`` are **relative to `center`** (pass `center=[:bc]` for the bo
 Components that divide by a radius are set to **0** where that radius is zero (on axis / at the
 centre), rather than returning `NaN`.
 
+Cylindrical and spherical quantities are measured about the **z axis** through `center`. With
+`direction=:x` or `:y`, `getvar` takes another axis of the box: for `:x` the formulas below read
+``y, z, x`` in place of ``x, y, z``, for `:y` they read ``z, x, y``, so a rotation keeps its sense. In a
+`projection`, `direction` only sets the view, and `:vϕ_cylinder` stays a rotation about z.
+
 | Quantity | Formula |
 |---|---|
 | Speed `:v` | ``v = \sqrt{v_x^2+v_y^2+v_z^2}`` |

@@ -1442,7 +1442,7 @@ function _particle_maps_along_axis(dataobject::PartDataType, selected_vars::Vect
     particles = _subset_table(dataobject.data, keep)
     names     = propertynames(particles.columns)
     column(name) = select(particles, name)
-    quantity(v)  = getvar(dataobject, v, filtered_db=particles, center=data_centerm, direction=direction, ref_time=ref_time)
+    quantity(v)  = getvar(dataobject, v, filtered_db=particles, center=data_centerm, ref_time=ref_time)
 
     pa, pb = column(position[a]), column(position[b])
     smoothing = weighting === :sph ?
