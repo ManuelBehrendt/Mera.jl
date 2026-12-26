@@ -410,8 +410,9 @@ data *kind*, this answers for the columns you actually read.
 
 Each entry is `(name, available, missing, using_optional, note)`:
 
-- `available` — every required column is present, so `getvar(data, name)` will work;
-- `missing` — the required columns that are absent (empty when `available`);
+- `available` — nothing is missing, so `getvar(data, name)` will work;
+- `missing` — the required columns that are absent, and `:cosmological_run` for a field that only
+  such a run has (empty when `available`);
 - `using_optional` — optional columns that ARE loaded and will therefore be used;
 - `note` — the variant description, when the field has one.
 
@@ -441,9 +442,8 @@ function list_fields(data; io=nothing)
     have = Set{Symbol}(propertynames(data.data.columns))
     out = NamedTuple[]
     for name in list_fields(kind; builtin=true)
-        req  = getvar_requirements(kind, name)
         opt  = _field_optional(kind, name)
-        miss = Symbol[r for r in req if !(r in have)]
+        miss = _missing_for(kind, name, have, data.info)
         push!(out, (name=name, available=isempty(miss), missing=miss,
                     using_optional=Symbol[o for o in opt if o in have],
                     note=_field_variants(kind, name)))
@@ -461,6 +461,16 @@ function list_fields(data; io=nothing)
         end
     end
     return out
+end
+
+# What `getvar(data, name)` lacks: required columns that were not loaded, or a cosmological run. The
+# formation scale factor (:aform, AREPO and GADGET) does what :birth does in RAMSES, in any run.
+function _missing_for(kind::Symbol, name::Symbol, have, info)
+    name in (:age, :zform, :formation_redshift) && :aform in have && return Symbol[]
+    miss = Symbol[r for r in getvar_requirements(kind, name) if !(r in have)]
+    name in (:delta, :overdensity, :zform, :formation_redshift, :formation_time) &&
+        !iscosmological(info) && push!(miss, :cosmological_run)
+    return miss
 end
 
 """

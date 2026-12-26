@@ -9,7 +9,8 @@ using Test, Mera, Random, Statistics
 @testset "what a map holds (data-free)" begin
     info = Mera.InfoType()
     info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "AREPO"
-    info.levelmin = 3; info.levelmax = 3; info.gamma = 5/3
+    info.levelmin = 3; info.levelmax = 3; info.gamma = 5/3; info.aexp = 1.0
+    info.descriptor = Mera.DescriptorType(); info.descriptor.rt = Dict()
     info.constants = Mera.createconstants()
     info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
     info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
@@ -190,6 +191,17 @@ using Test, Mera, Random, Statistics
             meanv(stars) = projection(table(stars), :vx; weighting=:volume, binning=:ngp, res=6, view..., quiet...).maps[:vx]
             @test same(meanv(false), meanv(true)) && any(isfinite, meanv(true))
         end
+    end
+
+    @testset "list_fields says what getvar can derive" begin
+        works(d, v) = try getvar(d, v; center=[:bc]) isa AbstractVector catch; false end
+        for d in (gas, stars, cellgas)
+            wrong = [f.name for f in list_fields(d) if f.available != works(d, f.name)]
+            @test isempty(wrong)
+        end
+        field(d, name) = only(f for f in list_fields(d) if f.name === name)
+        @test field(gas, :delta).missing == [:cosmological_run] && :birth in field(stars, :zform).missing
+        @test field(particles(; mass=ones(2), aform=[0.5, 0.9]), :zform).available
     end
 
     @testset "a region cuts the cells of a moving mesh" begin
