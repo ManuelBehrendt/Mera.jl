@@ -289,464 +289,61 @@ julia> getvar(grav, gas, :total_binding_energy, :erg)    # needs gravity and hyd
 See also [`getpositions`](@ref), [`getvelocities`](@ref), [`msum`](@ref), [`subregion`](@ref),
 [`bulk_velocity`](@ref).
 """
-function getvar(   dataobject::DataSetType, var::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    unit::Symbol=:standard,
-                    vcenter=nothing,
-                    vunit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
+function getvar(dataobject::DataSetType, vars::Array{Symbol,1}, units::Array{Symbol,1};
+                filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
+                center::CenterType=_CORNER,
+                center_unit::Symbol=:standard,
+                direction::Symbol=:z,
+                vcenter=nothing,
+                vunit::Symbol=:standard,
+                mask::MaskType=[false],
+                ref_time::Real=dataobject.info.time)
 
+    dataobject = _with_table(dataobject, filtered_db)
     center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-    _vframe_hint(dataobject, [var], vcenter)
-    dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time )
-end
-
-function getvar(   dataobject::DataSetType, var::Symbol, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    vcenter=nothing,
-                    vunit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-    _vframe_hint(dataobject, [var], vcenter)
-    dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time )
-end
-
-function getvar(   dataobject::DataSetType, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    vcenter=nothing,
-                    vunit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
     _vframe_hint(dataobject, vars, vcenter)
     dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
 
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time )
+    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time)
 end
 
+# Gravity and radiation data can borrow from the gas of the same cells: the mass for energies and
+# forces, the density for photoionizations, and every variable that they do not have themselves.
+# The gas is the second argument, the first, or the keyword `hydro_data`. It must cover the same
+# cells (same lmax and ranges).
+function getvar(dataobject::Union{GravDataType, RtDataType}, vars::Array{Symbol,1}, units::Array{Symbol,1};
+                hydro_data::Union{HydroDataType, Nothing}=nothing,
+                filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
+                center::CenterType=_CORNER,
+                center_unit::Symbol=:standard,
+                direction::Symbol=:z,
+                mask::MaskType=[false],
+                ref_time::Real=dataobject.info.time)
 
-function getvar(   dataobject::DataSetType, vars::Array{Symbol,1}, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    vcenter=nothing,
-                    vunit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
+    dataobject = _with_table(dataobject, filtered_db)
     center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    units = fill(unit, length(vars)) # use given unit for all variables
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-    _vframe_hint(dataobject, vars, vcenter)
-    dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
-
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time )
-end
-
-
-
-function getvar(   dataobject::DataSetType, vars::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    units::Array{Symbol,1}=[:standard],
-                    vcenter=nothing,
-                    vunit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-    _vframe_hint(dataobject, vars, vcenter)
-    dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
-
-    #vars = unique(vars)
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time )
-end
-
-
-# ========== GRAVITY-SPECIFIC GETVAR FUNCTIONS WITH HYDRO DATA SUPPORT ==========
-
-function getvar(   dataobject::GravDataType, var::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    unit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, var::Symbol, unit::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
 
     return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
 end
 
-function getvar(   dataobject::GravDataType, vars::Array{Symbol,1}, unit::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
+getvar(dataobject::Union{GravDataType, RtDataType}, hydro_data::HydroDataType, args...; kwargs...) =
+    getvar(dataobject, args...; hydro_data=hydro_data, kwargs...)
+getvar(hydro_data::HydroDataType, dataobject::Union{GravDataType, RtDataType}, args...; kwargs...) =
+    getvar(dataobject, args...; hydro_data=hydro_data, kwargs...)
 
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
+# The short forms for every kind of data: one quantity, one unit for all, units as keywords
+getvar(dataobject::DataSetType, var::Symbol, unit::Symbol; kwargs...) =
+    getvar(dataobject, [var], [unit]; kwargs...)
+getvar(dataobject::DataSetType, var::Symbol; unit::Symbol=:standard, kwargs...) =
+    getvar(dataobject, [var], [unit]; kwargs...)
+getvar(dataobject::DataSetType, vars::Array{Symbol,1}, unit::Symbol; kwargs...) =
+    getvar(dataobject, vars, fill(unit, length(vars)); kwargs...)
+getvar(dataobject::DataSetType, vars::Array{Symbol,1}; unit::Symbol=:standard,
+       units::Array{Symbol,1}=fill(unit, length(vars)), kwargs...) = getvar(dataobject, vars, units; kwargs...)
 
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, vars::Array{Symbol,1};
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    unit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-
-# ========== RT: getvar with optional hydro_data for radiation–gas coupling ==========
-# RtDataType-specific wrappers that forward an optional `hydro_data` (gethydro) object,
-# enabling combined radiation+gas quantities (:photoionizations, :ionization_balance) and
-# a fallback to any hydro variable. hydro_data must cover the same cells as the RT object
-# (same lmax/ranges). Without hydro_data these behave like the generic getvar.
-function getvar(   dataobject::RtDataType, var::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, unit::Symbol=:standard,
-                    mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, var::Symbol, unit::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, vars::Array{Symbol,1}, unit::Symbol;
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, vars::Array{Symbol,1};
-                    hydro_data::Union{HydroDataType, Nothing}=nothing,
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, unit::Symbol=:standard,
-                    mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-# Positional `hydro_data` overloads for RtDataType (parity with the GravDataType+hydro API below):
-# getvar(rt, hydro, :photoionizations) reads the same as getvar(rt, :photoionizations; hydro_data=hydro).
-function getvar(   dataobject::RtDataType, hydro_data::HydroDataType, var::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, unit::Symbol=:standard,
-                    mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, hydro_data::HydroDataType, var::Symbol, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, hydro_data::HydroDataType, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, hydro_data::HydroDataType, vars::Array{Symbol,1}, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::RtDataType, hydro_data::HydroDataType, vars::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER, center_unit::Symbol=:standard,
-                    direction::Symbol=:z, unit::Symbol=:standard,
-                    mask::MaskType=[false], ref_time::Real=dataobject.info.time)
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject)
-    end
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-
-# ========== NEW API: GRAVITY + HYDRO WITH POSITIONAL ARGUMENTS ==========
-
-# Mirror of the pair below, so the two objects may be given in either order. See the note in
-# projection_hydro.jl: getvar reads gravity-first, projection hydro-first, and both spellings are
-# already released, so each accepts the other's order rather than one of them breaking.
-getvar(hydro_data::HydroDataType, dataobject::GravDataType, args...; kwargs...) =
-    getvar(dataobject, hydro_data, args...; kwargs...)
-getvar(hydro_data::HydroDataType, dataobject::RtDataType, args...; kwargs...) =
-    getvar(dataobject, hydro_data, args...; kwargs...)
-
-function getvar(   dataobject::GravDataType, hydro_data::HydroDataType, var::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    unit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, hydro_data::HydroDataType, var::Symbol, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    return get_data_userfields(dataobject, [var], [unit], direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, hydro_data::HydroDataType, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, hydro_data::HydroDataType, vars::Array{Symbol,1}, unit::Symbol;
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-function getvar(   dataobject::GravDataType, hydro_data::HydroDataType, vars::Array{Symbol,1};
-                    filtered_db::IndexedTables.AbstractIndexedTable=IndexedTables.table([1]),
-                    center::CenterType=_CORNER,
-                    center_unit::Symbol=:standard,
-                    direction::Symbol=:z,
-                    unit::Symbol=:standard,
-                    mask::MaskType=[false],
-                    ref_time::Real=dataobject.info.time)
-
-    center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
-
-    # construct corresponding DataSetType from filtered database to use the calculations below
-    if typeof(filtered_db) != IndexedTable{StructArrays.StructArray{Tuple{Int64},1,Tuple{Array{Int64,1}},Int64}}
-        dataobject = construct_datatype(filtered_db, dataobject);
-    end
-
-    units = [unit for i in 1:length(vars)]
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
-end
-
-
+# `filtered_db` in place of the table of the object. Its default is a table of one number.
+const _NoTable = typeof(IndexedTables.table([1]))
+_with_table(dataobject, table) = table isa _NoTable ? dataobject : construct_datatype(table, dataobject)
 
 # `center` as fractions of the box: a new vector, the one that was passed in stays as it is
 function center_in_standardnotation(info::InfoType, center::CenterType, center_unit::Symbol)
@@ -760,40 +357,12 @@ end
 
 
 """
-#### Get mass-array from the dataset (cells/particles/clumps/...):
-```julia
-getmass(dataobject::HydroDataType)
-getmass(dataobject::PartDataType)
-getmass(dataobject::ClumpDataType)
+    getmass(data) -> Vector{Float64}
 
-return Array{Float64,1}
-```
+The mass of every cell, particle, clump or sink of `data` in code units, the same as
+`getvar(data, :mass)`. See also [`msum`](@ref), [`getvar`](@ref).
 """
-function getmass(dataobject::HydroDataType;)
-
-    lmax = dataobject.lmax
-    boxlen = dataobject.boxlen
-    isamr = checkuniformgrid(dataobject, lmax)
-
-    #return select(dataobject.data, :rho) .* (dataobject.boxlen ./ 2. ^(select(dataobject.data, :level))).^3
-    if isamr
-        return select( dataobject.data, (:rho, :level)=>p->p.rho * (boxlen / 2^p.level)^3 )
-    else # if uniform grid
-        return select( dataobject.data, :rho=>p->p * (boxlen / 2^lmax)^3 )
-    end
-end
-
-function getmass(dataobject::PartDataType;)
-    return getvar(dataobject, :mass)
-end
-
-
-function getmass(dataobject::ClumpDataType;)
-    return getvar(dataobject, :mass)
-end
-
-
-
+getmass(dataobject::DataSetType) = getvar(dataobject, :mass)
 
 
 """
@@ -802,7 +371,7 @@ end
 
 Return the positions of the cells, particles or clumps of `data` as three vectors.
 
-A short form of `getvar(data, [:x, :y, :z]; units=[unit, unit, unit], ...)`.
+A short form of `getvar(data, [:x, :y, :z], unit; ...)`.
 
 # Arguments
 - `data`: any Mera data object, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref).
@@ -826,43 +395,18 @@ julia> x, y, z = getpositions(gas, :kpc; center=[:bc]);   # in kpc, from the box
 
 See also [`getvelocities`](@ref), [`getextent`](@ref), [`getvar`](@ref).
 """
-function getpositions( dataobject::DataSetType, unit::Symbol;
-                        direction::Symbol=:z,
-                        center::CenterType=[0., 0., 0.],
-                        center_unit::Symbol=:standard,
-                        mask::MaskType=[false])
+function getpositions(dataobject::DataSetType, unit::Symbol;
+                      direction::Symbol=:z,
+                      center::CenterType=[0., 0., 0.],
+                      center_unit::Symbol=:standard,
+                      mask::MaskType=[false])
 
-    positions = getvar(dataobject, [:x, :y, :z],
-                        center=center,
-                        center_unit=center_unit,
-                        direction=direction,
-                        units=[unit, unit, unit],
-                        mask=mask)
-
+    positions = getvar(dataobject, [:x, :y, :z], unit; direction, center, center_unit, mask)
     return positions[:x], positions[:y], positions[:z]
 end
 
-function getpositions( dataobject::DataSetType;
-                        unit::Symbol=:standard,
-                        direction::Symbol=:z,
-                        center::CenterType=[0., 0., 0.],
-                        center_unit::Symbol=:standard,
-                        mask::MaskType=[false])
-
-
-    positions = getvar(dataobject, [:x, :y, :z],
-                        center=center,
-                        center_unit=center_unit,
-                        direction=direction,
-                        units=[unit, unit, unit],
-                        mask=mask)
-
-    return positions[:x], positions[:y], positions[:z]
-end
-
-
-
-
+getpositions(dataobject::DataSetType; unit::Symbol=:standard, kwargs...) =
+    getpositions(dataobject, unit; kwargs...)
 
 
 """
@@ -871,7 +415,7 @@ end
 
 Return the velocities of the cells, particles or clumps of `data` as three vectors.
 
-A short form of `getvar(data, [:vx, :vy, :vz]; units=[unit, unit, unit], ...)`.
+A short form of `getvar(data, [:vx, :vy, :vz], unit; ...)`.
 
 # Arguments
 - `data`: any Mera data object with velocities, e.g. from [`gethydro`](@ref) or
@@ -896,48 +440,18 @@ julia> vx, vy, vz = getvelocities(gas, :km_s);
 
 See also [`getpositions`](@ref), [`getvar`](@ref).
 """
-function getvelocities( dataobject::DataSetType, unit::Symbol;
-    direction::Symbol=:z,
-    center::CenterType=[0., 0., 0.],
-    center_unit::Symbol=:standard,
-    mask::MaskType=[false])
+function getvelocities(dataobject::DataSetType, unit::Symbol;
+                       direction::Symbol=:z,
+                       center::CenterType=[0., 0., 0.],
+                       center_unit::Symbol=:standard,
+                       mask::MaskType=[false])
 
-    velocities = getvar(dataobject, [:vx, :vy, :vz],
-    units=[unit, unit, unit],
-    direction=direction, center=center, center_unit=center_unit,
-    mask=mask)
-
+    velocities = getvar(dataobject, [:vx, :vy, :vz], unit; direction, center, center_unit, mask)
     return velocities[:vx], velocities[:vy], velocities[:vz]
 end
 
-function getvelocities( dataobject::DataSetType;
-    unit::Symbol=:standard,
-    direction::Symbol=:z,
-    center::CenterType=[0., 0., 0.],
-    center_unit::Symbol=:standard,
-    mask::MaskType=[false])
-
-
-    velocities = getvar(dataobject, [:vx, :vy, :vz],
-    units=[unit, unit, unit],
-    direction=direction, center=center, center_unit=center_unit,
-    mask=mask)
-
-    return velocities[:vx], velocities[:vy], velocities[:vz]
-end
-
-
-
-
-
-
-
-
-
-
-
-
-
+getvelocities(dataobject::DataSetType; unit::Symbol=:standard, kwargs...) =
+    getvelocities(dataobject, unit; kwargs...)
 
 
 """

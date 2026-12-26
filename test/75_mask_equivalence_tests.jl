@@ -159,6 +159,41 @@ using Random
         end
         g = _hydro(200); two = getvar(g, [:cellsize, :volume], [:pc, :pc3])
         @test two[:volume] ≈ two[:cellsize] .^ 3
+        # one unit for each quantity, or one for all: a list of another length is an error
+        for units in ([:km_s], [:km_s, :km_s], fill(:km_s, 4))
+            @test_throws ArgumentError getvar(g, [:vx, :vy, :vz], units)
+            @test_throws ArgumentError getvar(g, [:vx, :vy, :vz]; units=units)
+        end
+        code = getvar(g, [:vx, :vy, :vz])
+        @test code == getvar(g, [:vx, :vy, :vz]; units=[:standard]) == getvar(g, [:vx, :vy, :vz], Symbol[])
+        @test getvar(g, [:vx, :vy]; unit=:km_s) == getvar(g, [:vx, :vy], :km_s) == getvar(g, [:vx, :vy]; units=[:km_s, :km_s])
+    end
+
+    @testset "the same calls for every kind of data" begin
+        g, d, p = _hydro(200), _grav(200), _part(200)
+        for data in (g, d, p)
+            x, y, z = getpositions(data, :kpc; center=[:bc], direction=:x)
+            @test (z, y, x) == Tuple(getvar(data, [:x, :y, :z], :kpc; center=[:bc])[k] for k in (:x, :y, :z))
+            @test getpositions(data) == getpositions(data; unit=:standard)
+            @test getvar(data, [:x, :y]; units=[:pc, :kpc])[:y] == getvar(data, :y; unit=:kpc)
+        end
+        @test getvelocities(p, :km_s)[3] == getvar(p, :vz, :km_s)
+        @test_throws "gravity" getvelocities(d)
+        @test getmass(g) == getvar(g, :mass) && getmass(p) == getvar(p, :mass)
+
+        # the gas as partner of gravity: second, first or by keyword, in every form
+        cells = select(d.data, (:level, :cx, :cy, :cz)); n = length(cells)
+        gas = construct_datatype(IndexedTables.table((level=d.data.columns.level, cx=d.data.columns.cx, cy=d.data.columns.cy,
+            cz=d.data.columns.cz, rho=1 .+ rand(rng, n), vx=randn(rng, n), vy=randn(rng, n), vz=randn(rng, n), p=ones(n));
+            pkey=[:level, :cx, :cy, :cz]), g)
+        e = getvar(d, gas, :gravitational_energy, :erg)
+        @test e == getvar(gas, d, :gravitational_energy, :erg) == getvar(d, :gravitational_energy, :erg; hydro_data=gas)
+        @test e == getvar(d, gas, :gravitational_energy; unit=:erg) == getvar(d, gas, [:gravitational_energy], [:erg])
+        @test e == getvar(d, gas, [:x, :gravitational_energy]; units=[:kpc, :erg])[:gravitational_energy]
+        m = rand(rng, n) .< 0.3
+        @test e[m] == getvar(d, gas, [:ax, :gravitational_energy], [:cm_s2, :erg]; mask=m)[:gravitational_energy]
+        # a table in place of the one of the object
+        @test getvar(g, :rho; filtered_db=filter(r -> r.vx > 0, g.data)) == getvar(g, :rho)[getvar(g, :vx) .> 0]
     end
 
     @testset "edge masks: all-true, single row, and a mask selecting nothing" begin
