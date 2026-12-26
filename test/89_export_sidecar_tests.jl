@@ -75,6 +75,24 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
     end
 
+    @testset "Greek names" begin
+        g = projection(gas, [:σ, :vϕ_cylinder], :km_s; center=[:bc], verbose=false, show_progress=false)
+        exportdata(g, f("greek.npz"); vars=[:σ, :vϕ_cylinder], verbose=false)
+        @test _read_npy(_read_zip(f("greek.npz"))["σ.npy"]) == g.maps[:σ]
+        # bit 11 of the flags, without which other programs do not read the name as UTF-8
+        bytes = read(f("greek.npz"))
+        flag(name, before) = (i = findfirst(codeunits(name), bytes)[1] - before; Int(bytes[i]) + 256 * Int(bytes[i+1]))
+        @test flag("σ.npy", 24) == 0x0800 && flag("x.npy", 24) == 0           # 24 bytes before the name
+        # FITS holds ASCII only
+        exportdata(g, f("greek.fits"); vars=[:σ, :vϕ_cylinder], length_unit=:μm, verbose=false)
+        FITS(f("greek.fits")) do ff
+            @test read(ff["sigma"]) == g.maps[:σ] && isequal(read(ff["vphi_cylinder"]), g.maps[:vϕ_cylinder])
+            @test read_header(ff["sigma"])["CUNIT1"] == "um"
+        end
+        exportdata(g, f("code.fits"); vars=:σ, verbose=false)                  # code units have no FITS name
+        FITS(ff -> (@test !haskey(read_header(ff["sigma"]), "CUNIT1")), f("code.fits"))
+    end
+
     @testset "the file says in which unit a sum is" begin
         unit_of(file, name) = _H5.h5open(h -> (a = _H5.attributes(h[name]); haskey(a, "unit") ? read(a["unit"]) : nothing), f(file))
         exportdata(profile(gas, :r_sphere; unit=:Msol, xunit=:kpc, nbins=8, cumulative=:forward), f("mass.h5"); verbose=false)

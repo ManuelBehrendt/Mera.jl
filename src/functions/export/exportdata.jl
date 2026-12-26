@@ -309,7 +309,8 @@ const _EXPORT_LAYOUT = Dict(
     :json => "a matrix is a list of rows: data[name][i][j] is A[i+1, j+1] in Julia. " *
              "NaN and Inf are written as null.",
     :fits => "one image HDU per array; FITS axis 1 is the first Julia index (x). Map HDUs carry " *
-             "a linear WCS (CRVAL, CDELT) in the length unit.")
+             "a linear WCS (CRVAL, CDELT) in the length unit. FITS names are ASCII: Greek letters are " *
+             "spelled out, σ is sigma and vϕ is vphi.")
 
 # ---- writers ------------------------------------------------------------------------
 
