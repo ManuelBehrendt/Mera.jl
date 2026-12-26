@@ -27,7 +27,7 @@ authors:
     orcid: "https://orcid.org/0000-0002-8759-941X"
     email: mera@manuelbehrendt.com
 version: 1.12.1+multicode
-date-released: "2026-06-16"   # TODO: unreleased development line; set on a 2.0 release
+date-released: "2026-12-26"   # of the release on master that this line builds on
 license: MIT
 repository-code: "https://github.com/ManuelBehrendt/Mera.jl"
 url: "https://manuelbehrendt.github.io/Mera.jl/stable/"

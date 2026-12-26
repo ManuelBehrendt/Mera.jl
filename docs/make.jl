@@ -56,9 +56,8 @@ let
            ($(length(UNDOCUMENTED_OK)) deliberately exempt)"
 end
 
-# The multicode site is the frontends and what they need, nothing else. It publishes to its
-# own folder, and the 2.0 documentation will be written from scratch rather than grown out of
-# the RAMSES pages, so listing every tutorial here would only be material to throw away later.
+# The multicode site is the frontends and what they need, nothing else. It publishes to its own
+# folder. The tutorials stay on the RAMSES site, so that each of them exists only once.
 # The API section stays: the reader pages carry 111 `@ref` links into it, and dropping it
 # would break every one of them.
 # Frontend pages for the multicode site. A page listed as OPTIONAL appears only once its
