@@ -93,7 +93,7 @@ gas = gethydro(info, [:rho, :p],                     # Select variables
 viewfields(info.scale)
 
 # Common length units
-:m, :km, :cm, :mm, :μm, :Mpc, :kpc, :pc, :ly, :au, :Rsun
+:m, :km, :cm, :mm, :μm, :Mpc, :kpc, :pc, :ly, :Au
 ```
 
 ## Getting Started: Simulation Setup

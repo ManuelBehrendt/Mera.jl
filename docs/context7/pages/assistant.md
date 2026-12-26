@@ -16,6 +16,8 @@ An assistant that has not been told about Mera will write Mera-shaped code that 
 worse, runs and returns a plausible number. The failures are specific and repeatable:
 
 - it invents a unit argument, or omits one and silently works in code units
+- it leaves out `center` and `range_unit`, and so measures from the corner of the box, in fractions of
+  the box
 - it writes `Sphere(...)`, but the exported constructors are lowercase (`sphere`, `cylinder`,
   `cuboid`, `sphericalshell`, `cylindricalshell`), because Makie exports a `Sphere` too
 - it calls functions that are not in Mera, such as `rotationcurve` or emission maps
@@ -56,14 +58,16 @@ the docs version you are reading:
 
 | file | what it is |
 |---|---|
-| [`llms.txt`](llms.txt) | A compact grounding, about 3200 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
+| [`llms.txt`](llms.txt) | A compact grounding, about 4200 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
+| [`llms-functions.txt`](llms-functions.txt) | Every exported function in a few lines, about 8300 words: how to call it, what it does and the defaults of its keywords, then all quantities and units. Written from the source code with every version, so it matches the code. For looking up. |
 | [`llms-full.txt`](llms-full.txt) | The conceptual documentation concatenated into one file, about 37 000 words. Attach it when the question needs depth. |
 
 `llms-full.txt` deliberately leaves out the tutorial pages. Those are generated from notebooks and
 are mostly printed output, which fills an assistant's context without teaching it much.
 
 Start with `llms.txt`. It is short enough to include in every conversation, and it carries the
-specific things that are otherwise guessed wrong.
+specific things that are otherwise guessed wrong. Add `llms-functions.txt` when the assistant writes
+code: it can then look up what a call assumes when a keyword is left out.
 
 ## Connect a coding assistant
 
