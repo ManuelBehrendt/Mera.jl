@@ -133,6 +133,10 @@ using Random
             away = any(isnan, walls) ? Int[] : filter(q -> owner(q) != full.cpu[q], eachindex(full.cpu))
             run in (:cosmo3d, :sedov3d_grav_part) && @test length(away) > 10
             @test all(q -> compare(load, info, max.(place(q) .- 1e-4, 0.0), place(q) .+ 1e-4, full, inside), first(away, 50))
+
+            # beside the box there is nothing: a table without rows, with the same columns
+            nothing_there = load(; range_unit=:kpc, xrange=[2, 3] .* info.boxlen .* info.scale.kpc).data.columns
+            @test isempty(nothing_there) && eltype(nothing_there) == eltype(full)
         end
 
         # A large output need not be there as a whole: a region loads from a copy with only its files.

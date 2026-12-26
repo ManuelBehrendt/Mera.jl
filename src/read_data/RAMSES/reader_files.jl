@@ -18,7 +18,8 @@ grid was chosen, by less than one cell; `drift=1` therefore adds the grids up to
 the other side of a periodic box too.
 
 Every file is named for the whole box, and where the walls do not divide one Hilbert curve among
-the files: another `ordering` than 'hilbert', or more domains than files (`overload`).
+the files: another `ordering` than 'hilbert', or more domains than files (`overload`). A region that
+no grid reaches into, such as one outside of the box, gets the first file, to read an empty table.
 """
 function _files_in_region(info, ranges; lmax=info.levelmax, drift=0)
     walls, nlevelmax = info.grid_info.bound_key, info.grid_info.nlevelmax
@@ -51,7 +52,7 @@ function _files_in_region(info, ranges; lmax=info.levelmax, drift=0)
         end
         cover && break                                          # all finer grids lie inside the cover
     end
-    return findall(needed)
+    return any(needed) ? findall(needed) : [1]
 end
 
 """
