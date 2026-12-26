@@ -1894,7 +1894,8 @@ load_clumps(filename::AbstractString) = JLD2.load(filename, "catalog")
 
 Plot a [`ClumpCatalog`](@ref): each clump's centre of mass as a marker, sized by `sizeby` (`:mass`,
 `:radius`, or `:n_members`) and coloured by log₁₀ mass. Pass `background` = a [`projection`](@ref)
-result (e.g. the gas surface density) to overlay the clumps on it. Needs a Makie backend loaded
+result (e.g. the gas surface density) to overlay the clumps on it: a map along z, or any off-axis map
+(`inclination=60`, or `los=[1, 0, 0]` for the view along x). Needs a Makie backend loaded
 (`using CairoMakie`).
 
 ```julia

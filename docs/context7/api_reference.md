@@ -5446,7 +5446,7 @@ clumpplot(cat::ClumpCatalog; background=nothing, sizeby=:mass, colormap=:viridis
           max_markersize=28, kwargs...) -> Makie.Figure
 ```
 
-Plot a [`ClumpCatalog`](@ref): each clump's centre of mass as a marker, sized by `sizeby` (`:mass`, `:radius`, or `:n_members`) and coloured by log₁₀ mass. Pass `background` = a [`projection`](@ref) result (e.g. the gas surface density) to overlay the clumps on it. Needs a Makie backend loaded (`using CairoMakie`).
+Plot a [`ClumpCatalog`](@ref): each clump's centre of mass as a marker, sized by `sizeby` (`:mass`, `:radius`, or `:n_members`) and coloured by log₁₀ mass. Pass `background` = a [`projection`](@ref) result (e.g. the gas surface density) to overlay the clumps on it: a map along z, or any off-axis map (`inclination=60`, or `los=[1, 0, 0]` for the view along x). Needs a Makie backend loaded (`using CairoMakie`).
 
 ```julia
 cat = clumpfind(gas, :rho; threshold=1e2, threshold_unit=:nH, linking_length=0.5)

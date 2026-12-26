@@ -572,6 +572,21 @@
                 d = render(rep, :file; mode=:dir, prefix=tempname(), verbose=false)
                 @test isdir(d) && isfile(joinpath(d, "report.jld2"))
                 @test any(endswith(".png"), readdir(d))
+
+                # a velocity keeps its negative values: linear, with zero in the middle of the colours
+                vel = report(ReportPlan(dc.output; path=dc.path, cards=[
+                    ProjectionCard(:hydro, :vx; unit=:km_s, res=32), PhaseCard(:hydro, :rho, :T; xunit=:nH, yunit=:K),
+                ]); output=:none, verbose=false)
+                z = vel.cards[1].data.z
+                @test minimum(z) < 0 < maximum(z)
+                axes = filter(a -> a isa CairoMakie.Axis, render(vel, :plot; ncols=2).content)
+                heat(ax) = only(filter(p -> p isa CairoMakie.Heatmap, ax.scene.plots))
+                @test heat(axes[1])[3][] ≈ z
+                lo, hi = heat(axes[1]).colorrange[]
+                @test lo == -hi && hi ≈ maximum(abs, z)
+                # the pixels of a map and the bins of a phase diagram end where the data ends
+                @test collect(extrema(heat(axes[1])[1][])) ≈ vel.cards[1].data.extent[1:2]
+                @test collect(extrema(heat(axes[2])[1][])) ≈ collect(extrema(vel.cards[2].data.xedges))
             end
         end
 

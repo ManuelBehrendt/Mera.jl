@@ -31,8 +31,8 @@ Mera.PrecompileTools.@compile_workload begin
     end
 end
 
-# choose a finite, possibly-log color/axis treatment without hard-failing on NaNs/≤0
-_poscolor(z) = (v = filter(x -> isfinite(x) && x > 0, vec(z)); isempty(v) ? (nothing) : (minimum(v), maximum(v)))
+# the edges of the pixels of a map with the extent (xmin, xmax, ymin, ymax)
+_pixel_edges(ex, z) = range(ex[1], ex[2], length=Base.size(z, 1) + 1), range(ex[3], ex[4], length=Base.size(z, 2) + 1)
 
 # log10 heatmap that never throws on an all-NaN / all-non-positive field: maps positive values to
 # log10 and supplies an explicit finite colorrange when nothing is finite (Makie's automatic
@@ -59,6 +59,20 @@ function _loghm!(ax, xs, ys, A; colormap)
     Makie.heatmap!(ax, xs, ys, L; colormap, colorrange=cr)
 end
 
+# A map of a card, and whether it shows log10 of the values. A quantity with negative values (a
+# velocity, a potential) is drawn as it is, with two colours that meet at zero if both signs occur.
+function _draw_map!(ax, extent, z; colormap)
+    xs, ys = _pixel_edges(extent, z)
+    lo, hi = extrema(filter(isfinite, vec(z)); init=(Inf, -Inf))
+    lo >= 0 && hi > 0 && return _loghm!(ax, xs, ys, z; colormap), true
+    if lo < 0 < hi
+        hi = max(-lo, hi); lo = -hi; colormap = :vik
+    elseif lo >= hi                                            # one value, or none at all
+        lo, hi = isfinite(lo) ? (lo - 0.5, lo + 0.5) : (0.0, 1.0)
+    end
+    return Makie.heatmap!(ax, xs, ys, z; colormap, colorrange=(lo, hi)), false
+end
+
 # a unit for an axis label: Mera's :standard is the code unit, so say that
 _ulabel(u) = Mera._unit_label(u)
 
@@ -72,14 +86,10 @@ end
 function _draw_card!(pos, c::Mera.ReportResultCard)
     m = c.meta
     if c.kind === :map
-        z = c.data.z; ex = c.data.extent                             # extent in kpc, or code units (card_compute)
-        lu = get(m, :length_unit, "kpc")
+        lu = get(m, :length_unit, "kpc")                             # of the extent (card_compute)
         ax = Makie.Axis(pos[1, 1]; title=Mera._card_title(c), xlabel="x [$lu]", ylabel="y [$lu]", aspect=Makie.DataAspect())
-        xs = range(ex[1], ex[2], length=size(z, 1)); ys = range(ex[3], ex[4], length=size(z, 2))
-        pr = _poscolor(z); cmap = Mera._seq_cmap(m.var)
-        hm = pr === nothing ? Makie.heatmap!(ax, xs, ys, z; colormap=cmap) :
-             _loghm!(ax, xs, ys, z; colormap=cmap)
-        Makie.Colorbar(pos[1, 2], hm; label=pr === nothing ? Mera._var_label(m.var) : "log₁₀ " * Mera._axis_label(m.var, m.unit))
+        hm, islog = _draw_map!(ax, c.data.extent, c.data.z; colormap=Mera._seq_cmap(m.var))
+        Makie.Colorbar(pos[1, 2], hm; label=(islog ? "log₁₀ " : "") * Mera._axis_label(m.var, m.unit))
         return ax
     elseif c.kind === :phase
         xe = c.data.xedges; ye = c.data.yedges; H = c.data.H
@@ -87,11 +97,9 @@ function _draw_card!(pos, c::Mera.ReportResultCard)
         ax = Makie.Axis(pos[1, 1]; title=Mera._card_title(c), xlabel=Mera._axis_label(m.xvar, m.xunit),
                         ylabel=Mera._axis_label(m.yvar, m.yunit),
                         xscale = logx ? log10 : identity, yscale = logy ? log10 : identity)
-        xc = logx ? sqrt.(xe[1:end-1] .* xe[2:end]) : (xe[1:end-1] .+ xe[2:end]) ./ 2  # bin centres
-        yc = logy ? sqrt.(ye[1:end-1] .* ye[2:end]) : (ye[1:end-1] .+ ye[2:end]) ./ 2
         # roma (Crameri): many hues to tell the gas phases apart, perceptually uniform, colorblind-safe
         tot = sum(x -> isfinite(x) ? x : 0.0, H)                    # shares of the total weight
-        hm = _loghm!(ax, xc, yc, tot > 0 ? H ./ tot : H; colormap=:roma)
+        hm = _loghm!(ax, xe, ye, tot > 0 ? H ./ tot : H; colormap=:roma)
         w = get(m, :weight, :none)
         Makie.Colorbar(pos[1, 2], hm; label=w === :none ? "log₁₀ count fraction" : "log₁₀ $(w) fraction")
         return ax
@@ -224,8 +232,7 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
         mp = proj.maps[mapkey]; ex = proj.extent .* lenfac
         ax = Makie.Axis(fig[r, c][1, 1]; title=title, xlabel="$hx [$lenunit]", ylabel="$vx [$lenunit]",
                         aspect=Makie.DataAspect(), AX...)
-        xs = range(ex[1], ex[2], length=Base.size(mp, 1)); ys = range(ex[3], ex[4], length=Base.size(mp, 2))
-        hm = _loghm!(ax, xs, ys, mp; colormap=cmapof(key))
+        hm = _loghm!(ax, _pixel_edges(ex, mp)..., mp; colormap=cmapof(key))
         sp = get(s, :sink_pos_code, nothing)                          # sinks, as open circles
         if sp !== nothing && !isempty(sp.x)
             o = get(s, :map_center_code, nothing)                     # maps rolled in a periodic box:
@@ -247,9 +254,8 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
                          xlabelsize=11, ylabelsize=11, xticklabelsize=9, yticklabelsize=9,
                          xgridvisible=true, ygridvisible=true,
                          xgridcolor=(:gray, 0.12), ygridcolor=(:gray, 0.12))
-        xc = sqrt.(ph.xedges[1:end-1] .* ph.xedges[2:end]); yc = sqrt.(ph.yedges[1:end-1] .* ph.yedges[2:end])
         tot = sum(x -> isfinite(x) ? x : 0.0, ph.H)                 # show the share of the gas mass
-        hm2 = _loghm!(ax2, xc, yc, tot > 0 ? ph.H ./ tot : ph.H; colormap=cmapof(:phase))
+        hm2 = _loghm!(ax2, ph.xedges, ph.yedges, tot > 0 ? ph.H ./ tot : ph.H; colormap=cmapof(:phase))
         cb(fig[r, c][1, 2], hm2; label="log₁₀ mass fraction")
     end
 
@@ -343,11 +349,20 @@ if isdefined(Mera, :FluxMapType)
 end
 
 # ---- clumpplot: catalog overlay (COM markers sized by mass) ------------------------------
+# Where the clumps lie on a map, in the unit `pu` of the catalog. An off-axis map has axes of its own,
+# with the middle of its box ranges at zero; any other map is taken as a view along z.
+function _clump_places(cat, proj, pu)
+    com = [collect(Float64, c.com) for c in cat.clumps]
+    (proj === nothing || isempty(proj.los)) && return getindex.(com, 1), getindex.(com, 2)
+    middle = [proj.ranges[i] + proj.ranges[i+1] for i in (1, 3, 5)] ./ 2 .* proj.boxlen .* getunit(proj.info, pu)
+    along(axis) = [sum((p .- middle) .* axis) for p in com]
+    return along(proj.cam_right), along(proj.up)
+end
+
 function Mera._plot_clumps(cat::Mera.ClumpCatalog; background=nothing, sizeby::Symbol=:mass,
                            colormap=:viridis, max_markersize::Real=28, size=(640, 560))
     m = cat.meta; pu = get(m, :pos_unit, :kpc)
-    cx = [Float64(c.com[1]) for c in cat.clumps]                 # COM in the projection plane
-    cy = [Float64(c.com[2]) for c in cat.clumps]
+    cx, cy = _clump_places(cat, background, pu)
     mass = [Float64(c.mass) for c in cat.clumps]
     szval = sizeby === :radius ? [Float64(c.radius) for c in cat.clumps] :
             sizeby === :n_members ? [Float64(c.n_members) for c in cat.clumps] : mass
@@ -355,12 +370,9 @@ function Mera._plot_clumps(cat::Mera.ClumpCatalog; background=nothing, sizeby::S
     fig = Makie.Figure(; size=size, fontsize=13)
     ax = Makie.Axis(fig[1, 1]; title="ClumpCatalog — $(cat.nclumps) clumps", xlabel="x [$(pu)]",
                     ylabel="y [$(pu)]", aspect=Makie.DataAspect())
-    if background !== nothing && hasproperty(background, :maps)    # overlay on a projection (e.g. Σ)
-        bk = first(keys(background.maps)); bg = background.maps[bk]; ex = background.extent .* 1.0
-        xs = range(ex[1], ex[2], length=Base.size(bg, 1)); ys = range(ex[3], ex[4], length=Base.size(bg, 2))
-        Makie.heatmap!(ax, xs, ys, map(v -> (isfinite(v) && v > 0) ? log10(v) : NaN, bg);
-                       colormap=:binary, colorrange=_poscolor(bg) === nothing ? (0, 1) :
-                       (log10(_poscolor(bg)[1]), log10(_poscolor(bg)[2])))
+    if background !== nothing                                    # overlay on a projection (e.g. Σ)
+        bg = first(values(background.maps))
+        _loghm!(ax, _pixel_edges(getextent(background, pu), bg)..., bg; colormap=:binary)
     end
     sc = Makie.scatter!(ax, cx, cy; markersize=ms, color=log10.(mass), colormap=colormap,
                         strokewidth=0.5, strokecolor=:black)
