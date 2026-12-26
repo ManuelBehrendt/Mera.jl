@@ -197,7 +197,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 2. **The region constructors are lowercase.** `sphere`, `cylinder`, `cuboid`,
    `sphericalshell`, `cylindricalshell`. Capitalized `Sphere`/`Cylinder` are not exported,
    because Makie exports those names too and a name exported by two loaded packages binds to
-   neither. The types are still reachable as `Mera.Sphere` for dispatch.
+   neither. The types are still reachable as `Mera.Sphere` for dispatch. Three names still clash:
+   `timeseries` and `Dendrogram` with Makie, `phase` with Images. In a script that loads both, write
+   `Mera.timeseries(...)` or add `using Mera: timeseries`; the bare name gives an `UndefVarError`.
 3. **`projection` does honour cell fractions.** It reaches mass through `getvar`, so a map of a
    split subregion totals exactly what `msum` reports (with `fov`, only when `split=true`).
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when

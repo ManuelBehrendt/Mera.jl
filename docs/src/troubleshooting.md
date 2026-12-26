@@ -112,6 +112,20 @@ Older scripts that used the capitalized names, or an `import Mera: Sphere, ...` 
 lowercase call instead. There is no deprecated alias, because keeping the old name exported
 would bring the clash back.
 
+## `UndefVarError: timeseries not defined` (or `Dendrogram`, `phase`)
+
+Another loaded package exports the same name, and Julia then binds it to neither. Makie exports a
+`timeseries` and a `Dendrogram`, Images exports a `phase`. Write `Mera.timeseries(...)`, or say once
+which one you mean:
+
+```julia
+using Mera, CairoMakie
+using Mera: timeseries
+```
+
+In Julia 1.13 this also happens to a name that worked before the other package was loaded, for
+example when you run an earlier cell of a notebook again.
+
 ## ":kpcc is not a known unit"
 
 ```

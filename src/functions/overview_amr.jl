@@ -50,7 +50,7 @@ Plot it with [`amrplot`](@ref).
 info = getinfo(300, "/path/to/simulation")
 ov = amroverview(info)
 ov.table                                  # cells per level
-sum(select(ov.table, :cells))             # leaf cells of the whole output
+sum(ov.table.columns.cells)               # leaf cells of the whole output
 
 # how many cells would lmax = 10 give?
 filter(r -> r.level == 10, ov.table)

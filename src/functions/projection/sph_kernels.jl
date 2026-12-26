@@ -24,7 +24,7 @@ julia> struct MyKernel <: Mera.SPHKernel end
 
 julia> Mera.kernel_shape(::MyKernel, q) = max(1 - q / 2, 0)^3      # zero from q = 2 on
 
-julia> projection(gas, :sd; weighting=:sph, sph_kernel=MyKernel());
+julia> projection(part, :sd; weighting=:sph, sph_kernel=MyKernel());
 ```
 """
 abstract type SPHKernel end
