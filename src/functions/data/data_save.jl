@@ -157,13 +157,13 @@ function savedata( dataobject::DataSetType;
         icpu= dataobject.info.output
         filename = outputname(fname, icpu) * ".jld2"
         fpath    = checkpath(path, filename)
-        fexist, wdata, jld2mode = check_file_mode(fmode, datatype, path, filename, verbose)
+        wdata, jld2mode = check_file_mode(fmode, fpath, verbose)
         ctype = check_compression(compress, wdata)
         column_names = propertynames(dataobject.data.columns)
 
 
     if verbose
-        println("Directory: ", dataobject.info.path )
+        println("Simulation: ", dataobject.info.path)
         println("-----------------------------------")
         println("merafile_version: ", merafile_version, "  -  Simulation code: ", dataobject.info.simcode)
                 println("-----------------------------------")
@@ -173,6 +173,7 @@ function savedata( dataobject::DataSetType;
         end
                 println("-----------------------------------")
         println("I/O mode: ", fmode, "  -  Compression: ", ctype)
+        wdata || println("Nothing is written. Give fmode=:write or fmode=:append to save the data.")
                 println("-----------------------------------")
     end
 
@@ -272,36 +273,24 @@ function outputname(fname::String, icpu::Int)
 end
 
 
-function check_file_mode(fmode::Any, datatype::Symbol, fullpath::String, fname::String, verbose::Bool)
-    if verbose println() end
+# What `fmode` does with the file `fpath`: is it written, and how does JLD2 open it?
+function check_file_mode(fmode, fpath::AbstractString, verbose::Bool)
+    fmode in (nothing, :write, :append) ||
+        error("Unknown fmode: $(repr(fmode)). Use :write or :append.")
 
-    jld2mode = ""
-    if fmode in [nothing]
-        wdata = false
-    else
-        wdata = true
-        if fmode == :write
-            jld2mode = "w"
-        elseif fmode == :append
-            jld2mode = "a+"
+    if verbose
+        action = if isfile(fpath)
+            fmode === :write ? "Replace file: " : fmode === :append ? "Append to file: " : "Existing file: "
         else
-            error("Unknown fmode...")
+            fmode === nothing ? "Not existing file: " : "Create file: "
         end
+        println()
+        println(action, basename(fpath))
+        println("Directory: ", dirname(abspath(fpath)))
     end
 
-
-    if !isfile(fullpath) && wdata && verbose
-        println("Create file: ", fname)
-        fexist = false
-    elseif !wdata && !isfile(fullpath) && verbose
-        println("Not existing file: ", fname)
-        fexist = false
-    else
-        if verbose println("Existing file: ", fname) end
-        fexist = true
-    end
-
-    return fexist, wdata, jld2mode
+    jld2mode = fmode === :write ? "w" : fmode === :append ? "a+" : ""
+    return fmode !== nothing, jld2mode
 end
 
 
@@ -319,7 +308,7 @@ function check_compression(compress, wdata)
     elseif compress isa LZ4FrameCompressor
         return Lz4Filter()                       # legacy CodecLz4 LZ4 compressor → JLD2 0.6 LZ4 filter
     elseif compress isa ZlibCompressor || compress isa Bzip2Compressor
-        @warn "This Mera build (JLD2 0.6) supports LZ4 compression only — using LZ4 instead of $(typeof(compress))." maxlog=1
+        @warn "This Mera build (JLD2 0.6) supports LZ4 compression only and uses LZ4 instead of $(typeof(compress))." maxlog=1
         return Lz4Filter()
     else
         return compress                          # any other JLD2-accepted filter, passed through

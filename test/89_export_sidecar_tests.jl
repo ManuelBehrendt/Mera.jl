@@ -570,6 +570,27 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         @test !isdir(untouched)
     end
 
+    @testset "savedata says what it does with the file" begin
+        s   = synthetic_clumps(; lmax=4)
+        dir = mktempdir()
+        name = "output_00001.jld2"
+        message(data, fmode...) = capture_stdout(() -> savedata(data, fmode...; path=dir, sidecar=false))
+        unwritten = "Nothing is written."
+
+        verbose(nothing)                                            # the default: messages are on
+        out = message(s.gas)
+        @test occursin("Not existing file: $name", out) && occursin(unwritten, out)
+        out = message(s.gas, :write)
+        @test occursin("Create file: $name", out) && !occursin(unwritten, out)
+        @test occursin("Directory: $(abspath(dir))\n", out)          # the folder of the file, not of the simulation
+        @test occursin("Append to file: $name", message(s.particles, :append))
+        out = message(s.gas)                                        # the file is there now, and stays as it is
+        @test occursin("Existing file: $name", out) && occursin(unwritten, out)
+        @test length(loaddata(1, dir, :particles; verbose=false).data) == length(s.particles.data)
+        @test occursin("Replace file: $name", message(s.gas, :write))
+        @test_throws "Unknown fmode: :add" savedata(s.gas, :add; path=dir, verbose=false)
+    end
+
     @testset "profile and phase carry info" begin
         @test profile(gas, :r_cylinder, :rho).info === gas.info
         @test profile(p, :sd).info === p.info
