@@ -15,7 +15,7 @@ Julia's package manager pins exact versions per project. In a fresh directory:
 
 ```julia
 julia> ]                       # enter package mode
-(@v1.12) pkg> activate .       # this directory becomes the project
+(@v1.13) pkg> activate .       # this directory becomes the project
 (myproject) pkg> add Mera CairoMakie
 ```
 
@@ -103,7 +103,7 @@ The levers, in the order to reach for them:
    snapshots).
 4. **Watch it**: `usedmemory(gas)` for objects, `storageoverview(info)` before loading.
 
-### Why the Julia version matters more here than for most packages
+### Garbage collection
 
 Reading a RAMSES snapshot creates many large arrays. In September 2026 a full-resolution
 read of a production run allocated 665 GB to deliver a 53 GB snapshot and spent 62 s in
@@ -112,29 +112,36 @@ reader allocates 93 GB for the same read and spends less than 5 s in garbage col
 (see [Performance](benchmarks/performance.md)). Allocation is no longer the main cost, but
 it is still part of every read.
 
-Two consequences:
+**Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
+as many threads as you have compute threads by default, so you already have them:
 
-- Work in Julia's **allocator and garbage collector** lands directly on part of Mera's
-  reading cost, more than it would for a package whose time goes on arithmetic. That is the
-  reason to run a recent Julia rather than the oldest supported one, and Mera keeps 1.10
-  as its floor only so it keeps working, not because it is the version to choose.
-- **Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
-  as many threads as you have compute threads by default, so you already have them:
+`-t N,M` does **not** set GC threads; the second number is the interactive pool. Use
+`--gcthreads` or `JULIA_NUM_GC_THREADS`, and check with `Threads.ngcthreads()`. The
+reference benchmarks ran 24 compute and 24 GC, which is simply the default.
 
-  ```
-  julia -t 16                    # 16 compute, and 16 GC by default
-  julia -t 16 --gcthreads=8      # 16 compute, 8 for the GC mark phase
-  ```
+### Which Julia version
 
-  `-t N,M` does **not** set GC threads; the second number is the interactive pool. Use
-  `--gcthreads` or `JULIA_NUM_GC_THREADS`, and check with `Threads.ngcthreads()`. The
-  reference benchmarks ran 24 compute and 24 GC, which is simply the default.
+Use Julia 1.13, the current stable release. Speed is not the reason. In December 2026 we ran the
+same work on three versions, with Mera 1.12.1 and 4 threads on a laptop (Apple M2 Pro).
 
-Mera's own numbers come from Julia 1.12, and the package is tested on 1.10, 1.11, 1.12 and 1.13
-on every push. What is not published is a like-for-like comparison **between** those
-versions on the same data: nobody has run one, so treat "newer is better here" as
-following from the mechanism above rather than from a measurement. If you want the real
-answer for your workload, `benchmark_report` gives it in one call per version.
+The data is output 300 of `mw_L10`, the RAMSES galaxy simulation that many tutorials here use: a
+box of 48 kpc, refinement levels 6 to 10, 640 files. We read the hydro data of the central region,
+20 kpc by 20 kpc wide and 4 kpc thick, which holds 6.9 million cells. The three maps show the
+surface density, the temperature and the vertical velocity of this region. The tilted map shows
+the surface density within 8 kpc of the centre at an inclination of 60 degrees. Each time is the
+best of several runs.
+
+| work | Julia 1.10 | Julia 1.12 | Julia 1.13 |
+|---|---|---|---|
+| load Mera | 2.2 s | 2.9 s | 2.5 s |
+| read the cells | 20.4 s | 20.3 s | 19.9 s |
+| of that, garbage collection | 0.2 s | 0.3 s | 0.2 s |
+| three maps, 50 pc pixels | 0.22 s | 0.21 s | 0.21 s |
+| one tilted map, 50 pc pixels | 0.35 s | 0.41 s | 0.35 s |
+
+The maps are identical. Mera keeps 1.10, the long-term support release, as its minimum, and is
+tested on 1.10, 1.11, 1.12 and 1.13. Much larger data or many more threads may behave
+differently: `benchmark_report` gives the answer for your workload in one call per version.
 
 ```julia
 small = gethydro(info; lmax=6, xrange=[-8., 8.], yrange=[-8., 8.], zrange=[-2., 2.],

@@ -23,7 +23,7 @@ error and never a hang. `DATA_AVAILABLE` is true only when the maintainer's rese
 (`RAMSES/` under the data root) are present; the public simulations have their own flag,
 `PUBLIC_AVAILABLE`.
 
-Form 3 is run on one configuration: **Julia 1.12 on macOS (Apple Silicon)**, with the fixtures on
+Form 3 is run on one configuration: **Julia 1.13 on macOS (Apple Silicon)**, with the fixtures on
 an external drive. CI never runs it (`MERA_SMOKE_ONLY=1`), so a regression that appears only on
 Linux or Windows *with real data* would not be caught by either.
 

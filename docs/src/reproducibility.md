@@ -52,11 +52,11 @@ Create one for your analysis:
 
 ```julia
 julia> ]                        # press ] to enter package mode
-(@v1.12) pkg> activate .        # this directory is now the project
+(@v1.13) pkg> activate .        # this directory is now the project
 (my_analysis) pkg> add Mera CairoMakie
 ```
 
-The prompt changes from `@v1.12` to `my_analysis`, which tells you the project is active. Two files
+The prompt changes from `@v1.13` to `my_analysis`, which tells you the project is active. Two files
 appear in the directory:
 
 ```
@@ -198,7 +198,7 @@ cluster with a file quota, or without touching the script: `MERA_SIDECAR=0 julia
 Use `anonymize=true` when the simulation path should not be public.
 
 Two set-ups make a sidecar less useful, and Mera says so the first time it meets them in a
-session. If Julia runs in the shared environment (the `@v1.12` prompt) instead of the analysis's
+session. If Julia runs in the shared environment (the `@v1.13` prompt) instead of the analysis's
 own project, the recorded `Manifest.toml` changes whenever you add any package, so it no longer
 says which versions made the result. If Mera runs from a checkout with uncommitted changes, the
 recorded commit is not the code that ran.
