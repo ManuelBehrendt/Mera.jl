@@ -30,6 +30,16 @@
             @test isapprox(sum(sb) * bw * 1e6, sum(mf); rtol=1e-9)   # nothing dropped, any width
         end
 
+        # stars at the end of the range count, also when a bin ends exactly there: all stars of the
+        # last time step share that birth time
+        tl = [0.0, 10.0, 20.0, 30.0, 30.0, 30.0]; ml = fill(1e6, 6)
+        for bw in (30.0, 15.0, 10.0, 7.0, 30.0 / 7), side in (:left, :right)
+            _, sb = Mera._sfr_history(tl, ml, minimum(tl), maximum(tl), bw, :none, side)
+            @test isapprox(sum(sb) * bw * 1e6, sum(ml); rtol=1e-9)
+        end
+        t, s = Mera._sfr_history([5.0, 5.0], [1e6, 1e6], 5.0, 5.0, 10.0, :none, :left)     # one burst: one bin
+        @test t == [5.0] && isapprox(s[1], 2e6/1e6/10)
+
         # degenerate ranges → empty
         @test Mera._sfr_history(Float64[], Float64[], 0.0, 0.0, 10.0, :none, :left) == (Float64[], Float64[])
         @test Mera._sfr_history([1.0], [1.0], 5.0, 5.0, 1.0, :none, :left) == (Float64[], Float64[])

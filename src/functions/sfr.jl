@@ -98,7 +98,8 @@ end
 # `tform`/`massv` are already restricted to star particles. Testable without simulation data.
 function _sfr_history(tform::AbstractVector, massv::AbstractVector, t0::Real, t1::Real,
                       tbinsize::Real, mode::Symbol, closed::Symbol)
-    t1 > t0 || return Float64[], Float64[]                      # nothing to bin (e.g. DM-only) → empty SFH
+    # nothing to bin (e.g. DM-only) → empty SFH; stars that all formed at once still fill one bin
+    t1 > t0 || (t1 == t0 && t0 in tform) || return Float64[], Float64[]
     # The bin count must ROUND UP, or the youngest stars are dropped: a plain `t0:tbinsize:t1`
     # stops at or before t1, so a span that is not a whole number of bins loses its remainder.
     # With 50 Myr bins on this 444 Myr history that silently discarded 11.6 % of the stellar
@@ -107,8 +108,11 @@ function _sfr_history(tform::AbstractVector, massv::AbstractVector, t0::Real, t1
     # has to promise.
     nb    = max(1, ceil(Int, (Float64(t1) - Float64(t0)) / Float64(tbinsize)))
     edges = range(Float64(t0); step=Float64(tbinsize), length=nb + 1)
-    length(edges) < 2 && return Float64[], Float64[]
-    h = StatsBase.fit(StatsBase.Histogram, collect(Float64, tform),
+    # Both ends belong to the range, as in NumPy and R. A bin contains only one of its two edges, so
+    # stars at t1 were lost whenever the last bin ended there. That is not one star: all stars of a
+    # time step share one birth time.
+    inside(t) = t0 <= t <= t1 ? clamp(t, nextfloat(first(edges)), prevfloat(last(edges))) : t
+    h = StatsBase.fit(StatsBase.Histogram, inside.(collect(Float64, tform)),
                       StatsBase.weights(collect(Float64, massv)), edges; closed=closed)
     h = StatsBase.normalize(h; mode=mode)
     t = collect(h.edges[1])[1:end-1]
@@ -136,12 +140,13 @@ test is *not* reliable. The **formation-time axis is physical** and RAMSES-versi
 
 * `tbinsize` — bin width in Myr.
 * `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar
-  formation time, so the bins span exactly the star-formation history.
+  formation time, so the bins span exactly the star-formation history. Stars at both ends count.
 * `mass` — mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column
   (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial*
   stellar mass; current mass underestimates it by post-formation mass loss.
 * `mask` — a Bool vector over the particles (length == number of particles) to subselect.
 * `mode` — `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
+* `closed` — which edge belongs to a bin, `:left` or `:right`.
 * `eta_sn`, `t_sn_delay` — **SN mass-loss correction** for runs that store only the *current* mass:
   a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth
   mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto`
