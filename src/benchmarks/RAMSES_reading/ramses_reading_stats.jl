@@ -80,20 +80,19 @@ function run_single_reading_benchmark(path::String, output_number::Int, thread_i
     isempty(present) && error("output $output_number in $path has no hydro, particle or gravity data to read.")
     println("\nComponents present: ", join(present, ", "))
 
-    # One untimed warm-up read so the reported times exclude first-call compilation.
-    # Without it the first run carries the JIT cost and drags the mean up.
-    println("Warm-up read (not timed) ...")
-    try
-        _read_component(info, first(present), thread_info["compute_threads"], lmax; kwargs...)
-        GC.gc()
-    catch e
-        println("  warm-up failed: $(typeof(e))")
-    end
-
     # Loop over each RAMSES data component to benchmark
     for component in present
         println("\nTesting $component reader...")
         times = Float64[]
+
+        # One untimed read of each component, so the reported times exclude first-call
+        # compilation: it would drag the mean of the first run up.
+        println("  Warm-up read (not timed) ...")
+        try
+            _read_component(info, component, thread_info["compute_threads"], lmax; kwargs...)
+        catch e
+            println("    warm-up failed: $(typeof(e))")
+        end
         
         for run in 1:num_runs
             println("  Run $run/$num_runs")

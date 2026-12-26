@@ -101,6 +101,26 @@ end
         # asking for a component the snapshot does not have is an error, not a crash
         # halfway through
         @test_throws ErrorException benchmark_conversion(simpath, 7; components=[:gravity])
+
+        # a MERA file that is already in the folder is the user's own, and is never replaced:
+        # this benchmark holds fewer levels and would have cut it down
+        mf = mktempdir()
+        own = joinpath(mf, "output_00007.jld2")
+        savedata(gethydro(getinfo(7, simpath; verbose=false); verbose=false, show_progress=false), mf, :write; verbose=false)
+        before = read(own)
+        for _ in 1:2
+            b = benchmark_conversion(simpath, 7; merapath=mf, lmax=5, runs=1, verbose=false)
+            @test b.merafile == joinpath(mf, "benchmark", "output_00007.jld2") && isfile(b.merafile)
+        end
+        @test read(own) == before
+        @test isfile(r.merafile) && dirname(r.merafile) != mf        # an empty folder is used as it is
+
+        # re-reads of that file: only what it holds, the rest is NaN
+        stats, total, hydro, gravity, particles = redirect_stdout(() -> run_merafile_benchmark(mf, 7, 2), devnull)
+        @test length(total) == 2 && total == hydro && all(>(0), hydro)
+        @test all(isnan, gravity) && all(isnan, particles)
+        @test stats["hydro_mean"] ≈ sum(hydro) / 2 && isnan(stats["gravity_mean"])
+        @test_throws Exception run_merafile_benchmark(mf, 8, 1)      # no such file: said, not timed as NaN
     else
         @info "benchmark_conversion data-backed tests skipped (no RAMSES-PUBLIC/sedov3d_amr)"
     end
@@ -120,6 +140,17 @@ end
     @test haskey(fs, :type) && haskey(fs, :mount) && haskey(fs, :stripe)
     @test fs.type isa AbstractString
     @test filesystem_info("/definitely/not/a/path") isa NamedTuple   # must not throw
+    @test isdir(filesystem_info(pwd()).mount) || !(Sys.isapple() || Sys.islinux())
+
+    # the files of an output in IO groups lie one folder deeper
+    grouped = mktempdir()
+    for (f, n) in (("info.txt", 10), ("group_00001/a", 20), ("group_00002/b", 30), ("other/c", 40))
+        mkpath(dirname(joinpath(grouped, f))); write(joinpath(grouped, f), zeros(UInt8, n))
+    end
+    @test sort(basename.(Mera._output_files(grouped))) == ["a", "b", "info.txt"]
+    @test sum(filesize, Mera._output_files(grouped)) == 60
+    io = redirect_stdout(() -> run_benchmark(joinpath(grouped); runs=1, max_threads=1, logenv=false), devnull)
+    @test length(first(values(io.iops.samples))) == 3
 
     if isdir(simpath)
         out = mktempdir()
@@ -157,6 +188,40 @@ end
     else
         @info "benchmark_report data-backed tests skipped (no RAMSES-PUBLIC/sedov3d_amr)"
     end
+end
+
+# ============================================================================
+# benchmark_projection_hydro — one variable and ten, at several thread counts
+# ============================================================================
+@testset "benchmark_projection_hydro (data-free)" begin
+    gas = synthetic_clumps(lmax=5).gas
+    base = joinpath(mktempdir(), "sub", "bench")
+    r = redirect_stdout(() -> benchmark_projection_hydro(gas, [1, 2], 2, base), devnull)
+    @test r["n_threads"] == [1, 2, 1, 2]
+    @test r["test_type"] == ["single_variable", "single_variable", "multi_variable", "multi_variable"]
+    # every key that the docstring names
+    for key in ("mean_time", "std_time", "min_time", "max_time", "coefficient_variation", "mean_memory", "mean_gc_time",
+                "speedup", "efficiency", "success_rate", "n_runs")
+        @test length(r[key]) == 4 && all(isfinite, r[key])
+    end
+    @test r["n_runs"] == fill(2, 4) && r["success_rate"] == ones(4) && all(>(0), r["mean_memory"])
+    @test r["speedup"][[1, 3]] == [1, 1] && r["efficiency"] ≈ r["speedup"] ./ r["n_threads"]
+    @test all(r["min_time"] .<= r["mean_time"] .<= r["max_time"])
+    @test length(readlines(base * ".csv")) == 5
+    @test length(Mera.JSON3.read(read(base * ".json", String)).results) == 4
+    @test occursin("multi_variable", read(base * "_summary.txt", String))
+
+    # a test that fails is reported, its numbers are NaN, and the JSON file stays valid
+    broken = Dict(k => copy(v) for (k, v) in r); broken["mean_time"][2] = NaN; broken["speedup"][2] = NaN
+    redirect_stdout(() -> Mera.save_benchmark_results(broken, base), devnull)
+    @test Mera.JSON3.read(read(base * ".json", String)).results[2].mean_time === nothing
+    @test occursin("failed", read(base * "_summary.txt", String))
+    one = redirect_stdout(() -> Mera._benchmark_projection(gas, :no_such_variable, :standard, "x", 1, 2), devnull)
+    @test one["n_runs"] == 0 && one["success_rate"] == 0 && isnan(one["mean_time"]) && isnan(one["min_time"])
+    # the checks before it
+    @test redirect_stdout(() -> Mera.perform_sanity_checks(gas), devnull)
+    few = Mera._copy_with_data(gas, Mera._subset_table_keyed(gas.data, (1:length(gas.data)) .<= 5))
+    @test !redirect_stdout(() -> Mera.perform_sanity_checks(few), devnull)
 end
 
 # ============================================================================

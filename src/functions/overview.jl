@@ -118,6 +118,12 @@ function usedmemory(obj_value::Real, verbose::Bool=true)
 end
 
 
+# all files of an output folder, also those in the folders of its IO groups (group_00001, ...)
+function _output_files(folder::AbstractString)
+    folders = [folder; filter(d -> isdir(d) && startswith(basename(d), "group_"), readdir(folder; join=true))]
+    return filter(isfile, reduce(vcat, readdir.(folders; join=true)))
+end
+
 """
     storageoverview(info::InfoType; verbose::Bool=true) -> Dict
 
@@ -170,9 +176,7 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
         return Dict{Any,Any}(:snapshot => sz)
     end
 
-    # the files of the output, also those in the folders of the IO groups
-    folders = [fnames.output; filter(d -> isdir(d) && startswith(basename(d), "group_"), readdir(fnames.output; join=true))]
-    files   = filter(isfile, reduce(vcat, readdir.(folders; join=true)))
+    files = _output_files(fnames.output)
     sizes(prefix) = [filesize(f) for f in files if startswith(basename(f), prefix)]
     function show_sizes(label, bytes)
         total, unit    = usedmemory(sum(bytes), false)

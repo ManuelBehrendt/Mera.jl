@@ -39,13 +39,12 @@ function filesystem_info(path::AbstractString)
         end
     elseif Sys.isapple()
         # macOS stat -f %T gives the file type, not the filesystem, so read the
-        # mount table instead: "/dev/disk3s5 on / (apfs, local, journaled)"
-        dev = _probe(pipeline(`df -P $p`, `tail -1`))
-        if !isempty(dev)
-            fields = split(dev)
-            length(fields) >= 6 && (mount = fields[end])
-            line = _probe(pipeline(`mount`, `grep -F " on $(mount) "`))
-            m = match(r"\(([^,)]+)", line)
+        # mount table instead: "/dev/disk3s5 on / (apfs, local, journaled)".
+        # The mount point is what follows the used percentage, and may contain blanks.
+        row = match(r"\d+%\s+(\S.*)$", _probe(pipeline(`df -P $p`, `tail -1`)))
+        if row !== nothing
+            mount = row.captures[1]
+            m = match(r"\(([^,()]+)[^()]*\)$", _probe(pipeline(`mount`, `grep -F " on $(mount) "`)))
             m !== nothing && (fstype = m.captures[1])
         end
     end
@@ -369,7 +368,7 @@ function run_benchmark(folder; runs=1, nfiles::Int=64,
     total_start = time()
     logenv && log_env(string(folder))
 
-    files = joinpath.(folder, filter(f->isfile(joinpath(folder,f)), readdir(folder)))
+    files = _output_files(string(folder))                      # with those of the IO groups
     isempty(files) && error("No files in $folder")
 
     # Never sweep past what this job may use: on a shared node the extra threads are

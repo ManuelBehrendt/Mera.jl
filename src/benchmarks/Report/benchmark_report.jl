@@ -52,7 +52,8 @@ the format advantage is largest.
 
 # Keywords
 - `merapath`: where to write the MERA file in step 4. Give it a real filesystem, not
-  a small `/tmp`.
+  a small `/tmp`. The file stays there. A MERA file of this output that is already in the
+  folder is not touched, the benchmark then writes into the subfolder `benchmark`.
 - `components`: which components to convert. Defaults to every component the snapshot
   has, so the comparison covers the whole dataset. Pass `[:hydro]` on a snapshot too
   large to hold all components in memory at once.
@@ -75,8 +76,8 @@ the format advantage is largest.
   repetition, so it must be asked for by name, `stages=[:storage, :sweep]`.
 
 # Returns
-A `NamedTuple` with `info`, `nfiles_total`, `bytes`, `filesystem`, `storage`,
-`reading`, `conversion` and `reportfile`. Stages not run are `nothing`.
+A [`BenchmarkReport`](@ref) with `info`, `nfiles_total`, `bytes`, `filesystem`, `storage`,
+`reading`, `conversion`, `sweep` and `reportfile`. Stages not run are `nothing`.
 
 ```julia
 using Mera
@@ -127,8 +128,8 @@ function benchmark_report(path::AbstractString, output::Int;
     log_env(snapdir)
 
     info  = getinfo(output, string(path), verbose=false)
-    files = filter(f -> isfile(joinpath(snapdir, f)), readdir(snapdir))
-    bytes = Float64(sum(f -> filesize(joinpath(snapdir, f)), files; init=0))
+    files = _output_files(snapdir)                             # with those of the IO groups
+    bytes = Float64(sum(filesize, files; init=0))
     ram   = Float64(Sys.total_memory())
     fs    = filesystem_info(snapdir)
 

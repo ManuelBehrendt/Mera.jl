@@ -29,8 +29,8 @@ benchmark_report("/path/to/simulation", 250; lmax=11, merapath="/path/with/space
 | stage | what it measures | cost |
 |---|---|---|
 | `:storage` | IOPS, throughput and open/close across thread counts | seconds, it samples |
-| `:reading` | reading each component from the RAMSES output, with GC | one read per component per repeat |
-| `:conversion` | write a MERA file, read it back, compare time, memory and disk | one read plus one write |
+| `:reading` | reading each component from the RAMSES output, with GC | one read per component per repeat, and one before them that is not timed |
+| `:conversion` | write a MERA file, read it back, compare time, memory and disk | two reads (one not timed), one write and the re-reads |
 | `:sweep` | how read time varies with thread count | **one full read per thread count per repeat** |
 
 `:all` is the default and runs the first three. **`:sweep` is never included in `:all`**,
@@ -179,7 +179,7 @@ run_benchmark("path/to/simulation/output_00300"; runs=2)   # nfiles= caps the re
 # 2. Reading the RAMSES output, per component, with GC accounting
 run_reading_benchmark(300, "path/to/simulation"; runs=3)
 
-# 3. Reading the same snapshot back from a converted MERA file
+# 3. Reading the same snapshot back from a converted MERA file, three times
 run_merafile_benchmark("path/to/merafiles", 300, 3)
 
 # 4. Projection cost and thread scaling
@@ -197,7 +197,7 @@ sweep or accept thread counts internally.
 |---|---|---|
 | how many threads to read with | 1 | where IOPS stops climbing |
 | what a full read costs you | 2 | per-component times and GC share |
-| how fast a MERA file re-reads | 3 | cold and warm times |
+| how fast a MERA file re-reads | 3 | the mean time of a re-read |
 | how many threads a projection uses | 4 | where the speedup flattens |
 | **whether converting is worth it** | **5** | **a break-even in re-reads** |
 
@@ -285,9 +285,11 @@ run_reading_benchmark(300, path; runs=3, lmax=10,
 
 **Do not accidentally measure the page cache.** On a shared node, a file another user
 read a minute ago is already in memory, and you will measure RAM rather than storage.
-Distinguish the two deliberately: the first read after the file is cold is the number
+Distinguish the two deliberately: the first read of files that nobody touched is the number
 that matters for a fresh analysis, the warm re-read is the number that matters inside a
-loop. Both benchmarks report them separately.
+loop. The benchmarks here read once before the clock starts, so that no compilation is counted,
+and therefore report the warm number. For the cold one, time the first `gethydro` of an output
+that was not read before, in a session that has already read another one.
 
 **Expect metadata cost to dominate, not bandwidth.** A snapshot with `ncpu` in the
 thousands means thousands of file opens. On Lustre, GPFS or BeeGFS each open is a round

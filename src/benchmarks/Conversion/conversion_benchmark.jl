@@ -102,20 +102,22 @@ The break-even is the number to act on. Below it, read the RAMSES output directl
 Above it, convert.
 
 # Keywords
-- `merapath`: where to write the MERA file. Defaults to a temporary directory, which
-  is left in place so you can inspect or delete it.
+- `merapath`: where to write the MERA file. It stays there, so you can go on with it; with `lmax`
+  or a selection it holds only that part of the output. A MERA file of this output that is already
+  in the folder is not touched, the benchmark then writes into the subfolder `benchmark`. Defaults
+  to a temporary directory, which Julia deletes when it ends.
 - `components`: which of `:hydro`, `:gravity`, `:particles` to include. Defaults to
   every component the snapshot actually has, so a run without gravity is fine.
 - `lmax`, and any selection keyword (`xrange`, `center`, `range_unit`), forwarded to
   the readers. Without them the conversion reads the whole box, which on a large
   snapshot is slow and not comparable with a sweep that was capped.
-- `runs`: how many times to read the MERA file back. The first is reported separately
-  because it carries compilation; the warm figure is the minimum of the rest.
+- `runs`: how many times to read the MERA file back. The first is reported separately,
+  the warm figure is the minimum of the rest.
 - `verbose`: print the report. The values are returned either way.
 
 # Returns
 A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`,
-`warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven` and `components`.
+`warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven`, `components` and `merafile`.
 `breakeven` is `NaN` when the MERA file is not faster to read, as on a very small snapshot.
 
 ```julia
@@ -150,8 +152,12 @@ function benchmark_conversion(path::AbstractString, output::Int;
     info = getinfo(output, string(path), verbose=false)
 
     # Create the destination rather than failing after the read: a path like
-    # /scratch/merafiles usually does not exist yet on a server.
+    # /scratch/merafiles usually does not exist yet on a server. A file that is already
+    # there may be the user's own, with other data or more levels: it is never replaced.
+    filename = "output_$(lpad(output, 5, '0')).jld2"
+    isfile(joinpath(merapath, filename)) && (merapath = joinpath(merapath, "benchmark"))
     mkpath(merapath)
+    mfile = joinpath(merapath, filename)
 
     # Only convert what the snapshot has. Asking for an absent component would throw
     # in the middle of a timed section.
@@ -168,18 +174,17 @@ function benchmark_conversion(path::AbstractString, output::Int;
                        "\n  threads    : ", nthr,
                        ismissing(lmax) ? "" : "\n  lmax       : $lmax",
                        "\n  components : ", join(comps, ", "),
-                       "\n  MERA file  : ", merapath, "\n", "="^64)
+                       "\n  MERA file  : ", mfile, "\n", "="^64)
 
-    # One untimed read first. Without it the RAMSES side carries first-call
-    # compilation while the warm MERA re-read does not, which inflates the ratio
-    # enormously on a small snapshot: an unwarmed run on a 2 MB fixture reports
-    # several hundred x, none of which is the file format.
+    # One untimed read of every component first. Without it the RAMSES side carries
+    # first-call compilation, which inflates the ratio enormously on a small snapshot:
+    # an unwarmed run on a 2 MB fixture reports several hundred x, none of which is the
+    # file format. It also brings the files into the page cache, where the MERA file
+    # written below lies as well.
     verbose && println("\nWarm-up read (not timed) ...")
-    try
-        _read_component(info, string(first(comps)), nthr, lmax; kwargs...)
+    for c in comps
+        _read_component(info, string(c), nthr, lmax; kwargs...)
         GC.gc()
-    catch e
-        verbose && println("  warm-up failed: ", typeof(e))
     end
 
     # read the RAMSES output, which is the cost conversion has to beat
@@ -196,17 +201,16 @@ function benchmark_conversion(path::AbstractString, output::Int;
     verbose && @printf("  %s, allocated %s, GC %s\n", _fmt_secs(read_time),
                        _fmt_bytes(ramses_cost.allocated), _fmt_secs(ramses_cost.gctime))
 
-    # savedata needs the same courtesy as the readers. Its first call in a session
-    # is dominated by compilation, which would otherwise be charged to the
-    # conversion and push the break-even far too high on a small snapshot.
-    verbose && println("Warm-up write (not timed) ...")
-    try
-        mktempdir() do warmdir
-            savedata(loaded[first(comps)], warmdir, :write, verbose=false, sidecar=false)
+    # savedata and loaddata need the same courtesy as the readers: their first calls in a
+    # session are dominated by compilation, which would otherwise push the break-even far
+    # too high on a small snapshot. A few rows compile the same code as the whole table.
+    mktempdir() do warmdir
+        for (i, c) in enumerate(comps)
+            obj = loaded[c]
+            few = _copy_with_data(obj, _subset_table_keyed(obj.data, (1:length(obj.data)) .<= 100))
+            savedata(few, warmdir, i == 1 ? :write : :append, verbose=false, sidecar=false)
+            loaddata(output, warmdir, c, verbose=false)
         end
-        GC.gc()
-    catch e
-        verbose && println("  warm-up write failed: ", typeof(e))
     end
 
     verbose && println("Writing the MERA file ...")
@@ -256,7 +260,6 @@ function benchmark_conversion(path::AbstractString, output::Int;
     catch
         _dirsize(joinpath(string(path), "output_$(lpad(output,5,'0'))"))
     end
-    mfile = joinpath(merapath, "output_$(lpad(output,5,'0')).jld2")
     size_mera = isfile(mfile) ? Float64(filesize(mfile)) : NaN
 
     # A cap only makes the two sides incomparable when it actually removes levels.
@@ -307,8 +310,7 @@ function benchmark_conversion(path::AbstractString, output::Int;
                     ramses_cost.allocated / max(size_ramses, 1))
         end
         println("-"^64)
-        println("  Compilation is excluded from both halves: the readers and savedata")
-        println("  are each called once, untimed, before the timed section.")
+        println("  Compilation is not counted: everything was called once before the clock started.")
         if isfinite(breakeven)
             @printf("  Converting pays for itself after %.1f re-reads.\n", breakeven)
             println("  Below that, read the RAMSES output directly.")
@@ -330,5 +332,5 @@ function benchmark_conversion(path::AbstractString, output::Int;
             first_read=first_read, warm_read=warm_read,
             size_ramses=size_ramses, size_mera=size_mera,
             size_ratio=(size_ramses > 0 ? size_mera/size_ramses : NaN),
-            breakeven=breakeven, components=comps)
+            breakeven=breakeven, components=comps, merafile=mfile)
 end
