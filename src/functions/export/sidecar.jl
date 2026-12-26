@@ -87,11 +87,12 @@ function _sidecar_source(x; anonymize::Bool=false)
     return d
 end
 
-# The input files of a RAMSES output, in its output folder. Registered as the `input_files`
-# capability of the RAMSES reader. An InfoType without a folder (a synthetic object) has none.
+# The input files of a RAMSES output, beside its info file (which lies in group_00001/ when the output
+# was written in IO groups). Registered as the `input_files` capability of the RAMSES reader. An
+# InfoType without a folder (a synthetic object) has none.
 function _ramses_input_files(info::InfoType)
-    isdefined(info, :fnames) || return String[]
-    dir = info.fnames.output
+    isdefined(info, :fnames) && isdefined(info.fnames, :info) || return String[]
+    dir = dirname(info.fnames.info)
     isempty(dir) && return String[]
     return [joinpath(dir, name) for name in _SIDECAR_INPUT_FILES]
 end

@@ -1158,6 +1158,11 @@ end
         @test sum(getvar(gas, :volume)) ≈ f.boxlen^3 rtol=1e-12
         @test sum(getvar(gas, :mass)) ≈ f.boxlen^3 rtol=1e-6      # ρ = 1 initially, mass conserved
         @test quicklook(f.output; path=f.path, verbose=false).summary.ncells == length(gas.data)
+        # the namelist and the makefile lie in group_00001/ too, and a record of the run names them
+        inputs = simulationrecord(info).data["input_files"]
+        @test inputs["namelist.txt"]["sha256"] ==
+              bytes2hex(open(Mera.SHA.sha256, joinpath(dirname(info.fnames.info), "namelist.txt")))
+        @test haskey(inputs, "makefile.txt")
         # a copy of the info file on top, where RAMSES looks for it before a restart, changes nothing
         name = "output_" * lpad(f.output, 5, '0'); infofile = "info_" * lpad(f.output, 5, '0') * ".txt"
         mktempdir() do dir
