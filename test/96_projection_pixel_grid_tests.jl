@@ -85,6 +85,30 @@ using Random
         @test c.maps[:sd] ≈ s.maps[:sd][off[1]+1:off[2], off[3]+1:off[4]] rtol = 1e-10
     end
 
+    @testset "a region and its own window, direction $dir" for dir in (:x, :y, :z)
+        # A region keeps the ranges of the data it was cut from, and its cut cells hold only their mass
+        # inside. In a window of the region's size nothing of that mass may be left out.
+        a, b = axes_of[dir]
+        one = gas_of([(4, x, y, z) for x in 1:16 for y in 1:16 for z in 1:16], 4)
+        one.data = Mera.IndexedTables.transform(one.data, :rho => ones(length(one.data)))
+        ranges = (xrange=[0.27, 0.72], yrange=[0.22, 0.66], zrange=[0.30, 0.79])     # faces inside the cells
+        box = subregion(one, cuboid(; ranges..., center=[0., 0., 0.], range_unit=:standard); verbose=false)
+        p = projection(box, [:sd, :mass]; direction=dir, res=400, a => ranges[a], b => ranges[b], quiet...)
+        @test sum(p.maps[:mass]) ≈ msum(box) rtol = 1e-10
+        depth = -(reverse(ranges[only(setdiff((:xrange, :yrange, :zrange), (a, b)))])...)
+        @test all(isapprox(depth; rtol=1e-10), p.maps[:sd])          # constant density, up to the last pixel
+
+        ball = subregion(two_levels, sphere(0.13; range_unit=:standard); verbose=false)
+        p = projection(ball, :mass; direction=dir, res=400, a => [-0.13, 0.13], b => [-0.13, 0.13], center=[:bc], quiet...)
+        @test sum(p.maps[:mass]) ≈ msum(ball) rtol = 1e-10
+
+        # a window inside the region is a piece of the region's map again
+        whole = projection(box, :sd; direction=dir, res=400, quiet...)
+        p = projection(box, :sd; direction=dir, res=400, a => [0.41, 0.52], b => [0.40, 0.51], quiet...)
+        i, j = piece(p)
+        @test p.maps[:sd] ≈ whole.maps[:sd][i, j] rtol = 1e-10
+    end
+
     @testset "maps of radius and angle, direction $dir" for dir in (:x, :y, :z)
         a, b = axes_of[dir]
         n = 200

@@ -455,9 +455,11 @@ Map grid:
 Region:
 - `xrange`, `yrange`, `zrange`: `[min, max]` of the volume to project, in `range_unit` and
   relative to `center`; `missing` means the full extent. Off-axis these are world-space ranges.
-  Across the picture a range is rounded outwards to whole pixels, and of a cell on its edge only
-  the part inside counts: the map is that piece of the map of all the data. Along the line of
-  sight whole cells are taken.
+  Along a box axis a range is rounded outwards to whole pixels, and of a cell on the edge of the
+  picture only the part inside counts: the map is that piece of the map of all the data. Cells on
+  the edge of the loaded data count whole and brighten the pixels there, so load a little more than
+  you draw, or cut with a region such as [`cuboid`](@ref). Along the line of sight whole cells are
+  taken.
 - `center = [0, 0, 0]`: the centre of the map, in `range_unit`; `[:bc]` is the box centre.
 - `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
   `info.scale` works, e.g. `:kpc`.
@@ -855,7 +857,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # laid on exactly those pixels. Using the range as given would stretch the grid.
         grid_extent::NTuple{4,Float64} = (extent[1], extent[2], extent[3], extent[4])
         grid_resolution::NTuple{2,Int} = (length1, length2)
-        data_extent = _data_extent(direction, dataobject.ranges, res, boxlen, grid_extent)
+        data_extent = _data_extent(dataobject, direction, res, grid_extent)
 
         # Verify consistent array sizes after prep_data
         n_coords = length(xval)
@@ -1874,12 +1876,40 @@ end
 # How far the picture of all loaded data would reach, on the same pixels: the data's own ranges
 # rounded outwards, and never less than the picture itself. Where it reaches past the picture, the
 # picture is a cut through the data, and a cell on that edge leaves its outer part outside.
-function _data_extent(direction, dataranges, res, boxlen, grid_extent::NTuple{4,Float64})
+function _data_extent(dataobject, direction, res, grid_extent::NTuple{4,Float64})
     a, b = direction == :z ? (1, 3) : direction == :y ? (1, 5) : (3, 5)
-    lower(k) = floor(Int, dataranges[k] * res) * boxlen / res
-    upper(k) = ceil(Int, dataranges[k+1] * res) * boxlen / res
-    return (min(grid_extent[1], lower(a)), max(grid_extent[2], upper(a)),
-            min(grid_extent[3], lower(b)), max(grid_extent[4], upper(b)))
+    ranges, boxlen = dataobject.ranges, dataobject.boxlen
+    lower(k) = floor(Int, ranges[k] * res) * boxlen / res
+    upper(k) = ceil(Int, ranges[k+1] * res) * boxlen / res
+    at_least_picture(x_min, x_max, y_min, y_max) = (min(grid_extent[1], x_min), max(grid_extent[2], x_max),
+                                                    min(grid_extent[3], y_min), max(grid_extent[4], y_max))
+    data_extent = at_least_picture(lower(a), upper(a), lower(b), upper(b))
+    if data_extent != grid_extent && :fraction in propertynames(dataobject.data.columns)
+        # a region may end with the picture although the data it was cut from go on
+        x_min, x_max = _region_reach(dataobject, direction == :x ? :cy : :cx)
+        y_min, y_max = _region_reach(dataobject, direction == :z ? :cy : :cz)
+        data_extent = at_least_picture(max(lower(a), x_min), min(upper(a), x_max),
+                                       max(lower(b), y_min), min(upper(b), y_max))
+    end
+    return data_extent
+end
+
+# How far a region from `subregion(data, region)` reaches along one axis of the box. The object keeps
+# the ranges of the data it was cut from, so the cells have to tell. A whole cell belongs to the region
+# up to its outer side. Of a cell that the surface cuts (`:fraction` below 1) only the inner side is
+# certain, and all of its mass lies inside the region.
+function _region_reach(dataobject, coord::Symbol)
+    index    = select(dataobject.data, coord)
+    fraction = select(dataobject.data, :fraction)
+    cellsize = getvar(dataobject, :cellsize)
+    lo, hi = Inf, -Inf
+    for i in eachindex(index, fraction, cellsize)
+        left, right = (index[i] - 1) * cellsize[i], index[i] * cellsize[i]
+        whole = fraction[i] ≈ 1
+        lo = min(lo, whole ? left : right)
+        hi = max(hi, whole ? right : left)
+    end
+    return lo, hi
 end
 
 
