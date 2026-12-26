@@ -113,6 +113,13 @@ function _code_papers(code, physics)
     return [p.bibtex for p in papers if applies(p.when)]
 end
 
+# The entries for one or several sources: Mera at the version of the first, then each paper once
+function _bibtex_entries(sources...)
+    facts = [_citation_facts(s) for s in sources]
+    papers = [_code_papers(c, physics) for (_, codes, physics) in facts for c in (codes isa AbstractVector ? codes : [codes])]
+    return unique([_mera_bibtex(first(facts)[1]); reduce(vcat, papers; init=String[])])
+end
+
 """
     citation(source=nothing; file=nothing) -> Text
 
@@ -146,10 +153,7 @@ one you used, and the Zenodo page lists the DOI of each version.
 See also [`provenance`](@ref), [`readsidecar`](@ref), [`datacite`](@ref).
 """
 function citation(source=nothing; file::Union{Nothing,AbstractString}=nothing)
-    version, code, physics = _citation_facts(source)
-    codes = code isa AbstractVector ? code : [code]
-    entries = unique([_mera_bibtex(version); reduce(vcat, [_code_papers(c, physics) for c in codes]; init=String[])])
-    bib = join(entries, "\n\n") * "\n"
+    bib = join(_bibtex_entries(source), "\n\n") * "\n"
     file === nothing || write(file, bib)
     return Text(bib)
 end

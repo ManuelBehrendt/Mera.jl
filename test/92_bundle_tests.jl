@@ -35,9 +35,10 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         meraproject(d3; ai=false, verbose=false)
         @test !isfile(joinpath(d3, "AGENTS.md"))
         d4 = mktempdir()
-        write(joinpath(d4, "AGENTS.md"), "mine")
+        own = ["AGENTS.md", "analysis.toml", "analysis.jl", "README.md"]
+        foreach(f -> write(joinpath(d4, f), "mine"), own)
         meraproject(d4; verbose=false)
-        @test read(joinpath(d4, "AGENTS.md"), String) == "mine"
+        @test isfile(joinpath(d4, "Project.toml")) && all(f -> read(joinpath(d4, f), String) == "mine", own)
     end
 
     gas = synthetic_clumps(; lmax=4).gas
@@ -84,6 +85,9 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         @test all(haskey(g, id) for id in parts)                          # every part is described
         h5 = g["fig3.h5"]
         @test h5["sha256"] == bytes2hex(open(Mera.SHA.sha256, joinpath(dir, "fig3.h5")))
+        for f in ("analysis.jl", "software.bib", "fig3.h5.meta.json")      # files without a sidecar too
+            @test g[f]["sha256"] == bytes2hex(open(Mera.SHA.sha256, joinpath(dir, f)))
+        end
         @test h5["encodingFormat"] == "application/x-hdf5" && h5["description"] == "Figure 3"
         @test h5["contentSize"] == string(filesize(joinpath(dir, "fig3.h5")))
         @test g["fig3.h5.meta.json"]["about"]["@id"] == "fig3.h5"
@@ -114,6 +118,7 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         @test_logs (:warn, r"changed after their sidecar") bundle(dir; title="Other", verbose=false)
         @test _crate(dir)["./"]["name"] == "Other"
         @test_logs bundle(dir; verify=false, verbose=false)                 # not checked: no warning
+        @test !haskey(_crate(dir)["analysis.jl"], "sha256")
         # an analysis under MIT too: the license entity is there once
         bundle(dir; license="MIT", verify=false, verbose=false)
         mitcrate = _J92.read(read(joinpath(dir, "ro-crate-metadata.json"), String))["@graph"]
@@ -162,6 +167,10 @@ _crate(dir) = Dict(string(e["@id"]) => e for e in _J92.read(read(joinpath(dir, "
         kb = keys_of(read(joinpath(d2, "software.bib"), String))
         @test "Teyssier2002" in kb && ("Springel2010" in kb) == arepo_known
         @test length(kb) == length(unique(kb))
+        # with the record of one simulation the codes of the other figures stay
+        other = simulationrecord(ramses.info)
+        bundle(d2; simulation=other, verify=false, verbose=false)
+        @test keys_of(read(joinpath(d2, "software.bib"), String)) == kb
     end
 
     if !DATA_AVAILABLE

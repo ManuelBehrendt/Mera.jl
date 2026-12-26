@@ -19,6 +19,9 @@ const _J91 = Mera.JSON3
         @test fv("20*2") == fill(2, 20)
         @test fv("0, 0,-1,+1") == [0, 0, -1, 1]
         @test fv("! only a comment") === nothing
+        @test fv("'dens', 'temp','a,b!c' ! three") == ["dens", "temp", "a,b!c"]    # a list of strings
+        @test fv(" 2*'x', 3") == ["x", "x", 3] && fv("\"file one\"") == "file one" && fv("''") == ""
+        @test fv("4. ! f\xfcr") == 4.0                                  # a comment that is not UTF-8
         nl = Dict{Any,Any}("&RUN_PARAMS" => Dict{Any,Any}("hydro" => ".true.", "!old" => "1", "ncontrol" => "10 !every 10"))
         c = Mera._clean_namelist(nl)
         @test c["RUN_PARAMS"] == Dict("hydro" => true, "ncontrol" => 10)   # commented key dropped
@@ -71,6 +74,23 @@ const _J91 = Mera.JSON3
         info.gamma = 5/3; info.hydro = true; info.gravity = info.particles = info.rt = info.sinks = false
         s = Mera._ramses_physics(info)["summary"]
         @test s["feedback"] == Dict("eta_sn" => 0.2) && s["star_formation"] == Dict("eps_star" => 0.02)
+        # which processes ran: as RAMSES decides it, from its switches and their default 0
+        function physics(text)
+            write(info.fnames.namelist, text)
+            Mera.readnamelistfile!(info)
+            s = Mera._ramses_physics(info)["summary"]
+            return s["cooling"], s["star_formation"], s["feedback"]
+        end
+        run = "&RUN_PARAMS\nhydro=.true.\n/\n"
+        @test physics(run) == (false, false, false)
+        @test physics(run * "&SF_PARAMS\neps_star=0.\nn_star=1\n/\n&FEEDBACK_PARAMS\neta_sn=0\n/\n&COOLING_PARAMS\nmetal=.true.\n/") ==
+              (false, false, false)
+        @test physics(run * "&SF_PARAMS\nsf_new=1\n/")[2] == Dict("sf_new" => 1)      # a changed RAMSES
+        # older versions keep the settings of all three in one group
+        cool, sf, fb = physics(run * "&PHYSICS_PARAMS\ncooling=.true.\nT2_star=1d4\nt_star=8.\neta_sn=0.1\nunits_time=1.\n/")
+        @test cool == Dict("cooling" => true) && sf == Dict("T2_star" => 1e4, "t_star" => 8.0) && fb == Dict("eta_sn" => 0.1)
+        write(info.fnames.namelist, text)
+        Mera.readnamelistfile!(info)
         shown = mktemp() do file, io
             redirect_stdout(() -> namelist(info), io); flush(io); read(file, String)
         end
@@ -78,6 +98,10 @@ const _J91 = Mera.JSON3
         write(info.fnames.namelist, "\0\0&RUN\0")                      # a broken copy is no namelist
         Mera.readnamelistfile!(info)
         @test !info.namelist && isempty(info.namelist_content) && info.boundaries === :unknown
+        # without a namelist nobody knows whether stars formed: unknown, not false
+        s = Mera._ramses_physics(info)["summary"]
+        @test all(isnothing, (s["cooling"], s["star_formation"], s["feedback"])) && s["sinks"] === false
+        @test occursin("unknown      cooling, star formation, feedback", sprint(show, MIME"text/plain"(), simulationrecord(info)))
     end
 
     @testset "the physics capability is registered for RAMSES (data-free)" begin
