@@ -6,6 +6,10 @@ on:
     branches: [master, main, multicode]
   pull_request:
     branches: [master, main, multicode]
+  # The complete matrix, see `exclude` below: once a week, and by hand before a release.
+  schedule:
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
 
 # Opt JS-based actions into Node.js 24 ahead of GitHub's forced switch (2026-06-16).
 env:
@@ -35,8 +39,7 @@ jobs:
         os:
           - ubuntu-latest
           - macos-latest
-          # Every supported version is tested on every claimed platform. 1.10 is
-          # the declared floor (Project.toml) and 1.13 is the current stable
+          # 1.10 is the declared floor (Project.toml) and 1.13 is the current stable
           # release: both are public promises, so neither may go untested on
           # a platform we advertise. Windows is where this pays: HDF5/JLD2/LZ4
           # binaries, path separators, and the rule that an open file cannot be
@@ -44,6 +47,14 @@ jobs:
           # h5open, savedata round-trips), including the group-catalogue lookup
           # that walks to a snapshot's PARENT directory.
           - windows-latest
+        # GitHub has too few Macs and cancels jobs that find none (see rerun-cancelled.yml).
+        # On a push or a pull request the Mac therefore runs only the oldest and the newest
+        # version. The weekly run and a run by hand test every version on every platform.
+        exclude:
+          - version: '1.11'
+            os: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'macos-latest' || 'none' }}
+          - version: '1.12'
+            os: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'macos-latest' || 'none' }}
     steps:
       - uses: actions/checkout@v5
       - uses: julia-actions/setup-julia@v2

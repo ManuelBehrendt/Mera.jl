@@ -458,15 +458,16 @@ Pkg.add(url="https://github.com/ManuelBehrendt/Mera.jl", rev="multicode")
 
 To go back to the released version afterwards, `pkg> free Mera` (or `pkg> add Mera`).
 
-**Requirements**: Julia 1.10 or newer, with **1.12 or newer recommended** for the faster compiler
-and the current GC. **Platforms**: macOS (incl. Apple Silicon), Linux, Windows.
+**Requirements**: Julia 1.10 or newer. We recommend **Julia 1.13**, the current stable release.
+**Platforms**: macOS (incl. Apple Silicon), Linux, Windows.
 
-**Tested on every push**: Julia 1.10 (the minimum supported), 1.11, 1.12 and 1.13 on Linux, macOS
-**and Windows**: every supported version on every supported platform, twelve jobs. CI runners have no
-access to simulation data, so they run the data-free
+**Tested on every push**: Julia 1.10 (the minimum supported), 1.11, 1.12 and 1.13 on Linux and
+Windows, 1.10 and 1.13 on macOS. Once a week and before each release, macOS runs all four too, so
+every supported version is tested on every supported platform. CI runners have no access to
+simulation data, so they run the data-free
 tiers: the analytic conservation oracles, the reader registry, the IO layer, the derived-field
 registry and the mera-file round-trips. The full suite runs against real snapshots locally, on
-one configuration: **Julia 1.12 on macOS (Apple Silicon)**. So the twelve-job matrix covers the
+one configuration: **Julia 1.13 on macOS (Apple Silicon)**. So CI covers the
 data-free tiers everywhere, while the data-backed tier is verified on a single platform.
 
 ## One name, many types: multiple dispatch
@@ -607,7 +608,7 @@ The badges above report two different measurements, not one number twice.
 | badge | what it covers | where it runs | when |
 |---|---|---|---|
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
-| **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.12 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
+| **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
 Measured on 2026-10-20: the full suite covers **88.7%**, meaning 17 161 of 19 355 lines across 109
 source files, while the CI tests alone cover **33%**. With the tutorial notebooks run on top, the

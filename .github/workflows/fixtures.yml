@@ -60,7 +60,7 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         if: steps.gate.outputs.run == 'true'
         with:
-          version: '1.12'
+          version: '1.13'
       - uses: julia-actions/cache@v2
         if: steps.gate.outputs.run == 'true'
       - uses: julia-actions/julia-buildpkg@v1

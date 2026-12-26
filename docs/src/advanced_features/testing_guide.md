@@ -134,14 +134,15 @@ older data-backed files. They are not published and are being replaced by the si
 
 ## GitHub Actions workflows
 
-Five workflows live in `.github/workflows/`:
+The main workflows in `.github/workflows/`:
 
 | workflow | trigger | purpose |
 |---|---|---|
-| `CI.yml` | push and pull request to `master` and `multicode` | the data-free block (`MERA_SMOKE_ONLY=1`) on Julia 1.10, 1.11, 1.12 and 1.13, each on Ubuntu, macOS and Windows: twelve jobs. Uploads the `ci-smoke` coverage from the 1.12 Ubuntu job |
+| `CI.yml` | push and pull request to `master` and `multicode`, weekly, and by hand | the data-free block (`MERA_SMOKE_ONLY=1`) on Julia 1.10, 1.11, 1.12 and 1.13, each on Ubuntu, macOS and Windows. On a push or a pull request macOS runs only 1.10 and 1.13, because GitHub is short of Macs. The weekly and manual runs test all twelve combinations. Uploads the `ci-smoke` coverage from the 1.12 Ubuntu job |
 | `fixtures.yml` | push and pull request to `master` and `multicode`, weekly, and by hand | downloads the public simulations and runs every test they back, including their oracles and every check on [Checking Mera's Claims](../checking_claims.md). The weekly and manual runs include the largest simulation |
 | `documentation.yml` | push, pull request, tags | builds this site and deploys it to <https://manuelbehrendt.github.io/Mera.jl>. Deploys run one at a time, so pushing `master` and `multicode` together is safe |
 | `CompatHelper.yml` | daily | opens pull requests that raise the `[compat]` bounds in `Project.toml` |
+| `rerun-cancelled.yml` | after a failed CI run, hourly, and by hand | starts CI jobs again that GitHub cancelled because no Mac was free, at most ten times. A run with a failed test is left alone |
 | `TagBot.yml` | registry comment | creates the GitHub release and tag once a version is registered |
 
 Julia 1.10 is the minimum in `Project.toml` and 1.13 the current release. `setup-julia` picks the
@@ -185,7 +186,7 @@ the combined result under `local-full-notebooks`. Measured on 2026-10-20: the su
 88.7% of the lines, the suite with the notebooks 89.8%.
 
 Its settings are `NOTEBOOK_DIR` (default `.../Mera-Docs/version_1.1`), `COV_KERNEL` (default
-`mera-docs-1.12-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
+`mera-docs-1.13-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
 `--code-coverage` for this repository, because such a kernel runs for hours and records nothing.
 
 The suite under coverage takes about two hours, the notebooks several more, so the run is made of
@@ -217,9 +218,9 @@ The kernels are made once with `IJulia.installkernel`; set `COV_KERNEL` to the n
 ```julia
 using IJulia
 NB = "/path/to/Mera-Docs/version_1.1"
-installkernel("Mera-Docs 1.12 (4t)", "--project=$NB",          # plain execution kernel
+installkernel("Mera-Docs 1.13 (4t)", "--project=$NB",          # plain execution kernel
               env=Dict("JULIA_NUM_THREADS" => "4"))
-installkernel("Mera-Docs 1.12 cov", "--project=$NB",           # coverage kernel, this repo only
+installkernel("Mera-Docs 1.13 cov", "--project=$NB",           # coverage kernel, this repo only
               "--code-coverage=@/path/to/Mera.jl",
               env=Dict("JULIA_NUM_THREADS" => "4"))
 ```
