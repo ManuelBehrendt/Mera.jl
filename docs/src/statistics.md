@@ -36,8 +36,8 @@ gas  = gethydro(info, verbose=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-10-11T19:10:13.544
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:14:25.942
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -68,7 +68,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -76,7 +76,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (29.27 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.62 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -177,10 +177,9 @@ println("map N-PDF bins        : ", length(N.pdf))
 
 ```
 particle vx PDF bins  : 60
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:13 (21.37 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.16 ms/it)
 ✓ File processing complete! Combining results...
 epot PDF bins         : 60
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:01
 map N-PDF bins        : 60
 ```
 
@@ -263,8 +262,8 @@ fig
 ```
 
 ```
-inner  r < 5 kpc : 3195277 cells
-outer 5 - 20 kpc : 20413408 cells
+inner  r < 5 kpc : 3198669 cells
+outer 5 - 20 kpc : 20425234 cells
 ```
 
 ![](statistics_files/statistics_12_3.webp)

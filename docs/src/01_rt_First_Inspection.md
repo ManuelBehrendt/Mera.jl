@@ -54,8 +54,8 @@ info = getinfo(2, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:24:49.168
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:57:25.045
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T15:25:07.216
@@ -87,8 +87,9 @@ photon group energies [eV]: [18.08, 30.96, 60.1]
 -------------------------------------------------------
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&HYDRO_PARAMS", "&INIT_PARAMS", "&COOLING_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&OUTPUT_PARAMS", "&RT_GROUPS", "&REFINE_PARAMS", "&UNITS_PARAMS                   ! Unit conversion to cgs. We work in kpc-mp-Myr.", "&RT_PARAMS")
+namelist-file: ("&RT_GROUPS", "&REFINE_PARAMS", "&COOLING_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&UNITS_PARAMS                   ! Unit conversion to cgs. We work in kpc-mp-Myr.", "&RT_PARAMS")
 -------------------------------------------------------
+boundaries:       periodic in x, y, z
 timer-file:       true
 compilation-file: true
 makefile:         true
@@ -128,7 +129,7 @@ rt = getrt(info);
 ```
 
 ```
-[Mera]: Get RT data: 2026-08-31T13:24:53.020
+[Mera]: Get RT data: 2026-12-26T13:57:27.766
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) = (:Np1, :Fx1, :Fy1, :Fz1, :Np2, :Fx2, :Fy2, :Fz2, :Np3, :Fx3, :Fy3, :Fz3)
 domain:
@@ -140,15 +141,10 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 5.0 [pc]
    Files to be processed: 8
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (74.01 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.11  s/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 25040 cells, 12 variables
-   Threading: 4 threads for 16 columns
-   Max threads requested: 4
-   Available threads: 4
-   Using parallel processing with 4 threads
-   Creating IndexedTable with 16 columns...
 Memory used for data table :3.0582046508789062 MB
 -------------------------------------------------------
 ```
@@ -158,7 +154,7 @@ usedmemory(rt);
 ```
 
 ```
-Memory used: 3.094 MB
+Memory used: 3.096 MB
 ```
 
 ## What came back

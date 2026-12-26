@@ -93,8 +93,8 @@ println("box length   : ", gas.boxlen, " kpc")
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T14:10:25.291
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:51:56.966
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -121,7 +121,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -129,12 +129,13 @@ clumps:           true
 clump-variables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 -------------------------------------------------------
 namelist-file:    false
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       false
 compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-08-31T14:10:27.716
+[Mera]: Get hydro data: 2026-12-26T14:51:58.330
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -148,17 +149,12 @@ zmin::zmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
    Compute threads: 4
    GC threads: 4
    📍 Spatial filtering active: 109 files skipped
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:26 (13.47 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (11.11 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1277874 cells, 7 variables
 Creating Table from 1277874 cells with max 4 threads...
-  Threading: 4 threads for 11 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 2.387 seconds
+✓ Table created in 0.203 seconds
 Memory used for data table :107.2445936203003 MB
 -------------------------------------------------------
 cells loaded : 1277874
@@ -342,10 +338,10 @@ println(cats)
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T14:11:14.264
+[Mera]: Get particle data: 2026-12-26T14:52:24.209
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
-Using var(s)=(1, 2, 3, 4, 5) = (:vx, :vy, :vz, :mass, :birth)
+Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :var6)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
@@ -355,7 +351,7 @@ Processing 1939 CPU files using 4 threads
 Mode: Threaded processing
 Combining results from 4 thread(s)...
 Found 2.624670e+05 particles
-Memory used for data table :18.02324104309082 MB
+Memory used for data table :20.025790214538574 MB
 -------------------------------------------------------
 stellar groups found : 1
 ClumpCatalog: 1 clumps  [3D, field=mass ≥ 0.0 standard]
@@ -486,11 +482,12 @@ N(>= M_min)                   : 34
 using CairoMakie
 
 bg  = projection(gas, :sd, :Msol_pc2; center=[:bc])
+e   = getextent(bg, :kpc)              # xmin, xmax, ymin, ymax of the map, in kpc like c.com below
 fig = Figure(size=(950, 420))
 
-ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect())
-hidedecorations!(ax1)
-heatmap!(ax1, log10.(bg.maps[:sd]'); colormap=:inferno)
+ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect(),
+           xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax1, e[1:2], e[3:4], log10.(bg.maps[:sd]); colormap=:inferno)
 coms = [c.com for c in cat]
 scatter!(ax1, [c[1] for c in coms], [c[2] for c in coms];
          color=:cyan, markersize=6, strokewidth=0.5, strokecolor=:black)
@@ -503,7 +500,7 @@ fig
 ```
 
 ```
-[Mera]: 2026-08-31T14:11:43.099
+[Mera]: 2026-12-26T14:52:44.990
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
@@ -521,7 +518,7 @@ Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
 
-![](clumpfind_files/clumpfind_28_6.webp)
+![](clumpfind_files/clumpfind_28_4.webp)
 
 A [`ClumpCard`](@ref) runs `clumpfind` inside a [First-Look Report](report.md) (the full catalog is
 kept in the card's `data.catalog`):
@@ -544,7 +541,7 @@ length(cat2) > 0 && println("largest region   : ", cat2[1].n_members, " pixels, 
 ```
 
 ```
-[Mera]: 2026-08-31T14:11:57.574
+[Mera]: 2026-12-26T14:52:56.648
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
@@ -560,8 +557,8 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-2D regions found : 26
-largest region   : 1178 pixels, mass 5962.0
+2D regions found : 24
+largest region   : 1170 pixels, mass 5963.0
 ```
 
 `connectivity` is `8` (diagonals count) or `4`. For a surface-density map each region's `mass` is the

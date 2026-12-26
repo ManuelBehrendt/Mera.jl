@@ -656,8 +656,8 @@ per-particle volume from the density instead:
 V = m/\rho .
 ```
 
-It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells, so
-mask those out before using it as a projection weight.
+It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells. In a
+projection with `weighting=:volume` these particles do not count.
 
 ## Aggregate statistics
 
@@ -688,7 +688,8 @@ M_\mathrm{total} = \sum_i m_i .
     `bulk_velocity`, `wstat`, and `projection` (which weights by mass). It does **not** apply to
     cuts made any other way, the loaders' `xrange/yrange/zrange`, the classic symbol
     `subregion`/`shellregion`, or `covering_grid` attach no `:fraction`, so there `mᵢ` is the whole
-    cell. Particles and clumps are points and have no fraction by construction.
+    cell. Particles and clumps are points and have no fraction by construction; the gas cells of a
+    moving mesh, which are read as particles with a `:volume`, get one with `split=true`.
 
     The one assumption: ``f_i \rho_i V_i`` treats the density as uniform within the cell, which is
     exactly the piecewise-constant data model of the AMR grid.
@@ -794,10 +795,12 @@ Conceptual guide and worked examples: [Profiles & Phase Diagrams](profiles_phase
 |---|---|
 | Surface density `:sd` | ``\Sigma = (\textstyle\sum m)/A_\mathrm{pix}`` (column mass / pixel area) |
 | Column mass `:mass` (**grid data**) | ``\textstyle\sum m`` |
+| Density `:rho` of **particles** that store none | ``(\textstyle\sum m)/(A_\mathrm{pix}\,L)``, where ``L`` is the depth of the region along the line of sight: the box, or what `zrange`, `thickness` or `fov` leave of it |
 | Column mass `:mass` (**particles**) | a mass-weighted **mean** particle mass by default; ``\textstyle\sum m`` only with `mode=:sum` |
 | Weighted-mean map, `mode=:standard` (default) | ``\langle q\rangle = \big(\textstyle\sum q\,w\big)\big/\big(\textstyle\sum w\big)`` |
 | Column sum, `mode=:sum` | grid data: ``\textstyle\sum q\,w`` (a plain ``\textstyle\sum q`` only for `:ekin`, `:etherm`, `:volume`); particles: ``\textstyle\sum q`` |
 | Velocity dispersion, **box frame** ``\;`` `:σx :σy :σz :σ :σr_cylinder :σϕ_cylinder :σr_sphere :σθ_sphere :σϕ_sphere` | ``\sigma = \sqrt{\max\!\big(\langle v^2\rangle - \langle v\rangle^2,\;0\big)}`` |
+| Radius and angle `:r_cylinder`, `:r_sphere`, `:ϕ` (along a box axis) | distance and angle of the **pixel centre** from `data_center`, or from `center` without one; no data are needed |
 | Velocity dispersion, **camera frame** ``\;`` `:σlos` `:σcamx` `:σcamy` (off-axis only) | the same formula, on ``v\cdot\hat{w}``, ``v\cdot\hat{r}``, ``v\cdot\hat{u}`` |
 
 The dispersion maps are built from two deposited maps, ``\langle v\rangle`` and ``\langle v^2\rangle``,

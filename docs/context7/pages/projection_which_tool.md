@@ -37,8 +37,9 @@ A plane, not a column: values *at* a depth rather than integrated through it.
 **Particles have no cutting plane, and that is not an omission.** A particle is a point, so a
 zero-thickness plane through a particle cloud is empty by construction. The useful analogue is a
 projection of finite depth: `projection(part, :sd; thickness=2, thickness_unit=:kpc)` integrates a
-slab instead of the whole column, and `offset` moves the slab. Asking for zero thickness is
-refused rather than returning an empty map.
+slab instead of the whole column, in every view. The slab lies about `center`, or in the middle of
+the box when the call names no centre, and `offset` moves it along the line of sight. Asking for
+zero thickness is refused rather than returning an empty map.
 
 ## A movie
 

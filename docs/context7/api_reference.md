@@ -86,15 +86,11 @@ See also [`getpositions`](@ref), [`getvelocities`](@ref), [`msum`](@ref), [`subr
 
 ### `getmass`
 
-**Get mass-array from the dataset (cells/particles/clumps/...):**
-
 ```julia
-getmass(dataobject::HydroDataType)
-getmass(dataobject::PartDataType)
-getmass(dataobject::ClumpDataType)
-
-return Array{Float64,1}
+getmass(data) -> Vector{Float64}
 ```
+
+The mass of every cell, particle, clump or sink of `data` in code units, the same as `getvar(data, :mass)`. See also [`msum`](@ref), [`getvar`](@ref).
 
 ### `add_field`
 
@@ -107,7 +103,7 @@ Register a user-defined derived field that then behaves like any built-in `getva
 
   * `compute(dataobject, deps)` — your kernel. `deps` is a `Dict{Symbol,Vector}` holding the arrays of `depends_on` (already centered / masked consistently). Return the field in **code units**; the requested `unit` (or this field's default `unit`) is applied for you.
   * `depends_on` — the variables your kernel needs (built-in or other user fields). These are also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the read-only-what-you-need logic in `project`/`quicklook`) cover your field.
-  * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`.
+  * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`.
   * `unit` — default unit symbol (must be a field of `info.scale`, or `:standard`).
 
 ```julia
@@ -126,9 +122,9 @@ See also [`delete_field`](@ref), [`list_fields`](@ref).
 msum(data, unit::Symbol=:standard; mask=[false]) -> Float64
 ```
 
-Return the total mass of the cells, particles or clumps in `data`.
+Return the total mass of the cells, particles, clumps or sinks in `data`.
 
-The sum of `getvar(data, :mass)`, so it counts only the part of each cell inside a region: a selection made with a region value, `subregion(gas, sphere(10))`, stores the fraction of each boundary cell that lies inside, and the mass uses it. Neighbouring regions therefore add up exactly. Selections by the loaders' ranges or the older `subregion(gas, :sphere; ...)` keep whole cells, and particles and clumps are points.
+The sum of `getvar(data, :mass)`, so it counts only the part of each cell inside a region: a selection made with a region value, `subregion(gas, sphere(10))`, stores the fraction of each boundary cell that lies inside, and the mass uses it. Neighbouring regions therefore add up exactly. Selections by the loaders' ranges or the older `subregion(gas, :sphere; ...)` keep whole cells, and particles, clumps and sinks are points.
 
 **Arguments**
 
@@ -155,21 +151,21 @@ See also [`center_of_mass`](@ref), [`subregion`](@ref), [`getvar`](@ref).
 
 ```julia
 center_of_mass(data, unit::Symbol=:standard; mask=[false], periodic=false) -> (x, y, z)
-center_of_mass([gas, part], unit::Symbol=:standard; mask=[[false], [false]]) -> (x, y, z)
+center_of_mass([gas, stars, dm], unit::Symbol=:standard; mask=nothing) -> (x, y, z)
 ```
 
-Return the mass-weighted mean position of the cells, particles or clumps in `data`, measured from the box corner. `com` is a short name for it.
+Return the mass-weighted mean position of the cells, particles, clumps or sinks in `data`, measured from the box corner. `com` is a short name for it.
 
-Given a vector of objects, e.g. gas and stars, it returns their joint centre of mass.
+Given a vector of objects, e.g. gas, stars and dark matter, it returns their joint centre of mass.
 
 **Arguments**
 
-  * `data`: any Mera object with masses, or a vector of hydro and particle objects.
+  * `data`: any Mera object with masses, or a vector of them.
   * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`; `:standard` means code length. It can also be given as the keyword `unit`.
 
 **Keywords**
 
-  * `mask`: a `Bool` vector with one entry per row; only rows marked `true` count. For a vector of objects, one mask per object.
+  * `mask`: a `Bool` vector with one entry per row; only rows marked `true` count. For a vector of objects, a vector with one mask per object, `[false]` for all rows of an object.
   * `periodic = false`: average on a periodic box, with the circular mean (Bai & Breen 2008), so a structure that crosses a face of the box is not averaged to the middle of the box. `true` for all three axes, or per axis as `(x=true, y=true, z=false)` or a 3-tuple. `getinfo` reports whether a run is periodic (`info.boundaries`). Single objects only.
 
 **Examples**
@@ -198,7 +194,7 @@ A short name for [`center_of_mass`](@ref), with the same arguments and keywords 
 bulk_velocity(data, unit::Symbol=:standard; weighting=:mass, mask=[false]) -> (vx, vy, vz)
 ```
 
-Return the mean velocity of the cells, particles or clumps in `data`, weighted by mass by default.
+Return the mean velocity of the cells, particles or sinks in `data`, weighted by mass by default.
 
 This is the velocity of the frame that `getvar(...; vcenter=:auto)` subtracts. `average_velocity` is another name for it.
 
@@ -209,7 +205,7 @@ This is the velocity of the frame that `getvar(...; vcenter=:auto)` subtracts. `
 
 **Keywords**
 
-  * `weighting::Symbol = :mass`: `:mass`, `:volume` (hydro only) or `:no` for a plain mean. Any other value raises an error.
+  * `weighting::Symbol = :mass`: `:mass`, `:volume` (cells only) or `:no` for a plain mean. Any other value raises an error.
   * `mask`: a `Bool` vector with one entry per row; only rows marked `true` count.
 
 **Examples**
@@ -489,17 +485,13 @@ age_from_aform(info::InfoType, aform; unit::Symbol=:Gyr)
 
 Stellar age(s) for data whose formation time is stored as the **scale factor** `a_form` (AREPO / IllustrisTNG `GFM_StellarFormationTime`, exposed by Mera as `:aform`), rather than as the RAMSES super-conformal `:birth` used by [`stellar_age`](@ref).
 
-Wind particles — which TNG marks with `a_form < 0` — return `NaN`, as does any non-finite entry.
-
-!!! warning "`getvar(:age)` shows 0, not NaN, for wind particles"
-    `getvar` ends with a global NaN→0 sweep (it exists for `r = 0` singularities), so `getvar(stars, :age)` reports **0** for wind particles rather than `NaN`, which reads as "formed just now". Select real stars on the raw column — `getvar(stars, :aform) .> 0` — before building ages or a star-formation history. Calling `age_from_aform` directly preserves the `NaN`.
-
+Wind particles, which TNG marks with `a_form < 0`, return `NaN`, as does any non-finite entry, and `getvar(stars, :age)` gives the same values. Select the real stars with `getvar(stars, :aform) .> 0` before a mean age or a star-formation history.
 
 `unit` accepts `:Gyr` (default), `:Myr`, `:yr`, `:s`.
 
 ```julia
-stars = getparticles(info; families=[4])
-ages  = age_from_aform(info, getvar(stars, :aform))          # [Gyr]
+age_from_aform(info, [0.5, 0.9])                             # [Gyr], for formation at a = 0.5 and 0.9
+age_from_aform(info, getvar(stars, :aform))                  # star particles of an AREPO or TNG run
 ```
 
 ### `getunit`
@@ -545,7 +537,7 @@ face_on(data; center=:com, aperture=nothing, range_unit=:standard)
 
 Return a [`GalaxyFrame`](@ref) oriented **face-on**: the line of sight is the object's angular-momentum (spin) axis, so a [`projection`](@ref) with `los=fr.los` sees the disk from above.
 
-  * `center` — `:com` (default), `:densest`, or an explicit `[x,y,z]` in `range_unit`.
+  * `center`: `:com` (default), `:densest`, `[:bc]` for the box centre, or `[x,y,z]` in `range_unit`.
   * `aperture` — optional sphere radius (in `range_unit`) around the centre; measure the spin only from gas inside it, to isolate the disk from the halo/outskirts.
 
 ```julia
@@ -668,8 +660,8 @@ depletion_time(dataobject, sfr_Msol_yr; mass=:mass, mask=[false]) -> NamedTuple
 Use a `mask` (e.g. dense star-forming gas `getvar(gas,:rho,:nH) .> 27`) to measure the efficiency of the gas actually forming stars. Works on any grid data with `:mass` and `:freefall_time`.
 
 ```julia
-_, s = sfr_snapshot(stars).sfr[2], 0   # or any SFR estimate in M⊙/yr
-d = depletion_time(gas, 1.5; mask = getvar(gas,:rho,:nH) .> 27)
+sfr = sfr_snapshot(stars; windows=10.0).sfr[1]                  # M⊙/yr, from the stars of the last 10 Myr
+d = depletion_time(gas, sfr; mask = getvar(gas,:rho,:nH) .> 27)
 d.t_depl_Gyr, d.eps_ff
 ```
 
@@ -1422,31 +1414,31 @@ save("amr_structure.png", fig)
 ### `storageoverview`
 
 ```julia
-storageoverview(dataobject::InfoType; verbose::Bool=true)
+storageoverview(info::InfoType; verbose::Bool=true) -> Dict
 ```
 
-Provide a storage overview for loaded data, showing memory usage and data structure information.
+Show how much disc space an output takes, per kind of file, before anything is loaded.
 
 **Arguments**
 
-  * `dataobject::InfoType`: Simulation info object
-  * `verbose`: Control level of output detail
+  * `info::InfoType`: the output, from [`getinfo`](@ref).
+  * `verbose::Bool = true`: print the overview.
 
-**Description**
+**Returns**
 
-Displays comprehensive information about the storage characteristics of the selected simulation output. It helps users understand the resource requirements and structure of their data.
-
-For **RAMSES** outputs it tallies the on-disc size per file type — folder total, and the `amr`, `hydro`, `gravity`, `particle`, `clump`, `rt` and `sink` files present — returned in a `Dict`. For **other codes** (GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo) every quantity is packed into one file or folder, so a per-datatype split is not meaningful; instead the snapshot's disc footprint is reported under `:snapshot` (the file size for a single-file snapshot, else the folder total).
+A `Dict` with the sizes in bytes. For **RAMSES** the keys are `:folder` (all files of the output), `:amr`, `:hydro`, `:gravity`, `:particle`, `:clump`, `:rt` and `:sink`, with 0 for a kind that the output does not have. The files of an output written in IO groups (`group_00001`, ...) are counted as well. **Other codes** pack every quantity into one file or folder, so there is only `:snapshot`, the size of that file or folder.
 
 **Examples**
 
 ```julia
-# Get storage overview for hydro data
-storageoverview(info, true)
+julia> storageoverview(info);                          # prints the overview
 
-# Brief storage information
-storageoverview(info, false)
+julia> sizes = storageoverview(info, verbose=false);
+
+julia> sizes[:hydro] / 1024^3                          # hydro files in GB
 ```
+
+See also [`usedmemory`](@ref) for the memory of loaded data.
 
 ### `overviewplot`
 
@@ -1572,7 +1564,7 @@ getpositions(data, unit=:standard; center=[0, 0, 0], center_unit=:standard,
 
 Return the positions of the cells, particles or clumps of `data` as three vectors.
 
-A short form of `getvar(data, [:x, :y, :z]; units=[unit, unit, unit], ...)`.
+A short form of `getvar(data, [:x, :y, :z], unit; ...)`.
 
 **Arguments**
 
@@ -1607,7 +1599,7 @@ getvelocities(data, unit=:standard; direction=:z, center=[0, 0, 0],
 
 Return the velocities of the cells, particles or clumps of `data` as three vectors.
 
-A short form of `getvar(data, [:vx, :vy, :vz]; units=[unit, unit, unit], ...)`.
+A short form of `getvar(data, [:vx, :vy, :vz], unit; ...)`.
 
 **Arguments**
 
@@ -2006,7 +1998,7 @@ d.info.levelmax
   * `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every component the snapshot actually has, so a run without gravity simply returns fewer fields rather than failing.
   * `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
   * `verbose`: passed through; defaults to Mera's global setting.
-  * any further keyword is forwarded to each getter, so `lmax=10` or `xrange=[-10,10]` work directly without a bundle.
+  * any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work directly without a bundle. A keyword that none of them knows is an error.
 
 **Examples**
 
@@ -2232,7 +2224,7 @@ Each row is one leaf cell: its refinement level, its integer position on that le
 **Arguments**
 
   * `info::InfoType`: the output to read, from [`getinfo`](@ref).
-  * `var`, `vars`: the variables to load, in any order. `:all` (the default) loads `:epot`, `:ax`, `:ay` and `:az`; names without a descriptor are positional (`:grav5`, ...). `:cpu` adds the number of the file each cell came from.
+  * `var`, `vars`: the variables to load, in any order. `:all` (the default) loads `:epot`, `:ax`, `:ay` and `:az` (older outputs have no `:epot`). `:var1`, `:var2`, ... name them by their place. `:cpu` adds the number of the file each cell came from.
 
 **Keywords**
 
@@ -2290,6 +2282,7 @@ See also [`getinfo`](@ref), [`getvar`](@ref), [`gethydro`](@ref), [`subregion`](
 
 ```julia
 getclumps(info::InfoType; vars=[:all], kwargs...) -> ClumpDataType
+getclumps(info::InfoType, var::Symbol; kwargs...) -> ClumpDataType
 getclumps(info::InfoType, vars::Vector{Symbol}; kwargs...) -> ClumpDataType
 ```
 
@@ -2300,13 +2293,13 @@ Each row is one clump, with one column per entry of the clump files, parsed as `
 **Arguments**
 
   * `info::InfoType`: the output to read, from [`getinfo`](@ref).
-  * `vars`: the columns to read. `[:all]` (the default) takes the names from the file header, e.g. `:index`, `:lev`, `:parent`, `:ncell`, `:peak_x`, `:peak_y`, `:peak_z`, `:rho_av`, `:mass_cl`. A custom list must follow the order of the file columns; it may be shorter, to read the first columns only, or longer, when the files hold more columns than the header names. Names with a dash are written `Symbol("rho-")`.
+  * `var`, `vars`: the columns to read, by their names in the file header and in any order. `:all` (the default) reads every column of the header, e.g. `:index`, `:lev`, `:parent`, `:ncell`, `:peak_x`, `:peak_y`, `:peak_z`, `:rho_av`, `:mass_cl`. Names with a dash are written `Symbol("rho-")`. Some runs write more columns than their header names, such as the velocity: to read them, give all names of the header in their order and then your own names for the rest.
 
 **Keywords**
 
 Selection:
 
-  * `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to `center`. A clump is kept when its peak (`:peak_x`, `:peak_y`, `:peak_z`) lies inside, so these columns must be read; the extent of the clump is not tested.
+  * `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to `center`. A clump is kept when its peak (`:peak_x`, `:peak_y`, `:peak_z`) lies inside; the extent of the clump is not tested.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
   * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
 
@@ -2336,7 +2329,7 @@ julia> propertynames(clumps.data.columns)
 (:index, :halo, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"),
  Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 
-julia> clumps = getclumps(info, [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z]);
+julia> clumps = getclumps(info, [:index, :mass_cl, :peak_x, :peak_y, :peak_z]);
 
 julia> clumps = getclumps(info; xrange=[-10, 10], yrange=[-10, 10], zrange=[-2, 2],
                           center=[:bc], range_unit=:kpc);   # clumps peaking in a slab
@@ -2348,47 +2341,52 @@ See also [`getinfo`](@ref), [`getvar`](@ref), [`clumpfind`](@ref).
 
 ### `getsinks`
 
-**Read the RAMSES sink-particle catalogue into a `SinkDataType`**
-
 ```julia
-getsinks(dataobject::InfoType; vars::Array{Symbol,1}=[:all],
-         xrange::Array{<:Any,1}=[missing, missing],
-         yrange::Array{<:Any,1}=[missing, missing],
-         zrange::Array{<:Any,1}=[missing, missing],
-         center::CenterType=[0., 0., 0.],
-         range_unit::Symbol=:standard,
-         verbose::Bool=true) -> SinkDataType
+getsinks(info::InfoType; vars=[:all], kwargs...) -> SinkDataType
+getsinks(info::InfoType, var::Symbol; kwargs...) -> SinkDataType
+getsinks(info::InfoType, vars::Vector{Symbol}; kwargs...) -> SinkDataType
 ```
 
-Sink particles are RAMSES's accreting point masses (black holes, protostars, star-cluster particles). Unlike the AMR data they are written as ONE small CSV per output, `sink_NNNNN.csv`, not one file per CPU — the catalogue is global and short.
+Load the catalogue of sink particles: the accreting point masses of RAMSES, such as black holes, protostars or star clusters.
 
-The file carries two header lines: the column names, and the **dimensional formula of each column** in terms of mass, length and time (`m`, `l`, `l t**-1`, `m l**2 t**-1`, …). Those formulas are preserved in `used_descriptors[:units]`, so what each column means is not lost.
-
-**Returns**
-
-A `SinkDataType` whose `data` is an `IndexedTable` of the catalogue, one row per sink. A run with no sinks yet returns an empty table rather than failing — sinks are created during a run, so early outputs legitimately have none.
+RAMSES writes them to one small text file per output, `sink_NNNNN.csv`. Its two header lines give the name of each column and its dimension in terms of mass, length and time (`m`, `l`, `l t**-1`, ...). Sinks form during a run, so an early output can have none; the table is then empty.
 
 **Arguments**
 
-  * **`dataobject`:** the `InfoType` from [`getinfo`](@ref)
-  * **`vars`:** columns to keep; `[:all]` (default) keeps every column in the file
-  * **`xrange`/`yrange`/`zrange`, `center`, `range_unit`:** spatial selection on the sink positions (`:x`, `:y`, `:z`), in the same style as [`getparticles`](@ref)
-  * **`verbose`:** print a short summary
+  * `info::InfoType`: the output to read, from [`getinfo`](@ref).
+  * `var`, `vars`: the columns to read, by their names in the file. `:all` (the default) reads every column. RAMSES writes some names that are no Julia names, e.g. `Symbol("cs**2")`.
 
-**Notes**
+**Keywords**
 
-  * Column names are taken from the file, so they follow RAMSES's spelling. Some are not valid Julia identifiers — `cs**2` must be written `Symbol("cs**2")`.
-  * All columns are parsed as `Float64`, including `id` and `level`; cast afterwards if needed.
-  * Positions are in code units, as written by RAMSES. Use `getvar` for unit conversion.
+  * `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to `center`. A sink is kept when its position lies inside.
+  * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `verbose::Bool = true`: print a summary of what is read.
+  * `myargs::ArgumentsType`: set the ranges, `center`, `range_unit` and `verbose` in one object. A keyword given directly takes precedence.
+
+**Returns**
+
+A `SinkDataType` with
+
+  * `data`: the table, one row per sink, every column as `Float64` (also `:id` and `:level`);
+  * `info`, `scale`: the simulation information and its unit scales;
+  * `boxlen`, `ranges`: the region that was read;
+  * `selected_sinkvars`: the columns, and `used_descriptors[:units]` their dimensions from the file.
 
 **Examples**
 
 ```julia
-info  = getinfo(2, "path/to/output")
-sinks = getsinks(info)
-getvar(sinks, :msink, :Msol)          # sink masses in solar masses
-sinks.used_descriptors[:units][:msink]  # "m" — the dimensional formula RAMSES recorded
+julia> info = getinfo(2, "path/to/simulation");
+
+julia> sinks = getsinks(info);
+
+julia> getvar(sinks, :msink, :Msol)                  # masses in solar masses
+
+julia> sinks.used_descriptors[:units][:msink]        # the dimension that RAMSES recorded
+"m"
 ```
+
+See also [`getparticles`](@ref), [`getvar`](@ref).
 
 ### `getrt`
 
@@ -2702,37 +2700,25 @@ dense = @where gas.data :rho >= 100.0
 
 ### `construct_datatype`
 
-**Create a New DataSetType from a Filtered Data Table**
-
 ```julia
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::HydroDataType)
-return HydroDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::PartDataType)
-return PartDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::ClumpDataType)
-return ClumpDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::GravDataType)
-return GravDataType
+construct_datatype(table, data) -> same type as data
 ```
 
-**Example**
+A copy of the data object `data` that holds `table`, for example a filtered `data.data`. Everything else, such as `info`, the ranges and the scales, is shared with `data`.
+
+**Examples**
 
 ```julia
-# read simulation information
-julia> info = getinfo(420)
 julia> gas = gethydro(info)
 
-# filter and create a new` data table
-julia> density = 3. /gas.scale.Msol_pc3
-julia> filtered_db = @filter gas.data :rho >= density
+julia> density = 3. / gas.scale.Msol_pc3                  # a threshold in code units
 
-# construct a new HydroDataType
-# (comparable to the object "gas" but only with filtered data)
-julia> gas_new = construct_datatype(filtered_db, gas)
+julia> table = @filter gas.data :rho >= density
+
+julia> gas_dense = construct_datatype(table, gas)        # like `gas`, with the dense cells only
 ```
+
+See also [`filterdata`](@ref), which selects in any unit and returns such an object at once.
 
 ## MERA Files API Reference
 
@@ -4099,7 +4085,7 @@ The break-even is the number to act on. Below it, read the RAMSES output directl
 
 **Returns**
 
-A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`, `warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven` and `components`.
+A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`, `warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven` and `components`. `breakeven` is `NaN` when the MERA file is not faster to read, as on a very small snapshot.
 
 ```julia
 # on your own simulation
@@ -4726,8 +4712,9 @@ matchframe(m::DataMapsType, ref::DataMapsType; fill=0.0) -> DataMapsType
 Put the maps of `m` on the pixel grid of `ref`, so the two can be overlaid, subtracted or divided pixel by pixel. A typical case is a star map and a gas map made with the same `fov`: the gas frame is a little larger, because it keeps room for the cells on the edge of the sphere.
 
 ```julia
-gas   = projection(hydro, :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-stars = projection(part,  :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+gas   = projection(hydro, :sd, :Msol_pc2; view...)
+stars = projection(part,  :sd, :Msol_pc2; view...)
 s = matchframe(stars, gas)
 size(s.maps[:sd]) == size(gas.maps[:sd])     # true
 ratio = s.maps[:sd] ./ gas.maps[:sd]
@@ -5113,7 +5100,7 @@ View (give one of these ways; without any, the axis-aligned view runs):
 Off-axis frame:
 
   * `fov`, `fov_unit = :standard`, `aperture = :circle`: a frame of half-width `fov` fixed in the camera plane, the same at every angle; `aperture=:square` fills the rectangle, and `fov=[wx, wy]` makes it rectangular.
-  * `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight.
+  * `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight, about `center` (without one, about the middle of the box or of the ranges).
   * `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
   * `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels; `:exact` is the reference, `:cic` and `:ngp` are fast previews.
 
@@ -5121,7 +5108,7 @@ Averaging:
 
   * `weighting = [:mass]`: the weight of the mean, `[:quantity]` or `[:quantity, unit]`, e.g. `[:volume]`. RT objects default to `[:volume]`, since their cells carry no mass.
   * `mode::Symbol = :standard`: `:standard` gives the weighted mean, `:sum` the weighted sum per pixel. `:sd` and `:mass` are not affected.
-  * `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and spherical quantities, when it should differ from `center`.
+  * `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and spherical quantities, when it should differ from `center`. Name the unit: without it the numbers are code units, not fractions of the box as for `center`.
   * `gravity_data`: a gravity object, as an alternative to passing `grav` as an argument.
 
 Output and performance:
@@ -5172,14 +5159,15 @@ Project particles onto a map, along a box axis or along any line of sight.
 
 The keywords of the grid method above apply, for the map grid, the region, the view, `fov` and the output, with these differences:
 
-  * `binning::Symbol = :cic`: point particles are deposited by `:cic` or `:ngp`; `:overlap` and `:exact` fall back to `:cic`.
-  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
+  * `binning::Symbol = :cic`: in an off-axis view a particle is shared among the four nearest pixels (`:cic`) or counted in one (`:ngp`); `:overlap` and `:exact` fall back to `:cic`. In a view along a box axis each particle counts in the pixel it lies in.
+  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position and weight the mean with that column; `:volume` needs particles that have one. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
   * `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3, `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Each particle is spread as the column through its kernel along the line of sight. Every kernel has the same support, so a stored smoothing length keeps its meaning, and the map keeps the mass with any of them.
   * `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`, `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
-  * `mode::Symbol = :standard`: the mass-weighted mean per pixel; `:sum` gives the total, so `projection(part, :mass, :Msol; mode=:sum)` is a mass map.
+  * `mode::Symbol = :standard`: the weighted mean per pixel; `:sum` adds up the particles, so `projection(part, :mass, :Msol; mode=:sum)` is a mass map (not with `:voronoi`).
+  * `:rho` of particles that carry no density is the mass over the volume behind the pixel: its area times the depth of the region, which `zrange`, `thickness` or `fov` set.
   * `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the orientation of `:faceon`/`:edgeon`.
-  * `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth along the line of sight, moved by `offset`; particles have no `depth`, `split`, `refine` or `nmax`.
+  * `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about `center` (without one, about the middle of the box or of the ranges), moved along the line of sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no `depth`, `split`, `refine` or `nmax`.
   * `ref_time = info.time`: the time from which stellar ages are counted, in code units.
 
 **Returns**
@@ -5808,7 +5796,7 @@ Cells are written as cubes of their size, one file per level (`<outprefix>_L<lev
 Data:
 
   * `scalars`, `scalars_unit`: the quantities to write and one unit each; anything [`getvar`](@ref) computes. Defaults: `[:rho]` in `[:nH]` for cells, `[:mass]` in `[:Msol]` for particles.
-  * `scalars_log10::Bool = false`: write log10 of the scalars. Zero becomes -30, and negative values are written as log10 of their absolute value, with a count of them.
+  * `scalars_log10::Bool = false`: write log10 of the scalars (of the mean, for averaged cells). Zero becomes -30, and negative values are written as log10 of their absolute value, with a count of them.
   * `vector = [missing, missing, missing]`: three components of a vector, e.g. `[:vx, :vy, :vz]`.
   * `vector_unit::Symbol = :km_s`, `vector_name = "velocity"`, `vector_log10::Bool = false`: its unit, its name in the file, and log10.
   * `positions_unit::Symbol = :standard`: the unit of the positions; `:standard` means code length.
@@ -5816,8 +5804,8 @@ Data:
 Levels (cells only):
 
   * `lmin = gas.lmin`, `lmax = gas.lmax`: the levels to write.
-  * `interpolate_higher_levels::Bool = true`: average cells finer than `lmax` onto level `lmax`; with `false` they are left out.
-  * `max_cells::Int = 100_000_000`: the most points per level; above it, the points with the most finer cells under them are kept.
+  * `interpolate_higher_levels::Bool = true`: average cells finer than `lmax` onto level `lmax`, weighted with their volume, as [`covering_grid`](@ref) does; with `false` they are left out.
+  * `max_cells::Int = 100_000_000`: the most averaged cells of level `lmax`; above it, those with the most finer cells in them are kept.
 
 Limits and output:
 
@@ -6482,7 +6470,7 @@ With `include_optional=true` the optional columns are added too (see [`getvar_op
 list_fields(kind::Symbol=:hydro; builtin::Bool=false) -> Vector{Symbol}
 ```
 
-The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`), sorted.
+The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`), sorted.
 
 By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned — this is the back-compatible behaviour. With `builtin=true` the result also includes the **built-in** derived quantities known to the dependency registry (`FIELD_DEPS[kind]`), so you get a single combined list of everything resolvable for that kind:
 
@@ -6501,15 +6489,17 @@ Which derived fields are available **for this loaded object**, and — where it 
 
 Each entry is `(name, available, missing, using_optional, note)`:
 
-  * `available` — every required column is present, so `getvar(data, name)` will work;
-  * `missing` — the required columns that are absent (empty when `available`);
+  * `available` — nothing is missing, so `getvar(data, name)` will work;
+  * `missing` — the required columns that are absent, and `:cosmological_run` for a field that only such a run has (empty when `available`);
   * `using_optional` — optional columns that ARE loaded and will therefore be used;
   * `note` — the variant description, when the field has one.
 
 This exists because a field's *value* can depend on what was loaded, not only on the snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a neutral-primordial μ ≈ 1.22 otherwise — up to a factor ~2 apart for ionised gas — so the same call on the same snapshot gives different temperatures depending on the `vars=` used at load time. This is the only place that says so.
 
 ```julia
-gas = getparticles(info; families=[0], vars=[:rho, :u])        # no :ne
+[f.name for f in list_fields(gas) if f.available]             # everything getvar(gas, ...) can derive
+
+# gas particles of an AREPO or GADGET run, loaded without :ne
 for f in list_fields(gas)
     f.name === :T && println(f.note, "   using: ", f.using_optional)
 end

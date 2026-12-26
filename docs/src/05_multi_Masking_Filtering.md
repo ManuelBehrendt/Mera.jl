@@ -90,7 +90,7 @@ println("box            : ", round(gas.boxlen * info.scale.kpc, sigdigits=4),
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.12.7 | 4 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 gas cells      : 37055386
 star particles : 627896
 box            : 48.0 kpc, levels 6 to 12

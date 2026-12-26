@@ -34,8 +34,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-10-11T18:52:49.011
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:58:06.316
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -66,7 +66,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -205,7 +205,7 @@ grav = getgravity(info);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:52:53.532
+[Mera]: Get gravity data: 2026-12-26T13:58:11.032
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -215,19 +215,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 (22.72 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.14 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 4 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 4.3 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 2.439 seconds
 Memory used for data table :1.6880627572536469 GB
 -------------------------------------------------------
 ```
@@ -367,7 +362,6 @@ data_overview = dataoverview(grav)
 
 ```
 Calculating...
- 100%|███████████████████████████████████████████████████| Time: 0:00:01
 ```
 
 ```

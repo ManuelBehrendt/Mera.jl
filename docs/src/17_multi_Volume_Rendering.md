@@ -102,8 +102,8 @@ println("gas cells = ", length(gas.data), ",  threads = ", Threads.nthreads())
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-gas cells = 28320979,  threads = 8
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+gas cells = 28320979,  threads = 4
 ```
 
 ## 3. The first picture
@@ -123,7 +123,7 @@ fig
 ```
 
 ```
-VolumeRenderType: 1075 × 742 pixels, :rho, filled 15.4 %   (23.0 s)
+VolumeRenderType: 1075 × 742 pixels, :rho, filled 15.4 %   (13.5 s)
 VolumeLook(:rho in :nH, log (-2.0, 2.0), :inferno, opacity (0.0, 1.0), exposure 2.5, τ=1 over 120.0 pc)
 ```
 
@@ -587,17 +587,17 @@ fig
 ```
 
 ```
-pixel size 240 pc: (137, 95)  7.18 s
-pixel size 120 pc: (271, 187)  7.34 s
-pixel size 60 pc: (539, 372)  9.18 s
-pixel size 30 pc: (1075, 742)  13.2 s
-sphere of 4 kpc: 2427002 cells  0.75 s
-sphere of 8 kpc: 6626805 cells  2.58 s
-sphere of 16 kpc: 20737653 cells  7.41 s
-time ~ pixels^0.15   and   time ~ cells^1.07
+pixel size 240 pc: (137, 95)  6.38 s
+pixel size 120 pc: (271, 187)  6.14 s
+pixel size 60 pc: (539, 372)  9.56 s
+pixel size 30 pc: (1075, 742)  11.66 s
+sphere of 4 kpc: 2427002 cells  0.74 s
+sphere of 8 kpc: 6626805 cells  2.52 s
+sphere of 16 kpc: 20737653 cells  9.3 s
+time ~ pixels^0.15   and   time ~ cells^1.18
 ```
 
-![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_32_15.webp)
+![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_32_13.webp)
 
 ## 14. What it is, and what it is not
 

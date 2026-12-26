@@ -83,8 +83,9 @@ Every quantity takes a unit symbol, and the unit is part of the question:
 
 `getvar(obj, :q)` without a unit returns **code units**, which mean something different in the next
 simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentError` in `getvar`,
-`profile` and (1.12) `projection`. Several quantities in one `projection` take one unit
-each: `projection(gas, [:sd, :T], [:Msol_pc2, :K])`; a single unit would apply to all of them.
+`profile` and (1.12) `projection`. Several quantities in one call take one unit each, as in
+`projection(gas, [:sd, :T], [:Msol_pc2, :K])`, or one symbol for all of them. A list of units of
+another length is an error (1.12.2); before, the quantities left over came in code units.
 `getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
 `viewfields(obj)` shows what an object holds.
 
@@ -106,6 +107,7 @@ companion file has all of them.
 |---|---|---|
 | `range_unit`, `center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
 | `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
+| `data_center_unit` | code units, unlike the units above; `data_center` itself is `center` when left out | `projection` |
 | `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
 | the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |
@@ -202,8 +204,10 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    together with `split=true`, or leave out `fov`. Projection's default is `split=false`, which keeps
    every cell the sphere touches whole (7 % too much mass in a 5 kpc aperture on Mera's test
    galaxy), while
-   `subregion` defaults to `split=true`. `depth` cuts a slab along the view and also needs
-   `split=true` to be exact; it is refused on axis-aligned calls, where `zrange` does the job.
+   `subregion` defaults to `split=true`. `depth` cuts a slab along the view, from `depth` in front
+   of `center` to `depth` behind it, and also needs `split=true` to be exact; it is refused on
+   axis-aligned calls, where `zrange` does the job. For particles the slab is `thickness`, its
+   full depth, so `thickness=2` goes with `depth=1`. Without a `center` both lie in the middle.
    With the same `fov` and `aperture=:circle`, a gas map is a few pixels larger than a star map
    (its frame keeps room for the edge cells). Do not crop by hand: `matchframe(stars, gas)` puts
    the star map on the gas grid, pixel for pixel. With `aperture=:square` both are the same size.
@@ -259,6 +263,14 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    so border pixels were too bright where cells are larger than pixels. This still holds for cells
    on the edge of the LOADED data: load one coarse cell more than you draw, or cut the data with
    `cuboid(...)` first. Along the line of sight whole cells are taken; `cuboid` cuts there too.
+18. **Numbers to compute again when they come from 1.12.1 or older.** These were wrong without an
+   error message and are right from 1.12.2 on. A region loaded with `xrange`, `yrange`, `zrange` that
+   is narrower than two of the coarsest cells could miss cells. `getclumps(info, [names])` returned
+   the first columns of the file under these names. `getvar(gas, [:cellsize, :volume], units)` gave a
+   wrong volume, separate calls a right one. `center_of_mass` of three or more objects in one list was
+   wrong. So were maps of a squared velocity such as `:vx2` in another unit, and particle maps of a
+   density with `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box.
+   `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
 
 ## Write it so a person can read it
 

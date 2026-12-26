@@ -115,7 +115,7 @@ info = infodata(390, AVALON, verbose=false);                   # metadata only â
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 `info` already knows everything about the snapshot (levels, box size, which files exist,

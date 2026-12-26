@@ -48,7 +48,7 @@ println("ground-truth clumps : ", length(truth))
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 gas cells      : 51514
 particles      : 2438
 ground-truth clumps : 8
@@ -309,15 +309,16 @@ the G1+G2 "peanut" near the centre.
 using CairoMakie
 
 sd = projection(gas, :sd, :Msol_pc2; direction=:z)
+e  = getextent(sd, :kpc)               # xmin, xmax, ymin, ymax of the map
 fig = Figure(size=(520, 460))
-ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect())
-hidedecorations!(ax)
-heatmap!(ax, log10.(sd.maps[:sd]'); colormap=:inferno)
+ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect(),
+          xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax, e[1:2], e[3:4], log10.(sd.maps[:sd]); colormap=:inferno)
 fig
 ```
 
 ```
-[Mera]: 2026-08-31T14:12:37.235
+[Mera]: 2026-12-26T14:53:16.722
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 1000.0 [pc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [pc] :: 1000.0 [pc]
@@ -334,7 +335,7 @@ Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
 
-![](clumpfind_synthetic_files/clumpfind_synthetic_20_7.png)
+![](clumpfind_synthetic_files/clumpfind_synthetic_20_3.png)
 
 ## When to use which finder
 

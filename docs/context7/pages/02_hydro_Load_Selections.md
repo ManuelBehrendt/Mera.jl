@@ -66,10 +66,10 @@ gas = gethydro(info, xrange=[-16., 16.],              # Relative to center in kp
                      center=[24., 24., 24.],
                      range_unit=:kpc)
 
-# Box center shortcuts
-gas = gethydro(info, center=[:boxcenter])            # All dimensions centered
-gas = gethydro(info, center=[:bc])                   # Short form
-gas = gethydro(info, center=[:bc, 24., :bc])         # Mixed: center x,z; fixed y
+# The box center has a short form, for all axes or for single ones.
+# A center only has an effect together with a range.
+gas = gethydro(info, zrange=[-2., 2.], center=[:bc], range_unit=:kpc)
+gas = gethydro(info, zrange=[-2., 2.], center=[:bc, :bc, 20.], range_unit=:kpc)
 ```
 
 ### Performance Optimization

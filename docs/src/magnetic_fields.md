@@ -81,8 +81,8 @@ info = getinfo(2, "$MERA_EXAMPLES/RAMSES-PUBLIC/ramses_abc_flow");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-12-26T11:15:57.600
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T15:17:01.800
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T15:14:12.234
@@ -107,7 +107,7 @@ particles:     false
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&HYDRO_PARAMS", "&INIT_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&OUTPUT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&REFINE_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS")
 -------------------------------------------------------
 boundaries:       periodic in x, y, z
 timer-file:       true

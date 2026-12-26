@@ -81,7 +81,7 @@ nc  = columns(ts).ncells
 @show t
 @show rho
 @show extrema(m)            # mass is conserved → flat
-@show nc[1], nc[end]        # AMR cell count grows as the shock refines
+@show first(nc), last(nc)        # AMR cell count grows as the shock refines
 ```
 
 ## Masking and other Mera functions

@@ -309,11 +309,12 @@ m, Ngt = clump_massfunction(cat; cumulative=true)
 using CairoMakie
 
 bg  = projection(gas, :sd, :Msol_pc2; center=[:bc])
+e   = getextent(bg, :kpc)              # xmin, xmax, ymin, ymax of the map, in kpc like c.com below
 fig = Figure(size=(950, 420))
 
-ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect())
-hidedecorations!(ax1)
-heatmap!(ax1, log10.(bg.maps[:sd]'); colormap=:inferno)
+ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect(),
+           xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax1, e[1:2], e[3:4], log10.(bg.maps[:sd]); colormap=:inferno)
 coms = [c.com for c in cat]
 scatter!(ax1, [c[1] for c in coms], [c[2] for c in coms];
          color=:cyan, markersize=6, strokewidth=0.5, strokecolor=:black)

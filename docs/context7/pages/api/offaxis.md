@@ -210,10 +210,10 @@ fixed in the camera plane, use `fov`:
 
 ```julia
 # world-space box: the frame grows with tilt, the window faces are visible
-projection(gas, :sd; inclination=60, xrange=[-22, 22], yrange=[-22, 22], range_unit=:kpc)
+projection(gas, :sd; inclination=60, xrange=[-22, 22], yrange=[-22, 22], center=[:bc], range_unit=:kpc)
 
 # camera-plane frame: identical at every angle
-projection(gas, :sd; inclination=60, fov=22, fov_unit=:kpc, aperture=:square)
+projection(gas, :sd; inclination=60, fov=22, fov_unit=:kpc, center=[:bc], aperture=:square)
 ```
 
 `aperture=:circle` (the default) frames a sphere of radius `fov`, so the corners of the frame are
@@ -241,7 +241,9 @@ background need not match. The column then integrates the same distance everywhe
 It applies to off-axis views of grid data only: on a box-axis view the line of sight is a box
 axis, so `zrange` already cuts this slab, and `depth` raises an error that says so. For particles
 the same idea is `thickness`/`offset`: a cutting plane through point particles is empty, so the
-useful analogue of a slice is a projection of finite depth.
+useful analogue of a slice is a projection of finite depth. `thickness` is the full depth of the
+slab, twice the `depth` of a gas map, and it works in views along a box axis too. Without a `center`
+both slabs lie in the middle of the box, or of the window that the ranges set.
 
 ### Partial cells: `split`, `refine`, `refine_to`
 
@@ -318,8 +320,9 @@ on `center` with the same pixel edges, so [`matchframe`](@ref) puts one map on t
 for an overlay or a ratio. With `aperture=:square` the two maps are already the same size.
 
 ```julia
-gas   = projection(hydro, :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-stars = projection(part,  :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+gas   = projection(hydro, :sd, :Msol_pc2; view...)
+stars = projection(part,  :sd, :Msol_pc2; view...)
 s = matchframe(stars, gas)              # the star map on the gas frame
 ratio = s.maps[:sd] ./ gas.maps[:sd]
 ```

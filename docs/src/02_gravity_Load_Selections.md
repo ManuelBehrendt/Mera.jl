@@ -72,10 +72,10 @@ grav = getgravity(info, xrange=[-16., 16.],           # Relative to center in kp
                         center=[24., 24., 24.],
                         range_unit=:kpc)
 
-# Box center shortcuts
-grav = getgravity(info, center=[:boxcenter])         # All dimensions centered
-grav = getgravity(info, center=[:bc])                # Short form
-grav = getgravity(info, center=[:bc, 24., :bc])      # Mixed: center x,z; fixed y
+# The box center has a short form, for all axes or for single ones.
+# A center only has an effect together with a range.
+grav = getgravity(info, zrange=[-2., 2.], center=[:bc], range_unit=:kpc)
+grav = getgravity(info, zrange=[-2., 2.], center=[:bc, :bc, 20.], range_unit=:kpc)
 ```
 
 ### Performance Optimization
@@ -123,8 +123,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-10-11T18:54:42.391
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:59:16.070
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -155,7 +155,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -199,7 +199,7 @@ grav = getgravity(info);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:54:46.063
+[Mera]: Get gravity data: 2026-12-26T13:59:19.892
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -209,19 +209,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 (22.41 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (26.98 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 4 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 3.047 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 2.461 seconds
 Memory used for data table :1.6880627572536469 GB
 -------------------------------------------------------
 ```
@@ -269,7 +264,7 @@ grav_a = getgravity(info, vars=[:epot, :ax]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:55:06.004
+[Mera]: Get gravity data: 2026-12-26T13:59:40.531
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -279,19 +274,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:12 (20.22 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.93 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 6 threads for 6 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 6 threads
-   Creating IndexedTable with 6 columns...
-✓ Table created in 2.668 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 1.918 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -303,7 +293,7 @@ grav_a = getgravity(info, vars=[:var1, :var2]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:55:22.034
+[Mera]: Get gravity data: 2026-12-26T13:59:59.106
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -313,19 +303,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 (22.17 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.83 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 6 threads for 6 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 6 threads
-   Creating IndexedTable with 6 columns...
-✓ Table created in 2.032 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 1.822 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -337,7 +322,7 @@ grav_a = getgravity(info, [:epot, :ax]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:55:38.572
+[Mera]: Get gravity data: 2026-12-26T14:00:17.540
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -347,19 +332,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 (22.16 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.60 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 6 threads for 6 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 6 threads
-   Creating IndexedTable with 6 columns...
-✓ Table created in 1.688 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 1.692 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -407,7 +387,7 @@ grav_c = getgravity(info, :ax );
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:55:54.902
+[Mera]: Get gravity data: 2026-12-26T14:00:35.867
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(2,) = (:ax,)
 domain:
@@ -417,19 +397,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:10 (16.03 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:11 (18.53 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 1 variables
-Creating Table from 28320979 cells with max 8 threads...
-   Threading: 5 threads for 5 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 5 threads
-   Creating IndexedTable with 5 columns...
-✓ Table created in 2.077 seconds
+Creating Table from 28320979 cells with max 4 threads...
+✓ Table created in 2.015 seconds
 Memory used for data table :1.0550392987206578 GB
 -------------------------------------------------------
 ```
@@ -500,7 +475,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:07.744
+[Mera]: Get gravity data: 2026-12-26T14:00:50.042
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -510,19 +485,14 @@ zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:03 ( 5.40 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:06 (10.20 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 4 variables
-Creating Table from 1233232 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.044 seconds
+Creating Table from 1233232 cells with max 4 threads...
+✓ Table created in 0.059 seconds
 Memory used for data table :75.27139282226562 MB
 -------------------------------------------------------
 ```
@@ -556,7 +526,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:11.592
+[Mera]: Get gravity data: 2026-12-26T14:00:57.076
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -567,19 +537,14 @@ zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.50 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.37 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 4 variables
-Creating Table from 1233232 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.043 seconds
+Creating Table from 1233232 cells with max 4 threads...
+✓ Table created in 0.047 seconds
 Memory used for data table :75.27139282226562 MB
 -------------------------------------------------------
 ```
@@ -605,7 +570,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:12.739
+[Mera]: Get gravity data: 2026-12-26T14:00:57.428
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -615,18 +580,13 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.41 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 229992 cells, 4 variables
-Creating Table from 229992 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
+Creating Table from 229992 cells with max 4 threads...
 ✓ Table created in 0.009 seconds
 Memory used for data table :14.038482666015625 MB
 -------------------------------------------------------
@@ -789,7 +749,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:13.795
+[Mera]: Get gravity data: 2026-12-26T14:00:57.661
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -800,19 +760,14 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.45 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
-Creating Table from 650848 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.023 seconds
+Creating Table from 650848 cells with max 4 threads...
+✓ Table created in 0.026 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -844,7 +799,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:14.848
+[Mera]: Get gravity data: 2026-12-26T14:00:57.910
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -855,19 +810,14 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.43 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.22 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
-Creating Table from 650848 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.026 seconds
+Creating Table from 650848 cells with max 4 threads...
+✓ Table created in 0.021 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -882,7 +832,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:15.947
+[Mera]: Get gravity data: 2026-12-26T14:00:58.129
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -893,19 +843,14 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.43 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
-Creating Table from 650848 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.022 seconds
+Creating Table from 650848 cells with max 4 threads...
+✓ Table created in 0.026 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -922,7 +867,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-10-11T18:56:17.053
+[Mera]: Get gravity data: 2026-12-26T14:00:58.400
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -933,19 +878,14 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
    Files to be processed: 640
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 1.63 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.22 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
-Creating Table from 650848 cells with max 8 threads...
-   Threading: 8 threads for 8 columns
-   Max threads requested: 8
-   Available threads: 8
-   Using parallel processing with 8 threads
-   Creating IndexedTable with 8 columns...
-✓ Table created in 0.027 seconds
+Creating Table from 650848 cells with max 4 threads...
+✓ Table created in 0.026 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```

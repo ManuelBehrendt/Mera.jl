@@ -154,8 +154,8 @@ clumps    = getclumps(info);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:39:08.604
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:03:31.157
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -182,7 +182,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -190,12 +190,13 @@ clumps:           true
 clump-variables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 -------------------------------------------------------
 namelist-file:    false
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       false
 compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-08-31T13:39:11.033
+[Mera]: Get hydro data: 2026-12-26T14:03:33.063
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:rho, :vx, :vy, :vz)
 domain:
@@ -207,20 +208,15 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 ( 8.84 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:15 ( 7.70 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 849332 cells, 4 variables
 Creating Table from 849332 cells with max 4 threads...
-  Threading: 4 threads for 8 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 8 columns...
-✓ Table created in 0.925 seconds
+✓ Table created in 0.207 seconds
 Memory used for data table :51.839996337890625 MB
 -------------------------------------------------------
-[Mera]: Get particle data: 2026-08-31T13:39:34.294
+[Mera]: Get particle data: 2026-12-26T14:03:49.730
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
 Using var(s)=(1, 2, 3, 4) = (:vx, :vy, :vz, :mass)
@@ -234,7 +230,7 @@ Combining results from 4 thread(s)...
 Found 5.089390e+05 particles
 Memory used for data table :31.064148902893066 MB
 -------------------------------------------------------
-[Mera]: Get clump data: 2026-08-31T13:39:35.718
+[Mera]: Get clump data: 2026-12-26T14:03:50.972
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -269,7 +265,7 @@ kpc	= 1.0000000000006481
 pc	= 1000.0000000006482
 mpc	= 1.0000000000006482e6
 ly	= 3261.5637769461323
-Au	= 2.0626480623310105e23
+Au	= 2.0626480623310104e8
 km	= 3.0856775812820004e16
 m	= 3.085677581282e19
 cm	= 3.085677581282e21
@@ -280,7 +276,7 @@ kpc3	= 1.0000000000019444
 pc3	= 1.0000000000019448e9
 mpc3	= 1.0000000000019446e18
 ly3	= 3.469585750743794e10
-Au3	= 8.775571306099254e69
+Au3	= 8.775571306099254e24
 km3	= 2.9379989454983075e49
 m3	= 2.9379989454983063e58
 cm3	= 2.9379989454983065e64
@@ -462,9 +458,9 @@ methods(msum)
 ```julia
 # 2 methods for generic function "msum" from Mera:
  [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:63
+     @ src/functions/basic_calc.jl:66
  [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:67
+     @ src/functions/basic_calc.jl:70
 ```
 
 ## Center-Of-Mass
@@ -560,13 +556,13 @@ methods(center_of_mass)
 ```julia
 # 4 methods for generic function "center_of_mass" from Mera:
  [1] center_of_mass(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:242
+     @ src/functions/basic_calc.jl:277
  [2] center_of_mass(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:246
- [3] center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:124
- [4] center_of_mass(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:128
+     @ src/functions/basic_calc.jl:281
+ [3] center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
+     @ src/functions/basic_calc.jl:185
+ [4] center_of_mass(dataobject::ContainMassDataSetType; unit, mask, periodic)
+     @ src/functions/basic_calc.jl:189
 ```
 
 ```julia
@@ -578,13 +574,13 @@ methods(com)
 ```julia
 # 4 methods for generic function "com" from Mera:
  [1] com(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:274
+     @ src/functions/basic_calc.jl:291
  [2] com(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:278
- [3] com(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:157
- [4] com(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:161
+     @ src/functions/basic_calc.jl:295
+ [3] com(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
+     @ src/functions/basic_calc.jl:210
+ [4] com(dataobject::ContainMassDataSetType; unit, mask, periodic)
+     @ src/functions/basic_calc.jl:214
 ```
 
 ## Bulk Velocity
@@ -644,9 +640,9 @@ methods(bulk_velocity)
 ```julia
 # 2 methods for generic function "bulk_velocity" from Mera:
  [1] bulk_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:420
+     @ src/functions/basic_calc.jl:448
  [2] bulk_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:425
+     @ src/functions/basic_calc.jl:453
 ```
 
 ```julia
@@ -658,9 +654,9 @@ methods(average_velocity)
 ```julia
 # 2 methods for generic function "average_velocity" from Mera:
  [1] average_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:452
+     @ src/functions/basic_calc.jl:468
  [2] average_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:456
+     @ src/functions/basic_calc.jl:472
 ```
 
 ## Mass Weighted Average
@@ -675,7 +671,7 @@ methods( average_mweighted )
 ```julia
 # 1 method for generic function "average_mweighted" from Mera:
  [1] average_mweighted(dataobject::ContainMassDataSetType, var::Symbol; mask)
-     @ src/functions/basic_calc.jl:316
+     @ src/functions/basic_calc.jl:333
 ```
 
 <a id="Statistics"></a>
@@ -689,7 +685,7 @@ gas = gethydro(info, [:rho, :vx, :vy, :vz], verbose=false);
 ```
 
 ```
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:13 ( 0.42  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:10 ( 0.34  s/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -709,7 +705,9 @@ Predefined vars that can be calculated for each cell/particle:
               -derived hydro vars-
 :x, :y, :z
 :mass, :cellsize, :volume, :freefall_time
+:ncell  (one per cell; ask for it in an off-axis projection to get a count map)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber, :jeansmass
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :virial_parameter_local
 :T, :Temp, :Temperature with p/rho
 :etherm (thermal energy per cell)
@@ -719,8 +717,18 @@ Predefined vars that can be calculated for each cell/particle:
 :entropy_density (entropy per unit volume)
 :entropy_per_particle (entropy per particle)
 :entropy_total (total entropy per cell/particle)
+                    -magnetic field-
+:bx, :by, :bz (cell-centred components), :b or :bmag (magnitude)
+:pmag (magnetic pressure), :e_magnetic, :beta (plasma beta)
+:v_alfven
+:br_cylinder, :br_sphere (radial components about a center)
+:b_magnitude_cylinder
           -magnetohydrodynamic Mach numbers-
 :mach_alfven, :mach_fast, :mach_slow
+            -other derived hydro quantities-
+:pressure, :sound_speed, :mu (mean molecular weight)
+:sigma_thermal (thermal velocity dispersion)
+:t_cool, :l_cool (cooling time and length)
 ==========================[particles]:==========================
        -all the non derived particle vars-
 :cpu, :level, :id, :family, :tag
@@ -728,6 +736,8 @@ Predefined vars that can be calculated for each cell/particle:
               -derived particle vars-
 :age (cosmology-aware: physical age from conformal birth time)
 :zform, :formation_redshift, :formation_time (stars; cosmological runs only)
+:npart  (one per particle; ask for it in an off-axis projection to get a count map)
+:metals, :metallicity (the same quantity; either name reads the column the data has)
 ===========================[gravity]:===========================
        -all the non derived gravity vars-
 :cpu, :level, cx, cy, cz, :epot, :ax, :ay, :az
@@ -735,8 +745,19 @@ Predefined vars that can be calculated for each cell/particle:
 :x, :y, :z
 :cellsize, :volume
      -gravitational field properties-
-:a_magnitude
+:a_magnitude, :a_magnitude_cylinder
 :specific_gravitational_energy
+:Fg (force magnitude), :Fx, :Fy, :Fz (components)
+:gravitational_energy, :total_binding_energy
+======================[radiative transfer]:=====================
+:xHI, :xHII, :xH2, :xHeII, :xHeIII (ionisation fractions)
+:n_HI, :n_HII, :n_H2, :n_e (number densities)
+:Np_total, :rad_energy_density, :rad_temperature
+  (also on gas that stores radiation as energy density, e.g. Quokka's :Erad_<n>:
+   :rad_energy_density, :photon_energy_density<g>, :reducedflux<g>, :rad_temperature)
+:Gamma_HI, :photoionizations, :photoheating_HI
+:recomb_rate, :em_recomb, :ionization_balance
+:T_rt
 ===========================[clumps]:===========================
 :peak_x or :x, :peak_y or :y, :peak_z or :z
 :v, :ekin,...
@@ -745,7 +766,11 @@ Predefined vars that can be calculated for each cell/particle:
 related to a given center:
 ---------------------------
 :r_cylinder, :r_sphere (radial distances)
+:r_cylinder_periodic, :r_sphere_periodic (minimum-image, for a periodic box)
 :ϕ (azimuthal angle)
+     -squared velocity components (for dispersions)-
+:v2, :vx2, :vy2, :vz2
+:vr_cylinder2, :vr_sphere2
      -cylindrical velocity components-
 :vr_cylinder, :vϕ_cylinder
      -spherical velocity components-
@@ -841,9 +866,9 @@ methods(msum)
 ```julia
 # 2 methods for generic function "msum" from Mera:
  [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:63
+     @ src/functions/basic_calc.jl:66
  [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:67
+     @ src/functions/basic_calc.jl:70
 ```
 
 ### Get Multiple Quantities
@@ -858,7 +883,7 @@ quantities = getvar(gas, [:mass, :ekin])
 ```
 [Mera] Hint: getvar(:ekin) has no `vcenter` — velocities are in the BOX frame.
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame). On a halo streaming at ~200 km/s this shifted |J| by 34 %.
+             `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
 ```
 
@@ -961,7 +986,9 @@ Predefined vars that can be calculated for each cell/particle:
               -derived hydro vars-
 :x, :y, :z
 :mass, :cellsize, :volume, :freefall_time
+:ncell  (one per cell; ask for it in an off-axis projection to get a count map)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber, :jeansmass
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :virial_parameter_local
 :T, :Temp, :Temperature with p/rho
 :etherm (thermal energy per cell)
@@ -971,8 +998,18 @@ Predefined vars that can be calculated for each cell/particle:
 :entropy_density (entropy per unit volume)
 :entropy_per_particle (entropy per particle)
 :entropy_total (total entropy per cell/particle)
+                    -magnetic field-
+:bx, :by, :bz (cell-centred components), :b or :bmag (magnitude)
+:pmag (magnetic pressure), :e_magnetic, :beta (plasma beta)
+:v_alfven
+:br_cylinder, :br_sphere (radial components about a center)
+:b_magnitude_cylinder
           -magnetohydrodynamic Mach numbers-
 :mach_alfven, :mach_fast, :mach_slow
+            -other derived hydro quantities-
+:pressure, :sound_speed, :mu (mean molecular weight)
+:sigma_thermal (thermal velocity dispersion)
+:t_cool, :l_cool (cooling time and length)
 ==========================[particles]:==========================
        -all the non derived particle vars-
 :cpu, :level, :id, :family, :tag
@@ -980,6 +1017,8 @@ Predefined vars that can be calculated for each cell/particle:
               -derived particle vars-
 :age (cosmology-aware: physical age from conformal birth time)
 :zform, :formation_redshift, :formation_time (stars; cosmological runs only)
+:npart  (one per particle; ask for it in an off-axis projection to get a count map)
+:metals, :metallicity (the same quantity; either name reads the column the data has)
 ===========================[gravity]:===========================
        -all the non derived gravity vars-
 :cpu, :level, cx, cy, cz, :epot, :ax, :ay, :az
@@ -987,8 +1026,19 @@ Predefined vars that can be calculated for each cell/particle:
 :x, :y, :z
 :cellsize, :volume
      -gravitational field properties-
-:a_magnitude
+:a_magnitude, :a_magnitude_cylinder
 :specific_gravitational_energy
+:Fg (force magnitude), :Fx, :Fy, :Fz (components)
+:gravitational_energy, :total_binding_energy
+======================[radiative transfer]:=====================
+:xHI, :xHII, :xH2, :xHeII, :xHeIII (ionisation fractions)
+:n_HI, :n_HII, :n_H2, :n_e (number densities)
+:Np_total, :rad_energy_density, :rad_temperature
+  (also on gas that stores radiation as energy density, e.g. Quokka's :Erad_<n>:
+   :rad_energy_density, :photon_energy_density<g>, :reducedflux<g>, :rad_temperature)
+:Gamma_HI, :photoionizations, :photoheating_HI
+:recomb_rate, :em_recomb, :ionization_balance
+:T_rt
 ===========================[clumps]:===========================
 :peak_x or :x, :peak_y or :y, :peak_z or :z
 :v, :ekin,...
@@ -997,7 +1047,11 @@ Predefined vars that can be calculated for each cell/particle:
 related to a given center:
 ---------------------------
 :r_cylinder, :r_sphere (radial distances)
+:r_cylinder_periodic, :r_sphere_periodic (minimum-image, for a periodic box)
 :ϕ (azimuthal angle)
+     -squared velocity components (for dispersions)-
+:v2, :vx2, :vy2, :vz2
+:vr_cylinder2, :vr_sphere2
      -cylindrical velocity components-
 :vr_cylinder, :vϕ_cylinder
      -spherical velocity components-
@@ -1262,7 +1316,7 @@ clumps    = getclumps(info, verbose=false);
 ```
 
 ```
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 ( 8.60 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:15 ( 7.57 ms/it)
 ✓ File processing complete! Combining results...
 ```
 

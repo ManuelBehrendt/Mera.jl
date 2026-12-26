@@ -215,10 +215,11 @@ the G1+G2 "peanut" near the centre.
 using CairoMakie
 
 sd = projection(gas, :sd, :Msol_pc2; direction=:z)
+e  = getextent(sd, :kpc)               # xmin, xmax, ymin, ymax of the map
 fig = Figure(size=(520, 460))
-ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect())
-hidedecorations!(ax)
-heatmap!(ax, log10.(sd.maps[:sd]'); colormap=:inferno)
+ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect(),
+          xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax, e[1:2], e[3:4], log10.(sd.maps[:sd]); colormap=:inferno)
 fig
 ```
 

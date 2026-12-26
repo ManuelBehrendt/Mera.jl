@@ -116,8 +116,8 @@ mass_dist = select(data_overview, (:level, :mass))    # Mass distribution by lev
 ### Data Quality and Constraints
 ```julia
 # Set physical constraints during loading
-gas = gethydro(info, smallr=1e-11)                    # Minimum density floor
-gas = gethydro(info, smallc=1e5)                      # Minimum sound speed
+gas = gethydro(info, smallr=1e-11)                    # Raise lower densities to this value (code units)
+gas = gethydro(info, smallc=1e-9)                     # The same for the thermal pressure
 
 # Check data integrity
 data_overview = dataoverview(gas)                     # Look for unrealistic values
@@ -158,8 +158,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-12-24T15:08:51.647
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:29:11.438
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -190,7 +190,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -358,7 +358,7 @@ gas = gethydro(info);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-24T15:08:55.529
+[Mera]: Get hydro data: 2026-12-26T14:29:14.404
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -370,12 +370,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (32.86 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:22 (35.81 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.439 seconds
+✓ Table created in 2.532 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -471,18 +471,19 @@ The data object also retains important structural information:
 
 ### Setting Physical Constraints
 
-You can set minimum values for density and sound speed when loading data. This is useful for:
+You can set minimum values for the density and the thermal pressure when loading data. This is useful for:
 - **Overwriting negative densities** that may arise from numerical errors
 - **Setting physical floors** to prevent unphysical values
 
-The constraints are stored in the `smallr` (density) and `smallc` (sound speed) fields. Example:
+Both are given in code units, and the loaded object keeps them in the fields `smallr` (density) and
+`smallc` (pressure). Example:
 
 ```julia
 gas = gethydro(info, smallr=1e-11);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-24T15:09:21.036
+[Mera]: Get hydro data: 2026-12-26T14:29:40.842
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -494,12 +495,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:19 (30.77 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.75 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.925 seconds
+✓ Table created in 2.089 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```

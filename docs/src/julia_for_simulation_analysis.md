@@ -63,7 +63,7 @@ println("first call: ", round(t1, digits=2), " s   second call: ", round(t2, dig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 8 threads
 first call: 0.06 s   second call: 0.006 s
 ```
 
@@ -94,7 +94,7 @@ println("mass-weighted T (ρ>1e-24 g/cm³): ", round(mwT(rho, T, vol), sigdigits
 ```
 
 ```
-mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.19 ms
+mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.2 ms
 ```
 
 ## 4. Other packages work on Mera's tables
@@ -244,15 +244,16 @@ fig
 
 ```
 Julia threads: 8  ->  testing [1, 2, 4, 8]
-max_threads=1  100.89 s   speedup ×1.0
-max_threads=2  73.42 s   speedup ×1.37
-max_threads=4  51.09 s   speedup ×1.97
-max_threads=8  27.68 s   speedup ×3.64
+max_threads=1  100.88 s   speedup ×1.0
+max_threads=2  73.03 s   speedup ×1.38
+max_threads=4  50.8 s   speedup ×1.99
+max_threads=8  27.62 s   speedup ×3.65
 ```
 
 ![](julia_for_simulation_analysis_files/julia_for_simulation_analysis_11_5.png)
 
-The dashed line is ideal scaling; the gap to it is the serial fraction.
+The dashed line is ideal scaling. The gap to it comes from the parts that run on one thread, from
+threads that finish before the others and, on a laptop, from cores of different speed.
 
 **Which path you are on decides what to do.** For an axis-aligned projection, ask for the
 quantities you need in one call rather than looping: one call for four variables threads four
@@ -262,10 +263,10 @@ ways, four calls of one variable each thread one way and walk the data four time
 proj = projection(gas, [:sd, :T, :vx, :vy])    # threads over the four variables
 ```
 
-For off-axis or `:exact` work a single quantity already uses the threads: the sweep above
-reaches 3.64x at 8 threads on one variable, which the axis-aligned path cannot do at any
-thread count. Nothing extra is needed there. Throttle individual calls (`max_threads=4`) when you run several analyses at once or
-share the machine.
+For off-axis or `:exact` work a single quantity already uses all threads, as the sweep above
+shows, which the axis-aligned path cannot do at any thread count. Nothing extra is needed there.
+Throttle individual calls (`max_threads=4`) when you run several analyses at once or share the
+machine.
 The examples throughout these docs use at most 8 threads, treat that as a sensible laptop
 ceiling, not a recommendation to buy more cores.
 

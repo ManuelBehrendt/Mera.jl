@@ -22,7 +22,7 @@ myargs.zrange     = [-2., 2.]
 myargs.center     = [:boxcenter]
 myargs.range_unit = :kpc
 
-# 3. reuse it everywhere — no repetition
+# 3. reuse it everywhere
 gas  = gethydro(info,  myargs=myargs)
 part = getparticles(info, myargs=myargs)
 p    = projection(gas, :sd, :Msun_pc2, myargs=myargs)
@@ -100,15 +100,16 @@ functions:
 | region | `xrange`, `yrange`, `zrange`, `center`, `range_unit`, `radius`, `height` |
 | resolution / level | `pxsize`, `res`, `lmax` |
 | projection view | `direction`, `los`, `up`, `theta`, `phi`, `inclination`, `azimuth`, `position_angle`, `axis`, `angle_unit` |
-| slice / plane | `plane`, `plane_ranges`, `thickness`, `position`, `data_center`, `data_center_unit` |
+| origin of the map axes and of radii | `data_center`, `data_center_unit` |
+| slab through particles | `thickness`, in `range_unit` |
 | binning | `binning`, `nmax` |
 | output | `verbose`, `show_progress`, `verbose_threads` |
 
 !!! note
     Any function that accepts these arguments accepts the `myargs` bundle: `getinfo`,
-    `gethydro`/`getparticles`/`getgravity`/`getclumps`/`getrt`, `subregion`/`shellregion`,
-    `projection`, [`loadall`](@ref), and the data converters. `getsinks` is the exception: a
-    sink catalogue has no spatial selection to apply, so it takes no bundle.
+    `gethydro`/`getparticles`/`getgravity`/`getclumps`/`getrt`/`getsinks`,
+    `subregion`/`shellregion`, `projection`, [`loadall`](@ref), and the data converters. The fields
+    `plane`, `plane_ranges` and `position` are kept for old scripts; no function reads them.
 
 ## A silent, reusable bundle
 
@@ -139,7 +140,7 @@ gas = gethydro(info; opts...)                 # splat the bundle as keywords
 p   = projection(gas, :sd; opts...)
 
 gethydro(info; opts..., lmax=6)               # an explicit keyword overrides the bundle
-gethydro(info; merge(opts, (; lmax=6))...)    # …or merge first, then splat
+gethydro(info; merge(opts, (; lmax=6))...)    # or merge first, then splat
 ```
 
 This is the idiomatic choice for a bundle of options shared by **one** function, or by
