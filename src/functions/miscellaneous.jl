@@ -955,109 +955,23 @@ end
 
 
 """
-### Create a New DataSetType from a Filtered Data Table
+    construct_datatype(table, data) -> same type as data
 
+A copy of the data object `data` that holds `table`, for example a filtered `data.data`. Everything else,
+such as `info`, the ranges and the scales, is shared with `data`.
+
+# Examples
 ```julia
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::HydroDataType)
-return HydroDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::PartDataType)
-return PartDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::ClumpDataType)
-return ClumpDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::GravDataType)
-return GravDataType
-```
-
-### Example
-```julia
-# read simulation information
-julia> info = getinfo(420)
 julia> gas = gethydro(info)
 
-# filter and create a new` data table
-julia> density = 3. /gas.scale.Msol_pc3
-julia> filtered_db = @filter gas.data :rho >= density
+julia> density = 3. / gas.scale.Msol_pc3                  # a threshold in code units
 
-# construct a new HydroDataType
-# (comparable to the object "gas" but only with filtered data)
-julia> gas_new = construct_datatype(filtered_db, gas)
+julia> table = @filter gas.data :rho >= density
+
+julia> gas_dense = construct_datatype(table, gas)        # like `gas`, with the dense cells only
 ```
+
+See also [`filterdata`](@ref), which selects in any unit and returns such an object at once.
 """
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::HydroDataType)
-    hydrodata = HydroDataType()
-    hydrodata.data = data
-    hydrodata.info = dataobject.info
-    hydrodata.lmin = dataobject.lmin
-    hydrodata.lmax = dataobject.lmax
-    hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = dataobject.ranges
-    hydrodata.selected_hydrovars = dataobject.selected_hydrovars
-    hydrodata.used_descriptors = dataobject.used_descriptors
-    hydrodata.smallr = dataobject.smallr
-    hydrodata.smallc = dataobject.smallc
-    hydrodata.scale = dataobject.scale
-    return hydrodata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::PartDataType)
-    partdata = PartDataType()
-    partdata.data = data
-    partdata.info = dataobject.info
-    partdata.lmin = dataobject.lmin
-    partdata.lmax = dataobject.lmax
-    partdata.boxlen = dataobject.boxlen
-    partdata.ranges = dataobject.ranges
-    partdata.selected_partvars = dataobject.selected_partvars
-    partdata.used_descriptors = dataobject.used_descriptors
-    partdata.scale = dataobject.scale
-    return partdata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::GravDataType)
-    gravitydata = GravDataType()
-    gravitydata.data = data
-    gravitydata.info = dataobject.info
-    gravitydata.lmin = dataobject.lmin
-    gravitydata.lmax = dataobject.lmax
-    gravitydata.boxlen = dataobject.boxlen
-    gravitydata.ranges = dataobject.ranges
-    gravitydata.selected_gravvars = dataobject.selected_gravvars
-    gravitydata.used_descriptors = dataobject.used_descriptors
-    gravitydata.scale = dataobject.scale
-    return gravitydata
-end
-
-# RT was the one data kind without a constructor here, which surfaced when the masked getvar
-# paths stopped using `deepcopy` — `deepcopy` needs no per-type method, so nothing had ever
-# required one.
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::RtDataType)
-    rtdata = RtDataType()
-    rtdata.data = data
-    rtdata.info = dataobject.info
-    rtdata.lmin = dataobject.lmin
-    rtdata.lmax = dataobject.lmax
-    rtdata.boxlen = dataobject.boxlen
-    rtdata.ranges = dataobject.ranges
-    rtdata.selected_rtvars = dataobject.selected_rtvars
-    rtdata.used_descriptors = dataobject.used_descriptors
-    rtdata.scale = dataobject.scale
-    return rtdata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::ClumpDataType)
-    clumpdata = ClumpDataType()
-    clumpdata.data = data
-    clumpdata.info = dataobject.info
-    clumpdata.boxlen = dataobject.boxlen
-    clumpdata.ranges = dataobject.ranges
-    clumpdata.selected_clumpvars = dataobject.selected_clumpvars
-    clumpdata.used_descriptors = dataobject.used_descriptors
-    clumpdata.scale = dataobject.scale
-    return clumpdata
-
-end
-
-
+construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::DataSetType) =
+    _copy_with_data(dataobject, data)

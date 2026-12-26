@@ -69,21 +69,13 @@ function get_data(dataobject::ClumpDataType,
 
 
         # quantities that are derived from the variables in the data table
-        elseif i == :v
-            selected_unit = getunit(dataobject, :v, vars, units)
-            vars_dict[:v] =  sqrt.(select(dataobject.data, :vx).^2 .+
-                                   select(dataobject.data, :vy).^2 .+
-                                   select(dataobject.data, :vz).^2 ) .* selected_unit
-
-        elseif i == :ekin
-            selected_unit = getunit(dataobject, :ekin, vars, units)
-            vars_dict[:ekin] =   0.5 .* getvar(dataobject, vars=[:mass_cl])  .*
-                                (select(dataobject.data, :vx).^2 .+
-                                select(dataobject.data, :vy).^2 .+
-                                select(dataobject.data, :vz).^2 ) .* selected_unit
+        # (the clump files of some RAMSES versions have velocities)
+        elseif i in (:v, :ekin) && all(in(column_names), (:vx, :vy, :vz))
+            selected_unit = getunit(dataobject, i, vars, units)
+            v2 = select(dataobject.data, :vx).^2 .+ select(dataobject.data, :vy).^2 .+ select(dataobject.data, :vz).^2
+            vars_dict[i] = i == :v ? sqrt.(v2) .* selected_unit :
+                           0.5 .* select(dataobject.data, :mass_cl) .* v2 .* selected_unit
         end
-
-
     end
 
     if length(mask) > 1

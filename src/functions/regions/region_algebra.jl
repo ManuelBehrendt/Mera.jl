@@ -738,90 +738,50 @@ end
 function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
                    inverse::Bool=false, nsub::Int=8, verbose::Bool=true)
     verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
+    split || return _points_inside(obj, region, "particles"; inverse, verbose)
+
     # `split` needs a cell size: only gas cells carry :volume. Point particles (DM, stars) have no
     # extent, so the in/out test on their position is already exact and split is meaningless.
-    if split && !(:volume in propertynames(IndexedTables.columns(obj.data)))
-        throw(ArgumentError("subregion(particles; split=true) needs a :volume column to size each " *
-                            "cell (AREPO/GADGET gas). Point particles have no extent — use split=false."))
-    end
-    data = obj.data; bl = obj.boxlen
-    xs = IndexedTables.select(data, :x); ys = IndexedTables.select(data, :y); zs = IndexedTables.select(data, :z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data)
-    if split
-        cols = IndexedTables.columns(data)
-        frac = Vector{Float64}(undef, nrows)
-        _ballfracloop!(frac, contains, xs, ys, zs, cols.volume, Float64(bl), inverse, nsub)
-        :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
-        inside = frac .> 1e-12
-        kept = map(c -> c[inside], cols)
-        newdata = IndexedTables.table(merge(kept, (fraction = frac[inside],));
-                                      pkey = collect(IndexedTables.pkeynames(data)))
-        if verbose
-            println("Region: ", nameof(typeof(region)), "  (particles, split)")
-            println("Selected particles: ", length(newdata), " / ", nrows,
-                    "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
-        end
-        _coverage_hint(length(newdata), nrows, _region_unit(region), "particles";
-                       whole=all(>=(1.0), frac), verbose=verbose)
-        return _copy_with_data(obj, newdata)
-    end
-    keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
+    cols = IndexedTables.columns(obj.data)
+    :volume in propertynames(cols) || throw(ArgumentError(
+        "subregion(particles; split=true) needs a :volume column to size each " *
+        "cell (AREPO/GADGET gas). Point particles have no extent — use split=false."))
+    _, contains = _prepare(region, obj)
+    nrows = length(obj.data)
+    frac = Vector{Float64}(undef, nrows)
+    _ballfracloop!(frac, contains, cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
+    :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
+    inside = frac .> 1e-12
+    newdata = IndexedTables.table(merge(map(c -> c[inside], cols), (fraction = frac[inside],));
+                                  pkey = collect(IndexedTables.pkeynames(obj.data)))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (particles)")
-        println("Selected particles: ", count(keep), " / ", nrows)
+        println("Region: ", nameof(typeof(region)), "  (particles, split)")
+        println("Selected particles: ", length(newdata), " / ", nrows,
+                "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
     end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "particles"; verbose=verbose)
+    _coverage_hint(length(newdata), nrows, _region_unit(region), "particles";
+                   whole=all(>=(1.0), frac), verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
-function subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true)
-    verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
-    data = obj.data; bl = obj.boxlen          # clumps are points at their peak position (code units)
-    xs = IndexedTables.select(data, :peak_x); ys = IndexedTables.select(data, :peak_y); zs = IndexedTables.select(data, :peak_z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data); keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
-    if verbose
-        println("Region: ", nameof(typeof(region)), "  (clumps)")
-        println("Selected clumps: ", count(keep), " / ", nrows)
-    end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "clumps"; verbose=verbose)
-    return _copy_with_data(obj, newdata)
-end
+# clumps lie at their peak
+subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
+    _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
+subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
+    _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
 
-
-function subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true)
-    verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
-    data = obj.data; bl = obj.boxlen          # a sink is a point at :x, :y, :z (code units)
-    xs = IndexedTables.select(data, :x); ys = IndexedTables.select(data, :y); zs = IndexedTables.select(data, :z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data); keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
+# points have no extent, they are inside or outside
+function _points_inside(obj, region, what::AbstractString; inverse::Bool, verbose::Bool)
+    keep = getmask(obj, region)
+    inverse && (keep = .!keep)
+    data = obj.data
+    newdata = IndexedTables.table(map(c -> c[keep], IndexedTables.columns(data));
+                                  pkey = collect(IndexedTables.pkeynames(data)))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (sinks)")
-        println("Selected sinks: ", count(keep), " / ", nrows)
+        println("Region: ", nameof(typeof(region)), "  ($what)")
+        println("Selected $what: ", length(newdata), " / ", length(data))
     end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "sinks"; verbose=verbose)
+    _coverage_hint(length(newdata), length(data), _region_unit(region), what; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 

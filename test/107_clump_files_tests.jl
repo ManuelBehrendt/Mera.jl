@@ -62,6 +62,9 @@ using Random
         clumps = load(info, longer)
         @test clumps.selected_clumpvars == longer && matrix(clumps) == reduce(hcat, clump.(1:2, 13))'
         @test matrix(load(info)) == expected[1:2, :]
+        speed = [sqrt(sum(abs2, clump(i, 13)[11:13])) for i in 1:2]
+        @test getvar(clumps, :v) ≈ speed && getvar(clumps, :ekin) ≈ 0.5 .* expected[1:2, 10] .* speed .^ 2
+        @test_throws "getvar: :v is not a column" getvar(load(info), :v)
         @test_throws "names 14 columns" load(info, [longer; :more])
         @test_throws "no clump variable :vx. Available" load(info, [:index, :vx])     # its place is not known
     end
@@ -75,6 +78,14 @@ using Random
             @test matrix(load(info, :mass_cl; xrange=[lo, hi])) == expected[inside, 10:10]
         end
         @test getvar(load(info; xrange=[-5, 5], yrange=[-5, 5], center=[26, 27, 0], range_unit=:kpc), :index) == [2001.0]
+        # region values: the peaks lie 17.3 kpc apart along the diagonal
+        clumps = load(info)
+        for (radius, inside) in ((15.0, [2]), (20.0, 1:3))
+            region = sphere(radius; center=[26., 27., 28.], range_unit=:kpc)
+            @test findall(getmask(clumps, region)) == inside
+            @test matrix(subregion(clumps, region; verbose=false)) == expected[inside, :]
+            @test matrix(subregion(clumps, region; inverse=true, verbose=false)) == expected[setdiff(1:6, inside), :]
+        end
         short = output(mktempdir(), [[[1.0, 5.0]]]; header=[:index, :ncell])
         @test matrix(load(short)) == [1.0 5.0]
         @test_throws "no :peak_x, :peak_y and :peak_z" load(short; xrange=[0.1, 0.2])

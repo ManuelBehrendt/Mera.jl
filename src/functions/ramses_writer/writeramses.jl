@@ -221,7 +221,7 @@ the simulation and can be written as a restartable RAMSES output: full box,
 all levels and variables, no clamping, a closed octree covering the box
 exactly, gravity/RT on the same cells, every particle and sink.
 """
-function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothing, sinks=nothing)
+function restart_completeness(gas::HydroDataType; gravity=nothing, rt=nothing, particles=nothing, sinks=nothing)
     info = gas.info
     rep = Pair{String,String}[]
     ok = true

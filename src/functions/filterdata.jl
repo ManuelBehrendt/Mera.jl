@@ -168,10 +168,8 @@ function getmask(obj, region::AbstractRegion)
     keep = Vector{Bool}(undef, length(data))
 
     if :cx in cols
-        # CELL data. The centre is (cx-0.5)·Δ on the level lattice — NOT getvar(:x), which is
-        # still on cx·Δ. Using getvar here put every cell half a cell off and disagreed with
-        # `subregion` on the same sphere (64 rows against 103). Reuse subregion's own loop so
-        # the two can never diverge; `split=false` gives the centre-inside test a mask needs.
+        # Cells: the loop of `subregion`, so that the two can never diverge. `split=false` gives
+        # the centre-inside test that a mask needs.
         isamr = :level in cols
         frac  = Vector{Float64}(undef, length(data))
         _fracloop!(frac, (nx,ny,nz,h) -> (contains(nx,ny,nz) ? 1.0 : 0.0), contains,
@@ -182,10 +180,11 @@ function getmask(obj, region::AbstractRegion)
                    blo1, blo2, blo3, bhi1, bhi2, bhi3)
         @inbounds for i in eachindex(frac); keep[i] = frac[i] > 0.5; end
     else
-        # PARTICLE / clump data: absolute positions, normalised by boxlen inside the loop.
+        # Points: particles, sinks, and clumps at their peak. Positions in code units.
+        x, y, z = obj isa ClumpDataType ? (:peak_x, :peak_y, :peak_z) : (:x, :y, :z)
         _keeploop!(keep, contains,
-                   IndexedTables.select(data, :x), IndexedTables.select(data, :y),
-                   IndexedTables.select(data, :z), Float64(obj.boxlen), false,
+                   IndexedTables.select(data, x), IndexedTables.select(data, y),
+                   IndexedTables.select(data, z), Float64(obj.boxlen), false,
                    blo1, blo2, blo3, bhi1, bhi2, bhi3)
     end
     return BitVector(keep)
