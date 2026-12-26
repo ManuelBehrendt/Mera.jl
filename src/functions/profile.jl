@@ -282,7 +282,7 @@ function _bin_quantiles(y, w, m, qs)
     k == 0 && return (NaN, fill(NaN, nq))
     if k < nm; resize!(ys, k); resize!(ws, k); end
     p = sortperm(ys)
-    tot = 0.0; @inbounds for i in 1:k; tot += ws[i]; end
+    tot = foldl(+, ws)
     tot <= 0 && (v = ys[p[1]]; return (v, fill(v, nq)))
     cw = Vector{Float64}(undef, k); acc = 0.0
     @inbounds for i in 1:k; acc += ws[p[i]]; cw[i] = acc; end
@@ -957,14 +957,19 @@ end
 # the mean gas.
 _mu_is_auto(mu) = mu === :auto
 
-# subtract the per-patch weighted mean of `val`: returns the residual val - ⟨val⟩_patch (one pass).
-function _patch_residual(val, w, pid)
-    s = Dict{Int,Float64}(); ws = Dict{Int,Float64}()
-    @inbounds for i in eachindex(val)
-        s[pid[i]]  = get(s,  pid[i], 0.0) + w[i]*val[i]
-        ws[pid[i]] = get(ws, pid[i], 0.0) + w[i]
+# Numbers 1, 2, 3, … for the different values in `ids`, in the order they appear, and how many there are
+function _numbered(ids)
+    number = Dict{Int,Int}()
+    return [get!(number, id, length(number) + 1) for id in ids], length(number)
+end
+
+# The sum of q·w over the cells of each patch
+function _patch_sums(q, w, patch, npatches::Int)
+    sums = zeros(npatches)
+    @inbounds for i in eachindex(q, w, patch)
+        sums[patch[i]] += q[i] * w[i]
     end
-    return [val[i] - s[pid[i]]/ws[pid[i]] for i in eachindex(val)]
+    return sums
 end
 
 """
@@ -1019,21 +1024,23 @@ function localdispersion(dataobject; patchsize=[500.0, :pc],
     cs = Float64.(getvar(dataobject, :cs, vunit))
     # per-cell μ only when it is actually needed, so a fixed μ costs no extra pass
     muc = _mu_is_auto(mu) ? Float64.(getvar(dataobject, :mu)) : Float64[]
-    w  = _weights(dataobject, weight, length(xc))
+    weights = _weights(dataobject, weight, length(xc))
     skip = check_mask(dataobject, mask, false)
     sel  = skip ? trues(length(xc)) : collect(Bool.(mask))
-    keep = sel .& (w .> 0) .& isfinite.(cs) .& (cs .> 0)
+    keep = sel .& (weights .> 0) .& isfinite.(cs) .& (cs .> 0)
     for v in vs; keep .&= isfinite.(v); end
     n_cell = count(keep)
     n_cell == 0 && throw(ArgumentError("localdispersion: no cells pass the selection"))
     vs = [v[keep] for v in vs]; xc = xc[keep]; yc = yc[keep]
-    Tc = Tc[keep]; cs = cs[keep]; w = w[keep]
+    Tc = Tc[keep]; cs = cs[keep]; w = weights[keep]
     isempty(muc) || (muc = muc[keep])
     W = sum(w); n_eff = W^2 / sum(w .^ 2)
 
-    # patch id on the (x,y) grid; 100003 is a prime stride to avoid id collisions between rows
-    pid = floor.(Int, xc ./ plen) .* 100003 .+ floor.(Int, yc ./ plen)
-    res = [_patch_residual(v, w, pid) for v in vs]                 # de-streamed residual per component
+    # patches on the (x,y) grid; 100003 is a prime stride to avoid id collisions between rows
+    patch, npatches = _numbered(floor.(Int, xc ./ plen) .* 100003 .+ floor.(Int, yc ./ plen))
+    in_patches(q) = _patch_sums(q, w, patch, npatches)
+    accW = in_patches(ones(length(w)))
+    res  = [v .- (in_patches(v) ./ accW)[patch] for v in vs]       # de-streamed residual per component
     σ2  = [sum(w .* r .^ 2) / W for r in res]                      # mass-weighted residual variances
     σcomp = sqrt.(max.(σ2, 0.0))
     ncomp = length(comps)
@@ -1047,29 +1054,17 @@ function localdispersion(dataobject; patchsize=[500.0, :pc],
     mach = csw > 0 ? σ1d / csw : NaN
 
     # per-patch dispersions → region-to-region percentile spread (error bars)
-    acc3 = Dict{Int,Float64}(); accz = Dict{Int,Float64}(); accip = Dict{Int,Float64}()
-    accT = Dict{Int,Float64}(); acccs = Dict{Int,Float64}(); accW = Dict{Int,Float64}(); accN = Dict{Int,Int}()
-    accmu = Dict{Int,Float64}()
-    @inbounds for i in eachindex(pid)
-        k = pid[i]; wi = w[i]
-        ri2 = 0.0; for kk in 1:ncomp; ri2 += res[kk][i]^2; end
-        acc3[k]  = get(acc3, k, 0.0)  + wi*ri2
-        accz[k]  = get(accz, k, 0.0)  + wi*res[end][i]^2
-        ip2 = 0.0; for kk in 1:ncomp-1; ip2 += res[kk][i]^2; end
-        accip[k] = get(accip, k, 0.0) + wi*ip2
-        accT[k]  = get(accT, k, 0.0)  + wi*Tc[i]
-        acccs[k] = get(acccs, k, 0.0) + wi*cs[i]
-        isempty(muc) || (accmu[k] = get(accmu, k, 0.0) + wi*muc[i])
-        accW[k]  = get(accW, k, 0.0)  + wi
-        accN[k]  = get(accN, k, 0)    + 1
-    end
+    cells  = zeros(Int, npatches); foreach(p -> cells[p] += 1, patch)
+    acc_v2 = [in_patches(r .^ 2) for r in res]
+    accT, acccs = in_patches(Tc), in_patches(cs)
+    accmu  = isempty(muc) ? muc : in_patches(muc)
     pσ = Float64[]; pM = Float64[]; pA = Float64[]; pw = Float64[]
-    for k in keys(accW)
-        accN[k] >= min_cells_per_patch || continue
+    for k in 1:npatches
+        cells[k] >= min_cells_per_patch || continue
         Wk = accW[k]
-        s1d = sqrt(max(acc3[k]/Wk/ncomp, 0.0))
-        szk = sqrt(max(accz[k]/Wk, 0.0))
-        sipk = ncomp >= 2 ? sqrt(max(accip[k]/Wk/(ncomp-1), 0.0)) : NaN
+        s1d = sqrt(max(sum(a[k] for a in acc_v2)/Wk/ncomp, 0.0))
+        szk = sqrt(max(acc_v2[end][k]/Wk, 0.0))
+        sipk = ncomp >= 2 ? sqrt(max(sum(a[k] for a in acc_v2[1:end-1])/Wk/(ncomp-1), 0.0)) : NaN
         Tk = accT[k]/Wk; csk = acccs[k]/Wk
         muk = isempty(muc) ? muw : accmu[k]/Wk
         sthk = thermal ? _thermal_sigma(info, [Tk], muk, vunit)[1] : 0.0

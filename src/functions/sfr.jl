@@ -271,8 +271,8 @@ Use a `mask` (e.g. dense star-forming gas `getvar(gas,:rho,:nH) .> 27`) to measu
 the gas actually forming stars. Works on any grid data with `:mass` and `:freefall_time`.
 
 ```julia
-_, s = sfr_snapshot(stars).sfr[2], 0   # or any SFR estimate in M⊙/yr
-d = depletion_time(gas, 1.5; mask = getvar(gas,:rho,:nH) .> 27)
+sfr = sfr_snapshot(stars; windows=10.0).sfr[1]                  # M⊙/yr, from the stars of the last 10 Myr
+d = depletion_time(gas, sfr; mask = getvar(gas,:rho,:nH) .> 27)
 d.t_depl_Gyr, d.eps_ff
 ```
 """

@@ -1499,10 +1499,7 @@ function _tidal_truncate(sub, host, bargs, xs, ys, zs, mode, tidal_sample)
         if length(sel) >= 4
             rt = _tidal_tensor_radius((g.gx[sel].-scx).*poscm, (g.gy[sel].-scy).*poscm, (g.gz[sel].-scz).*poscm,
                                       g.gax[sel], g.gay[sel], g.gaz[sel], msub, bargs.Gc)
-            if isfinite(rt) && rt > 0
-                rt2 = (rt/poscm)^2
-                return [j for j in sub if rsub2(j) <= rt2]
-            end
+            isfinite(rt) && rt > 0 && return filter(j -> rsub2(j) <= (rt/poscm)^2, sub)
         end
         return sub                                                      # too few samples / no tide → keep
     end
@@ -1592,8 +1589,8 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
     members = [Int[] for _ in 1:k]
     @inbounds for i in eachindex(labels); push!(members[labels[i]], i); end
     out = NamedTuple[]
-    for mem in members
-        iterative_unbinding && (mem = _unbind(mem, bargs, ax, ay, az))
+    for group in members
+        mem = iterative_unbinding ? _unbind(group, bargs, ax, ay, az) : group
         length(mem) >= min_members || continue
         mc = @view am[mem]; Mtot = sum(mc)
         comx = sum(mc .* @view(ax[mem])) / Mtot
