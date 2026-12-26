@@ -18,7 +18,7 @@ the box axes x, y or z.
 |---|---|
 | `direction=:x`, `:y`, `:z` | **axis-aligned.** No camera is built. `m.los` is empty |
 | `direction=:faceon`, `:edgeon` | off-axis |
-| `los=`, `inclination=`, `azimuth=`, `theta=`/`phi=`, `position_angle=` | off-axis |
+| `los=`, `inclination=`, `azimuth=`, `axis=`, `theta=`/`phi=`, `position_angle=` | off-axis |
 
 Some variables exist only on one path, so a call that silently took the other one gives a
 confusing error. Check `m.los`: if it is empty, the camera was never built.
@@ -31,7 +31,7 @@ Give **exactly one** line-of-sight specifier. If you give two, Mera raises an er
 |---|---|
 | `los=[x,y,z]` | the line of sight, pointing toward the camera. Need not be a unit vector |
 | `direction=:faceon` / `:edgeon` | derive the axis from the data's own angular momentum |
-| `inclination=`, `azimuth=` | tilt away from a reference `axis` |
+| `inclination=`, `azimuth=`, `axis=` | tilt away from a reference axis. `axis=` alone looks straight down it |
 | `theta=`, `phi=` | deprecated since 1.8. Use `inclination`/`azimuth`; for `axis=:z`, `azimuth = phi + 90` |
 
 And these modify whichever you chose:
@@ -40,14 +40,13 @@ And these modify whichever you chose:
 |---|---|
 | `up=[x,y,z]` | which way is up in the image |
 | `position_angle=` | roll the image about the line of sight |
-| `axis=` | the reference that `inclination`/`azimuth` tilt away from. Default `:z` |
 | `angle_unit=:deg` (default) or `:rad` | how the angles are read |
 
 ### `axis=` takes
 
-`:x`, `:y`, `:z`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own angular
-momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those presets
-already use `L`.
+`:z` (the default), `:x`, `:y`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own
+angular momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those
+presets already use `L`.
 
 ### How `los` becomes an image
 

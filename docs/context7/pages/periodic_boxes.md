@@ -69,10 +69,11 @@ subregion(gas,   :cylinder; radius=0.1, height=0.5, center=[0., 0., 0.], periodi
 subregion(gas,   :cuboid;   xrange=[-0.05, 0.05], yrange=[-0.05, 0.05], zrange=[-0.05, 0.05],
                             center=[0., 0., 0.], periodic=true)
 
+shellregion(gas, :cylinder; radius=[0.05, 0.1], height=0.5, center=[0., 0., 0.], periodic=true)
+
 # a uniform grid that continues around a face instead of stopping at it
 covering_grid(gas, [:rho], [:standard], lmax=6, center=[0., 0., 0.],
               xrange=[-0.08, 0.08], yrange=[-0.08, 0.08], zrange=[-0.08, 0.08], periodic=true)
-shellregion(gas, :cylinder; radius=[0.05, 0.1], height=0.5, center=[0., 0., 0.], periodic=true)
 ```
 
 `periodic` accepts `true` for all axes, or a per-axis form, because a RAMSES run can close some
@@ -86,6 +87,7 @@ is wrong rather than an error:
 | function | what happens |
 |---|---|
 | a cylinder's **height** cut | cylinders wrap in their two radial axes, never along their own axis |
+| the region values `sphere(...)`, `cylinder(...)`, `cuboid(...)` | the part outside the box is dropped; use the shape names above with `periodic=true` |
 | `projection` | still bins onto the box as stored; roll the finished map with `periodic_recenter` (axis-aligned only) |
 | `clumpfind` | a structure crossing a face is found as two |
 
@@ -101,20 +103,30 @@ heatmap(q.extent[1:2], q.extent[3:4], q.maps[:sd])
 
 Pass the same `direction` you gave `projection`: a projection does not record which axis it looked
 along, so it cannot be inferred. **Off-axis projections are refused**, because a tilted camera plane
-has no pixel shift that corresponds to a periodic translation.
+has no pixel shift that corresponds to a periodic translation. A map of a part of the box is refused
+too: what leaves it on one side does not come back on the other.
 
-For the region shapes that do not yet wrap, place the centre away from a face where you can. Where
-you cannot, build the mask
-yourself from a periodic radius and pass it on; every routine that takes `mask=` will then respect
-it:
+A region cut with `periodic=true` that crosses a face lies at both ends of the box. Its map therefore
+shows the whole box along that axis, and can be rolled in the same way:
+
+```julia
+blast = subregion(gas, :sphere; radius=0.1, center=[0., 0., 0.], periodic=true)
+q = periodic_recenter(projection(blast, :sd, :Msol_pc2), center=[0., 0., 0.])
+```
+
+Where a function has no `periodic` keyword, build the mask yourself from a periodic radius and pass
+it on; every routine that takes `mask=` will then respect it:
 
 ```julia
 r   = getvar(gas, :r_sphere_periodic, center=[0., 0., 0.])
-sel = r .< 0.1                                    # a Bool mask, wrapped correctly
+sel = r .< 0.1                                    # a Bool mask, wrapped correctly; r is in code units
 
 msum(gas, mask=sel)
 center_of_mass(gas, mask=sel, periodic=true)
 ```
+
+On the Sedov test simulation, whose blast sits on the origin, that mask holds **862** cells. The
+same cut on the plain `:r_sphere` holds **521**: it misses everything on the wrapped side.
 
 ### Radial profiles
 
@@ -122,14 +134,11 @@ center_of_mass(gas, mask=sel, periodic=true)
 bin on `:r_sphere_periodic` instead of `:r_sphere`.
 
 ```julia
-profile(gas, :r_sphere_periodic, :rho, center=[0., 0., 0.], nbins=25)
+profile(gas, :r_sphere_periodic, :rho, center=[0., 0., 0.], nbins=25, xrange=(0., 0.08))
 ```
 
 On the Sedov test simulation, whose blast sits on the origin, that bins 419 cells against 211 for
 the plain radius, and recovers the shell at its true density instead of a washed-out one.
-
-On the Sedov test simulation, whose blast sits on the origin, that mask holds **862** cells. The
-same cut on the plain `:r_sphere` holds **521**: it misses everything on the wrapped side.
 
 ## A checklist
 

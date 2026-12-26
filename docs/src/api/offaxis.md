@@ -92,8 +92,9 @@ galaxy `:angmom` is usually what you want, because a disk is rarely lined up wit
 also what makes `inclination` mean the familiar thing: measured from `L`, `inclination=0` is
 face-on and `inclination=90` is edge-on, exactly as an observer would use the word.
 
-`axis` is only for `inclination`/`azimuth`. It has no effect on `los=`, and combining it with
-`direction=:faceon` or `:edgeon` is an error, because those presets already use `L`.
+`axis` alone looks straight down that axis, as with `inclination=0`. Do not combine it with `los=`
+(that already names the whole view) or with `direction=:faceon` or `:edgeon` (these presets already
+use `L`): Mera then stops with an error.
 
 #### Using your own axis vector
 

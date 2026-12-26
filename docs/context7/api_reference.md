@@ -394,7 +394,7 @@ See also [`getinfo`](@ref), [`cosmology`](@ref).
 ### `printtime`
 
 ```julia
-printtime(text::String="", verbose::Bool=verbose_mode)
+printtime(text::String="", verbose::Bool=true)
 ```
 
 Print a Mera timestamp with optional text message to the screen when verbose mode is enabled.
@@ -402,7 +402,7 @@ Print a Mera timestamp with optional text message to the screen when verbose mod
 **Arguments**
 
   * `text::String=""`: Optional text message to display before the timestamp
-  * `verbose::Bool=verbose_mode`: Control output display (uses global `verbose_mode` by default)
+  * `verbose::Bool=true`: print or not; left out, the global setting of [`verbose`](@ref) counts
 
 **Examples**
 
@@ -413,7 +413,7 @@ printtime()
 # Print timestamp with custom message
 printtime("Starting calculation")
 
-# Override verbose setting
+# Print it also after verbose(false)
 printtime("Debug info", true)
 ```
 
@@ -690,7 +690,7 @@ Snapshots are loaded **strictly one at a time** and released before the next, so
 
   * `datatype::Symbol = :hydro` : `:hydro`, `:gravity`, `:particles`, `:clumps`, or `:rt`.
   * `outputs = :all` : `:all`, a range (`1:10`), or an explicit vector of output numbers. Numbers not present on disk are skipped.
-  * `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of raw RAMSES outputs.
+  * `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect, a Mera file holds the cells it was saved with.
   * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
   * `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
   * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader — cutting the region is the main lever to reduce RAM per snapshot.
@@ -707,11 +707,13 @@ ts = timeseries("/data/sim/timeseries_sedov3d", d -> (
         rho_max = maximum(getvar(d, :rho)),
      ))
 
-# same, but from mera files and only every region of interest (less RAM)
+# the mass in the inner region, from mera files
 ts = timeseries("/data/sim/timeseries_sedov3d_mera",
                 d -> msum(d, :Msol);
                 mera_files=true, xrange=[0.4,0.6], yrange=[0.4,0.6], zrange=[0.4,0.6])
 ```
+
+Makie exports a function of the same name: with `using Mera, CairoMakie`, write `Mera.timeseries(...)`.
 
 See also [`checkoutputs`](@ref), [`gettime`](@ref), [`gethydro`](@ref), [`loaddata`](@ref).
 
@@ -738,7 +740,7 @@ Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
       * `:peak` — shape only, scaled so `maximum(pdf) == 1`.
       * `:count` (`:none`) — raw weighted counts, `sum(pdf) ==` total weight.
   * `logbins` — log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
-  * `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range).
+  * `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range). With `logbins`, a `min` of 0 or below means the smallest positive value.
   * `unit` — unit of `quantity`; `mask` — restrict to selected cells/particles.
   * `verbose` — accepted as in the other Mera functions; `pdf` prints nothing.
 
@@ -1383,7 +1385,7 @@ Plot it with [`amrplot`](@ref).
 info = getinfo(300, "/path/to/simulation")
 ov = amroverview(info)
 ov.table                                  # cells per level
-sum(select(ov.table, :cells))             # leaf cells of the whole output
+sum(ov.table.columns.cells)               # leaf cells of the whole output
 
 # how many cells would lmax = 10 give?
 filter(r -> r.level == 10, ov.table)
@@ -1783,7 +1785,7 @@ A machine-readable description of a simulation: which code, box and resolution, 
 
 A [`SimulationRecord`](@ref). Index it like a dictionary, e.g. `rec["physics"]["summary"]`.
 
-The `physics` part comes from the code's reader. For RAMSES it is read from the namelist and, when `makefile.txt` holds them, the makefile variables; the namelist values are cleaned (comments removed, `.true.` and numbers parsed). Its `summary` uses the same keys for every code: `hydro`, `mhd`, `gravity`, `particles`, `radiative_transfer`, `cooling`, `star_formation`, `feedback`, `sinks`; each is `false`, `true`, the settings of that process, or `nothing` when unknown.
+The `physics` part comes from the code's reader. For RAMSES it is read from the namelist and, when `makefile.txt` holds them, the makefile variables; the namelist values are cleaned (comments removed, `.true.` and numbers parsed). Its `summary` uses the same keys for every code: `hydro`, `mhd`, `gravity`, `particles`, `radiative_transfer`, `cooling`, `star_formation`, `feedback`, `sinks`; each is `false`, `true`, the settings of that process, or `nothing` when unknown (cooling, star formation and feedback of a RAMSES output without a `namelist.txt`).
 
 **Examples**
 
@@ -1936,7 +1938,7 @@ Not a replacement for [`getinfo`](@ref). With `read=false` the two report much t
 quicklookplot(q::QuickLookResult; kwargs...) -> Makie.Figure
 ```
 
-Render a [`QuickLookResult`](@ref) as a multi-panel dashboard that adapts to what was read: gas surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), face-on stellar and dark-matter surface density when particles are present, the ρ–T phase diagram, and a text census (cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; colormaps are the colorblind-safe viridis/inferno. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the figure is returned, so save it with `Makie.save("ql.png", fig)`.
+Render a [`QuickLookResult`](@ref) as a multi-panel dashboard that adapts to what was read: gas surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), stellar and dark-matter surface density along the same axes when particles are present, the ρ–T phase diagram, and a text census (cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; every panel has a colormap that is safe for colour-blind readers. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the figure is returned, so save it with `Makie.save("ql.png", fig)`.
 
 ```julia
 using CairoMakie
@@ -2001,7 +2003,7 @@ d.info.levelmax
 
   * `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every component the snapshot actually has, so a run without gravity simply returns fewer fields rather than failing.
   * `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
-  * `verbose`: passed through; defaults to Mera's global setting.
+  * `verbose::Bool = true`: print what is read.
   * any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work directly without a bundle. A keyword that none of them knows is an error.
 
 **Examples**
@@ -2689,17 +2691,18 @@ end
 
 ```julia
 @where table :column op value
-@where table expression_of_columns op value
+@where table expression_of_columns op expression_of_columns
 ```
 
 Keep the rows of a table whose columns satisfy one comparison.
 
-Column names are written as symbols and can be combined in an expression, e.g. `@where tbl abs((:cz - 0.5) * boxlen / 2^:level - cv) <= height`; other names are taken from the surrounding code. It works on the raw table (`gas.data`), in code units, and is mostly used inside [`@apply`](@ref) to chain several conditions. For a Mera object and derived quantities, use [`@filter`](@ref) or [`filterdata`](@ref).
+Column names are written as symbols and can be combined in an expression on both sides, e.g. `@where tbl abs((:cz - 0.5) * boxlen / 2^:level - cv) <= height`; other names are taken from the surrounding code. It works on the raw table (`gas.data`), in code units, and is mostly used inside [`@apply`](@ref) to chain several conditions. For a Mera object and derived quantities, use [`@filter`](@ref) or [`filterdata`](@ref).
 
 Returns the filtered table.
 
 ```julia
 dense = @where gas.data :rho >= 100.0
+fast  = @where gas.data abs(:vx) > abs(:vy) + abs(:vz)      # compares columns of the same row
 ```
 
 ### `construct_datatype`
@@ -3120,7 +3123,7 @@ Nothing is copied, so the folder needs no extra disk space. Running it again rep
   * `title`, `description`, `creators`, `license`, `keywords`: who made the analysis and under which license, as for [`datacite`](@ref): `creators` as `"Family, Given"` or `(name=…, orcid=…, affiliation=…)`, `license` as an SPDX identifier such as `"CC-BY-4.0"`. Missing ones are read from an `analysis.toml` in the folder (the same fields as `simulation.toml`, see [`meraproject`](@ref)); the title falls back to the folder name.
   * `simulation = nothing`: the simulation the analysis used: a folder, an `InfoType` or a [`SimulationRecord`](@ref). Its record is written to `simulation.json`.
   * `recursive::Bool = true`: include subfolders. Hidden files and folders are left out.
-  * `verify::Bool = true`: check each file against the SHA-256 in its sidecar, and warn about files that changed after they were written.
+  * `verify::Bool = true`: check each file against the SHA-256 in its sidecar, and warn about files that changed after they were written. This reads every file; `false` skips it, and files without a sidecar are then listed without a SHA-256.
   * `verbose::Bool = true`: print a summary.
 
 **Returns**
@@ -3154,12 +3157,12 @@ Nothing is installed and no network is needed: the first `julia --project=.` in 
 
 **Arguments**
 
-  * `dir::String`: the new folder. It may exist, but must not hold a `Project.toml` yet.
+  * `dir::String`: the new folder. It may exist, but must not hold a `Project.toml` yet. Any of the other files that is there already is kept.
 
 **Keywords**
 
   * `title::String = nothing`: the title of the analysis, stored in `analysis.toml`; defaults to the folder name.
-  * `ai::Bool = true`: write `AGENTS.md`. A file that exists already is not changed.
+  * `ai::Bool = true`: write `AGENTS.md`.
   * `verbose::Bool = true`: print the next steps.
 
 **Returns**
@@ -3196,122 +3199,69 @@ What [`simulationrecord`](@ref) returns: `data`, the record as an ordered dictio
 
 ### `convertdata`
 
-**Converts full simulation data into a compressed/uncompressed JLD2 format:**
+```julia
+convertdata(output::Int; datatypes=[:all], path="./", fpath="./", kwargs...)
+convertdata(output::Int, datatypes; path="./", fpath="./", kwargs...)
+```
 
-This function provides a comprehensive data conversion workflow for RAMSES simulation data, converting multiple data types into compressed JLD2 format with full benchmarking and  threading control capabilities. Snapshots of other codes read by a registered reader are converted too; they have no size per data type on disk, so the statistics use the size of the whole snapshot.
+Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which [`loaddata`](@ref) reads back much faster.
 
-**Features:**
-
-  * **Multi-datatype support**: Handles :hydro, :particles, :gravity, :clumps, :rt, :sinks data types
-  * **Threading control**: Configurable threading for performance optimization (excluding clumps)
-  * **Compression options**: Multiple compression algorithms with automatic selection
-  * **Spatial filtering**: Select specific data ranges with flexible unit support
-  * **Benchmarking**: Comprehensive timing and performance statistics storage
-  * **Progress tracking**: Optional progress bars and verbose output modes
-  * **Memory management**: Automatic memory cleanup and usage tracking
-
-**Data Processing Workflow:**
-
-1. **Configuration**: Parse arguments and setup threading/compression parameters
-2. **Data Loading**: Sequential loading of requested datatypes with optional threading
-3. **Data Writing**: Compressed storage to JLD2 format with timing measurements
-4. **Statistics**: Comprehensive benchmark and threading information storage
-
-function convertdata(output::Int; datatypes::Array{<:Any,1}=[missing], path::String="./", fpath::String="./", fname = "output*", compress::Any=nothing, comments::Any=nothing, lmax::Union{Int, Missing}=missing, xrange::Array{<:Any,1}=[missing, missing], yrange::Array{<:Any,1}=[missing, missing], zrange::Array{<:Any,1}=[missing, missing], center::CenterType=[0., 0., 0.], range*unit::Symbol=:standard, smallr::Real=0., smallc::Real=0., verbose::Bool=true, show*progress::Bool=true, max*threads::Int=Threads.nthreads(), myargs::ArgumentsType=ArgumentsType() )
-
-return statistics_dictionary
+The data types are read and written one after the other, so only one of them is in memory at a time. An existing file of the same name is replaced.
 
 **Arguments**
 
-**Required:**
+  * `output::Int`: the output number, e.g. `300` for `output_00300`.
+  * `datatypes`: one data type or a list of them, as the second argument or as a keyword: `:hydro`, `:gravity`, `:particles`, `:clumps`, `:rt` or `:sinks`. Left out, or with `:all`, every type that the snapshot has is converted. An unknown name is an error.
 
-  * **`output`:** RAMSES output number to convert
+**Keywords**
 
-**Optional Keywords:**
+Files:
 
-  * **`datatypes`:** Array of datatypes to convert. 
+  * `path::String = "./"`: the folder of the simulation, which holds `output_XXXXX/`.
+  * `fpath::String = "./"`: the folder to write to. It is created if it does not exist.
+  * `fname = "output_"`: the start of the file name; the five-digit output number follows.
+  * `compress`: LZ4 compression is on by default; `compress=false` switches it off.
+  * `comments`: a text stored with the data, e.g. a description of the simulation.
 
-      * Default: `[missing]` → converts all available data (:hydro, :gravity, :particles, :clumps, :rt, :sinks)
-      * Examples: `[:hydro, :particles]`, `[:hydro]`, `:particles`
-  * **`path`:** Path to RAMSES simulation folders (default: `"./"`).
-  * **`fpath`:** Output path for JLD2 files (default: `"./"`); created if it does not exist
-  * **`fname`:** Base filename for output files (default: `"output_"`)
+Selection, as in [`gethydro`](@ref):
 
-      * Final filename: `fname + output_number + ".jld2"`
-  * **`compress`:** Compression settings
+  * `lmax = info.levelmax`: the deepest level to read.
+  * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
+  * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  * `smallr::Real = 0`, `smallc::Real = 0`: raise densities and pressures below these values to them, in code units. `0` switches it off.
 
-      * Default: `nothing` → automatic LZ4 compression
-      * Options: `false` (no compression), `LZ4FrameCompressor()`, `Bzip2Compressor()`, `ZlibCompressor()`
-      * Requires: CodecZlib, CodecBzip2, or CodecLz4 packages for specific compressors
-  * **`comments`:** String description of the simulation (stored in file metadata)
-  * **`lmax`:** Maximum AMR level to process
+Speed and output:
 
-      * Default: `missing` → uses all available levels
-      * Limits data processing to specified refinement level
-  * **`xrange, yrange, zrange`:** Spatial selection ranges `[min, max]`
+  * `max_threads::Int = Threads.nthreads()`: the most threads to use for reading.
+  * `verbose::Bool = true`: print what is converted and the final statistics.
+  * `show_progress::Bool = true`: show progress bars.
+  * `myargs::ArgumentsType`: set `lmax`, the ranges, `center`, `range_unit`, `verbose` and `show_progress` in one object. A keyword given directly takes precedence.
 
-      * Default: `[missing, missing]` → full simulation box
-      * Units specified by `range_unit`, relative to `center`
-      * Zero-length ranges (min=max=0) converted to maximum extent
-  * **`center`:** Coordinate center for spatial ranges
+**Returns**
 
-      * Default: `[0., 0., 0.]` → simulation origin
-      * Special values: `[:bc]`, `[:boxcenter]` → box center
-      * Mixed: `[value, :bc, :bc]` → custom center per axis
-  * **`range_unit`:** Units for spatial ranges and center
+A `Dict` with the statistics, which are also stored in the file:
 
-      * Options: `:standard` (fractions of the box, 0 to 1), `:Mpc`, `:kpc`, `:pc`, `:mpc`, `:ly`, `:Au`, `:km`, `:cm`
-      * See `viewfields(info.scale)` for available unit conversions
-  * **`smallr`:** Lower density threshold (0 = inactive)
-  * **`smallc`:** Lower thermal pressure threshold (0 = inactive)
-  * **`max_threads`:** Threading control for data loading operations
+  * `"benchmark"`: processing time, compression ratio, the selection that was used.
+  * `"threading"`: the threads that were asked for and used.
+  * `"TimerOutputs"`: time, allocated bytes and calls of each step, as `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` and the same for `"writing"`.
+  * `"size"`: the sizes in bytes of the snapshot folder, the selected data, the data in memory and the file.
+  * `"viewdata"`: what [`viewdata`](@ref) says about the file.
 
-      * Default: `Threads.nthreads()` → uses all available Julia threads
-      * **Applied to**: :hydro, :gravity, :particles data loading
-      * **NOT applied to**: :clumps and :sinks data (single-threaded)
-      * Examples: `max_threads=4` (limit to 4 threads), `max_threads=1` (single-threaded)
-  * **`verbose`:** Enable detailed console output (default: `true`)
-  * **`show_progress`:** Enable progress bars during data loading (default: `true`)
-  * **`myargs`:** Pre-configured ArgumentsType struct to override multiple parameters
+**Examples**
 
-**Return Value:**
+```julia
+julia> convertdata(300; path="simulation/", fpath="mera_files/");       # everything it has
 
-Returns a comprehensive statistics dictionary containing:
+julia> convertdata(300, [:hydro, :particles]; path="simulation/", fpath="mera_files/", max_threads=4);
 
-  * **`TimerOutputs`**: time, allocated bytes and calls of each reading and writing step, as `"reading" => Dict("hydro" => (time_s, allocated_bytes, calls), ...)` (the key keeps its old name)
-  * **`threading`**: Threading configuration and system information
-  * **`benchmark`**: Performance metrics, compression ratios, processing times
-  * **`viewdata`**: Metadata about the converted dataset
-  * **`size`**: Memory usage and file size information
+julia> stats = convertdata(300, :hydro; path="simulation/", fpath="mera_files/",
+                           xrange=[-10, 10], yrange=[-10, 10], center=[:bc], range_unit=:kpc);
 
-**Method Overloads:**
+julia> stats["benchmark"]["total_processing_time_seconds"]
+```
 
-  * `convertdata(output::Int64; ...)` → Full parameter interface
-  * `convertdata(output::Int64, datatypes::Vector{Symbol}; ...)` → Direct datatype specification
-  * `convertdata(output::Int64, datatypes::Symbol; ...)` → Single datatype conversion
-
-**Threading Behavior:**
-
-  * **Threaded operations**: File-level parallelism for :hydro, :gravity, :particles
-  * **Single-threaded**: :clumps and :sinks data processing (threading not beneficial)
-  * **Thread safety**: All operations use thread-safe file I/O and memory management
-  * **Performance**: Optimal threading automatically balances CPU files across threads
-
-**Usage Examples:**
-
-**Convert all datatypes with default settings and available threads**
-
-stats = convertdata(42, path, fpath)
-
-**Convert specific datatypes with threading control**
-
-stats = convertdata(42, [:hydro, :particles], path="source/folder", fpath="export/folder", max_threads=4)
-
-**Spatial selection with different compression**
-
-stats = convertdata(42, xrange=[-10, 10], yrange=[-10, 10], range*unit=:Mpc, compress=Bzip2Compressor(), max*threads=8)
-
-Access performance statistics println("Total time: ", stats["benchmark"]["total*processing*time*seconds"]) println("Compression ratio: ", stats["benchmark"]["compression*ratio"]) println("Threads used: ", stats["threading"]["effective_threads"])
+See also [`loaddata`](@ref), [`viewdata`](@ref), [`savedata`](@ref), [`batch_convert_mera`](@ref).
 
 ### `batch_convert_mera`
 
@@ -3817,13 +3767,13 @@ savemovie(m::MeraMovie, file="movie.gif"; colormap=:fire, log=true, colorrange=:
           verbose=true) -> file
 ```
 
-Write a [`MeraMovie`](@ref) to an **animated GIF** (`file`), using FileIO with ImageMagick (no extra package needed). Each frame is normalised over a colour range and mapped through a colormap.
+Write a [`MeraMovie`](@ref) to an **animated GIF** (`file`), using FileIO with ImageMagick (no extra package needed). Each frame is normalised over a colour range and mapped through a colormap. In the picture x runs to the right and y upwards, as in a plot.
 
-  * `colormap` — `:fire` (default) or `:gray`, or a function `t∈[0,1] -> (r,g,b)`.
-  * `log` — map `log10` of the (positive) values (default; good for density).
-  * `colorrange` — `:global` (one range across all frames — steady brightness), `:perframe`, or an explicit `(lo, hi)` (already in log space when `log=true`).
-  * `clip` — drop this lower/upper quantile fraction when auto-computing the range.
-  * `fps` — playback frame rate of the GIF.
+  * `colormap`: `:fire` (default), `:gray`, a name from ColorSchemes such as `:inferno`, or a function `t∈[0,1] -> (r,g,b)`.
+  * `log`: map `log10` of the values (default; good for density). Pixels with 0 or less have no logarithm and get the lowest colour, so use `log=false` for a signed quantity such as a velocity.
+  * `colorrange`: `:global` (one range across all frames, steady brightness), `:perframe` (each frame its own), or an explicit `(lo, hi)`, which is in log space when `log=true`.
+  * `clip`: the two quantiles between which an automatic range lies, e.g. `(0.01, 0.999)`.
+  * `fps`: playback frame rate of the GIF.
 
 **Tags (per-frame labels).** Pass `tags` to label each frame:
 
@@ -3898,7 +3848,7 @@ makethumb("media/preview.gif", "media/my_recipe_thumb.png"; frame=0.25)
 makethumb("media/wide_strip.png", "card.png"; mode=:crop, anchor=:top)
 ```
 
-See also [`Gallery and shared workflows`](@ref Gallery-and-shared-workflows) for how these are used, and `savefits` for exporting the data rather than a picture.
+See also [`Gallery and shared workflows`](@ref Gallery-and-shared-workflows) for how these are used, and [`exportdata`](@ref) for exporting the data rather than a picture.
 
 ## Multi-Threading API Reference
 
@@ -3908,7 +3858,7 @@ See also [`Gallery and shared workflows`](@ref Gallery-and-shared-workflows) for
 show_threading_info()
 ```
 
-Display information about Julia threading configuration and recommendations.
+Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
 
 Returns `nothing`.
 
@@ -3918,76 +3868,30 @@ Returns `nothing`.
 benchmark_projection_hydro(gas_data, thread_counts::Vector{Int}, n_runs::Int=10, output_file::String="") → Dict
 ```
 
-Execute comprehensive AMR hydro projection benchmark with robust statistical analysis.
+Time projections of your gas data at several thread counts, and save the results.
 
-This function serves as the main coordinator for hydro projection performance testing. It performs AMR structure analysis, data quality validation, executes both single-variable and multi-variable projection benchmarks across specified thread counts, and exports results in multiple formats with comprehensive statistical analysis.
+Two tests run at each thread count, both along z at the full resolution of the data:
 
-**Benchmark Methodology**
-
-  * **Single-Variable Test**: Surface density projection (:sd → Msun/pc²)
-  * **Multi-Variable Test**: 10 simultaneous variable projections:    vars = [:v, :σ, :σx, :σy, :σz, :vr*cylinder, :vϕ*cylinder, :σr*cylinder, :σϕ*cylinder, :cs]
-  * **Statistical Robustness**: several repetitions per configuration with coefficient of variation
-  * **Quality Control**: Success rate monitoring (>80% threshold for reliable data)
-  * **Memory Profiling**: Peak memory usage and garbage collection analysis
-
-**Threading Analysis**
-
-Evaluates performance across thread counts with derived metrics:
-
-  * **Speedup**: Performance improvement vs single-threaded execution
-  * **Efficiency**: Speedup per thread (percentage of ideal scaling)
-  * **Memory Scaling**: Memory usage patterns across thread configurations
-
-**Output Files Generated**
-
-  * `{output_file}.csv`: Structured data for spreadsheet analysis and plotting
-  * `{output_file}.json`: Machine-readable structured data for programmatic access
-  * `{output_file}_summary.txt`: Human-readable performance report with insights
+  * one variable: the surface density `:sd`. The work is divided by variable, so this one does not gain from threads.
+  * ten variables in one call: `:v`, `:σ`, `:σx`, `:σy`, `:σz`, `:vr_cylinder`, `:vϕ_cylinder`, `:σr_cylinder`, `:σϕ_cylinder`, `:cs`. Each thread projects some of them.
 
 **Arguments**
 
-  * `gas_data`: HydroDataType object from loaddata() or gethydrodata()
-  * `thread_counts::Vector{Int}`: Thread counts to benchmark [1, 2, 4, 8, 16, ...]
-  * `n_runs::Int=10`: Statistical repetitions per configuration (10 for robust analysis)
-  * `output_file::String=""`: Output filename base (auto-generated timestamp if empty)
+  * `gas_data`: gas data from [`gethydro`](@ref) or [`loaddata`](@ref).
+  * `thread_counts`: the thread counts to test, e.g. `[1, 2, 4, 8]`. The first one is the reference of the speedup, so begin with 1. Julia has to be started with as many threads (`julia -t 8`).
+  * `n_runs`: timed projections for each test.
+  * `output_file`: the name of the files to write, without an ending. By default `benchmark_results_<date and time>` in the current folder.
 
 **Returns**
 
-Dictionary containing complete benchmark results with keys:
+A `Dict` with one entry per test in each of its vectors: `n_threads`, `test_type`, `mean_time`, `std_time`, `min_time`, `max_time` (seconds), `coefficient_variation` (`std_time / mean_time`), `mean_memory` (GiB allocated by one projection), `mean_gc_time`, `speedup`, `efficiency` (speedup per thread), `success_rate` and `n_runs`.
 
-  * `n_threads`, `test_type`, `mean_time`, `std_time`, `speedup`, `efficiency`
-  * `mean_memory`, `success_rate`, `min_time`, `max_time`, `n_runs`
-
-**Example Usage**
+The same is written to `<output_file>.csv`, `<output_file>.json` and `<output_file>_summary.txt`.
 
 ```julia
-# Load RAMSES hydro data
-gas_data = loaddata(300, "/path/to/ramses/output/", :hydro)
-
-# Run comprehensive benchmark (single + multi-variable)
-results = benchmark_projection_hydro(gas_data, [1, 2, 4, 8, 16], 10, "performance_test")
-
-# Results saved as:
-# - performance_test.csv (for plotting with plot_results.jl)
-# - performance_test.json (for programmatic analysis)  
-# - performance_test_summary.txt (human-readable report)
+gas = gethydro(getinfo(300, "/path/to/simulation"))
+results = benchmark_projection_hydro(gas, [1, 2, 4, 8], 5, "my_bench")
 ```
-
-**Performance Insights**
-
-The benchmark automatically analyzes threading efficiency and provides guidance:
-
-  * Identifies optimal thread counts for your system and data size
-  * Detects threading bottlenecks and memory constraints
-  * Quantifies single vs multi-variable projection performance differences
-  * Provides statistical confidence intervals for all measurements
-
-**Integration Workflow**
-
-1. **Data Loading**: Use Mera's loaddata() for your RAMSES simulation
-2. **Benchmarking**: Execute this function with desired thread counts
-3. **Visualization**: Use plot_results.jl to create performance dashboards
-4. **Analysis**: Review summary.txt for optimization recommendations
 
 ### `run_reading_benchmark`
 
@@ -4048,9 +3952,9 @@ run_merafile_benchmark(path, output, num_repeats=10)
 
 Time repeated reads of a compressed mera/JLD2 file and print the resulting statistics.
 
-Used to produce the Mera-Files reading benchmark in the documentation. It reads the same output `num_repeats` times, so point it at a small dataset.
+Used to produce the Mera-Files reading benchmark in the documentation. The file is read once before the clock starts, so the times hold no compilation, and then `num_repeats` times: point it at a small dataset.
 
-Returns `(stats, t_total, t_hydro, t_gravity, t_particles)`: a `Dict` of statistics and the read time of each repetition, in seconds.
+Returns `(stats, t_total, t_hydro, t_gravity, t_particles)`: a `Dict` with the mean and the standard deviation of each (`"hydro_mean"`, `"hydro_std"`, ..., `"total_mean"`, `"total_std"`), and the times of all repetitions in seconds. They are `NaN` for data the file does not hold.
 
 ### `benchmark_conversion`
 
@@ -4066,15 +3970,15 @@ The break-even is the number to act on. Below it, read the RAMSES output directl
 
 **Keywords**
 
-  * `merapath`: where to write the MERA file. Defaults to a temporary directory, which is left in place so you can inspect or delete it.
+  * `merapath`: where to write the MERA file. It stays there, so you can go on with it; with `lmax` or a selection it holds only that part of the output. A MERA file of this output that is already in the folder is not touched, the benchmark then writes into the subfolder `benchmark`. Defaults to a temporary directory, which Julia deletes when it ends.
   * `components`: which of `:hydro`, `:gravity`, `:particles` to include. Defaults to every component the snapshot actually has, so a run without gravity is fine.
   * `lmax`, and any selection keyword (`xrange`, `center`, `range_unit`), forwarded to the readers. Without them the conversion reads the whole box, which on a large snapshot is slow and not comparable with a sweep that was capped.
-  * `runs`: how many times to read the MERA file back. The first is reported separately because it carries compilation; the warm figure is the minimum of the rest.
+  * `runs`: how many times to read the MERA file back. The first is reported separately, the warm figure is the minimum of the rest.
   * `verbose`: print the report. The values are returned either way.
 
 **Returns**
 
-A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`, `warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven` and `components`. `breakeven` is `NaN` when the MERA file is not faster to read, as on a very small snapshot.
+A `NamedTuple` with `read_time`, `write_time`, `convert_total`, `first_read`, `warm_read`, `size_ramses`, `size_mera`, `size_ratio`, `breakeven`, `components` and `merafile`. `breakeven` is `NaN` when the MERA file is not faster to read, as on a very small snapshot.
 
 ```julia
 # on your own simulation
@@ -4113,7 +4017,7 @@ A high `ncpu` is the interesting case: the per-file parsing that a MERA file avo
 
 **Keywords**
 
-  * `merapath`: where to write the MERA file in step 4. Give it a real filesystem, not a small `/tmp`.
+  * `merapath`: where to write the MERA file in step 4. Give it a real filesystem, not a small `/tmp`. The file stays there. A MERA file of this output that is already in the folder is not touched, the benchmark then writes into the subfolder `benchmark`.
   * `components`: which components to convert. Defaults to every component the snapshot has, so the comparison covers the whole dataset. Pass `[:hydro]` on a snapshot too large to hold all components in memory at once.
   * `lmax`: cap the refinement level when reading. The honest way to benchmark a box too large to read whole.
   * `runs`: repetitions per timed measurement.
@@ -4125,7 +4029,7 @@ A high `ncpu` is the interesting case: the per-file parsing that a MERA file avo
 
 **Returns**
 
-A `NamedTuple` with `info`, `nfiles_total`, `bytes`, `filesystem`, `storage`, `reading`, `conversion` and `reportfile`. Stages not run are `nothing`.
+A [`BenchmarkReport`](@ref) with `info`, `nfiles_total`, `bytes`, `filesystem`, `storage`, `reading`, `conversion`, `sweep` and `reportfile`. Stages not run are `nothing`.
 
 ```julia
 using Mera
@@ -4157,7 +4061,7 @@ Every level runs in its own Julia process, so peak memory is measured cleanly ra
 
 **Keywords**
 
-  * `levels`: which levels to measure. Defaults to `6:levelmax`.
+  * `levels`: which levels to measure. By default all from 6, or from `levelmin` if that is higher, to `levelmax`.
   * `runs`: repeats per measurement inside each level.
   * `components`: passed through; defaults to every component the snapshot has.
   * `max_threads`: thread ceiling; defaults to the job's allocation.
@@ -4336,6 +4240,7 @@ File Attachments (optional):
   * image_path: Single image file to attach
   * attachments: Vector of file paths to attach (multiple files)
   * attachment_folder: Path to folder - all image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
+  * file*pattern: Regular expression for the files of attachment*folder, if you want others than the images
   * max*attachments: Maximum number of files to attach when using attachment*folder (default: 10)
   * max*file*size: Maximum file size in bytes for non-image attachments (default: 25*000*000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits – typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
 
@@ -4489,9 +4394,9 @@ Convenience function for common research workflows where you want to share multi
 **Parameters:**
 
   * msg: Message to send
-  * folder: Path to folder containing files to attach
-  * file_pattern: Pattern to match files (default: images only)
-  * max_files: Maximum number of files to attach (default: 10)
+  * source: Folder with the files to attach, or a list of files
+  * file_pattern: Regular expression for the files of the folder (default: images only)
+  * max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
   * zulip_channel: Zulip channel/stream name (default: "results")
   * zulip_topic: Zulip topic name (default: "Analysis Results")
 
@@ -4825,14 +4730,14 @@ See also: [`projection`](@ref), [`@loadall`](@ref).
 ### `periodic_recenter`
 
 ```julia
-periodic_recenter(m; center=[0., 0., 0.], direction=:z, range_unit=:standard, verbose=verbose_mode)
+periodic_recenter(m; center=[0., 0., 0.], direction=:z, range_unit=:standard, verbose=true)
 ```
 
 Roll a projection so that `center` sits in the middle of the map.
 
 On a periodic run a structure on a box face appears split across opposite edges of a projection. This shifts the map around the periodic boundary so it appears whole, and relabels `extent` and `cextent` so both are measured from `center`, which is then at `(0, 0)`.
 
-The shift is by whole pixels, so no value is altered and no interpolation happens: the sum over the map, and hence any total it represents, is unchanged. Only the frame moves.
+The shift is by whole pixels, so no value is altered and no interpolation happens: the sum over the map, and hence any total it represents, is unchanged. Only the frame moves. The map has to cover the whole box on an axis that is shifted; a map of a part is refused.
 
 `center` follows the usual convention: box fractions with `range_unit=:standard` (the default), or a physical length with `range_unit=:kpc` and friends. `[:bc]` means the box centre. A shift is only meaningful on an axis that actually wraps; if `getinfo` determined the run is not periodic, this warns rather than refusing, since the map may have come from somewhere else.
 
@@ -4920,7 +4825,7 @@ volumeorbit(gas, quantity; angles=0:2:358, sweep=:azimuth, inclination=70, axis=
 
 Render a turning sequence with one fixed look and one fixed frame, ready for a movie.
 
-Like [`rotation_sequence`](@ref) it selects a **sphere** around `center`, so every frame shares the same field of view and the object does not appear to zoom. The look is resolved once from the first angle (or taken from `look=`), so colours and opacity do not flicker.
+Like [`rotation_sequence`](@ref) it selects a **sphere** around `center`, so every frame shares the same field of view, every frame has the same size, and the object does not appear to zoom. The look is resolved once from the first angle (or taken from `look=`), so colours and opacity do not flicker. `aperture=:circle` shows the sphere as a disc with empty corners; `aperture=:square` fills the square of ±`fov`.
 
 ```julia
 frames = volumeorbit(gas, :rho; unit=:nH, angles=0:2:358, inclination=70,
@@ -4955,7 +4860,7 @@ Each keyframe is a named tuple; anything you leave out keeps its previous value:
 | `fov`                                      | half the width of the picture, in `fov_unit`; smaller means closer |
 | `center`                                   | where the camera looks, `[x, y, z]` in `fov_unit`, or `[:bc]`      |
 
-Angles and centres are interpolated in a straight line, the field of view geometrically (so a zoom runs at a constant rate), and `smooth=true` eases each segment in and out. `loop=true` returns to the first keyframe at the end, for a movie that repeats without a jump.
+Angles and centres are interpolated in a straight line, the field of view geometrically (so a zoom runs at a constant rate), and `smooth=true` eases each segment in and out. `loop=true` returns to the first keyframe at the end, for a movie that repeats without a jump. `axis=:angmom` takes the spin axis of the gas in the first frame and keeps it for the whole path.
 
 ```julia
 frames = volumepath(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), tau_unit_length=[300, :pc],
@@ -4973,7 +4878,7 @@ moviefromframes("frames", "path.gif"; fps=30)
 
 The camera is orthographic: it looks at the object from outside and cannot fly through it. For a camera inside the gas you need a perspective renderer.
 
-The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first keyframe. `res` is the number of pixels across every frame. `supersample`, `verbose` and `max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders frames concurrently with one thread each.
+The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first keyframe. `res` is the number of pixels across every frame. `aperture=:square` fills the frame, `:circle` leaves its corners empty. `supersample`, `verbose` and `max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders frames concurrently with one thread each.
 
 For a plain turn around an object use [`volumeorbit`](@ref), which needs no keyframes.
 
@@ -5020,7 +4925,7 @@ The result is the 2-D **footprint** of that level's cells (collapsed along `dire
 
 (The two coincide when the refined region is a column-aligned box, and differ for irregular refinement.)
 
-**Off-axis** views work too: pass the same view keywords as [`projection`](@ref) — `los`/`up`, `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or `direction=:faceon`/`:edgeon`. Each cell centre is projected through the camera basis and drawn as a cell-sized square (an approximate indicator; the true tilted-cube silhouette is a hexagon). Off-axis overlays are *not* edge-de-duplicated, so on dense AMR pick a coarser `level` or a sub-region to keep the segment count manageable.
+**Off-axis** views work too: pass the same view keywords as [`projection`](@ref) — `los`/`up`, `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or `direction=:faceon`/`:edgeon`. For a map made with `angmom_radius` or a `mask`, pass its own view, `los=p.los, up=p.up`. Each cell centre is projected through the camera basis and drawn as a cell-sized square (an approximate indicator; the true tilted-cube silhouette is a hexagon). Off-axis overlays are *not* edge-de-duplicated, so on dense AMR pick a coarser `level` or a sub-region to keep the segment count manageable.
 
 Returns a NamedTuple: `segments` (a `Vector{NTuple{4,Float64}}` of `(x1,y1,x2,y2)` in the plane coordinates and `unit`), `extent` `[xmin,xmax,ymin,ymax]`, and the `level` used. Plot with `linesegments!` — or, after `using Makie`, the convenience `gridoverlay!(ax, go)`.
 
@@ -5088,7 +4993,7 @@ Region:
 View (give one of these ways; without any, the axis-aligned view runs):
 
   * `direction::Symbol = :z`: `:x`, `:y`, `:z`, or `:faceon`/`:edgeon` for a disc, oriented by its angular momentum.
-  * `inclination`, `azimuth`, `axis`: tilt the view away from a reference `axis` (`:z` by default, `:angmom` for the object's own spin, or a vector) and turn it about that axis. `position_angle` rolls the finished image. `angle_unit = :deg` (or `:rad`).
+  * `inclination`, `azimuth`, `axis`: tilt the view away from a reference `axis` (`:z` by default, `:angmom` for the object's own spin, or a vector) and turn it about that axis. `axis` alone looks down that axis. `position_angle` rolls the finished image. `angle_unit = :deg` (or `:rad`).
   * `los`, `up`: the line of sight as a vector, and optionally the up direction of the image.
   * `theta`, `phi`: spherical angles of the line of sight; deprecated since 1.8, removed in 2.0.
   * `angmom_radius = [r, unit]`: compute the `:angmom`, `:faceon` and `:edgeon` orientation from a sphere about `center` only.
@@ -5191,11 +5096,11 @@ project(info::InfoType, var [, unit]; vars=auto, lmax=…, kwargs...)   # load h
 project(path::AbstractString, output::Integer, var [, unit]; kwargs...)  # getinfo + load + project
 ```
 
-**One-call projection.** A high-level convenience that loads the data (when given an `InfoType` or a `path`+`output`) and projects in a single call — the ergonomic equivalent of `yt.ProjectionPlot(ds, "z", field)`.
+**One-call projection.** A high-level convenience that loads the data (when given an `InfoType` or a `path`+`output`) and projects in a single call.
 
-  * **Smart resolution** — if `res` is not given it defaults to `2^lmax` *capped at 1024*, so a deep AMR run doesn't silently allocate an enormous map (pass `res=` to override; a note is printed when capped).
-  * **Loading** — reads the full hydro state by default (fast); restrict with `vars=[:rho]` if you know exactly what the projection (and its weighting / view) needs.
-  * All other keywords (`direction`, `los`, `center`, `range_unit`, `weight`, `mode`, `pxsize`, …) are forwarded to [`projection`](@ref); the return value is the same map object.
+  * **Smart resolution** — if neither `res` nor `pxsize` is given, `res` is `2^lmax` *capped at 1024*, so a deep AMR run doesn't silently allocate an enormous map (pass `res=` to override; a note is printed when capped).
+  * **Loading** — reads only the variables that `var`, the weighting and the view need, or the full hydro state if Mera cannot tell; `vars=[:rho]` names them yourself.
+  * All other keywords (`direction`, `los`, `center`, `range_unit`, `weighting`, `mode`, `pxsize`, …) are forwarded to [`projection`](@ref); the return value is the same map object.
 
 `verbose=true` prints what is read and a note when the default resolution is coarser than the finest level.
 
@@ -5216,7 +5121,7 @@ julia> struct MyKernel <: Mera.SPHKernel end
 
 julia> Mera.kernel_shape(::MyKernel, q) = max(1 - q / 2, 0)^3      # zero from q = 2 on
 
-julia> projection(gas, :sd; weighting=:sph, sph_kernel=MyKernel());
+julia> projection(part, :sd; weighting=:sph, sph_kernel=MyKernel());
 ```
 
 ### `kernel_shape`
@@ -5894,7 +5799,7 @@ CombinedCard(datatypes, compute; unit=:fraction, label="combined")
 CombinedCard(datatypes; unit=:fraction, label="combined") do datas … end
 ```
 
-A cross-datatype scalar card. `compute(datas)` receives a `Dict{Symbol,Any}` of the read data objects for `datatypes` and returns a number. Computed only if all `datatypes` are present. See the built-ins [`baryon_fraction`](@ref) and [`clump_mass_fraction`](@ref).
+A cross-datatype scalar card. `compute(datas)` receives a `Dict{Symbol,Any}` of the read data objects for `datatypes` and returns a number. `:stars` and `:dm` give the stars and the dark matter among the particles. Computed only if all `datatypes` are present. See the built-ins [`baryon_fraction`](@ref) and [`clump_mass_fraction`](@ref).
 
 ### `CompilationInfoType`
 
@@ -6145,7 +6050,7 @@ ProjectionCard(kind, var; unit=:standard, weight=:mass, res=256, pxsize=nothing,
 
 A [`projection`](@ref) card (surface-density / mass-weighted map) for a [`ReportPlan`](@ref).
 
-Resolution is set either by `res` (pixels per side) or by `pxsize=[value, unit]` (physical size of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. Because a card is built before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report` runs — `estimate`/`preview` therefore resolve it against the box at that point.
+Resolution is set either by `res` (pixels per side) or by `pxsize=[value, unit]` (physical size of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. `weight` is what a mean along the line of sight is weighted by. With `:mass`, particles that carry a size of their own are smoothed over it, as in [`projection`](@ref); for particles `:sph` and `:voronoi` are possible as well. Because a card is built before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report` runs — `estimate`/`preview` therefore resolve it against the box at that point.
 
 ### `Provenance`
 
@@ -6161,7 +6066,7 @@ Reproducibility record returned by [`provenance`](@ref): `mera_version`, `mera_b
 QuickLookResult
 ```
 
-Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used` (level actually read, `nothing` for a header-only call), `ncells` (cells read), `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple` of surface-density projections: gas `x, y, z`, face-on `stars`/`dm` when particles are present, plus a face-on magnetic-field map `bmag` (μG) on an MHD run, or `nothing`), `phase` (the ρ–T histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary` (a `NamedTuple` of facts + estimates).
+Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used` (level actually read, `nothing` for a header-only call), `ncells` (cells read), `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple` of surface-density projections: gas `x, y, z`, and with particles `stars` and `dm` face-on and `stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary` (a `NamedTuple` of facts + estimates).
 
 ### `QuickReport`
 
@@ -6183,7 +6088,9 @@ The M6 quintic spline (Morris 1996), smoother than the cubic spline. Name: `sph_
 
 Abstract supertype of the recipe cards you compose into a [`report`](@ref).
 
-A card describes one panel — what to compute and how to draw it — and its concrete type selects which Mera function runs. `ProjectionCard` is the most common; others cover phase diagrams, profiles and scalars. Build a list of cards and hand it to `report`.
+A card describes one panel, what to compute and how to draw it, and its concrete type selects which Mera function runs. `ProjectionCard` is the most common; others cover phase diagrams, profiles and scalars. Build a list of cards and hand it to `report`.
+
+The first argument of a card says what it is about: `:hydro`, `:particles`, `:stars` or `:dm` (the stars or the dark matter among the particles), `:gravity`, `:rt` or `:clumps`.
 
 ### `ReportPlan`
 
@@ -6215,7 +6122,7 @@ Returned by [`getrt`](@ref). Same AMR leaf-cell structure as hydro, carrying the
 SFRCard(kind=:particles; tbinsize=10.0, trange=[0.0,missing], unit=:Msol_yr, mode=:none, mass=:auto, mask=nothing, label="")
 ```
 
-A star-formation-history card ([`sfr`](@ref)). `mode=:probability` gives the normalised SFH (a fraction); `mass=:auto` prefers a stored initial-mass field; `mask=obj->BitVector` subselects.
+A star-formation-history card ([`sfr`](@ref)), in M⊙/yr, the only `unit` there is. `mode=:probability` gives the normalised SFH (a fraction); `mass=:auto` prefers a stored initial-mass field; `mask=obj->BitVector` subselects.
 
 ### `ScalarCard`
 
@@ -6223,7 +6130,7 @@ A star-formation-history card ([`sfr`](@ref)). `mode=:probability` gives the nor
 ScalarCard(kind, var; reduce=:sum, unit=:standard, fraction=false, relative_to=nothing, mask=nothing, label="")
 ```
 
-A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`). `fraction=true` divides by the total of `relative_to` (or `var`); `mask=obj->BitVector` restricts the rows.
+A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`); `mask=obj->BitVector` restricts the rows. `fraction=true` divides by the total of `relative_to` (or `var`) over all rows, and with `reduce=:count` by the number of all rows.
 
 ### `ScalesType001`
 
@@ -6322,7 +6229,7 @@ Returns a `CombinedCard`, to pass to [`report`](@ref).
 calibrate!(output; path=".", budget=200_000) -> CostModel
 ```
 
-Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients. ~0.5–3 s, once. (The model also self-calibrates passively after every real [`report`](@ref).)
+Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients. The report runs twice, and only the second run counts: the first one includes the time to compile. A few seconds, once. (The model also self-calibrates passively after every real [`report`](@ref).)
 
 `verbose=true` prints the report runs and the calibrated correction.
 
@@ -6475,7 +6382,7 @@ list_fields(:hydro)                 # only the fields you added
 list_fields(:hydro; builtin=true)   # built-in registry fields ∪ your custom fields
 ```
 
-Note: `builtin=true` reflects the dependency registry, which covers most but not every built-in quantity (a few specialised fields, e.g. some RT-ionization variables, are computed directly in `getvar` without a registry entry). For the full human-readable catalogue call `getvar()` with no arguments.
+Fields that depend on the run are not in this list: the photon groups of an RT run, its ionization fractions, and what follows from them (`:Gamma_HI`, `:n_e`, …). `list_fields(data)` with a loaded object names them as well. `getvar()` without arguments prints a catalogue of everything.
 
 ```julia
 list_fields(data; io=stdout) -> Vector{NamedTuple}
@@ -6489,6 +6396,8 @@ Each entry is `(name, available, missing, using_optional, note)`:
   * `missing` — the required columns that are absent, and `:cosmological_run` for a field that only such a run has (empty when `available`);
   * `using_optional` — optional columns that ARE loaded and will therefore be used;
   * `note` — the variant description, when the field has one.
+
+Quantities that need a second object (`:Fg` and `:gravitational_energy` need the gas, `:photoionizations` and `:ionization_balance` as well) are not listed.
 
 This exists because a field's *value* can depend on what was loaded, not only on the snapshot. `getvar(gas, :T)` takes μ from `:ne` when present and falls back to a neutral-primordial μ ≈ 1.22 otherwise — up to a factor ~2 apart for ionised gas — so the same call on the same snapshot gives different temperatures depending on the `vars=` used at load time. This is the only place that says so.
 
@@ -6523,15 +6432,15 @@ Reload a [`ClumpCatalog`](@ref) written by [`save_clumps`](@ref).
 ### `load_synthetic_clumps`
 
 ```julia
-load_synthetic_clumps(file_or_dir="."; download=false, url=Mera.SYNTH_URL) -> NamedTuple
+load_synthetic_clumps(file_or_dir="."; download=false, url=nothing) -> NamedTuple
 ```
 
 Load the synthetic clump field, returning `(; gas, particles, truth)`. `file_or_dir` is either the `.jld2` file itself or a directory containing `mera_synthetic_clumps.jld2`.
 
-With `download=true` the file is fetched from `url` (the GitHub release asset) when it is not already present locally. The stored objects are standard Mera data types, so every Mera verb (`getvar`, `projection`, `clumpfind`, …) works on them — `using Mera` is all that is needed.
+With `download=true` a missing file is made first: built on the spot, which takes a few seconds and gives the same field as [`synthetic_clumps`](@ref), or fetched from `url` when one is given. The stored objects are standard Mera data types, so every Mera verb (`getvar`, `projection`, `clumpfind`, …) works on them.
 
 ```julia
-D = load_synthetic_clumps(tempdir(); download=true)   # fetch once, then load
+D = load_synthetic_clumps(tempdir(); download=true)   # makes the file once, then loads it
 clumpfind(D.gas, ThresholdFoF(:rho; threshold=5.0, linking_length=2.0/2^7))
 ```
 
@@ -6618,7 +6527,7 @@ Zero-I/O dry run: print the read level, predicted cells, and an [`estimate`](@re
 ```julia
 profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
         edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
-        xunit=:standard, unit=:standard, center=[:bc], range_unit=:standard,
+        xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
         quantiles=[0.16, 0.5, 0.84], mask=[false],
         bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 ```
@@ -6628,6 +6537,7 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
   * `weight` — `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative** (negative summed weights make the weighted mean/std/quantiles ill-defined → `NaN`). Mass/volume weighting works for any data type that has that field (`:volume` is grid-only; particles use `:mass`).
   * `center`/`center_unit` — reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`). `range_unit` is accepted as a back-compat alias of `center_unit`.
   * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units.
+  * `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and `unit` does the same.
   * `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is clamped to the smallest positive value, and non-positive values are dropped with a warning (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless number, 0.1 = ten bins per decade), not a width in `xunit`.
   * `bootstrap=N` (>0) — also return **bootstrap confidence intervals** for the per-bin mean and median by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife) — meant for modest counts.
   * `quantiles` — percentile levels for the per-bin weighted quantiles (default 16/50/84%).
@@ -6639,7 +6549,7 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass — the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
 
-Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -6700,7 +6610,7 @@ Render a [`QuickReport`] to a backend: `:ascii` (text dashboard, default), `:jld
 
 Keywords per backend: `io` (default `stdout`) for `:ascii`; `filename` (default `"quickreport.jld2"`) for `:jld2`; for `:file`, `prefix` (default `"quickreport"`) and `mode`, which is `:bundle` (writes `<prefix>.jld2` and `<prefix>_summary.txt`) or `:dir` (a folder `<prefix>` with `report.jld2` and `summary.txt`). `verbose=true` prints where it was written.
 
-Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:file` the named tuple `(jld2, summary)` of the written files; for `:plot` the figure.
+Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:file` the named tuple `(jld2, summary)` of the written files, or the folder with `mode=:dir`, which also holds one picture per card and needs a Makie backend; for `:plot` the figure.
 
 ### `report`
 

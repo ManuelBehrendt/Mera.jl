@@ -197,7 +197,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 2. **The region constructors are lowercase.** `sphere`, `cylinder`, `cuboid`,
    `sphericalshell`, `cylindricalshell`. Capitalized `Sphere`/`Cylinder` are not exported,
    because Makie exports those names too and a name exported by two loaded packages binds to
-   neither. The types are still reachable as `Mera.Sphere` for dispatch.
+   neither. The types are still reachable as `Mera.Sphere` for dispatch. Three names still clash:
+   `timeseries` and `Dendrogram` with Makie, `phase` with Images. In a script that loads both, write
+   `Mera.timeseries(...)` or add `using Mera: timeseries`; the bare name gives an `UndefVarError`.
 3. **`projection` does honour cell fractions.** It reaches mass through `getvar`, so a map of a
    split subregion totals exactly what `msum` reports (with `fov`, only when `split=true`).
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when
@@ -280,6 +282,12 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    `setcomposition!`, changed on the way through a Mera file. `:NH_cm2` counted all the mass as
    hydrogen (1/0.76 too high). `stars=false` kept the stars of old cosmological outputs.
    `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
+   A map of a region cut with `periodic=true` across a face held one end of it only, and the inverse
+   of such a cuboid counted cells twice. `sfr` lost the stars of the last time step when the last bin
+   ended there. `timeseries(...; mera_files=true)` ignored the region. `profile(gas, :r_sphere;
+   unit=:Msol)` without a second quantity stayed in code units. `axis=:angmom` without `inclination`
+   showed the view along z. `@where tbl :a > :b` returned an empty table. In `report`, cards for
+   `:stars` or `:dm` took all particles. `savemovie` mirrored the maps.
 
 ## Write it so a person can read it
 
