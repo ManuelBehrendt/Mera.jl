@@ -89,6 +89,12 @@ const _VALIDATION_PAGES = Any["How the Readers Are Tested" => "validation.md",
                               "AGORA CosmoRun, four codes" => "46_multi_AGORA_CosmoRun.md",
                               "Sedov Blast, five codes"    => "47_multi_Sedov_CodeComparison.md"]
 
+# All pages that master does not have. Their address for search engines is set after the build.
+_page_files(entry) = entry isa Pair ? _page_files(entry.second) : entry isa AbstractString ? [entry] :
+                     reduce(vcat, map(_page_files, entry))
+const _ONLY_MULTICODE = vcat(_page_files(_READER_PAGES), _page_files(_VALIDATION_PAGES),
+    ["multicode_contributing.md", "gadget_logs.md", "cosmological_units.md", "zoom_simulations.md"])
+
 const _MULTICODE_SITE = get(ENV, "GITHUB_REF_NAME", "") == "multicode" ||
                         get(ENV, "MERA_MULTICODE_SITE", "0") == "1"
 
@@ -431,6 +437,15 @@ let build = joinpath(@__DIR__, "build"), src = joinpath(@__DIR__, "src")
         write(io, read(joinpath(src, "multicode.md"), String))
     end
     @info "added the other codes to llms.txt and llms-full.txt"
+end
+
+# Every page names its address under stable/ as the one that search engines should list. The pages
+# that exist only here have no such address, they name the one under multicode/.
+for page in _ONLY_MULTICODE
+    name = splitext(page)[1]
+    file = joinpath(@__DIR__, "build", name, "index.html")
+    isfile(file) || (@warn "no page built, address for search engines not set" page; continue)
+    write(file, replace(read(file, String), "Mera.jl/stable/$name/\"" => "Mera.jl/multicode/$name/\""))
 end
 
 # The release line is published from `master`, the multi-code line from `multicode`, each
