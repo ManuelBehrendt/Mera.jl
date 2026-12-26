@@ -148,6 +148,10 @@ end
             # a centre shifts the origin, as everywhere else in Mera
             @test getvar(s, :x, center=[0.1, 0., 0.]) ≈ [10.0, 30.0] .- 0.1*100.0
             @test getvar(s, :r_sphere) ≈ sqrt.(getvar(s,:x).^2 .+ getvar(s,:y).^2 .+ getvar(s,:z).^2)
+            # list_fields names what works, and the columns that a selection lacks
+            @test length(list_fields(s)) == 6 && all(f -> f.available && getvar(s, f.name) isa Vector, list_fields(s))
+            few = getsinks(s.info, [:id, :msink, :x, :y, :z], verbose=false)
+            @test [f.name for f in list_fields(few) if f.available] == [:mass, :r_cylinder, :r_sphere]
         end
     end
 

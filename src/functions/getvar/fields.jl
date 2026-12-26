@@ -22,6 +22,7 @@ _field_kind(::Type{<:GravDataType})  = :gravity
 _field_kind(::Type{<:RtDataType})    = :rt
 _field_kind(::Type{<:PartDataType})  = :particle
 _field_kind(::Type{<:ClumpDataType}) = :clump
+_field_kind(::Type{<:SinkDataType})  = :sink
 _field_kind(::Type)                  = :unknown
 _field_kind(obj) = _field_kind(typeof(obj))
 
@@ -143,6 +144,12 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :v=>[:vx,:vy,:vz], :ekin=>[:mass_cl,:vx,:vy,:vz],
   ),
 
+  :sink => Dict{Symbol,Vector{Symbol}}(
+    :mass=>[:msink],
+    :v=>[:vx,:vy,:vz], :ekin=>[:msink,:vx,:vy,:vz], :l=>[:lx,:ly,:lz],
+    :r_cylinder=>[:x,:y], :r_sphere=>[:x,:y,:z],
+  ),
+
   :rt => Dict{Symbol,Vector{Symbol}}(
     :cellsize=>[:level], :volume=>[:cellsize],
     :x=>[:cx], :y=>[:cy], :z=>[:cz],
@@ -161,7 +168,7 @@ const USER_FIELDS = Dict{Symbol, Dict{Symbol,Any}}()
 # That mismatch silently returned an EMPTY field list for particles and clumps: the 39
 # particle entries were there all along, just under a key nobody passes. Normalising at the
 # boundary lets both spellings reach the same registry.
-const _KIND_ALIASES = Dict(:particles => :particle, :clumps => :clump)
+const _KIND_ALIASES = Dict(:particles => :particle, :clumps => :clump, :sinks => :sink)
 _canon_kind(k::Symbol) = get(_KIND_ALIASES, k, k)
 
 # -------------------------------------------------------------------------------------
@@ -231,7 +238,7 @@ end
     required_raw_vars(kind::Symbol, var::Symbol) -> Set{Symbol}
 
 The transitive set of leaf (raw) symbols a derived `var` is built from, for the given
-data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`). Includes geometry
+data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`). Includes geometry
 leaves; use [`getvar_requirements`](@ref) for the physical-variables-to-read set.
 """
 required_raw_vars(kind::Symbol, var::Symbol) =
@@ -314,7 +321,7 @@ quantity — it works in `getvar`, and therefore in `projection`, `profile`, `ph
   also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the
   read-only-what-you-need logic in `project`/`quicklook`) cover your field.
 * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`,
-  `:particle`, `:clump`.
+  `:particle`, `:clump`, `:sink`.
 * `unit` — default unit symbol (must be a field of `info.scale`, or `:standard`).
 
 ```julia
@@ -375,7 +382,7 @@ end
     list_fields(kind::Symbol=:hydro; builtin::Bool=false) -> Vector{Symbol}
 
 The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`,
-`:particle`, `:clump`), sorted.
+`:particle`, `:clump`, `:sink`), sorted.
 
 By default only the **user-added** fields (registered with [`add_field`](@ref)) are returned —
 this is the back-compatible behaviour. With `builtin=true` the result also includes the
@@ -438,7 +445,7 @@ function list_fields(data; io=nothing)
     kind = _field_kind(data)
     kind === :unknown && throw(ArgumentError(
         "list_fields: $(typeof(data)) is not a Mera data object. Pass a kind symbol " *
-        "(e.g. list_fields(:particles)) or a loaded hydro/particle/gravity/rt/clump object."))
+        "(e.g. list_fields(:particles)) or a loaded hydro/particle/gravity/rt/clump/sink object."))
     have = Set{Symbol}(propertynames(data.data.columns))
     out = NamedTuple[]
     for name in list_fields(kind; builtin=true)
