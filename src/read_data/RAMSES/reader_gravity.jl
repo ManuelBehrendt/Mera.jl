@@ -103,6 +103,8 @@ function getgravitydata(dataobject::InfoType,
 
     # Create file path structure for AMR and gravity data files
     fnames = createpath(dataobject.output, path)
+    _require_files(fnames.amr, cpu_list)
+    _require_files(fnames.gravity, cpu_list)
 
     # ═══════════════════════════════════════════════════════════════════════════════
     # SECTION 5: MULTITHREADING SETUP AND PROGRESS TRACKING

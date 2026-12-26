@@ -48,6 +48,7 @@ each name in `columns`, in the order of the files.
 function getparticledata(info, columns, files, ranges; max_threads::Integer, show_progress::Bool,
                          print_filenames::Bool)
     path    = createpath(info.output, info.path).particles
+    _require_files(path, files)
     records = _particle_records(info)
     box     = ranges .* info.boxlen
     parts   = Vector{Vector{AbstractVector}}(undef, length(files))

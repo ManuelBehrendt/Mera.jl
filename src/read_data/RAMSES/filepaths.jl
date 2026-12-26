@@ -146,19 +146,30 @@ end
 function _iogroup_dir(outdir::AbstractString, info_file::AbstractString)
     isfile(joinpath(outdir, info_file)) && return outdir
     g1 = joinpath(outdir, "group_00001")
-    return isfile(joinpath(g1, info_file)) ? g1 : outdir
+    isfile(joinpath(g1, info_file)) || return outdir
+    lock(() -> delete!(_IOGROUP_SIZE, outdir), _IOGROUP_LOCK)    # files may have been added since
+    return g1
 end
 
-# ranks per group, counted once per output folder (the readers ask from several threads)
+# ranks per group, asked for once per call that reads an output (the readers ask from several threads)
 const _IOGROUP_SIZE = Dict{String,Int}()
 const _IOGROUP_LOCK = ReentrantLock()
-function _iogroup_size(outdir::AbstractString)
-    lock(_IOGROUP_LOCK) do
-        get!(_IOGROUP_SIZE, outdir) do
-            g1 = joinpath(outdir, "group_00001")
-            isdir(g1) ? count(f -> occursin(r"^amr_\d{5}\.out\d{5}$", f), readdir(g1)) : 0
+_iogroup_size(outdir::AbstractString) =
+    lock(() -> get!(() -> _count_iogroup(outdir), _IOGROUP_SIZE, outdir), _IOGROUP_LOCK)
+
+# File r in group G means (G-1)n < r <= Gn. The smallest n for which that is true finds every file
+# that is there, also in a copy that holds only some of them.
+function _count_iogroup(outdir)
+    n = 0
+    for folder in readdir(outdir)
+        group = match(r"^group_(\d{5})$", folder)
+        group === nothing && continue
+        for file in readdir(joinpath(outdir, folder))
+            rank = match(r"\.out(\d{5})$", file)
+            rank === nothing || (n = max(n, cld(parse(Int, rank[1]), parse(Int, group[1]))))
         end
     end
+    return n
 end
 
 # a file name in group_00001/ moved to the group folder of rank `icpu`

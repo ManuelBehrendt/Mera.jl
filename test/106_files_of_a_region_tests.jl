@@ -134,5 +134,66 @@ using Random
             run in (:cosmo3d, :sedov3d_grav_part) && @test length(away) > 10
             @test all(q -> compare(load, info, max.(place(q) .- 1e-4, 0.0), place(q) .+ 1e-4, full, inside), first(away, 50))
         end
+
+        # A large output need not be there as a whole: a region loads from a copy with only its files.
+        @testset "$run: a copy with the files of one region" for (run, kinds) in ((:cosmo3d, ("hydro", "grav", "part")), (:sedov3d_iogroups, ("hydro",)))
+            f = PUBLIC_FIXTURES[run]; output = last(checkoutputs(f.path; verbose=false).outputs)
+            info   = getinfo(output, f.path; verbose=false)
+            gas    = gethydro(info, [:cpu, :rho]; quiet...).data.columns
+            function around(q)                                                # the box around cell q
+                centre = ([gas.cx[q], gas.cy[q], gas.cz[q]] .- 0.5) ./ 2.0^(hasproperty(gas, :level) ? gas.level[q] : info.levelmin)
+                return max.(centre .- 0.02, 0.0), min.(centre .+ 0.02, 1.0)
+            end
+            files(q) = Mera._files_in_region(info, limits(around(q)...); drift=1)
+            q      = argmin(length ∘ files, rand(MersenneTwister(6), eachindex(gas.cpu), 50))
+            lo, hi = around(q)
+            region = (xrange=[lo[1], hi[1]], yrange=[lo[2], hi[2]], zrange=[lo[3], hi[3]], quiet...)
+            needed = union(1, files(q))                                       # getinfo reads file 1
+            @test length(needed) < info.ncpu
+
+            copy = mktempdir()
+            number(name) = (m = match(r"\.out(\d+)$", name); m === nothing ? 1 : parse(Int, m[1]))
+            function bring(files)
+                for (dir, _, names) in walkdir(joinpath(f.path, "output_" * lpad(output, 5, '0'))), name in names
+                    number(name) in files || continue
+                    folder = mkpath(joinpath(copy, relpath(dir, f.path)))
+                    cp(joinpath(dir, name), joinpath(folder, name); force=true)
+                end
+            end
+            bring(needed)
+            part = getinfo(output, copy; verbose=false)
+            gone = setdiff(1:info.ncpu, needed)
+            for (kind, load) in (("hydro", gethydro), ("grav", getgravity), ("part", getparticles))
+                kind in kinds || continue
+                a, b = load(info; region...), load(part; region...)
+                @test length(b.data) > 0 && a.data == b.data
+                @test_throws "number $(Mera._number_ranges(gone)). Without them" load(part; quiet...)     # the whole box
+            end
+            bring(gone)                                                       # and with the other files, the whole box
+            @test gethydro(part; quiet...).data == gethydro(info; quiet...).data
+        end
+    end
+
+    @testset "part of an output in groups of $n" for n in (1, 3, 4, 16)
+        rnd, ncpu = MersenneTwister(n), 50
+        for _ in 1:20
+            path  = mktempdir()
+            there = Set{Int}()
+            for more in (rand(rnd, 1:3), rand(rnd, 1:20), ncpu)               # files that come later are found as well
+                for r in union(1, randperm(rnd, ncpu)[1:more])
+                    folder = mkpath(joinpath(path, "output_00007", "group_" * lpad(cld(r, n), 5, '0')))
+                    touch(joinpath(folder, "part_00007.out" * lpad(r, 5, '0')))
+                    r == 1 && touch(joinpath(folder, "info_00007.txt"))
+                    push!(there, r)
+                end
+                part = Mera.createpath(7, path).particles
+                @test all(r -> isfile(Mera.getproc2string(part, r)) == (r in there), 1:ncpu)
+            end
+        end
+    end
+
+    @testset "numbers as ranges" begin
+        @test Mera._number_ranges([1, 2, 3, 7, 9, 10]) == "1-3, 7, 9-10"
+        @test Mera._number_ranges([5]) == "5" && Mera._number_ranges(Int[]) == ""
     end
 end

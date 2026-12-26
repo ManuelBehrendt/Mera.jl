@@ -158,6 +158,12 @@ using Random
         @test_throws r"unsupported keyword" getparticles(info, :mass; lmaxx = 3, kw...)
     end
 
+    @testset "a file is missing" begin
+        copy = deepcopy(info); copy.path = joinpath(mktempdir(), "run"); cp(info.path, copy.path)
+        foreach(c -> rm(joinpath(copy.path, "output_00001", "part_00001.out0000$c")), 2:3)
+        @test_throws r"2 of the 4 files needed here are missing in .*: part_00001\.out, number 2-3\." getparticles(copy; kw...)
+    end
+
     # what a call prints
     function printed(f)
         path, io = mktemp()

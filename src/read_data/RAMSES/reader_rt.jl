@@ -103,6 +103,8 @@ function getrtdata(dataobject::InfoType,
 
     # Create file path structure for AMR and hydro data files
     fnames = createpath(dataobject.output, path)
+    _require_files(fnames.amr, cpu_list)
+    _require_files(fnames.rt, cpu_list)
 
     # ═══════════════════════════════════════════════════════════════════════════════
     # SECTION 5: MULTITHREADING SETUP AND PROGRESS TRACKING
