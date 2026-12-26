@@ -196,6 +196,39 @@ using Random
         @test getvar(g, :rho; filtered_db=filter(r -> r.vx > 0, g.data)) == getvar(g, :rho)[getvar(g, :vx) .> 0]
     end
 
+    @testset "total mass, centre of mass and mean velocity" begin
+        g, p = _hydro(300), _part(300)
+        m, x, y, z = (getvar(p, v) for v in (:mass, :x, :y, :z)); mean_of(q, sel=trues(300)) = sum((q .* m)[sel]) / sum(m[sel])
+        whole = (mean_of(x), mean_of(y), mean_of(z))
+        @test all(center_of_mass(p) .≈ whole) && all(com(p, :kpc) .≈ whole .* p.scale.kpc)
+        # any number of objects, also of one kind: three thirds have the centre of mass of the whole
+        thirds = [filterdata(p, InRange(:x, lo, lo + 1/3); verbose=false) for lo in (0, 1/3, 2/3)]
+        @test sum(length(t.data) for t in thirds) == 300
+        for objects in ([p], thirds, reverse(thirds))
+            @test all(center_of_mass(objects) .≈ whole) && all(com(objects, :pc) .≈ whole .* p.scale.pc)
+        end
+        both = center_of_mass([g, thirds...])
+        @test both[1] ≈ (msum(g) * center_of_mass(g)[1] + msum(p) * whole[1]) / (msum(g) + msum(p))
+        # one mask for each object
+        sel = rand(rng, 300) .< 0.4
+        @test all(center_of_mass([p]; mask=[sel]) .≈ (mean_of(x, sel), mean_of(y, sel), mean_of(z, sel)))
+        @test all(center_of_mass([p, p]; mask=[sel, .!sel]) .≈ whole) && all(center_of_mass([p, p]; mask=[[false], sel]) .≈
+              (whole .* msum(p) .+ center_of_mass(p; mask=sel) .* msum(p; mask=sel)) ./ (msum(p) + msum(p; mask=sel)))
+        @test_throws "3 objects but 2 masks" center_of_mass(thirds; mask=[[false], [false]])
+        @test_throws "empty" center_of_mass(PartDataType[])
+
+        v = getvar(g, :vx); volume = getvar(g, :volume)
+        @test bulk_velocity(g; weighting=:volume)[1] ≈ sum(v .* volume) / sum(volume)
+        @test bulk_velocity(g, :km_s; weighting=:no)[1] ≈ sum(v) / 300 * g.scale.km_s
+        @test average_velocity(g; mask=v .> 0)[1] ≈ sum((v .* getvar(g, :mass))[v .> 0]) / msum(g; mask=v .> 0)
+        @test_throws "not recognised" bulk_velocity(g; weighting=:masss)
+        @test_throws ":volume" bulk_velocity(p; weighting=:volume)                    # points have no volume
+        # a unit of another kind gave numbers without meaning
+        for call in (() -> msum(g, :km_s), () -> center_of_mass(g, :Msol), () -> center_of_mass([g, p], :Msol), () -> bulk_velocity(g, :kpc))
+            @test_throws "wrong dimension" call()
+        end
+    end
+
     @testset "edge masks: all-true, single row, and a mask selecting nothing" begin
         g = _hydro(200)
         all_true = trues(200)
