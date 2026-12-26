@@ -332,7 +332,7 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   what exists and what each field needs, which also drives selective I/O
 - **`setcomposition!`**: set the hydrogen mass fraction and the mean molecular weight, the two
   numbers behind `:nH` and `:T`
-- **133 unit scale factors and 41 constants**, with `add_unit`, `list_units` and `getunit`
+- **134 unit scale factors and 41 constants**, with `add_unit`, `list_units` and `getunit`
 
 ### Cosmological runs
 - **`cosmic_time` / `lookback_time` / `age_of_universe` / `formation_redshift`**: ages and

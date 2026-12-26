@@ -88,7 +88,8 @@ simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentErro
 another length is an error (1.12.2); before, the quantities left over came in code units.
 A squared velocity such as `:vx2` takes `:km_s` or `:km2_s2`, and both give km²/s². `:n_HI`, `:n_HII`,
 `:n_e` (cm⁻³), `:T_rt` (K) and the RT quantities in physical units need no unit.
-`getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
+`getvar()` with no arguments prints every derived quantity, `viewfields(info.scale)` every unit with its
+factor (`list_units()` names only those added with `add_unit`);
 `viewfields(obj)` shows what an object holds.
 
 A plain number in code units converts with the run's scale table: `x * info.scale.kpc` (also
