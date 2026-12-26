@@ -128,7 +128,8 @@ companion file has all of them.
 So `sphere(10)` is a ball of 10 kpc about the box centre, while `subregion(gas, :sphere; radius=10)`
 asks for ten box lengths about the corner. The composition is the RAMSES convention for neutral gas:
 in ionised gas (μ near 0.6) `:T` then comes out about twice too high. State it with
-`setcomposition!(info; X_frac=0.711, mu=0.614)` before loading, or on the loaded object.
+`setcomposition!(info; X_frac=0.711, mu=0.614)` before loading, or on the loaded object. `savedata`
+keeps it. `:nH` and `:NH_cm2` (for `:sd`) count hydrogen only.
 
 ## Regions are values
 
@@ -275,6 +276,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    density with `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box.
    A unit was applied twice in `getvar(gas, :vx2, :km2_s2)`, in maps of `:T_rt` in `:K` and in maps of
    an own field in the unit it was registered with; `getvar(gas, :n_HII, :cm_3)` was far off.
+   `loaddata` forgot the composition: `:nH` and `:T` of an RT run with another X than 0.76, or after
+   `setcomposition!`, changed on the way through a Mera file. `:NH_cm2` counted all the mass as
+   hydrogen (1/0.76 too high). `stars=false` kept the stars of old cosmological outputs.
    `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
 
 ## Write it so a person can read it

@@ -993,7 +993,7 @@ State the gas composition of a run, and rebuild the unit table from it.
 
 Two quantities depend on composition, and most simulation outputs do not record it:
 
-  * `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH`
+  * `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH` and a surface density to `:NH_cm2`
   * `mu`, the mean molecular weight, converts pressure over density to a temperature in `:K`
 
 The defaults are the RAMSES convention, X = 0.76 with `mu = 1/X`, and they are what every reader starts from. Another code will assume something else. PLUTO without a chemistry module treats the gas as fully ionised, X = 0.711 and mu = 0.614, which makes its temperatures about a factor of two lower than the default would give.
@@ -2805,7 +2805,7 @@ Selection:
 File:
 
   * `fname = "output_"`: the start of the file name, as given to [`savedata`](@ref).
-  * `regenerate_scales::Bool = true`: recompute the physical constants and unit scales with the current Mera version. `false` keeps exactly what was stored.
+  * `regenerate_scales::Bool = true`: recompute the physical constants and unit scales with the current Mera version, for the composition of the gas that was saved (see [`setcomposition!`](@ref)). `false` keeps exactly what was stored.
 
 Output:
 
@@ -6765,10 +6765,11 @@ Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (
   * **non-cosmological** runs — the proper birth time `getvar(:birth, :Myr)` (formation time in the run's own time coordinate; it may be negative — the origin is arbitrary and does not affect the SFH shape).
   * **cosmological** runs — `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical time, so `sfr` bins the physical `getvar(:formation_time, :Myr)` (cosmic time of formation, from the Friedmann table) instead.
   * `tbinsize` — bin width in Myr.
-  * `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar formation time, so the bins span exactly the star-formation history.
+  * `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar formation time, so the bins span exactly the star-formation history. Stars at both ends count.
   * `mass` — mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial* stellar mass; current mass underestimates it by post-formation mass loss.
   * `mask` — a Bool vector over the particles (length == number of particles) to subselect.
   * `mode` — `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
+  * `closed` — which edge belongs to a bin, `:left` or `:right`.
   * `eta_sn`, `t_sn_delay` — **SN mass-loss correction** for runs that store only the *current* mass: a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`) and says on screen that it did, because it changes the numbers. `eta_sn=0` switches it off, a number sets it by hand. Ignored (with a warning) when an initial-mass field is used, which is already the birth mass, and a no-op when the run records no `eta_sn`.
 
 ```julia

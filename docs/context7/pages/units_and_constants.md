@@ -227,7 +227,7 @@ scale_fields = propertynames(info.scale)
 | Field Name | Physical Unit | Description |
 |------------|---------------|-------------|
 | `nH` | cm⁻³ | Hydrogen number density |
-| `n_e` | cm⁻³ | Electron number density |
+| `n_e` | cm⁻³ | Electron number density if all hydrogen is ionised (the same number as `nH`) |
 | `cm_3` | cm⁻³ | Number density (generic) |
 | `pc_3` | pc⁻³ | Number density per cubic parsec |
 
@@ -245,8 +245,8 @@ scale_fields = propertynames(info.scale)
 | `Jy` | Jy | Jansky (flux density) |
 | `mJy` | mJy | Milli-Jansky |
 | `microJy` | μJy | Micro-Jansky |
-| `atoms_cm2` | cm⁻² | Column density |
-| `NH_cm2` | cm⁻² | Hydrogen column density |
+| `atoms_cm2` | cm⁻² | Column density of all the mass, counted in hydrogen masses |
+| `NH_cm2` | cm⁻² | Hydrogen column density, with the hydrogen mass fraction as in `nH` |
 
 #### Gravitational and Dynamical Quantities
 | Field Name | Physical Unit | Description |
@@ -258,7 +258,7 @@ scale_fields = propertynames(info.scale)
 | `alpha_vir` | dimensionless | Virial parameter |
 | `v_esc` | cm s⁻¹ | Escape velocity |
 
-**Complete List Access**: To see all 133 available scaling factors with their current values, use:
+**Complete List Access**: To see all 134 available scaling factors with their current values, use:
 ```julia
 propertynames(info.scale)  # Get all field names
 viewfields(info.scale)     # Hierarchical view
@@ -477,7 +477,8 @@ this wrong and scaled its gravitational accelerations by `unit_d·unit_l`.
 **The entropy units are already cgs.** `:entropy_specific` computes `(k_B/m_u)·ln(P/ρ^γ)/(γ-1)`,
 which is already in erg/(g·K), unlike every other quantity that comes back in code units. So
 `scale.erg_g_K` is `1.0`: asking for that unit is a no-op, not a conversion. `:erg_K` and
-`:erg_cm3_K` are built from it as mass and density factors.
+`:erg_cm3_K` are built from it as mass and density factors, and `:kB_per_particle` gives
+`:entropy_per_particle` in units of k_B.
 
 **`:Jy` needs a spectral quantity.** A Jansky is a *spectral* flux density, erg s⁻¹ cm⁻² Hz⁻¹.
 Mera has no per-Hz quantity, so `:Jy` converts one you supply yourself; it does not apply to a
