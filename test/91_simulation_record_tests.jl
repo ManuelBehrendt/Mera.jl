@@ -71,6 +71,10 @@ const _J91 = Mera.JSON3
         info.gamma = 5/3; info.hydro = true; info.gravity = info.particles = info.rt = info.sinks = false
         s = Mera._ramses_physics(info)["summary"]
         @test s["feedback"] == Dict("eta_sn" => 0.2) && s["star_formation"] == Dict("eps_star" => 0.02)
+        shown = mktemp() do file, io
+            redirect_stdout(() -> namelist(info), io); flush(io); read(file, String)
+        end
+        @test issorted(first.(findfirst.(["&FEEDBACK_PARAMS", "&RUN_PARAMS", "!pic", "hydro", "&SF_PARAMS"], shown)))
         write(info.fnames.namelist, "\0\0&RUN\0")                      # a broken copy is no namelist
         Mera.readnamelistfile!(info)
         @test !info.namelist && isempty(info.namelist_content) && info.boundaries === :unknown

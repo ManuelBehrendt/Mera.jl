@@ -1340,7 +1340,7 @@ function printsimoverview(info::InfoType, verbose::Bool)
             if !info.clumps
                 println("-------------------------------------------------------")
             end
-            println("namelist-file: ", tuple(keys(info.namelist_content)...) )
+            println("namelist-file: ", tuple(sort!(collect(keys(info.namelist_content)))...) )
             println("-------------------------------------------------------")
         else
             println("namelist-file:    ", info.namelist)
