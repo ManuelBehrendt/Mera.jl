@@ -360,11 +360,16 @@ function add_field(name::Symbol, compute::Function;
     return nothing
 end
 
+# What Mera itself says about its quantities. A field of the user may have the name of one of them;
+# `delete_field` then brings these records back.
+const _BUILTIN_RECORDS = deepcopy((FIELD_DEPS, FIELD_OPTIONAL, FIELD_VARIANTS))
+
 """
     delete_field(name::Symbol; datatypes=:all)
 
 Remove a previously [`add_field`](@ref)-registered field. `datatypes=:all` (default)
-removes it from every kind; otherwise pass a kind symbol or collection.
+removes it from every kind; otherwise pass a kind symbol or collection. A quantity of Mera with the
+same name is available again.
 
 Returns `nothing`.
 """
@@ -372,8 +377,13 @@ function delete_field(name::Symbol; datatypes=:all)
     kinds = datatypes === :all ? collect(keys(USER_FIELDS)) :
             (datatypes isa Symbol ? (datatypes,) : datatypes)
     for kind in kinds
+        kind = _canon_kind(kind)
         haskey(USER_FIELDS, kind) && delete!(USER_FIELDS[kind], name)
-        haskey(FIELD_DEPS, kind)  && delete!(FIELD_DEPS[kind], name)
+        for (records, builtin) in zip((FIELD_DEPS, FIELD_OPTIONAL, FIELD_VARIANTS), _BUILTIN_RECORDS)
+            haskey(records, kind) || continue
+            own = haskey(builtin, kind) ? get(builtin[kind], name, nothing) : nothing
+            own === nothing ? delete!(records[kind], name) : (records[kind][name] = own)
+        end
     end
     return nothing
 end
@@ -579,6 +589,24 @@ function _unknown_var_error(dataobject, v::Symbol)
     error(msg)
 end
 
+# The record of a field that the user registered under this name for this kind of data, or `nothing`
+_user_field(dataobject, name::Symbol) =
+    get(get(USER_FIELDS, _field_kind(dataobject), Dict{Symbol,Any}()), name, nothing)
+
+# The factor of a quantity for which the unit alone does not give it, `nothing` for all others. A squared
+# velocity takes the unit of a velocity (`:km_s` gives km²/s²) or a squared one (`:km2_s2`, the same), and a
+# quantity in a physical unit takes this unit, with the factor 1. The unit has passed `_check_unit_dimension`.
+# A stored column and a field of the user with such a name keep the usual rule.
+function _own_factor(dataobject, quantity::Symbol, unit::Symbol)
+    physical = _physical_unit(quantity) !== nothing
+    physical || quantity in _SQUARED_VELOCITIES || return nothing
+    quantity in propertynames(dataobject.data.columns) && return nothing
+    _user_field(dataobject, quantity) === nothing || return nothing
+    factor = getunit(dataobject.info, unit)
+    physical && return haskey(USER_UNITS, unit) ? factor : 1.0
+    return get(_unit_dims(), unit, nothing) == _unit_dims()[:erg_g] ? factor : factor^2
+end
+
 function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Symbol,1},
                              direction::Symbol, center, mask, ref_time; hydro_data=nothing)
     # Accept the ASCII spelling of any Greek-lettered component before anything else looks at
@@ -592,7 +620,19 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
     # anything untagged; see _check_unit_dimension.
     units = _one_unit_each(vars, units, "getvar")
     for (v, u) in zip(vars, units)
-        u === :standard || _check_unit_dimension(v, u)
+        u === :standard || _user_field(dataobject, v) !== nothing || _check_unit_dimension(v, u)
+    end
+    # Quantities whose unit alone does not give the factor are computed without a unit and converted here.
+    own = [u === :standard ? nothing : _own_factor(dataobject, v, u) for (v, u) in zip(vars, units)]
+    if !all(isnothing, own)
+        plain  = [f === nothing ? u : :standard for (u, f) in zip(units, own)]
+        result = get_data_userfields(dataobject, vars, plain, direction, center, mask, ref_time; hydro_data=hydro_data)
+        length(vars) == 1 && return result .* own[1]
+        for v in unique(vars)
+            f = own[findfirst(==(v), vars)]
+            f === nothing || (result[v] = result[v] .* f)
+        end
+        return result
     end
     _center_hint(vars, center)   # frame-relative quantity about the box corner? say so once
     kind = _field_kind(dataobject)
@@ -706,7 +746,7 @@ function _unit_factor(info, unit)
     unit isa Real && return Float64(unit)
     unit === :standard && return 1.0
     haskey(USER_UNITS, unit) && return USER_UNITS[unit]
-    return Float64(getfield(info.scale, unit))
+    return Float64(_resolve_unit(info.scale, unit))
 end
 
 # =====================================================================================

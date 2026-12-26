@@ -142,13 +142,16 @@ const _SIGMA_TO_V = SortedDict(
 
 const _SIGMA_NAMES = collect(keys(_SIGMA_TO_V))
 
-# The unit of a squared velocity is squared too, as in `getvar`: `:vx2` with `:km_s` is in km²/s²
-const _SQUARED_VELOCITIES = Set(last(pair) for pair in values(_SIGMA_TO_V))
-
-# The factor and the name of the unit that was asked for one map
+# The factor and the name of the unit that was asked for one map, as in `getvar`. The values come from a
+# getvar call without a unit, so a field of the user arrives in the unit that it was registered with.
 function _map_unit(dataobject, v::Symbol, vars, units)
     factor, unit_name = getunit(dataobject, v, vars, units, uname=true)
-    return (v in _SQUARED_VELOCITIES ? factor^2 : factor), unit_name
+    own = _own_factor(dataobject, v, unit_name)
+    own === nothing || return own, unit_name
+    field = _user_field(dataobject, v)
+    field === nothing && return factor, unit_name
+    unit_name === :standard && return 1., (field.unit isa Symbol ? field.unit : :standard)
+    return factor / _unit_factor(dataobject.info, field.unit), unit_name
 end
 
 # The point from which a cut along the line of sight is measured, as fractions of the box: `center`, or
@@ -1217,12 +1220,12 @@ end
 # A unit must have the dimension of its quantity, in every mode: a mass-weighted mean of :rho is a
 # density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
 # give numbers without meaning and no warning. Same rule and same message as getvar
-# (`_check_unit_dimension`); quantities outside its table, :standard and USER_UNITS pass as before.
+# (`_check_unit_dimension`); quantities outside its table, fields of the user, :standard and USER_UNITS pass.
 # Returns one unit for each quantity.
-function _check_projection_units(vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
+function _check_projection_units(dataobject, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
     units = _one_unit_each(vars, units, "projection")
     for (v, u) in zip(vars, units)
-        u === :standard || _check_unit_dimension(_canon_var(v), u)
+        u === :standard || _user_field(dataobject, v) !== nothing || _check_unit_dimension(_canon_var(v), u)
     end
     return units
 end

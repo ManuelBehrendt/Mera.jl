@@ -105,13 +105,13 @@ function get_data(dataobject::PartDataType,
         # sigma is exactly zero and its mean is that one star.
         elseif i == :npart
             vars_dict[:npart] = fill(1.0, length(masked_data))
+        # The squared velocities here and below are in code units; get_data_userfields applies the unit
         elseif i == :vx2
-            selected_unit = getunit(dataobject, :vx2, vars, units)
-            vars_dict[:vx2] =  select(masked_data, :vx).^2 .* selected_unit.^2
-
+            vars_dict[:vx2] = select(masked_data, :vx).^2
         elseif i == :vy2
-            selected_unit = getunit(dataobject, :vy2, vars, units)
-            vars_dict[:vy2] =  select(masked_data, :vy).^2 .* selected_unit.^2
+            vars_dict[:vy2] = select(masked_data, :vy).^2
+        elseif i == :vz2
+            vars_dict[:vz2] = select(masked_data, :vz).^2
 
         elseif i == :v
             selected_unit = getunit(dataobject, :v, vars, units)
@@ -119,10 +119,7 @@ function get_data(dataobject::PartDataType,
                                    select(masked_data, :vy).^2 .+
                                    select(masked_data, :vz).^2 ) .* selected_unit
         elseif i == :v2
-           selected_unit = getunit(dataobject, :v2, vars, units)
-           vars_dict[:v2] = (select(masked_data, :vx).^2 .+
-                                  select(masked_data, :vy).^2 .+
-                                  select(masked_data, :vz).^2 ) .* selected_unit .^2
+           vars_dict[:v2] = select(masked_data, :vx).^2 .+ select(masked_data, :vy).^2 .+ select(masked_data, :vz).^2
 
         # --- stellar formation (AREPO/GADGET PartType4), from the formation SCALE FACTOR :aform ---
         # TNG stores GFM_StellarFormationTime = a_form, not a time, so it is exposed as :aform and
@@ -350,10 +347,7 @@ function get_data(dataobject::PartDataType,
             vars_dict[:vϕ_cylinder] = vϕ_cylinder
 
        elseif i == :vϕ_cylinder2
-
-            selected_unit = getunit(dataobject, :vϕ_cylinder2, vars, units)
-            vars_dict[:vϕ_cylinder2] = (getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
-
+           vars_dict[:vϕ_cylinder2] = getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vr_cylinder
            x = getvar(filtered_dataobject, :x, center=center, mask=use_mask_in_recursion)
@@ -367,33 +361,20 @@ function get_data(dataobject::PartDataType,
            vars_dict[:vr_cylinder] =  vr
 
 
-       elseif i == :vz2
-           vz = getvar(filtered_dataobject, :vz, mask=use_mask_in_recursion)
-
-           selected_unit = getunit(dataobject, :vz2, vars, units)
-           vars_dict[:vz2] =  (vz .* selected_unit ).^2
-
-
        # Squared spherical components. Particles carry :vr_sphere/:vθ_sphere/:vϕ_sphere but were
        # missing their squares, so the spherical dispersions had nothing to build a mean-square
        # from and returned an all-NaN map with only a warning.
        elseif i == :vr_sphere2
-           selected_unit = getunit(dataobject, :vr_sphere2, vars, units)
-           vars_dict[:vr_sphere2] = (getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vr_sphere2] = getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vθ_sphere2
-           selected_unit = getunit(dataobject, :vθ_sphere2, vars, units)
-           vars_dict[:vθ_sphere2] = (getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vθ_sphere2] = getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vϕ_sphere2
-           selected_unit = getunit(dataobject, :vϕ_sphere2, vars, units)
-           vars_dict[:vϕ_sphere2] = (getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vϕ_sphere2] = getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vr_cylinder2
-
-        selected_unit = getunit(dataobject, :vr_cylinder2, vars, units)
-        vars_dict[:vr_cylinder2] = (getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
-
+           vars_dict[:vr_cylinder2] = getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :r_cylinder
            selected_unit = getunit(dataobject, :r_cylinder, vars, units)

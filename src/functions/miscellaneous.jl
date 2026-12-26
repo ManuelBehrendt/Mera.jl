@@ -808,7 +808,8 @@ end
 # once nominal, then with unit_l, unit_d and unit_t each doubled — and read off how every field
 # responds. A field scaling as 2^n in unit_l carries length^n. Exponents are stored DOUBLED so
 # the half-integer ones (Gauss ~ L^-1/2) stay exact integers. This cannot be mistagged, and a
-# unit added to `createscales` later is classified with no further work.
+# unit added to `createscales` later is classified with no further work. The mass unit is d·l³ in
+# all four, as in every run: with a mass of its own, an energy (:erg) had the kind of a temperature.
 #
 # A quantity's dimension is given by naming a CANONICAL UNIT for it rather than writing
 # exponents by hand — `:volume => :cm3` is checkable at a glance in a way that `(6,0,0)` is not.
@@ -838,7 +839,7 @@ function _unit_dims()
     cached = _UNIT_DIMS_CACHE[]
     cached === nothing || return cached
     c = createconstants()
-    mk(l, d, t) = createscales(l, d, t, 1e40, c)
+    mk(l, d, t) = createscales(l, d, t, d * l^3, c)
     L, D, T = c.kpc, 1e-24, 1e15
     s0, sL, sD, sT = mk(L,D,T), mk(2L,D,T), mk(L,2D,T), mk(L,D,2T)
     out = Dict{Symbol,NTuple{3,Int}}()
@@ -853,45 +854,101 @@ function _unit_dims()
 end
 
 """
-Canonical unit per quantity — the quantity's dimension is that unit's dimension.
+Canonical unit per quantity: the quantity's dimension is that unit's dimension.
 
-Deliberately partial: these are the quantities where a wrong unit has actually caused trouble.
-Anything absent is unchecked, exactly as before.
+Deliberately partial. Anything absent is unchecked, such as the angular momenta: Mera has no unit
+for a specific one, and `getvar(gas, :hz, :km_s)` gives code length times km/s.
 """
-const _QTY_REF_UNIT = Dict{Symbol,Symbol}(
-    :volume => :cm3,        :cellsize => :cm,
-    :mass   => :g,          :rho      => :g_cm3,
-    :T => :K, :Temp => :K, :Temperature => :K,
-    :cs => :cm_s, :sound_speed => :cm_s,
-    :vx => :cm_s, :vy => :cm_s, :vz => :cm_s, :v => :cm_s,
-    :vr_sphere => :cm_s, :vθ_sphere => :cm_s, :vϕ_sphere => :cm_s,
-    :vr_cylinder => :cm_s, :vϕ_cylinder => :cm_s,
-    :x => :cm, :y => :cm, :z => :cm,
-    :r_sphere => :cm, :r_cylinder => :cm,
-    :r_sphere_periodic => :cm, :r_cylinder_periodic => :cm,
-    :jeanslength => :cm, :jeanslength_iso => :cm, :jeanslength_ad => :cm, :l_cool => :cm,
-    :t_cool => :s, :age => :s, :freefall_time => :s,
-    :p => :Ba, :pressure => :Ba,
-    :sd => :g_cm2, :surfacedensity => :g_cm2,
-)
+const _QTY_REF_UNIT = Dict{Symbol,Symbol}(quantity => unit for (unit, quantities) in (
+    :cm    => (:x, :y, :z, :cellsize, :r_sphere, :r_cylinder, :r_sphere_periodic, :r_cylinder_periodic,
+               :jeanslength, :jeanslength_iso, :jeanslength_ad, :l_cool),
+    :cm3   => (:volume,),
+    :g     => (:mass, :jeansmass),
+    :g_cm3 => (:rho,),
+    :g_cm2 => (:sd, :surfacedensity),
+    :K     => (:T, :Temp, :Temperature),
+    :s     => (:age, :formation_time, :freefall_time, :t_cool),
+    :cm_s  => (:vx, :vy, :vz, :v, :vr_sphere, :vθ_sphere, :vϕ_sphere, :vr_cylinder, :vϕ_cylinder,
+               :cs, :sound_speed, :v_alfven, :σ_thermal, :sigma_thermal, :σ, :σx, :σy, :σz,
+               :σr_sphere, :σθ_sphere, :σϕ_sphere, :σr_cylinder, :σϕ_cylinder,
+               :vlos, :vcamx, :vcamy, :σlos, :σcamx, :σcamy),
+    :cm_s2 => (:ax, :ay, :az, :a_magnitude, :a_magnitude_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere,
+               :ar_cylinder, :aϕ_cylinder),
+    :Ba    => (:p, :pressure, :pmag),
+    :Gauss => (:bx, :by, :bz, :bmag, :bx_left, :bx_right, :by_left, :by_right, :bz_left, :bz_right,
+               :br_sphere, :bθ_sphere, :bϕ_sphere, :br_cylinder, :bϕ_cylinder, :b_magnitude_cylinder),
+    :erg   => (:ekin, :etherm, :e_magnetic, :gravitational_energy, :total_binding_energy),
+    :erg_g => (:epot, :specific_gravitational_energy),
+    :dyne  => (:Fg, :Fx, :Fy, :Fz, :Fr_sphere, :Fθ_sphere, :Fϕ_sphere, :Fr_cylinder, :Fϕ_cylinder,
+               :F_magnitude_cylinder),
+    :erg_g_K         => (:entropy_specific,),
+    :erg_cm3_K       => (:entropy_density,),
+    :erg_K           => (:entropy_total,),
+    :kB_per_particle => (:entropy_per_particle,),
+) for quantity in quantities)
 
-# Ratios with no physical unit: a unit with a dimension (`:Msol`, `:kpc`) is a mistake here.
-# Dimensionless units, and user units such as `:Zsun`, are not in the table and pass.
-const _QTY_DIMENSIONLESS = Set([:metallicity])
+# Ratios, counts and angles, and `:reducedflux<g>`: a unit with a dimension (`:Msol`, `:kpc`) is a mistake here.
+# Dimensionless units (`:deg`), and user units such as `:Zsun`, pass.
+const _QTY_DIMENSIONLESS = Set([
+    :metallicity, :metals, :mu, :xHI, :xHII, :xH2, :xHeII, :xHeIII, :overdensity, :delta, :beta, :entropy_index,
+    :mach, :machx, :machy, :machz, :mach_r_sphere, :mach_theta_sphere, :mach_phi_sphere, :mach_r_cylinder,
+    :mach_phi_cylinder, :mach_alfven, :mach_fast, :mach_slow,
+    :jeansnumber, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove, :virial_parameter_local,
+    :zform, :formation_redshift, :ϕ, :level, :cx, :cy, :cz])
+
+# The squared velocities, the mean-square half of a dispersion
+const _SQUARED_VELOCITIES = Set([:v2, :vx2, :vy2, :vz2, :vr_cylinder2, :vϕ_cylinder2, :vr_sphere2, :vθ_sphere2, :vϕ_sphere2])
+
+# Quantities that Mera computes in a physical unit, whatever the units of the run: this unit in words, and its
+# names as a unit of a call (some have none). `<g>` stands for the number of a photon group.
+const _QTY_PHYSICAL = Dict{Symbol,Tuple{String,Vector{Symbol}}}(Symbol(quantity) => (words, names) for
+    (words, names, quantities) in (
+        ("K",            [:K, :T],       (:T_rt, :rad_temperature)),
+        ("cm⁻³",         [:cm_3, :nH],   (:n_HI, :n_HII, :n_H2, :n_e, "Np<g>_cgs")),
+        ("erg cm⁻³",     [:u_grav, :Ba], (:rad_energy_density, "photon_energy_density<g>")),
+        ("erg s⁻¹",      [:erg_s],       (:photoheating_HI, "photoheating_HI<g>")),
+        ("s⁻¹",          Symbol[],       (:Gamma_HI, "Gamma_HI<g>")),
+        ("cm⁻² s⁻¹",     Symbol[],       ("Fmag<g>_cgs",)),
+        ("cm⁻³ s⁻¹",     Symbol[],       (:recomb_rate, :photoionizations, :ionization_balance)),
+        ("cm⁻⁶",         Symbol[],       (:em_recomb,)),
+    ) for quantity in quantities)
+
+_physical_unit(quantity::Symbol) = get(_QTY_PHYSICAL, quantity) do
+    get(_QTY_PHYSICAL, Symbol(replace(String(quantity), r"\d+" => "<g>")), nothing)
+end
 
 function _check_unit_dimension(quantity::Union{Nothing,Symbol}, unit::Symbol)
     quantity === nothing && return nothing
-    if quantity in _QTY_DIMENSIONLESS
-        du = get(_unit_dims(), unit, nothing)
-        (du === nothing || du == (0, 0, 0)) && return nothing
+    dims = _unit_dims()
+    du = get(dims, unit, nothing)
+    du === nothing && return nothing                      # a unit of the user, or no unit at all: getunit decides
+
+    physical = _physical_unit(quantity)
+    if physical !== nothing
+        words, own = physical
+        unit in own && return nothing
         throw(ArgumentError(
-            "getunit: :$quantity is a ratio and has no physical unit, so :$unit does not apply.\n" *
-            "  Use :standard (the mass fraction) or :Zsun (in solar units)."))
+            "getunit: :$quantity is in $words already, so :$unit does not apply.\n" *
+            "  Leave the unit out" * (isempty(own) ? "." : ", or give :$(join(own, " or :")).")))
+    elseif quantity in _QTY_DIMENSIONLESS || startswith(String(quantity), "reducedflux")
+        du == (0, 0, 0) && return nothing
+        throw(ArgumentError(
+            "getunit: :$quantity is a ratio or a count and has no physical unit, so :$unit does not apply.\n" *
+            "  Use :standard" * (quantity in (:metallicity, :metals) ? " (the mass fraction) or :Zsun (in solar units)." : ".") *
+            (quantity in (:cx, :cy, :cz) ? " The position is :$(String(quantity)[2:end])." : "")))
+    elseif occursin(r"^(Np|Fx|Fy|Fz|Fmag)(\d+|_total)$", String(quantity))
+        throw(ArgumentError(
+            "getunit: :$quantity is in the code units of the radiative transfer, for which there is no unit symbol.\n" *
+            "  :Np1_cgs is the photon density of group 1 in cm⁻³, :Fmag1_cgs its flux in cm⁻² s⁻¹."))
+    elseif quantity in _SQUARED_VELOCITIES
+        du in (dims[:cm_s], dims[:erg_g]) && return nothing
+        throw(ArgumentError(
+            "getunit: :$unit has the wrong dimension for :$quantity, a squared velocity.\n" *
+            "  Give the unit of a velocity (:km_s, the result is in km²/s²), a squared one (:km2_s2, the same) or :standard."))
     end
+
     ref = get(_QTY_REF_UNIT, quantity, nothing)
     ref === nothing && return nothing                     # quantity untagged -> allow
-    dims = _unit_dims()
-    du = get(dims, unit, nothing);  du === nothing && return nothing
     dq = get(dims, ref,  nothing);  dq === nothing && return nothing
     du == dq && return nothing
     ok = sort!([string(k) for (k, v) in dims if v == dq])

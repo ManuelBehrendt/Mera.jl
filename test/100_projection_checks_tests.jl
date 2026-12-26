@@ -1,6 +1,7 @@
 # projection, profile and phase: checks that run before any work.
 #
 #   unit dimension   a unit must have the dimension of its quantity, in every mode, as in getvar
+#   unit factor      squared velocities, quantities in physical units and fields of the user get it once
 #   empty data       a clear ArgumentError instead of a BoundsError or "no finite values to bin"
 #   log axis         every call says how many values of which quantity a log axis leaves out
 #
@@ -16,6 +17,8 @@ _pc_load(key) = begin
     f = PUBLIC_FIXTURES[key]
     isdir(f.path) ? getinfo(f.outputs, f.path, verbose=false) : nothing
 end
+
+const _PC_ERR_KW = Dict(getvar => (;), projection => _PC_KW)
 
 # the text of the error a call throws, or "none"
 _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
@@ -56,7 +59,7 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
         @test projection(gas, :rho, :g_cm3; _PC_KW...) isa Mera.DataMapsType
         @test projection(gas, :mass, :Msol; mode=:sum, _PC_KW...) isa Mera.DataMapsType
         # quantities outside the table, and user units, pass as before
-        @test projection(gas, :mach, :km_s; _PC_KW...) isa Mera.DataMapsType
+        @test projection(gas, :hz, :km_s; _PC_KW...) isa Mera.DataMapsType
         Mera.USER_UNITS[:_pc_test_unit] = 2.0
         try
             @test projection(gas, :T, :_pc_test_unit; _PC_KW...) isa Mera.DataMapsType
@@ -89,6 +92,85 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
     else
         rt = getrt(info, verbose=false, show_progress=false)
         @test occursin("has the wrong dimension for :x", _pc_err(() -> projection(rt, :x, :K; _PC_KW...)))
+    end
+end
+
+# Quantities for which the unit alone does not give the factor
+@testset "the factor of a unit is applied once" begin
+    info = _pc_load(:sedov3d_amr)
+    if info === nothing
+        @test_skip "sedov3d_amr not available"
+    else
+        gas = gethydro(info, verbose=false, show_progress=false)
+        map(v, u=:standard; kw...) = projection(gas, v, u; center=[:bc], _PC_KW..., kw...).maps[v]
+        same(a, b) = isapprox(a, b; rtol=1e-12, nans=true)
+
+        # a squared velocity: in the unit of a velocity, which is squared, or in a squared unit
+        km2 = info.scale.km_s^2
+        for v in (:vx2, :v2, :vr_cylinder2, :vϕ_sphere2), u in (:km_s, :km2_s2)
+            code = getvar(gas, v; center=[:bc])
+            @test getvar(gas, v, u; center=[:bc]) ≈ code .* km2
+            @test getvar(gas, [:rho, v, :T], [:nH, u, :K]; center=[:bc])[v] ≈ code .* km2
+            @test same(map(v, u), map(v) .* km2)
+        end
+        @test getvar(gas, :v2, :erg_g) ≈ getvar(gas, :v, :cm_s) .^ 2
+        @test same(map(:vx2, :km2_s2; los=[1, 1, 1]), map(:vx2; los=[1, 1, 1]) .* km2)
+        @test length(filterdata(gas, Above(:v2, 0.5 * km2 * maximum(getvar(gas, :v2)), :km2_s2), verbose=false).data) ==
+              count(>(0.5 * maximum(getvar(gas, :v2))), getvar(gas, :v2))
+        @test_throws "a squared velocity" getvar(gas, :vx2, :Msol)
+
+        # an energy is no temperature, but a pressure is an energy per volume
+        @test_throws "wrong dimension for :T" getvar(gas, :T, :keV)
+        @test getvar(gas, :p, :u_grav) ≈ getvar(gas, :p, :Ba)
+        for (v, u) in ((:etherm, :Msol), (:jeansmass, :kpc), (:entropy_total, :K)), f in (getvar, projection)
+            @test_throws "wrong dimension for :$v" f(gas, v, u; _PC_ERR_KW[f]...)
+        end
+        for (v, u) in ((:mach, :km_s), (:cx, :kpc), (:level, :pc)), f in (getvar, projection)
+            @test_throws "no physical unit" f(gas, v, u; _PC_ERR_KW[f]...)
+        end
+
+        # a field of the user comes in its own unit, or in the one of the call
+        add_field(:_pc_speed, (o, d) -> abs.(d[:vx]); depends_on=[:vx], unit=:km_s)
+        add_field(:mach, (o, d) -> d[:vx]; depends_on=[:vx])         # the name of a quantity without a unit
+        try
+            speed = projection(gas, :_pc_speed; _PC_KW...)
+            @test speed.maps_unit[:_pc_speed] === :km_s
+            @test same(map(:_pc_speed, :km_s), map(:_pc_speed))
+            @test same(map(:_pc_speed, :cm_s), map(:_pc_speed) .* 1e5)
+            @test same(map(:_pc_speed, :cm_s; los=[1, 1, 1]), map(:_pc_speed; los=[1, 1, 1]) .* 1e5)
+            @test_throws "is not a known unit" getvar(gas, :_pc_speed, :kms)
+            @test getvar(gas, :mach, :km_s) ≈ getvar(gas, :vx, :km_s)
+            @test same(map(:mach, :km_s), map(:vx, :km_s))
+        finally
+            delete_field(:_pc_speed); delete_field(:mach)
+        end
+    end
+
+    info = _pc_load(:stromgren3d)
+    if info === nothing || !info.rt
+        @test_skip "stromgren3d with RT data not available"
+    else
+        gas = gethydro(info, verbose=false, show_progress=false)
+        rt  = getrt(info, verbose=false, show_progress=false)
+        # quantities in a physical unit: its name changes nothing, any other unit is refused
+        for (obj, v, u) in ((gas, :n_HI, :cm_3), (gas, :n_HII, :nH), (gas, :n_e, :cm_3), (gas, :T_rt, :K),
+                            (rt, :Np1_cgs, :cm_3), (rt, :rad_energy_density, :u_grav), (rt, :photoheating_HI1, :erg_s))
+            @test getvar(obj, v, u) == getvar(obj, v)
+            @test isequal(projection(obj, v, u; _PC_KW...).maps[v], projection(obj, v; _PC_KW...).maps[v])
+            @test_throws "already, so :kpc does not apply" getvar(obj, v, :kpc)
+            @test_throws "already, so :kpc does not apply" projection(obj, v, :kpc; _PC_KW...)
+        end
+        @test maximum(getvar(gas, :T_rt, :K)) ≈ maximum(getvar(gas, :T, :K))
+        @test_throws "Leave the unit out." getvar(gas, :em_recomb, :cm_3)
+        @test_throws "Leave the unit out." getvar(rt, :Gamma_HI1, :Myr)
+        @test_throws ":Np1_cgs is the photon density" getvar(rt, :Np1, :cm_3)
+        @test_throws "no physical unit" getvar(rt, :reducedflux1, :km_s)
+        add_unit(:_pc_per_litre, 1e3)
+        try
+            @test getvar(gas, :n_HII, :_pc_per_litre) ≈ getvar(gas, :n_HII) .* 1e3
+        finally
+            delete_unit(:_pc_per_litre)
+        end
     end
 end
 

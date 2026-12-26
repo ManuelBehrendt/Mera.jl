@@ -50,6 +50,16 @@
         @test field_info(:halfrho_f).unit == :per2
         @test Set(field_dependencies(:hydro, :halfrho_f).raw) == Set([:rho])
         delete_field(:halfrho_f); delete_unit(:per2)
+
+        # A field with the name of a quantity of Mera: deleting it brings back what Mera knows about that one
+        needs, better = getvar_requirements(:hydro, :mach), getvar_optional(:particles, :T)
+        add_field(:mach, (o,d)->d[:vx]; depends_on=[:vx])
+        add_field(:T, (o,d)->d[:u]; depends_on=[:u], optional=[:vx], datatypes=:particles)
+        @test getvar_requirements(:hydro, :mach) == [:vx] && getvar_optional(:particles, :T) == [:vx]
+        for _ in 1:2        # the second time there is no such field, which changes nothing
+            delete_field(:mach); delete_field(:T; datatypes=:particles)
+            @test getvar_requirements(:hydro, :mach) == needs && getvar_optional(:particles, :T) == better
+        end
     end
 
     @testset "list_fields: custom-only default vs builtin=true (data-free)" begin

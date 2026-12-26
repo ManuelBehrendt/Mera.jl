@@ -247,6 +247,12 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     meant, and gives a plausible but wrong number, so Mera reminds you once per quantity. Give
     the same origin as the region.
 
+!!! note "A unit has to fit its quantity"
+    A unit of another kind, such as `:km_s` for `:T`, is an error. A squared velocity (`:v2`,
+    `:vx2`, …) takes the unit of a velocity, `:km_s` for km²/s², or a squared one, `:km2_s2` for
+    the same. Quantities of the radiative transfer that are in a physical unit already (`:n_HII` in
+    cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit and accept only its name.
+
 !!! note "`:mass` and `:volume` count only the part inside a region"
     A selection made with a region value, `subregion(gas, sphere(10))`, stores for each cell the
     fraction that lies inside (`:fraction`). `:volume` and `:mass` use it, so totals are the
