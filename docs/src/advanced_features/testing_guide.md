@@ -186,7 +186,7 @@ the combined result under `local-full-notebooks`. Measured on 2026-10-20: the su
 88.7% of the lines, the suite with the notebooks 89.8%.
 
 Its settings are `NOTEBOOK_DIR` (default `.../Mera-Docs/version_1.1`), `COV_KERNEL` (default
-`mera-docs-1.12-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
+`mera-docs-1.13-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
 `--code-coverage` for this repository, because such a kernel runs for hours and records nothing.
 
 The suite under coverage takes about two hours, the notebooks several more, so the run is made of
@@ -218,9 +218,9 @@ The kernels are made once with `IJulia.installkernel`; set `COV_KERNEL` to the n
 ```julia
 using IJulia
 NB = "/path/to/Mera-Docs/version_1.1"
-installkernel("Mera-Docs 1.12 (4t)", "--project=$NB",          # plain execution kernel
+installkernel("Mera-Docs 1.13 (4t)", "--project=$NB",          # plain execution kernel
               env=Dict("JULIA_NUM_THREADS" => "4"))
-installkernel("Mera-Docs 1.12 cov", "--project=$NB",           # coverage kernel, this repo only
+installkernel("Mera-Docs 1.13 cov", "--project=$NB",           # coverage kernel, this repo only
               "--code-coverage=@/path/to/Mera.jl",
               env=Dict("JULIA_NUM_THREADS" => "4"))
 ```

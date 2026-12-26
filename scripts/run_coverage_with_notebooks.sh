@@ -23,7 +23,7 @@
 # Requirements (laptop only):
 #   * RAMSES test data mounted (or MERA_TEST_DATA set) for the suite.
 #   * The notebooks env at $NOTEBOOK_DIR with Mera dev'd from this repo.
-#   * A Jupyter kernel that runs Julia 1.12 with
+#   * A Jupyter kernel that runs Julia 1.13 with
 #       --project=$NOTEBOOK_DIR --code-coverage=@<this repo>
 #     (created via IJulia.installkernel; see $COV_KERNEL below).
 #   * For upload: CODECOV_TOKEN (or ~/.config/mera/codecov.env), codecovcli.
@@ -40,8 +40,8 @@
 #
 # Env overrides:
 #   NOTEBOOK_DIR   default: /Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1
-#   COV_KERNEL     default: mera-docs-1.12-cov-mera
-#   JULIA          default: julia +1.12
+#   COV_KERNEL     default: mera-docs-1.13-cov-mera
+#   JULIA          default: julia +1.13
 #   COV_STATE      default: <repo>/.coverage_run
 #   COV_BATCH      test files per suite step, default 1 (more files per step: less start-up time,
 #                  more to repeat after a stop)
@@ -52,8 +52,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 NOTEBOOK_DIR="${NOTEBOOK_DIR:-/Volumes/FASTStorage/Simulations/Notebooks/Mera-Docs/version_1.1}"  # moved 2026-07-02 to the drive; renamed version_2 -> version_1.1 on 2026-07-28
-COV_KERNEL="${COV_KERNEL:-mera-docs-1.12-cov-mera}"
-JULIA="${JULIA:-julia +1.12}"
+COV_KERNEL="${COV_KERNEL:-mera-docs-1.13-cov-mera}"
+JULIA="${JULIA:-julia +1.13}"
 STATE="${COV_STATE:-$REPO_ROOT/.coverage_run}"
 COV_BATCH="${COV_BATCH:-1}"
 TEST_DATA="${MERA_TEST_DATA:-/Volumes/FASTStorage/Simulations/Mera-Tests}"
