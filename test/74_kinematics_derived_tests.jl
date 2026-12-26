@@ -352,6 +352,16 @@ end
         @test_throws ErrorException getvar(p, :lz; vcenter=[1.0, 2.0])          # not 3 components
         @test_throws ErrorException getvar(p, :lz; vcenter=[NaN, 0.0, 0.0])     # non-finite
 
+        @test_throws ":bulk is not known. Give :auto" getvar(p, :lz; vcenter=:bulk)
+
+        # a frame that differs from place to place, with a mask: first the frame, then the selection
+        flow(x, y, z) = (y, -x, 2z)
+        still = getvar(p, :vx, :km_s; vcenter=flow)
+        @test still ≈ (getvar(p, :vx) .- getvar(p, :y)) .* info.scale.km_s
+        sel = isodd.(1:length(p.data))
+        @test getvar(p, :vx, :km_s; vcenter=flow, mask=sel) == still[sel]
+        @test getvar(p, :vz, :km_s; vcenter=flow, vunit=:km_s) ≈ getvar(p, :vz, :km_s) .- 2 .* getvar(p, :z)
+
         # an object with no velocity columns must say so, not quietly do nothing
         novel = _zoom_particles(info; x=[0.5,0.6], y=[0.5,0.5], z=[0.5,0.5], mass=[1.0,1.0])
         @test_throws ErrorException getvar(novel, :mass; vcenter=[1.,0.,0.])

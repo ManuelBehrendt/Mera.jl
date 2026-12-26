@@ -66,24 +66,15 @@ function _vframe_vector(dataobject, vcenter, vunit::Symbol, mask, center=[0.,0.,
                 "getvar: vcenter=<function> needs the velocity components, but this object has " *
                 "no :$c column. Reload including them.")
         end
-        x = getvar(dataobject, :x, center=center, mask=mask)
-        y = getvar(dataobject, :y, center=center, mask=mask)
-        z = getvar(dataobject, :z, center=center, mask=mask)
-        n = length(x)
-        vx = Vector{Float64}(undef, n); vy = similar(vx); vz = similar(vx)
-        @inbounds for i in 1:n
-            t = vcenter(x[i], y[i], z[i])
-            length(t) == 3 || error(
-                "getvar: vcenter=<function> must return 3 components (vx, vy, vz), got $(length(t)).")
-            vx[i], vy[i], vz[i] = t[1], t[2], t[3]
-        end
+        # in every cell, also with a mask: it selects afterwards, from the cells in the new frame
+        position(c) = convert(Vector{Float64}, getvar(dataobject, c; center=center))
+        frame = _frame_field(vcenter, position(:x), position(:y), position(:z))
         if vunit !== :standard                      # user returned physical velocities
-            sc = getfield(dataobject.scale, vunit)
-            vx ./= sc; vy ./= sc; vz ./= sc
+            sc = getunit(dataobject.info, vunit)
+            foreach(v -> v ./= sc, frame)
         end
-        all(isfinite, vx) && all(isfinite, vy) && all(isfinite, vz) || error(
-            "getvar: vcenter=<function> produced non-finite velocities.")
-        return (vx = vx, vy = vy, vz = vz)
+        all(v -> all(isfinite, v), frame) || error("getvar: vcenter=<function> produced non-finite velocities.")
+        return frame
     end
     if vcenter === :auto
         # Check the columns here rather than letting the reduction fail deeper down, so the
@@ -99,6 +90,8 @@ function _vframe_vector(dataobject, vcenter, vunit::Symbol, mask, center=[0.,0.,
         # one: `bulk_velocity` is already the weighted mean velocity of a selection.
         return collect(Float64, bulk_velocity(dataobject; unit=:standard, mask=mask))
     end
+    vcenter isa Symbol && error("getvar: vcenter=:$vcenter is not known. Give :auto for the bulk " *
+        "velocity, a vector [vx, vy, vz], or a function f(x, y, z).")
     v = collect(Float64, vcenter)
     length(v) == 3 || error(
         "getvar: vcenter= must be a 3-element velocity vector or :auto, got $(length(v)) " *
@@ -106,10 +99,21 @@ function _vframe_vector(dataobject, vcenter, vunit::Symbol, mask, center=[0.,0.,
     # getvar's scale factors convert code → physical, so the inverse brings a user-supplied
     # physical velocity back into the code units the columns are stored in.
     if vunit !== :standard
-        s = getfield(dataobject.scale, vunit)
-        v = v ./ s
+        v = v ./ getunit(dataobject.info, vunit)
     end
     return v
+end
+
+# The velocity (vx, vy, vz) that the function `f` gives at every position
+function _frame_field(f, x::Vector{Float64}, y::Vector{Float64}, z::Vector{Float64})
+    vx = similar(x); vy = similar(x); vz = similar(x)
+    @inbounds for i in eachindex(x)
+        t = f(x[i], y[i], z[i])
+        length(t) == 3 || error(
+            "getvar: vcenter=<function> must return 3 components (vx, vy, vz), got $(length(t)).")
+        vx[i], vy[i], vz[i] = t[1], t[2], t[3]
+    end
+    return (vx = vx, vy = vy, vz = vz)
 end
 
 # Subtract the boost from :vx/:vy/:vz once, up front, and hand back an object that every
@@ -127,10 +131,6 @@ function _apply_vframe(dataobject, v0)
     end
     # A per-cell field from vcenter=<function>: subtract elementwise instead of a constant.
     if v0 isa NamedTuple
-        length(v0.vx) == length(IndexedTables.select(t, :vx)) || error(
-            "getvar: vcenter=<function> produced $(length(v0.vx)) velocities for " *
-            "$(length(IndexedTables.select(t, :vx))) cells. This happens when a mask is applied " *
-            "to one but not the other; pass the same mask to both.")
         t2 = IndexedTables.transform(t,
                 :vx => IndexedTables.select(t, :vx) .- v0.vx,
                 :vy => IndexedTables.select(t, :vy) .- v0.vy,
@@ -181,9 +181,10 @@ ray crosses many radii. With it, what is left is the genuine spread about the ro
 the outermost value rather than extrapolating.
 """
 function rotation_frame(dataobject; nbins::Int=100, center=[:bc], rmax=nothing)
-    R  = getvar(dataobject, :r_cylinder, center=center)
-    vϕ = getvar(dataobject, :vϕ_cylinder, center=center)
-    m  = getvar(dataobject, :mass)
+    column(v; kwargs...) = convert(Vector{Float64}, getvar(dataobject, v; kwargs...))::Vector{Float64}
+    R  = column(:r_cylinder; center=center)
+    vϕ = column(:vϕ_cylinder; center=center)
+    m  = column(:mass)
     hi = rmax === nothing ? maximum(R) : rmax
     hi > 0 || error("rotation_frame: the selection has zero radial extent.")
     edges = range(0.0, hi; length = nbins + 1)
