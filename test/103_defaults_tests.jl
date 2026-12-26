@@ -1,0 +1,135 @@
+# 103_defaults_tests.jl: what a call takes when a keyword is left out (DATA-FREE)
+# ==================================================================================================
+# docs/src/llms.txt lists these defaults for AI assistants ("What a call assumes when you leave
+# something out"). A wrong line there turns into wrong analysis code, so each one is measured here;
+# radiation needs a real run and is in test 32. If a test fails because a default was changed on
+# purpose, change the list as well.
+#
+# The box is 10 code units or 20 kpc long: a fraction of the box, a code unit and a kpc all differ.
+
+using Statistics
+
+@testset "defaults of the main functions, as llms.txt lists them (data-free)" begin
+    info = Mera.InfoType()
+    info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "RAMSES"
+    info.levelmin = 3; info.levelmax = 4; info.gamma = 5/3
+    info.constants = Mera.createconstants()
+    info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
+    info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
+    info.scale = Mera.createscales(info)
+    # density 1 in the coarse half of the box, 5 in the fine half, seen one behind the other along x
+    cells = [(l, x, y, z) for l in (3, 4) for x in 1:2^l for y in 1:2^l for z in 1:2^l if (x <= 2^(l-1)) == (l == 3)]
+    col(i) = Int32[c[i] for c in cells]
+    gas = Mera.HydroDataType()
+    gas.data = Mera.IndexedTables.table(col(1), col(2), col(3), col(4), [c[1] == 3 ? 1.0 : 5.0 for c in cells],
+        Float64.(col(2)), zeros(length(cells)), zeros(length(cells)), ones(length(cells));
+        names=[:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p], pkey=[:level, :cx, :cy, :cz])
+    gas.info = info; gas.lmin = 3; gas.lmax = 4; gas.boxlen = 10.0; gas.ranges = [0., 1., 0., 1., 0., 1.]
+    gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
+    gas.scale = info.scale
+    quiet = (verbose=false, show_progress=false)
+    ncells(obj) = length(obj.data)
+    middle = [0.5, 0.5, 0.5]; middle_kpc = [10., 10., 10.]
+
+    @testset "ranges, radii and centres are fractions of the box, from its corner" begin
+        inbox = subregion(gas, :cuboid; xrange=[0.2, 0.6], yrange=[0.1, 0.7], verbose=false)
+        inkpc = subregion(gas, :cuboid; xrange=[4., 12.], yrange=[2., 14.], range_unit=:kpc, verbose=false)
+        @test 0 < ncells(inbox) == ncells(inkpc) < ncells(gas)
+        for (shape, size, size_kpc) in ((:sphere, (radius=0.2,), (radius=4.,)),
+                                        (:cylinder, (radius=0.2, height=0.1), (radius=4., height=2.)))
+            a = subregion(gas, shape; size..., center=middle, verbose=false)
+            b = subregion(gas, shape; size_kpc..., center=middle_kpc, range_unit=:kpc, verbose=false)
+            @test 0 < ncells(a) == ncells(b) < ncells(gas)
+        end
+        window = projection(gas, :sd; xrange=[0.2, 0.6], yrange=[0.2, 0.6], res=64, quiet...)
+        @test window.maps[:sd] ≈ projection(gas, :sd; xrange=[4., 12.], yrange=[4., 12.], center=[0., 0., 0.], range_unit=:kpc, res=64, quiet...).maps[:sd]
+        frame = projection(gas, :sd; fov=0.2, center=[:bc], res=64, quiet...)
+        @test frame.maps[:sd] ≈ projection(gas, :sd; fov=4., fov_unit=:kpc, center=[:bc], res=64, quiet...).maps[:sd]
+        @test projection(gas, :sd; fov=0.2, res=64, quiet...).maps[:sd] ==
+              projection(gas, :sd; fov=0.2, center=[0., 0., 0.], res=64, quiet...).maps[:sd] != frame.maps[:sd]
+
+        slab(; kw...) = projection(gas, :mass; los=[0., 0., 1.], center=[:bc], res=64, quiet..., kw...).maps[:mass]
+        @test sum(slab(depth=0.2)) ≈ sum(slab(depth=4., depth_unit=:kpc)) < msum(gas)
+
+        @test getvar(gas, :r_sphere) ≈ getvar(gas, :r_sphere; center=[0., 0., 0.])
+        @test getvar(gas, :r_sphere; center=middle) ≈ getvar(gas, :r_sphere; center=middle_kpc, center_unit=:kpc)
+        @test getmask(gas, Below(:r_sphere, 6., unit=:kpc)) == (getvar(gas, :r_sphere, :kpc) .< 6)
+        @test ncells(filterdata(gas, Below(:r_sphere, 6., unit=:kpc); verbose=false)) == count(getvar(gas, :r_sphere, :kpc) .< 6)
+        # velocities are those of the box frame
+        @test getvar(gas, :v) == getvar(gas, :v; vcenter=[0., 0., 0.]) != getvar(gas, :v; vcenter=:auto)
+    end
+
+    @testset "the getters and loaddata do the same, and read every level" begin
+        run = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        run.boxlen = 10.0; run.scale.kpc = 2.0                     # as above, to tell the units apart
+        hydro(; kw...) = gethydro(run; quiet..., kw...)
+        @test 0 < ncells(hydro(xrange=[0.2, 0.6])) == ncells(hydro(xrange=[4., 12.], center=[0., 0., 0.], range_unit=:kpc)) < ncells(hydro())
+        @test hydro().lmax == run.levelmax
+        reload(; kw...) = loaddata(2, joinpath(@__DIR__, "fixtures", "mera_1.7"), :hydro; verbose=false, kw...)
+        @test ncells(reload(xrange=[0.2, 0.6])) == ncells(hydro(xrange=[0.2, 0.6]))
+
+        series = timeseries(joinpath(pkgdir(Mera), "assets", "mini_ramses"), o -> (cells=ncells(o),); xrange=[0.2, 0.6], verbose=false)
+        @test only(series).cells == ncells(hydro(xrange=[0.2, 0.6]))
+        @test only(series).time ≈ gettime(run, :Myr) != gettime(run) == run.time
+    end
+
+    @testset "region values are in kpc about the box centre, and share the cells they cut" begin
+        ball = subregion(gas, sphere(4.); verbose=false)
+        @test msum(ball) ≈ msum(subregion(gas, sphere(0.2; center=middle, range_unit=:standard); verbose=false))
+        @test :fraction in propertynames(ball.data.columns)
+        @test !(:fraction in propertynames(subregion(gas, :sphere; radius=0.2, center=middle, verbose=false).data.columns))
+        inframe(; kw...) = sum(projection(gas, :mass; fov=0.2, center=[:bc], res=64, quiet..., kw...).maps[:mass])
+        @test inframe() ≈ inframe(split=false) > inframe(split=true) ≈ msum(ball)      # `fov` keeps cut cells whole
+        # these start from the box centre as well
+        @test angmom(gas) ≈ angmom(gas; center=middle) != angmom(gas; center=[0., 0., 0.])
+        @test isequal(velocitydispersion(gas).x, velocitydispersion(gas; center=middle).x)
+        # nothing wraps around the faces of the box
+        corner(; kw...) = ncells(subregion(gas, :sphere; radius=0.2, verbose=false, kw...))
+        @test corner() == corner(periodic=false) < corner(periodic=true)
+    end
+
+    @testset "results are in code units, with a few exceptions" begin
+        @test getvar(gas, :x) .* 2 ≈ getvar(gas, :x, :kpc)
+        @test msum(gas) ≈ sum(getvar(gas, :mass))
+        radial = profile(gas, :r_sphere, :rho)
+        @test (radial.xunit, radial.unit) == (:standard, :standard)
+        # the exceptions
+        @test collect(center_of_mass(gas)) ≈ 10 .* center_of(gas) && maximum(center_of(gas)) < 1
+        σ = velocitydispersion(gas)
+        @test (σ.vunit, σ.xunit) == (:km_s, :kpc)
+        dense(; kw...) = length(clumpfind(gas, :rho; linking_length=1.5, kw...))
+        @test dense(threshold=2.) == dense(threshold=2., threshold_unit=:standard, pos_unit=:kpc) == 1
+        @test dense(threshold=2., threshold_unit=:g_cm3) == 0
+        @test dense(threshold=2., pos_unit=:pc) > 1                                    # 1.5 pc links no cells
+    end
+
+    @testset "means are weighted by mass, wstat counts every cell once" begin
+        ρ, m, vol = getvar(gas, :rho), getvar(gas, :mass), getvar(gas, :volume)
+        mean_map(; kw...) = projection(gas, :rho; direction=:x, res=8, quiet..., kw...).maps[:rho]
+        @test all(≈(sum(ρ .* m) / sum(m)), mean_map())
+        @test all(≈(sum(ρ .* vol) / sum(vol)), mean_map(weighting=[:volume]))
+        @test isequal(profile(gas, :r_sphere, :rho).mean,
+                      profile(gas, :r_sphere, :rho; weight=:mass, nbins=50, scale=:linear, center=[:bc]).mean)
+        @test isequal(phase(gas, :rho, :r_sphere).H,
+                      phase(gas, :rho, :r_sphere; weight=:mass, nbins=(100, 100), xscale=:linear, yscale=:linear, center=[:bc]).H)
+        densities = Mera.pdf(gas, :rho)
+        @test densities.pdf == Mera.pdf(gas, :rho; weight=:mass, bins=60, logbins=true).pdf != Mera.pdf(gas, :rho; weight=:volume).pdf
+        @test wstat(ρ).mean ≈ mean(ρ)
+        map = projection(gas, [:sd, :rho]; quiet...)
+        @test isequal(profile(map, :sd).mean, profile(map, :sd; weight=:none).mean)
+        @test sum(phase(map, :sd, :rho).H) == length(map.maps[:sd])
+        @test bulk_velocity(gas)[1] ≈ sum(getvar(gas, :vx) .* m) / sum(m)
+    end
+
+    @testset "a map without pxsize or res has 2^lmax pixels across the box" begin
+        @test size(projection(gas, :sd; quiet...).maps[:sd]) == (16, 16)
+    end
+
+    @testset "the composition is X = 0.76 and mu = 1/X in every cell" begin
+        per_mu = getvar(gas, :T, :K_mu)
+        @test getvar(gas, :rho, :nH) ≈ getvar(gas, :rho, :g_cm3) .* 0.76 ./ info.constants.mH
+        @test getvar(gas, :T, :K) ≈ per_mu ./ 0.76
+        setcomposition!(gas; X_frac=0.711, mu=0.614)
+        @test getvar(gas, :T, :K) ≈ per_mu .* 0.614
+    end
+end

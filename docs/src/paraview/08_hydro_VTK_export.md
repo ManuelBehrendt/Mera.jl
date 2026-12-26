@@ -53,7 +53,7 @@ export_vtk(data, "output_prefix",
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
 - **`lmax`** - Maximum AMR level for export
 - **`max_cells`** - Cell count limit (prioritizes high-density regions)
-- **`positions_unit`** - Coordinate system units: `:kpc, :pc, :au`
+- **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
 ### File Output Types
 - **`.vtu`** - Single-level unstructured grid (one file per AMR level)

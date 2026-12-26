@@ -124,6 +124,7 @@ if isempty(_focus)
         tinclude("100_projection_checks_tests.jl")  # projection/profile/phase: wrong units, empty data, log axes
         tinclude("101_column_deposit_tests.jl")     # data-free: adding up columns of cells first changes no map
         tinclude("102_old_mera_files_tests.jl")     # data-free: every reader takes a file written by Mera 1.7
+        tinclude("103_defaults_tests.jl")           # data-free: the defaults that docs/src/llms.txt lists
         tinclude("104_documented_defaults_tests.jl")  # data-free: the defaults in the docstrings match the code
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)
