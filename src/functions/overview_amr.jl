@@ -84,7 +84,7 @@ function amroverview(info::InfoType; max_threads::Int=Threads.nthreads(), verbos
             numbl = zeros(Int32, ncpu, nlev)
             numbound = zeros(Int32, nb, nlev)
             while (icpu = Threads.atomic_add!(next, 1)) <= ncpu
-                _amr_header_counts!(numbl, numbound, getproc2string(amr, Int32(icpu)), nb)
+                _amr_header_counts!(numbl, numbound, getproc2string(amr, icpu), nb)
                 for l in 1:nlev
                     own = Int(numbl[icpu, l])
                     held = sum(Int, view(numbl, :, l))

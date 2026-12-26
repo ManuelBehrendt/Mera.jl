@@ -3,15 +3,16 @@
 # Which fields a particle file holds, in which order and of which type, depends on the namelist and
 # the compile options of the run. Here one small output for each kind of run is written by hand,
 # record by record as pm/output_part.f90 does it, and every value has to come back. The particles
-# lie in the files as RAMSES deals them out along the Hilbert curve, so regions are tested as well.
+# lie in the files as RAMSES deals them out: each in the file of the grid where it started the last
+# step, and up to one cell away from there. So regions are tested as well.
 
 using Random
 
 @testset "particle files of every kind of run" begin
 
+    W = Mera.RamsesWriter
     ncpu, nlevelmax, boxlen, npart = 4, 5, 50.0, 400
-    bits  = nlevelmax + 1
-    walls = [0.0; 8.0^bits .* [0.2, 0.45, 0.8]; 8.0^bits]       # the piece of the curve of each file
+    walls = 8.0^(nlevelmax + 1) .* [0, 0.2, 0.45, 0.8, 1]       # the piece of the Hilbert curve of each file
 
     function write_file(path, nstar, fields, rows)
         f = Mera.FortranFiles.FortranFile(path, "w")
@@ -27,13 +28,18 @@ using Random
     # an output with these fields after the mass; `info` as getinfo fills it for the particles
     letter = Dict(Float64 => "d", Float32 => "f", Int64 => "q", Int32 => "i", Int8 => "b")
     function write_output(fields; nstar = 150, descriptor = true, header = "", outside = Int[])
-        rnd = MersenneTwister(105)
-        p = [boxlen .* rand(rnd, npart) for _ in 1:3]
+        rnd   = MersenneTwister(105)
+        start = rand(rnd, 3, npart)
+        ngrid = 2.0 .^ (rand(rnd, 3:nlevelmax, npart) .- 1)         # grids per box side at the particle's level
+        file  = map(1:npart) do i
+            centre = Tuple((floor.(start[:, i] .* ngrid[i]) .+ 0.5) ./ ngrid[i] .* boxlen)
+            W.domain_of_key(W.point_key(centre, boxlen, 1, nlevelmax), walls)
+        end
+        place = mod.(start .+ (rand(rnd, 3, npart) .- 0.5) ./ ngrid', 1)    # half a grid is one cell
+        p = [boxlen .* place[d, :] for d in 1:3]
         p[1][outside] .= -0.01
         all = list(("position_$k" => c for (k, c) in zip("xyz", p))..., ("velocity_$k" => randn(rnd, npart) for k in "xyz")...,
                    "mass" => rand(rnd, npart), fields...)
-        key  = [Mera.hilbert3d(max.(0, floor.(Int, (p[1][i], p[2][i], p[3][i]) ./ boxlen .* 2^bits))..., bits, 1) for i in 1:npart]
-        file = [searchsortedlast(walls, k) for k in key]
 
         path = mktempdir(); folder = mkdir(joinpath(path, "output_00001"))
         foreach(c -> write_file(joinpath(folder, "part_00001.out0000$c"), nstar, all, findall(==(c), file)), 1:ncpu)

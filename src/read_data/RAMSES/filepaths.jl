@@ -171,7 +171,7 @@ function _iogroup_path(path::String, icpu::Integer)
     return joinpath(outdir, "group_" * lpad((icpu - 1) ÷ n + 1, 5, '0'), basename(path))
 end
 
-function getproc2string(path::String, icpu::Int32)
+function getproc2string(path::String, icpu::Integer)
     path = _iogroup_path(path, icpu)
     if icpu < 10
         return string(path, "out0000", icpu)

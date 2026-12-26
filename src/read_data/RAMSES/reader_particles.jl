@@ -34,37 +34,6 @@ function _particle_records(info)
     return [c => get(_PARTTYPE, c, Float64) for c in cols]
 end
 
-"""
-    _files_in_region(info, ranges) -> Vector{Int}
-
-Internal. The files that can hold data inside `ranges` (fractions of the box). RAMSES deals out the
-box along a Hilbert curve: the region is covered with up to 8 cubes, and the files whose piece of
-the curve meets one of them are read. With ordering='bisection' every file is read.
-"""
-function _files_in_region(info, ranges)
-    walls = info.grid_info.bound_key                                # ncpu + 1 keys along the curve
-    any(isnan, walls) && return collect(1:info.ncpu)
-
-    xmin, xmax, ymin, ymax, zmin, zmax = ranges
-    width = max(xmax - xmin, ymax - ymin, zmax - zmin)
-    level = something(findfirst(l -> 0.5^l < width, 1:info.levelmax), info.levelmax)
-    bits  = level - 1                                               # the cubes have the side 0.5^bits
-    ncube = 2^bits
-    i, j, k = floor.(Int, (xmin, ymin, zmin) .* ncube)
-    cubes = bits == 0 ? [(0, 0, 0)] : vec([(i + a, j + b, k + c) for a in 0:1, b in 0:1, c in 0:1])
-    dkey  = (2^(info.grid_info.nlevelmax + 1) / ncube)^info.ndim    # keys per cube
-
-    files = Int[]
-    for cube in cubes
-        key = bits == 0 ? 0.0 : hilbert3d(cube..., bits, 1)
-        lo, hi = key * dkey, (key + 1.0) * dkey
-        from = findlast(f -> walls[f] <= lo < walls[f+1], 1:info.ncpu)
-        to   = findlast(f -> walls[f] < hi <= walls[f+1], 1:info.ncpu)
-        append!(files, something(from, 1):something(to, info.ncpu))
-    end
-    return unique!(files)
-end
-
 # Every n-th file, about `fraction` of them. RAMSES gives all files about the same number of
 # particles, so this skips whole files and still reads about that fraction of the particles.
 _subsample_files(files, fraction::Real) =
@@ -87,7 +56,7 @@ function getparticledata(info, columns, files, ranges; max_threads::Integer, sho
 
     @sync for _ in 1:clamp(max_threads, 1, min(Threads.nthreads(), length(files)))
         Threads.@spawn while (n = Threads.atomic_add!(next, 1)) <= length(files)
-            file = getproc2string(path, Int32(files[n]))
+            file = getproc2string(path, files[n])
             print_filenames && println(file)
             parts[n] = _read_particle_file(file, files[n], records, columns, box)
             _progress_update!(bar, Threads.atomic_add!(done, 1) + 1)

@@ -488,7 +488,7 @@ include("functions/checks.jl")
 include("functions/prepranges.jl")
 
 include("read_data/RAMSES/prepvariablelist.jl")
-include("read_data/RAMSES/hilbert3d.jl")
+include("read_data/RAMSES/reader_files.jl")      # which files hold the data of a region
 
 
 # Data reader

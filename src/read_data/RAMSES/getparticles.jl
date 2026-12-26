@@ -181,7 +181,7 @@ function getparticles( dataobject::InfoType;
     varcols, read_cpu = _particle_variables(dataobject, vars, keycols, verbose)
     cols = [keycols; read_cpu ? [:cpu] : Symbol[]; varcols]
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
-    files = _subsample_files(_files_in_region(dataobject, ranges), subsample)
+    files = _subsample_files(_files_in_region(dataobject, ranges; drift=1), subsample)
 
     # ===== READING =====
     ensure_optimal_io!(dataobject, verbose=false)        # I/O settings that suit this simulation
