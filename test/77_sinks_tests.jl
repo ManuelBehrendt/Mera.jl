@@ -164,6 +164,21 @@ end
             @test sort(collect(keys(dd))) == [:msink, :x]
 
             @test_throws ErrorException getsinks(info, vars=[:not_a_column], verbose=false)
+
+            # the short forms and the bundle of keywords, as for the other readers
+            region = (xrange=[0.2, 0.4], verbose=false)
+            @test getsinks(info, :msink; region...).data == getsinks(info; vars=[:msink], region...).data
+            @test getsinks(info, [:id, :msink]; region...).data == getsinks(info; vars=[:id, :msink], region...).data
+            @test getsinks(info; vars=[:msink, :all], verbose=false).data == s.data
+            args = ArgumentsType(xrange=[-10., 10.], center=[30., 0., 0.] .* 3.7, range_unit=:kpc, verbose=false)
+            @test getvar(getsinks(info; myargs=args), :id) == [2.0]
+            @test getvar(getsinks(info; myargs=args, center=[10., 0., 0.] .* 3.7), :id) == [1.0]
+
+            # a region counts also when the positions are not among the columns
+            for vars in ([:all], [:id], [:id, :x])
+                @test getvar(getsinks(info; vars, xrange=[0.2, 0.4], verbose=false), :id) == [2.0]
+                @test getvar(getsinks(info; vars, zrange=[0.1, 0.4], verbose=false), :id) == [1.0]
+            end
             @test_throws ErrorException getvar(s, :definitely_not_a_sink_quantity)
         end
     end

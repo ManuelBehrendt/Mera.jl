@@ -1,49 +1,54 @@
+getsinks(dataobject::InfoType, var::Symbol; kwargs...) = getsinks(dataobject; vars=[var], kwargs...)
+getsinks(dataobject::InfoType, vars::Array{Symbol,1}; kwargs...) = getsinks(dataobject; vars=vars, kwargs...)
+
 """
-#### Read the RAMSES sink-particle catalogue into a `SinkDataType`
+    getsinks(info::InfoType; vars=[:all], kwargs...) -> SinkDataType
+    getsinks(info::InfoType, var::Symbol; kwargs...) -> SinkDataType
+    getsinks(info::InfoType, vars::Vector{Symbol}; kwargs...) -> SinkDataType
 
-```julia
-getsinks(dataobject::InfoType; vars::Array{Symbol,1}=[:all],
-         xrange::Array{<:Any,1}=[missing, missing],
-         yrange::Array{<:Any,1}=[missing, missing],
-         zrange::Array{<:Any,1}=[missing, missing],
-         center::CenterType=[0., 0., 0.],
-         range_unit::Symbol=:standard,
-         verbose::Bool=true) -> SinkDataType
-```
+Load the catalogue of sink particles: the accreting point masses of RAMSES, such as black holes,
+protostars or star clusters.
 
-Sink particles are RAMSES's accreting point masses (black holes, protostars, star-cluster
-particles). Unlike the AMR data they are written as ONE small CSV per output,
-`sink_NNNNN.csv`, not one file per CPU — the catalogue is global and short.
-
-The file carries two header lines: the column names, and the **dimensional formula of each
-column** in terms of mass, length and time (`m`, `l`, `l t**-1`, `m l**2 t**-1`, …). Those
-formulas are preserved in `used_descriptors[:units]`, so what each column means is not lost.
-
-# Returns
-A `SinkDataType` whose `data` is an `IndexedTable` of the catalogue, one row per sink. A run with
-no sinks yet returns an empty table rather than failing — sinks are created during a run, so early
-outputs legitimately have none.
+RAMSES writes them to one small text file per output, `sink_NNNNN.csv`. Its two header lines give the
+name of each column and its dimension in terms of mass, length and time (`m`, `l`, `l t**-1`, ...).
+Sinks form during a run, so an early output can have none; the table is then empty.
 
 # Arguments
-- **`dataobject`:** the `InfoType` from [`getinfo`](@ref)
-- **`vars`:** columns to keep; `[:all]` (default) keeps every column in the file
-- **`xrange`/`yrange`/`zrange`, `center`, `range_unit`:** spatial selection on the sink positions
-  (`:x`, `:y`, `:z`), in the same style as [`getparticles`](@ref)
-- **`verbose`:** print a short summary
+- `info::InfoType`: the output to read, from [`getinfo`](@ref).
+- `var`, `vars`: the columns to read, by their names in the file. `:all` (the default) reads every
+  column. RAMSES writes some names that are no Julia names, e.g. `Symbol("cs**2")`.
 
-# Notes
-- Column names are taken from the file, so they follow RAMSES's spelling. Some are not valid
-  Julia identifiers — `cs**2` must be written `Symbol("cs**2")`.
-- All columns are parsed as `Float64`, including `id` and `level`; cast afterwards if needed.
-- Positions are in code units, as written by RAMSES. Use `getvar` for unit conversion.
+# Keywords
+- `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to
+  `center`. A sink is kept when its position lies inside.
+- `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre;
+  single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
+- `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
+  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+- `verbose::Bool = true`: print a summary of what is read.
+- `myargs::ArgumentsType`: set the ranges, `center`, `range_unit` and `verbose` in one object.
+  A keyword given directly takes precedence.
+
+# Returns
+A `SinkDataType` with
+- `data`: the table, one row per sink, every column as `Float64` (also `:id` and `:level`);
+- `info`, `scale`: the simulation information and its unit scales;
+- `boxlen`, `ranges`: the region that was read;
+- `selected_sinkvars`: the columns, and `used_descriptors[:units]` their dimensions from the file.
 
 # Examples
 ```julia
-info  = getinfo(2, "path/to/output")
-sinks = getsinks(info)
-getvar(sinks, :msink, :Msol)          # sink masses in solar masses
-sinks.used_descriptors[:units][:msink]  # "m" — the dimensional formula RAMSES recorded
+julia> info = getinfo(2, "path/to/simulation");
+
+julia> sinks = getsinks(info);
+
+julia> getvar(sinks, :msink, :Msol)                  # masses in solar masses
+
+julia> sinks.used_descriptors[:units][:msink]        # the dimension that RAMSES recorded
+"m"
 ```
+
+See also [`getparticles`](@ref), [`getvar`](@ref).
 """
 function getsinks(dataobject::InfoType;
                   vars::Array{Symbol,1}=[:all],
@@ -52,7 +57,16 @@ function getsinks(dataobject::InfoType;
                   zrange::Array{<:Any,1}=[missing, missing],
                   center::CenterType=[0., 0., 0.],
                   range_unit::Symbol=:standard,
-                  verbose::Bool=true)
+                  verbose::Bool=true,
+                  myargs::ArgumentsType=ArgumentsType())
+
+    # take values from myargs if given
+    if !(myargs.xrange === missing) && isequal(xrange, [missing, missing]) xrange = myargs.xrange end
+    if !(myargs.yrange === missing) && isequal(yrange, [missing, missing]) yrange = myargs.yrange end
+    if !(myargs.zrange === missing) && isequal(zrange, [missing, missing]) zrange = myargs.zrange end
+    if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
+    if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
+    if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
 
     verbose = Mera.checkverbose(verbose)
     printtime("Get sink data: ", verbose)
@@ -63,27 +77,22 @@ function getsinks(dataobject::InfoType;
     names_all, units_all, rows = _read_sink_csv(dataobject.fnames.sinks)
 
     # column selection
-    keep = (vars == [:all]) ? names_all : vars
+    keep = :all in vars ? names_all : vars
     for v in keep
         v in names_all || error("[Mera]: :$v is not a column of the sink file. Available: $(names_all)")
     end
     idx = [findfirst(==(v), names_all) for v in keep]
 
-    cols = [Float64[r[i] for r in rows] for i in idx]
-
-    # spatial selection on the sink positions, if the caller asked for one and the columns exist
+    # spatial selection on the sink positions, also when `vars` does not ask for them
     ranges = Mera.prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
-    if !isempty(rows) && all(in(names_all), (:x, :y, :z)) &&
-       !(ranges == [0., 1., 0., 1., 0., 1.])
-        bl = dataobject.boxlen
-        xi = findfirst(==(:x), keep); yi = findfirst(==(:y), keep); zi = findfirst(==(:z), keep)
-        if xi !== nothing && yi !== nothing && zi !== nothing
-            sel = [ranges[1] <= cols[xi][k]/bl <= ranges[2] &&
-                   ranges[3] <= cols[yi][k]/bl <= ranges[4] &&
-                   ranges[5] <= cols[zi][k]/bl <= ranges[6] for k in eachindex(cols[xi])]
-            cols = [c[sel] for c in cols]
-        end
+    if ranges != [0., 1., 0., 1., 0., 1.]
+        place = indexin([:x, :y, :z], names_all)
+        any(isnothing, place) &&
+            error("[Mera]: the sink file has no :x, :y and :z, so no region can be selected.")
+        filter!(row -> all(k -> ranges[2k-1] <= row[place[k]] / dataobject.boxlen <= ranges[2k], 1:3), rows)
     end
+
+    cols = [Float64[r[i] for r in rows] for i in idx]
 
     data = IndexedTables.table(cols...; names = keep)
 
