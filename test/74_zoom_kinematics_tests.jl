@@ -451,6 +451,10 @@ end
         # families are DERIVED from the mass table, not assumed to be 2 and 3
         @test c.families.highres == 1
         @test c.families.lowres  == [3]
+
+        @test_throws "is not a known unit" contamination(S.part, S.center, S.radius; range_unit=:kpcc, verbose=false)
+        middle = contamination(S.part, [:bc], 0.1; verbose=false)              # the box centre by its name
+        @test isequal(contamination(S.part, :bc, 0.1; verbose=false).d_nearest, middle.d_nearest)
     end
 
     @testset "contamination: a contaminated region is loud" begin

@@ -14,10 +14,8 @@
 
 # Code units per unit of `range_unit`. Positions come out of getvar in CODE units, so both the
 # centre and the radius must be brought into that same space — see the note at the call site.
-function _range_unit_factor(dataobject, range_unit::Symbol)
-    range_unit === :standard && return Float64(dataobject.boxlen)
-    return 1.0 / getfield(dataobject.scale, range_unit)
-end
+_range_unit_factor(dataobject, range_unit::Symbol) =
+    range_unit === :standard ? Float64(dataobject.boxlen) : 1.0 / getunit(dataobject.info, range_unit)
 
 # Which families are low-resolution? Derived, not hard-coded: type numbering varies between
 # zooms, so assuming "2 and 3" is exactly the kind of guess this library refuses to make.
@@ -117,7 +115,7 @@ in that volume, `d_nearest` is `Inf` and the search extent is reported.
 
 See also [`getparticles`](@ref).
 """
-function contamination(dataobject::PartDataType, center::Array{<:Any,1}, radius::Real;
+function contamination(dataobject::PartDataType, center::CenterType, radius::Real;
                        range_unit::Symbol=:standard,
                        lowres_families=:auto,
                        candidate_families=:auto,
@@ -216,7 +214,7 @@ function contamination(dataobject::PartDataType, center::Array{<:Any,1}, radius:
                         masses = cls.masses, stats = cls.stats))
 end
 
-function contamination(info::InfoType, center::Array{<:Any,1}, radius::Real;
+function contamination(info::InfoType, center::CenterType, radius::Real;
                        range_unit::Symbol=:standard,
                        search_radius::Union{Nothing,Real}=nothing,
                        lowres_families=:auto,
