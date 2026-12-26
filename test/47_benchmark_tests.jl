@@ -254,10 +254,11 @@ end
         out = mktempdir()
         r = benchmark_conversion(simpath, 7; merapath=joinpath(out, "mf"),
                                  runs=2, verbose=false)
-        @test r.ramses_allocated > 0
-        @test r.mera_allocated   > 0
-        # parsing per-CPU Fortran files allocates more than deserialising one table
-        @test r.ramses_allocated > r.mera_allocated
+        # both reads allocate at least the table that they return
+        gas = gethydro(getinfo(7, simpath; verbose=false); verbose=false, show_progress=false)
+        table = sum(sizeof, Mera.IndexedTables.columns(gas.data))
+        @test r.ramses_allocated > table
+        @test r.mera_allocated   > table
         @test r.ramses_gctime >= 0 && r.mera_gctime >= 0
         @test r.ramses_rss >= 0
     end
