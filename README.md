@@ -295,7 +295,7 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **`gridoverlay`**: the AMR cell boundaries as lines, to draw over a map
 - **Periodic boxes**: `:r_sphere_periodic`, `center_of_mass(...; periodic=true)`, regions with
   `periodic=true`, and `periodic_recenter` to show a structure on a box face whole.
-  [Periodic boxes]({D}/periodic_boxes/)
+  [Periodic boxes](https://manuelbehrendt.github.io/Mera.jl/stable/periodic_boxes/)
 - **`covering_grid` / `slice` / `offaxis_slice`**: resample AMR onto a dense uniform grid for FFTs,
   power spectra, volume rendering, or machine-learning inputs. `covering_grid_memory` costs the
   grid in GB before you commit to allocating it
@@ -405,7 +405,7 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **Plotting is a weak dependency**: Mera installs without it, and the plotting functions
   (`quicklookplot`, `overviewplot`, `clumpplot`, …) appear once you load Makie
 - **New readers plug in**: `register_reader!` adds a reader for another code's files without
-  touching the analysis. [Adding a reader]({D}/adding_a_reader/)
+  touching the analysis. [Adding a reader](https://manuelbehrendt.github.io/Mera.jl/stable/adding_a_reader/)
 
 ## Installation
 
