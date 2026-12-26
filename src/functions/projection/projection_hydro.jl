@@ -2328,6 +2328,29 @@ function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
     if binning == :ngp
         @inbounds for i in 1:n
             ix = clamp(floor(Int, (x_cam[i] - x_min) * inv_px) + 1, 1, nx)
+# Where to cut 1:n into contiguous chunks of similar work, one per thread: chunk t is
+# bounds[t]:bounds[t+1]-1. Equal numbers of cells are not equal work, because a coarse cell covers
+# many more pixels than a fine one. `cost(i)` is the work of cell i in any unit; at most 2^16 cells,
+# evenly spaced, are asked. The cuts depend on the data only, so the same call with the same number
+# of threads gives the same map to the last bit.
+function _work_bounds(cost, n::Int, nchunks::Int)
+    step   = max(1, cld(n, 2^16))
+    total  = sum(cost(i) for i in 1:step:n; init=0.0)
+    bounds = fill(n + 1, nchunks + 1)
+    bounds[1] = 1
+    done, t = 0.0, 2
+    for i in 1:step:n
+        c = cost(i)
+        while t <= nchunks && done + c / 2 >= total * (t - 1) / nchunks
+            bounds[t] = i
+            t += 1
+        end
+        done += c
+    end
+    return bounds
+end
+
+
             iy = clamp(floor(Int, (y_cam[i] - y_min) * inv_py) + 1, 1, ny)
             w::Float64 = weights[i]
             grid[ix, iy]        += values[i] * w
@@ -2396,8 +2419,8 @@ end
 #  many pixels it spans — while a finest-level cell (n=1) reduces to the plain CIC deposit.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
-#  Parallel: cells are split into contiguous chunks, each accumulated into a thread-local
-#  grid (no shared writes), then summed.  Cost ≈ Σ nᵢ³, bounded by `nmax`; raise `nmax`
+#  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
+#  thread-local grid (no shared writes), then summed.  Cost ≈ Σ nᵢ³, bounded by `nmax`; raise `nmax`
 #  for more accuracy on very coarse cells, lower it for speed.
 # =====================================================================================
 """
@@ -2409,7 +2432,7 @@ sub-point rotated into the camera frame and CIC-deposited with weight `1/ns³`; 
 coarser than the cap deposit each sub-cube as a footprint-sized top-hat, so the camera
 plane tiles without holes at any viewing angle. Converges to the `:exact` kernel.
 Per-cell contributions sum to exactly 1 — the kernel is weight-conserving by construction.
-Threaded over contiguous cell chunks into per-thread grids (summed at the end).
+Threaded over contiguous cell chunks of similar work into per-thread grids (summed at the end).
 Internal; see the "Off-axis Projection: How It Works Internally" docs page.
 """
 function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
@@ -2437,9 +2460,15 @@ function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matr
     wbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     cbufs = count_grid === nothing ? nothing : [zeros(Float64, nx, ny) for _ in 1:nthreads]
 
-    # contiguous cell chunks, one per thread (no shared writes)
-    bounds = [floor(Int, (t-1)*n/nthreads) + 1 for t in 1:nthreads+1]
-    bounds[end] = n + 1
+    # The work of a cell is its number of sub-points, and in a capped cell each of them covers the
+    # pixels of its own footprint.
+    wide = (abs(rx) + abs(ry) + abs(rz)) * inv_px / nmax
+    high = (abs(ux) + abs(uy) + abs(uz)) * inv_py / nmax
+    bounds = _work_bounds(n, nthreads) do i
+        s  = cellsize[i]
+        ns = max(ceil(Int, s * inv_px), 1)
+        ns > nmax ? nmax^3 * (s * wide + 1) * (s * high + 1) : Float64(ns)^3
+    end
 
     @sync for t in 1:nthreads
         Threads.@spawn begin
@@ -2753,8 +2782,14 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
     gbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     wbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     cbufs = count_grid === nothing ? nothing : [zeros(Float64, nx, ny) for _ in 1:nthreads]
-    bounds = [floor(Int, (t-1)*n/nthreads) + 1 for t in 1:nthreads+1]
-    bounds[end] = n + 1
+    # The work of a cell is the number of pixels under its footprint, and little for a cell smaller
+    # than a pixel.
+    wide = (abs(a[1]) + abs(a[2]) + abs(a[3])) * inv_px
+    high = (abs(b[1]) + abs(b[2]) + abs(b[3])) * inv_py
+    bounds = _work_bounds(n, nthreads) do i
+        x = cellsize[i] * wide; y = cellsize[i] * high
+        x <= 1 && y <= 1 ? 0.25 : (x + 1) * (y + 1)
+    end
 
     cwabs = (abs(c[1]), abs(c[2]), abs(c[3]))
     cthr = 1e-9   # |ŵ·êk| below this ⇒ axis k is a "wall" (cardinal line of sight)

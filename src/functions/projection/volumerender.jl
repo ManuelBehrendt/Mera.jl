@@ -648,22 +648,12 @@ end
 # Contiguous chunks of `order` with similar work: a cell costs about the number of pixels its
 # footprint touches, so a chunk of coarse cells is not the bottleneck.
 function _balanced_bounds(order, cellsize, cam_right, cam_up, pixsize::Float64, nchunks::Int)
-    n = length(order)
-    ar = abs(cam_right[1]) + abs(cam_right[2]) + abs(cam_right[3])
-    au = abs(cam_up[1]) + abs(cam_up[2]) + abs(cam_up[3])
-    total = 0.0
-    cum = Vector{Float64}(undef, n)
-    @inbounds for k in 1:n
-        s = cellsize[order[k]] / pixsize
-        total += (s * ar <= 1 && s * au <= 1) ? 1.0 : (s * ar + 1) * (s * au + 1)
-        cum[k] = total
+    ar = sum(abs, cam_right) / pixsize
+    au = sum(abs, cam_up) / pixsize
+    return _work_bounds(length(order), nchunks) do k
+        s = cellsize[order[k]]
+        (s * ar <= 1 && s * au <= 1) ? 1.0 : (s * ar + 1) * (s * au + 1)
     end
-    bounds = Vector{Int}(undef, nchunks + 1)
-    bounds[1] = 1; bounds[end] = n + 1
-    for t in 2:nchunks
-        bounds[t] = max(bounds[t-1], searchsortedfirst(cum, total * (t - 1) / nchunks))
-    end
-    return bounds
 end
 
 # How light brighter than white is handled. Clipping it (`:linear`) keeps a colour at full
@@ -986,6 +976,28 @@ function _volume_chunk!(R, G, B, T, V, A, order, s, l::VolumeLook)
     end
 end
 
+# The chunks lie one behind the other along the line of sight: each one is seen through what the chunks in
+# front of it let pass. The result is in the first.
+function _composite_chunks!(Rs, Gs, Bs, Ts, Vs, As)
+    R, G, B, T, V, A = Rs[1], Gs[1], Bs[1], Ts[1], Vs[1], As[1]
+    for c in 2:length(Rs)
+        Rc, Gc, Bc, Tc, Vc, Ac = Rs[c], Gs[c], Bs[c], Ts[c], Vs[c], As[c]
+        @inbounds for p in eachindex(R, G, B, T, V, A, Rc, Gc, Bc, Tc, Vc, Ac)
+            t = T[p]
+            R[p] += t * Rc[p]; G[p] += t * Gc[p]; B[p] += t * Bc[p]
+            V[p] += t * Vc[p]; A[p] += t * Ac[p]
+            T[p] = t * Tc[p]
+        end
+    end
+    return nothing
+end
+
+# The light of every pixel in display colours, with the background where the gas lets it through
+_toned_image(R, G, B, T, tone::F, exposure, background) where {F} =
+    [RGB{Float64}(clamp(tone(exposure * R[p]) + T[p] * background.r, 0, 1),
+                  clamp(tone(exposure * G[p]) + T[p] * background.g, 0, 1),
+                  clamp(tone(exposure * B[p]) + T[p] * background.b, 0, 1)) for p in CartesianIndices(R)]
+
 function _volume_render(dataobject::HydroDataType, l::VolumeLook; supersample::Union{Symbol,Integer}=:auto,
                         verbose::Bool=true, max_threads::Int=Threads.nthreads(), kw...)
     (supersample === :auto || (supersample isa Integer && supersample >= 1)) ||
@@ -1028,24 +1040,10 @@ function _volume_render(dataobject::HydroDataType, l::VolumeLook; supersample::U
         Threads.@spawn _volume_chunk!(Rs[c], Gs[c], Bs[c], Ts[c], Vs[c], As[c],
                                       view(order, bounds[c]:bounds[c+1]-1), s, l)
     end
-    R, G, B, V, A, T = Rs[1], Gs[1], Bs[1], Vs[1], As[1], Ts[1]
-    @inbounds for c in 2:nchunks
-        for p in eachindex(R)
-            t = T[p]
-            R[p] += t * Rs[c][p]; G[p] += t * Gs[c][p]; B[p] += t * Bs[c][p]
-            V[p] += t * Vs[c][p]; A[p] += t * As[c][p]
-            T[p] = t * Ts[c][p]
-        end
-    end
-    R = _block_mean(R, k); G = _block_mean(G, k); B = _block_mean(B, k)
-    V = _block_mean(V, k); A = _block_mean(A, k); T = _block_mean(T, k)
-
-    bg = l.background; e = l.exposure; f = _tone_curve(l.tone)
-    image = [RGB{Float64}(clamp(f(e*R[p]) + T[p]*bg.r, 0, 1), clamp(f(e*G[p]) + T[p]*bg.g, 0, 1),
-                          clamp(f(e*B[p]) + T[p]*bg.b, 0, 1)) for p in eachindex(R)]
-    image = reshape(image, size(R))
-    value = [A[p] > 0 ? V[p] / A[p] : NaN for p in eachindex(A)]
-    value = reshape(value, size(A))
+    _composite_chunks!(Rs, Gs, Bs, Ts, Vs, As)
+    R, G, B, T, V, A = (_block_mean(first(part), k) for part in (Rs, Gs, Bs, Ts, Vs, As))
+    image = _toned_image(R, G, B, T, _tone_curve(l.tone), l.exposure, l.background)
+    value = @. ifelse(A > 0, V / A, NaN)
 
     return VolumeRenderType(image, 1 .- T, value, l, k, collect(Float64, s.grid_extent), s.pixsize,
                             collect(s.cam_w), collect(s.cam_up), collect(s.cam_right),
