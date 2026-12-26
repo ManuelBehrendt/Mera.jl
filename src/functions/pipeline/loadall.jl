@@ -54,8 +54,8 @@ d.info.levelmax
 - `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point
   of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
 - `verbose`: passed through; defaults to Mera's global setting.
-- any further keyword is forwarded to each getter, so `lmax=10` or `xrange=[-10,10]` work
-  directly without a bundle.
+- any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work
+  directly without a bundle. A keyword that none of them knows is an error.
 
 # Examples
 ```julia

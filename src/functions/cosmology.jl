@@ -264,13 +264,10 @@ Stellar age(s) for data whose formation time is stored as the **scale factor** `
 (AREPO / IllustrisTNG `GFM_StellarFormationTime`, exposed by Mera as `:aform`), rather than as
 the RAMSES super-conformal `:birth` used by [`stellar_age`](@ref).
 
-Wind particles — which TNG marks with `a_form < 0` — return `NaN`, as does any non-finite entry.
+Wind particles, which TNG marks with `a_form < 0`, return `NaN`, as does any non-finite entry, and
+`getvar(stars, :age)` gives the same values. Select the real stars with `getvar(stars, :aform) .> 0`
+before a mean age or a star-formation history.
 
-!!! warning "`getvar(:age)` shows 0, not NaN, for wind particles"
-    `getvar` ends with a global NaN→0 sweep (it exists for `r = 0` singularities), so
-    `getvar(stars, :age)` reports **0** for wind particles rather than `NaN`, which reads as
-    "formed just now". Select real stars on the raw column — `getvar(stars, :aform) .> 0` — before
-    building ages or a star-formation history. Calling `age_from_aform` directly preserves the `NaN`.
 `unit` accepts `:Gyr` (default), `:Myr`, `:yr`, `:s`.
 
 ```julia
