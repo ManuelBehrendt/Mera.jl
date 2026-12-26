@@ -122,6 +122,34 @@ end
         @test all(isfinite, pn.mean[pn.count .> 0])
     end
 
+    @testset "profile: the unit of the summed weight" begin
+        kw = (center=[:bc], xunit=:kpc, nbins=10, geometry=:spherical, cumulative=:forward)
+        Msol = gas.info.scale.Msol
+        code = profile(gas, :r_sphere; kw...)
+        @test code.weight_unit === :standard
+        # without a yvar the sum is the result, so `unit` is its unit, as weight_unit always is
+        for p in (profile(gas, :r_sphere; unit=:Msol, kw...), profile(gas, :r_sphere; weight_unit=:Msol, kw...))
+            @test p.weight_unit === :Msol
+            @test p.sum ≈ code.sum .* Msol && p.cumsum ≈ code.cumsum .* Msol && p.density ≈ code.density .* Msol
+        end
+        # with a yvar, `unit` belongs to it and leaves the sum alone
+        t = profile(gas, :r_sphere, :T; unit=:K, kw...)
+        @test t.weight_unit === :standard && t.sum ≈ code.sum
+        t2 = profile(gas, :r_sphere, [:T]; unit=:K, weight_unit=:Msol, kw...)
+        @test t2.weight_unit === :Msol && t2.sum ≈ code.sum .* Msol
+        @test t2.fields.T.mean ≈ t.mean nans=true
+        @test profile(gas, :r_sphere; weight=:none, unit=:Msol, kw...).weight_unit === :count
+        @test profile(gas, :r_sphere; weight=getvar(gas, :mass), kw...).weight_unit === :unknown
+        # no unit of a mass, meant for the axis: the sum stays as it is, and Mera says so once
+        Mera.reset_hints()
+        said = mktemp() do path, io
+            p = redirect_stdout(() -> profile(gas, :rho; unit=:nH, nbins=10), io); flush(io)
+            @test p.unit === p.weight_unit === :standard && p.sum == profile(gas, :rho; nbins=10).sum
+            read(path, String)
+        end
+        @test occursin("xunit=:nH", said)
+    end
+
     @testset "profile from a projected 2D map" begin
         m = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=[:bc], range_unit=:kpc,
                        pxsize=[0.5,:kpc], binning=:overlap, verbose=false, show_progress=false)
@@ -459,7 +487,7 @@ end
             p = profile(gas, :r_cylinder; binsize=0.5, xrange=(0,20), rk...)
             @test all(isapprox.(diff(p.edges)[1:end-1], 0.5; atol=1e-9))            # uniform width
             @test isapprox(p.edges[1], 0.0; atol=1e-9) && isapprox(p.edges[end], 20.0; atol=1e-9)
-            pl = profile(gas, :rho; scale=:log, binsize=0.25, unit=:nH)
+            pl = profile(gas, :rho; scale=:log, binsize=0.25, xunit=:nH)
             @test all(isapprox.(diff(log10.(pl.edges))[1:end-1], 0.25; atol=1e-9))   # dex step
             @test_throws ArgumentError profile(gas, :r_cylinder; scale=:equal, binsize=0.5, rk...)
             pt = profile(gas, :r_cylinder; binsize=(500,:pc), xrange=(0,20), rk...)

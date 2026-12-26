@@ -408,13 +408,27 @@ _weights(dataobject, weight::Symbol, n, unit::Symbol=:standard) =
 _weights(dataobject, weight::AbstractVector, n, unit::Symbol=:standard) =
     length(weight) == n ? Float64.(collect(weight)) :
     throw(ArgumentError("weight vector length $(length(weight)) ≠ data length $n"))
+# The unit of the sum in a profile without a yvar, where the sum is the result. A `unit` that does not fit the
+# weight (:nH for a mass, meant for the axis or shared with other calls) has nothing to act on.
+function _sum_unit(weight, unit::Symbol)
+    (unit === :standard || weight === :none || !(weight isa Symbol)) && return :standard
+    try
+        _check_unit_dimension(weight, unit)
+        return unit
+    catch e
+        e isa ArgumentError || rethrow()
+    end
+    hint(:profile_unit, "a profile without a yvar sums :$weight, and unit=:$unit is no unit of it.",
+         "The sum is in code units. For the axis use xunit=:$unit; weight_unit is the unit of the sum.")
+    return :standard
+end
 # provenance label for the returned `weight` field (don't embed a whole weight vector)
 _wprov(weight) = weight isa AbstractVector ? :vector : weight
 
 """
     profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
-            xunit=:standard, unit=:standard, center=[:bc], range_unit=:standard,
+            xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
             quantiles=[0.16, 0.5, 0.84], mask=[false],
             bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 
@@ -432,6 +446,9 @@ profiles are not available for clump data.)
 * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is
   `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit`
   set the x-axis / `yvar` field units.
+* `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by
+  default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and
+  `unit` does the same.
 * `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every
   bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is
   base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is
@@ -463,20 +480,25 @@ Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²
 `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments
 `skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.)
 Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`,
-`weight`) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+`weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
+were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 """
 function profile(dataobject, xvar::Symbol, yvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, normalize::Symbol=:none, statistic=nothing,
-        xunit::Symbol=:standard, unit::Symbol=:standard, center=[:bc], range_unit::Symbol=:standard,
-        center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
+        xunit::Symbol=:standard, unit::Symbol=:standard, weight_unit::Symbol=:standard, center=[:bc],
+        range_unit::Symbol=:standard, center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
     _check_binning_not_empty(dataobject, "profile")
+    if yvar === nothing                                      # the sum is the result, and `unit` its unit
+        unit = weight_unit = weight_unit === :standard ? _sum_unit(weight, unit) : weight_unit
+    end
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     bsz = _resolve_binsize(binsize, dataobject.info, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
     x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
-    w = _weights(dataobject, weight, length(x))
+    w = _weights(dataobject, weight, length(x), weight_unit)
+    weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
     skip = check_mask(dataobject, mask, false)
     sel = skip ? trues(length(x)) : collect(Bool.(mask))
     x = x[sel]; w = w[sel]
@@ -487,8 +509,8 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                          binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
                          xname=xvar, verbose=checkverbose(true))
-        return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvars, xunit=xunit, unit=unit, source=:data,
-                           info=dataobject.info))
+        return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvars, xunit=xunit,
+                           unit=unit, source=:data, info=dataobject.info))
     end
     y = yvar === nothing ? nothing :
         Float64.(getvar(dataobject, yvar, unit, center=center, center_unit=cu))[sel]
@@ -496,8 +518,8 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                      binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
                      xname=xvar, verbose=checkverbose(true))
-    return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvar, xunit=xunit, unit=unit, source=:data,
-                       info=dataobject.info))
+    return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvar, xunit=xunit,
+                       unit=unit, source=:data, info=dataobject.info))
 end
 
 # validate the bootstrap request and build a seeded RNG (deterministic), or `nothing` when off.

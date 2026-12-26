@@ -75,6 +75,26 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
     end
 
+    @testset "the file says in which unit a sum is" begin
+        unit_of(file, name) = _H5.h5open(h -> (a = _H5.attributes(h[name]); haskey(a, "unit") ? read(a["unit"]) : nothing), f(file))
+        exportdata(profile(gas, :r_sphere; unit=:Msol, xunit=:kpc, nbins=8, cumulative=:forward), f("mass.h5"); verbose=false)
+        @test unit_of("mass.h5", "sum") == unit_of("mass.h5", "cumsum") == "Msol" && unit_of("mass.h5", "x") == "kpc"
+        exportdata(profile(gas, :r_sphere, :rho; unit=:nH, weight_unit=:Msol, nbins=8), f("both.h5"); verbose=false)
+        @test unit_of("both.h5", "sum") == "Msol" && unit_of("both.h5", "mean") == "nH"
+        exportdata(phase(gas, :rho, :T; nbins=(4, 4), weight_unit=:Msol), f("phase.h5"); verbose=false)
+        @test unit_of("phase.h5", "H") == "Msol"
+        exportdata(phase(gas, :rho, :T; nbins=(4, 4), weight=:none), f("count.h5"); verbose=false)
+        @test unit_of("count.h5", "H") === nothing                          # a number of cells
+        # a length unit of your own, and one that does not exist
+        add_unit(:twokpc, 2.0 * gas.info.scale.kpc)
+        exportdata(p, f("own.h5"); length_unit=:twokpc, verbose=false)
+        exportdata(p, f("kpc.h5"); length_unit=:kpc, verbose=false)
+        x(file) = _H5.h5open(h -> read(h["x"]), f(file))
+        @test x("own.h5") ≈ 2 .* x("kpc.h5")
+        delete_unit(:twokpc)
+        @test_throws "twokpc" exportdata(p, f("own.h5"); length_unit=:twokpc, verbose=false)
+    end
+
     @testset "JLD2: plain arrays" begin
         exportdata(p, f("m.jld2"); verbose=false)
         d = JLD2.load(f("m.jld2"))

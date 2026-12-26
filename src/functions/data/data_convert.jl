@@ -162,7 +162,7 @@ end
 
 # Method 3: Main implementation function
 function convertdata(output::Int; 
-                    datatypes::Array{<:Any,1}=[missing], 
+                    datatypes::Array{<:Any,1}=[:all],
                     path::String="./", 
                     fpath::String="./",
                     fname = "output_",

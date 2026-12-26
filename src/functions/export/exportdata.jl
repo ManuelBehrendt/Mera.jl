@@ -61,8 +61,6 @@ end
 function _exportset(m::DataMapsType; length_unit::Symbol=:standard)
     names = collect(keys(m.maps))
     isempty(names) && throw(ArgumentError("the projection holds no maps"))
-    hasproperty(m.info.scale, length_unit) || length_unit === :standard ||
-        throw(ArgumentError("unknown length unit :$length_unit"))
     f = _lenfac(m.info.scale, length_unit)
     arrays = OrderedDict{String,AbstractArray}(string(k) => m.maps[k] for k in names)
     units = OrderedDict{String,String}(string(k) => string(m.maps_unit[k])
@@ -105,15 +103,21 @@ function _exportset(nt::NamedTuple; kwargs...)
     has(k) = haskey(nt, k)
     units = OrderedDict{String,String}()
     unit_of(k) = has(k) && getfield(nt, k) isa Symbol ? string(getfield(nt, k)) : nothing
+    summed_in = unit_of(:weight_unit)
+    summed_in in ("count", "unknown") && (summed_in = nothing)
     if has(:H) && has(:xedges) && has(:yedges)
         kind, coords = "phase", ["xedges", "yedges"]
         (u = unit_of(:xunit)) === nothing || (units["xedges"] = u)
         (u = unit_of(:yunit)) === nothing || (units["yedges"] = u)
         (u = unit_of(:cunit)) === nothing || haskey(arrays, "mean") && (units["mean"] = u)
+        summed_in === nothing || (units["H"] = summed_in)
     elseif has(:x) && has(:edges) && has(:count)
         kind, coords = "profile", ["x", "edges"]
         if (u = unit_of(:xunit)) !== nothing
             units["x"] = u; units["edges"] = u
+        end
+        for k in ("sum", "cumsum")
+            summed_in === nothing || !haskey(arrays, k) || (units[k] = summed_in)
         end
         if (u = unit_of(:unit)) !== nothing && get(nt, :yvar, nothing) !== nothing
             for k in keys(arrays)
