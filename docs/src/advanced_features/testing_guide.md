@@ -4,17 +4,17 @@
 [![coverage, full suite](https://img.shields.io/codecov/c/github/ManuelBehrendt/Mera.jl?flag=local-full&label=coverage%3A%20full%20suite)](https://codecov.io/gh/ManuelBehrendt/Mera.jl?flags[0]=local-full)
 
 This page explains how to run Mera's test suite, where its test data comes from, how the suite is
-built, and how coverage is measured. The per-file map, which file proves what and on which
-simulation, is kept in
-[`test/README.md`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/README.md), next to
-the tests, so that it stays current.
+built, and how coverage is measured. What each test file checks stands in one line per file in
+[`test/runtests.jl`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/runtests.jl). The
+most important files and the simulations they use are described in
+[`test/README.md`](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/README.md).
 
 ## How the suite checks Mera
 
 Most correctness checks run on small public RAMSES simulations whose correct answer is known in
 advance: a law that follows from the setup (a Sedov blast grows as t^(2/5)), a number published by
 the RAMSES developers, or an input file written by hand. A failure then points at Mera, not at the
-simulation. The data-backed files, 37 of the 71, still run on the maintainer's larger research
+simulation. The data-backed files, about a third of all, still run on the maintainer's larger research
 simulations; those are not published and are being replaced by the public ones.
 
 ## Running the tests
@@ -40,8 +40,9 @@ Modes 2 and 3 are the same command: the suite runs the tests of the data it find
 the maintainer's research simulations run only when their folder (`RAMSES/` under the data root)
 is there, so with the public simulations alone they skip themselves.
 
-Measured in October 2026 on an Apple-silicon laptop, Julia 1.12: mode 3 runs about 8000 tests in
-about 25 minutes. Mode 1 runs about 2170 tests in four to seven minutes, on GitHub Actions too.
+Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 5900 tests in five
+minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8000 tests in nine minutes, each with one
+thread. Mode 3 runs about 12900 tests in 14 minutes with four threads.
 
 When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are skipped cleanly, so
 `Pkg.test("Mera")` passes for contributors without data too.
@@ -54,6 +55,7 @@ When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are 
 | `MERA_SMOKE_ONLY=1` | run only the always-run block: Aqua, units, types, the analytic oracles, region algebra, kernels, the reader registry, and the public-fixture oracles when that data is present. CI sets it |
 | `MERA_FOCUS=a.jl,b.jl` | run only the listed files, useful for one file or for mutation testing |
 | `MERA_QUIET_PROGRESS=1` | hide the per-file progress lines (`[suite +2m10s] (12) file.jl`) |
+| `JULIA_NUM_THREADS=4` | run the tests with four threads, which also checks the parallel code (Julia's own variable; the default is one thread) |
 
 ```bash
 # example: run two files on their own
@@ -86,12 +88,12 @@ them from the namelists, is in
 
 ## Test suite structure
 
-`test/runtests.jl` runs 71 test files in two blocks:
+`test/runtests.jl` runs the test files in two blocks:
 
 | block | what it proves | data needed |
 |---|---|---|
-| **always run** (34 files) | package hygiene (Aqua), unit scales and CODATA anchors, the type system, analytic oracles (conservation on- and off-axis, weighted statistics, structure finders, region volumes, covering grid), value-space filtering, the configuration and IO layer, the reader registry, that every `julia` block in `docs/src` parses, and, when `RAMSES-PUBLIC` is present, the public-fixture oracles and RAMSES's reference solutions | none, or the public simulations |
-| **data-backed** (37 files) | the same code paths on the maintainer's research runs: readers, derived quantities, projections, regions, conservation, clump analysis, VTK export, save and load | `MERA_TEST_DATA`, and `MERA_SMOKE_ONLY` not set |
+| **always run** | package hygiene (Aqua), unit scales and CODATA anchors, the type system, analytic oracles (conservation on- and off-axis, weighted statistics, structure finders, region volumes, covering grid), value-space filtering, the configuration and IO layer, the reader registry, that every `julia` block in `docs/src` parses, and, when `RAMSES-PUBLIC` is present, the public-fixture oracles and RAMSES's reference solutions | none, or the public simulations |
+| **data-backed** | the same code paths on the maintainer's research runs: readers, derived quantities, projections, regions, conservation, clump analysis, VTK export, save and load | `MERA_TEST_DATA`, and `MERA_SMOKE_ONLY` not set |
 
 On the `multicode` branch, further always-run files cover the readers for other simulation codes.
 
@@ -222,7 +224,7 @@ installkernel("Mera-Docs 1.13 (4t)", "--project=$NB",          # plain execution
               env=Dict("JULIA_NUM_THREADS" => "4"))
 installkernel("Mera-Docs 1.13 cov", "--project=$NB",           # coverage kernel, this repo only
               "--code-coverage=@/path/to/Mera.jl",
-              env=Dict("JULIA_NUM_THREADS" => "4"))
+              env=Dict("JULIA_NUM_THREADS" => "1"))            # more threads are slower with coverage
 ```
 
 ## What the tests validate

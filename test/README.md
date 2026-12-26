@@ -7,7 +7,7 @@ without reading all of them.
 ## Quick start
 
 ```bash
-# 1. What everyone can run: no simulation data needed, under 2 minutes
+# 1. What everyone can run: no simulation data needed, five to ten minutes
 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # 2. Same thing, forced (what CI runs on every push)
@@ -27,23 +27,23 @@ Form 3 is run on one configuration: **Julia 1.13 on macOS (Apple Silicon)**, wit
 an external drive. CI never runs it (`MERA_SMOKE_ONLY=1`), so a regression that appears only on
 Linux or Windows *with real data* would not be caught by either.
 
-Measured on 2026-10-19, Julia 1.12 on macOS:
+Measured on 2026-12-27 on the `master` branch, Julia 1.13 on an Apple M2 Pro:
 
-| run | assertions | wall time |
+| run | tests that pass | wall time |
 |---|---|---|
-| no simulation data (form 1 or 2) | **2151 pass, 0 fail, 3 broken** | ~3 min |
-| full local run, RAMSES data present | **7970 pass, 0 fail, 2 broken** | ~24 min |
+| no simulation data (form 1 or 2) | about 5900 | 5 min, one thread |
+| with the public simulations only (`download_testdata()`) | about 8000 | 9 min, one thread |
+| full local run, all data | about 12900 | 14 min, four threads |
 
-The "form 2 with the data present anyway" row of the earlier measurement (2796 pass, ~11 min, on
-2026-08-31) has not been measured again.
+No test fails. Julia counts a skipped test (`@test_skip`) under "Broken": 20 without data, because
+their simulations are not there, and one in the full run.
 
-That earlier row is the one that surprises people: `MERA_SMOKE_ONLY=1` skips the data-backed tier,
-but several always-run files read whatever data they find, so the same tier costs far more on a
-machine where the simulations are mounted.
+`MERA_SMOKE_ONLY=1` skips the data-backed tier, but several always-run files read whatever data they
+find, so the same tier takes longer on a machine where the simulations are mounted.
 
-So roughly 28 % of the suite is reproducible by anyone who clones the repository, and that 28 %
-deliberately includes every *analytic* correctness oracle, see Tier 1 below. The 3 broken are
-`@test_broken` markers for known gaps, not failures.
+So nearly half of the suite runs for anyone who clones the repository, and six tenths of it with the
+public simulations, which everyone can download. The first half deliberately includes every *analytic*
+correctness oracle, see Tier 1 below.
 
 ## The three tiers
 
@@ -88,8 +88,8 @@ Key files:
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 
-`41` and `43` gate only their AMR-backed blocks, so they contribute their analytic assertions even
-with no data present.
+`41_covering_grid_tests.jl` gates only its AMR-backed blocks, so it contributes its analytic
+assertions even with no data present.
 
 #### What the Aqua check covers
 
@@ -139,9 +139,10 @@ RAMSES's own test configurations checked against the developers' published refer
 ### Tier 3 — optional extras
 
 Guarded independently of Tier 2 so a machine with one dataset but not the other still runs what it
-can. Currently the AREPO real-data validation, which self-guards and costs a fraction of a second
-to skip — it is included unconditionally so that CI at least *parses* it (a missing `using Printf`
-once reached master because the file was never loaded in CI).
+can. On the `multicode` branch these are the validations on real data of other codes (AREPO, AGORA,
+the Sedov comparison). Each guards itself and costs a fraction of a second to skip. They are included
+unconditionally so that CI at least *parses* them (a missing `using Printf` once reached master
+because the file was never loaded in CI).
 
 ## The simulation datasets
 
