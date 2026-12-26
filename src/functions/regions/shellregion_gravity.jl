@@ -53,8 +53,6 @@ disk_shell = shellregioncylinder(gravity,
 - `subregioncylinder`: Solid cylinders
 - `subregion`: Unified interface for all geometries
 """
-
-
 function shellregioncylinder(dataobject::GravDataType;
                             radius::Array{<:Real,1}=[0.,0.],
                             height::Real=0.,
@@ -190,7 +188,6 @@ inverse_shell = shellregionsphere(gravity,
 - `subregionsphere`: Solid spheres
 - `subregion`: Unified interface for all geometries
 """
-
 function shellregionsphere(dataobject::GravDataType;
                             radius::Array{<:Real,1}=[0.,0.],
                             center::CenterType=[0.,0.,0.],

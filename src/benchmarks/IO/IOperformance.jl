@@ -7,12 +7,6 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  Environment Diagnostics
 # ══════════════════════════════════════════════════════════════════════════════
-"""
-    log_env()
-
-Prints Julia version, OS, CPU threads, timestamp, hostname, working directory,
-and project dependencies for reproducibility.
-"""
 # Best-effort shell probe. Anything here is optional colour for the log, so a missing
 # command or an unusual platform must never take the benchmark down with it.
 function _probe(cmd)
@@ -84,6 +78,12 @@ function allocated_cpus()
     return Sys.CPU_THREADS
 end
 
+"""
+    log_env()
+
+Prints Julia version, OS, CPU threads, timestamp, hostname, working directory,
+and project dependencies for reproducibility.
+"""
 function log_env(path::AbstractString="")
     println("═"^80, "\nBENCHMARK ENVIRONMENT\n", "═"^80)
     println("Timestamp       : ", Dates.format(now(), "yyyy-mm-dd HH:MM:SS"))
@@ -126,11 +126,6 @@ end
 # ══════════════════════════════════════════════════════════════════════════════
 #  Statistics Helpers
 # ══════════════════════════════════════════════════════════════════════════════
-"""
-    mean_ci(data; α=0.05) → (μ, ci)
-
-Returns sample mean μ and two-sided (1–α) confidence interval half-width.
-"""
 # Standard-normal quantile (probit) via Acklam's rational approximation (|err| < 1.2e-9) — avoids a
 # Distributions.jl dependency just for a confidence-interval critical value.
 function _norm_invcdf(p::Real)
@@ -156,6 +151,11 @@ end
 
 # mean + half-width of a (normal-approximation) two-sided CI. The per-thread sample sizes here are
 # large (files × runs), so the z critical value is an excellent stand-in for Student-t.
+"""
+    mean_ci(data; α=0.05) → (μ, ci)
+
+Returns sample mean μ and two-sided (1–α) confidence interval half-width.
+"""
 function mean_ci(data; α=0.05)
     n, μ, σ = length(data), mean(data), std(data)
     n > 1 ? (μ, _norm_invcdf(1 - α/2) * σ / √n) : (μ, NaN)

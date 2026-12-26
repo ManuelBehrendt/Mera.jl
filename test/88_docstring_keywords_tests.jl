@@ -69,3 +69,30 @@ end
         @test isempty(_undocumented_keywords(n))
     end
 end
+
+# A docstring belongs to the definition right after it. With a blank line, a comment or a helper function
+# in between, Julia attaches it to nothing (or to the helper): the text is in the source, but neither
+# `?name` nor the documentation shows it. Eleven texts were lost like that until December 2026.
+@testset "every docstring belongs to a definition" begin
+    lost = String[]
+    istext(x) = x isa String || (x isa Expr && x.head === :string)
+    function look(ex::Expr, file)
+        line = 0
+        for part in ex.args
+            if part isa LineNumberNode
+                line = part.line
+            elseif istext(part) && ex.head in (:toplevel, :block)
+                push!(lost, "$file:$line")
+            elseif part isa Expr && part.head in (:toplevel, :module, :block)
+                look(part, file)
+            end
+        end
+    end
+    for top in ("src", "ext"), (dir, _, files) in walkdir(joinpath(pkgdir(Mera), top)), file in files
+        path = joinpath(dir, file)
+        endswith(file, ".jl") && !occursin("/dev", replace(relpath(dir, pkgdir(Mera)), '\\' => '/')) || continue
+        look(Meta.parseall(read(path, String); filename=path), relpath(path, pkgdir(Mera)))
+    end
+    isempty(lost) || @info "Move these docstrings directly before what they describe:\n  " * join(lost, "\n  ")
+    @test isempty(lost)
+end

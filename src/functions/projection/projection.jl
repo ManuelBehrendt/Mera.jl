@@ -720,22 +720,6 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
             coverage = .!isnan.(vbuf), cellsize = csbuf, depth = zbuf)
 end
 
-
-
-# crop a frame's maps to the central `nt×nt` pixels (nt = fixed FOV pixel count) so every angle gets
-"""
-    _fov_selection(dataobject, fov, fov_unit, aperture, center) -> (src, win, fov_code)
-
-Internal. Turn a camera-plane field of view into a ROTATION-INVARIANT selection, the same way
-[`rotation_sequence`](@ref) does: a cubic `xrange`/`yrange`/`zrange` window is a world-space box,
-so its projected outline — and the auto-fitted frame around it — changes with viewing angle, and
-its faces show up as straight edges across the image. A **sphere** projects to the same disc at
-every orientation, so the frame is fixed.
-
-`aperture=:circle` selects a sphere of radius `fov` (the frame's corners are empty);
-`aperture=:square` selects radius `√2·fov`, which encloses the ±`fov` square at any angle, and the
-caller crops to that square for a full rectangular frame.
-"""
 # The world window handed to the inner projection. It exists to place the frame pivot, not to
 # select: the sphere has already selected.
 #
@@ -763,6 +747,19 @@ _fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing
             subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit,
                       verbose=false)
 
+"""
+    _fov_selection(dataobject, fov, fov_unit, aperture, center) -> (src, win, fov_code, radius)
+
+Internal. Turn a camera-plane field of view into a ROTATION-INVARIANT selection, the same way
+[`rotation_sequence`](@ref) does: a cubic `xrange`/`yrange`/`zrange` window is a world-space box,
+so its projected outline — and the auto-fitted frame around it — changes with viewing angle, and
+its faces show up as straight edges across the image. A **sphere** projects to the same disc at
+every orientation, so the frame is fixed.
+
+`aperture=:circle` selects a sphere of radius `fov` (the frame's corners are empty);
+`aperture=:square` selects radius `√2·fov`, which encloses the ±`fov` square at any angle, and the
+caller crops to that square for a full rectangular frame.
+"""
 function _fov_selection(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center,
                         split::Bool=false; refine::Int=0, refine_to=nothing)
     aperture in (:circle, :square) ||
@@ -900,8 +897,9 @@ end
 _fov_companion(obj, rsel, fov_unit, center, split::Bool=false; refine::Int=0, refine_to=nothing) =
     _fov_sphere(obj, rsel, fov_unit, center, split; refine=refine, refine_to=refine_to)
 
-# an IDENTICAL square window — used by aperture=:square to turn the larger √2·FOV sphere projection
-# into a full rectangular frame with no circular aperture.
+# Crop a frame's maps to the central `nt×nt` pixels (nt = fixed FOV pixel count), so every angle gets an
+# IDENTICAL square window: aperture=:square turns the larger √2·FOV sphere projection into a full
+# rectangular frame with no circular aperture.
 function _rotseq_crop_square!(m, fov_code)
     A = first(values(m.maps)); nx, ny = size(A); px = m.pixsize
     # one half-width crops to a centred square, two crop to a centred rectangle
