@@ -1,60 +1,16 @@
 # =============================================================================
-# AMR Hydro Projection Engine
+# Projection of cells (gas and radiation) onto a map
 # =============================================================================
-# 
-# High-performance projection system for Adaptive Mesh Refinement (AMR) 
-# hydrodynamic simulation data. Features variable-based parallelization,
-# thread-safe processing, and optimized memory management.
+# Along a box axis, every cell is spread over the pixels it covers, by the area they share
+# (map_amr_cells_to_grid!), one level after the other. Along any other line of sight:
+# projection_offaxis, further below.
 #
-# Key Features:
-# - Variable-based parallel processing (one thread per variable)
-# - Direct memory allocation (no memory pools for optimal performance)
-# - Conservative mass-preserving projections
-# - Multi-level AMR coordinate handling
-# - Thread-safe design with no shared mutable state
+# :sd and :mass add up over the cells of a pixel, and so do :ekin, :etherm and :volume with mode=:sum
+# (_adds_up). Every other quantity is a weighted mean, by default weighted by the mass.
 #
-# Performance: Eliminates combining overhead through direct grid assignment
+# Threads: a map along a box axis divides the work by variable, so one variable uses one thread; a map
+# along any other direction divides it by cell.
 # =============================================================================
-
-# Type definitions for standalone usage
-if !@isdefined(MaskType)
-    const MaskType = Union{Array{Bool,1},BitArray{1}}
-end
-
-if !@isdefined(ArgumentsType)
-    Base.@kwdef mutable struct ArgumentsType
-        pxsize::Union{Array{<:Any,1}, Missing}   = missing
-        res::Union{Real, Missing}               = missing
-        lmax::Union{Real, Missing}              = missing
-        xrange::Union{Array{<:Any,1}, Missing}  = missing
-        yrange::Union{Array{<:Any,1}, Missing}  = missing
-        zrange::Union{Array{<:Any,1}, Missing}  = missing
-        radius::Union{Array{<:Real,1}, Missing} = missing
-        height::Union{Real, Missing}            = missing
-        direction::Union{Symbol, Missing}       = missing
-        plane::Union{Symbol, Missing}           = missing
-        plane_ranges::Union{Array{<:Any,1}, Missing}  = missing
-        thickness::Union{Real, Missing}         = missing
-        position::Union{Real, Missing}          = missing
-        los::Union{Array{<:Real,1}, Missing}    = missing
-        up::Union{Array{<:Real,1}, Missing}     = missing
-        theta::Union{Real, Missing}             = missing
-        phi::Union{Real, Missing}               = missing
-        angle_unit::Union{Symbol, Missing}      = missing
-        binning::Union{Symbol, Missing}         = missing
-        inclination::Union{Real, Missing}    = missing
-        azimuth::Union{Real, Missing}        = missing
-        position_angle::Union{Real, Missing} = missing
-        axis::Union{Symbol, Array{<:Real,1}, Missing} = missing
-        center::Union{Array{<:Any,1}, Missing}  = missing
-        range_unit::Union{Symbol, Missing}      = missing
-        data_center::Union{Array{<:Any,1}, Missing} = missing
-        data_center_unit::Union{Symbol, Missing} = missing
-        verbose::Union{Bool, Missing}           = missing
-        show_progress::Union{Bool, Missing}     = missing
-        verbose_threads::Union{Bool, Missing}   = missing
-    end
-end
 
 
 function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol;
@@ -846,17 +802,13 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, center, range_unit, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
-        # Initialize final grids with simple allocation (no memory pool needed)
-        final_grids = Dict{Symbol, Matrix{Float64}}()
-        final_weights = Dict{Symbol, Matrix{Float64}}()
-        
+        # one pair of grids for each variable: Σ value·weight and Σ weight
+        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
+        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
         for var in keys(data_dict)
-            # Direct allocation - variable-based parallelization eliminates combining overhead
-            final_grids[var] = zeros(Float64, length1, length2)
-            final_weights[var] = zeros(Float64, length1, length2)
             imaps[var] = zeros(Float64, length1, length2)
         end
-        
+
         # The picture is the range rounded outwards to whole pixels (prep_maps), and the cells are
         # laid on exactly those pixels. Using the range as given would stretch the grid.
         grid_extent::NTuple{4,Float64} = (extent[1], extent[2], extent[3], extent[4])
@@ -874,269 +826,45 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # The table is sorted by level (its primary key), so the cells of a level are one range.
         levels_sorted = issorted(leveldata)
+        level_rows = [_level_rows(leveldata, level, levels_sorted) for level in lmin:simlmax]
         weights_scaled = weight_scale == 1 ? weightval : weightval .* weight_scale
 
-        # =======================================================================
-        # VARIABLE-BASED PARALLEL PROCESSING DECISION
-        # =======================================================================
-        
-        # Count actual user-requested variables (not processed data_dict variables)
-        num_variables = length(keys(data_dict))
-        total_cells = length(xval)
-        
-        # ===============================================================
-        # THREADING STRATEGY DECISION
-        # ===============================================================
-        # Variable-based parallelization decision criteria:
-        # - Need ≥2 variables to justify thread overhead
-        # - Sufficient cells per variable for meaningful speedup  
-        # - Multi-level AMR data for parallel processing benefit
-        # - Threading environment properly configured
-        
-        min_variables_for_parallel = 2    # Minimum variables for parallel benefit
-        min_cells_per_variable = 50_000   # Cells threshold per variable for efficiency
-        
-        # Automatic threading strategy selection
-        use_parallel = (num_variables >= min_variables_for_parallel) && 
-                      (total_cells >= min_cells_per_variable) && 
-                      (simlmax - lmin > 1) && 
-                      (max_threads > 1) && 
-                      (Threads.nthreads() > 1)
-        
-        # ===============================================================
-        # THREADING DIAGNOSTICS AND USER FEEDBACK
-        # ===============================================================
-        # Always show basic thread information when verbose=true
+        function deposit!(var, k)                       # the cells of the k-th level, for one variable
+            rows = level_rows[k]
+            isempty(rows) && return nothing
+            weights = _adds_up(var, mode) ? _UnitWeights(length(rows)) : view(weights_scaled, rows)
+            map_amr_cells_to_grid!(final_grids[var], final_weights[var], view(xval, rows), view(yval, rows),
+                                   view(data_dict[var], rows), weights,
+                                   lmin + k - 1, grid_extent, grid_resolution, boxlen, data_extent)
+        end
+
+        # Each task fills the grids of its own variables, so nothing has to be combined afterwards. For a
+        # single variable or few cells there is nothing to gain.
+        variables = collect(keys(data_dict))
+        n_tasks = n_coords < 50_000 ? 1 : clamp(max_threads, 1, length(variables))
         if verbose
             println("Available threads: $(Threads.nthreads())")
             println("Requested max_threads: $max_threads")
-            println("Variables: $num_variables ($(join(keys(data_dict), ", ")))")
-            if use_parallel
-                effective_threads = min(max_threads, Threads.nthreads(), num_variables)
-                println("Processing mode: Variable-based parallel ($effective_threads threads)")
-            else
-                println("Processing mode: Sequential (single thread)")
+            println("Variables: $(length(variables)) ($(join(variables, ", ")))")
+            println("Processing mode: ", n_tasks > 1 ? "Variable-based parallel ($n_tasks threads)" :
+                                                       "Sequential (single thread)")
+        end
+        start = time()
+        if n_tasks > 1
+            _each_in_tasks(variables, n_tasks) do var
+                foreach(k -> deposit!(var, k), eachindex(level_rows))
+            end
+        else
+            for k in _progress_loop(eachindex(level_rows), show_progress), var in variables
+                deposit!(var, k)
             end
         end
-        
-        # Detailed threading diagnostics (verbose_threads=true only)
-        if use_parallel && verbose && verbose_threads
-            effective_threads = min(max_threads, Threads.nthreads(), num_variables)
-            println("🚀 Variable-based parallel processing with $effective_threads threads")
-            println("   ├─ Variables: $num_variables across AMR levels $lmin to $simlmax")
-            println("   ├─ Total cells: $total_cells")
-            println("   ├─ Cells per variable: $(div(total_cells, num_variables))")
-        elseif verbose && verbose_threads && !use_parallel
-            # Explain why sequential processing was chosen
-            if num_variables < min_variables_for_parallel
-                println("ℹ️  Sequential: Insufficient variables ($num_variables < $min_variables_for_parallel)")
-            elseif total_cells < min_cells_per_variable
-                println("ℹ️  Sequential: Insufficient cells ($total_cells < $min_cells_per_variable)")
-            elseif (simlmax - lmin <= 1)
-                println("ℹ️  Sequential: Single AMR level detected (no multi-level benefit)")
-            elseif (max_threads <= 1) || (Threads.nthreads() <= 1)
-                println("ℹ️  Sequential: Threading disabled or unavailable")
-                println("ℹ️  Sequential processing: insufficient threads available")
-            end
+        if verbose && verbose_threads
+            why = n_tasks > 1 ? "" : length(variables) == 1 ? ": one variable, and the work is divided by variable" :
+                  max_threads <= 1 ? "" : ": too few cells to gain from threads"
+            println("   $n_coords cells on levels $lmin to $simlmax, each used for every variable")
+            println("   laid on the map in $(round(time() - start; digits=3)) s with $n_tasks thread(s)$why")
         end
-        
-        if use_parallel
-            # VARIABLE-BASED PARALLEL PATH: One thread per variable - eliminates combining overhead!
-            try
-                if verbose && verbose_threads
-                    println("🚀 Using variable-based parallel processing")
-                    println("   Variables: $(length(keys(data_dict))) ($(join(keys(data_dict), ", ")))")
-                    println("   Processing levels $lmin to $simlmax")
-                end
-                
-                # ===============================================================
-                # VARIABLE-BASED PARALLEL PROCESSING IMPLEMENTATION
-                # ===============================================================
-                # Core innovation: Each thread processes one complete variable across
-                # all AMR levels, eliminating the need for data combining that causes
-                # the 98s overhead in traditional chunked parallelization approaches.
-                
-                # Track timing for performance analysis
-                parallel_start_time = time()
-                
-                # Set up variable-based thread allocation
-                variables_list = collect(keys(data_dict))
-                n_variables = length(variables_list)
-                effective_threads = min(max_threads, Threads.nthreads(), n_variables)
-                
-                if verbose && verbose_threads
-                    println("   🧵 Thread allocation: $(join([string(variables_list[i]) * "→T$i" for i in 1:min(n_variables, effective_threads)], ", "))")
-                end
-                
-                # Initialize final grids (allocated once, no combining overhead!)
-                # Each variable gets its own grid that only one thread writes to
-                for var in variables_list
-                    final_grids[var] = zeros(Float64, length1, length2)
-                    final_weights[var] = zeros(Float64, length1, length2)
-                end
-                
-                # =============================================================== 
-                # PARALLEL VARIABLE PROCESSING - NO COMBINING REQUIRED!
-                # ===============================================================
-                # Each thread processes one variable completely across all AMR levels.
-                # No shared mutable state = no locks = no combining overhead = optimal performance.
-                Threads.@threads for var_idx in 1:n_variables
-                    var = variables_list[var_idx]
-                    thread_id = Threads.threadid()
-                    
-                    # Direct access to final grids (thread-safe: one thread per variable)
-                    var_grid = final_grids[var]      # Thread writes directly to final result
-                    var_weights = final_weights[var] # No intermediate buffers needed
-                    
-                    # Process all levels for this variable
-                    for level = lmin:simlmax
-                        rows = _level_rows(leveldata, level, levels_sorted)
-                        
-                        if !isempty(rows)
-                            # Views of this level's cells, no copies
-                            x_level = view(xval, rows)
-                            y_level = view(yval, rows)
-                            values_level = view(data_dict[var], rows)
-                            weights_level = view(weights_scaled, rows)
-                            
-                            # NOTE: a geometric-centre-correction hook into Main was removed here. It called
-                            # Main.get_center_correction / Main.initialize_geometric_correction — functions that
-                            # exist nowhere in this package. Dead by default, but any user or notebook global
-                            # of that name silently shifted every projected cell, with failures swallowed into a
-                            # verbose-only message. A debug scaffold does not belong in the production path.
-                            
-                            # Project this level directly to variable's final grid.
-                            #
-                            # Branching rule (see test/06_projections.jl "Projection
-                            # Mass Conservation" testset for the contract):
-                            #
-                            #  * :sd and :mass are EXTENSIVE and ALWAYS use unity
-                            #    weights -- their imaps assignment is unconditional
-                            #    (no mode dependence), so the per-pixel accumulator
-                            #    must be Σ(mass · fraction), not Σ(mass² · fraction).
-                            #
-                            #  * :ekin, :etherm (extensive per-cell totals) use
-                            #    unity weights only when mode == :sum.  In
-                            #    mode=:standard they keep mass weighting so the
-                            #    output is a meaningful mass-weighted average
-                            #    per pixel.
-                            #
-                            #  * All other variables use mass weighting (intensive
-                            #    quantities -> mass-weighted average).
-                            extensive_sum_var = (mode == :sum) &&
-                                                (var == :ekin || var == :etherm ||
-                                                 var == :volume)
-                            if var == :sd || var == :mass || extensive_sum_var
-                                unity_weights = _UnitWeights(length(rows))
-                                map_amr_cells_to_grid!(var_grid, var_weights,
-                                                     x_level, y_level, values_level, unity_weights,
-                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
-                            else
-                                # Other variables: use mass weighting
-                                map_amr_cells_to_grid!(var_grid, var_weights,
-                                                     x_level, y_level, values_level, weights_level,
-                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
-                            end
-                        end
-                    end
-                end
-                
-                # ===============================================================
-                # PARALLEL PROCESSING PERFORMANCE ANALYSIS
-                # ===============================================================
-                parallel_processing_time = time() - parallel_start_time
-                
-                if verbose && verbose_threads
-                    println("✅ Variable-based parallel processing completed in $(round(parallel_processing_time, digits=3))s")
-                    println("   ⚡ No combining phase needed - direct variable assignment eliminates overhead!")
-                    
-                    # Calculate comprehensive performance metrics
-                    total_cells = length(xval)
-                    total_operations = total_cells * n_variables  # Each cell processed for each variable
-                    cells_per_second = total_operations / parallel_processing_time
-                    # A real efficiency number needs a single-thread run to compare against, which
-                    # this call does not have. The line that used to sit here computed
-                    # (t * k) / t / k * 100, exactly 100.0 whatever happened, so it printed a
-                    # constant as if it were a measurement. See the benchmarks for real scaling.
-                    
-                    println("   📊 Performance Metrics:")
-                    println("      ├─ Total operations: $total_operations ($(total_cells) cells × $n_variables vars)")
-                    println("      ├─ Processing rate: $(round(Int, cells_per_second)) cells/second")
-                    println("      ├─ Threads utilized: $effective_threads / $(Threads.nthreads()) available")
-                    println("      └─ Memory benefit: Direct allocation (no intermediate combining buffers)")
-                end
-                
-            catch ex
-                if verbose
-                    println("⚠️  Variable-based parallel processing failed, falling back to sequential")
-                    if verbose_threads
-                        println("   Error details: $ex")
-                        println("   This fallback ensures robust operation in all environments")
-                    end
-                end
-                use_parallel = false  # Graceful fallback to sequential processing
-            end
-        end
-        
-        # ===============================================================
-        # SEQUENTIAL PROCESSING FALLBACK
-        # =============================================================== 
-        # Traditional level-by-level processing used when parallel processing
-        # is not beneficial or not available. Maintains compatibility and
-        # provides reliable processing for all scenarios.
-        if !use_parallel
-            # SEQUENTIAL PATH: Original level-by-level processing with progress bar
-            for level in _progress_loop(lmin:simlmax, show_progress)
-                rows = _level_rows(leveldata, level, levels_sorted)
-
-                # Only process if there are cells at this level
-                if !isempty(rows)
-                    # Views of this level's cells, no copies.
-                    # Note: all arrays (xval, yval, leveldata, weightval, data_dict) 
-                    # are already consistently masked in prep_data
-                    x_level = view(xval, rows)
-                    y_level = view(yval, rows)
-                    weights_level = view(weights_scaled, rows)
-                    
-                    # NOTE: a geometric-centre-correction hook into Main was removed here. It called
-                    # Main.get_center_correction / Main.initialize_geometric_correction — functions that
-                    # exist nowhere in this package. Dead by default, but any user or notebook global
-                    # of that name silently shifted every projected cell, with failures swallowed into a
-                    # verbose-only message. A debug scaffold does not belong in the production path.
-                    
-                    # Process each variable for this level
-                    for var in keys(data_dict)
-                        values_level = view(data_dict[var], rows)
-
-                        # Branching rule -- MUST match the threaded path above:
-                        #
-                        #  * :sd and :mass are EXTENSIVE and always use unity
-                        #    weights (imaps assignment is mode-independent).
-                        #  * :ekin, :etherm in mode=:sum also use unity weights
-                        #    for mass conservation; in mode=:standard they keep
-                        #    mass weighting to yield mass-weighted averages.
-                        #  * All other variables use mass weighting.
-                        #
-                        # See test/06_projections.jl "Projection Mass
-                        # Conservation" testset for the conservation contract.
-                        extensive_sum_var = (mode == :sum) &&
-                                            (var == :ekin || var == :etherm ||
-                                             var == :volume)
-                        if var == :sd || var == :mass || extensive_sum_var
-                            unity_weights = _UnitWeights(length(rows))
-                            map_amr_cells_to_grid!(final_grids[var], final_weights[var],
-                                                 x_level, y_level, values_level, unity_weights,
-                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
-                        else
-                            # Other variables: use mass weighting for proper averaging
-                            map_amr_cells_to_grid!(final_grids[var], final_weights[var],
-                                                 x_level, y_level, values_level, weights_level,
-                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
-                        end
-                    end
-                end
-            end #for level
-        end # parallel vs sequential processing
 
         # Finalize the maps by dividing by weights where appropriate
         pixel_area = (boxlen/res)^2  # Physical area of each pixel in code units
@@ -2015,6 +1743,23 @@ end
 # CORE AMR CELL-TO-GRID MAPPING FUNCTION
 # ===============================================================
 
+# Call f for every entry of the list with several tasks; each task takes the next entry that is left.
+function _each_in_tasks(f, list, n_tasks::Integer)
+    next = Threads.Atomic{Int}(1)
+    @sync for _ in 1:n_tasks
+        Threads.@spawn while (i = Threads.atomic_add!(next, 1)) <= length(list)
+            f(list[i])
+        end
+    end
+    return nothing
+end
+
+# Quantities that add up over the cells of a pixel, so each cell counts with a weight of one: the mass (also
+# as a surface density) always, energies and volume where a sum is asked for. With mode=:standard these are a
+# weighted mean like everything else. (The contract: "Projection Mass Conservation" in test/06_projections.jl.)
+_adds_up(var::Symbol, mode::Symbol) =
+    var === :sd || var === :mass || (mode === :sum && var in (:ekin, :etherm, :volume))
+
 # The rows of one level: a range where the table is sorted by level, else the matching rows.
 _level_rows(leveldata, level, sorted::Bool) = sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
 
@@ -2821,142 +2566,33 @@ end
 end
 
 
-# ===============================================================
-# PROJECTION_HYDRO.JL IMPLEMENTATION SUMMARY
-# ===============================================================
-
-"""
-# AMR Hydro Projection System - Complete Implementation Guide
-
-This file implements a comprehensive system for projecting 3D RAMSES AMR simulation data 
-onto 2D grids with proper geometric handling and mass conservation.
-
-## Core Architecture
-
-### 1. Main Entry Point: `projection()`
-- **Purpose**: Primary interface for creating 2D projections from 3D AMR data
-- **Input**: HydroDataType containing RAMSES simulation data with AMR structure
-- **Output**: Maps with projected quantities, units, and metadata
-- **Key Features**: Multi-variable support, adaptive algorithm selection, comprehensive error handling
-
-### 2. Coordinate System Handling
-- **Critical Issue**: RAMSES uses 1-based grid indices, not normalized coordinates
-- **Solution**: Transform via `(grid_index - 0.5) * cell_size` to get physical coordinates
-- **Impact**: Eliminates projection gaps and ensures proper cell center alignment
-- **Validation**: Tested with user data showing coordinates in range [1, 826] x [1, 788]
-
-### 3. AMR Mapping Functions
-One function lays the cells of a level on the pixels:
-
-#### `map_amr_cells_to_grid!()`
-- **Algorithm**: each cell is spread over the pixels it covers, by overlap area
-- **Features**: what a map edge or a subregion cuts off is folded onto the pixels inside, so the
-  cell keeps its full weight
-
-### 4. Variable Processing Pipeline
-- **Multi-Variable Support**: Processes multiple physical quantities simultaneously
-- **Weighting Schemes**: Mass-weighted averages for intensive quantities, direct summation for extensive
-- **Extensive Quantities**: `:sd` (surface density) and `:mass` (total mass)
-  ALWAYS use unity weights and direct accumulation (`Σ value · overlap_fraction`)
-  for exact mass conservation -- their `imaps` assignment is mode-independent.
-  `:ekin`, `:etherm`, and `:volume` (per-cell extensive totals) use unity
-  weights only when `mode == :sum`, giving exact energy/volume conservation
-  `Σ pixel = Σ_cells var`; in `mode == :standard` they keep mass weighting
-  so the output is a mass-weighted average per pixel.  All other variables
-  use mass-weighted averaging in both modes.  Both per-AMR-level call sites
-  (threaded and sequential) must keep this branching rule in lockstep --
-  see the in-line comment blocks at the
-  `if var == :sd || var == :mass || extensive_sum_var` branches.
-- **Special Handling**: Surface density, velocity dispersion, mass conservation
-- **Unit Management**: Automatic unit scaling and conversion
-
-### 5. Performance Optimizations
-
-#### Threading Architecture
-- **Variable-Based Parallelization**: each thread processes one complete variable, so the work
-  splits across the variables you ask for, not across cells. Asking for several quantities in one
-  call is therefore what gains from threads; a single-variable call does not.
-- **Zero Combining Overhead**: no chunk-merging phase, because threads write to separate outputs
-- **Automatic Selection**: parallel or sequential is chosen from the data characteristics
-
-#### Memory Management
-- **Direct Allocation**: Thread-safe memory patterns without complex pool management  
-- **Minimal Overhead**: ~2x base projection size for parallel processing vs traditional 5-10x
-- **Cache Optimization**: Thread-local access patterns for optimal CPU cache utilization
-
-#### Algorithmic Optimizations
-- **Type Annotations**: Explicit Float64/Int typing for optimal performance
-- **Loop Optimization**: @inbounds macros, cache-friendly access patterns  
-- **Adaptive Algorithms**: Automatic selection based on dataset characteristics
-
-## Key Technical Innovations
-
-### Variable-Based Threading (Performance Breakthrough)
-- **Problem Solved**: Traditional chunked parallelization required expensive data combining (98s overhead for 45s processing)
-- **Solution**: Each thread processes one variable completely across all AMR levels  
-- **Result**: Zero combining overhead, linear scalability, production-ready performance
-
-### Coordinate Transformation
-- **RAMSES Standard**: Grid indices are 1-based integers
-- **Physical Conversion**: `physical_coord = (grid_index - 0.5) * cell_size`
-- **Cell Centers**: Properly aligned at half-integer grid positions
-- **Boundary Handling**: Conservative overlap calculation prevents gaps
-
-### Geometric Mapping
-- **Cell Boundaries**: `cell_center ± half_cell_size`
-- **Overlap Calculation**: Precise geometric intersection of cell and pixel boundaries
-- **Area Weighting**: Contributions proportional to overlap area fraction
-- **Mass Conservation**: Exact for surface density, weighted average for intensive quantities
-
-This implementation provides a robust, high-performance foundation for RAMSES AMR 
-data analysis with breakthrough parallel processing performance, proper coordinate 
-handling, and geometric precision suitable for production scientific computing.
-"""
-
 """
     show_threading_info()
 
-Display information about Julia threading configuration and recommendations.
+Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
 
 Returns `nothing`.
 """
 function show_threading_info()
-    println("🧵 JULIA THREADING INFORMATION")
-    println("="^35)
-    println("Available threads: $(Threads.nthreads())")
-    println("CPU cores: $(Sys.CPU_THREADS)")
-    
-    if Threads.nthreads() == 1
-        println("\n⚠️  WARNING: Running with single thread!")
-        println("To enable multi-threading, restart Julia with:")
-        println("  julia -t auto    # Use all available cores")
-        println("  julia -t 4       # Use 4 threads")
-        println("Or set environment variable:")
-        println("  export JULIA_NUM_THREADS=auto")
-    else
-        println("✅ Multi-threading enabled")
-        
-        if Threads.nthreads() < Sys.CPU_THREADS
-            println("💡 Consider using more threads for better performance:")
-            println("  Available cores: $(Sys.CPU_THREADS)")
-            println("  Current threads: $(Threads.nthreads())")
-        end
+    n, cores = Threads.nthreads(), Sys.CPU_THREADS
+    println("Julia threads: $n (this computer has $cores CPU cores)")
+    if n < cores
+        println()
+        println("The number of threads is fixed when Julia starts:")
+        println("  julia -t 4                      four threads")
+        println("  julia -t auto                   one for every core")
+        println("  export JULIA_NUM_THREADS=4      for every later start, also of notebook kernels")
     end
-    
-    println("\n🚀 PERFORMANCE RECOMMENDATIONS")
-    println("="^32)
-    println("Variable-based parallel processing:")
-    println("  • 2+ variables: Automatic variable-based parallelization")
-    println("  • Single variable: Optimized sequential processing")
-    println("  • Threading scales linearly with variable count")
-    
-    println("\nOptimal thread counts:")
-    println("  • Small projections: 2-4 threads")
-    println("  • Medium projections: 4-8 threads") 
-    println("  • Large projections: 8+ threads (up to variable count)")
-    
-    println("\nMemory efficiency:")
-    println("  • Variable-based approach: Direct allocation, minimal overhead")
-    println("  • No memory pools or combining phases required")
-    println("  • Memory scales linearly with output grid size")
+    println()
+    println("What Mera divides among the threads:")
+    println("  reading RAMSES files                  the files")
+    println("  projection along a box axis           the variables, so ask for them in one call;")
+    println("                                        a single variable uses one thread")
+    println("  projection in any other direction     the cells, also for a single variable")
+    println("  projection of particles               the particles or the pixels")
+    println("  volumerender, clumpfind               the cells, the clumps")
+    println()
+    println("max_threads=N limits a single call. Reading gains until the disk is busy, and every")
+    println("thread needs its own buffers: measure with run_reading_benchmark.")
+    return nothing
 end
