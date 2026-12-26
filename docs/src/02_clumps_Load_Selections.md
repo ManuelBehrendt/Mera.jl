@@ -96,7 +96,7 @@ clumps = getclumps(info, [:index, :mass_cl, :peak_x, :peak_y, :peak_z], # Select
 viewfields(info.scale)
 
 # Common length units
-:m, :km, :cm, :mm, :μm, :Mpc, :kpc, :pc, :ly, :au, :Rsun
+:m, :km, :cm, :mm, :μm, :Mpc, :kpc, :pc, :ly, :Au
 ```
 
 ## Getting Started: Simulation Setup

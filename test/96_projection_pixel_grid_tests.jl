@@ -44,16 +44,69 @@ using Random
             p = projection(one_level, [:sd, :vx, :mass]; direction=dir, res=res, a => ra, b => rb, quiet...)
             i, j = piece(p)
             @test size(p.maps[:sd]) == (length(i), length(j))
-            # a cell that sticks out of the picture is folded onto the border pixels, so with
-            # pixels smaller than the cells the border is left out
-            e = res > 32 ? 1 : 0
+            # up to the last pixel: of a cell that sticks out of the picture only the part inside counts
             for v in (:sd, :vx, :mass)
-                @test p.maps[v][1+e:end-e, 1+e:end-e] ≈ whole.maps[v][i, j][1+e:end-e, 1+e:end-e] rtol = 1e-10
+                @test p.maps[v] ≈ whole.maps[v][i, j] rtol = 1e-10
             end
             q = projection(two_levels, :sd; direction=dir, res=res, a => ra, b => rb, quiet...)
-            e = res ÷ 16
-            @test q.maps[:sd][1+e:end-e, 1+e:end-e] ≈ whole2.maps[:sd][i, j][1+e:end-e, 1+e:end-e] rtol = 1e-10
+            @test q.maps[:sd] ≈ whole2.maps[:sd][i, j] rtol = 1e-10
         end
+    end
+
+    @testset "coarse cells on the edge of the picture, direction $dir" for dir in (:x, :y, :z)
+        # coarse cells beside fine ones, pixels eight times finer than the coarse cells
+        a, b = axes_of[dir]
+        mixed = gas_of([(l, x, y, z) for l in (4, 5) for x in 1:2^l for y in 1:2^l for z in 1:2^l
+                        if (isodd((x - 1) >> (l - 4)) ⊻ isodd((y - 1) >> (l - 4)) ⊻ isodd((z - 1) >> (l - 4))) == (l == 4)], 4)
+        @test sum(getvar(mixed, :volume)) ≈ 1
+        whole = projection(mixed, [:sd, :rho, :vx, :σx]; direction=dir, res=128, quiet...)
+        for (ra, rb) in (([0.29, 0.72], [0.41, 0.58]), ([0.0, 0.40], [0.53, 1.0]))
+            p = projection(mixed, [:sd, :rho, :vx, :σx]; direction=dir, res=128, a => ra, b => rb, quiet...)
+            i, j = piece(p)
+            for v in (:sd, :rho, :vx, :σx)
+                @test p.maps[v] ≈ whole.maps[v][i, j] rtol = 1e-10
+            end
+            # the same number for the mass, from the cells themselves
+            lev = getvar(mixed, :level); h = 1 ./ 2.0 .^ lev; m = getvar(mixed, :mass)
+            ca, cb = dir === :x ? (:cy, :cz) : dir === :y ? (:cx, :cz) : (:cx, :cy)
+            inside(c, lo, hi) = max.(0, min.(Mera.select(mixed.data, c) .* h, hi) .- max.((Mera.select(mixed.data, c) .- 1) .* h, lo)) ./ h
+            direct = sum(m .* inside(ca, p.extent[1], p.extent[2]) .* inside(cb, p.extent[3], p.extent[4]))
+            @test sum(p.maps[:sd]) * p.pixsize^2 ≈ direct rtol = 1e-10
+        end
+
+        # all of a selection in one picture still holds all of its mass, whole cells included
+        sub = subregion(mixed, :cuboid; xrange=[0.29, 0.72], yrange=[0.29, 0.72], zrange=[0.29, 0.72], verbose=false)
+        s = projection(sub, [:sd, :mass]; direction=dir, res=128, quiet...)
+        @test sum(s.maps[:sd]) * s.pixsize^2 ≈ msum(sub) rtol = 1e-10
+        @test sum(s.maps[:mass]) ≈ msum(sub) rtol = 1e-10
+        # and a cut through the selection is a piece of that picture
+        c = projection(sub, :sd; direction=dir, res=128, a => [0.35, 0.60], b => [0.29, 0.61], quiet...)
+        off = round.(Int, (c.extent .- s.extent[[1, 1, 3, 3]]) ./ s.pixsize)
+        @test c.maps[:sd] ≈ s.maps[:sd][off[1]+1:off[2], off[3]+1:off[4]] rtol = 1e-10
+    end
+
+    @testset "a region and its own window, direction $dir" for dir in (:x, :y, :z)
+        # A region keeps the ranges of the data it was cut from, and its cut cells hold only their mass
+        # inside. In a window of the region's size nothing of that mass may be left out.
+        a, b = axes_of[dir]
+        one = gas_of([(4, x, y, z) for x in 1:16 for y in 1:16 for z in 1:16], 4)
+        one.data = Mera.IndexedTables.transform(one.data, :rho => ones(length(one.data)))
+        ranges = (xrange=[0.27, 0.72], yrange=[0.22, 0.66], zrange=[0.30, 0.79])     # faces inside the cells
+        box = subregion(one, cuboid(; ranges..., center=[0., 0., 0.], range_unit=:standard); verbose=false)
+        p = projection(box, [:sd, :mass]; direction=dir, res=400, a => ranges[a], b => ranges[b], quiet...)
+        @test sum(p.maps[:mass]) ≈ msum(box) rtol = 1e-10
+        depth = -(reverse(ranges[only(setdiff((:xrange, :yrange, :zrange), (a, b)))])...)
+        @test all(isapprox(depth; rtol=1e-10), p.maps[:sd])          # constant density, up to the last pixel
+
+        ball = subregion(two_levels, sphere(0.13; range_unit=:standard); verbose=false)
+        p = projection(ball, :mass; direction=dir, res=400, a => [-0.13, 0.13], b => [-0.13, 0.13], center=[:bc], quiet...)
+        @test sum(p.maps[:mass]) ≈ msum(ball) rtol = 1e-10
+
+        # a window inside the region is a piece of the region's map again
+        whole = projection(box, :sd; direction=dir, res=400, quiet...)
+        p = projection(box, :sd; direction=dir, res=400, a => [0.41, 0.52], b => [0.40, 0.51], quiet...)
+        i, j = piece(p)
+        @test p.maps[:sd] ≈ whole.maps[:sd][i, j] rtol = 1e-10
     end
 
     @testset "maps of radius and angle, direction $dir" for dir in (:x, :y, :z)

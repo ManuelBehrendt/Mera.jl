@@ -56,7 +56,7 @@ transfer, and handles cosmological runs throughout.
   documentation by itself.
 - **Teach your assistant Mera's rules for good:**
   [install the Mera skill](https://manuelbehrendt.github.io/Mera.jl/stable/assistant/#Install-the-Mera-skill),
-  one line in a terminal or a ZIP for the Claude app.
+  one command in a terminal or a ZIP for the Claude app.
 - **See how the code computes something:** [DeepWiki](https://deepwiki.com/ManuelBehrendt/Mera.jl),
   a wiki of Mera's source code with its own chat for questions about the code.
 - **Any other chat:** paste the short [grounding file](https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt) into it.
@@ -107,7 +107,7 @@ Every quantity comes in the unit you name. The same calls work on particles and 
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.12.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.12.1+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -436,12 +436,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.0+multicode | Julia 1.13.2 | 8 threads
+Mera v1.12.1+multicode | Julia 1.13.2 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.0+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.1+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the

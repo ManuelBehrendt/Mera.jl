@@ -1,14 +1,14 @@
 # 101_column_deposit_tests.jl: adding up a column of cells first must not change a map (DATA-FREE)
 # ==================================================================================================
 # The on-axis deposit adds up the cells of one column before it spreads them over the pixels. The
-# oracle here follows the definition instead: every cell on its own, by overlap area, and what sticks
-# out of the picture is folded onto the pixels inside.
+# oracle here follows the definition instead: every cell on its own, by overlap area. What sticks out
+# of the picture is folded onto the pixels inside, unless the data go on there (`data`).
 
 using Random
 
 @testset verbose=true "on-axis deposit: by columns = cell by cell (data-free)" begin
 
-    function by_definition(xs, ys, values, weights, level, ext, res, boxlen)
+    function by_definition(xs, ys, values, weights, level, ext, res, boxlen, data=ext)
         g = zeros(res); w = zeros(res)
         h = boxlen / 2^level
         px, py = (ext[2] - ext[1]) / res[1], (ext[4] - ext[3]) / res[2]
@@ -17,6 +17,7 @@ using Random
             ox = overlap((xs[i] - 1) * h, xs[i] * h, ext[1], px, res[1])
             oy = overlap((ys[i] - 1) * h, ys[i] * h, ext[3], py, res[2])
             area = sum(ox) * sum(oy)
+            area > 0 && (area = prod(max(0.0, min(c[i] * h, hi) - max((c[i] - 1) * h, lo)) for (c, lo, hi) in ((xs, data[1], data[2]), (ys, data[3], data[4]))))
             area > 0 || continue
             share = (ox .* oy') ./ area
             g .+= values[i] * weights[i] .* share
@@ -40,6 +41,14 @@ using Random
         g0, w0 = by_definition(xs, ys, values, weights, level, ext, res, boxlen)
         @test maximum(abs, g .- g0) <= 1e-12 * maximum(g0)
         @test maximum(abs, w .- w0) <= 1e-12 * maximum(w0)
+        # the data go on past the picture on all sides, or on one
+        for data in ((0.0, boxlen, 0.0, boxlen), (ext[1], boxlen, ext[3], ext[4]))
+            g, w = zeros(res), zeros(res)
+            Mera.map_amr_cells_to_grid!(g, w, xs, ys, values, weights, level, ext, res, boxlen, data)
+            g0, w0 = by_definition(xs, ys, values, weights, level, ext, res, boxlen, data)
+            @test maximum(abs, g .- g0) <= 1e-12 * maximum(g0)
+            @test maximum(abs, w .- w0) <= 1e-12 * maximum(w0)
+        end
     end
 
     # nothing to deposit, and a column whose values cancel

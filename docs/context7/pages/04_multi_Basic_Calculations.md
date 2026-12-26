@@ -407,8 +407,8 @@ Some quantities are related to a given center, e.g. radius in cylindrical coordi
 getvar()
 ```
 
-The unit of the provided center-array (in cartesian coordinates: x,y.z) is given by the keyword argument `center_unit` (default: code units).
-The function returns the quantitites in code units:
+The unit of the provided center-array (in cartesian coordinates: x,y,z) is given by the keyword argument `center_unit` (default: fractions of the box, 0 to 1).
+The function returns the quantities in code units:
 
 ```julia
 cv = (gas.boxlen / 2.) * gas.scale.kpc # provide the box-center in kpc

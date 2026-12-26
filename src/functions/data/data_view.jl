@@ -84,12 +84,10 @@ function viewdata(output::Int;
         if rname != "_types" && rname in string.([:hydro, :gravity, :particles, :clumps, :rt, :sinks])
             try
                 ilink = rname * "/information"
-                ifk = _quiet_load(fpath, ilink)
-                ikeys[rname] = keys(ifk)
-
-                vlink = ilink * "/versions"
-                vfk = _quiet_load(fpath, vlink)
-                vkeys[rname] = keys(vfk)
+                jldopen(fpath) do f                     # only the names, the values are read below
+                    ikeys[rname] = keys(f[ilink])
+                    vkeys[rname] = keys(f[ilink * "/versions"])
+                end
             catch e
                 # report which datatype could not be read instead of crashing opaquely on a
                 # corrupt/foreign entry; skip it so the rest of the overview still prints.
@@ -109,7 +107,12 @@ function viewdata(output::Int;
             for i in get(ikeys, rname, String[])          # empty if the datatype was skipped above
                 if i != "versions"
                     ilink = rname * "/information/" * i
-                    idata[i] = _quiet_load(fpath, ilink)
+                    try
+                        idata[i] = _quiet_load(fpath, ilink)
+                    catch e
+                        # one entry that cannot be read must not cost the rest of the datatype
+                        @warn "viewdata: could not read '$ilink', it is left out." exception=e
+                    end
                 end
             end
 
@@ -184,10 +187,10 @@ function _compression_label(c)
     return name * " (stored by an older version of its package)"
 end
 
-# Read one stored entry with JLD2's messages muted. Old files hold the compressor settings of an
-# older CodecLz4, which JLD2 rebuilds with one warning per entry; the values are only displayed.
+# Read one stored entry with JLD2's messages muted: it rebuilds the structs of an older file with one
+# warning per entry, and here the values are only displayed.
 _quiet_load(fpath, key) = Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
-    JLD2.load(fpath, key)
+    jldopen(f -> f[key], fpath; typemap=_file_typemap)
 end
 
 # The conversion statistics that `convertdata` stored. Files written before 1.8.1 hold

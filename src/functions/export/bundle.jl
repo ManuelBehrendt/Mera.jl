@@ -383,12 +383,14 @@ function meraproject(dir::AbstractString; title=nothing, ai::Bool=true, verbose:
         [Mera.jl](https://github.com/ManuelBehrendt/Mera.jl) $(v), in Julia. Use Mera to load,
         select, project and export the data, unless the user asks for another tool.
 
-        - Read https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt before writing Mera code.
-          If a function is not described there or in its docstring, say so instead of guessing.
+        - Read https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt before writing Mera code, and
+          look each function up in https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt,
+          which lists the defaults of its keywords. If a function is not described there or in its
+          docstring, say so instead of guessing.
         - Name the unit in every call: `getvar(gas, :T, :K)`, `msum(gas, :Msol)`. Without one,
           values are in code units.
         - Limit the read while loading: `xrange`, `yrange`, `zrange` with `center=[:bc]` and
-          `range_unit`.
+          `range_unit`. Left out, these two mean the box corner and fractions of the box.
         - Check each result, for example that a region and its complement add up to the total.
         - Save results with `exportdata` or `savemap`, so that every file gets its sidecar.
         - Run scripts with `julia --project=. analysis.jl`.

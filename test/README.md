@@ -65,6 +65,8 @@ What "synthetic" means here, concretely:
   physics matters but the provenance of the numbers does not.
 * **Synthetic HDF5 fixtures** — small files written in each code's on-disk layout, so the reader
   parses genuine bytes rather than a stubbed interface.
+* **A file written by Mera 1.7** (`fixtures/mera_1.7/`, 512 cells and 64 particles): every reader of
+  Mera files must take it and give the values that reading `assets/mini_ramses` gives today.
 * **Metamorphic properties** — no known answer needed, only that two routes to the same quantity
   agree (e.g. `getvar(q; mask=m) == getvar(q)[m]`, see `75_mask_equivalence_tests.jl`).
 

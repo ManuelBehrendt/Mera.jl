@@ -309,8 +309,8 @@ is exactly the hole of the spherical shell.
 `[:bc]` alone is the box centre.
 
 `range_unit` is the unit of the centre and of every size of the region: `:kpc` (the default for
-regions), `:pc`, `:Mpc`, `:au`, and more, or `:standard` for code units. `info.scale` lists all
-units.
+regions), `:pc`, `:Mpc`, `:Au`, and more, or `:standard` for fractions of the box, 0 to 1.
+`info.scale` lists all units.
 
 The same sphere written in kpc and in pc selects the same gas. The centre can also come from the
 data, here from the centre of mass of the gas:
@@ -339,9 +339,9 @@ gas within 3 kpc : 4.4566e9 Msol
 !!! warning "The classic API starts at the box corner"
     Region values like `sphere(10.)` default to the box centre and to kpc. The classic calls
     `subregion(gas, :sphere; …)` and `shellregion(…)` default to `center=[0., 0., 0.]`, the box
-    **corner**, and to code units. A classic sphere without `center` therefore sits on the
-    corner, and only the eighth of it inside the box is kept. Mera prints a note when this
-    happens. Step 11 covers the classic API.
+    **corner**, and to fractions of the box (`radius=0.1` is a tenth of its length). A classic
+    sphere without `center` therefore sits on the corner, and only the eighth of it inside the
+    box is kept. Mera prints a note when this happens. Step 11 covers the classic API.
 
 ## Step 4. Boundary cells
 
@@ -1753,8 +1753,8 @@ and it keeps older scripts working.
 
 What differs from the region values:
 
-- **Defaults.** `center=[0., 0., 0.]` (the box **corner**) and `range_unit=:standard` (code
-  units). Pass `center=[:bc]` and `range_unit=:kpc` to match the region values.
+- **Defaults.** `center=[0., 0., 0.]` (the box **corner**) and `range_unit=:standard` (fractions
+  of the box). Pass `center=[:bc]` and `range_unit=:kpc` to match the region values.
 - **Boundary cells.** `cell=true` (default) keeps every cell the surface touches; `cell=false`
   keeps cells whose centre is inside. There is no `:fraction`, so the classic call cannot split.
 - **Periodic boxes.** `periodic=true` lets the region wrap around the box faces. Only the classic

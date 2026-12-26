@@ -455,6 +455,11 @@ Map grid:
 Region:
 - `xrange`, `yrange`, `zrange`: `[min, max]` of the volume to project, in `range_unit` and
   relative to `center`; `missing` means the full extent. Off-axis these are world-space ranges.
+  Along a box axis a range is rounded outwards to whole pixels, and of a cell on the edge of the
+  picture only the part inside counts: the map is that piece of the map of all the data. Cells on
+  the edge of the loaded data count whole and brighten the pixels there, so load a little more than
+  you draw, or cut with a region such as [`cuboid`](@ref). Along the line of sight whole cells are
+  taken.
 - `center = [0, 0, 0]`: the centre of the map, in `range_unit`; `[:bc]` is the box centre.
 - `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
   `info.scale` works, e.g. `:kpc`.
@@ -852,6 +857,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # laid on exactly those pixels. Using the range as given would stretch the grid.
         grid_extent::NTuple{4,Float64} = (extent[1], extent[2], extent[3], extent[4])
         grid_resolution::NTuple{2,Int} = (length1, length2)
+        data_extent = _data_extent(dataobject, direction, res, grid_extent)
 
         # Verify consistent array sizes after prep_data
         n_coords = length(xval)
@@ -1020,12 +1026,12 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                 unity_weights = _UnitWeights(length(rows))
                                 map_amr_cells_to_grid!(var_grid, var_weights,
                                                      x_level, y_level, values_level, unity_weights,
-                                                     level, grid_extent, (length1, length2), boxlen)
+                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
                             else
                                 # Other variables: use mass weighting
                                 map_amr_cells_to_grid!(var_grid, var_weights,
                                                      x_level, y_level, values_level, weights_level,
-                                                     level, grid_extent, (length1, length2), boxlen)
+                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
                             end
                         end
                     end
@@ -1116,12 +1122,12 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                             unity_weights = _UnitWeights(length(rows))
                             map_amr_cells_to_grid!(final_grids[var], final_weights[var],
                                                  x_level, y_level, values_level, unity_weights,
-                                                 level, grid_extent, grid_resolution, boxlen)
+                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
                         else
                             # Other variables: use mass weighting for proper averaging
                             map_amr_cells_to_grid!(final_grids[var], final_weights[var],
                                                  x_level, y_level, values_level, weights_level,
-                                                 level, grid_extent, grid_resolution, boxlen)
+                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
                         end
                     end
                 end
@@ -1867,6 +1873,46 @@ end
 
 
 
+# How far the picture of all loaded data would reach, on the same pixels: the data's own ranges
+# rounded outwards, and never less than the picture itself. Where it reaches past the picture, the
+# picture is a cut through the data, and a cell on that edge leaves its outer part outside.
+function _data_extent(dataobject, direction, res, grid_extent::NTuple{4,Float64})
+    a, b = direction == :z ? (1, 3) : direction == :y ? (1, 5) : (3, 5)
+    ranges, boxlen = dataobject.ranges, dataobject.boxlen
+    lower(k) = floor(Int, ranges[k] * res) * boxlen / res
+    upper(k) = ceil(Int, ranges[k+1] * res) * boxlen / res
+    at_least_picture(x_min, x_max, y_min, y_max) = (min(grid_extent[1], x_min), max(grid_extent[2], x_max),
+                                                    min(grid_extent[3], y_min), max(grid_extent[4], y_max))
+    data_extent = at_least_picture(lower(a), upper(a), lower(b), upper(b))
+    if data_extent != grid_extent && :fraction in propertynames(dataobject.data.columns)
+        # a region may end with the picture although the data it was cut from go on
+        x_min, x_max = _region_reach(dataobject, direction == :x ? :cy : :cx)
+        y_min, y_max = _region_reach(dataobject, direction == :z ? :cy : :cz)
+        data_extent = at_least_picture(max(lower(a), x_min), min(upper(a), x_max),
+                                       max(lower(b), y_min), min(upper(b), y_max))
+    end
+    return data_extent
+end
+
+# How far a region from `subregion(data, region)` reaches along one axis of the box. The object keeps
+# the ranges of the data it was cut from, so the cells have to tell. A whole cell belongs to the region
+# up to its outer side. Of a cell that the surface cuts (`:fraction` below 1) only the inner side is
+# certain, and all of its mass lies inside the region.
+function _region_reach(dataobject, coord::Symbol)
+    index    = select(dataobject.data, coord)
+    fraction = select(dataobject.data, :fraction)
+    cellsize = getvar(dataobject, :cellsize)
+    lo, hi = Inf, -Inf
+    for i in eachindex(index, fraction, cellsize)
+        left, right = (index[i] - 1) * cellsize[i], index[i] * cellsize[i]
+        whole = fraction[i] ≈ 1
+        lo = min(lo, whole ? left : right)
+        hi = max(hi, whole ? right : left)
+    end
+    return lo, hi
+end
+
+
 function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting, res, selected_vars, imaps, center, range_unit, anglecheck, rcheck, σcheck, skipmask,rangez, length1, length2, isamr, simlmax, gravity_data::Union{GravDataType,Nothing}=nothing) 
         # mask thickness of projection
         zval = getvar(dataobject, z_coord)
@@ -2078,7 +2124,7 @@ Base.@propagate_inbounds Base.getindex(w::_UnitWeights, i::Int) = (@boundscheck 
 
 """
     map_amr_cells_to_grid!(grid, weight_grid, x_coords, y_coords, values, weights, 
-                          level, grid_extent, grid_resolution, boxlen)
+                          level, grid_extent, grid_resolution, boxlen, data_extent=grid_extent)
 
 Map AMR cells from one refinement level to a regular 2D grid with proper geometric handling.
 
@@ -2096,6 +2142,9 @@ coordinates and properly accounts for cell size, overlap, and area weighting.
 - `grid_extent::NTuple{4,Float64}`: (x_min, x_max, y_min, y_max) in physical units
 - `grid_resolution::NTuple{2,Int}`: (nx, ny) pixel dimensions of output grid
 - `boxlen::Float64`: Physical size of simulation domain
+- `data_extent::NTuple{4,Float64}`: how far the loaded data reach, at least `grid_extent`. The part of
+  a cell between the two is outside the picture and is left out; what reaches past `data_extent`
+  is folded onto the pixels inside, so a map of all loaded cells holds all of their weight
 
 # Algorithm
 1. Transform 1-based grid indices to physical coordinates
@@ -2113,7 +2162,8 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
                                x_coords::AbstractVector, y_coords::AbstractVector, 
                                values::AbstractVector{Float64}, weights::AbstractVector{Float64}, 
                                level::Int, grid_extent::NTuple{4,Float64}, 
-                               grid_resolution::NTuple{2,Int}, boxlen::Float64)
+                               grid_resolution::NTuple{2,Int}, boxlen::Float64,
+                               data_extent::NTuple{4,Float64}=grid_extent)
     n_cells = length(x_coords)
     n_cells == 0 && return nothing
     cell_size = boxlen / (2^level)
@@ -2142,7 +2192,7 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
                 w = col_weight[a, b]
                 v == 0.0 && w == 0.0 && continue          # no cell in this column
                 _deposit_footprint!(grid, weight_grid, a + x_lo - 1, b + y_lo - 1, v, w,
-                                    cell_size, grid_extent, grid_resolution)
+                                    cell_size, grid_extent, grid_resolution, data_extent)
             end
             return nothing
         end
@@ -2151,7 +2201,7 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
     @inbounds for i in 1:n_cells
         w = weights[i]
         _deposit_footprint!(grid, weight_grid, x_coords[i], y_coords[i], values[i] * w, w,
-                            cell_size, grid_extent, grid_resolution)
+                            cell_size, grid_extent, grid_resolution, data_extent)
     end
     return nothing
 end
@@ -2160,7 +2210,8 @@ end
 # `cx`, `cy` are the 1-based cell indices on the level; `value_weight` and `weight_val` are the
 # sums to deposit.
 @inline function _deposit_footprint!(grid, weight_grid, cx, cy, value_weight::Float64, weight_val::Float64,
-                                     cell_size::Float64, grid_extent::NTuple{4,Float64}, grid_resolution::NTuple{2,Int})
+                                     cell_size::Float64, grid_extent::NTuple{4,Float64}, grid_resolution::NTuple{2,Int},
+                                     data_extent::NTuple{4,Float64})
     x_min, x_max, y_min, y_max = grid_extent
     max_ix, max_iy = grid_resolution
     pixel_size_x = (x_max - x_min) / max_ix
@@ -2192,7 +2243,9 @@ end
 
     # First pass: the overlap area that lies INSIDE the grid. Using it (rather than the full cell
     # area) as the denominator conserves the full weight even when the footprint is clipped by a
-    # subregion or the box edge: the overhang is folded onto the pixels in the grid.
+    # subregion or the box edge: the overhang is folded onto the pixels in the grid. Where the data
+    # go on past the picture (a range given to projection), the overhang belongs to the pixels
+    # outside; it is added to the denominator below and so stays out.
     total_overlap = 0.0
     @inbounds for ix in ix_start:ix_end
         px = x_min + (ix - 1) * pixel_size_x
@@ -2204,6 +2257,13 @@ end
         end
     end
     total_overlap > 0.0 || return nothing
+    d_x_min, d_x_max, d_y_min, d_y_max = data_extent
+    if (cell_x_min < x_min && d_x_min < x_min) || (cell_x_max > x_max && d_x_max > x_max) ||
+       (cell_y_min < y_min && d_y_min < y_min) || (cell_y_max > y_max && d_y_max > y_max)
+        within_data = (min(cell_x_max, d_x_max) - max(cell_x_min, d_x_min)) *
+                      (min(cell_y_max, d_y_max) - max(cell_y_min, d_y_min))
+        total_overlap = max(total_overlap, within_data)
+    end
 
     inv_total = 1.0 / total_overlap
     @inbounds for ix in ix_start:ix_end

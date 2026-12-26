@@ -46,7 +46,7 @@ export_vtk(particles, "particles_kpc",
 - **`vector`** - Vector components: `[:vx, :vy, :vz]`
 - **`vector_unit`** - Vector units: `:km_s, :m_s, :pc_Myr`
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
-- **`positions_unit`** - Coordinate system units: `:kpc, :pc, :au`
+- **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
 ### File Output Types
 - **`.vtu`** - VTK unstructured grid format (point cloud)
