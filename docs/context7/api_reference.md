@@ -2494,6 +2494,8 @@ Point particles without a `:volume` column (stars, dark matter) have no extent t
 
 A uniform grid is dense and can be far larger than the AMR data — call [`covering_grid_memory`](@ref) first; this errors rather than allocate past `max_bytes`.
 
+`center`, in `range_unit`, is what the ranges count from, and the origin of quantities that are measured from a point or an axis, such as `:r_sphere` or `:vr_cylinder`.
+
 Pass `periodic=true` to let the window continue around a box face instead of being cut at it, which is what you want for a structure sitting on a boundary. A run that wraps in some directions only takes `(x=true, y=true, z=false)`; `getinfo` reports which (`info.boundaries`). Without it the requested range is clamped to the box, so the grid comes back narrower than asked for.
 
 ```julia
@@ -4603,7 +4605,7 @@ slice(obj, var, [unit]; ...) -> CoveringGridResult  (axis-aligned)  |  NamedTupl
 
 A single, **non-integrated cutting plane** through AMR cell data (`HydroDataType`, `GravDataType`, `RtDataType`). One name, two modes, chosen automatically from the keywords:
 
-**Axis-aligned (default).** `slice_axis=:z, slice_pos=0.5, slice_unit=:standard, lmax=obj.lmax, center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). Returns a `CoveringGridResult` whose `grid[var]` is a 2-D array.
+**Axis-aligned (default).** `slice_axis=:z, slice_pos=0.5, slice_unit=:standard, lmax=obj.lmax, center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). `center` is what the ranges count from, and the origin of quantities such as `:r_sphere` or `:vr_cylinder`. Returns a `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
 **Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword — `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`, or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in which its point on the plane lies. That is a **point sample**, not an integral, so it depends on the resolution and conserves no mass. Without a `center` the plane goes through the middle of the loaded data, which is the box centre when the whole box is loaded. Returns a `NamedTuple` with `.map`, `.extent` (measured from `center`) and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and `.depth` (how far the centre of that cell lies from the plane). There is no cell count: exactly one cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
 
@@ -4812,7 +4814,7 @@ Pass `look=` from [`volumelook`](@ref) to keep colours and opacity fixed across 
 
 `:vlos`, the velocity along the line of sight, works as a quantity even though it is not a `getvar` field: the renderer knows where the camera is. It is signed, so use `scale=:linear`, a symmetric `colorrange` and a diverging colour map such as `:vik` or `:berlin`. Positive means moving away from you, as in [`projection`](@ref).
 
-View keywords are those of the off-axis [`projection`](@ref): `direction`, `los`, `up`, `inclination`, `azimuth`, `axis`, `position_angle`, `angle_unit`, `xrange`/`yrange`/`zrange`, `center`, `range_unit`, `pxsize` or `res`, `mask`, `verbose`, `max_threads`.
+View keywords are those of the off-axis [`projection`](@ref): `direction`, `los`, `up`, `inclination`, `azimuth`, `axis`, `position_angle`, `angle_unit`, `xrange`/`yrange`/`zrange`, `center`, `range_unit`, `pxsize` or `res`, `mask`, `verbose`, `max_threads`. `center` is also the origin of quantities such as `:vr_sphere`.
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref); with `look=` they are not used. `supersample=:auto` renders at up to four times finer pixels where cells are smaller than a pixel and averages them back, within about 1.5 GB of memory; an integer sets the factor.
 
@@ -4839,7 +4841,7 @@ Resolve how a quantity looks: the colour range, the colour map, and how opaque t
   * `background` is the colour behind the gas: `:black` (default), `:white`, any colour name, or a colour.
   * `mask` and `verbose` apply to the automatic strength only: it uses the cells marked `true`, and `verbose=true` prints the projection behind it.
 
-The view keywords (`direction`, `inclination`, `axis`, `center`, `range_unit`, `pxsize`, `res`, `xrange`…) are only used for that automatic strength, so pass the ones you will render with.
+The view keywords (`direction`, `inclination`, `axis`, `center`, `range_unit`, `pxsize`, `res`, `xrange`…) are used for that automatic strength, and `center` is also the origin of quantities such as `:vr_sphere`. So pass the ones you will render with.
 
 Pass the result to [`volumerender`](@ref) as `look=` to keep every frame of a movie identical in colour and opacity.
 
@@ -5278,7 +5280,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
 
 **3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM) — positions in `pos_unit`, mass in `mass_unit`.
 
-  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
+  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` does the same and keeps only the self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
   * `iterative_unbinding=true` runs SUBFIND-style unbinding (Springel+2001): members with positive total energy in the bulk-velocity frame are stripped iteratively until convergence, so each clump's reported membership/mass is its self-bound subset. Implies the boundedness analysis.
   * `deblend=true`/`:peak` splits merged clumps at their density peaks (members assigned to the nearest peak); `deblend=:watershed` instead assigns by density-descending basins. Peaks are separated by `peak_min_distance` (in `pos_unit`). (Equivalent to using a [`DensityWatershed`](@ref) finder.)
   * `substructure=true` builds a bound-substructure tree: each top-level clump is split into density basins (watershed) and the **gravitationally self-bound** ones (≥ `sub_min_members`) are attached as nested `subclumps` (with `n_subclumps`). Implies the boundedness analysis.

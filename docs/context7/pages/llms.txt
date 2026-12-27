@@ -111,7 +111,7 @@ companion file has all of them.
 | `range_unit`, `center_unit`, `data_center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units (`data_center` counted in code units up to 1.12) | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
 | `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
 | `data_center`, the origin of the axes and of radii | `center` | `projection` |
-| `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
+| `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `covering_grid`, `slice` along a box axis, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
 | `center` | the middle of the loaded data, for the frame, `thickness` and `depth` | a tilted `projection` or `slice` |
 | the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |
@@ -282,8 +282,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    miss cells. `getclumps(info, [names])` returned the first columns of the file under these names.
    `getvar(gas, [:cellsize, :volume], units)` gave a wrong volume, separate calls a right one.
    `center_of_mass` of three or more objects in one list was wrong. Gas maps of `:vr_cylinder` and
-   other cylindrical or spherical quantities ignored `data_center` and took `center`. So were maps
-   of a squared velocity such as `:vx2` in another unit, and particle maps of a density with
+   other cylindrical or spherical quantities ignored `data_center` and took `center`; `covering_grid`,
+   `slice` along a box axis and `volumerender` ignored `center` and took the box corner. Also wrong
+   were maps of a squared velocity such as `:vx2` in another unit, and particle maps of a density with
    `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box. A unit was
    applied twice in `getvar(gas, :vx2, :km2_s2)`, in maps of `:T_rt` in `:K` and in maps of an own
    field in the unit it was registered with; `getvar(gas, :n_HII, :cm_3)` was far off. `loaddata`
@@ -294,7 +295,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    region cut with `periodic=true` across a face held one end of it only, and the inverse of such a
    cuboid counted cells twice. `sfr` lost the stars of the last time step when the last bin ended
    there; `sfr` and `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial conditions
-   1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy.
+   1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy, and
+   `bound_only=true` without it kept every clump.
    `timeseries(...; mera_files=true)` ignored the region. `profile(gas, :r_sphere; unit=:Msol)`
    without a second quantity stayed in code units. `axis=:angmom` without `inclination` showed the
    view along z. `@where tbl :a > :b` returned an empty table. In `report`, cards for `:stars` or
