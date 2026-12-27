@@ -9,6 +9,9 @@
         @test keyof("FLASH") == ["Fryxell2000"]
         @test keyof("Quokka") == ["Wibking2022"]
         @test keyof("AMReX") == ["Zhang2019"]
+        written_by(code) = [m.captures[1] for m in eachmatch(r"@article\{(\w+),", join(Mera._code_papers("AMReX", Dict("written_by" => code))))]
+        @test written_by.(["Castro", "MAESTROeX", "Nyx", "WarpX"]) ==
+              [["Zhang2019", "Almgren2010"], ["Zhang2019", "Fan2019"], ["Zhang2019", "Almgren2013"], ["Zhang2019"]]
         @test keyof("AREPO") == ["Springel2010"]
         @test keyof("GIZMO") == ["Hopkins2015"]
         @test keyof("SWIFT") == ["Schaller2024"]

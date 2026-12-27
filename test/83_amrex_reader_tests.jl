@@ -348,12 +348,22 @@ end
         @test getvar(dm, :mass, :Msol) ≈ [1e8, 2e8] && getvar(dm, :vx, :km_s) ≈ [-5.0, 5.0]
         text = _amrex_printed(() -> getinfo(30, dir))
         @test occursin("a run of Nyx at the scale factor 0.25", text) && occursin("redshift: 3.0", text)
+        @test simulationrecord(info)["physics"]["written_by"] == "Nyx"
+        @test occursin("Zhang2019", string(citation(info))) && occursin("Almgren2013", string(citation(info)))
 
         # units given by hand win; a run of Nyx without expansion (h = 0) has no fixed units
         @test getinfo(30, dir; unit_length=1.0, unit_density=2.0, verbose=false).unit_d == 2.0
         job(0.0)
         plain = getinfo(30, dir; verbose=false)
         @test plain.unit_l == plain.unit_d == 1.0 && !iscosmological(plain)
+
+        # the processes of a run, from the names Castro gives their fields; its "radvel" is a velocity
+        for (n, names, on) in ((31, ["density", "phiGrav", "rad0", "B_x"], true), (32, ["density", "radvel"], nothing))
+            pdir = write_amrex_plotfile(joinpath(tmp, "plt000$n"), names, [AMReXTestLevel([((0,0,0), (3,3,3))], (0,0,0), (3,3,3))];
+                                        value=(n, x, y, z) -> 1.0)
+            s = simulationrecord(getinfo(n, pdir; verbose=false))["physics"]["summary"]
+            @test s["hydro"] === true && s["gravity"] === s["radiative_transfer"] === s["mhd"] === on
+        end
     end
 
     @testset "Quokka layer: units, names, radiation, scalars" begin

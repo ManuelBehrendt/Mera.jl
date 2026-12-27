@@ -216,18 +216,30 @@ function _amrex_job_inputs(file)
     return isempty(out) ? nothing : out
 end
 
+# The code that wrote a plotfile, from the title of its `job_info` ("Nyx Job Information").
+# `nothing` for a code that writes no such title.
+function _amrex_writer(file)
+    isfile(file) || return nothing
+    for line in Iterators.take(eachline(file), 5)
+        m = match(r"^\s*(\S+) Job Information\s*$", line)
+        m === nothing || return String(m[1])
+    end
+    return nothing
+end
+
 function _amrex_physics(info::InfoType)
     m = amrex_meta(info)
+    job = joinpath(m[:plotfile], "job_info")
     fields = String.(m[:fields])
     has(r) = any(f -> occursin(r, f), fields) ? true : nothing
     summary = _physics_summary(
         "hydro"              => has(r"^(gasDensity|density|rho)$"i),
-        "mhd"                => has(r"BField|^B[xyz]$|^mag[xyz]$"i),
-        "gravity"            => has(r"^(gpot|phi|grav_?pot|gravitational.?potential)$"i),
+        "mhd"                => has(r"BField|^B_?[xyz]$|^mag[xyz]$"i),
+        "gravity"            => has(r"^(gpot|phi|phi_?grav|grav_?pot|grav_[xyz]|gravitational.?potential)$"i),
         "particles"          => isempty(amrex_particle_types(m[:plotfile])) ? nothing : true,
-        "radiative_transfer" => has(r"^rad(Energy|iation)"i))
+        "radiative_transfer" => has(r"^rad(\d*$|Energy|iation)"i))
     meta = get(m, :metadata, nothing)
-    return _physics_record(summary, "fields" => fields,
-                           "inputs" => _amrex_job_inputs(joinpath(m[:plotfile], "job_info")),
+    return _physics_record(summary, "written_by" => _amrex_writer(job), "fields" => fields,
+                           "inputs" => _amrex_job_inputs(job),
                            "metadata" => meta isa AbstractDict ? meta : nothing)
 end

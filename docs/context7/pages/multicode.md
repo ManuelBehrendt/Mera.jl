@@ -165,8 +165,9 @@ GADGET run lists both the GADGET-2 and the GADGET-4 paper, because the files do 
 version wrote them; keep the one that applies. Chombo itself has no paper with a DOI, so a Chombo
 file cites the code that wrote it: PLUTO-AMR when `pluto.ini` lies next to it, ORION2 when
 `orion2.ini` does or the file carries ORION2's `CeilVA_mass` attribute (the rule yt uses), and
-ORION2's sink-particle paper when a `.sink` file is there. [`datacite`](@ref) names the code paper
-as related work.
+ORION2's sink-particle paper when a `.sink` file is there. An AMReX plotfile lists AMReX and the
+code that names itself in its `job_info`: Castro, MAESTROeX or Nyx. [`datacite`](@ref) names the
+code paper as related work.
 
 **What the run used.** [`simulationrecord`](@ref)`(info)["physics"]` describes the physics of the
 run with the keys every code shares: `hydro`, `mhd`, `gravity`, `particles`, `radiative_transfer`,

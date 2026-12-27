@@ -82,7 +82,8 @@ work on any `info` or data object.
   FLASH, Quokka, AMReX, AREPO, GIZMO. GADGET lists both the GADGET-2 and the GADGET-4 paper,
   because the files do not say which wrote them; keep the one that applies. A Chombo file cites the
   code that wrote it (PLUTO and PLUTO-AMR, or ORION2, with its sink-particle paper when a `.sink`
-  file is there), and Mera alone when nothing says which.
+  file is there), and Mera alone when nothing says which. An AMReX plotfile cites AMReX and the code
+  that names itself in `job_info` (Castro, MAESTROeX, Nyx).
 
 - **Where codes differ.** Physical units: RAMSES, GADGET/AREPO and Quokka store them; FLASH and
   Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless

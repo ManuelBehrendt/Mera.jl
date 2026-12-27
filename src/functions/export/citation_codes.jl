@@ -10,7 +10,8 @@
 # Keys: `_CODE_PAPERS` is looked up with the code name in upper case, `_CODE_CITATIONS` with the
 # name exactly as the reader stores it in `info.simcode`. Chombo itself has no journal paper with
 # a DOI; a Chombo file cites the code that wrote it (the `written_by` of its physics record):
-# PLUTO-AMR, or ORION2 and its sink particles.
+# PLUTO-AMR, or ORION2 and its sink particles. An AMReX plotfile cites AMReX and the code that
+# names itself in `job_info`: Castro, MAESTROeX or Nyx.
 # ====================================================================================
 
 const _MULTICODE_PAPERS = Dict(
@@ -110,3 +111,40 @@ _CODE_PAPERS["CHOMBO"] = [
     (when = _written_by("ORION2"), bibtex = _CHOMBO_PAPERS.orion2),
     (when = p -> _written_by("ORION2")(p) && _sc_get(p, "summary", "sinks") === true,
      bibtex = _CHOMBO_PAPERS.orion2_sinks)]
+
+# AMReX plotfiles: the code that names itself in `job_info`
+const _AMREX_PAPERS = (
+    Castro = """
+    @article{Almgren2010,
+      author  = {Almgren, A. S. and Beckner, V. E. and Bell, J. B. and Day, M. S. and Howell, L. H. and Joggerst, C. C. and Lijewski, M. J. and Nonaka, A. and Singer, M. and Zingale, M.},
+      title   = {CASTRO: A New Compressible Astrophysical Solver. I. Hydrodynamics and Self-gravity},
+      journal = {The Astrophysical Journal},
+      volume  = {715},
+      pages   = {1221--1238},
+      year    = {2010},
+      doi     = {10.1088/0004-637X/715/2/1221}
+    }""",
+    MAESTROeX = """
+    @article{Fan2019,
+      author  = {Fan, Duoming and Nonaka, Andrew and Almgren, Ann S. and Harpole, Alice and Zingale, Michael},
+      title   = {MAESTROeX: A Massively Parallel Low Mach Number Astrophysical Solver},
+      journal = {The Astrophysical Journal},
+      volume  = {887},
+      pages   = {212},
+      year    = {2019},
+      doi     = {10.3847/1538-4357/ab4f75}
+    }""",
+    Nyx = """
+    @article{Almgren2013,
+      author  = {Almgren, Ann S. and Bell, John B. and Lijewski, Mike J. and Luki{\\'c}, Zarija and Van Andel, Ethan},
+      title   = {Nyx: A Massively Parallel AMR Code for Computational Cosmology},
+      journal = {The Astrophysical Journal},
+      volume  = {765},
+      pages   = {39},
+      year    = {2013},
+      doi     = {10.1088/0004-637X/765/1/39}
+    }""")
+
+for (code, bib) in pairs(_AMREX_PAPERS)
+    push!(_CODE_PAPERS["AMREX"], (when = _written_by(String(code)), bibtex = bib))
+end
