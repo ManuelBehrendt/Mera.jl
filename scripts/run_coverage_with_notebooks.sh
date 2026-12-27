@@ -365,11 +365,14 @@ for nb in "${NOTEBOOKS[@]}"; do
     for tries in 1 2 3; do
         num=$(date +%s); lg="$STATE/logs/${id}.log"
         log ">>> [notebook $k/$n] $nb"
-        # plain version in provenance lines, so the executed pages do not carry this checkout's commit
+        # plain version in provenance lines, so the executed pages do not carry this checkout's commit.
+        # Julia writes the counts when the kernel ends: give it more than Jupyter's 5 seconds for that,
+        # else a kernel with much memory is killed and its counts are lost.
         run_step "$id" "$num" "$lg" env MERA_PROVENANCE_PLAIN=1 \
             jupyter nbconvert --to notebook --execute --allow-errors \
                 --ExecutePreprocessor.kernel_name="$COV_KERNEL" \
                 --ExecutePreprocessor.timeout="${NB_TIMEOUT:-5400}" \
+                --KernelManager.shutdown_wait_time=600 \
                 --output-dir "$NOTEBOOK_DIR/executed/$sub" --output "$(basename "$nb").ipynb" \
                 "$NOTEBOOK_DIR/$nb.ipynb"
         if ! drive_ok; then log "!!! data drive went away during $nb; run again once it is back"; drop_stray_cov; exit 1; fi
@@ -382,6 +385,7 @@ for nb in "${NOTEBOOKS[@]}"; do
         retry_after_sleep "$st" "$tries" || break
     done
     keep_cov "$id" "$num"
+    [[ -n "$(find "$STATE/cov/$id" -name '*.cov' | head -1)" ]] || st="failed: no counts written, see $lg"
     echo "$st" > "$STATE/done/$id"
     log "    ${st%%,*} after $STEP_MIN min"
 done
