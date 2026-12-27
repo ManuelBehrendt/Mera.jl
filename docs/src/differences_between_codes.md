@@ -45,7 +45,7 @@ reader provides.
 | RAMSES | the `info_*.txt` file of each output | always present |
 | GADGET, GIZMO, AREPO | the `Header`, then the `Units` and `Parameters` groups, then a parameter file beside the snapshot | Mera says so |
 | Quokka | `metadata.yaml` beside the plotfile | code units |
-| FLASH | the run is taken to be in CGS, FLASH's default | pass `unit_*=` for a scaled run |
+| FLASH | the run is taken to be in CGS, FLASH's default; the magnetic field follows its `UnitSystem` | pass `unit_*=` for a scaled run |
 | Chombo | taken to be CGS | |
 | Athena++ | not stored in the output | code units, Mera says so |
 | PLUTO | not stored in the output (they live in `definitions.h`) | code units, Mera says so |
@@ -78,6 +78,8 @@ hot. The [Chombo page](41_chombo_First_Inspection.md) shows one.
 - A cosmological GADGET, GIZMO or AREPO snapshot stores the scale factor `a` as its time. Mera
   reads `a`, the redshift, `h` and the Ω values from the header, and treats a run as cosmological
   when `OmegaLambda > 0`.
+- A cosmological FLASH run stores comoving quantities and its scale factor; Mera converts them to
+  proper ones.
 
 ## Particle families
 
@@ -106,7 +108,8 @@ density whatever wrote it.
 | `:volume` | cell size³ | cell size³ | cell size³ | cell size³ | cell size³ | mass / density (AREPO) |
 
 A name a reader does not know passes through unchanged. [`list_fields`](@ref) shows what an
-object holds.
+object holds. The magnetic field has one meaning for all codes: B²/2 is its energy density in code
+units, and `getvar(gas, :bmag, :muG)` gives the field strength.
 
 ## Radiation
 

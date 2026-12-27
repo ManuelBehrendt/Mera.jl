@@ -10,8 +10,9 @@ and the rest run on FLASH data unchanged.
     3-D Cartesian, hydro and cell-centred MHD fields. FLASH uses **PARAMESH block-structured AMR**:
     a fixed `nxb×nyb×nzb` cell block per tree node, with a per-block refinement level, a physical
     bounding box, and a *node type*, only **leaf** blocks (`node type == 1`) carry real data and
-    are loaded. The root grid (`nblockx·nxb` cells per axis) must be a power of two. FLASH data are
-    usually **CGS**; the defaults treat code units as CGS (see [Units](#Units)).
+    are loaded. Runs on a **uniform grid**, with one block per process, are read as well. The domain
+    may have any shape, its cells must be cubes. FLASH data are usually **CGS**; the defaults treat
+    code units as CGS (see [Units](#Units)).
 
 ## Usage
 
@@ -30,6 +31,16 @@ filterdata(gas, Above(:rho, 1e-26))
 ```
 
 You can also call the frontend explicitly with [`getinfo_flash`](@ref) / [`gethydro_flash`](@ref).
+
+**Which file.** FLASH counts its plot files, its checkpoints and its forced outputs
+(`…_forced_hdf5_…`) each on their own, so number 3 of one kind is another time than number 3 of the
+next. In a folder, the number means a plot file. Checkpoints are used where there are no plot files,
+forced outputs where there is nothing else. Give the path of a file to read any other, for example a
+checkpoint, which holds all variables in double precision:
+
+```julia
+info = getinfo(3, "/path/to/flash/run/sedov_hdf5_chk_0003")
+```
 
 ### Loading a spatial sub-region
 
@@ -61,8 +72,9 @@ julia> info = getinfo(150, "/data/flash_gassloshing/GasSloshing");
 
 Code: FLASH
 output: 150  time: 1.1835e17 [code units]
-root grid: 16³ (level 4), FLASH lrefine 4:7 ⇒ levels 7:10, boxlen = 7.40544e24
-blocks: 2169 (16³ cells each)   variables: (rho, temp, p, gpot, divb, vx, vy, vz, bx, by, bz, magp)
+root grid: 16×16×16 (level 4), FLASH lrefine 4:7 ⇒ levels 7:10, boxlen = 7.40544e24
+positions are measured from the lower corner of the domain, which is at (-3.70272e24, -3.70272e24, -3.70272e24) in the run's own coordinates
+blocks: 2169 (16×16×16 cells each)   variables: (rho, temp, p, gpot, divb, vx, vy, vz, bx, by, bz, magp)
 -------------------------------------------------------
 ```
 
@@ -90,11 +102,22 @@ then already physical. For a run in scaled units, pass the CGS `unit_length`/`un
 info = getinfo_flash(150, "/path/to/run"; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)
 ```
 
+**The magnetic field** depends on the runtime parameter `UnitSystem`. With `"none"`, FLASH's default, the
+energy density is B²/2 of the stored field, as Mera has it for every code. With `"CGS"` the file holds the
+field in Gauss, with `"SI"` in Tesla. Mera reads the parameter and converts, so `getvar(gas, :bmag, :muG)`
+is right in all three cases. FLASH's own magnetic pressure `:magp` keeps the value in the file.
+
+**Cosmological runs** (`useCosmology`) store comoving quantities: x = r/a, dx/dt, a³ρ, a·p and T/a². Mera
+puts the scale factor of the snapshot into the units, so `getvar` gives proper values, and fills
+[`redshift`](@ref) and [`cosmology`](@ref). This part follows FLASH's user guide and yt; it was tested on
+files written for the test suite, not on a real run.
+
 ## Variable names
 
 FLASH `unknown names` are mapped to Mera's canonical symbols: `dens→:rho`, `pres→:p`,
 `velx/y/z→:vx/:vy/:vz`, `magx/y/z→:bx/:by/:bz` (and `temp`, `gpot`, `ener→:Etot`, `eint`). Unmapped
-names (e.g. `divb`, `magp`) pass through as-is.
+names (e.g. `divb`, `magp`, or species such as `h2` and `co`) pass through as-is. In FLASH `:Etot` and
+`:eint` are energies per mass, not densities.
 
 ## How it maps onto Mera's grid
 
@@ -107,8 +130,10 @@ level = base + (L − 1)
 cx    = round((block_xlo − xmin) / dx) + a     # a = 1…nxb, 1-based on the level-L cell lattice
 ```
 
-(and likewise `cy`, `cz`, with `dx = boxlen / 2^level`), the same 1-based level-lattice indexing
-the RAMSES/PLUTO/Athena++ readers use. `boxlen = 2^base · Δx₀` with `Δx₀` the root cell size.
+(and likewise `cy`, `cz`, with `dx = boxlen / 2^level`). The size of the root cells follows from the edges
+of the blocks in the file, so it is right for a uniform grid too, where FLASH ignores `nblockx`. This is
+the same 1-based level-lattice indexing the RAMSES/PLUTO/Athena++ readers use. `boxlen = 2^base · Δx₀`
+with `Δx₀` the root cell size.
 
 **A brick-shaped domain** (SILCC runs 0.5 × 0.5 × 10 kpc) works the same way. The root cells must be
 cubes; the brick then sits in the smallest cube of Mera's lattice that holds it, from its lower
@@ -118,6 +143,10 @@ frame the brick. Coordinates are measured from the domain's lower corner (`xmin`
 (`test/58_flash_reader_tests.jl`) checks a value written at a known cell reads back at the right
 `(:level,:cx,:cy,:cz)`, and on the real sample the leaf cells **tile the box exactly**
 (`Σ cell volume = boxlen³`), proving there are no gaps or overlaps.
+
+Files that Mera cannot place are refused with the reason: cells that are not cubes, polar and spherical
+geometries, 2-D runs, blocks written with guard cells or with corner values, and outputs that are split
+into several files (`outputSplitNum`).
 
 ## Reference readers
 

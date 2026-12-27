@@ -10,8 +10,9 @@
 # The files of output `output` among `files`; `number` reads the output number from a name and gives
 # `nothing` when there is none. A folder with one single file and no number in its name holds that
 # output, whatever was asked for. In every other case the number must be there: any other file
-# would be another snapshot, handed out without a word.
-function _files_of_output(code::AbstractString, output::Integer, path::AbstractString, files, number)
+# would be another snapshot, handed out without a word. `hint` ends the message about a missing one.
+function _files_of_output(code::AbstractString, output::Integer, path::AbstractString, files, number;
+                          hint::AbstractString="")
     isempty(files) && error("$code: no snapshot file in $path.")
     hits = [f for f in files if number(f) == output]
     isempty(hits) || return hits
@@ -20,7 +21,8 @@ function _files_of_output(code::AbstractString, output::Integer, path::AbstractS
     isempty(nums) && error("$code: the file names in $path hold no output number. Give the path of " *
                            "one file instead of the folder.")
     error("$code: no output $output in $path; it holds " * (length(nums) > 12 ?
-          "$(length(nums)) outputs, $(first(nums)) to $(last(nums))." : "output(s) $(join(nums, ", "))."))
+          "$(length(nums)) outputs, $(first(nums)) to $(last(nums))." : "output(s) $(join(nums, ", ")).") *
+          (isempty(hint) ? "" : " " * hint))
 end
 
 # Several files with the number of one output: say which one is read, and how to read another.
