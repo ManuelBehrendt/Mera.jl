@@ -13,7 +13,7 @@
 #
 # THE FILENAME IS NOT FREE: load_ascii opens TRIM(initfile(levelmin))//'/ic_part', so the file
 # MUST be called exactly `ic_part` and sit in the directory named by initfile(1). Any other name
-# is silently ignored — RAMSES runs to completion and simply writes zero particles.
+# is silently ignored: RAMSES runs to completion and simply writes zero particles.
 #
 #   usage: bash make_legacy_particles.sh > ic_part
 set -eu

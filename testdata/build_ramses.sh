@@ -2,7 +2,7 @@
 # Build RAMSES binaries for generating Mera's test fixtures.
 #
 # The source tree is copied to a scratch directory first, so nothing in your RAMSES checkout is
-# modified — the Makefile patch below would otherwise be a permanent local edit.
+# modified: the Makefile patch below would otherwise be a permanent local edit.
 #
 #   RAMSES_SRC=/path/to/ramses bash build_ramses.sh
 #   RAMSES_SRC=/path/to/ramses NDIMS=3 MPI=1 bash build_ramses.sh
@@ -31,7 +31,7 @@ MPI="${MPI:-0}"
 MAKE_FLAGS="${MAKE_FLAGS:-}"
 SUFFIX="${SUFFIX:-$([ "$SOLVER" = hydro ] && echo "" || echo "$SOLVER")}"
 
-[ -d "$RAMSES_SRC/bin" ] || { echo "no bin/ under RAMSES_SRC=$RAMSES_SRC — is that a RAMSES tree?"; exit 1; }
+[ -d "$RAMSES_SRC/bin" ] || { echo "no bin/ under RAMSES_SRC=$RAMSES_SRC, is that a RAMSES tree?"; exit 1; }
 
 echo "[copy] $RAMSES_SRC -> $BUILD_DIR (excluding .git and object files, keeping utils/scripts)"
 rm -rf "$BUILD_DIR"; mkdir -p "$BUILD_DIR"
@@ -57,7 +57,7 @@ for N in $NDIMS; do
         # keep per-configuration binaries side by side instead of overwriting on the next build
         [ -z "$SUFFIX" ] || { mv "$bin" "${bin}_${SUFFIX}"; echo "  renamed -> ${bin}_${SUFFIX}"; }
     else
-        echo "  FAILED — last 25 lines of build_${tag}_${N}d.log:"
+        echo "  FAILED, last 25 lines of build_${tag}_${N}d.log:"
         tail -25 "build_${tag}_${N}d.log"
     fi
 done

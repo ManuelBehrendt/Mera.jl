@@ -393,7 +393,7 @@ end
     end
 end
 
-@testset "Off-axis EXACT binning — analytic box-spline footprint (data-free)" begin
+@testset "Off-axis EXACT binning: analytic box-spline footprint (data-free)" begin
     # The exact kernel integrates the line-of-sight column (chord length through the cube)
     # over each pixel analytically.  We check it against two independent references:
     #   (a) the axis-aligned case has L ≡ s, so the deposit must equal the exact 2-D

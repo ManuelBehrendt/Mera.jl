@@ -53,7 +53,7 @@ const DATA_FILES = String[
 ]
 
 @testset "Mera.jl (local full)" begin
-    @testset "Tier 1 — Quality & Fundamentals" begin
+    @testset "Tier 1: Quality & Fundamentals" begin
         include("01_aqua_quality.jl")
         include("02_unit_system.jl")
         include("22_types_tests.jl")
@@ -63,7 +63,7 @@ const DATA_FILES = String[
     end
 
     if !DATA_AVAILABLE
-        @warn "Simulation data not available — stopping after Tier 1."
+        @warn "Simulation data not available, stopping after Tier 1."
     else
         @testset "Data-dependent tiers" begin
             for f in DATA_FILES

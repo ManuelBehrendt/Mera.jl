@@ -243,7 +243,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         @test getvar(gas, :delta) == od                 # :delta is an alias
     end
 else
-    @info "31_cosmology_tests: real cosmological dataset not present — data block skipped (synthetic core still ran)."
+    @info "31_cosmology_tests: real cosmological dataset not present, data block skipped (synthetic core still ran)."
 end
 
 # The overdensity compares with the mean density of the gas, which needs omega_b. A run that records

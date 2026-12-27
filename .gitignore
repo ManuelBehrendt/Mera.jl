@@ -142,14 +142,14 @@ docs/src/assets/music/*.wav
 # Local-only: source WAVs for the docs study-music album (large; never upload)
 docs/src/assets/album_wavs/
 
-# Internal dev roadmaps/plans/progress notes — kept local, never published
+# Internal dev roadmaps/plans/progress notes, kept local, never published
 docs/dev/
 
-# Internal comparison/benchmark harness — kept local, never published (src/benchmarks/ stays tracked)
+# Internal comparison/benchmark harness, kept local, never published (src/benchmarks/ stays tracked)
 /benchmarks/
 
 # In-development LOS-cube / kinematics / mock-observation module (extracted from the
-# package; not public, not in runtests). Kept local-only — see dev/loscubes/README.md.
+# package; not public, not in runtests). Kept local-only, see dev/loscubes/README.md.
 dev/
 
 # JOSS paper: only the submitted files are published, drafts and scripts stay local
@@ -160,7 +160,7 @@ paper/*
 !paper/software_design.png
 !paper/type_hierarchy.png
 
-# Internal planning docs and AI-assistant instructions — kept local, never published
+# Internal planning docs, kept local, never published
 AREPO_ROADMAP.md
 docs/immersive_roadmap.md
 

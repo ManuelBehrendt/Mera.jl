@@ -214,7 +214,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         end
     end
 else
-    @testset "RT region coverage (skipped — no rt_stromgren data)" begin
+    @testset "RT region coverage (skipped, no rt_stromgren data)" begin
         @test_skip "rt_stromgren data not available"
     end
 end
@@ -338,7 +338,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         end
     end
 else
-    @testset "Gravity region coverage (skipped — no spiral_clumps data)" begin
+    @testset "Gravity region coverage (skipped, no spiral_clumps data)" begin
         @test_skip "spiral_clumps data not available"
     end
 end
@@ -444,7 +444,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         end
     end
 else
-    @testset "Particle region coverage (skipped — no spiral_ugrid data)" begin
+    @testset "Particle region coverage (skipped, no spiral_ugrid data)" begin
         @test_skip "spiral_ugrid data not available"
     end
 end

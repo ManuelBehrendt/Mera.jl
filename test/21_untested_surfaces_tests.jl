@@ -51,7 +51,7 @@
 # If DATA_AVAILABLE is false the whole file is skipped via @test_skip.
 
 if !DATA_AVAILABLE
-    @warn "Skipping untested-surfaces tests — simulation data not available"
+    @warn "Skipping untested-surfaces tests: simulation data not available"
     @test_skip "Simulation data not available"
     return
 end
@@ -345,7 +345,7 @@ end
             @test length(shell.data) < length(gravity.data)
         end
 
-        @testset "Inverse (inverse=true) — partitions the parent" begin
+        @testset "Inverse (inverse=true) partitions the parent" begin
             shell_fwd = shellregion(gravity, :cylinder,
                 center=[:boxcenter],
                 radius=[r_in, r_out],

@@ -1206,7 +1206,7 @@ end
             elseif status === :updated
                 @info "baseline updated" file=msg
             elseif status === :missing_baseline
-                @info "no baseline yet — run with MERA_UPDATE_BASELINES=1 to create it" fixture=nm
+                @info "no baseline yet, run with MERA_UPDATE_BASELINES=1 to create it" fixture=nm
             else
                 @error "diagnostics drifted from the baseline" fixture=nm detail=msg
                 @test status === :ok

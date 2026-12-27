@@ -13,7 +13,7 @@
 #
 # Needs real fixtures, so it lives in the data-dependent tier.
 
-"""Fields that are non-finite, or subnormal (|v| < 1e-300 and nonzero) — the shape
+"""Fields that are non-finite, or subnormal (|v| < 1e-300 and nonzero), the shape
 uninitialized Float64 memory takes."""
 function _suspect_float_fields(obj)
     bad = Symbol[]

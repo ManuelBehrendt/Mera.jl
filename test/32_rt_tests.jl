@@ -560,7 +560,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
     end
 
 else
-    @testset "RT real-data tests (skipped — no rt_stromgren data)" begin
+    @testset "RT real-data tests (skipped, no rt_stromgren data)" begin
         @test_skip "rt_stromgren data not available"
     end
 end

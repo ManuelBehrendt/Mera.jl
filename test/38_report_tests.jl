@@ -447,7 +447,7 @@
                 finer = gethydro(info, [:rho], lmax=qb.lmax_used + 1, verbose=false, show_progress=false)
                 @test qb.sampled && qb.ncells <= budget < length(finer.data)
             else
-                @test_skip "spiral_clumps is not AMR (levelmax == levelmin) — cannot force coarse read"
+                @test_skip "spiral_clumps is not AMR (levelmax == levelmin), cannot force coarse read"
             end
 
             # Hydro-less guard: the gas block is gated on `want.hydro && info.hydro`, so a request that
@@ -698,7 +698,7 @@
                 dr = report(rt.output; path=rt.path, output=:none, verbose=false)
                 @test count(c -> c.kind === :map, dr.cards) == 2
             else
-                @test_skip "rt_stromgren not available — skipping RT report/quicklook test"
+                @test_skip "rt_stromgren not available, skipping RT report/quicklook test"
             end
         end
 

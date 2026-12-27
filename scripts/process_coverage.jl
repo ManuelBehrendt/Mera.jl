@@ -7,7 +7,7 @@
 # aggregates them via Coverage.jl, writes `coverage.lcov` in the repo root,
 # prints an overall coverage percentage, and cleans up the .cov files.
 #
-# Library code only — excludes development scaffolding and benchmarks:
+# Library code only, excludes development scaffolding and benchmarks:
 #   src/dev/         deprecated / experimental code (gitignored, not loaded)
 #   src/benchmarks/  benchmark drivers (not part of the package)
 #   src/visualization/  visualization prototypes (gitignored)
@@ -51,7 +51,7 @@ if !isempty(merge_file)
 end
 
 if isempty(coverage)
-    @warn "No .cov files found under src/ — was the suite run with --code-coverage?"
+    @warn "No .cov files found under src/. Was the suite run with --code-coverage?"
     exit(1)
 end
 

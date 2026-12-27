@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# package_fixtures.sh — build the per-fixture tarballs published as GitHub release assets.
+# package_fixtures.sh: build the per-fixture tarballs published as GitHub release assets.
 #
 # Per-fixture (not one big archive) so a CI job can fetch only what it needs: the small ones
 # total ~130 MB, while ramses_smbh_bondi alone is ~165 MB.
@@ -79,8 +79,8 @@ SRC
     # gzip -n suppresses the timestamp gzip would otherwise write into its header: without it,
     # stops meaning anything. NOTE the remaining caveat: tar still records each file's mtime, so
     # a checksum is reproducible only while the files are untouched. Restoring a file's CONTENT
-    # after editing it does NOT restore its checksum. That is fine for a release — you repack
-    # when something changes — but it means the manifest tracks mtime as well as content.
+    # after editing it does NOT restore its checksum. That is fine for a release: you repack
+    # when something changes, but it means the manifest tracks mtime as well as content.
     tar --exclude='.DS_Store' --exclude='._*' ${EXCL[@]+"${EXCL[@]}"} \
         -cf - -C "$ROOT" "$f" | gzip -n -6 > "$OUTDIR/$f.tar.gz"
     printf "    %-22s %s\n" "$f" "$(_mb "$OUTDIR/$f.tar.gz")"
@@ -88,7 +88,7 @@ done
 
 # the human-readable material that travels with the fixture set
 META=()
-# FUTURE WORK: an overview notebook. One was written and then set aside — it brings a Julia
+# FUTURE WORK: an overview notebook. One was written and then set aside: it brings a Julia
 # environment and ~2 MB of stored figures along with it, and the fixtures are ordinary RAMSES
 # outputs that need no notebook to be useful. The README carries a getting-started example
 # instead. If a notebook is revived later, add it (and its Project.toml) back to this list.
@@ -102,7 +102,7 @@ if [ ${#META[@]} -gt 0 ]; then
 fi
 
 
-# The failure mode this has already hit twice is NOT a bad archive — it is editing the notebook,
+# The failure mode this has already hit twice is NOT a bad archive, it is editing the notebook,
 echo ">>> Total: $(find "$OUTDIR" -name '*.tar.gz' -exec stat -f '%z' {} \; \
     | awk '{s+=$1} END {printf "%.0f MB (what a full download costs)", s/1048576}')"
 echo

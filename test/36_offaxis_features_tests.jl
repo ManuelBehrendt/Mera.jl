@@ -169,7 +169,7 @@ end
         @test isapprox(sum(phc.H), mtot; rtol=1e-12) && any(isfinite, phc.mean)
     end
 
-    @testset "phase: H is labelled — weight/weight_unit and the weight_unit rescale" begin
+    @testset "phase: H is labelled, weight/weight_unit and the weight_unit rescale" begin
         kw = (nbins=(30,30), xscale=:log, yscale=:log)
         pc = phase(gas, :rho, :T; weight=:mass, kw...)                  # default = code units
         pm = phase(gas, :rho, :T; weight=:mass, weight_unit=:Msol, kw...)

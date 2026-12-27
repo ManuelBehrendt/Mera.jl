@@ -117,7 +117,7 @@ hm4 = heatmap!(ax4a, range(0,1,256), range(0,1,256), log10.(sdg.maps[:sd]'.+1e-3
 ax4a.aspect=DataAspect(); ax4a.xlabel="x [kpc]"; ax4a.ylabel="y [kpc]"
 Colorbar(fig4[1,2], hm4, label="log₁₀ Σ")
 cfof = clumpfind(gasg, ThresholdFoF(:rho; threshold=thr2, linking_length=llg); min_members=20)
-ax4b = Axis(fig4[1,3], title="ThresholdFoF — disk fuses in\n$(cfof.nclumps) blobs")
+ax4b = Axis(fig4[1,3], title="ThresholdFoF: disk fuses in\n$(cfof.nclumps) blobs")
 scatter_g!(ax4b, labg(ThresholdFoF(:rho; threshold=thr2, linking_length=llg)))
 cws = clumpfind(gasg, DensityWatershed(:rho; threshold=thr2, linking_length=llg, persistence=20.0); min_members=20)
 ax4c = Axis(fig4[1,4], title="DensityWatershed (persistence)\n$(cws.nclumps) clumps recovered")
@@ -132,7 +132,7 @@ ax5a = Axis3(fig5[1,1], title="3-D clump distribution", xlabel="x", ylabel="y", 
              azimuth=0.65, elevation=0.32)
 ss = 1:3:length(xs)                                   # subsample for a legible 3-D scatter
 scatter!(ax5a, xs[ss], ys[ss], zs[ss]; color=[colorof(tlab[i]) for i in ss], markersize=4, strokewidth=0)
-# highlight that E (z≈0.25) sits under the G1/G2 pair (z≈0.75) — same x,y, different depth
+# highlight that E (z≈0.25) sits under the G1/G2 pair (z≈0.75): same x,y, different depth
 text!(ax5a, 0.50,0.50,0.25; text="E", fontsize=16, font=:bold)
 text!(ax5a, 0.51,0.52,0.78; text="G1/G2", fontsize=14, font=:bold)
 ax5b = Axis(fig5[1,2], title="x–y projection (depth collapsed):\nE and G1/G2 overlap")
@@ -167,7 +167,7 @@ ax6b = Axis(fig6[1,2], title="Watershed persistence", xlabel="persistence (contr
 stairs!(ax6b, perss, Float64.(pairn); step=:center, color=:purple); scatter!(ax6b, perss, Float64.(pairn); color=:purple, markersize=9)
 vlines!(ax6b, [150]; color=:gray, linestyle=:dash); text!(ax6b, 152, 1.5; text="saddle\nprominence", fontsize=10, color=:gray)
 ylims!(ax6b, 0.6, 2.4)
-# (c) threshold: detection (falls — low-mass clumps drop out) vs purity (rises), log-x
+# (c) threshold: detection (falls, low-mass clumps drop out) vs purity (rises), log-x
 thrs = [2,5,10,20,50,100,200.0]
 dist6(a,b) = sqrt(sum((a .- b).^2))
 detfrac = Float64[]; pur = Float64[]

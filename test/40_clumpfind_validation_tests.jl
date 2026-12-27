@@ -538,7 +538,7 @@ end
         @test last(Mera._phasespacefof(xs, ys, zs, vx, vy, vz, 0.8, 1.0e-6)) == length(xs)
     end
 
-    @testset "0-dim persistence clustering (ToMATo) — prominence cut" begin
+    @testset "0-dim persistence clustering (ToMATo): prominence cut" begin
         # three peaks of decreasing height (10, 7, 4) on a low bridge ⇒ prominences ≈ 9, 6, 3
         xs = Float64[]; fs = Float64[]
         for (cx, pk) in [(0.0, 10.0), (3.0, 7.0), (6.0, 4.0)], d in -0.3:0.15:0.3

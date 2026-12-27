@@ -164,7 +164,7 @@ end
 Ideal-gas temperature from P = ρ kB T / (μ mH):
     T = μ * mH * P / (ρ * kB)         [CGS inputs]
 
-Note: no (γ-1) factor — that belongs to specific internal energy
+Note: no (γ-1) factor, that belongs to specific internal energy
 `u = kB T / ((γ-1) μ mH)`, not to T itself.
 """
 function theoretical_temperature(pressure, density, mu, mH, kB)

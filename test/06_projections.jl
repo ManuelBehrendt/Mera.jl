@@ -2089,7 +2089,7 @@ end
             @test σ_glob > 0 && maximum(ps.maps[:σlos]) > 0
         end
 
-        @testset "rotation_sequence — fixed FOV" begin
+        @testset "rotation_sequence: fixed FOV" begin
             seq = rotation_sequence(hydro, :mass, :Msol; sweep=:azimuth, angles=[0,90,180,270],
                                     fov=15, fov_unit=:kpc, res=64)
             @test length(seq) == 4

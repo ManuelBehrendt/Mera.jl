@@ -333,7 +333,7 @@ File Attachments (optional):
 - attachment_folder: Path to folder - all image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
 - file_pattern: Regular expression for the files of attachment_folder, if you want others than the images
 - max_attachments: Maximum number of files to attach when using attachment_folder (default: 10)
- - max_file_size: Maximum file size in bytes for non-image attachments (default: 25_000_000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits – typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
+ - max_file_size: Maximum file size in bytes for non-image attachments (default: 25_000_000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits, typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
 
 Time Tracking (optional):
 - start_time: Start time for execution tracking (use time() or now())
