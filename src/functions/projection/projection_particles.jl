@@ -528,8 +528,9 @@ the output, with these differences:
   position and weight the mean with that column; `:volume` needs particles that have one. For
   gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
   kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of
-  sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
-  particles with a `:subfind_hsml` column.
+  sight through the nearest cell, with `nlos` samples. `:sph` also smooths stars, dark matter and
+  tracers: over the length in their `:subfind_hsml` column, or else over the distance to their
+  neighbours (`sph_neighbours`).
 - `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3,
   `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you
   define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and

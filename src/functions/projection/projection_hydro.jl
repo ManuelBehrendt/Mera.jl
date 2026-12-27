@@ -404,7 +404,8 @@ be projected.
 # Keywords
 Map grid:
 - `pxsize = [value, unit]`: the size of a pixel, e.g. `[50, :pc]`; the preferred way to set the
-  resolution. The pixel is `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
+  resolution. `:standard` counts in code units, not in fractions of the box. The pixel is
+  `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
 - `res`: the number of pixels across the **whole box**, so a window of a tenth of the box gives a
   tenth of `res` pixels. Default `2^lmax`.
 - `lmax = data.lmax`: sets the default `res`; it does not coarsen the data.
