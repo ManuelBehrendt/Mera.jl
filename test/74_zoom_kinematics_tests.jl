@@ -1,6 +1,6 @@
-# 74_zoom_kinematics_tests.jl  --  Zoom-simulation and rest-frame kinematics helpers (data-free)
+# 74_zoom_kinematics_tests.jl: Zoom-simulation and rest-frame kinematics helpers (data-free)
 # ==============================================================================
-# Everything here is built from synthetic objects — no simulation files, no MERA_TEST_DATA.
+# Everything here is built from synthetic objects, no simulation files, no MERA_TEST_DATA.
 # The features exist because a real AREPO zoom analysis produced WRONG-BUT-PLAUSIBLE numbers
 # without them (box-frame angular momentum off by 33.8 %, low-resolution boundary particles
 # reaching 2.35 R200c). The data-backed counterparts live in 73_arepo_realdata_validation.jl.
@@ -23,7 +23,7 @@ function _zoom_info(; boxlen::Float64=100.0)
     return info
 end
 
-# A PartDataType from plain column vectors — the data-free equivalent of getparticles.
+# A PartDataType from plain column vectors, the data-free equivalent of getparticles.
 function _zoom_particles(info; kwargs...)
     cols = Dict{Symbol,Any}(kwargs)
     n    = length(first(values(cols)))
@@ -47,7 +47,7 @@ end
 @testset verbose=true "zoom + rest-frame kinematics (data-free)" begin
 
     # ==========================================================================
-    # :cellsize — for a moving mesh the resolution IS the cell size
+    # :cellsize: for a moving mesh the resolution IS the cell size
     # ==========================================================================
     @testset ":cellsize = volume^(1/3), unit-aware" begin
         info = _zoom_info()
@@ -81,7 +81,7 @@ end
         # THE CROSS-QUANTITY INVARIANT: volume in u³ must equal cellsize in u, cubed, for every
         # length unit u. One property covers the whole length-unit table for these two, and it
         # is what would have caught `getvar(gas, :volume, :pc_3)` returning 5.5e-119 pc³ for
-        # cells of 6.6e7 pc³ — finite, positive, and it plotted without complaint.
+        # cells of 6.6e7 pc³: finite, positive, and it plotted without complaint.
         for u in (:pc, :kpc, :Mpc, :cm, :m, :km)
             u3 = Symbol(string(u), "3")
             @test getvar(p, :volume, u3) ≈ getvar(p, :cellsize, u) .^ 3  rtol=1e-6
@@ -92,7 +92,7 @@ end
         @test_throws ArgumentError getvar(p, :volume, :pc_e3)
 
         # A Voronoi cell has no single size. Mera derives THREE lengths from the same V, and
-        # they differ by up to 1.6x — pin the conventions so they cannot drift apart silently,
+        # they differ by up to 1.6x; pin the conventions so they cannot drift apart silently,
         # and so the published-"cell radius" conversion stays documented in executable form.
         @test cs ≈ vols .^ (1/3)                           rtol=1e-12   # cube side (this field)
         sph_h   = 1.5 .* (3 .* vols ./ (4π)) .^ (1/3)                   # :sph smoothing length
@@ -106,7 +106,7 @@ end
     end
 
     # ==========================================================================
-    # :t_cool / :l_cool — the cooling length is the IGM convergence diagnostic
+    # :t_cool / :l_cool: the cooling length is the IGM convergence diagnostic
     # ==========================================================================
     @testset ":t_cool and :l_cool from the net cooling rate" begin
         info = _zoom_info()
@@ -137,7 +137,7 @@ end
         @test tc[1] / tc[end] ≈ (rho[end]/rho[1])  rtol=1e-9
 
         # NEGATIVE IS NET COOLING (measured: 98.5 % of cells on a real AREPO zoom, none
-        # exactly zero). A net-HEATED cell has no cooling time and must get Inf — using |Λ|
+        # exactly zero). A net-HEATED cell has no cooling time and must get Inf; using |Λ|
         # handed it a finite, entirely plausible number (median 19.4 Myr on the affected
         # cells), i.e. a heating time wearing a cooling time's label.
         q = _zoom_particles(info; x=fill(0.5,n), y=fill(0.5,n), z=fill(0.5,n),
@@ -161,7 +161,7 @@ end
         # heated cells pass unconditionally, because Inf beats any cell size
         @test all(resolved[.!cooling])
         # here the COOLING cells are genuinely unresolved, so the naive statistic reports
-        # 50 % resolved and the honest one 0 % — the inflation, in miniature
+        # 50 % resolved and the honest one 0 %, the inflation, in miniature
         @test mean(resolved) == 0.5
         @test mean(resolved[cooling]) == 0.0
 
@@ -211,7 +211,7 @@ end
     end
 
     # ==========================================================================
-    # bulk_velocity + vcenter= — `center=` fixes the origin, `vcenter=` the frame
+    # bulk_velocity + vcenter=: `center=` fixes the origin, `vcenter=` the frame
     # ==========================================================================
     # A rigidly rotating ring about +z, centred at `cen`, with every particle given the same
     # additional bulk velocity `drift`. Angular momentum is then known in closed form.
@@ -219,7 +219,7 @@ end
     # columns are built in CODE units, so both are scaled by boxlen here. Velocities use the
     # code-unit radius too, or v = Ω × r would not hold and the closed-form Lz would be wrong.
     _codeR(info, R) = R * info.boxlen
-    # A bulk motion ~10 % of the rotation speed — the regime a streaming halo is actually in.
+    # A bulk motion ~10 % of the rotation speed, the regime a streaming halo is actually in.
     # It MUST scale with the geometry: Lz grows as boxlen² while the spurious [Σm(r−r₀)]×v₀
     # term grows only as boxlen¹, so a drift fixed in absolute terms silently stops being a
     # meaningful perturbation as soon as the box is not of order unity.
@@ -276,7 +276,7 @@ end
         @test sum(getvar(rest, :lz; center=cen)) ≈ Lz_true   rtol=1e-10
 
         # WITHOUT vcenter the boosted ring must still give the right answer here, because a
-        # closed uniform ring has Σm(r−r₀) = 0 exactly — the spurious term vanishes. This is
+        # closed uniform ring has Σm(r−r₀) = 0 exactly: the spurious term vanishes. This is
         # the case that lulls people; assert it so the next test's contrast is unambiguous.
         @test sum(getvar(moving, :lz; center=cen)) ≈ Lz_true  rtol=1e-10
 
@@ -331,7 +331,7 @@ end
         moving = _rotator(info; cen=cen, drift=drift)
 
         # The frame shift is applied once to the columns, so anything downstream of :vx/:vy/:vz
-        # is covered — the recursive-getvar fields and the select(masked_data,…) fields alike.
+        # is covered: the recursive-getvar fields and the select(masked_data,…) fields alike.
         for (v, u) in ((:vϕ_cylinder, :standard), (:vr_sphere, :standard), (:vr_cylinder, :standard),
                        (:v, :km_s), (:v2, :standard), (:vx2, :standard),
                        (:lx, :standard), (:ly, :standard), (:lz, :standard),
@@ -396,7 +396,7 @@ end
         @test !occursin("BOX frame", capture_stdout() do; getvar(p, :lz; center=cen); end)
 
         # ONE message per session, naming only fields the caller wrote. Keying the hint per
-        # field made a single getvar([:lx,:ly,:lz]) emit SIX — the three requested plus the
+        # field made a single getvar([:lx,:ly,:lz]) emit SIX: the three requested plus the
         # internal :hx/:hy/:hz, which the user never wrote and could not place.
         Mera.reset_hints()
         out3 = capture_stdout() do; getvar(p, [:lx,:ly,:lz]; center=cen); end
@@ -408,7 +408,7 @@ end
         @test !occursin("BOX frame",
                         capture_stdout() do; getvar(p, :vr_sphere; center=cen); end)
 
-        # supplying it must stay silent — including for a field that recomputes another
+        # supplying it must stay silent, including for a field that recomputes another
         # frame-relative field underneath (:vϕ_cylinder2 → :vϕ_cylinder), which would
         # otherwise report a missing vcenter the user did in fact pass.
         Mera.reset_hints()
@@ -425,16 +425,16 @@ end
     end
 
     # ==========================================================================
-    # contamination — has the low-resolution boundary reached the object?
+    # contamination: has the low-resolution boundary reached the object?
     # ==========================================================================
     # A synthetic zoom: a high-resolution family (PartType1, one mass) inside the region, and
-    # a heavier boundary family (PartType3, 43x) placed at a known distance — the mass ratio
+    # a heavier boundary family (PartType3, 43x) placed at a known distance, the mass ratio
     # and the ~2–3 R200c clearance both mirror the real AREPO run.
-    # `cen` and `radius` are returned as box FRACTIONS — what a caller passes with
-    # range_unit=:standard — while the columns are built in CODE units (× boxlen). Keeping the
+    # `cen` and `radius` are returned as box FRACTIONS (what a caller passes with
+    # range_unit=:standard), while the columns are built in CODE units (× boxlen). Keeping the
     # two spaces distinct is the whole point: it is what makes a missing boxlen factor visible.
     # `m_lo_spread` gives the boundary family PER-PARTICLE masses, so it has no single table
-    # mass — the case that used to be misclassified as baryonic and silently dropped.
+    # mass, the case that used to be misclassified as baryonic and silently dropped.
     function _zoom_snapshot(info; d_boundary=2.85, radius=0.05, n_hi=200, n_lo=30,
                             m_hi=1.0, m_lo=43.0, lo_family=3, contaminate=0,
                             m_lo_spread=0.0)
@@ -510,7 +510,7 @@ end
 
     @testset "contamination: family classification is derived, not hard-coded" begin
         info = _zoom_info()
-        # a zoom whose boundary family is PartType2 rather than the classic 3 — which of the
+        # a zoom whose boundary family is PartType2 rather than the classic 3, which of the
         # collisionless types is high-res and which is boundary is derived from mass, so
         # neither numbering is privileged
         S = _zoom_snapshot(info; lo_family=2, d_boundary=1.7)
@@ -519,7 +519,7 @@ end
         @test c.d_over_radius ≈ 1.7  rtol=1e-9
 
         # a boundary family only 1.5x heavier is NOT flagged at the default 2x threshold,
-        # but is at ratio=1.2 — the cut is explicit rather than magic
+        # but is at ratio=1.2: the cut is explicit rather than magic
         T = _zoom_snapshot(info; m_lo=1.5, d_boundary=1.7)
         @test isempty(contamination(T.part, T.center, T.radius; verbose=false).families.lowres)
         @test contamination(T.part, T.center, T.radius; ratio=1.2, verbose=false
@@ -533,7 +533,7 @@ end
 
         # A VARIABLE-MASS boundary family must still be caught. Multi-level zoom ICs give
         # successive boundary shells different masses, so such a family has no MassTable entry
-        # at all — the old "must have exactly one mass" rule dropped a real 933 435-particle
+        # at all: the old "must have exactly one mass" rule dropped a real 933 435-particle
         # boundary family as if it were baryonic, under-counting contamination.
         V = _zoom_snapshot(info; lo_family=2, d_boundary=1.9, m_lo=43.0, m_lo_spread=0.35)
         cV = contamination(V.part, V.center, V.radius; verbose=false)
@@ -541,7 +541,7 @@ end
         @test cV.families.lowres == [2]                       # …and still classified boundary
         @test cV.d_over_radius ≈ 1.9  rtol=1e-9
 
-        # PartType5 is excluded as BARYONIC (black holes), not by mass — a BH seed is heavier
+        # PartType5 is excluded as BARYONIC (black holes), not by mass: a BH seed is heavier
         # than a high-res DM particle and would otherwise be flagged as a boundary family.
         B = _zoom_snapshot(info; lo_family=5, d_boundary=1.7, m_lo=43.0)
         @test isempty(contamination(B.part, B.center, B.radius; verbose=false).families.lowres)
@@ -636,7 +636,7 @@ end
         p    = _rotator(info)
         cen  = [0.5, 0.5, 0.5]
 
-        # :vtheta_sphere used to die with a bare KeyError from inside get_data — the natural
+        # :vtheta_sphere used to die with a bare KeyError from inside get_data, the natural
         # ASCII guess for a name whose canonical form carries a Greek letter.
         for (ascii, greek) in ((:vtheta_sphere, :vθ_sphere), (:vphi_sphere, :vϕ_sphere),
                                (:vphi_cylinder, :vϕ_cylinder))
@@ -679,7 +679,7 @@ end
         sph  = projection(dmh, :sd; weighting=:sph, res=res, verbose=false, show_progress=false)
         pt   = projection(dmh, :sd;                 res=res, verbose=false, show_progress=false)
 
-        # deposition is mass-conserving for ANY h — the kernel is renormalised discretely — so
+        # deposition is mass-conserving for ANY h (the kernel is renormalised discretely), so
         # smoothing must not move the total off the analytic n*m
         @test sum(sph.maps[:sd]) * pa ≈ Float64(n)  rtol=1e-10
         @test sum(sph.maps[:sd]) * pa ≈ sum(pt.maps[:sd]) * pa  rtol=1e-10
@@ -1002,7 +1002,7 @@ end
     @testset "clumping: C = <n²>/<n>², and cell-vs-grid are different quantities" begin
         info = _zoom_info(boxlen=1.0)
 
-        # A uniform medium is C = 1 exactly, whatever the weighting — the one value that
+        # A uniform medium is C = 1 exactly, whatever the weighting, the one value that
         # cannot be produced by a units or weighting mistake.
         nu = 24
         uni = _zoom_particles(info; x=fill(0.5,nu), y=fill(0.5,nu), z=fill(0.5,nu),
@@ -1023,7 +1023,7 @@ end
 
         # …and MASS weighting is NOT simply larger. It answers a different question, and for a
         # two-phase medium whose mass sits overwhelmingly in the dense phase the weighted
-        # distribution is NARROW, so C tends toward 1 — here 1.01 against 1.96.
+        # distribution is NARROW, so C tends toward 1: here 1.01 against 1.96.
         Cm = clumping(two; weight=:mass, verbose=false).C
         @test Cm < Cexp
         @test Cm ≈ 1.0  atol=0.02
@@ -1034,8 +1034,8 @@ end
 
         # --- the grid path -------------------------------------------------------------
         # Sub-grid structure must AVERAGE AWAY. A PAIR of cells sits at each lattice point,
-        # separated by L/50 — far closer than the bin, so both land in the same bin whatever
-        # the grid anchors on — with different densities but the same pair mass everywhere.
+        # separated by L/50, far closer than the bin, so both land in the same bin whatever
+        # the grid anchors on, with different densities but the same pair mass everywhere.
         # Cell-by-cell that is C > 1; binned it is exactly 1. The cell-vs-grid distinction
         # in its purest form.
         L = 0.25
@@ -1053,13 +1053,13 @@ end
         cell = clumping(gp; weight=:volume, verbose=false)
         gcl  = clumping(gp; grid=L, verbose=false)
         @test cell.C ≈ ((2.0^2 + 6.0^2)/2) / (((2.0 + 6.0)/2)^2)  rtol=1e-12   # = 1.25
-        @test gcl.grid_cells == 64                 # 4x4x4 — the pairs never straddle a bin
+        @test gcl.grid_cells == 64                 # 4x4x4, the pairs never straddle a bin
         @test gcl.C ≈ 1.0    rtol=1e-12            # every bin holds the same mass
         @test gcl.C < cell.C                       # …so the sub-bin structure is gone
         @test gcl.grid ≈ L   rtol=1e-12
         @test gcl.empty_fraction == 0.0
 
-        # a grid finer than the cells measures the deposition, not the gas — warn, loudly
+        # a grid finer than the cells measures the deposition, not the gas: warn, loudly
         @test_logs (:warn,) match_mode=:any clumping(gp; grid=0.02, verbose=false)
 
         # …and an absurd grid is REFUSED before allocating, rather than dying in the allocator
@@ -1113,13 +1113,13 @@ end
         @test age_of_universe(info) ≈ 13.8027  rtol=1e-4
 
         # It must agree with the EXISTING integrator in this library. Two answers to the same
-        # question from one package disagreeing at a visible level is its own kind of bug — at
+        # question from one package disagreeing at a visible level is its own kind of bug: at
         # the first grid I tried they differed in the fifth digit.
         c = cosmology(info)
         @test cosmic_time(info, info.aexp)   ≈ c.age_Gyr       rtol=1e-5
         @test lookback_time(info, info.aexp) ≈ c.lookback_Gyr  rtol=1e-5
 
-        # vectorised over a, and monotone — time runs forward with the scale factor
+        # vectorised over a, and monotone: time runs forward with the scale factor
         av = [0.0477, 0.1, 0.2276, 0.2503]        # the span of one run's 37 catalogues
         t  = cosmic_time(info, av)
         @test length(t) == length(av) && issorted(t)
@@ -1180,7 +1180,7 @@ end
         @test info.unit_l ≈ 3.085678e21 * 0.227623 / 0.6774  rtol=1e-9
         @test info.scale.kpc > 0 && isfinite(info.scale.Msol)
         # The a and h factors cancel in the mass: unit_m = unit_d·unit_l³ = UnitMass_in_g/h.
-        # So scale.Msol is 1e10/h here — exactly the 1.48x that `.* 1e10` leaves behind.
+        # So scale.Msol is 1e10/h here: exactly the 1.48x that `.* 1e10` leaves behind.
         @test info.scale.Msol ≈ 1e10 / 0.6774  rtol=1e-3
 
         gc = getgroups(dir, 33; verbose=false)

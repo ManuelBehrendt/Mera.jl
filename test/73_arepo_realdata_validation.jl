@@ -1,7 +1,7 @@
 # Real-data validation of the AREPO/GADGET run-time-log, parameter and discovery features.
 #
 # Everything exercised here was BUILT AND UNIT-TESTED OFFLINE against synthetic fixtures. These
-# testsets are the first contact with a real AREPO run — they check parser behaviour, column
+# testsets are the first contact with a real AREPO run: they check parser behaviour, column
 # identification, units, safety limits and the metadata helpers against measured reference values.
 #
 # Inert without the data: point MERA_IPM_DATA at a directory containing FilB-Zoom4/output.
@@ -29,7 +29,7 @@ const REF = (
 
 # The two protoclusters, for the contamination checks in section I. Centres and R200c come
 # from the FoF catalogue; `d_ref` is the measured clearance in units of R200c. Fill the
-# centres from the catalogue at run time rather than hardcoding them — see below.
+# centres from the catalogue at run time rather than hardcoding them; see below.
 const HALO_D_REF = (halo1 = 2.85, halo2 = 2.35)
 
 const GROUP_DATASETS = [
@@ -55,7 +55,7 @@ else
             haskey(nl, k) && (bs = nl[k])
         end
         @test bs !== nothing
-        # A disagreement here is a REAL problem — surfaced, not silently resolved.
+        # A disagreement here is a REAL problem, surfaced, not silently resolved.
         @test parse(Float64, string(bs)) ≈ info.boxlen
         for k in ("Omega0", "OmegaBaryon", "HubbleParam")
             @test any(kk -> string(kk) == k, keys(nl))
@@ -138,7 +138,7 @@ else
         logval = t.cols[3][i]                                # raw column 3, exposed as :sfr_total
         @test logval === t.sfr_total[i]                      # the named accessor is that column
         @test isapprox(logval, REF.sfr_log_val; rtol=1e-4)
-        # cross-check against the snapshot's own SFR field (already M⊙/yr — do NOT rescale)
+        # cross-check against the snapshot's own SFR field (already M⊙/yr, do NOT rescale)
         gas = getparticles(info; families=[0], vars=[:sfr], verbose=false)
         snapsum = sum(getvar(gas, :sfr))
         @test isapprox(snapsum, REF.sfr_snap; rtol=0.02)
@@ -154,7 +154,7 @@ else
         raw  = getlogs(info, :sfr; dedupe=:none, verbose=false)
         full = getlogs(info, :sfr; verbose=false)
         thin = getlogs(info, :sfr; every=100, dedupe=:none, verbose=false)
-        # `every` samples the RAW stream, then dedupe runs — so compare against raw, not deduped
+        # `every` samples the RAW stream, then dedupe runs, so compare against raw, not deduped
         @test isapprox(thin.nrows, raw.nrows / 100; rtol=0.05)
         @test full.nrows < raw.nrows                      # duplicate scale factors collapsed
         win  = getlogs(info, :sfr; arange=(0.20, 0.23), verbose=false)
@@ -210,7 +210,7 @@ else
         @test !(:mach in L)
     end
 
-    @testset "H. optional dependency :ne — variant reporting and the μ ratio" begin
+    @testset "H. optional dependency :ne, variant reporting and the μ ratio" begin
         hw = 400.0 / info.boxlen
         W = (center=[0.482,0.504,0.503], xrange=[-hw,hw], yrange=[-hw,hw], zrange=[-hw,hw],
              range_unit=:standard, verbose=false)
@@ -249,7 +249,7 @@ else
             m  = Float64.(getvar(gall, :mach))
             @test getvar(gall, :mach) == m                     # returned verbatim, not recomputed
             @test minimum(m) >= 0
-            # AREPO's shock finder leaves unshocked cells at exactly zero — a derived |v|/c_s
+            # AREPO's shock finder leaves unshocked cells at exactly zero; a derived |v|/c_s
             # never would. Measured here: 97.8 % zeros.
             @test count(==(0), m) / length(m) > 0.5
             r  = getvar(gall, :v) ./ getvar(gall, :cs)
@@ -257,7 +257,7 @@ else
             nz = m .> 0
             @test median(r[nz] ./ m[nz]) > 1.2                 # materially different; measured 1.77
         else
-            @test_skip ":mach absent — this build did not write Machnumber (legitimate)"
+            @test_skip ":mach absent, this build did not write Machnumber (legitimate)"
         end
         gall = nothing; GC.gc()
     end
@@ -279,7 +279,7 @@ else
     # I. contamination on a real zoom
     # ==========================================================================
     # These exist because BOTH of the contamination bugs were unreachable from a synthetic
-    # fixture, and both were FALSE NEGATIVES — a safety check reporting a contaminated halo
+    # fixture, and both were FALSE NEGATIVES, a safety check reporting a contaminated halo
     # as clean:
     #
     #   * the :standard radius was never scaled to code units, so the search sphere collapsed
@@ -287,7 +287,7 @@ else
     #     box fraction and a code length are numerically identical.
     #   * boundary families with PER-PARTICLE masses were classified as baryonic and dropped.
     #     Invisible offline because the fixture was built from the same wrong assumption as
-    #     the code — it had a single-mass boundary family, because that is what I believed a
+    #     the code: it had a single-mass boundary family, because that is what I believed a
     #     boundary family was.
     #
     # A fixture written by the author of the code tests the author's model, not the code.
@@ -301,7 +301,7 @@ else
                         verbose=false)
         # Most massive, then the most massive at least 1.5 cMpc/h away. Mass ranking ALONE is
         # not the protocluster pair in general: once one halo dominates, its own massive
-        # satellite outranks the second protocluster — which is what happens on the FilF run.
+        # satellite outranks the second protocluster, which is what happens on the FilF run.
         # On FilB snap 32 both selections agree (indices 1 and 2, separation 3.96 cMpc), so
         # this guard changes nothing here; it stops the test being silently wrong if it is ever
         # pointed at another snapshot or simulation.
@@ -310,7 +310,7 @@ else
         pos(i)  = vec(gc.GroupPos[i, :])
         second  = findfirst(i -> norm(pos(i) .- pos(rank[1])) >= sep_min, rank[2:end])
         second === nothing && error("73: no second group at least $(sep_min) ckpc/h from the " *
-                                    "most massive one — check the catalogue or lower sep_min.")
+                                    "most massive one, check the catalogue or lower sep_min.")
         ord = [rank[1], rank[1 + second]]
         halos = [("halo $(i)",
                   pos(ord[i]) .* info.scale.kpc,
@@ -325,7 +325,7 @@ else
 
                 # D2: the variable-mass boundary shell (PartType3) must be classified, not
                 # dropped. With it missing this was [2], and both the count and the mass
-                # fraction were underestimates — the mass fraction by ~17 %.
+                # fraction were underestimates, the mass fraction by ~17 %.
                 @test Set(c.families.derived) == Set([2, 3])
                 # the nearest low-resolution particle sits at d_ref × R200, so none is inside:
                 # both protocluster haloes are clean, and the check must say so

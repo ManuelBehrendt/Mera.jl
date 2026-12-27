@@ -1,5 +1,5 @@
 # ====================================================================================
-# Synthetic AMReX plotfile writer — the fixture behind test/83_amrex_reader_tests.jl
+# Synthetic AMReX plotfile writer: the fixture behind test/83_amrex_reader_tests.jl
 #
 # No public multi-level AMReX dataset ships with Mera (the Quokka runs the reader was
 # developed against are single-level and tens of GB), and the part of the reader that
@@ -7,7 +7,7 @@
 # ratios, the level→Mera-level mapping, and leaf extraction (a coarse cell is dropped
 # when a finer box covers it). So the tests WRITE a plotfile.
 #
-# This writer emits the same bytes AMReX does — plain-text `Header`, one `Level_L/Cell_H`
+# This writer emits the same bytes AMReX does: plain-text `Header`, one `Level_L/Cell_H`
 # index per level, native little-endian FABs with their `FAB ((8, …))` preamble, and an
 # AMReX `Version_Two` particle container. It is a test fixture, not a general writer: 3-D
 # Cartesian, one FAB file per level.
@@ -56,10 +56,10 @@ end
 
 Write a synthetic AMReX plotfile into `dir`.
 
-* `fields`   — component names, in storage order.
-* `levels`   — `Vector{AMReXTestLevel}`, coarsest first.
-* `value(name, x, y, z)` — the value of component `name` at the physical cell centre.
-* `metadata` — when given, also write it verbatim as `metadata.yaml`, which is what makes
+* `fields`: component names, in storage order.
+* `levels`: `Vector{AMReXTestLevel}`, coarsest first.
+* `value(name, x, y, z)`: the value of component `name` at the physical cell centre.
+* `metadata`: when given, also write it verbatim as `metadata.yaml`, which is what makes
   the plotfile a *Quokka* one as far as detection is concerned.
 * `precision` is the type of the stored numbers; `ghost` layers of cells around every box
   hold the value -1e30, which must never reach a column.

@@ -1,4 +1,4 @@
-# 72_gadget_logs_tests.jl -- AREPO/GADGET run-time ASCII logs (data-free)
+# 72_gadget_logs_tests.jl: AREPO/GADGET run-time ASCII logs (data-free)
 # =======================================================================
 # Everything here runs on synthetic fixtures written into a temp dir, so the parser,
 # truncation, restart, size-guard and down-sampling paths stay testable with no simulation
@@ -216,7 +216,7 @@ end
     # An AREPO snapshot carries THREE attribute groups, not one: /Header (already read),
     # /Parameters (the run's parameter values) and /Config (the compile-time #define list).
     # /Config is the only reliable way to know which optional fields exist, and therefore
-    # how to read build-dependent columns. Both are optional — absence must not break
+    # how to read build-dependent columns. Both are optional: absence must not break
     # getinfo, since older builds write neither.
     # ---------------------------------------------------------------------------------
     @testset "13. /Parameters and /Config" begin
@@ -281,7 +281,7 @@ end
         # mean matter/baryon scale exactly as (1+z)^3, so their ratio is Ω_b/Ω_m
         @test isapprox(mean_baryon_density(info) / mean_matter_density(info),
                        info.omega_b / info.omega_m; rtol=1e-12)
-        # ρ_crit(z) carries the full E(a) and must agree with what cosmology() reports --
+        # ρ_crit(z) carries the full E(a) and must agree with what cosmology() reports,
         # it is NOT ρ̄_m/Ωm, and the two differ by percent at this redshift
         @test isapprox(critical_density(info), cosmology(info).rho_crit_cgs; rtol=1e-12)
         @test critical_density(info) != mean_matter_density(info) / info.omega_m
@@ -310,7 +310,7 @@ end
     # sf_threshold must report HOW it got the number, and must refuse to invent one. On the
     # reference run CritPhysDensity is 0 (AREPO then derives the threshold at run time and
     # does not store it), SelfShieldingDensity = 0.1295 and the quoted TNG value 0.13 are
-    # both ~22 % above the measured 0.1065 — so neither may be used as a fallback.
+    # both ~22 % above the measured 0.1065, so neither may be used as a fallback.
     # ---------------------------------------------------------------------------------
     @testset "15. sf_threshold reports its provenance" begin
         function _mk_sf(dir; critphys=0.0, n=200)
@@ -416,7 +416,7 @@ end
     # ---------------------------------------------------------------------------------
     # The field registries are keyed in the SINGULAR (:particle, :clump) while every
     # user-facing name is plural (getparticles, list_fields(:particles)). That mismatch made
-    # list_fields(:particles) return an empty list even though 39 entries were registered —
+    # list_fields(:particles) return an empty list even though 39 entries were registered,
     # so on AREPO, where everything is particle data, field discovery answered "nothing".
     # ---------------------------------------------------------------------------------
     @testset "17. field discovery works for particles and clumps" begin
@@ -449,7 +449,7 @@ end
     end
 
     # ---------------------------------------------------------------------------------
-    # OPTIONAL field dependencies. `getvar(gas, :T)` needs :u but merely PREFERS :ne — μ
+    # OPTIONAL field dependencies. `getvar(gas, :T)` needs :u but merely PREFERS :ne: μ
     # comes from the electron abundance when it was loaded, else a neutral-primordial
     # fallback. So :T is a function of the snapshot AND the vars= used at load time, and a
     # single depends_on list cannot say that: naming :ne would make a valid vars=[:rho,:u]
@@ -579,13 +579,13 @@ end
             g["InternalEnergy"] = fill(100f0,n); g["Machnumber"] = stored
         end
         gas = getparticles(getinfo(7, dir, verbose=false), families=[0], verbose=false)
-        @test :mach in propertynames(gas.data.columns)        # it IS available — as a column
+        @test :mach in propertynames(gas.data.columns)        # it IS available: as a column
         @test getvar(gas, :mach) ≈ Float64.(stored)           # verbatim, not recomputed
         # ...and it is emphatically not |v|/c_s, which is what :mach means on RAMSES hydro
         flow = getvar(gas, :v) ./ getvar(gas, :cs)
         @test !isapprox(first(flow), first(stored); rtol=0.5)
         # both ingredients for the RAMSES-convention quantity are present, so a user can
-        # build it explicitly — Mera just refuses to overload the name
+        # build it explicitly; Mera just refuses to overload the name
         @test all(isfinite, flow) && all(flow .> 0)
     end
 
@@ -603,7 +603,7 @@ end
         @test raw.nrows == 200
         @test ded.nrows == 100                              # duplicates collapsed, not lost
         # `every` samples the RAW stream and dedupe runs AFTERWARDS. With two rows per time,
-        # every=10 takes every 10th raw row — i.e. one row from every 5th time — so the
+        # every=10 takes every 10th raw row, i.e. one row from every 5th time, so the
         # sampled set has no duplicates left and dedupe removes nothing. The result is 20,
         # neither 200/10 nor the 100/10 = 10 a user might expect from "a tenth of the default".
         e10_raw = getlogs(info, :sfr; every=10, dedupe=:none, verbose=false)
@@ -632,7 +632,7 @@ end
         @test issorted(t.restart_at) && allunique(t.restart_at)
         @test t.restart_a == as[t.restart_at]                  # the a-values at those rows
         @test all(i -> t.cols[1][i] < t.cols[1][i-1], t.restart_at)   # each really is a step back
-        # the first index of each maximal descent — one per event, so as many as restart_events
+        # the first index of each maximal descent, one per event, so as many as restart_events
         firsts = [i for i in t.restart_at if !(i-1 in t.restart_at)]
         @test length(firsts) == t.restart_events
         @test firsts == [4, 9]
@@ -670,7 +670,7 @@ end
     # ---------------------------------------------------------------------------------
     # SUBFIND writes PER-PARTICLE quantities back into the snapshot, distinct from the group
     # catalogue: local velocity dispersion, local total/DM density, and the smoothing length
-    # used to estimate them. Mera read none of them — they were in the file and silently
+    # used to estimate them. Mera read none of them: they were in the file and silently
     # dropped. They are returned RAW: the comoving exponents cannot be settled without the
     # datasets' own a_scaling/h_scaling attributes on a real snapshot, and guessing a √a on a
     # velocity would be a silent factor of two at z ≈ 3.4.
@@ -720,7 +720,7 @@ end
         @test :subfind_veldisp in propertynames(st.data.columns)
 
         # RAW: no comoving correction is applied, even on a cosmological run. If a √a ever
-        # starts being applied to :subfind_veldisp this test fails, which is the intent —
+        # starts being applied to :subfind_veldisp this test fails, which is the intent,
         # the exponent must be established from the file's own attributes, not assumed.
         d2 = mktempdir(); _mk_sub(d2; a=0.25)
         g2 = getparticles(getinfo(7, d2, verbose=false), families=[0], verbose=false)
@@ -763,7 +763,7 @@ end
         # length: identical attributes to Coordinates ⇒ same comoving→physical treatment
         @test isapprox(first(getvar(gc, :subfind_hsml, :kpc)), first(getvar(gc, :x, :kpc)); rtol=1e-12)
         # velocity dispersion: a_scaling = 0, so it must NOT pick up the √a that :vx does.
-        # If someone ever adds one, this ratio stops being √a and the test fails — which is
+        # If someone ever adds one, this ratio stops being √a and the test fails, which is
         # the point: it would silently halve every dispersion at z ≈ 3.4.
         @test isapprox(first(getvar(gc, :vx, :km_s)) / first(getvar(gc, :subfind_veldisp, :km_s)),
                        sqrt(ac); rtol=1e-9)

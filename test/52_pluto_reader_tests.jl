@@ -4,9 +4,9 @@
 # PLUTO code frontend (multi-code reader): getinfo_pluto / gethydro_pluto read
 # PLUTO static-grid output (grid.out + dbl.out + data.NNNN.dbl) into the standard
 # Mera structs, so the analysis layer runs unchanged.
-#   PART A (data-free) — the format parsers and small runs written here: MHD with fields on the
+#   PART A (data-free): the format parsers and small runs written here: MHD with fields on the
 #           cell faces, a brick away from the origin with particles, grids Mera cannot take.
-#   PART B (data-backed) — load the 3-D Sedov fixture, verify the coordinate
+#   PART B (data-backed): load the 3-D Sedov fixture, verify the coordinate
 #           convention, and confirm getvar/projection/pdf work unchanged.
 # ============================================================================
 
@@ -304,7 +304,7 @@ if DATA_AVAILABLE && isdir(CH_PATH)
         @test :level in Mera.IndexedTables.colnames(g.data)   # AMR table carries a level column
         @test Mera._CHOMBO_MAP["gravitational-potential"][1] == :gpot   # potential → canonical :gpot
         @test :gpot in info.variable_list && all(isfinite, getvar(g, :gpot))   # self-gravity field, code-blind
-        @test length(g.data) == 646248                 # leaf cells — validated vs an independent reader
+        @test length(g.data) == 646248                 # leaf cells, validated vs an independent reader
         @test all(getvar(g, :rho) .> 0)
         @test all(isfinite, getvar(g, :vx))            # momentum → velocity derivation
         # leaf cells span more than one level; cell size halves per level
@@ -315,7 +315,7 @@ if DATA_AVAILABLE && isdir(CH_PATH)
         pr = projection(g, :rho, verbose=false, show_progress=false)
         @test sum(pr.maps[:rho]) > 0
 
-        # load-time spatial selection on AMR data — a central box keeps only the refined core,
+        # load-time spatial selection on AMR data: a central box keeps only the refined core,
         # read via per-box HDF5 pruning (only the intersecting boxes' data are loaded)
         x = getvar(g, :x); y = getvar(g, :y); z = getvar(g, :z); bl = info.boxlen
         sub = gethydro(info; xrange=[-0.1, 0.1], yrange=[-0.1, 0.1], zrange=[-0.1, 0.1],

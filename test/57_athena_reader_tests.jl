@@ -1,10 +1,10 @@
-# 57_athena_reader_tests.jl  --  Athena++ (.athdf) reader, contract test (data-free)
+# 57_athena_reader_tests.jl: Athena++ (.athdf) reader, contract test (data-free)
 # ==============================================================================
 # getinfo_athena / gethydro_athena read an Athena++ HDF5 snapshot (MeshBlocks with a level and
 # LogicalLocation) into the standard Mera structs, so the analysis layer runs unchanged. This
 # test SYNTHESISES tiny .athdf files in the Athena++ schema (no simulation needed) and verifies
-# the one thing that must be exactly right — the MeshBlock → (:level,:cx,:cy,:cz) coordinate
-# mapping — plus that getvar/projection work on the result.
+# the one thing that must be exactly right (the MeshBlock → (:level,:cx,:cy,:cz) coordinate
+# mapping), plus that getvar/projection work on the result.
 # ==============================================================================
 
 import Mera.HDF5: h5open, attributes
@@ -252,9 +252,9 @@ end
         end
     end
 
-    # PART B (data-backed): a REAL Athena++ snapshot — the yt AM06 sample (Cartesian AMR MHD).
+    # PART B (data-backed): a REAL Athena++ snapshot, the yt AM06 sample (Cartesian AMR MHD).
     # Download AM06.tar.gz from yt-project.org/data into MERA_TEST_DATA/athena_AM06/.
-    @testset "real Athena++ snapshot — yt AM06 (data-backed)" begin
+    @testset "real Athena++ snapshot: yt AM06 (data-backed)" begin
         am06 = joinpath(SIMULATION_PATH, "ATHENA/athena_AM06", "AM06")
         if isdir(am06) && any(f -> endswith(lowercase(f), ".athdf"), readdir(am06))
             info = getinfo(400, am06, verbose=false)            # auto-detect from the .athdf file

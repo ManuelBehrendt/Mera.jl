@@ -1,17 +1,17 @@
 # ====================================================================================
 # AMReX / Quokka frontend tests
 #
-# Tier: SYNTHETIC (see test/README or docs — the fixture is written by
+# Tier: SYNTHETIC (see test/README or docs; the fixture is written by
 # test/fixtures_amrex.jl, byte-for-byte in AMReX's own plotfile format). Nothing here
 # needs a downloaded dataset, so it runs in CI.
 #
 # What is pinned, and why:
-#   • the container parse — Header, Cell_H, the FAB preamble, the per-FAB min/max tables;
+#   • the container parse: Header, Cell_H, the FAB preamble, the per-FAB min/max tables;
 #   • the GEOMETRY mapping, which is the part with no second chance: a non-cubic domain
 #     that does not start at the origin, padded to Mera's enclosing cube, with cx/cy/cz on
 #     the level lattice. Every cell's value is an analytic function of its centre, so a
 #     one-cell offset anywhere shows up as a value mismatch, not as a subtle bias;
-#   • LEAF EXTRACTION across two levels — the covered coarse cells must be dropped exactly
+#   • LEAF EXTRACTION across two levels: the covered coarse cells must be dropped exactly
 #     once, which the tests check as a volume identity (Σ cell volumes == domain volume)
 #     rather than a cell count, because that is the property analysis actually depends on;
 #   • `vars=` column selection returning the same numbers as a full read;
@@ -100,7 +100,7 @@ end
         @test_throws "is not a directory" amrex_plotfile(1, joinpath(run1, "nothing_here"))
         @test isempty(amrex_output_numbers(joinpath(run1, "nothing_here")))
 
-        # metadata.yaml is what distinguishes a Quokka run — and it must win the race
+        # metadata.yaml is what distinguishes a Quokka run, and it must win the race
         # against the generic reader, or the units would be silently dropped.
         qrun = joinpath(tmp, "qrun"); mkpath(qrun)
         _make_fixture(joinpath(qrun, "plt00042"); quokka=true)
@@ -426,7 +426,7 @@ end
         @test amrex_meta(inan)[:unit_temperature] == 1.0
         @test inan.constants.kB == 1.0 && inan.constants.k_B == 1.0
         @test inan.constants.G == 2.0 && inan.constants.c == 3.0
-        # radiation-only keys have no PhysicalUnitsType slot — kept in the stash
+        # radiation-only keys have no PhysicalUnitsType slot, kept in the stash
         @test amrex_meta(inan)[:file_constants]["a_rad"] ≈ 7.5657e-15
 
         # stored temperature × unit_temperature → kelvin (CUSTOM)

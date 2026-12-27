@@ -2,7 +2,7 @@
 #
 # The macros come from Mera's own Printf rather than a bare `using Printf`: runtests.jl
 # imports only Test, Mera and Statistics into Main, so @sprintf/@printf are otherwise
-# undefined at include time — and Printf is not in the test environment's Project.toml, so
+# undefined at include time, and Printf is not in the test environment's Project.toml, so
 # importing it directly fails there even though it is a stdlib.
 import Mera.Printf: @sprintf, @printf
 #
@@ -25,7 +25,7 @@ function write_sfr_log(dir::String; nrows::Int=50, a0::Float64=7.8125e-3, a1::Fl
     p = joinpath(dir, "sfr.txt")
     as = collect(range(a0, a1; length=nrows))
     if restart_at !== nothing
-        # step back by two rows once, then continue — duplicated times, non-monotonic a
+        # step back by two rows once, then continue: duplicated times, non-monotonic a
         back = max(1, restart_at - 2)
         as = vcat(as[1:restart_at], as[back:end])
         nrows = length(as)
@@ -37,7 +37,7 @@ function write_sfr_log(dir::String; nrows::Int=50, a0::Float64=7.8125e-3, a1::Fl
             if truncate_last && i == nrows
                 # cut inside the exponent ("…0.000000e+00" -> "…0.000000e+"), which is what a
                 # half-flushed write leaves behind. Cutting fewer characters would leave
-                # "0.000000" — still a valid float, i.e. not actually a truncated row.
+                # "0.000000", still a valid float, i.e. not actually a truncated row.
                 write(io, line[1:end-2])          # no trailing newline either
             else
                 write(io, line, "\n")
@@ -50,7 +50,7 @@ end
 """
     write_blackholes_log(dir; nrows=20) -> String
 
-7 columns, with an integer count in column 2 among floats — the real file's shape.
+7 columns, with an integer count in column 2 among floats, the real file's shape.
 """
 function write_blackholes_log(dir::String; nrows::Int=20)
     p = joinpath(dir, "blackholes.txt")
@@ -134,7 +134,7 @@ end
 """
     write_perf_log(dir, name="cpu.txt"; nrows=200) -> String
 
-A stand-in for the multi-GB performance logs — same shape, tiny.
+A stand-in for the multi-GB performance logs, same shape, tiny.
 """
 function write_perf_log(dir::String, name::String="cpu.txt"; nrows::Int=200)
     p = joinpath(dir, name)

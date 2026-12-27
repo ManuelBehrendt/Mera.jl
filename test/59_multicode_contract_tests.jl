@@ -1,9 +1,9 @@
-# 59_multicode_contract_tests.jl  --  cross-reader contract (data-free)
+# 59_multicode_contract_tests.jl: cross-reader contract (data-free)
 # ==============================================================================
 # Every external frontend (PLUTO / Athena++ / FLASH) must satisfy the SAME contract, which is
 # what lets the analysis layer stay code-blind. This test synthesises a tiny snapshot for each
 # code, loads it through the GENERIC getinfo/gethydro (auto-detect), and asserts the identical
-# set of universal invariants — cell convention, exact tiling, and load-time selection. A reader
+# set of universal invariants: cell convention, exact tiling, and load-time selection. A reader
 # that diverges from any sibling fails here. (Per-code specifics live in test/52/57/58.)
 # ==============================================================================
 
@@ -91,7 +91,7 @@ function _assert_contract(name, info; uniform::Bool)
         bl = gas.boxlen
         cx = Mera.select(gas.data, :cx)
         lvl = uniform ? fill(info.levelmin, length(cx)) : getvar(gas, :level)
-        # cell convention: getvar(:x) == (cx-0.5)·boxlen/2^level — the CELL CENTRE on the
+        # cell convention: getvar(:x) == (cx-0.5)·boxlen/2^level, the CELL CENTRE on the
         # 1-based level lattice (a cell spans [(cx-1), cx]·boxlen/2^level; shared by every reader)
         @test getvar(gas, :x) ≈ (cx .- 0.5) .* bl ./ 2.0 .^ lvl
         @test getvar(gas, :cellsize)[1] ≈ bl / 2.0^Int(lvl[1])
@@ -108,7 +108,7 @@ function _assert_contract(name, info; uniform::Bool)
         @test sub.ranges[1:2] == [0.0, 0.5]
         @test maximum(getvar(sub, :x)) <= 0.5 + 1e-9
 
-        # Mera-file persistence round-trips (savedata/loaddata) — converts any code to Mera's JLD2
+        # Mera-file persistence round-trips (savedata/loaddata), converts any code to Mera's JLD2
         tmp = mktempdir(); savedata(gas, tmp; fmode=:write, verbose=false)
         g2 = loaddata(round(Int, info.output), tmp, :hydro; verbose=false)
         @test length(g2.data) == length(gas.data) && getvar(g2, :rho) == getvar(gas, :rho)

@@ -1,4 +1,4 @@
-# 66_chombo_reader_tests.jl -- Chombo / PLUTO-AMR (HDF5) reader, contract test (data-free)
+# 66_chombo_reader_tests.jl: Chombo / PLUTO-AMR (HDF5) reader, contract test (data-free)
 # ==============================================================================
 # getinfo_chombo / gethydro_chombo flatten the Chombo box-structured AMR hierarchy to a
 # leaf-cell HydroDataType in the RAMSES cell convention. This synthesises tiny Chombo

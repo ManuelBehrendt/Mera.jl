@@ -1,10 +1,10 @@
-# 58_flash_reader_tests.jl  --  FLASH (HDF5 PARAMESH) reader, contract test (data-free)
+# 58_flash_reader_tests.jl: FLASH (HDF5 PARAMESH) reader, contract test (data-free)
 # ==============================================================================
 # getinfo_flash / gethydro_flash read a FLASH HDF5 plot/checkpoint file (PARAMESH leaf blocks,
 # each with a refine level, a bounding box and a node type) into the standard Mera structs, so
 # the analysis layer runs unchanged. PART A SYNTHESISES a tiny FLASH file in the real schema
 # (compound parameter datasets + bounding box + node type + per-variable block data) and checks
-# the things that must be exactly right — leaf-only loading and the block → (:level,:cx,:cy,:cz)
+# the things that must be exactly right: leaf-only loading and the block → (:level,:cx,:cy,:cz)
 # mapping. PART B loads the real yt GasSloshing FLASH sample if present.
 # ==============================================================================
 
@@ -96,7 +96,7 @@ const _FLASH_BOX = [((0., 0., 0.), (1., 1., 1.), 1, 1)]                         
 
         gas = gethydro_flash(info, verbose=false)
         @test gas isa Mera.HydroDataType
-        @test length(gas.data) == 64                            # 8 leaf octants × 2³ — root EXCLUDED
+        @test length(gas.data) == 64                            # 8 leaf octants × 2³, root EXCLUDED
         @test sort(unique(Mera.select(gas.data, :level))) == [2]
         cx = Mera.select(gas.data, :cx); cy = Mera.select(gas.data, :cy); cz = Mera.select(gas.data, :cz)
         @test getvar(gas, :rho) == cx .+ 100 .* cy .+ 10000 .* cz   # value reads back at its cell
@@ -258,7 +258,7 @@ const _FLASH_BOX = [((0., 0., 0.), (1., 1., 1.), 1, 1)]                         
         @test_throws "FLASH 3 and later" getinfo(0, rdir, verbose=false)
     end
 
-    @testset "real FLASH snapshot — yt GasSloshing (data-backed)" begin
+    @testset "real FLASH snapshot: yt GasSloshing (data-backed)" begin
         gd = joinpath(SIMULATION_PATH, "FLASH/flash_gassloshing", "GasSloshing")
         if isdir(gd) && any(f -> occursin("_hdf5_plt_cnt_", f), readdir(gd))
             info = getinfo(150, gd, verbose=false)              # auto-detect (extensionless file)

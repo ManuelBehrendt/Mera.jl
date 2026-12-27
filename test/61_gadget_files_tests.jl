@@ -1,4 +1,4 @@
-# 61_gadget_files_tests.jl  --  what the GADGET reader makes of the files and headers it meets
+# 61_gadget_files_tests.jl: what the GADGET reader makes of the files and headers it meets
 # ==============================================================================
 # The codes that share GADGET's layout differ in how they name files, where they keep units and
 # cosmology, and what they leave out, and a wrong guess gives wrong numbers rather than an error.

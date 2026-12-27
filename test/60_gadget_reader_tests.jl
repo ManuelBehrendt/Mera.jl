@@ -1,4 +1,4 @@
-# 60_gadget_reader_tests.jl  --  GADGET (HDF5 particles) reader, contract test (data-free)
+# 60_gadget_reader_tests.jl: GADGET (HDF5 particles) reader, contract test (data-free)
 # ==============================================================================
 # getinfo_gadget / getparticles_gadget read a GADGET HDF5 snapshot (Header + PartTypeN groups)
 # into Mera's PartDataType, so the particle analysis runs unchanged. PART A synthesises a tiny
@@ -31,7 +31,7 @@ function _write_gadget(fn)
 end
 
 # write a GADGET HDF5 with gas (PartType0: Density/InternalEnergy/ElectronAbundance) + DM, and
-# base CGS units in the Header — exercises the AREPO/TNG gas-cell path (Phase 1a).
+# base CGS units in the Header, exercises the AREPO/TNG gas-cell path (Phase 1a).
 function _write_gadget_gas(fn)
     h5open(fn, "w") do f
         hg = create_group(f, "Header")
@@ -39,7 +39,7 @@ function _write_gadget_gas(fn)
         attributes(hg)["NumPart_Total"] = UInt32[3, 2, 0, 0, 0, 0]      # 3 gas + 2 DM
         attributes(hg)["MassTable"] = [0.0, 2.0, 0.0, 0.0, 0.0, 0.0]    # DM mass 2.0
         attributes(hg)["Time"] = 1.0                                    # h defaults to 1 (no a/h folding here)
-        attributes(hg)["UnitLength_in_cm"] = 3.085678e21               # kpc — reader auto-reads these
+        attributes(hg)["UnitLength_in_cm"] = 3.085678e21               # kpc: reader auto-reads these
         attributes(hg)["UnitMass_in_g"] = 1.989e43                     # 1e10 M⊙
         attributes(hg)["UnitVelocity_in_cm_per_s"] = 1.0e5             # km/s
         g0 = create_group(f, "PartType0")                              # gas (Float64 coords, like TNG)
@@ -76,7 +76,7 @@ end
         fam = Mera.select(part.data, :family)
         @test sort(unique(fam)) == [1, 4]                             # PartType1 (DM) + PartType4 (stars)
         @test count(==(1), fam) == 2 && count(==(4), fam) == 3
-        # DM positions (read first), then stars — coordinates map column-for-column
+        # DM positions (read first), then stars; coordinates map column-for-column
         @test getvar(part, :x) == [10.0, 40.0, 5.0, 15.0, 25.0]
         @test getvar(part, :z) == [30.0, 60.0, 5.0, 15.0, 25.0]
         # mass: DM from MassTable (1.5), stars from the Masses dataset
@@ -124,7 +124,7 @@ end
         @test length(getparticles(arepo, verbose=false).data) == 1            # AREPO still routes to the gadget frontend
         @test getinfo_gadget(0, dir, verbose=false).simcode == "GADGET"        # the no-Config file stays plain GADGET
 
-        # The IllustrisTNG snapshot spec names that group `Configuration`, not `Config` — the yt
+        # The IllustrisTNG snapshot spec names that group `Configuration`, not `Config`; the yt
         # sample cutouts we test against use `Config`, so matching only the short spelling would
         # mislabel every full TNG snapshot as plain GADGET. Both must be accepted.
         fn2 = joinpath(dir, "snap_010.hdf5")
@@ -142,7 +142,7 @@ end
         @test length(getparticles(tng, verbose=false).data) == 1               # and it still routes to the gadget frontend
 
         # SWIFT and GIZMO are registered simcodes, but the ONLY way either name can arise is a
-        # `Header/Code` attribute — there is no code-specific marker. That path had no test at
+        # `Header/Code` attribute: there is no code-specific marker. That path had no test at
         # all, so the two entries in the registry rested on nothing. This pins the contract:
         # whatever `Header/Code` says becomes the simcode, and the file still routes to the
         # GADGET-HDF5 frontend because the layout is shared.
@@ -163,7 +163,7 @@ end
             @test length(getparticles(i3, verbose=false).data) == 1            # routes to the gadget frontend
         end
 
-        # `Header/Code` wins over the AREPO group marker — a SWIFT file that happens to carry a
+        # `Header/Code` wins over the AREPO group marker: a SWIFT file that happens to carry a
         # Config group is still reported as SWIFT.
         fn4 = joinpath(dir, "snap_014.hdf5")
         h5open(fn4, "w") do f
@@ -197,11 +197,11 @@ end
     end
 
     # REGRESSION (found via AREPO/TNG, but the bug is NOT AREPO-specific): the spherical and
-    # cylindrical SHELL range preps inverted the physical→fraction conversion — multiplying by
+    # cylindrical SHELL range preps inverted the physical→fraction conversion: multiplying by
     # selected_unit/boxlen instead of dividing by boxlen·selected_unit, wrong by selected_unit².
     # `prepranges` (used by `subregion`) had the same bug and was fixed; the two shell variants
     # were missed. It is invisible whenever one code length equals one `range_unit` (selected_unit
-    # == 1) — which is true of every RAMSES fixture here, so nothing caught it. This file writes a
+    # == 1), which is true of every RAMSES fixture here, so nothing caught it. This file writes a
     # box where one code length is TWO kpc, so multiply ≢ divide.
     @testset "shellregion honours range_unit when 1 code length ≠ 1 unit" begin
         fn = joinpath(dir, "snap_012.hdf5")
@@ -236,11 +236,11 @@ end
         shc = shellregion(p, :cylinder, radius=[15., 30.], height=10., center=[:bc],
                           range_unit=:kpc, verbose=false)
         @test length(shc.data) == 1 && getvar(shc, :id) == [3]
-        # the :standard (box-fraction) path was always correct — it must stay unchanged
+        # the :standard (box-fraction) path was always correct: it must stay unchanged
         @test length(shellregion(p, :sphere, radius=[0.075, 0.15], center=[:bc],
                                  verbose=false).data) == 1
 
-        # `_norm_frame` (region_algebra.jl) carried the SAME inverted conversion — it was copied
+        # `_norm_frame` (region_algebra.jl) carried the SAME inverted conversion: it was copied
         # from prepranges before prepranges was fixed, comment included. That silently zeroed the
         # whole value-type region API (Sphere/Cuboid/Cylinder, the shells, the combinators,
         # @region) for any object whose length unit is not 1 code length. On point particles the
@@ -270,9 +270,9 @@ end
         @test all(c -> c in cn, (:rho, :u, :ne, :volume))
         @test getvar(gas, :rho) == [0.5, 1.0, 2.0]
         @test getvar(gas, :volume) == [2.0, 2.0, 2.0]                  # m/ρ
-        # T = (γ-1)·u·T_mu·μ, μ = 4/(1+3·X_H+4·X_H·ne)  — compare to the closed form
+        # T = (γ-1)·u·T_mu·μ, μ = 4/(1+3·X_H+4·X_H·ne), compare to the closed form
         γ = 5/3; XH = 0.76; ne = 1.0; μ = 4 / (1 + 3XH + 4XH*ne)
-        # :T follows the standard convention — bare getvar is CODE units, the unit argument scales.
+        # :T follows the standard convention: bare getvar is CODE units, the unit argument scales.
         @test getvar(gas, :T, :K) ≈ (γ-1) .* [100.0, 200.0, 400.0] .* info.scale.T_mu .* μ
         @test getvar(gas, :T) ≈ getvar(gas, :T, :K) ./ info.scale.K
         @test all(getvar(gas, :T) .> 0)
@@ -311,7 +311,7 @@ end
         @test :rho in vol.selected_partvars && getvar(vol, :volume) == getvar(allv, :volume)
 
         # the GENERIC router must forward vars too: `vars` is a named parameter of the RAMSES
-        # getparticles, so it never reaches kwargs... and was silently dropped when delegating —
+        # getparticles, so it never reaches kwargs... and was silently dropped when delegating:
         # getparticles(info; vars=[...]) handed back every column while the frontend honoured it.
         gen = getparticles(info; families=[0], vars=[:rho], verbose=false)
         @test Tuple(gen.selected_partvars) == Tuple(one.selected_partvars)
@@ -505,8 +505,8 @@ end
             @test all(size(m.maps[:sd]) .>= 1) && any(>(0), m.maps[:sd])
         end
 
-        # OFF-AXIS footprint kernels. Both are rotation-invariant — the M4 kernel is spherically
-        # symmetric and a nearest-neighbour query is unchanged by rotation — so the same samplers
+        # OFF-AXIS footprint kernels. Both are rotation-invariant (the M4 kernel is spherically
+        # symmetric and a nearest-neighbour query is unchanged by rotation), so the same samplers
         # run on camera-frame coordinates. They used to be refused here.
         for w in (:sph, :voronoi)
             m = projection(g2, :sd; weighting=w, inclination=60, axis=:z, res=16,
@@ -1016,7 +1016,7 @@ end
     end
 
     # PART B (data-backed): the real yt GadgetDiskGalaxy sample.
-    @testset "real GADGET snapshot — yt GadgetDiskGalaxy (data-backed)" begin
+    @testset "real GADGET snapshot: yt GadgetDiskGalaxy (data-backed)" begin
         gd = joinpath(SIMULATION_PATH, "GADGET/gadget_diskgalaxy", "GadgetDiskGalaxy")
         if isdir(gd) && any(f -> endswith(lowercase(f), ".hdf5"), readdir(gd))
             info = getinfo(200, gd, verbose=false)                    # auto-detect
@@ -1038,8 +1038,8 @@ end
         end
     end
 
-    # PART C (data-backed): real AREPO/TNG snapshots — gas-cell physics (Phase 1a).
-    @testset "real AREPO/TNG snapshots — gas fields (data-backed)" begin
+    # PART C (data-backed): real AREPO/TNG snapshots: gas-cell physics (Phase 1a).
+    @testset "real AREPO/TNG snapshots: gas fields (data-backed)" begin
         tng = joinpath(SIMULATION_PATH, "AREPO", "TNGHalo", "TNGHalo", "halo_59.hdf5")
         if isfile(tng)
             info = getinfo_gadget(59, tng, verbose=false)
@@ -1053,7 +1053,7 @@ end
             @test all(rho .> 0) && all(vol .> 0) && all(isfinite, T)
             @test minimum(T) > 1.0 && maximum(T) < 1e10                         # physical gas temperatures
             @test 1e3 < sort(T)[length(T) ÷ 2] < 1e9                            # median in the warm/hot range
-            # a projected mass-weighted mean must lie INSIDE the cell-value range, in any unit —
+            # a projected mass-weighted mean must lie INSIDE the cell-value range, in any unit,
             # the invariant that catches double-scaling (this map was 158x too hot)
             for u in (:K, :standard)
                 Tc = getvar(gas, :T, u)
@@ -1114,7 +1114,7 @@ end
     end
     # Stellar formation time. TNG stores GFM_StellarFormationTime = the SCALE FACTOR a_form, not a
     # time, so it is exposed as :aform rather than reusing the RAMSES :birth (super-conformal time)
-    # — different quantities that must not be interchanged. :age and :zform derive from it.
+    # These are different quantities that must not be interchanged. :age and :zform derive from it.
     @testset "stellar :aform → :age / :zform (AREPO convention)" begin
         tng = joinpath(SIMULATION_PATH, "AREPO", "TNGHalo", "TNGHalo", "halo_59.hdf5")
         if isfile(tng)
@@ -1159,7 +1159,7 @@ end
     # predicate. The point is not exactness but WELL-POSEDNESS: a binary in/out test on the
     # generator jumps by a whole cell as the boundary moves, which is first-order wrong when cells
     # are comparable to the region.
-    @testset "subregion(particles; split=true) — equal-volume-sphere fractions" begin
+    @testset "subregion(particles; split=true), equal-volume-sphere fractions" begin
         # a uniform lattice of gas cells: total mass and geometry are known exactly
         N = 12; box = 100.0; vg = (box/N)^3
         xs = Float64[(i + 0.5) * box / N for i in 0:N-1]
@@ -1204,7 +1204,7 @@ end
 
     # SUBFIND group catalogue + halo-scoped loading, checked against TNG's OWN published masses.
     # This is the only validation class in this file that compares against numbers Mera had no
-    # hand in producing — everything else is internal consistency or a published convention.
+    # hand in producing, everything else is internal consistency or a published convention.
     @testset "SUBFIND catalogue + halo= membership (data-backed)" begin
         S = joinpath(SIMULATION_PATH, "AREPO", "TNG50-4", "snapdir_033")
         G = joinpath(SIMULATION_PATH, "AREPO", "TNG50-4", "groups_033")
@@ -1227,7 +1227,7 @@ end
                 @test length(st.data) == Int(gc.GroupLenType[gid+1, 5])
 
                 # …and by MASS against the published catalogue. Wind particles sit in PartType4 but
-                # count as GAS (a_form < 0) — attributing them so reconciles BOTH types at once;
+                # count as GAS (a_form < 0), attributing them so reconciles BOTH types at once;
                 # counting them as stars leaves gas short and stars over by the same amount.
                 af = getvar(st, :aform); w = af .< 0
                 mdm  = msum(dm, :Msol) * k
@@ -1254,7 +1254,7 @@ end
 
     # PART D (data-backed): the AREPO/Voronoi DATA MODEL and general Mera functions on it, checked
     # on a real 16-chunk CAMELS zoom. Gas here is a Voronoi tessellation carried as a PartDataType
-    # with a stored :volume — not an AMR octree — so the invariants differ from test/59's grid
+    # with a stored :volume, not an AMR octree, so the invariants differ from test/59's grid
     # contract. Every assertion compares against something computed independently of the function
     # under test. Skipped when the fixture is absent.
     @testset "AREPO data model on real multi-file data (CAMELS)" begin
@@ -1326,7 +1326,7 @@ end
             @test occursin("list_fields", lvl_err)
 
             # :cellsize is NOT AMR-only, and used to be grouped with :level here. On a moving
-            # mesh the resolution IS the cell size — V^(1/3) is well defined per cell and is the
+            # mesh the resolution IS the cell size: V^(1/3) is well defined per cell and is the
             # natural x-axis of a convergence argument, so it is served rather than refused.
             cs = getvar(g, :cellsize)
             @test cs ≈ V .^ (1/3)                     rtol=1e-12
@@ -1346,7 +1346,7 @@ end
 
             # (7) THE Voronoi tiling invariant: sum of cell volumes == box volume, the moving-mesh
             # analogue of test/59's octree check. Needs the FULL box (17.8 M cells, ~2.7 GB peak),
-            # so it is opt-in — the suite already runs close to this machine's memory ceiling.
+            # so it is opt-in; the suite already runs close to this machine's memory ceiling.
             if get(ENV, "MERA_HEAVY_TESTS", "false") == "true"
                 gall = getparticles_gadget(info; families=[0], vars=[:rho], verbose=false)
                 @test sum(getvar(gall, :volume)) / info.boxlen^3 ≈ 1.0 rtol=1e-3
@@ -1363,7 +1363,7 @@ end
     # ------------------------------------------------------------------------------------
     # It used to live in _GADGET_GAS_FIELDS, so it was discovered only when gas was requested
     # and filled only for pt == 0. `getparticles(info; families=[4])` therefore had no :gpot
-    # column at all, and in a mixed load stars and dark matter came back all-NaN — while
+    # column at all, and in a mixed load stars and dark matter came back all-NaN, while
     # arepo_reader.md advertised ":gpot present on all particle types". The data was in the
     # file the whole time.
     @testset "Potential reads on every family, not only gas" begin
@@ -1419,8 +1419,8 @@ end
     # Particle projection used to walk the table ROW-WISE (`filter(p -> …, data)`), which makes
     # StructArrays materialise a NamedTuple per particle: ~90 allocations each on a 12-column
     # gas table, measured on a real AREPO zoom as 1.89 G allocations / 86 s for one 20.5 M-star
-    # map. Two routes triggered it — `direction=` and `fov=` (the latter through the sphere
-    # subregion) — while off-axis-without-fov was already columnar and cheap.
+    # map. Two routes triggered it, `direction=` and `fov=` (the latter through the sphere
+    # subregion), while off-axis-without-fov was already columnar and cheap.
     # These assert the per-particle cost, not a wall-clock time, so they are machine-independent.
     # -------------------------------------------------------------------------------------
     @testset "projection allocates O(1) per particle, not O(columns)" begin
@@ -1540,7 +1540,7 @@ end
                     @test size(B) == size(A)
                     if w === :voronoi
                         # pixels are partitioned, so each one still accumulates in the same
-                        # order as the serial run — this is exact, not approximate
+                        # order as the serial run: this is exact, not approximate
                         @test B == A
                     else
                         # per-thread buffers reduced in a fixed order: only FP association differs
