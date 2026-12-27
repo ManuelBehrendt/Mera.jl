@@ -36,11 +36,11 @@ pkgversion(Mera)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```
-v"1.12.1"
+v"1.13.0"
 ```
 
 ```julia
@@ -52,7 +52,7 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10"); # output=300 in given path
 ```
 
 ```
-[Mera]: 2026-12-27T17:44:36.521
+[Mera]: 2026-12-27T19:13:30.498
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
