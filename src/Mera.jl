@@ -31,26 +31,22 @@ using Pkg
 using Base.Threads
 using Base: Semaphore, acquire, release
 using LinearAlgebra
-using SparseArrays
 import NearestNeighbors: KDTree, nn, knn   # Voronoi projection; neighbour-based smoothing lengths
 
 # External libraries
 using FortranFiles
 using IndexedTables
 using DataStructures
-using ElasticArrays
 using StructArrays
 using ProgressMeter
 using StatsBase
-using ImageTransformations
-using ImageTransformations.Interpolations
-using Colors           # RGB/parse/Colorant for the immersive ray-caster (image assembly)
-using ColorSchemes     # named colormaps for the immersive ray-caster
+using ImageTransformations   # imresize, for thumbnails and for pictures in messages
+using Colors           # the colours of movies and volume renderings
+using ColorSchemes     # colormaps by name
 using FileIO
-using HDF5            # Chombo / PLUTO-AMR reader (read_data/PLUTO/reader_chombo.jl)
+using HDF5             # exportdata, and the readers of other codes on the branch multicode
 using JSON3
 import SHA            # SHA-256 of saved files and run inputs, in the sidecars
-using MacroTools
 using JLD2, CodecZlib, CodecBzip2, CodecLz4
 using JLD2Lz4   # provides Lz4Filter: registers JLD2's LZ4 filter so loaddata can READ and savedata can WRITE LZ4 on JLD2 0.6
 using TranscodingStreams
@@ -389,7 +385,7 @@ export
     restart_completeness,
     upgrade_merafile,
 
-# macro MacroTools
+# selections in a chain
     @filter, @apply, @where,
 
 # types
@@ -594,7 +590,7 @@ include("functions/ramses_writer/RamsesWriter.jl")
 include("functions/ramses_writer/ramses_api.jl")
 include("functions/ramses_writer/writeramses.jl")
 
-# MacroTools
+# the macros @filter, @where and @apply
 include("macros/filter_data.jl")
 
 # Benchmarks

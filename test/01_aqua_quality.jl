@@ -14,7 +14,7 @@ checks = [
     # ImageIO (PNG) and ImageMagick (GIF) are never imported: FileIO loads them on load/save.
     "Stale Dependencies"    => () -> Aqua.test_stale_deps(Mera, ignore=[:Aqua, :ImageIO, :ImageMagick]),
     "Deps Compat"           => () -> Aqua.test_deps_compat(Mera, ignore=[:Dates, :LinearAlgebra,
-                                         :Pkg, :Printf, :Random, :SparseArrays, :Statistics]),
+                                         :Pkg, :Printf, :Random, :Statistics]),
     "Type Piracy"           => () -> Aqua.test_piracies(Mera),
 ]
 

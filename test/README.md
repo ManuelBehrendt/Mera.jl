@@ -119,9 +119,9 @@ Three exemptions are deliberate, and they narrow what the badge in the top-level
 
 ```julia
 Aqua.test_ambiguities(Mera, recursive=false)          # Mera's own methods only, not its deps
-Aqua.test_stale_deps(Mera, ignore=[:Aqua])   # Aqua is a test-only dependency
+Aqua.test_stale_deps(Mera, ignore=[:Aqua, :ImageIO, :ImageMagick])   # FileIO loads the last two itself
 Aqua.test_deps_compat(Mera, ignore=[:Dates, :LinearAlgebra, :Pkg, :Printf, :Random,
-                                    :SparseArrays, :Statistics])   # stdlibs ship with Julia
+                                    :Statistics])   # stdlibs ship with Julia
 ```
 
 `recursive=false` is the one to know about: ambiguities *introduced by a dependency* are not
