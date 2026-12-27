@@ -66,8 +66,6 @@ function getrt(dataobject::InfoType;
     nvar_list, nvar_corr, read_cpu = prepvariablelist(names, :rt, vars, isamr, verbose)
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
 
-    ensure_optimal_io!(dataobject, verbose=false)
-
     cells = getrtdata(dataobject, length(nvar_list), nvar_corr, lmax, ranges, print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
 
     data = cells_table(cells, nvar_corr, nvar_list, read_cpu, isamr;

@@ -74,12 +74,13 @@ interactive_mera_converter
 To write a plain-text or binary export instead of Mera's own format, see
 [Export/Import data](../examples/ExportImportData.md).
 
-## I/O settings
+## I/O settings (deprecated)
 
-These functions recommend a buffer size for the files of an output and keep it in environment variables.
-**Mera's readers do not use them, so they do not change how fast data loads.** What does: a smaller region
-or level range, only the variables you need, more threads (`max_threads`, see
-[Multi-Threading](../multi-threading/multi-threading_intro.md)) and [Mera files](../07_multi_Mera_Files.md).
+**These functions are deprecated since Mera 1.13 and will be removed in Mera 2.** They recommend a buffer
+size for the files of an output and keep it in environment variables. Mera's readers do not use them, so
+they never changed how fast data loads. What does: a smaller region or level range, only the variables you
+need, more threads (`max_threads`, see [Multi-Threading](../multi-threading/multi-threading_intro.md)) and
+[Mera files](../07_multi_Mera_Files.md).
 
 ```@docs; canonical=false
 optimize_mera_io

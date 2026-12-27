@@ -1,5 +1,22 @@
-# Enhanced I/O functions for RAMSES file operations
-# Performance optimizations added: 2025-07-30T21:09:06.175
+# The I/O settings: buffer sizes in environment variables and a cache for files. The readers of Mera never
+# used them. The 15 exported functions of this folder are deprecated since Mera 1.13 and go with Mera 2.
+
+const _IO_SETTINGS_NOTE = """
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as
+    `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller
+    region or level range, only the variables you need, more threads (`max_threads`), and Mera files
+    ([`savedata`](@ref))."""
+
+# Said once per session, by the first of these functions that is called.
+const _IO_SETTINGS_WARNED = Ref(false)
+function _io_settings_deprecated(name::Symbol)
+    _IO_SETTINGS_WARNED[] && return nothing
+    _IO_SETTINGS_WARNED[] = true
+    @warn "[Mera]: `$name` and the other I/O settings are deprecated and will be removed in Mera 2. They never changed " *
+          "how fast Mera loads data. Faster loading: a smaller region, fewer variables, more threads, Mera files (savedata)."
+    return nothing
+end
 
 # Initialize cache variables if not already defined
 if !@isdefined(MERA_INFO_CACHE)
@@ -68,7 +85,10 @@ end
 """
     clear_mera_cache!()
 
-Empty the cache for files and print how many entries were dropped.
+Deprecated, without effect on how fast Mera loads data. Empty the cache for files and print how many
+entries were dropped.
+
+$(_IO_SETTINGS_NOTE)
 
 The getters do not use this cache: [`getinfo`](@ref) and the readers read the files of the simulation at
 every call, so a change on disc is seen at once. See [`show_mera_cache_stats`](@ref).
@@ -76,6 +96,7 @@ every call, so a change on disc is seen at once. See [`show_mera_cache_stats`](@
 Returns `nothing`.
 """
 function clear_mera_cache!()
+    _io_settings_deprecated(:clear_mera_cache!)
     if @isdefined(MERA_INFO_CACHE)
         cache_size = length(MERA_INFO_CACHE)
         empty!(MERA_INFO_CACHE)
@@ -88,12 +109,16 @@ end
 """
     show_mera_cache_stats()
 
-Print the files in the cache that [`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it
-is empty unless your own code fills it.
+Deprecated, without effect on how fast Mera loads data. Print the files in the cache that
+[`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it is empty unless your own
+code fills it.
+
+$(_IO_SETTINGS_NOTE)
 
 Returns `nothing`.
 """
 function show_mera_cache_stats()
+    _io_settings_deprecated(:show_mera_cache_stats)
     if !@isdefined(MERA_INFO_CACHE) || isempty(MERA_INFO_CACHE)
         println("MERA cache: empty")
     else

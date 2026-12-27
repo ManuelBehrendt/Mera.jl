@@ -1,4 +1,4 @@
-# The recommendation of adaptive_io.jl, stored whenever data of another simulation is loaded.
+# A recommendation from the header of an output. Up to Mera 1.12 every getter stored one.
 
 # Global flag to track if a recommendation was stored in this session
 const MERA_AUTO_OPTIMIZATION_APPLIED = Ref(false)
@@ -7,7 +7,8 @@ const MERA_LAST_OPTIMIZATION_INFO = Ref{Union{Nothing, NamedTuple}}(nothing)
 """
     ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false) -> Bool
 
-Store a recommended buffer size for a simulation in environment variables. The getters call this.
+Deprecated, without effect on how fast Mera loads data. Store a recommended buffer size for a simulation
+in environment variables. Up to Mera 1.12 the getters called this.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -20,6 +21,7 @@ $(_IO_SETTINGS_NOTE)
 - `true` when a recommendation is stored, `false` when it failed
 """
 function ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false)
+    _io_settings_deprecated(:ensure_optimal_io!)
     verbose = checkverbose(verbose)
     # Check if we need to optimize
     current_sim_signature = (
@@ -104,12 +106,15 @@ end
 """
     reset_auto_optimization!()
 
-Forget for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation, so that the next load
-stores one again.
+Deprecated, without effect on how fast Mera loads data. Forget for which simulation
+[`ensure_optimal_io!`](@ref) stored a recommendation, so that the next load stores one again.
+
+$(_IO_SETTINGS_NOTE)
 
 Returns `nothing`.
 """
 function reset_auto_optimization!()
+    _io_settings_deprecated(:reset_auto_optimization!)
     MERA_AUTO_OPTIMIZATION_APPLIED[] = false
     MERA_LAST_OPTIMIZATION_INFO[] = nothing
 end
@@ -117,11 +122,15 @@ end
 """
     show_auto_optimization_status()
 
-Print for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation.
+Deprecated, without effect on how fast Mera loads data. Print for which simulation
+[`ensure_optimal_io!`](@ref) stored a recommendation.
+
+$(_IO_SETTINGS_NOTE)
 
 Returns `nothing`.
 """
 function show_auto_optimization_status()
+    _io_settings_deprecated(:show_auto_optimization_status)
     println("🔧 AUTOMATIC I/O OPTIMIZATION STATUS")
     println("="^40)
     
@@ -144,13 +153,10 @@ function show_auto_optimization_status()
             println("Status: ✅ ACTIVE (details unavailable)")
         end
     else
-        println("Status: 🔄 READY (will optimize on first data load)")
+        println("Status: 🔄 nothing stored")
     end
     
     println()
-    println("💡 Automatic optimization:")
-    println("  • Runs at the first gethydro/getparticles/getgravity call for a simulation")
-    println("  • Stores a buffer size that follows the number of files, as a recommendation")
-    println("  • Mera's readers do not use it, so it does not change how fast data loads")
-    println("  • Call reset_auto_optimization!() to force re-optimization")
+    println("💡 ensure_optimal_io!(info) stores a buffer size that follows the number of files.")
+    println("   Mera's readers do not use it, so it does not change how fast data loads.")
 end

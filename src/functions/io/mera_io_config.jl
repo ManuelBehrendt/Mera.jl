@@ -3,8 +3,9 @@
 """
     optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false) -> Bool
 
-Recommend a buffer size for the files of an output and store it in environment variables: 32 KB below
-50 files, 64 KB below 200, 128 KB below 500, 256 KB below 1000, 512 KB above.
+Deprecated, without effect on how fast Mera loads data. Recommend a buffer size for the files of an
+output and store it in environment variables: 32 KB below 50 files, 64 KB below 200, 128 KB below 500,
+256 KB below 1000, 512 KB above.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -25,14 +26,15 @@ optimize_mera_io("/path/to/simulation", 300, quiet=true)
 ```
 """
 function optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false)
+    _io_settings_deprecated(:optimize_mera_io)
     return smart_io_setup(simulation_path, output_num, benchmark=benchmark, verbose=!quiet)
 end
 
 """
     configure_mera_io(; buffer_size="auto", cache=true, large_buffers=true, show_config=true)
 
-Store I/O settings by hand in the environment variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and
-`MERA_LARGE_BUFFERS`.
+Deprecated, without effect on how fast Mera loads data. Store I/O settings by hand in the environment
+variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and `MERA_LARGE_BUFFERS`.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -51,6 +53,7 @@ configure_mera_io(buffer_size="64KB", cache=false)
 Returns `true`.
 """
 function configure_mera_io(; buffer_size="auto", cache=true, large_buffers=true, show_config=true)
+    _io_settings_deprecated(:configure_mera_io)
     # Parse buffer size
     if buffer_size == "auto"
         buffer_bytes = 65536  # 64KB default
@@ -85,7 +88,8 @@ end
 """
     show_mera_config()
 
-Print the I/O settings that [`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
+Deprecated, without effect on how fast Mera loads data. Print the I/O settings that
+[`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -104,6 +108,7 @@ Status:          Optimized for large simulations
 Returns `nothing`.
 """
 function show_mera_config()
+    _io_settings_deprecated(:show_mera_config)
     println("🔧 MERA I/O CONFIGURATION")
     println("="^30)
     
@@ -146,7 +151,8 @@ end
 """
     reset_mera_io()
 
-Set the I/O settings of [`configure_mera_io`](@ref) back to their defaults and empty the cache.
+Deprecated, without effect on how fast Mera loads data. Set the I/O settings of
+[`configure_mera_io`](@ref) back to their defaults and empty the cache.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -164,6 +170,7 @@ julia> reset_mera_io()
 Returns `nothing`.
 """
 function reset_mera_io()
+    _io_settings_deprecated(:reset_mera_io)
     println("🔄 MERA I/O RESET")
     println("="^20)
     
@@ -191,8 +198,9 @@ end
     benchmark_mera_io(simulation_path::String, output_num::Int; 
                      test_sizes=["32KB", "64KB", "128KB", "256KB"])
 
-Load the levels up to 6 of an output once for each buffer size, print the times and store the size of the
-fastest load, see [`benchmark_buffer_sizes`](@ref).
+Deprecated, without effect on how fast Mera loads data. Load the levels up to 6 of an output once for
+each buffer size, print the times and store the size of the fastest load, see
+[`benchmark_buffer_sizes`](@ref).
 
 $(_IO_SETTINGS_NOTE)
 
@@ -220,6 +228,7 @@ results["optimal_buffer_size"]
 """
 function benchmark_mera_io(simulation_path::String, output_num::Int; 
                           test_sizes=["32KB", "64KB", "128KB", "256KB"])
+    _io_settings_deprecated(:benchmark_mera_io)
     
     println("🧪 MERA I/O BENCHMARK")
     println("="^25)
@@ -269,7 +278,8 @@ end
 """
     mera_io_status()
 
-Return the settings of [`show_mera_config`](@ref) as one line of text.
+Deprecated, without effect on how fast Mera loads data. Return the settings of
+[`show_mera_config`](@ref) as one line of text.
 
 $(_IO_SETTINGS_NOTE)
 
@@ -280,6 +290,7 @@ julia> mera_io_status()
 ```
 """
 function mera_io_status()
+    _io_settings_deprecated(:mera_io_status)
     buffer_kb = parse(Int, get(ENV, "MERA_BUFFER_SIZE", "65536")) ÷ 1024
     cache_enabled = get(ENV, "MERA_CACHE_ENABLED", "true") == "true"
     cache_count = 0

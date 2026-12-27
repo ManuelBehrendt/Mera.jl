@@ -364,23 +364,20 @@ export
     complete_progress!,
     safe_execute,
     optimize_image_for_zulip,
-# adaptive I/O optimization
+# I/O settings without effect, deprecated since 1.13, to be removed in Mera 2
     get_simulation_characteristics,
     configure_adaptive_io,
     benchmark_buffer_sizes,
     smart_io_setup,
-# user-friendly I/O configuration
     optimize_mera_io,
     configure_mera_io,
     show_mera_config,
     reset_mera_io,
     benchmark_mera_io,
     mera_io_status,
-# automatic I/O optimization (transparent)
     ensure_optimal_io!,
     reset_auto_optimization!,
     show_auto_optimization_status,
-# enhanced I/O functions
     show_mera_cache_stats,
     clear_mera_cache!,
     # export to ParaView

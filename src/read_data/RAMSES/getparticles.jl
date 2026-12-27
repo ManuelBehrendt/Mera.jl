@@ -187,7 +187,6 @@ function getparticles( dataobject::InfoType;
     files = _subsample_files(_files_in_region(dataobject, ranges; drift=1), subsample)
 
     # ===== READING =====
-    ensure_optimal_io!(dataobject, verbose=false)        # I/O settings that suit this simulation
     if verbose && max_threads > 1
         println("Processing $(length(files)) CPU files using $max_threads threads")
     end
