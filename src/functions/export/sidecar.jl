@@ -135,7 +135,7 @@ _jsonsafe(x::AbstractArray) = Any[_jsonsafe(collect(selectdim(x, 1, i))) for i i
 _jsonsafe(x) = string(x)
 
 function _write_json(file::AbstractString, d)
-    open(file, "w") do io
+    _write_file(file) do io
         JSON3.pretty(io, JSON3.write(_jsonsafe(d)))
         println(io)
     end

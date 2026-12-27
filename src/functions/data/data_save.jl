@@ -103,6 +103,10 @@ table together with the simulation information and the options it was loaded wit
   - `:write`: create the file, or replace an existing one.
   - `:append`: add a further data type to an existing file. A data type that is already in the
     file is not replaced; that raises an error.
+
+  When the data do not fit on the disk, the call stops with an error and leaves no incomplete file.
+  An older file is replaced only when the new one is complete, and a file you append to stays as
+  it was.
 - `path::String = "./"`: the folder to write to. It is created if it does not exist.
 
 # Keywords
@@ -159,6 +163,9 @@ function savedata( dataobject::DataSetType;
         filename = outputname(fname, icpu) * ".jld2"
         fpath    = checkpath(path, filename)
         wdata, jld2mode = check_file_mode(fmode, fpath, verbose)
+        fmode === :append && isfile(fpath) && string(datatype) in _merafile_entries(fpath) &&
+            error("[Mera]: $filename already holds $datatype data, and an append does not replace them. " *
+                  "Write its data types again, the first one with fmode=:write.")
         ctype = check_compression(compress, wdata)
         column_names = propertynames(dataobject.data.columns)
 
@@ -181,50 +188,23 @@ function savedata( dataobject::DataSetType;
 
     if wdata
         mkpath(path)    # a new folder is made, as exportdata does; convertdata writes through here
-        jldopen(fpath, jld2mode; compress = ctype) do f
-            #mygroup = JLD2.Group(f, string(datatype))
-            dt = string(datatype)
-
-            #myinfgroup = JLD2.Group(mygroup, "information")
-            df = "/information/"
-
-            f[dt * df * "compression"] = ctype
-            f[dt * df * "comments"] = comments
-
-            f[dt * df * "versions/merafile_version"] = merafile_version
-            f[dt * df * "versions/JLD2compatible_versions"] = JLD2.COMPATIBLE_VERSIONS
-            pkg = Pkg.dependencies()
-            check_pkg = ["Mera","JLD2", "CodecZlib", "CodecBzip2", "CodecLz4"]
-            for i  in keys(pkg)
-                ipgk = pkg[i]
-                if ipgk.name in check_pkg
-
-                    if ipgk.is_tracking_repo
-                        f[dt * df * "versions/" * ipgk.name] = [ipgk.version, ipgk.git_source]
-                    else
-                        f[dt * df * "versions/" * ipgk.name] = [ipgk.version]
-                    end
-
-                    if verbose
-                        if ipgk.is_tracking_repo
-                            println(ipgk.name, "  ", ipgk.version, "   ", ipgk.git_source)
-                        else
-                            println(ipgk.name, "  ", ipgk.version)
-                        end
-                    end
-                end
-            end
-
-
-
-            f[dt * df * "storage"] = storageoverview(dataobject.info, verbose=false)
-            f[dt * df * "memory"] = usedmemory(dataobject, false)
-
-
-            #mydatagroup = JLD2.Group(mygroup, "data")
-            f[dt * "/data"] = dataobject
-            f[dt * "/info"] = dataobject.info
+        dt, df = string(datatype), string(datatype, "/information/")
+        entries = OrderedDict{String,Any}(
+            df * "compression" => ctype,
+            df * "comments" => comments,
+            df * "versions/merafile_version" => merafile_version,
+            df * "versions/JLD2compatible_versions" => JLD2.COMPATIBLE_VERSIONS)
+        for package in values(Pkg.dependencies())
+            package.name in ("Mera", "JLD2", "CodecZlib", "CodecBzip2", "CodecLz4") || continue
+            version = package.is_tracking_repo ? [package.version, package.git_source] : [package.version]
+            entries[df * "versions/" * package.name] = version
+            verbose && println(package.name, "  ", join(version, "   "))
         end
+        entries[df * "storage"] = storageoverview(dataobject.info, verbose=false)
+        entries[df * "memory"]  = usedmemory(dataobject, false)
+        entries[dt * "/data"]   = dataobject
+        entries[dt * "/info"]   = dataobject.info
+        _write_jld2(fpath, entries; mode=jld2mode, compress=ctype)
         checksidecar(sidecar) &&
             _savedata_sidecar(fpath, dataobject, datatype, ctype, comments, jld2mode == "w";
                               anonymize=anonymize, note=note, include_script=include_script)
@@ -394,16 +374,3 @@ _merafile_sidecar(fpath, contents, source; more=(), kwargs...) =
     _write_sidecar(fpath, OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
                                                   "layout" => "a Mera file: reload with loaddata",
                                                   "contents" => contents, more...), source; kwargs...)
-
-# Write `file` with `write(path)` in a folder beside its place, and move it there, with its sidecar,
-# when it is complete. If a step fails or is interrupted, what was there before stays as it was.
-function _write_and_replace(write, file::AbstractString)
-    folder = dirname(abspath(file))
-    mktempdir(folder) do tmp
-        write(joinpath(tmp, basename(file)))
-        for name in readdir(tmp)                                  # the file, then its sidecar
-            Base.Filesystem.rename(joinpath(tmp, name), joinpath(folder, name))
-        end
-    end
-    return file
-end

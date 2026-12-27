@@ -117,9 +117,7 @@ struct FortranWriter
 end
 
 function FortranWriter(f::Function, path::AbstractString)
-    open(path, "w") do io
-        f(FortranWriter(io))
-    end
+    _write_file(io -> f(FortranWriter(io)), path)
 end
 
 # Turn one argument of write_record into bytes.

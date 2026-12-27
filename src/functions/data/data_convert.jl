@@ -25,8 +25,10 @@ Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld
 [`loaddata`](@ref) reads back much faster.
 
 The data types are read and written one after the other, so only one of them is in memory at a
-time. An existing file of the same name is replaced. A sidecar, `output_XXXXX.jld2.meta.json`, records
-what the file holds and where it came from ([`sidecar`](@ref)`(false)` stops writing them).
+time. The file appears in `fpath` when all of them are in it, and replaces an older file of the same
+name only then: a conversion that stops early, for example because the disk is full, leaves no
+incomplete file. A sidecar, `output_XXXXX.jld2.meta.json`, records what the file holds and where it
+came from ([`sidecar`](@ref)`(false)` stops writing them).
 
 # Arguments
 - `output::Int`: the output number, e.g. `300` for `output_00300`.
@@ -161,8 +163,19 @@ function convertdata(output::Int, datatypes::Symbol;
                         myargs=myargs )
 end
 
-# Method 3: Main implementation function
-function convertdata(output::Int; 
+# Method 3: the file is made in a folder beside its place and moved there when every data type is in it,
+# so that an interrupted conversion leaves no file that looks complete, and an older one stays.
+function convertdata(output::Int; fpath::String="./", fname="output_", kwargs...)
+    mkpath(fpath)
+    statistics = nothing
+    _write_and_replace(checkpath(fpath, outputname(fname, output) * ".jld2")) do new
+        statistics = _convertdata(output; fpath=dirname(new), fname=fname, kwargs...)
+    end
+    return statistics
+end
+
+# The conversion itself: writes the file and its sidecar into the folder `fpath`
+function _convertdata(output::Int; 
                     datatypes::Array{<:Any,1}=[:all],
                     path::String="./", 
                     fpath::String="./",
@@ -606,11 +619,7 @@ function convertdata(output::Int;
 
     # Store the statistics in the file. The timers are plain numbers; the key keeps its old
     # name "TimerOutputs" so files from all versions read the same way.
-    stored = copy(overview)
-    jld2mode = "a+" # append mode to add metadata to existing file
-    jldopen(fullpath, jld2mode) do f
-        f["convertstat"] = stored
-    end
+    _write_jld2(fullpath, ("convertstat" => copy(overview),); mode="a+")
     checksidecar(true) && _merafile_sidecar(fullpath, contents, info)
 
     # Return complete statistics dictionary for immediate use

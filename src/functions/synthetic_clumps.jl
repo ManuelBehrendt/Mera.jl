@@ -284,13 +284,9 @@ save_synthetic_clumps(path::AbstractString="."; seed::Int=1) = _write_synthetic_
 function _write_synthetic_clumps(fn, seed)
     F = synthetic_clumps(seed=seed)
     mkpath(dirname(abspath(fn)))
-    JLD2.jldopen(fn, "w"; compress=JLD2Lz4.Lz4Filter()) do f
-        f["gas"]       = F.gas
-        f["particles"] = F.particles
-        f["truth"]     = F.truth
-        f["readme"]    = "Mera synthetic clump test field — see the Clump Finding — Synthetic Example docs"
-    end
-    return fn
+    readme = "Mera synthetic clump test field — see the Clump Finding — Synthetic Example docs"
+    entries = ("gas" => F.gas, "particles" => F.particles, "truth" => F.truth, "readme" => readme)
+    return _write_jld2(fn, entries; compress=JLD2Lz4.Lz4Filter())
 end
 
 """

@@ -463,7 +463,7 @@ function savemovie(m::MeraMovie, file::AbstractString="movie.gif";
     verbose = checkverbose(verbose)
     isempty(m.frames) && error("savemovie: the movie has no frames.")
     if endswith(file, ".jld2")            # persist the MeraMovie object (no rendering) → loadmovie
-        JLD2.jldsave(file; meramovie = m)
+        _write_jld2(file, ("meramovie" => m,))
         checksidecar(sidecar) &&
             _movie_sidecar(file, m, "jld2", nothing, source; anonymize=anonymize, note=note,
                            include_script=include_script)

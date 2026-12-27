@@ -1881,7 +1881,7 @@ cat2 = load_clumps("clumps_out100.jld2")
 function save_clumps(filename::AbstractString, cat::ClumpCatalog; source=nothing, sidecar::Bool=true,
                      anonymize::Bool=false, note::AbstractString="", include_script::Bool=false)
     fn = endswith(filename, ".jld2") ? String(filename) : filename * ".jld2"
-    JLD2.jldsave(fn; meraclumps_version=1, catalog=cat)
+    _write_jld2(fn, ("meraclumps_version" => 1, "catalog" => cat))
     if checksidecar(sidecar)
         result = OrderedDict{String,Any}("kind" => "clump_catalog", "format" => "jld2",
                      "layout" => "the Mera ClumpCatalog: reload with load_clumps",

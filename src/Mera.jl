@@ -516,6 +516,7 @@ include("read_data/register_readers.jl")     # register all built-in frontends (
 
 # Mera files
 # new: JLD2 format
+include("functions/data/write_files.jl")
 include("functions/data/data_save.jl")
 include("functions/data/data_load.jl")
 include("functions/data/data_view.jl")

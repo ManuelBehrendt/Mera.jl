@@ -157,12 +157,7 @@ function export_vtk(
 
         points, cubes = _vtk_cubes(x, y, z, boxlen / 2^(L + 1))
         function write_level(name, arrays, description)
-            vtk_grid(name, points, cubes; compress=compress, ascii=false) do vtk
-                for (array, q) in arrays
-                    vtk[array, VTKCellData()] = q
-                end
-            end
-            file = name * ".vtu"
+            file = _write_vtu(name, points, cubes, arrays, VTKCellData(); compress=compress)
             push!(written, (file, OrderedDict{String,Any}("level" => L, "arrays" => OrderedDict{String,Any}(description))))
             verbose && println("  wrote ", basename(file), " (Size: ", Base.format_bytes(filesize(file)), ")")
             return file
@@ -275,9 +270,29 @@ function _vtk_cubes(x, y, z, h::Real)
     return points, [MeshCell(VTKCellTypes.VTK_HEXAHEDRON, (8i - 7):8i) for i in eachindex(x)]
 end
 
+# Write `name`.vtu with the `arrays` (name => values) on the cells or points. WriteVTK does not notice a
+# full disk: the file must at least hold the values WriteVTK has collected for it.
+function _write_vtu(name::AbstractString, points, cells, arrays, on; compress::Bool)
+    vtk = vtk_grid(name, points, cells; compress=compress, ascii=false)
+    for (array, values) in arrays
+        vtk[array, on] = values
+    end
+    bytes = hasproperty(vtk, :buf) ? position(vtk.buf) : 0
+    complete = try
+        vtk_save(vtk)
+        filesize(vtk.path) >= bytes
+    catch e
+        _write_failed(e) || rethrow()
+        false
+    end
+    complete && return vtk.path
+    rm(vtk.path; force=true)
+    _not_written(vtk.path)
+end
+
 # A multiblock file that names each of `files` as one block
 function _write_vtm(path::AbstractString, files, blocks; verbose::Bool)
-    open(path, "w") do io
+    _write_file(path) do io
         println(io, """
             <?xml version="1.0" encoding="utf-8"?>
             <VTKFile type="vtkMultiBlockDataSet" version="1.0" byte_order="LittleEndian">

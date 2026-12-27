@@ -130,6 +130,7 @@ if isempty(_focus)
         tinclude("106_files_of_a_region_tests.jl")  # a region reads every file that holds some of its data
         tinclude("107_clump_files_tests.jl")        # data-free: clump files written by hand, columns by their names
         tinclude("108_map_values_tests.jl")         # data-free: map pixels against sums over particles and cells
+        tinclude("109_complete_files_tests.jl")     # data-free: a file that does not fit on the disk is an error, none is left
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (the small output in assets + stdin-driven batch flows)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)

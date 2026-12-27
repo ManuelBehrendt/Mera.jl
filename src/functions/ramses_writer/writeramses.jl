@@ -560,7 +560,7 @@ function upgrade_merafile(output::Integer, path::AbstractString;
         end
         if :convertstat in entries                            # the statistics of `convertdata`
             stat = _read_convertstat(file)
-            haskey(stat, "unreadable") || jldopen(f -> (f["convertstat"] = stat), new, "a+")
+            haskey(stat, "unreadable") || _write_jld2(new, ("convertstat" => stat,); mode="a+")
         end
         checksidecar(true) &&
             _merafile_sidecar(new, contents, last(first(objs)); note=_kept_from_sidecar(file).note)

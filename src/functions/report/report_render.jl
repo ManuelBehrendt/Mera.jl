@@ -25,9 +25,11 @@ render(r::QuickReport, backend::Symbol; kwargs...) = render(r, Val(backend); kwa
 
 render(r::QuickReport, ::Val{:ascii}; io::IO=stdout, verbose::Bool=true) = (_render_ascii(r, io); r)
 
+_save_report(file, r::QuickReport) = _write_jld2(file, ("merareport_version" => 1, "report" => r))
+
 function render(r::QuickReport, ::Val{:jld2}; filename::String="quickreport.jld2", verbose::Bool=true)
     verbose = checkverbose(verbose)
-    JLD2.jldsave(filename; merareport_version=1, report=r)
+    _save_report(filename, r)
     verbose && println("report saved → $filename")
     return filename
 end
@@ -37,14 +39,14 @@ function render(r::QuickReport, ::Val{:file}; prefix::String="quickreport", mode
     verbose = checkverbose(verbose)
     if mode === :bundle
         jld = "$(prefix).jld2"; txt = "$(prefix)_summary.txt"
-        JLD2.jldsave(jld; merareport_version=1, report=r)
+        _save_report(jld, r)
         open(txt, "w") do io; _render_ascii(r, io); end
         verbose && println("report bundle → $jld  +  $txt")
         return (jld2=jld, summary=txt)
     elseif mode === :dir
         mkpath(prefix)
         jld = joinpath(prefix, "report.jld2"); txt = joinpath(prefix, "summary.txt")
-        JLD2.jldsave(jld; merareport_version=1, report=r)
+        _save_report(jld, r)
         open(txt, "w") do io; _render_ascii(r, io); end
         pngs = _save_card_pngs(r, prefix)         # per-card PNGs (needs a Makie backend)
         verbose && println("report dir → $prefix/ (report.jld2 + summary.txt + $(length(pngs)) PNGs)")

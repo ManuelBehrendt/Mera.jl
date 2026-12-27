@@ -2747,6 +2747,8 @@ One file per output holds any number of data types (hydro, particles, gravity, c
 
       * `:write`: create the file, or replace an existing one.
       * `:append`: add a further data type to an existing file. A data type that is already in the file is not replaced; that raises an error.
+
+    When the data do not fit on the disk, the call stops with an error and leaves no incomplete file. An older file is replaced only when the new one is complete, and a file you append to stays as it was.
   * `path::String = "./"`: the folder to write to. It is created if it does not exist.
 
 **Keywords**
@@ -3204,7 +3206,7 @@ convertdata(output::Int, datatypes; path="./", fpath="./", kwargs...)
 
 Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which [`loaddata`](@ref) reads back much faster.
 
-The data types are read and written one after the other, so only one of them is in memory at a time. An existing file of the same name is replaced. A sidecar, `output_XXXXX.jld2.meta.json`, records what the file holds and where it came from ([`sidecar`](@ref)`(false)` stops writing them).
+The data types are read and written one after the other, so only one of them is in memory at a time. The file appears in `fpath` when all of them are in it, and replaces an older file of the same name only then: a conversion that stops early, for example because the disk is full, leaves no incomplete file. A sidecar, `output_XXXXX.jld2.meta.json`, records what the file holds and where it came from ([`sidecar`](@ref)`(false)` stops writing them).
 
 **Arguments**
 

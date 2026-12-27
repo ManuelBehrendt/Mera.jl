@@ -339,17 +339,14 @@ const _COMPRESSION = Dict(
 
 function _export_jld2(file, s::_ExportSet, compress::Bool=false)
     filters = compress ? [JLD2.Shuffle(), JLD2.Deflate(; level=_DEFLATE_LEVEL)] : false
-    JLD2.jldopen(file, "w"; compress=filters) do f
-        for (k, A) in _export_arrays(s)
-            f[k] = collect(A)
-        end
-        f["mera_metadata"] = JSON3.write(_jsonsafe(_export_meta(s)))
-    end
-    return file
+    entries = OrderedDict{String,Any}(string(k) => collect(A) for (k, A) in _export_arrays(s))
+    entries["mera_metadata"] = JSON3.write(_jsonsafe(_export_meta(s)))
+    return _write_jld2(file, entries; compress=filters)
 end
 
 function _export_hdf5(file, s::_ExportSet, compress::Bool=false)
     units = _export_units(s)
+    _need_room(file, sum(sizeof, values(_export_arrays(s)); init=2^20))
     HDF5.h5open(file, "w") do f
         for (k, A) in _export_arrays(s)
             B = collect(A)
@@ -383,7 +380,7 @@ function _export_gzip(f, file)
     try
         f(tmp)
         open(tmp) do io
-            open(file, "w") do out
+            _write_file(file) do out
                 gz = GzipCompressorStream(out)
                 write(gz, io)
                 write(gz, TranscodingStreams.TOKEN_END)
@@ -425,7 +422,7 @@ _csvcell(x) = string(x)
 _csvname(s::AbstractString) = occursin(r"[,\"\n]", s) ? "\"" * replace(s, "\"" => "\"\"") * "\"" : s
 
 function _csv_write(file, names::Vector{String}, cols::Vector, nrows::Int)
-    open(file, "w") do io
+    _write_file(file) do io
         println(io, join(_csvname.(names), ','))
         for r in 1:nrows
             for (c, col) in enumerate(cols)

@@ -54,6 +54,24 @@ file. Copy it again, or write it again with [`savedata`](@ref) or [`convertdata`
 lies next to the file, `readsidecar("output_00300.jld2").status` tells you whether the file is still
 the one that was written.
 
+## "output_00300.jld2 could not be written"
+
+Mera stops when a file does not fit on the disk, and it leaves no incomplete file behind. An older file of
+the same name stays until the new one is complete, so for a moment both need room. Make room, or write to
+another disk.
+
+Up to version 1.12.1 a full disk could go unnoticed: [`savedata`](@ref), [`convertdata`](@ref),
+[`savemap`](@ref), [`exportdata`](@ref) and [`export_vtk`](@ref) could leave a file with missing parts and
+no error. A compressed Mera file cannot be read then, but a file written with `compress=false` and a saved
+map give zeros for the missing parts. On macOS and Linux such a file takes less room on the disk than its
+length says, so this lists the ones in a folder:
+
+```julia
+filter(f -> stat(f).blocks * 512 < filesize(f), readdir("mera_files"; join=true))
+```
+
+On a disk that compresses its files, complete files show up in the list as well.
+
 ## The tutorials point at a folder I don't have
 
 Every tutorial builds its paths from one variable, so you do not have to edit the cells:

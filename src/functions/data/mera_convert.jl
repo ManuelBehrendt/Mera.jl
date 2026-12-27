@@ -382,7 +382,7 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         end
         # moved to its place when complete: the next run would skip a half-written file as converted
         _write_and_replace(new_path) do path
-            ctype === :nothing ? JLD2.save(path, data) : JLD2.save(path, data; compress=ctype)
+            _write_jld2(path, data; compress=ctype)
             checksidecar(sidecar) && _convert_sidecar(path, old_path, data, ctype)
         end
         

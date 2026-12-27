@@ -35,7 +35,7 @@ function _npy_bytes(A::AbstractArray)
     return take!(io)
 end
 
-_write_npy(file::AbstractString, A::AbstractArray) = (write(file, _npy_bytes(A)); file)
+_write_npy(file::AbstractString, A::AbstractArray) = _write_file(io -> write(io, _npy_bytes(A)), file)
 
 # CRC-32 as the zip format needs it (polynomial 0xEDB88320).
 const _CRC32_TABLE = let t = Vector{UInt32}(undef, 256)
@@ -66,7 +66,7 @@ function _write_npz(file::AbstractString, arrays; compress::Bool=false)
     sum(length(d) for (_, d) in entries; init=0) < typemax(UInt32) ||
         throw(ArgumentError("the arrays are larger than 4 GB, which .npz needs zip64 for; use .h5"))
     dosdate = UInt16(0x21)
-    open(file, "w") do io
+    _write_file(file) do io
         offsets = UInt32[]
         crcs = UInt32[]
         packed = UInt32[]                          # bytes of each entry in the archive

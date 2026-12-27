@@ -42,12 +42,7 @@ function export_vtk(
     vertices = [MeshCell(VTKCellTypes.VTK_VERTEX, (i,)) for i in 1:n]
     data     = Pair{String,Array{Float64}}[string(s) => values(s, unit, scalars_log10) for (s, unit) in zip(scalars, scalars_unit)]
     export_vector && push!(data, vector_name => components(vector, vector_unit, vector_log10))
-    vtk_grid(outprefix, points, vertices; compress=compress, ascii=false) do vtk
-        for (name, q) in data
-            vtk[name, VTKPointData()] = q
-        end
-    end
-    file = outprefix * ".vtu"
+    file = _write_vtu(outprefix, points, vertices, data, VTKPointData(); compress=compress)
 
     if verbose
         println("  wrote ", basename(file), " (Size: ", Base.format_bytes(filesize(file)), ")")

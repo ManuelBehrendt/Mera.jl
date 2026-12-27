@@ -1197,7 +1197,7 @@ function savemap(p::DataMapsType, filename::AbstractString; sidecar::Bool=true,
                  verbose::Bool=true)
     verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
-    JLD2.jldsave(fn; meramap = p)
+    _write_jld2(fn, ("meramap" => p,))
     if checksidecar(sidecar)
         result = merge(OrderedDict{String,Any}("format" => "jld2",
                            "layout" => "the Mera map object ($(nameof(typeof(p)))): reload with loadmap"),

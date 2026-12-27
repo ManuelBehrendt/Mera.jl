@@ -419,8 +419,9 @@ end
         walk(Meta.parseall(read(path, String); filename=path)) do ex
             ex isa Expr && ex.head in (:function, :(=)) && length(ex.args) == 2 || return
             sig, body = unwrap(ex.args[1]), ex.args[2]
-            sig isa Expr && sig.head === :call && sig.args[1] in exported || return
-            name = sig.args[1]
+            sig isa Expr && sig.head === :call || return
+            name = Symbol(lstrip(string(sig.args[1]), '_'))      # `_convertdata` does the work of `convertdata`
+            name in exported || return
             :verbose in keywords(sig) && mentions(body, :println, :print, :printtime) &&
                 !mentions(body, :checkverbose) && push!(silent_forgotten, "$name in $(relpath(path, source))")
             :show_progress in keywords(sig) &&
