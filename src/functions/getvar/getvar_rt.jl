@@ -24,18 +24,6 @@ function _rt_np_cgs(dataobject, masked_data, var)
     return [rtd[:unit_pf] / (fr[clamp(l - lmin + 1, 1, length(fr))] * c) for l in lv]
 end
 
-# Fetch a hydro variable aligned to the RT cells (same load); index by the RT mask if one
-# is applied. Errors if the hydro object does not cover the same cell set.
-function _aligned_hydro(hydro_data, var, mask)
-    h = getvar(hydro_data, var)
-    if length(mask) > 1
-        length(h) == length(mask) || error(
-            "getvar (RT+hydro): hydro_data has $(length(h)) cells but the RT mask has $(length(mask)); load hydro_data over the identical cell set (same lmax/ranges).")
-        return h[mask]
-    end
-    return h
-end
-
 function get_data(dataobject::RtDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
@@ -49,8 +37,9 @@ function get_data(dataobject::RtDataType,
     isamr = checkuniformgrid(dataobject, lmax)
     vars_dict = Dict()
 
-    # Check if hydro data is available for combined calculations
+    # Check if hydro data is available for combined calculations: its cells have to be the same
     has_hydro = !isnothing(hydro_data)
+    has_hydro && _check_same_cells(dataobject, hydro_data)
 
     # Early mask application for performance optimization
     if length(mask) > 1
@@ -289,13 +278,11 @@ function get_data(dataobject::RtDataType,
         elseif i == :photoionizations || i == :ionization_balance
             has_hydro || error("getvar :$i needs hydro_data=gethydro(info): RT photoionizations couple to the gas state (n_HI, recombinations).")
             Γ   = getvar(filtered_dataobject, :Gamma_HI, mask=use_mask_in_recursion)
-            nHI = _aligned_hydro(hydro_data, :n_HI, mask)
-            length(Γ) == length(nHI) || error("getvar :$i: rt ($(length(Γ)) cells) and hydro_data ($(length(nHI))) cover different cell sets; load both with the same lmax/ranges.")
-            photoion = Γ .* nHI
+            photoion = Γ .* _from_hydro(hydro_data, :n_HI, mask)
             if i == :photoionizations
                 vars_dict[:photoionizations] = photoion
             else
-                vars_dict[:ionization_balance] = photoion .- _aligned_hydro(hydro_data, :recomb_rate, mask)
+                vars_dict[:ionization_balance] = photoion .- _from_hydro(hydro_data, :recomb_rate, mask)
             end
 
         # Radial distances (for gravity analysis) - code units by default
@@ -341,28 +328,14 @@ function get_data(dataobject::RtDataType,
             y = getvar(filtered_dataobject, :y, center=center, mask=use_mask_in_recursion)
             vars_dict[:ϕ] = @. atan(y, x) * selected_unit
 
-        # Fallback: if variable not found in gravity and hydro data is available, try hydro getvar
+        # Fallback: if variable not found in the RT data and hydro data is available, try hydro getvar
         else
             if has_hydro
                 try
                     # Find the corresponding unit for this variable
                     var_index = findfirst(==(i), vars)
                     var_unit = var_index !== nothing ? units[var_index] : :standard
-                    
-                    # Try to get the variable from hydro data with proper parameters
-                    if length(mask) > 1
-                        # If mask is applied, we need to get the full data first, then apply mask.
-                        # The hydro object must be loaded over the SAME cell set as the RT object.
-                        hydro_result = getvar(hydro_data, i, unit=var_unit,
-                                            center=center, ref_time=ref_time)
-                        length(hydro_result) == length(mask) || error(
-                            "RT getvar hydro-fallback for :$i: hydro_data has $(length(hydro_result)) cells but the RT mask has $(length(mask)); load hydro_data over the identical cell set (same lmax/ranges).")
-                        vars_dict[i] = hydro_result[mask]
-                    else
-                        # No mask, get data directly
-                        vars_dict[i] = getvar(hydro_data, i, unit=var_unit,
-                                            center=center, ref_time=ref_time)
-                    end
+                    vars_dict[i] = _from_hydro(hydro_data, i, mask; unit=var_unit, center=center, ref_time=ref_time)
                 catch e
                     error("Variable :$i not found in RT data and could not be retrieved from hydro data: $(sprint(showerror, e))")
                 end

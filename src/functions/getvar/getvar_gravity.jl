@@ -10,47 +10,37 @@ const _GRAV_FORCE_FROM_ACCEL = Dict(
     :F_magnitude_cylinder => :a_magnitude_cylinder,
 )
 
-# Cell mass from the hydro companion, for the gravity quantities that are extensive (energy,
-# force). Gravity carries no density, so the mass has to come from the hydro object, and the two
-# tables must describe the same cells in the same order: anything else pairs a mass with another
-# cell's potential and returns a plausible wrong number.
+# Gravity and RT data take the mass, the density and other fields of the gas from a hydro object, cell by
+# cell. The two tables must describe the same cells in the same order: anything else pairs a mass with
+# another cell's potential and returns a plausible wrong number.
 #
-# `_grav_check_cells` compares the cell indices themselves rather than just how many there are,
-# because two different cuts can hold the same number of cells. It is one pass over four integer
-# columns, run once per `getvar` call rather than once per quantity, so it costs a fraction of the
-# mass computation it guards.
-function _grav_check_cells(gravity, hydro)
-    ng, nh = length(gravity.data), length(hydro.data)
-    ng == nh || error(
-        "gravity/hydro mismatch: gravity has $ng cells, hydro has $nh. The mass for an energy or " *
-        "a force comes from the hydro object, so both must cover the same cells: load them with " *
-        "the same lmax and ranges, and if you took a subregion, cut both with the same region.")
+# The cell indices themselves are compared rather than just how many there are, because two different cuts
+# can hold the same number of cells. It is one pass over four integer columns, run once per `getvar` call
+# rather than once per quantity, so it costs a fraction of the work it guards.
+function _check_same_cells(dataobject::Union{GravDataType, RtDataType}, hydro::HydroDataType)
+    what = dataobject isa GravDataType ? "gravity" : "RT"
+    n, nh = length(dataobject.data), length(hydro.data)
+    n == nh || error(
+        "$what/hydro mismatch: $what has $n cells, hydro has $nh. The fields of the gas are taken cell " *
+        "by cell from the hydro object, so both must cover the same cells: load them with the same " *
+        "lmax and ranges, and if you took a subregion, cut both with the same region.")
     # A uniform grid carries no `:level`, so compare the columns the data actually has.
-    gcols = propertynames(IndexedTables.columns(gravity.data))
+    cols = propertynames(IndexedTables.columns(dataobject.data))
     hcols = propertynames(IndexedTables.columns(hydro.data))
     for col in (:level, :cx, :cy, :cz)
-        (col in gcols && col in hcols) || continue
-        gc = IndexedTables.select(gravity.data, col)
-        hc = IndexedTables.select(hydro.data, col)
-        gc == hc || error(
-            "gravity/hydro mismatch: both objects have $ng cells but they are not the same cells " *
+        (col in cols && col in hcols) || continue
+        IndexedTables.select(dataobject.data, col) == IndexedTables.select(hydro.data, col) || error(
+            "$what/hydro mismatch: both objects have $n cells but they are not the same cells " *
             "(`:$col` differs). This happens when the two were cut differently, for example a " *
             "subregion taken from one object and not the other. Build both from the same region.")
     end
     return nothing
 end
 
-# The mass itself, computed once per call by the caller and reused for every quantity that needs
-# it. `mask` is applied after, exactly as the hydro fallback below does it.
-function _grav_hydro_mass(hydro_data, mask)
-    m = getvar(hydro_data, :mass)
-    if length(mask) > 1
-        length(m) == length(mask) || error(
-            "gravity/hydro mismatch: hydro has $(length(m)) cells but the mask has $(length(mask)). " *
-            "Load both over the identical cell set (same lmax and ranges).")
-        return m[mask]
-    end
-    return m
+# A field of the gas for the cells that `mask` selects.
+function _from_hydro(hydro_data, var, mask; kwargs...)
+    values = getvar(hydro_data, var; kwargs...)
+    return length(mask) > 1 ? values[mask] : values
 end
 
 function get_data(dataobject::GravDataType,
@@ -72,11 +62,11 @@ function get_data(dataobject::GravDataType,
     # Validate the pairing once per call, not once per quantity: the cells have to match before any
     # mass is taken from them. The mass is then computed at most once and shared by every quantity
     # that needs it, instead of being recomputed in each branch.
-    has_hydro && _grav_check_cells(dataobject, hydro_data)
+    has_hydro && _check_same_cells(dataobject, hydro_data)
     _cell_mass_cache = Ref{Union{Nothing,Vector{Float64}}}(nothing)
     cell_mass() = begin
         if _cell_mass_cache[] === nothing
-            _cell_mass_cache[] = _grav_hydro_mass(hydro_data, mask)
+            _cell_mass_cache[] = _from_hydro(hydro_data, :mass, mask)
         end
         return _cell_mass_cache[]
     end
@@ -391,21 +381,7 @@ function get_data(dataobject::GravDataType,
                     # Find the corresponding unit for this variable
                     var_index = findfirst(==(i), vars)
                     var_unit = var_index !== nothing ? units[var_index] : :standard
-                    
-                    # Try to get the variable from hydro data with proper parameters
-                    if length(mask) > 1
-                        # If mask is applied, we need to get the full data first, then apply mask.
-                        # The hydro object must be loaded over the SAME cell set as the gravity object.
-                        hydro_result = getvar(hydro_data, i, unit=var_unit,
-                                            center=center, ref_time=ref_time)
-                        length(hydro_result) == length(mask) || error(
-                            "gravity getvar hydro-fallback for :$i: hydro_data has $(length(hydro_result)) cells but the mask has $(length(mask)); load hydro_data over the identical cell set (same lmax/ranges).")
-                        vars_dict[i] = hydro_result[mask]
-                    else
-                        # No mask, get data directly
-                        vars_dict[i] = getvar(hydro_data, i, unit=var_unit, 
-                                            center=center, ref_time=ref_time)
-                    end
+                    vars_dict[i] = _from_hydro(hydro_data, i, mask; unit=var_unit, center=center, ref_time=ref_time)
                 catch e
                     error("Variable :$i not found in gravity data and could not be retrieved from hydro data: $(sprint(showerror, e))")
                 end

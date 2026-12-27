@@ -544,6 +544,15 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test getvar(rt, :x,  center=[:bc]) != getvar(rt, :x)
             # generic hydro variable via the hydro_data fallback, aligned to RT cells
             @test getvar(rt, :T_rt, hydro_data=gas) ≈ getvar(gas, :T_rt)
+            odd = isodd.(1:length(rt.data))
+            for v in (:T_rt, :photoionizations, :ionization_balance)
+                @test getvar(rt, v, hydro_data=gas, mask=odd) ≈ getvar(rt, v, hydro_data=gas)[odd]
+            end
+            # the gas must have the same cells, not only as many of them
+            slab(o, x) = subregion(o, :cuboid; xrange=[x, x + 0.25], verbose=false)
+            @test_throws "RT/hydro mismatch: RT has" getvar(rt, :T_rt, hydro_data=slab(gas, 0.0))
+            @test length(slab(rt, 0.0).data) == length(slab(gas, 0.5).data)
+            @test_throws "not the same cells" getvar(slab(rt, 0.0), :photoionizations, hydro_data=slab(gas, 0.5))
             # :sd / :mass on RT must give a clear "no mass" error
             @test_throws ErrorException projection(rt, :sd,   verbose=false, show_progress=false)
             @test_throws ErrorException projection(rt, :mass, verbose=false, show_progress=false)

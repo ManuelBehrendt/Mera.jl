@@ -176,6 +176,12 @@ using Random
             @test (z, y, x) == Tuple(getvar(data, [:x, :y, :z], :kpc; center=[:bc])[k] for k in (:x, :y, :z))
             @test getpositions(data) == getpositions(data; unit=:standard)
             @test getvar(data, [:x, :y]; units=[:pc, :kpc])[:y] == getvar(data, :y; unit=:kpc)
+            # the extent of a part of the box about a centre, in the same order as the positions
+            part = deepcopy(data); part.ranges = [0.2, 0.6, 0.1, 0.55, 0.4, 0.7]; kpc = part.boxlen * part.scale.kpc
+            extent(; kw...) = getextent(part, :kpc; center=[0.5, 0.4, 0.3] .* kpc, center_unit=:kpc, kw...)
+            x, y, z = extent()
+            @test all(x .≈ (-0.3, 0.1) .* kpc) && all(y .≈ (-0.3, 0.15) .* kpc) && all(z .≈ (0.1, 0.4) .* kpc)
+            @test extent(direction=:x) == (z, y, x) && extent(direction=:y) == (z, x, y)
         end
         @test getvelocities(p, :km_s)[3] == getvar(p, :vz, :km_s)
         @test_throws "gravity" getvelocities(d)
@@ -192,6 +198,12 @@ using Random
         @test e == getvar(d, gas, [:x, :gravitational_energy]; units=[:kpc, :erg])[:gravitational_energy]
         m = rand(rng, n) .< 0.3
         @test e[m] == getvar(d, gas, [:ax, :gravitational_energy], [:cm_s2, :erg]; mask=m)[:gravitational_energy]
+        @test getvar(gas, :rho, :nH)[m] == getvar(d, gas, :rho, :nH; mask=m)          # a field of the gas alone
+        # the gas must have the same cells, not only as many of them
+        @test_throws "gravity/hydro mismatch: gravity has" getvar(d, filterdata(gas, Above(:vx, 0.); verbose=false), :rho)
+        moved = construct_datatype(IndexedTables.table(merge(IndexedTables.columns(gas.data), (cx=d.data.columns.cx .+ 1,));
+                                                       pkey=[:level, :cx, :cy, :cz]), gas)
+        @test_throws "not the same cells" getvar(d, moved, :gravitational_energy)
         # a table in place of the one of the object
         @test getvar(g, :rho; filtered_db=filter(r -> r.vx > 0, g.data)) == getvar(g, :rho)[getvar(g, :vx) .> 0]
     end
