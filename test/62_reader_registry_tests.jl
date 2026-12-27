@@ -103,6 +103,36 @@ end
         end
     end
 
+    # The global switches verbose() and showprogress() are applied before a reader is called, so
+    # that every reader follows them, also one that does not ask for them itself.
+    @testset "verbose(false) and showprogress(false) reach a registered reader" begin
+        marker = "__mera_quiet_dummy__"
+        gas = synthetic_clumps(; lmax=4).gas
+        gas.info.simcode = "TALKS"
+        got = Dict{Symbol,Any}()
+        modes = (Mera.verbose_mode, Mera.showprogress_mode)
+        try
+            Mera.register_reader!(:talks; simcodes=["TALKS"], name="Talks", detect=p -> occursin(marker, p),
+                priority=1, select_vars=true,
+                info=(o, path; verbose=true) -> (got[:info] = verbose; gas.info),
+                hydro=(info; verbose=true, show_progress=true, kwargs...) -> (got[:hydro] = (verbose, show_progress); gas),
+                particles=(info; verbose=true, show_progress=true, kwargs...) -> (got[:particles] = (verbose, show_progress); :parts))
+            load() = (info = getinfo(1, marker); gethydro(info); getparticles(info))
+            verbose(nothing); showprogress(nothing)
+            @test occursin("composition", capture_stdout(load))
+            @test got == Dict(:info => true, :hydro => (true, true), :particles => (true, true))
+            quiet = ArgumentsType(verbose=false, show_progress=false)
+            gethydro(gas.info; myargs=quiet)
+            @test got[:hydro] == (false, false)
+            verbose(false); showprogress(false)
+            @test isempty(capture_stdout(load))
+            @test got == Dict(:info => false, :hydro => (false, false), :particles => (false, false))
+        finally
+            verbose(modes[1]); showprogress(modes[2])
+            Mera.unregister_reader!(:talks)
+        end
+    end
+
     # `vars=` is a NAMED parameter of gethydro, so it never lands in `kwargs...`. A frontend
     # only receives it when it declares `select_vars=true`; otherwise gethydro refuses instead
     # of silently handing back every column.

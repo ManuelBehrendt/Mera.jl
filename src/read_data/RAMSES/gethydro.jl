@@ -113,6 +113,9 @@ function gethydro(dataobject::InfoType;
         if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
         if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
         if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
+        if !(myargs.show_progress === missing) && isequal(show_progress, true) show_progress = myargs.show_progress end
+        verbose = checkverbose(verbose)
+        show_progress = checkprogress(show_progress)
 
         lmax < dataobject.levelmax && @warn "gethydro: `lmax` is not applied to the " *
             "$(dataobject.simcode) reader — external readers load all leaf cells; choose the " *

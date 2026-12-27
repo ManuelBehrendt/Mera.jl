@@ -152,9 +152,11 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         quiet = capture_stdout() do; Mera.resolve_los(inclination=60, azimuth=120); end
         @test isempty(strip(quiet))
         # verbose(false) silences it
-        Mera.reset_hints(); Mera.verbose(false)
+        Mera.reset_hints()
+        mode = Mera.verbose_mode
+        Mera.verbose(false)
         off = capture_stdout() do; Mera.resolve_los(theta=5, phi=5); end
-        Mera.verbose(true)
+        Mera.verbose(mode)
         @test isempty(strip(off))
         # and the result itself is unchanged by any of this
         Mera.reset_hints()

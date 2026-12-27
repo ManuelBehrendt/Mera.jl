@@ -111,6 +111,8 @@ function getparticles( dataobject::InfoType;
         if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
         if !(myargs.show_progress === missing) && isequal(show_progress, true) show_progress = myargs.show_progress end
         if !(myargs.lmax === missing) && isequal(lmax, dataobject.levelmax) lmax = myargs.lmax end
+        verbose = checkverbose(verbose)
+        show_progress = checkprogress(show_progress)
 
         # The other named keywords never reach `kwargs...` either. Hand on the ones the reader
         # declares; refuse a value the caller set that the reader cannot honour, instead of

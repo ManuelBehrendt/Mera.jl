@@ -42,6 +42,7 @@ function getinfo(path::String; output::Real=1, namelist::String="", code::Symbol
 end
 
 function getinfo(; output::Real=1, path::String="", namelist::String="", code::Symbol=:auto, verbose::Bool=true, kwargs...)
+    verbose = checkverbose(verbose)
 
     # Multi-code front controller: detect (or honour code=) the simulation code, then
     # delegate to the registered frontend. RAMSES is the built-in default below.
@@ -63,8 +64,6 @@ function getinfo(; output::Real=1, path::String="", namelist::String="", code::S
     isempty(kwargs) || error("[Mera]: getinfo: unsupported keyword argument(s) for RAMSES data: " *
                              join(keys(kwargs), ", ") * ".")
 
-
-    verbose = checkverbose(verbose)
     printtime("",verbose)
 
     info = InfoType()   # predeclare InfoType
