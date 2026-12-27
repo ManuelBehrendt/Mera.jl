@@ -1205,7 +1205,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     xc = Float64.(x_cam[sel]); yc = Float64.(y_cam[sel])
     wfull = gravity_data !== nothing ?
         getvar(gravity_data, dataobject, weighting[1], center=data_centerm) :
-        getvar(dataobject, weighting[1])
+        getvar(dataobject, weighting[1], center=data_centerm)
     wfull = wfull .* weight_scale
     wsel  = Float64.(wfull[sel])
     # `split=true` scales every cell by the fraction of it inside the depth slab. Scaling the
@@ -1659,7 +1659,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if gravity_data !== nothing
                 weightval = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
             else
-                weightval = getvar(dataobject, weighting)
+                weightval = getvar(dataobject, weighting, center=center, center_unit=range_unit)
             end
             if isamr
                 leveldata = select(dataobject.data, :level)
@@ -1675,7 +1675,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if gravity_data !== nothing
                 weightval_full = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
             else
-                weightval_full = getvar(dataobject, weighting)
+                weightval_full = getvar(dataobject, weighting, center=center, center_unit=range_unit)
             end
             weightval = weightval_full[final_mask]
             if isamr

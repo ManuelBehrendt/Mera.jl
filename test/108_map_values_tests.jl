@@ -101,6 +101,16 @@ using Test, Mera, Random, Statistics
         @test picture(center=at) == picture(center=20 .* at, range_unit=:kpc) != picture()
     end
 
+    @testset "a weight counts its distance from the centre too" begin
+        r = getvar(gas, :r_sphere; center=[:bc]); vz = getvar(gas, :vz)
+        above(q) = (s = zeros(8, 8); foreach((c, x) -> s[c[1], c[2]] += x, cells, q); s)
+        for view in ((;), (los=[0., 0., 1.], up=[0., 1., 0.]))
+            m = projection(gas, :vz; weighting=[:r_sphere], center=[:bc], res=8, view..., quiet...).maps[:vz]
+            box = size(m, 1) ÷ 2 .+ (-3:4)                                                   # a tilted map has a margin
+            @test m[box, box] ≈ above(r .* vz) ./ above(r)
+        end
+    end
+
     @testset "a bundle does the same as the keywords" begin
         # `field => value` or `(field => value, other keywords that it needs)`: each one changes the result, and the
         # bundle changes it as the keyword does
