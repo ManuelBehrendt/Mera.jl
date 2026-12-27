@@ -522,6 +522,12 @@ else
             @test all(isfinite, getvar(gas, :by))
             @test maximum(abs.(getvar(gas, :bz))) == 0.0   # no z-field was ever introduced
         end
+        # the field on the cell faces counts in the energies of a clump
+        gas = gethydro(getinfo(outs[end], P, verbose=false), verbose=false, show_progress=false)
+        clump = only(clumpfind(gas, :rho; threshold=0, pos_unit=:standard, linking_length=2gas.boxlen/2^gas.lmin,
+                               boundedness=true).clumps)
+        @test clump.n_members == length(gas.data)
+        @test clump.e_mag ≈ sum(getvar(gas, :e_magnetic, :erg)) > 0
         # the interesting column is bx_dev: it should sit at the machine-epsilon floor forever
         _diag("mhdtube3d", ["time", "bx_dev_centre", "bx_dev_face", "by_min", "by_max", "bz_absmax"], diag)
     end

@@ -761,16 +761,28 @@ end
 # 7-arg form (no velocity) keeps every existing call site working
 Points(x, y, z, m, f, idx, bargs) = Points(x, y, z, m, f, idx, bargs, Float64[], Float64[], Float64[])
 
-# does this object carry cell-centred magnetic field components?
-_has_bfield(obj) = obj isa HydroDataType &&
-    (cn = propertynames(getfield(obj, :data).columns); :bx in cn && :by in cn && :bz in cn)
+_has_columns(obj, names) = names ⊆ propertynames(getfield(obj, :data).columns)
 
-# per-cell magnetic energy (erg) = (B²/8π)·V, with B in Gauss and V in cm³; zeros when no B field
+# The magnetic field: the components at the cell centre, or on the cell faces as RAMSES stores them
+_has_bfield(obj) = _has_columns(obj, (:bx, :by, :bz)) ||
+    _has_columns(obj, (:bx_left, :by_left, :bz_left, :bx_right, :by_right, :bz_right))
+
+# Thermal energy p·V and magnetic energy B²/8π·V (erg) of every row; zeros where the data have none.
+# Gas can also come as particles (moving mesh, SPH): there V = m/ρ, and the rows of stars and dark
+# matter, which have no gas columns, count as zero.
+function _etherm_cgs(obj)
+    obj isa HydroDataType && return getvar(obj, :etherm, :erg)
+    _has_columns(obj, (:rho, :u)) || return zeros(length(getfield(obj, :data)))
+    return _energy_of_gas_particles(obj, getvar(obj, :p, :Ba))
+end
 function _emag_cgs(obj)
     _has_bfield(obj) || return zeros(length(getfield(obj, :data)))
-    bx = getvar(obj, :bx, :Gauss); by = getvar(obj, :by, :Gauss); bz = getvar(obj, :bz, :Gauss)
-    V = getvar(obj, :volume, :cm3)
-    return @. (bx^2 + by^2 + bz^2) / (8π) * V
+    obj isa HydroDataType && return getvar(obj, :e_magnetic, :erg)
+    return _energy_of_gas_particles(obj, getvar(obj, :pmag, :Ba))
+end
+function _energy_of_gas_particles(obj, energy_density)
+    e = energy_density .* getvar(obj, :mass, :g) ./ getvar(obj, :rho, :g_cm3)
+    return ifelse.(isfinite.(e), e, 0.0)
 end
 
 function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
@@ -798,8 +810,8 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
     if need_energy   # cgs arrays for energy / virial analysis
         mg = getvar(obj, :mass, :g)[idx]
         vv = getvar(obj, [:vx, :vy, :vz], :cm_s)
-        et = obj isa HydroDataType ? getvar(obj, :etherm, :erg)[idx] : zeros(length(idx))
-        em = _emag_cgs(obj)[idx]                                                     # magnetic energy (erg), 0 if no B
+        et = _etherm_cgs(obj)[idx]
+        em = _emag_cgs(obj)[idx]
         poscm = getunit(obj.info, :cm) / getunit(obj.info, pos_unit)   # pos_unit → cm
         eps2 = (Float64(softening) * poscm)^2                                        # ε² in cm²
         bargs = (mg=mg, vx=vv[:vx][idx], vy=vv[:vy][idx], vz=vv[:vz][idx], et=et, em=em, poscm=poscm,
@@ -1116,8 +1128,9 @@ centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max membe
 COM) — positions in `pos_unit`, mass in `mass_unit`.
 
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
-  (thermal, gas), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag
-  (`e_kin + e_therm < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is
+  (thermal, gas), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
+  `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`).
+  `bound_only=true` keeps only self-bound clumps. The potential is
   set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to
   `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut
   1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
@@ -1573,7 +1586,7 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
             append!(mg, getvar(o, :mass, :g)[ix])
             vv = getvar(o, [:vx, :vy, :vz], :cm_s)
             append!(bvx, vv[:vx][ix]); append!(bvy, vv[:vy][ix]); append!(bvz, vv[:vz][ix])
-            append!(bet, o isa HydroDataType ? getvar(o, :etherm, :erg)[ix] : zeros(length(ix)))
+            append!(bet, _etherm_cgs(o)[ix])
             append!(bem, _emag_cgs(o)[ix])
             poscm = getunit(o.info, :cm) / getunit(o.info, pos_unit); Gc = o.info.constants.G
         end
