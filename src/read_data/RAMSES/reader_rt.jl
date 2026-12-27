@@ -252,7 +252,7 @@ function getrtdata(dataobject::InfoType,
                     current = Threads.atomic_add!(progress_counter, 1)
                     _progress_update!(progress_bar, current)
                 end
-                println("Error processing file $icpu: $e")
+                println("Error processing file $icpu: $(sprint(showerror, e))")
                 rethrow(e)
             end
             

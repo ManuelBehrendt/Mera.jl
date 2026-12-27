@@ -408,7 +408,7 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
             safe_println("  ✗ OUT OF MEMORY: $(basename(old_path)) - Consider reducing thread count or processing in smaller batches")
         else
             # General conversion error - log for debugging
-            safe_println("  ✗ FAILED to convert $(basename(old_path)): $e")
+            safe_println("  ✗ FAILED to convert $(basename(old_path)): $(sprint(showerror, e))")
         end
         return false  # Signal conversion failure
     end

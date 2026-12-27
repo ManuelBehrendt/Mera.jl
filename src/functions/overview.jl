@@ -728,160 +728,92 @@ end
 
 
 """
-#### Get the existing simulation snapshots in a given folder
-- returns field `outputs` with Array{Int,1} containing the output-numbers of the existing simulations
-- returns field `miss` with Array{Int,1} containing the output-numbers of empty simulation folders
-- returns field `path` as String
+    checkoutputs(path="./"; verbose=true) -> CheckOutputNumberType
+
+List the outputs of the simulation in the folder `path`: every folder named `output_` and a number.
+
+Returns an object with the fields
+- `outputs`: the numbers of the outputs that hold an info file, so Mera can read them,
+- `miss`: the numbers of the folders without an info file, left by a run that stopped while writing,
+- `path`: the folder that was searched.
+
+`verbose=false` returns the lists without printing the summary.
 
 ```julia
-checkoutputs(path::String="./"; verbose::Bool=true)
-return CheckOutputNumberType
+N = checkoutputs("/path/to/simulation");
+N.outputs           # e.g. [1, 2, 3]
+N.miss
 ```
 
-#### Examples
-```julia
-# Example 1:
-# look in current folder
-julia> N = checkoutputs();
-julia> N.outputs
-julia> N.miss
-julia> N.path
-
-# Example 2:
-# look in given path
-# without any keyword
-julia>N = checkoutputs("simulation001");
-```
-
+See also [`checksimulations`](@ref), [`getinfo`](@ref).
 """
 function checkoutputs(path::String="./"; verbose::Bool=true)
-
     verbose = checkverbose(verbose)
-    if path == "" || path == " "
-        path = "./"
+    strip(path) == "" && (path = "./")
+
+    found = CheckOutputNumberType(Int[], Int[], path)
+    for folder in readdir(path)
+        m = match(r"^output_(\d+)$", folder)
+        (m === nothing || !isdir(joinpath(path, folder))) && continue
+        number = parse(Int, m[1])
+        push!(isfile(createpath(number, path).info) ? found.outputs : found.miss, number)
     end
-    
-    folder = readdir(path)
+    sort!(found.outputs); sort!(found.miss)
 
-    # filter "output_" - names
-    ftrue = occursin.("output_", folder)
-    folder = folder[ftrue]
-
-    # create full path to supposed folders
-    output_path = joinpath.(path,folder)
-
-    # filter real folders
-    folder = folder[isdir.(output_path)]
-
-    # get existing output numbers
-    missing_outputs = Int[]
-    existing_outputs = Int[]
-    Nfolders = length(folder)
-    if Nfolders > 0
-        Noutputs_string = [folder[x][8:end] for x in 1:Nfolders]
-        Noutputs = parse.(Int, Noutputs_string)
-
-        # find missing output numbers
-        maxoutput = maximum(Noutputs)
-        #expected_outputs = 1:maxoutput
-        for Nout in Noutputs
-            fnames = createpath(Nout, path)
-            isinfofile = isfile(fnames.info)
-            if isinfofile
-                append!(existing_outputs, Nout)
-            else
-                append!(missing_outputs, Nout)
-            end
-        end
-    end
-
-    if verbose
-        N_exist = length(existing_outputs)
-        if N_exist !=0
-            Min_exist = minimum(existing_outputs)
-            Max_exist = maximum(existing_outputs)
-
-            N_miss = length(missing_outputs)
-
-            println( "Outputs - existing: $N_exist betw. $Min_exist:$Max_exist - missing: $N_miss")
-        else
-            println( "Outputs - 0")
-        end
-        println()
-    end
-    return CheckOutputNumberType(existing_outputs, missing_outputs, path)
+    verbose && println(_outputs_summary(found), "\n")
+    return found
 end
+
+function _outputs_summary(N::CheckOutputNumberType)
+    isempty(N.outputs) && isempty(N.miss) && return "Outputs - 0"
+    between = isempty(N.outputs) ? "" : " betw. $(minimum(N.outputs)):$(maximum(N.outputs))"
+    return "Outputs - existing: $(length(N.outputs))$between - missing: $(length(N.miss))"
+end
+
 """
-    checksimulations(path="."; verbose=true, filternames=String[]) -> Dict
+    checksimulations(path="./"; verbose=true, filternames=String[]) -> Dict
 
-Scan `path` for simulation folders and report which outputs each one holds.
+List every simulation in the folder `path` with the outputs it holds.
 
-Where [`checkoutputs`](@ref) inspects a single simulation, this walks a directory of them — the
-view you want when a project directory holds many runs and you need to know what is on disk
-before loading anything. `filternames` restricts the scan to named subfolders.
+[`checkoutputs`](@ref) looks at one simulation, this function at a folder of them: the view you
+want when a project folder holds many runs and you need to know what is on the disk before loading
+anything. Subfolders without outputs are left out, and so are those named in `filternames`.
+
+Returns a dictionary that counts the simulations from 1, like the printed list. Each entry has the
+name of the folder, `name`, and the result of `checkoutputs`, `N`. `verbose=false` returns it
+without printing the list.
 
 ```julia
-checksimulations("/data/simulations")               # every run under the folder
-checksimulations("/data", filternames=["mw_L10"])   # just one
+sims = checksimulations("/data/simulations");            # every run in this folder
+sims[1].name, sims[1].N.outputs
+checksimulations("/data", filternames=["old_tests"]);    # without this subfolder
 ```
 
 See also [`checkoutputs`](@ref), [`storageoverview`](@ref).
 """
 function checksimulations(path::String="./"; verbose::Bool=true, filternames=String[])
-
     verbose = checkverbose(verbose)
-    
-    fulldirpaths=filter(isdir,readdir(path,join=true))
-    dirnames=basename.(fulldirpaths)
 
-    # filter folders
-    filter!(e->e ≠ ".ipynb_checkpoints",dirnames)
-    if length(filternames) != 0
-        for ifnames in filternames
-            filter!(e->e ≠ ifnames,dirnames)
-        end
-    end
-
-    # check folders for simulation outputs
     sims = Dict()
-    namesize = 0
-    for (i, idir) in enumerate(dirnames)
-        ipath = joinpath(path, idir)
-        N = checkoutputs(ipath, verbose=false)
-        if length(N.outputs) !=0 || length(N.miss) !=0
-            sims[i] = (name=idir, N=N)
-            if length(idir) > namesize
-                namesize = length(idir)
-            end
+    for folder in readdir(path)
+        (startswith(folder, ".") || folder in filternames || !isdir(joinpath(path, folder))) && continue
+        N = try
+            checkoutputs(joinpath(path, folder); verbose=false)
+        catch e
+            e isa Base.IOError || rethrow()              # a folder that this user may not read
+            continue
         end
+        isempty(N.outputs) && isempty(N.miss) || (sims[length(sims) + 1] = (name=folder, N=N))
     end
 
     if verbose
-        if length(sims) != 0
-            for i = 1:length(sims)
-                isim = sims[i]
-                N_exist = length(isim.N.outputs)
-                Min_exist = minimum(isim.N.outputs)
-                Max_exist = maximum(isim.N.outputs)
-
-                N_miss = length(isim.N.miss)
-                lname = length(isim.name)
-                namediff = namesize-lname
-                emptyspace = ""
-                if namediff > 0
-                    for i = 1: namediff
-                        emptyspace *= " "
-                    end
-                end
-                println("Sim $i \t", isim.name, emptyspace,  "\t - Outputs - existing: $N_exist betw. $Min_exist:$Max_exist - missing: $N_miss")
-            end
-        else
-            println("no simulation data found" )
+        isempty(sims) && println("no simulation data found")
+        width = maximum(length(sim.name) for sim in values(sims); init=0)
+        for i in 1:length(sims)
+            println("Sim $i \t", rpad(sims[i].name, width), "\t - ", _outputs_summary(sims[i].N))
         end
         println()
     end
-
-
     return sims
 end
 

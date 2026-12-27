@@ -638,3 +638,44 @@ end  # outer testset
     @test_throws ErrorException shellregion(cl, :cylinder; radius=[0.1, 0.4], height=0.2,
                                             center=[0., 0., 0.], range_unit=:standard, verbose=false)
 end
+
+@testset "the outputs of a run, and the runs of a folder (data-free)" begin
+    folder = mktempdir()
+    # an output is a folder output_NNNNN; without its info file it was not written completely
+    function output(run, n; complete=true)
+        out = mkpath(joinpath(folder, run, "output_" * lpad(n, 5, '0')))
+        complete && touch(joinpath(out, "info_" * lpad(n, 5, '0') * ".txt"))
+    end
+    mkpath(joinpath(folder, "a_no_simulation"))                      # no output: not a simulation
+    output("b_run", 3); output("b_run", 12); output("b_run", 13; complete=false)
+    mkpath(joinpath(folder, "b_run", "output_00003_copy"))           # these are no outputs either
+    mkpath(joinpath(folder, "b_run", "old_output_00001"))
+    touch(joinpath(folder, "b_run", "output_00014"))
+    mkpath(joinpath(folder, ".hidden", "output_00001"))
+    output("c_broken", 1; complete=false)
+    output("d_long_name", 7)
+
+    N = checkoutputs(joinpath(folder, "b_run"); verbose=false)
+    @test N.outputs == [3, 12] && N.miss == [13] && N.path == joinpath(folder, "b_run")
+    mode = Mera.verbose_mode
+    try
+        verbose(nothing)
+        @test capture_stdout(() -> checkoutputs(joinpath(folder, "b_run"))) == "Outputs - existing: 2 betw. 3:12 - missing: 1\n\n"
+        @test capture_stdout(() -> checkoutputs(joinpath(folder, "a_no_simulation"))) == "Outputs - 0\n\n"
+
+        # the simulations count from 1, in the printed list and in the result
+        sims = Dict()
+        text = capture_stdout(() -> (sims = checksimulations(folder)))
+        @test sort(collect(keys(sims))) == [1, 2, 3]
+        @test [sims[i].name for i in 1:3] == ["b_run", "c_broken", "d_long_name"]
+        @test sims[1].N.outputs == [3, 12] && sims[3].N.outputs == [7]
+        @test occursin("Sim 1 \tb_run      \t - Outputs - existing: 2 betw. 3:12 - missing: 1", text)
+        @test occursin("Sim 2 \tc_broken   \t - Outputs - existing: 0 - missing: 1", text)
+        @test occursin("no simulation data found", capture_stdout(() -> checksimulations(joinpath(folder, "a_no_simulation"))))
+        # `filternames` leaves folders out
+        fewer = checksimulations(folder; verbose=false, filternames=["b_run"])
+        @test [fewer[i].name for i in 1:2] == ["c_broken", "d_long_name"]
+    finally
+        verbose(mode)
+    end
+end

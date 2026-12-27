@@ -407,7 +407,7 @@ function get_data(dataobject::GravDataType,
                                             center=center, ref_time=ref_time)
                     end
                 catch e
-                    error("Variable :$i not found in gravity data and could not be retrieved from hydro data. Error: $e")
+                    error("Variable :$i not found in gravity data and could not be retrieved from hydro data: $(sprint(showerror, e))")
                 end
             else
                 # `:mass` is the common case, because it is the default weight of profile, pdf

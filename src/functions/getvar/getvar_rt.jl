@@ -364,7 +364,7 @@ function get_data(dataobject::RtDataType,
                                             center=center, ref_time=ref_time)
                     end
                 catch e
-                    error("Variable :$i not found in RT data and could not be retrieved from hydro data. Error: $e")
+                    error("Variable :$i not found in RT data and could not be retrieved from hydro data: $(sprint(showerror, e))")
                 end
             else
                 error("Variable :$i not found in RT data. Consider providing the hydro_data keyword argument to access hydro variables.")
