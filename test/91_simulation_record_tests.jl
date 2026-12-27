@@ -109,6 +109,16 @@ const _J91 = Mera.JSON3
         @test haskey(Mera._reader(:ramses).funcs, :physics)
     end
 
+    @testset "a path that ends with a separator still names its folder (data-free)" begin
+        # joinpath(..., "") ends with the separator of the system, which is a backslash on Windows
+        for path in ("mw", "runs/mw", "runs/mw/", joinpath("runs", "mw", ""), abspath("mw", ""))
+            @test Mera._folder_name(path) == "mw"
+        end
+        @test Mera._sidecar_simpath(joinpath("data", "runs", "mw", ""), true) == joinpath("...", "runs", "mw")
+        info = InfoType(); info.path = joinpath("runs", "mw", "")
+        @test Mera._sc_snapshot_of(Dict("simulation_path" => info.path, "output" => 3)) == "mw/output_00003"
+    end
+
     @testset "a code without a grid has no refinement levels (data-free)" begin
         stub(code) = (i = Mera.InfoType(); i.simcode = code; i.levelmin = 7; i.levelmax = 12; i.boxlen = 1.0; i)
         Mera.register_reader!(:record_particles; simcodes=["RECORD_PART"], particles = i -> nothing)

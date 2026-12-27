@@ -140,7 +140,7 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
     t = isfile(toml) ? TOML.parsefile(toml) : Dict{String,Any}()
     blank(v) = v === nothing || (v isa AbstractString && isempty(strip(v)))
     pick(kw, key) = kw !== nothing ? kw : (v = get(t, key, nothing); blank(v) ? nothing : v)
-    title = something(pick(title, "title"), basename(rstrip(abspath(dir), '/')))
+    title = something(pick(title, "title"), _folder_name(abspath(dir)))
     description = pick(description, "description")
     creators = something(pick(creators, "creators"), Any[])
     license = pick(license, "license")
@@ -320,7 +320,7 @@ function meraproject(dir::AbstractString; title=nothing, ai::Bool=true, verbose:
     isfile(joinpath(dir, "Project.toml")) &&
         throw(ArgumentError("\"$dir\" already has a Project.toml; meraproject does not change an existing project"))
     mkpath(dir)
-    title = something(title, basename(rstrip(abspath(dir), '/')))
+    title = something(title, _folder_name(abspath(dir)))
     v = pkgversion(@__MODULE__)
     uuid = Base.PkgId(@__MODULE__).uuid
     write(joinpath(dir, "Project.toml"), """
@@ -361,7 +361,7 @@ function meraproject(dir::AbstractString; title=nothing, ai::Bool=true, verbose:
 
         ## First run
 
-            cd $(basename(rstrip(abspath(dir), '/')))
+            cd $(_folder_name(abspath(dir)))
             julia --project=.
             ] instantiate
 

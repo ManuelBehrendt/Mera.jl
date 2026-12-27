@@ -716,6 +716,9 @@ end
 
 
 
+# The name of a folder, the last part of its path, also where the path ends with a separator.
+_folder_name(path) = last(splitpath(string(path)))
+
 #todo: define file type?
 function skiplines(file, nlines::Int)
     for i=1:nlines

@@ -612,7 +612,7 @@ function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_to
             found = try
                 _files_in_folder(attachment_folder, file_pattern)
             catch e
-                msg = msg * "\n\n⚠️ Warning: Could not read attachment folder: $(basename(rstrip(attachment_folder, '/'))) (Error: $e)"
+                msg = msg * "\n\n⚠️ Warning: Could not read attachment folder: $(_folder_name(attachment_folder)) (Error: $e)"
                 String[]
             end
             kind = file_pattern == _IMAGE_FILES ? "image files" : "files"

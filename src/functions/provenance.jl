@@ -302,7 +302,7 @@ these pages are rendered. It also hides the hint that Mera has uncommitted chang
 show what a user of the release sees.
 """
 provenance_string(p::Provenance) =
-    "Mera v$(p.mera_build) | $(basename(rstrip(p.path, '/')))/output_$(lpad(p.output, 5, '0')) " *
+    "Mera v$(p.mera_build) | $(_folder_name(p.path))/output_$(lpad(p.output, 5, '0')) " *
     "| $(p.cosmological ? "z=$(round(p.redshift, sigdigits=5))" : _prov_age(p)) " *
     "| L=$(p.boxlen) ndim=$(p.ndim) lmin=$(p.levelmin) lmax=$(p.levelmax) | $(p.scale_type)"
 provenance_string(x) = provenance_string(provenance(x))
