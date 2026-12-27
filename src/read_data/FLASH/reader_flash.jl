@@ -6,14 +6,14 @@
 # block-structured AMR octree: a fixed `nxb×nyb×nzb` cell block per node, with a per-block
 # `refine level` (1-based), physical `bounding box`, and a `node type` (== 1 marks a LEAF).
 # Only the leaf blocks carry real data; they are read into the SAME Mera structs the RAMSES
-# reader produces — a `HydroDataType` whose cells follow Mera's `(:level,:cx,:cy,:cz,<vars…>)`
-# convention — so the whole analysis layer runs unchanged. A run on a uniform grid has one block
+# reader produces, a `HydroDataType` whose cells follow Mera's `(:level,:cx,:cy,:cz,<vars…>)`
+# convention, so the whole analysis layer runs unchanged. A run on a uniform grid has one block
 # per process, all leaves of level 1.
 #
 # Coordinate translation: the root cells (refine level 1) lie on level `base` of Mera's box, the
 # smallest cube of 2^base cells per side that holds the domain, so a cell at FLASH refine level `L`
 # maps to Mera level  base + (L-1). A leaf block's lower corner gives its global cell offset on that
-# level lattice; cx = offset + a (a = 1…nxb, 1-based) — the same convention the RAMSES/PLUTO/Athena++
+# level lattice; cx = offset + a (a = 1…nxb, 1-based), the same convention the RAMSES/PLUTO/Athena++
 # readers use.
 #
 # Scope (v1): 3-D Cartesian, hydro and cell-centred MHD fields. FLASH data are typically CGS;

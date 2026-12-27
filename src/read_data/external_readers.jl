@@ -125,7 +125,7 @@ end
 
 # A fully-initialised, empty DescriptorType for the external readers. RAMSES fills the descriptor
 # from its files; the non-RAMSES codes have none, but the fields must still be DEFINED (not left as
-# `new()` undefined refs) so downstream code — e.g. savedata's `check_datasource` — can read them.
+# `new()` undefined refs) so downstream code, e.g. savedata's `check_datasource`, can read them.
 # A code that writes no physical units into its output (PLUTO, Athena++, a bare AMReX plotfile):
 # say so at getinfo, as the reader does when it has to assume γ, instead of computing quietly in
 # code units. Silent when the user passed any unit, or with verbose=false.

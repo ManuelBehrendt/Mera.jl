@@ -2,8 +2,8 @@
 # Athena++ reader (HDF5 ".athdf")
 #
 # A frontend for the Athena++ code (Stone et al. 2020). Reads an Athena++ HDF5 snapshot
-# (`<basename>.outN.NNNNN.athdf`) — a set of logically-Cartesian MeshBlocks, each at an AMR
-# `level` and `LogicalLocation` — into the SAME Mera structs the RAMSES reader produces: a
+# (`<basename>.outN.NNNNN.athdf`), a set of logically-Cartesian MeshBlocks, each at an AMR
+# `level` and `LogicalLocation`, into the SAME Mera structs the RAMSES reader produces: a
 # `HydroDataType` whose cells follow Mera's `(:level, :cx, :cy, :cz, <vars…>)` convention, so
 # the whole analysis layer (getvar / projection / profiles / subregion / filterdata / clumpfind)
 # runs unchanged.
@@ -13,7 +13,7 @@
 #     ramses_level = level of the root grid + L       # the smallest cube of 2^level cells per side
 #                                                     # that holds the root grid (`_enclosing_cube`)
 #     cx = l1·nx1 + a   (a = 1…nx1, 1-based)          # global index on the level-L cell lattice
-# — the same 1-based level-lattice indexing the PLUTO/RAMSES uniform-grid readers use. The file also
+# the same 1-based level-lattice indexing the PLUTO/RAMSES uniform-grid readers use. The file also
 # holds the edges of every block (`x1f`, …), which `_athena_blocks` checks this rule against.
 #
 # Scope (v1): 3-D Cartesian, hydro (and MHD cell-centred fields). Variables are mapped from the

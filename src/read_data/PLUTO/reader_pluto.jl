@@ -3,7 +3,7 @@
 #
 # A frontend for the PLUTO code (Mignone et al.). Reads PLUTO's static-grid output
 # (grid.out + dbl.out + data.NNNN.dbl) into the SAME Mera structs the RAMSES reader
-# produces — a uniform-grid HydroDataType with columns (:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p).
+# produces: a uniform-grid HydroDataType with columns (:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p).
 # The analysis layer (getvar/projection/profiles/…) then works unchanged.
 #
 # Scope (v1): 3-D, Cartesian, one uniform grid whose cells are cubes. The domain sits in the
@@ -100,7 +100,7 @@ function detect_simcode(path::String)
     (isfile(path) && _is_flash_h5(path)) && return :flash
     (isfile(joinpath(path, "grid.out")) && isfile(joinpath(path, "dbl.out"))) && return :pluto
     isdir(path) && any(f -> endswith(lowercase(f), ".athdf"), readdir(path)) && return :athena
-    # FLASH: extensionless `*hdf5_plt_cnt_*` / `*hdf5_chk_*` — peek to confirm (vs. Chombo HDF5)
+    # FLASH: extensionless `*hdf5_plt_cnt_*` / `*hdf5_chk_*`, peek to confirm (vs. Chombo HDF5)
     if isdir(path)
         for c in _flash_files(path)[1]
             _is_flash_h5(joinpath(path, c)) && return :flash
@@ -212,7 +212,7 @@ a `gamma` entry in `pluto.ini`, else a number assigned in the problem's `init.c`
 (`g_gamma = 1.4;`), else 5/3 with a note.
 
 **Units.** PLUTO writes data in **code units** and does not store its `UNIT_*` constants in
-the output, so by default the run is treated as dimensionless (`unit_* = 1`) — Mera's scale
+the output, so by default the run is treated as dimensionless (`unit_* = 1`). Mera's scale
 system still works, but physical conversions like `:kpc`/`:Msol` are only meaningful if you
 supply the run's CGS units. Pass PLUTO's `UNIT_LENGTH`, `UNIT_DENSITY`, `UNIT_VELOCITY` (the
 `unit_length`/`unit_density`/`unit_velocity` keywords, in **CGS**) for a dimensional run and
@@ -282,7 +282,7 @@ end
     gethydro_pluto(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> HydroDataType
 
 Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision) described
-by `info` (from [`getinfo_pluto`](@ref)) into a uniform-grid `HydroDataType` — columns
+by `info` (from [`getinfo_pluto`](@ref)) into a uniform-grid `HydroDataType` with columns
 `(:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p)`, the same schema the RAMSES uniform-grid reader produces,
 so the whole analysis layer works on it unchanged.
 
@@ -346,14 +346,14 @@ end
     getparticles_pluto(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> PartDataType
 
 Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an
-ASCII `#` header) described by `info` into a Mera `PartDataType` — columns `:x,:y,:z, :id,
+ASCII `#` header) described by `info` into a Mera `PartDataType` with columns `:x,:y,:z, :id,
 :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs
 unchanged. A field with several values per particle gives one column each (`:color_1`, `:color_2`, …).
 Positions are in code length and measured from the lower corner of the domain, as the gas cells are.
 
 `xrange`/`yrange`/`zrange` with `center` and `range_unit` select a sub-box, with the same
 semantics as [`gethydro_pluto`](@ref): a particle is kept when its position lies inside the
-box-normalised range. `vars` is not supported — every field in the file is returned.
+box-normalised range. `vars` is not supported: every field in the file is returned.
 
 Cosmic-ray and dust particles carry a `:mass`, Lagrangian ones do not: for those the mass-weighted
 reductions (`msum`, `center_of_mass`, default projection weighting) have no input.
@@ -365,7 +365,7 @@ function getparticles_pluto(info::InfoType;
     verbose = checkverbose(verbose)
     # `vars` arrives from the generic getparticles router. Column selection is not implemented
     # for PLUTO particle files (they are small and single-file), so refuse rather than accept
-    # and ignore it — silently swallowing keywords is what this reader used to do with the
+    # and ignore it: silently swallowing keywords is what this reader used to do with the
     # spatial ranges, and it hid the fact that a sub-box request returned the whole domain.
     (vars === :all || vars == [:all]) || throw(ArgumentError(
         "getparticles_pluto: column selection (vars=$vars) is not supported for PLUTO particle " *
