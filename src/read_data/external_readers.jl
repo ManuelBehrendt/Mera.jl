@@ -195,3 +195,18 @@ end
 
 # apply a keep-mask to a list of equal-length columns
 _select_cols(cols::AbstractVector, keep::BitVector) = Any[c[keep] for c in cols]
+
+# What the columns of these codes measure, for the check of the units and for :SI and :cgs. Names that stand for
+# different things are left out: :eint is per mass in FLASH and per volume in Quokka.
+merge!(_QTY_REF_UNIT, Dict(quantity => unit for (unit, quantities) in (
+    :cm    => (:hsml, :subfind_hsml),
+    :g     => (:minit, :highresgasmass),
+    :g_cm3 => (:subfind_density, :subfind_dmdensity),
+    :cm_s  => (:subfind_veldisp,),
+    :erg_g => (:u, :gpot),
+) for quantity in quantities))
+union!(_QTY_DIMENSIONLESS, (:ne, :nh, :aform, :xe, :xH2II, :xH3II, :xHeII, :xCII, :xCO, :xCHx, :xOHx, :xHCOII, :xOII, :xSiII))
+
+# The temperature that a code writes, :temp (FLASH, the GADGET family) or :temperature (AMReX), is a column in K
+foreach(name -> _QTY_PHYSICAL[name] = _QTY_PHYSICAL[:T_rt], (:temp, :temperature))
+_is_stored_in_kelvin(info::InfoType, quantity::Symbol) = quantity in (:temp, :temperature) && info.simcode != "RAMSES"

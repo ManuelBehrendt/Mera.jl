@@ -244,6 +244,7 @@ const _FLASH_BOX = [((0., 0., 0.), (1., 1., 1.), 1, 1)]                         
         gas = gethydro(info, verbose=false)
         @test getvar(gas, :rho, :g_cm3)[1] ≈ 1e-27 && getvar(gas, :vx, :km_s)[1] ≈ 100
         @test getvar(gas, :p, :Ba)[1] ≈ 1e-13 && getvar(gas, :temp)[1] ≈ 1e6
+        @test getvar(gas, :temp, :K)[1] ≈ 1e6 && getvar(gas, [:rho, :temp], :SI)[:temp][1] ≈ 1e6      # in K as stored
         @test getvar(gas, :cellsize, :kpc)[1] ≈ 250 rtol=1e-3                    # 1 Mpc comoving, 2 cells, a = 0.5
     end
 

@@ -483,6 +483,12 @@ end
         @test c.families.lowres  == [3]
 
         @test_throws "is not a known unit" contamination(S.part, S.center, S.radius; range_unit=:kpcc, verbose=false)
+        for (system, unit) in (:SI => :m, :cgs => :cm)
+            box = info.boxlen * getunit(info, unit)
+            named = contamination(S.part, S.center .* box, S.radius * box; range_unit=unit, verbose=false)
+            @test named.d_nearest ≈ 2.85 * S.radius * box
+            @test isequal(contamination(S.part, S.center .* box, S.radius * box; range_unit=system, verbose=false).d_nearest, named.d_nearest)
+        end
         middle = contamination(S.part, [:bc], 0.1; verbose=false)              # the box centre by its name
         @test isequal(contamination(S.part, :bc, 0.1; verbose=false).d_nearest, middle.d_nearest)
     end

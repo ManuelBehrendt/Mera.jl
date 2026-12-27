@@ -337,6 +337,8 @@ end
         r1 = sf_threshold(i1)
         @test r1.value ≈ 0.05 * 0.6774^2 && r1.unit === :nH
         @test sf_threshold(i1; unit=:g_cm3).value ≈ r1.value / i1.scale.nH * i1.scale.g_cm3
+        @test sf_threshold(i1; unit=:cgs) == sf_threshold(i1; unit=:g_cm3)
+        @test sf_threshold(i1; unit=:SI).unit === :kg_m3
         @test r1.method === :parameter
         i1.simcode = "GIZMO"                               # GIZMO takes ρ/m_p in cm⁻³
         @test sf_threshold(i1).value ≈ 0.05 * 0.76

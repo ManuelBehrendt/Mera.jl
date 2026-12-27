@@ -157,6 +157,16 @@ _rows(info; kw...) = length(getparticles(info; verbose=false, show_progress=fals
         @test getvar(p, :mass) == [2, 2, 2, 1, 1, 1] && all(getvar(p, :vx) .≈ sqrt(a))      # peculiar velocities
         @test getvar(p, :temp)[1:3] == fill(2.0e4, 3) && getvar(p, :minit)[4:6] == fill(1.5, 3)
         @test getvar(p, :u)[1:3] == fill(100.0, 3)
+        # :temp is in K as the file has it: :K, :SI and :cgs change nothing, a unit of another kind is an error
+        @test all(u -> isequal(getvar(p, :temp, u), getvar(p, :temp)), (:K, :SI, :cgs))
+        @test_throws "is in K already" getvar(p, :temp, :km_s)
+        si, cgs = (getvar(p, [:rho, :u, :minit], system) for system in (:SI, :cgs))
+        @test si[:u][1] ≈ 100 * info.scale.m_s^2 && cgs[:u][1] ≈ 100 * info.scale.cm_s^2
+        @test si[:minit][4] ≈ 1.5 * info.unit_m / 1e3 && cgs[:minit][4] ≈ 1.5 * info.unit_m
+        @test isequal(si[:rho], getvar(p, :rho, :kg_m3)) && isequal(cgs[:rho], getvar(p, :rho, :g_cm3))
+        side = info.boxlen * getunit(info, :length, :SI)
+        half = getparticles(info; xrange=[0, side / 2], range_unit=:SI, verbose=false, show_progress=false)
+        @test isequal(getvar(half, :x), filter(<=(info.boxlen / 2), getvar(p, :x)))
         # OWLS: no Time in the Header, and an InternalEnergy with a power of the scale factor in it
         owls = mktempdir()
         fn = _write_snapshot(joinpath(owls, "snap_012.hdf5"), Dict(0 => gas); groups=("Units" => units,), Time=nothing,

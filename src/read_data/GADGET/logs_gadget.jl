@@ -559,6 +559,7 @@ sf_threshold(info, gas; method=:measured)       # exact, from cells with sfr > 0
 function sf_threshold(info::InfoType, data=nothing; method::Symbol=:auto, unit::Symbol=:nH)
     method in (:auto, :parameter, :measured) ||
         throw(ArgumentError("sf_threshold: method must be :auto, :parameter or :measured, got :$method"))
+    unit = _unit_name(:rho, unit)
 
     par = nothing
     if info.namelist

@@ -15,7 +15,7 @@
 # Code units per unit of `range_unit`. Positions come out of getvar in CODE units, so both the
 # centre and the radius must be brought into that same space — see the note at the call site.
 _range_unit_factor(dataobject, range_unit::Symbol) =
-    range_unit === :standard ? Float64(dataobject.boxlen) : 1.0 / getunit(dataobject.info, range_unit)
+    range_unit === :standard ? Float64(dataobject.boxlen) : 1.0 / getunit(dataobject.info, :length, range_unit)
 
 # Which families are low-resolution? Derived, not hard-coded: type numbering varies between
 # zooms, so assuming "2 and 3" is exactly the kind of guess this library refuses to make.
@@ -128,6 +128,7 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
         "contamination: this object has no :family column, so the particle types cannot be " *
         "told apart. Load it with getparticles(info) — :family is one of the base columns.")
 
+    range_unit = _unit_name(:length, range_unit)                 # the message names the unit
     cen = center_in_standardnotation(dataobject.info, center, range_unit)
     # ONE factor, used in both directions: code units per unit of `range_unit`. The centre and
     # the radius must travel the same path — they did not, and with range_unit=:standard the
@@ -228,6 +229,7 @@ function contamination(info::InfoType, center::CenterType, radius::Real;
     # comfortably contains the ~2–3x clearances a healthy zoom shows, and keeps this runnable
     # on a snapshot with hundreds of millions of particles.
     sr = search_radius === nothing ? 10 * radius : search_radius
+    range_unit = _unit_name(:length, range_unit)
     # vars=Symbol[] reads NO optional columns: positions, mass, id and family are base columns
     # that always load, and they are all this check needs. On a snapshot with hundreds of
     # millions of particles that difference is gigabytes.

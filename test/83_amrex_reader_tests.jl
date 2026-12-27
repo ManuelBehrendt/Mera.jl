@@ -237,6 +237,14 @@ end
         @test occursin("ground truth", amrex_provenance(it)[:temperature])
         gt = gethydro(it; vars=[:temperature], verbose=false, show_progress=false)
         @test maximum(getvar(gt, :temperature)) ≈ 1e4 * (1 + 1 - 1/16) rtol=1e-12
+        # the column is in K: :K, :SI and :cgs change nothing, a unit of another kind is an error
+        itv = getinfo_amrex(8, tdir; unit_velocity=1e5, verbose=false)
+        gtv = gethydro(itv; verbose=false, show_progress=false)
+        @test itv.scale.K > 10 && all(u -> getvar(gtv, :temperature, u) == getvar(gt, :temperature), (:K, :SI, :cgs))
+        mean_T(unit...) = projection(gtv, :temperature, unit...; direction=:x, res=8, verbose=false, show_progress=false).maps[:temperature]
+        @test mean_T(:K) == mean_T() && 1e4 < minimum(mean_T(:K)) < maximum(mean_T(:K)) < 2e4
+        @test_throws "is in K already" getvar(gtv, :temperature, :km_s)
+        @test length(gethydro(itv; xrange=[0, 0.5 * getunit(itv, :length, :SI)], range_unit=:SI, verbose=false, show_progress=false).data) == 256
 
         # the pressure comes from the stored internal energy, also when the temperature is stored, too:
         # it was (γ-1) times the temperature then

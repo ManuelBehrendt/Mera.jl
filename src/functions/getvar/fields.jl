@@ -750,10 +750,10 @@ _user_field(dataobject, name::Symbol) =
 # The factor of a quantity for which the unit alone does not give it, `nothing` for all others: a squared
 # velocity takes the unit of a velocity (`:km_s` gives km²/s²) or a squared one (`:km2_s2`, the same), and some
 # quantities are computed in a physical unit. A stored column and a field of the user with such a name keep the
-# usual rule.
+# usual rule, except for the temperature that other codes write in K.
 function _own_factor(dataobject, quantity::Symbol, unit::Symbol)
     _physical_units(quantity) !== nothing || quantity in _SQUARED_VELOCITIES || return nothing
-    quantity in propertynames(dataobject.data.columns) && return nothing
+    quantity in propertynames(dataobject.data.columns) && !_is_stored_in_kelvin(dataobject.info, quantity) && return nothing
     _user_field(dataobject, quantity) === nothing || return nothing
     return getunit(dataobject.info, quantity, unit)
 end

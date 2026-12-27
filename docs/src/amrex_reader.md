@@ -144,8 +144,8 @@ in exactly the same way, and sets the derived pressure.
 
 !!! warning "`:temperature` is in kelvin, not code units"
     It is the one column that is not in the snapshot's own units, because a temperature has no
-    natural code unit here. `getvar(gas, :temperature)` is already kelvin, so do not ask for
-    `:K`. Mera's *derived* `:T` (`= p/ρ`, i.e. `T/μ` until you multiply by a unit) is unrelated
+    natural code unit here. `getvar(gas, :temperature)` is already kelvin, and `:K` changes
+    nothing. (Up to Mera 1.12.1 `:K` multiplied the kelvins once more.) Mera's *derived* `:T` (`= p/ρ`, i.e. `T/μ` until you multiply by a unit) is unrelated
     and still available.
 
 ### Radiation groups and passive scalars

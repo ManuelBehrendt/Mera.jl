@@ -36,7 +36,8 @@ function _same(a, b)
     end
 end
 
-# The keywords for a unit of all exported functions. The readers of other codes have their own tests.
+# The keywords for a unit of all exported functions. The readers of other codes and `contamination` have their
+# own tests (58, 61, 72, 74, 83).
 function unit_keywords()
     pairs = Set{Tuple{Symbol,Symbol}}()
     for name in names(Mera)
@@ -45,6 +46,7 @@ function unit_keywords()
         for m in methods(f)
             m.module === Mera || continue
             occursin("read_data", string(m.file)) && !occursin("RAMSES", string(m.file)) && continue
+            occursin("contamination", string(m.file)) && continue
             union!(pairs, ((name, k) for k in Base.kwarg_decl(m) if occursin("unit", string(k))))
         end
     end

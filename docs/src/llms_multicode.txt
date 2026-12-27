@@ -85,6 +85,9 @@ work on any `info` or data object.
   file is there), and Mera alone when nothing says which. An AMReX plotfile cites AMReX and the code
   that names itself in `job_info` (Castro, MAESTROeX, Nyx).
 
+- **The temperature that a code wrote** is a column in kelvin: `:temp` for FLASH and the GADGET family,
+  `:temperature` for AMReX. `:K` changes nothing there (1.13; before, it multiplied the kelvins once more).
+  `:T` is computed by Mera for every code and needs `:K`.
 - **Where codes differ.** Physical units: RAMSES, GADGET/AREPO and Quokka store them; FLASH and
   Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless
   `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) are passed, and `getinfo` says so. γ is
