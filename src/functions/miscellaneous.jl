@@ -296,6 +296,9 @@ function setcomposition!(dataobject::InfoType; X_frac::Real=0.76, mu::Real=1/X_f
     return dataobject
 end
 
+# The hydrogen mass fraction that the scales of a run are made with.
+_hydrogen_fraction(info::InfoType) = info.scale.nH * info.constants.mH / info.unit_d
+
 # A loaded object carries its OWN copy of the scale table, taken when it was read. Setting the
 # composition on the info afterwards therefore left the data untouched, and getvar kept returning
 # the old numbers with nothing to indicate why. This method updates both, so it works whether you
@@ -311,7 +314,7 @@ end
 # Mera 1.1 or older has no `:T` (read as 1), and its composition was always the default.
 function _renew_scales!(info::InfoType)
     old = info.scale
-    X_frac, mu = old.nH * info.constants.mH / info.unit_d, old.T / old.T_mu
+    X_frac, mu = _hydrogen_fraction(info), old.T / old.T_mu
     createconstants!(info)
     default = old.T == 1 || (X_frac ≈ 0.76 && mu ≈ 1 / 0.76)
     !default && 0 < X_frac <= 1 && 0 < mu < Inf && return setcomposition!(info; X_frac, mu)

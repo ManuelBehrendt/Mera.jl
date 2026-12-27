@@ -284,6 +284,18 @@
             @test !quicklook(dc.output; path=dc.path, verbose=false).summary.T_mu_from_ionisation
         end
 
+        @testset "quicklook keeps the hydrogen fraction of the run" begin
+            f = PUBLIC_FIXTURES[:stromgren3d]
+            if isdir(f.path)
+                info = getinfo(f.outputs, f.path, verbose=false)               # an RT run records its X
+                look(; kw...) = quicklook(f.outputs; path=f.path, datatypes=[:hydro], directions=[:z], res=16, verbose=false, kw...).info.scale
+                @test look(mu=0.6).nH ≈ look().nH == info.scale.nH && look(mu=0.6).T ≈ 0.6 * info.scale.T_mu
+                @test look(X_frac=0.5).nH ≈ 0.5 * info.unit_d / info.constants.mH && look(X_frac=0.5).T ≈ 2 * info.scale.T_mu
+            else
+                @test_skip "stromgren3d not available"
+            end
+        end
+
         @testset "quicklook centres a periodic box (sedov3d_amr) and leaves walls alone (stromgren3d)" begin
             fs, fr = PUBLIC_FIXTURES[:sedov3d_amr], PUBLIC_FIXTURES[:stromgren3d]
             if isdir(fs.path) && isdir(fr.path)

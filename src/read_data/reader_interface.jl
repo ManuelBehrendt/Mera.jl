@@ -42,7 +42,7 @@ function _composition_notice(info, verbose::Bool)
     verbose || return nothing
     try
         mu = info.scale.K / info.scale.T_mu
-        X  = info.scale.nH / (info.unit_d / info.constants.mH)
+        X  = _hydrogen_fraction(info)
         dX  = isapprox(X, 0.76;    rtol=1e-6)
         dmu = isapprox(mu, 1/0.76; rtol=1e-6)
         dX && dmu && return println("[Mera]: composition not recorded by this format; using X = 0.76, " *

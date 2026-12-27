@@ -332,8 +332,8 @@ function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
     # the dashboard reported nH and T from the defaults while the rest of the session used something
     # else. Take the composition here too.
     if X_frac !== nothing || mu !== nothing
-        xf = X_frac === nothing ? 0.76 : X_frac
-        setcomposition!(info; X_frac=xf, mu = mu === nothing ? 1/xf : mu)
+        X = something(X_frac, _hydrogen_fraction(info))
+        setcomposition!(info; X_frac=X, mu=something(mu, 1/X))
     end
     sc = info.scale
     du = _display_units(info)
