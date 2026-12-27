@@ -313,7 +313,7 @@ first baseline exists.
 | `MERA_SMOKE_ONLY=1` | force Tier-1-only, regardless of what data is present (this is what CI sets) |
 | `MERA_FOCUS=a.jl,b.jl` | run only the named test files, in isolation — for spot-checking one file |
 | `MERA_BUFFER_SIZE`, `MERA_LARGE_BUFFERS`, `MERA_CACHE_ENABLED` | exercise the IO layer's tuning paths |
-| `MERA_ZULIP_DRY_RUN` | notification tests never contact a real server |
+| `MERA_TEST_NOTIFICATIONS=true` | send one real message to the Zulip organisation and the mail address of your `~/.mera.toml`. Without it, the notification tests send to a small server inside the test process, and nothing leaves the computer |
 | `MERA_UPDATE_BASELINES=1` | rewrite the committed baselines instead of comparing — see [Baselines](#baselines-guarding-against-silent-drift) |
 | `MERA_TEST_RESULTS` | where measured diagnostics are written (default `test/results/`, gitignored) |
 

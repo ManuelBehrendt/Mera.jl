@@ -44,8 +44,8 @@ stays bounded — suited to a laptop with limited RAM. Loading respects
   (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological
   run also gets `redshift` and `aexp` columns automatically.
 - `verbose::Bool = true` : print per-snapshot progress.
-- `notify::Bool = false` : call [`notifyme`](@ref) when finished (a no-op unless
-  `~/email.txt` / `~/zulip.txt` is configured).
+- `notify::Bool = false` : call [`notifyme`](@ref) when finished. It sends nothing unless
+  `~/.mera.toml` is set up.
 
 # Examples
 ```julia

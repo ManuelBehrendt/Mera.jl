@@ -14,14 +14,13 @@ configuration and the full option list: see [Setup & Usage](setup_and_usage.md).
     | `msg` | ✓ | ✓ |
     | `start_time`, `include_timing` | ✓ | ✓ |
     | `exception_context` (+ stack trace) | ✓ | ✓ |
-    | `capture_output` | **✗** | ✓ |
+    | `capture_output` | ✓ | ✓ |
     | `image_path`, `attachments`, `attachment_folder` | **✗** | ✓ |
     | `zulip_channel`, `zulip_topic` | n/a | ✓ |
     | `send_results` | **✗** | ✓ |
 
-    The email body is the message *after* timing and exception details are folded in, but
-    *before* captured output and attachments, those are assembled for the Zulip upload
-    only. So `capture_output` reaches Zulip and not your inbox.
+    The email holds the whole text of the message, with timing, exception details and captured
+    output. Attachments go to Zulip only.
 
     Examples below marked **email + Zulip** work fully on either; the rest need Zulip to
     be useful.
@@ -94,7 +93,7 @@ notifyme(msg="Run 300 results",
          attachments=["sd.png", "temperature.png", "stats.csv"])
 ```
 
-## Capture and send command output  *(Zulip only)*
+## Capture and send command output  *(email + Zulip)*
 
 `capture_output` accepts a shell `Cmd`, a function, or a string; whatever it produces is
 appended to the message body. Useful for shipping the terminal context along with the
@@ -277,7 +276,8 @@ notifyme(msg="Projection done", zulip_channel="plots", zulip_topic="Σ maps",
 ```
 
 `create_progress_tracker` defaults to channel `progress` and `safe_execute` to `errors`,
-so the split above is the one the API already assumes.
+so the split above is the one the API already assumes. With `channel = "…"` in `~/.mera.toml`,
+every message that names no channel goes to this one instead.
 
 ## Troubleshooting
 
@@ -301,8 +301,13 @@ intentionally a no-op. `mera_config_example()` prints a template to fill in.
 **Zulip message doesn't appear.**
 - All three of `bot_email`, `api_key` and `server` must be set: Zulip is skipped
   if any is missing. Check with `mera_config()["zulip"]`.
-- The bot must be allowed to post to `zulip_channel`; the channel must exist.
+- The channel must exist, and the owner of the bot must be allowed to post there. Mera prints the
+  reason that Zulip gives.
 - Verify the server URL is reachable from the machine running Mera.
+
+**I edited `~/zulip.txt` but nothing changed.**
+`~/.mera.toml` wins over the old files. Mera says so when their values differ. Put the new values
+into `~/.mera.toml` and delete the old file.
 
 **I edited `~/.mera.toml` but nothing changed.**
 The configuration is cached for the session. Reload it with

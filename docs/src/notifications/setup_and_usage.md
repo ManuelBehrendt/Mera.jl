@@ -23,7 +23,7 @@ to = "you@example.com"
 bot_email = "mybot@zulip.example.com"
 api_key   = "your-bot-api-key"
 server    = "https://zulip.example.com"
-channel   = "alerts"                    # default channel
+# channel = "alerts"                    # one channel for all messages, see below
 
 [bell]
 sound = "gong"                          # any name from bell(:list)
@@ -50,8 +50,7 @@ Both are optional and independent, configure either, or both.
 
 **Email** pipes your message to the local `mail` command, so it works wherever
 that is configured and needs no credentials in the file. **Zulip** is the richer
-channel: it is the only one that carries the images and captured output shown
-below.
+channel: it is the only one that carries the images and files shown below.
 
 Mera sends to Zulip with the HTTP package, which it does not load itself. Load it once per
 session, then `notifyme` reaches Zulip:
@@ -98,9 +97,17 @@ server    = "https://yourlab.zulipchat.com"
     `server` must start with **`https://`**. A bare domain like
     `yourlab.zulipchat.com` fails to connect.
 
-5. **Subscribe the bot** to the channels you will post to: a bot cannot post to a
-   channel it is not a member of, and this is the most common reason a message silently
-   fails to appear.
+5. **Choose the channels.** A channel must exist before Mera can post to it. A bot may post
+   wherever its owner may, so a bot that you made can use the channels that you can use.
+
+**Which channel gets a message?** The one named in the call, `zulip_channel="plots"`. Without a
+name it is the `channel` of `~/.mera.toml`, and without this line each function has a channel of its
+own: `notifyme` uses `alerts`, `send_results` `results`, `timed_notify` `timing`,
+`create_progress_tracker` `progress` and `safe_execute` `errors`. With the line
+`channel = "alerts"` you need only this one channel. (Before Mera 1.13 the line had no effect.)
+
+If a message does not arrive, Mera prints the reason that Zulip gives, for example
+`Channel 'alerts' does not exist`.
 
 ### Keeping the API key off disk
 
@@ -130,7 +137,9 @@ Two further variables control *behaviour* rather than credentials:
 !!! note "Upgrading from the old files"
     Earlier versions read `~/email.txt`, `~/zulip.txt` and `~/bell.txt`. **Those
     still work**, nothing breaks if you keep them. When both exist,
-    `~/.mera.toml` wins. Mera also looks in `~/.config/mera/config.toml` if you
+    `~/.mera.toml` wins, and an edit of the old file has no effect. Mera tells you
+    when the two hold different values: move the ones you want to `~/.mera.toml` and
+    delete the old file. Mera also looks in `~/.config/mera/config.toml` if you
     prefer to keep `$HOME` tidy.
 
 ### Bell
@@ -261,7 +270,7 @@ end
 | Keyword | Default | Meaning |
 |---------|---------|---------|
 | `msg` | `"done!"` | Message body (or pass positionally). |
-| `zulip_channel` | `"alerts"` | Zulip channel (stream). |
+| `zulip_channel` | `channel` of `~/.mera.toml`, else `"alerts"` | Zulip channel (stream). |
 | `zulip_topic` | `"MERA Notification"` | Zulip topic. |
 | `image_path` | `nothing` | Single image to attach. |
 | `attachments` | `nothing` | `Vector` of file paths. |

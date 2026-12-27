@@ -57,6 +57,7 @@ function _legacy_config(home::AbstractString=homedir())
     end
     f = joinpath(home, "zulip.txt")
     if isfile(f)
+        _warn_permissions(f)
         l = readlines(f)
         length(l) >= 3 && (cfg["zulip"] = Dict{String,Any}(
             "bot_email" => strip(l[1]), "api_key" => strip(l[2]), "server" => strip(l[3])))
@@ -67,6 +68,18 @@ function _legacy_config(home::AbstractString=homedir())
         isempty(l) || (cfg["bell"] = Dict{String,Any}("sound" => strip(l[1])))
     end
     return cfg
+end
+
+# An edit of an old file has no effect where `~/.mera.toml` holds the same key. Say so, with the
+# names of the keys and never with their values.
+function _warn_unused_file(section, old, new, home, path)
+    plain(value) = rstrip(strip(string(value)), '/')
+    differ = sort!([key for key in intersect(keys(old), keys(new)) if plain(old[key]) != plain(new[key])])
+    isempty(differ) && return
+    file = joinpath(home, section * ".txt")
+    @warn "Mera takes the [$section] settings from $path. $file holds other values for " *
+          join(differ, ", ") * ", which have no effect. Move them to $path, or delete the old file." _module=nothing _file=nothing
+    return
 end
 
 # A file holding an API key should not be readable by anyone else. Warn once rather than
@@ -87,7 +100,8 @@ The merged user configuration, as `section => key => value`.
 
 Sources, lowest precedence first: the legacy `email.txt`/`zulip.txt`/`bell.txt`, then
 [`mera_config_path`](@ref)'s TOML, then environment variables. So a `~/.mera.toml` wins
-over the old files when both exist, and an env var wins over everything.
+over the old files when both exist, and an env var wins over everything. Mera warns when an old
+file holds other values than the TOML, because these have no effect.
 
 ```julia
 mera_config()["zulip"]["server"]
@@ -112,6 +126,7 @@ function mera_config(; reload::Bool=false, home::AbstractString=homedir())
             end
             for (sec, vals) in toml
                 vals isa AbstractDict || continue
+                haskey(cfg, sec) && _warn_unused_file(sec, cfg[sec], vals, home, path)
                 merge!(get!(cfg, sec, Dict{String,Any}()), Dict{String,Any}(vals))
             end
         end
@@ -146,7 +161,8 @@ function mera_config_example(io::IO=stdout)
     bot_email = "mybot@zulip.example.com"
     api_key   = "..."               # or leave this out and set MERA_ZULIP_API_KEY
     server    = "https://zulip.example.com"
-    channel   = "alerts"            # default channel; notifyme(zulip_channel=...) overrides
+    # channel = "alerts"            # every message goes here unless a call names a channel. Without
+                                    # it: alerts, results, timing, progress, errors, by function
 
     [bell]
     sound = "ding"                  # any name from bell(:list); 19 are shipped

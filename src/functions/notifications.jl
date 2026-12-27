@@ -258,6 +258,30 @@ function _session_metrics()
 end
 _zulip_available() = !isempty(methods(_zulip_post_form))
 
+# The channel of a message that names none: `channel` in ~/.mera.toml, else the one of the function
+function _zulip_channel(own::String)
+    channel = strip(string(something(config_get("zulip", "channel", nothing), "")))
+    return isempty(channel) ? own : String(channel)
+end
+
+# Name and address of a file that Zulip has stored. Servers before Zulip 10 do not send its name,
+# and those before Zulip 9 call the address `uri`.
+function _uploaded_file(answer::AbstractString, name::AbstractString)
+    file = JSON3.read(answer)
+    return String(get(file, :filename, name)), String(something(get(file, :url, nothing), get(file, :uri, nothing)))
+end
+
+# Why a request failed, in one line: the words of Zulip ("Channel 'alerts' does not exist"), or the
+# error of the connection
+function _zulip_reason(e)
+    if hasproperty(e, :response) && hasproperty(e, :status)       # the server answered with an error
+        answer = try JSON3.read(String(copy(e.response.body))) catch; nothing end
+        answer isa JSON3.Object && haskey(answer, :msg) || return "HTTP status $(e.status)"
+        return "$(answer[:msg]) (HTTP status $(e.status))"
+    end
+    return String(first(eachsplit(sprint(showerror, e), '\n')))
+end
+
 function notifyme(msg::String; kwargs...)
     # If no keyword arguments provided, use the simple version
     if isempty(kwargs)
@@ -282,6 +306,7 @@ to = "you@example.com"
 bot_email = "mybot@zulip.example.com"
 api_key   = "..."                        # or set MERA_ZULIP_API_KEY instead
 server    = "https://zulip.example.com"
+channel   = "alerts"                     # optional, for every message that names no channel
 ```
 
 **Email** additionally needs the command-line `mail` client installed; Mera pipes the
@@ -289,7 +314,8 @@ message to it. Nothing is sent if `[email] to` is unset.
 
 **Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera
 does not load it itself). It is the richer channel: it carries image and file attachments, and
-posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
+posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not. The channel must
+exist. Without `channel` in the file, a message that names none goes to "alerts".
 
 Every value can also come from an environment variable — `MERA_EMAIL_TO`,
 `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` —
@@ -382,7 +408,7 @@ julia> notifyme(msg="Function output:", capture_output=() -> sum(rand(100)))
 ```
 
 """
-function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notification", 
+function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_topic="MERA Notification",
                   image_path=nothing, attachments=nothing, attachment_folder=nothing, 
                   file_pattern::Regex=_IMAGE_FILES, max_attachments=10, max_file_size=25_000_000, capture_output=nothing, start_time=nothing,
                   include_timing=false, timing_details=false, exception_context=nothing,
@@ -651,6 +677,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
             end
 
             # Send initial message (with timeouts)
+            zulip_server = rstrip(zulip_server, '/')
             url = zulip_server * "/api/v1/messages"
             headers = [
                 "Authorization" => "Basic " * simple_base64encode(zulip_email * ":" * zulip_api_key)
@@ -664,7 +691,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
             try
                 _zulip_post_form(url, headers, form_data; timeout=zulip_timeout)
             catch e
-                println("Warning: Zulip primary message POST failed (timeout=$(zulip_timeout)s): $e")
+                println("Warning: the message did not reach Zulip: ", _zulip_reason(e))
             end
 
             # Handle file attachments
@@ -703,20 +730,19 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                             "Content-Type" => content_type
                         ]
                         try
-                            file_info = JSON3.read(_zulip_post_bytes(upload_url, img_headers, body_bytes; timeout=zulip_timeout))
+                            answer = _zulip_post_bytes(upload_url, img_headers, body_bytes; timeout=zulip_timeout)
                             if was_optimized && optimized_path != file_path
                                 try
                                     rm(dirname(optimized_path), recursive=true)
                                 catch
                                 end
                             end
-                            returned_filename = file_info["filename"]
-                            file_url = file_info["url"]
+                            returned_filename, file_url = _uploaded_file(answer, filename)
                             clean_filename = replace(returned_filename, "[" => "", "]" => "")
                             push!(attachment_links, "[$(clean_filename)]($(file_url))")
                         catch e
-                            push!(attachment_links, "⚠️ Failed to upload $(basename(file_path)): $e")
-                            println("Warning: File upload failed for $(file_path): $e")
+                            push!(attachment_links, "⚠️ Failed to upload $(basename(file_path)): $(_zulip_reason(e))")
+                            println("Warning: File upload failed for $(file_path): ", _zulip_reason(e))
                         end
                     catch e
                         push!(attachment_links, "⚠️ Attachment processing error for $(basename(file_path)): $e")
@@ -738,7 +764,7 @@ function notifyme(;msg="done!", zulip_channel="alerts", zulip_topic="MERA Notifi
                     try
                         _zulip_post_form(url, headers, attachment_form_data; timeout=zulip_timeout)
                     catch e
-                        println("Warning: Zulip attachment message POST failed: $e")
+                        println("Warning: the message with the attachments did not reach Zulip: ", _zulip_reason(e))
                     end
                 end
             end
@@ -763,7 +789,7 @@ multiple files (plots, data, results) at once.
 - source: Folder with the files to attach, or a list of files
 - file_pattern: Regular expression for the files of the folder (default: images only)
 - max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
-- zulip_channel: Zulip channel/stream name (default: "results")
+- zulip_channel: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
 - zulip_topic: Zulip topic name (default: "Analysis Results")
 
 **Examples:**
@@ -788,7 +814,7 @@ function send_results(msg::String, source;
                      file_pattern::Regex=_IMAGE_FILES,
                      max_files=10,
                      max_file_size=25_000_000,
-                     zulip_channel="results", 
+                     zulip_channel=_zulip_channel("results"),
                      zulip_topic="Analysis Results")
     if source isa AbstractString
         isdir(source) || error("send_results: \"$source\" is not a folder; give single files as a list, [\"plot.png\"]")
@@ -965,7 +991,7 @@ and sends a notification with timing details.
 **Parameters:**
 - task_name: Description of the task being timed
 - code_block: Function or code to execute and time
-- zulip_channel: Zulip channel for notification (default: "timing")
+- zulip_channel: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
 - zulip_topic: Zulip topic for notification (default: "Execution Times")
 - include_details: Include detailed performance metrics (default: false)
 
@@ -994,7 +1020,7 @@ warning. Images are resized and compressed toward 1 MB instead.
 Returns the value of the code. On an error it sends the notification and then raises the error again.
 """
 function timed_notify(task_name::String, code_block::Function; 
-                     zulip_channel="timing", zulip_topic="Execution Times",
+                     zulip_channel=_zulip_channel("timing"), zulip_topic="Execution Times",
                      include_details=false, max_file_size=25_000_000)
     start_time = time()
     
@@ -1037,7 +1063,7 @@ time intervals or progress milestones.
 - time_interval: Send notification every N seconds (default: 300 = 5 minutes)
 - progress_interval: Send notification every N% progress (default: 10%)
 - task_name: Name of the task for notifications
-- zulip_channel: Zulip channel (default: "progress")
+- zulip_channel: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
 - zulip_topic: Zulip topic (default: "Task Progress")
 
 **Returns:** ProgressTracker object with update!() method
@@ -1063,7 +1089,7 @@ function create_progress_tracker(total_items::Int;
                                time_interval=300,  # 5 minutes
                                progress_interval=10,  # 10%
                                task_name="Processing",
-                               zulip_channel="progress",
+                               zulip_channel=_zulip_channel("progress"),
                                zulip_topic="Task Progress")
     
     return Dict(
@@ -1212,7 +1238,7 @@ Wraps risky code with automatic exception notification including full context.
 **Parameters:**
 - code_block: Function to execute with exception handling
 - task_description: Description of what the code is doing
-- zulip_channel: Channel for error notifications (default: "errors")
+- zulip_channel: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
 - zulip_topic: Topic for error notifications (default: "Exception Reports")
 - include_context: Include system context in error report (default: true)
 
@@ -1238,7 +1264,7 @@ Returns the value of the function. On an error it sends the notification and the
 error again.
 """
 function safe_execute(task_description::String, code_block::Function;
-                     zulip_channel="errors", zulip_topic="Exception Reports",
+                     zulip_channel=_zulip_channel("errors"), zulip_topic="Exception Reports",
                      include_context=true, max_file_size=25_000_000)
     start_time = time()
     
