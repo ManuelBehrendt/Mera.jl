@@ -8,10 +8,11 @@
 
 Mera's analysis layer is **code-blind**, so a reader only has to fill the standard structs. This
 page adds a **frontend for the [GADGET](https://wwwmpa.mpa-garching.mpg.de/gadget4/) HDF5 snapshot
-format**, also written by **GIZMO, AREPO, SWIFT, EAGLE and IllustrisTNG**, and for the older
-**GADGET-2 binary formats** (see [below](#GADGET-2-binary-snapshots)), so [`getvar`](@ref),
-[`projection`](@ref), [`msum`](@ref), [`center_of_mass`](@ref) and the rest run on its **particles**
-unchanged.
+format**, also written by **GIZMO, AREPO** (IllustrisTNG) and the **EAGLE** and **OWLS** runs of
+GADGET-3, and for the older **GADGET-2 binary formats** (see [below](#GADGET-2-binary-snapshots)), so
+[`getvar`](@ref), [`projection`](@ref), [`msum`](@ref), [`center_of_mass`](@ref) and the rest run on
+its **particles** unchanged. The snapshots of SWIFT look similar, but keep units, cosmology and most
+fields under names of their own: Mera refuses them with a message.
 
 !!! tip "AREPO / IllustrisTNG"
     AREPO/TNG snapshots use this same format but are **auto-detected as AREPO** and get richer
@@ -24,13 +25,15 @@ unchanged.
     (`PartType0`, e.g. AREPO/TNG) the cell fields present in the file are read as columns, 
     `Density→:rho`, `InternalEnergy→:u`, `ElectronAbundance→:ne`, `GFM_Metallicity→:metallicity`,
     `StarFormationRate→:sfr`, `NeutralHydrogenAbundance→:nh`, `Machnumber→:mach`,
-    the SPH `SmoothingLength→:hsml` (GADGET, GIZMO),
+    the SPH smoothing length `SmoothingLength→:hsml` (`KernelMaxRadius` in newer GIZMO files),
+    `Temperature→:temp`, the temperature in K as the run itself computed it (EAGLE, OWLS),
     the SUBFIND per-particle set `SubfindVelDisp/Density/DMDensity/Hsml→:subfind_*` (note
     `:subfind_veldisp` is the local **dark-matter** dispersion, not the gas dispersion, see
     the [AREPO page](arepo_reader.md)), the `MagneticField`
-    vector→`:bx,:by,:bz` (MHD, physical Gauss), and `:volume = mass/ρ` is derived;
-    [`getvar`](@ref) adds `:T`, `:p`, `:cs` (temperature from `:u`+`:ne`, with a neutral-primordial μ
-    fallback when `:ne` is absent).
+    vector→`:bx,:by,:bz` (MHD, physical field: `getvar(gas, :bx, :muG)`), and `:volume = mass/ρ` is
+    derived; [`getvar`](@ref) adds `:T`, `:p`, `:cs` (temperature from `:u` and `:ne`). Without `:ne`
+    the gas counts as neutral, which gives ionised gas twice its temperature; use `:temp` where the
+    file has it.
     `Potential→:gpot` is read for **every** family that carries it, not just gas, AREPO and
     IllustrisTNG write it in each `PartTypeN`, so `getparticles(info; families=[4])` returns a
     populated `:gpot` for the stars.
@@ -51,6 +54,13 @@ part = getparticles(info)                      # a PartDataType (:x,:y,:z,:vx,:v
 msum(part); center_of_mass(part); getvar(part, :vx)
 ```
 
+The output number is the last number between underscores in the file name: 200 in
+`snapshot_200.hdf5`, 63 in `snap_C01_400_063.0.hdf5`, 28 in `snap_028_z000p000.3.hdf5`. An output that
+is not there is an error that lists those that are. Group catalogues, initial conditions and other
+HDF5 files in the folder are passed over. If a folder holds two snapshots of one output, for example in
+HDF5 and in the binary format, `getinfo` says which one it reads; give the path of a file to
+choose it yourself.
+
 `:family` is the GADGET particle type: **0** gas, **1** halo/DM, **2** disk, **3** bulge, **4**
 stars, **5** boundary/BH. On a large snapshot, load one type at a time to keep memory bounded:
 
@@ -64,7 +74,10 @@ so the code-blind call works. [`getparticles_gadget`](@ref) is the same function
 useful when you want to be explicit about which reader runs.
 
 Masses come from each type's `Masses` dataset, or from `Header/MassTable` for types that store a
-single per-type value (e.g. dark matter).
+single per-type value (e.g. dark matter). What a file leaves out is filled with `NaN` (ids with 0), and
+Mera says so; the cutouts of the Illustris web service, for example, hold only the fields you asked
+for. Monte Carlo tracers (PartType3 in IllustrisTNG) have no positions and cannot be loaded; `getinfo`
+counts them apart, in `info.part_info.gas_tracer`.
 
 ### Loading a spatial sub-region
 
@@ -92,7 +105,7 @@ gas = getparticles_gadget(info; families=[0], vars=[:rho, :u, :ne])   # + the ba
 
 The nine **base columns** (`:x, :y, :z, :vx, :vy, :vz, :mass, :id, :family`) always load, they
 define the object. `vars` selects among the *stored* gas fields (`:rho, :u, :ne, :metallicity,
-:sfr, :nh, :mach, :gpot, :bx, :by, :bz`, plus `:subfind_veldisp, :subfind_density,
+:sfr, :hsml, :nh, :temp, :mach, :gpot, :bx, :by, :bz`, plus `:subfind_veldisp, :subfind_density,
 :subfind_dmdensity, :subfind_hsml` where SUBFIND wrote them) plus `:volume`, which is derived from `:rho` and pulls it
 in automatically. Omit `vars` (or pass `:all`) for everything present.
 
@@ -189,6 +202,11 @@ gas   = getparticles(info; families=[0], halo=0)   # exactly that group's cells
 stars = getparticles(info; families=[4], halo=0)
 ```
 
+Only the rows of that group are read, so this is quick on a large snapshot, too. It works for codes
+that store their particles group by group, AREPO and GADGET-4, and it needs every chunk of the snapshot,
+because the rows are counted through all of them. GIZMO does not sort its particles by group, so Mera
+refuses `halo=` there: load a window around the group's `GroupPos` instead.
+
 The catalogue is found beside the snapshot (`basePath/groups_NNN/` next to `basePath/snapdir_NNN/`),
 so pointing `getinfo` at the snapshot is enough. A **partial** catalogue is an error, not a short
 answer: `getgroups` compares the groups it read against the header's `Ngroups_Total` and refuses if
@@ -209,7 +227,9 @@ gc.Group_R_Crit200 .* info.scale.kpc
 ```
 
 [`groupinfo`](@ref) runs the same unit machinery as [`getinfo`](@ref), so `info.scale.*`
-converts catalogue values identically. Fields that describe particle data are left at their
+converts catalogue values identically. The units come from the catalogue itself, from a parameter file
+beside it or from the snapshot of that output; Mera says so when none of them tells and it takes
+GADGET's defaults. Fields that describe particle data are left at their
 defaults. There is no snapshot to describe.
 
 !!! note "Two conventions worth knowing"
@@ -275,8 +295,8 @@ exercise:
   `NumPart_Total_HighWord`, so a snapshot with 9.5 × 10⁹ gas cells reports that rather than the
   truncated low word.
 
-The total is taken from the header, so for a full-box load the columns are sized once up front
-instead of grown per chunk.
+For a full-box load the columns are sized once, from the files that are there, instead of grown per
+chunk.
 
 ### GADGET-2 binary snapshots
 
@@ -300,8 +320,9 @@ getvar(gas, :T, :K); getvar(gas, :hsml, :pc)
 - Byte order (little or big endian), single or double precision and 32- or 64-bit IDs are
   detected per block. Multi-file snapshots (`snapshot_005.0 … .K`) are read chunk by chunk, like
   their HDF5 counterpart.
-- A binary file records **no units**, so GADGET's defaults are used (1 kpc/h, 10¹⁰ M☉/h, 1 km/s)
-  and `getinfo` says so. Pass `unit_length=`, `unit_density=` or `unit_velocity=` if the run used
+- A binary file records **no units**. They come from the parameter file of the run if it lies beside
+  the snapshot (see [Units](#Units)), else GADGET's defaults are used (1 kpc/h, 10¹⁰ M☉/h, 1 km/s),
+  and `getinfo` says which. Pass `unit_length=`, `unit_density=` or `unit_velocity=` if the run used
   others.
 - Only the first block for each name is used. Initial-conditions files with entropy instead of
   internal energy (`Flag_Entropy_ICs`) leave out `:u`, rather than read entropy as energy.
@@ -444,24 +465,54 @@ they gain roughly 2–4×. `max_threads=` caps it. A sub-volume or a coarser `px
 ## Units
 
 GADGET data is in **code units** (commonly length kpc/h, mass 10¹⁰ M⊙/h, velocity km/s, with `h`
-the dimensionless Hubble parameter). The base CGS units are read from the `Header`
-(`UnitLength/Mass/Velocity_in_*`), so `getvar(gas, :rho, :g_cm3)`, `getvar(part, :vx, :km_s)`, etc.
+the dimensionless Hubble parameter). Mera looks for these units in CGS in the `Header` of the snapshot,
+in its `Units` and `Parameters` groups, and in a parameter file beside it (`parameters-usedvalues`, or
+the only `param.txt` or `*.param` there). Without any of them it takes GADGET's defaults (1 kpc/h,
+10¹⁰ M⊙/h, 1 km/s) and says so. So `getvar(gas, :rho, :g_cm3)`, `getvar(part, :vx, :km_s)`, etc.
 return physical quantities out of the box; the `unit_length`/`unit_density`/`unit_velocity` keywords
-override them. Cosmological metadata (`Time` = scale factor, `Redshift`, `HubbleParam`,
-`Omega0`/`OmegaLambda`) is read from the `Header`, and a run is treated as **cosmological** when
-`OmegaLambda > 0`. For cosmological runs the **comoving→physical** factors are applied
-automatically: positions ∝ `a/h`, density ∝ `h²/a³`, mass ∝ `1/h`, and velocities carry the `√a`
-factor, so a code that returns physical values to `getvar` needs no manual `h`/`a` bookkeeping. (A
-non-cosmological run, `OmegaLambda = 0`, is left untouched: `a = 1`, `Time` is a physical time.)
+override what was found.
+
+**Cosmological runs.** The **comoving→physical** factors are applied automatically: positions ∝ `a/h`,
+density ∝ `h²/a³`, mass ∝ `1/h`, and velocities carry the `√a` factor, so you need no manual `h`/`a`
+bookkeeping. A run counts as cosmological when the file says so (`ComovingIntegrationOn` in GIZMO,
+GADGET-4 and AREPO), else when it has density parameters and its `Time` fits its `Redshift`,
+`Time = 1/(1+z)`. Some isolated runs keep the Ω values of their parameter file in the header; their
+`Time` is a time, so they are read without cosmology, `a = 1`, and `getinfo` says so.
+
+**The adiabatic index.** AREPO, GADGET-4, EAGLE and newer GIZMO files list the options the code was
+compiled with, and `info.gamma` follows from them: `GAMMA` or `EOS_GAMMA`, 5/3 where it is not set, and
+1 for an isothermal run (`ISOTHERM_EQS`). GADGET-2 and GADGET-3 files do not tell. Mera takes 5/3 for
+them, and `getinfo(...; gamma=1.4)` sets another value (`gamma=1` for an isothermal run).
+
+## The box, and runs without one
+
+Mera's box is the cube `[0, boxlen]³`. A periodic run has such a box. If an axis is stretched
+(`LONG_X` in AREPO and GADGET, `BOX_LONG_X` in GIZMO), the cube takes the longest side.
+
+An isolated galaxy or a collapsing cloud often has no box: `BoxSize` is 0 and the particles lie around
+the origin. Mera then puts a cube around that origin, large enough for every particle, and says so:
+
+So `center=[:bc]` is the origin of the run, and `getvar(part, :x)` is the run's own `x` plus half of
+`boxlen`.
+
+A run without periodic gravity may lose a few particles from its box. They are loaded and counted in a
+line on the screen, but windows, regions and maps leave them out.
 
 ## How it maps onto Mera's structs
 
 Each `PartTypeN` group has `Coordinates`/`Velocities` (`3×N`), `ParticleIDs`, and optionally
-`Masses`. The reader concatenates the requested types into one [`PartDataType`](@ref) with columns
-`(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`, positions in code units `[0, boxlen]`, exactly the
-convention the RAMSES/PLUTO particle readers use, so the particle analysis works unchanged. The
-mapping is verified data-free in `test/60_gadget_reader_tests.jl` (a synthesised GADGET file with a
-`MassTable` fallback) and on the real GadgetDiskGalaxy sample.
+`Masses` (`Velocity` and `Mass` in EAGLE and OWLS). The reader concatenates the requested types into one
+[`PartDataType`](@ref) with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`, positions in code
+units `[0, boxlen]`, exactly the convention the RAMSES/PLUTO particle readers use, so the particle
+analysis works unchanged.
+
+The mapping is tested without data in `test/60_gadget_reader_tests.jl` and
+`test/61_gadget_files_tests.jl`, on files written by the tests, and on real snapshots of GADGET-3,
+GADGET-4, GIZMO and AREPO (see [How the Readers Are Tested](validation.md)). Three samples of yt were
+checked by hand: the EAGLE and OWLS files state the factor from every dataset to CGS, and Mera's
+densities, masses, positions, velocities and energies agree with them to machine precision; the
+isothermal collapse, a run without a box, holds one output in HDF5 and in GADGET-2's binary format, and
+both give the same values.
 
 ## Reference readers
 
@@ -469,8 +520,8 @@ The GADGET HDF5 layout is shared and well-documented; this frontend agrees with 
 
 - **The GADGET snapshot specification**: the `Header` + `PartType*` group format (`Coordinates`/
   `Velocities`/`Masses`/`ParticleIDs`, `Header/MassTable`/`BoxSize`/…), documented in the
-  [GADGET-4 guide](https://wwwmpa.mpa-garching.mpg.de/gadget4/) and reused by GIZMO, AREPO, SWIFT,
-  EAGLE and IllustrisTNG.
+  [GADGET-4 guide](https://wwwmpa.mpa-garching.mpg.de/gadget4/) and reused by GIZMO, AREPO, EAGLE and
+  IllustrisTNG.
 - **[yt](https://yt-project.org)**: its particle frontends read the same format and select
   sub-volumes lazily via *data objects*; Mera's load-time window mirrors that on the particle list.
   The GadgetDiskGalaxy sample used above comes from the [yt sample-data collection](https://yt-project.org/data/).

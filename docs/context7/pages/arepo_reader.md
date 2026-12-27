@@ -292,7 +292,7 @@ This frontend agrees with the *origin* tools for AREPO/TNG data:
 ## See also
 
 - [Multi-code support](multicode.md), the code-blind architecture and the sibling readers.
-- [Reading GADGET data](gadget_reader.md), the shared HDF5 frontend (GADGET/GIZMO/SWIFT).
+- [Reading GADGET data](gadget_reader.md), the shared HDF5 frontend (GADGET, GIZMO, EAGLE).
 
 
 Online with figures and output: https://manuelbehrendt.github.io/Mera.jl/stable/arepo_reader

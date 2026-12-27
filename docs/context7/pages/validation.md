@@ -26,6 +26,10 @@ tests need the data and skip themselves without it.
 | `97_quokka_radiation_realdata.jl` | Quokka's `RadhydroShell` problem, 64³, one radiation group, 79 MB | Quokka | the radiation fields of `getvar`: energy density, reduced flux in [0, 1] (Quokka runs with a reduced speed of light but stores the true flux), radiation temperature |
 | GADGET-4 part of `60_gadget_reader_tests.jl` | a 64³ dark-matter run of GADGET-4, 7.6 MB | GADGET-4 | halo masses and positions against the run's own SUBFIND catalogue, to 0.01–0.09 % |
 
+Some public samples of the yt collection were checked once by hand, when a reader learned to open them:
+EAGLE, OWLS and an isothermal collapse ([GADGET page](gadget_reader.md)), a cosmological run of Nyx and a
+star formation run of Orion ([AMReX page](amrex_reader.md)).
+
 The Sedov problem has an exact solution (Taylor 1950, Sedov 1959; Kamm & Timmes 2007 for the
 constant), so the answers are physics, not just agreement between codes. The AGORA test compares
 with the values the AGORA collaboration publishes with its data.

@@ -17,7 +17,8 @@ you it assumed a value.
 | The SPH kernel | the kernel a GADGET-4 run records | | `sph_kernel=` for other runs |
 | Cosmological units (`a`, `h`) | applied automatically | | |
 | PartType5: black holes or boundary dark matter | decided from its fields | | |
-| The adiabatic index γ | read from the run where it is stored | when it assumes 5/3 | `gamma=` (Athena++, PLUTO, Chombo, AMReX) |
+| Runs without a box (GADGET, GIZMO, AREPO) | put into a cube around their origin | where that cube lies | |
+| The adiabatic index γ | read from the run where it is stored | when it assumes 5/3 | `gamma=` (Athena++, PLUTO, Chombo, AMReX, the GADGET family) |
 | Physical units | read from the run where they are stored | when the data stay in code units | `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) |
 
 ## How the gas is stored
@@ -38,18 +39,23 @@ The particle codes keep their gas as particles, so `gethydro` refuses them and n
 only RAMSES has `getgravity`, `getrt` and `getclumps`. [`capabilities`](@ref) lists what a
 reader provides.
 
+A window given while loading (`xrange`, `yrange`, `zrange`) takes every cell it touches from a RAMSES
+output. From the other grid codes it takes the cells whose centre lies in it. So compare cells of
+different codes after `subregion`, which treats all of them alike.
+
 ## Where the units come from
 
 | Code | Source | Without it |
 |---|---|---|
 | RAMSES | the `info_*.txt` file of each output | always present |
-| GADGET, GIZMO, AREPO | the `Header`, then the `Units` and `Parameters` groups, then a parameter file beside the snapshot | Mera says so |
+| GADGET, GIZMO, AREPO | the `Header`, then the `Units` and `Parameters` groups, then a parameter file beside the snapshot | GADGET's defaults (1 kpc/h, 10¹⁰ M⊙/h, 1 km/s), Mera says so |
 | Quokka | `metadata.yaml` beside the plotfile | code units |
-| FLASH | the run is taken to be in CGS, FLASH's default | pass `unit_*=` for a scaled run |
+| FLASH | the run is taken to be in CGS, FLASH's default; the magnetic field follows its `UnitSystem` | pass `unit_*=` for a scaled run |
 | Chombo | taken to be CGS | |
 | Athena++ | not stored in the output | code units, Mera says so |
 | PLUTO | not stored in the output (they live in `definitions.h`) | code units, Mera says so |
-| AMReX plotfile without Quokka metadata | not stored | code units, Mera says so |
+| Nyx (an AMReX plotfile) | always comoving Mpc, M⊙ and km/s; the scale factor and cosmology lie in the plotfile | code units for runs without expansion |
+| other AMReX plotfiles | not stored | code units, Mera says so |
 
 For cosmological GADGET, GIZMO and AREPO runs, Mera converts comoving quantities with `h` to
 physical ones on reading: positions scale with `a/h`, densities with `h²/a³`, masses with `1/h`.
@@ -64,7 +70,8 @@ See [Cosmological Units](cosmological_units.md).
 | Athena++ | `gamma` in the `<hydro>` block of the `athinput` file beside the output | 5/3, Mera says so |
 | PLUTO, Chombo | `pluto.ini` or `orion2.ini`, then a plain number in `init.c`/`init.cpp` | 5/3, Mera says so |
 | Quokka | not stored in the plotfile; `metadata.yaml` if it holds one | 5/3, Mera says so |
-| GADGET, GIZMO, AREPO | 5/3, as these codes use | |
+| AREPO, GADGET-4, GIZMO since 2020 | the compile options in the snapshot (`GAMMA`, `EOS_GAMMA`, `ISOTHERM_EQS`) | 5/3, the default of these codes |
+| GADGET-2, GADGET-3, older GIZMO | not in the file | 5/3, Mera says so for runs without cosmology |
 
 γ enters the temperature, the sound speed, the Mach number and the thermal energy. A wrong γ
 changes them by large factors while the total energy can still look right: in a run with γ = 1.4
@@ -76,15 +83,18 @@ hot. The [Chombo page](41_chombo_First_Inspection.md) shows one.
 
 - RAMSES and the grid codes store a time in code units; `gettime(info, :Myr)` converts it.
 - A cosmological GADGET, GIZMO or AREPO snapshot stores the scale factor `a` as its time. Mera
-  reads `a`, the redshift, `h` and the Ω values from the header, and treats a run as cosmological
-  when `OmegaLambda > 0`.
+  reads `a`, the redshift, `h` and the Ω values from the header. A run counts as cosmological when
+  the file says so, or when its time and redshift fit together, `a = 1/(1+z)`: the header of an
+  isolated run may hold Ω values, too.
+- Cosmological runs of FLASH and Nyx store comoving quantities and their scale factor; Mera converts
+  them to proper ones.
 
 ## Particle families
 
 | Code | How families are told apart |
 |---|---|
 | RAMSES | the `family` column (stars, dark matter, sinks, tracers), or the birth time in older runs |
-| GADGET, GIZMO, AREPO | the HDF5 group: PartType0 gas, 1 dark matter, 2 and 3 low-resolution dark matter or disk and bulge, 4 stars, 5 black holes or boundary dark matter |
+| GADGET, GIZMO, AREPO | the HDF5 group: PartType0 gas, 1 dark matter, 2 and 3 low-resolution dark matter or disk and bulge, 4 stars, 5 black holes or boundary dark matter. In IllustrisTNG type 3 holds tracers without positions, which are only counted |
 | PLUTO | one family of Lagrangian particles |
 | Quokka, AMReX | one family per particle container |
 
@@ -99,14 +109,15 @@ density whatever wrote it.
 | Mera | RAMSES | FLASH | Athena++ | PLUTO | Quokka, AMReX | GADGET, AREPO |
 |---|---|---|---|---|---|---|
 | `:rho` | density | `dens` | `rho`, `dens` | `rho` | `density` | `Density` |
-| `:vx` | velocity | `velx` | `vel1` (or from `mom1`) | `vx1` | `x_velocity` (or from `xmom`) | `Velocities` |
+| `:vx` | velocity | `velx` | `vel1` (or from `mom1`) | `vx1` | `x_velocity`, `xvel` (or from `xmom`) | `Velocities` |
 | `:p` | pressure | `pres` | `press` | `prs` | `pressure` | from `InternalEnergy` |
-| `:bx` | magnetic field | `magx` | `Bcc1` | `bx1` | | `MagneticField` |
-| `:hsml` | | | | | | `SmoothingLength` |
+| `:bx` | magnetic field | `magx` | `Bcc1` | `Bx1`, `bx1` | `x-BField`, `x_B`, `B_x` | `MagneticField` |
+| `:hsml` | | | | | | `SmoothingLength`, `KernelMaxRadius` |
 | `:volume` | cell size³ | cell size³ | cell size³ | cell size³ | cell size³ | mass / density (AREPO) |
 
 A name a reader does not know passes through unchanged. [`list_fields`](@ref) shows what an
-object holds.
+object holds. The magnetic field has one meaning for all codes: B²/2 is its energy density in code
+units, and `getvar(gas, :bmag, :muG)` gives the field strength.
 
 ## Radiation
 
@@ -124,10 +135,13 @@ rates and `:Fmag<g>` need photon numbers and exist for RAMSES-RT only.
 
 ## Limits
 
-- FLASH reads any box with cubic root cells: a brick such as SILCC's sits in the smallest cube of
-  Mera's lattice that holds it, from its lower corner; the rest of that cube holds no cells.
-  AMReX and Quokka do the same.
-- Athena++: cubic root grids only. PLUTO: uniform cubic grids only.
+- The cells must be cubes, the same size on every axis. The domain may have any shape: a brick such as
+  SILCC's sits in the smallest cube of Mera's lattice that holds it, from its lower corner on; the
+  rest of that cube holds no cells. `getinfo` says which part of the box is filled. This holds for
+  FLASH, AMReX, Quokka, PLUTO, Chombo and Athena++.
+- GADGET, GIZMO, AREPO: a run without a box gets a cube around its origin. `[:bc]` is that origin,
+  and positions count from the lower corner of the cube.
+- PLUTO: one uniform grid; its AMR runs are read as Chombo files.
 - Mera reads three-dimensional data only, for every code.
 
 See also: [Multi-code overview](multicode.md), [How the Readers Are Tested](validation.md).

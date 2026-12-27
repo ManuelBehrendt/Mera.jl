@@ -2465,7 +2465,7 @@ getgroups(path::String, snap::Int; fields=:all, verbose=true)
 
 Read a group catalogue **without a snapshot**, for runs that kept more catalogues than snapshots. See [`groupinfo`](@ref) for why this case matters.
 
-The result additionally carries the **epoch** — `aexp`, `redshift`, `output`, and the `info` object itself — because this entry point exists for tracking across outputs, where the scale factor per snapshot is exactly what you cannot do without:
+The result additionally carries the **epoch** (`aexp`, `redshift`, `output`, and the `info` object itself), because this entry point exists for tracking across outputs, where the scale factor per snapshot is exactly what you cannot do without:
 
 ```julia
 gc = getgroups("/path/to/output", 33)
@@ -2473,13 +2473,13 @@ gc.aexp, gc.redshift                       # when this catalogue is from
 gc.Group_R_Crit200 .* gc.info.scale.kpc    # physical kpc
 ```
 
-Values are otherwise **exactly as stored**, as with [`getgroups_gadget`](@ref) — `GroupPos` and `Group_R_Crit200` are comoving and carry `h`. Use `gc.info.scale.*` to convert.
+Values are otherwise **exactly as stored**, as with [`getgroups_gadget`](@ref): `GroupPos` and `Group_R_Crit200` are comoving and carry `h`. Use `gc.info.scale.*` to convert.
 
 ```julia
 getgroups(info::InfoType; kwargs...)
 ```
 
-Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend registered for its `simcode` — for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is [`getgroups_gadget`](@ref).
+Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend registered for its `simcode`: for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is [`getgroups_gadget`](@ref).
 
 Prefer this over the frontend-specific name: it is the generic entry point, matching [`getinfo`](@ref) / [`getparticles`](@ref), and it does not ask you to know which reader serves your data. `getinfo` already reports the real producer (`simcode == "AREPO"` for IllustrisTNG), even though one frontend covers the whole shared format.
 
@@ -2498,9 +2498,11 @@ getinfo_pluto(output::Int, path::String; unit_length=1.0, unit_density=1.0,
 
 Read PLUTO static-grid metadata (`grid.out` + `dbl.out`) for snapshot `output` in `path` into a Mera `InfoType` (`simcode = "PLUTO"`). Uniform 3-D Cartesian grid → `levelmin == levelmax`. Feed the result to [`gethydro`](@ref).
 
+**Grid.** The cells must be cubes of one size. A domain that is not a cube of 2^L cells per side sits in the smallest one that holds it, and positions are measured from the lower corner of the domain; `getinfo` says where that is.
+
 **Adiabatic index.** PLUTO does not write γ into its output. Mera takes the `gamma` keyword, else a `gamma` entry in `pluto.ini`, else a number assigned in the problem's `init.c`/`init.cpp` (`g_gamma = 1.4;`), else 5/3 with a note.
 
-**Units.** PLUTO writes data in **code units** and does not store its `UNIT_*` constants in the output, so by default the run is treated as dimensionless (`unit_* = 1`) — Mera's scale system still works, but physical conversions like `:kpc`/`:Msol` are only meaningful if you supply the run's CGS units. Pass PLUTO's `UNIT_LENGTH`, `UNIT_DENSITY`, `UNIT_VELOCITY` (the `unit_length`/`unit_density`/`unit_velocity` keywords, in **CGS**) for a dimensional run and every `getvar`/`projection` unit conversion becomes physical:
+**Units.** PLUTO writes data in **code units** and does not store its `UNIT_*` constants in the output, so by default the run is treated as dimensionless (`unit_* = 1`). Mera's scale system still works, but physical conversions like `:kpc`/`:Msol` are only meaningful if you supply the run's CGS units. Pass PLUTO's `UNIT_LENGTH`, `UNIT_DENSITY`, `UNIT_VELOCITY` (the `unit_length`/`unit_density`/`unit_velocity` keywords, in **CGS**) for a dimensional run and every `getvar`/`projection` unit conversion becomes physical:
 
 ```julia
 # a galactic PLUTO run, say UNIT_LENGTH = 1 kpc, UNIT_DENSITY = m_p, UNIT_VELOCITY = 1 km/s
@@ -2514,7 +2516,7 @@ getvar(gethydro(info), :x, :kpc)        # now physically correct
 gethydro_pluto(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> HydroDataType
 ```
 
-Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision) described by `info` (from [`getinfo_pluto`](@ref)) into a uniform-grid `HydroDataType` — columns `(:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p)`, the same schema the RAMSES uniform-grid reader produces, so the whole analysis layer works on it unchanged.
+Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision) described by `info` (from [`getinfo_pluto`](@ref)) into a uniform-grid `HydroDataType` with columns `(:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p)`, the same schema the RAMSES uniform-grid reader produces, so the whole analysis layer works on it unchanged.
 
 `xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time, exactly as for the RAMSES [`gethydro`](@ref); the returned object's `ranges` records it.
 
@@ -2524,11 +2526,11 @@ Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision
 getparticles_pluto(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> PartDataType
 ```
 
-Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an ASCII `#` header) described by `info` into a Mera `PartDataType` — columns `:x,:y,:z, :id, :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs unchanged. Positions are in code length (= `info` units).
+Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an ASCII `#` header) described by `info` into a Mera `PartDataType` with columns `:x,:y,:z, :id, :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs unchanged. A field with several values per particle gives one column each (`:color_1`, `:color_2`, …). Positions are in code length and measured from the lower corner of the domain, as the gas cells are.
 
-`xrange`/`yrange`/`zrange` with `center` and `range_unit` select a sub-box, with the same semantics as [`gethydro_pluto`](@ref): a particle is kept when its position lies inside the box-normalised range. `vars` is not supported — every field in the file is returned.
+`xrange`/`yrange`/`zrange` with `center` and `range_unit` select a sub-box, with the same semantics as [`gethydro_pluto`](@ref): a particle is kept when its position lies inside the box-normalised range. `vars` is not supported: every field in the file is returned.
 
-Note this reader provides no `:mass` column, because PLUTO particle files do not carry one; mass-weighted reductions (`msum`, `center_of_mass`, default projection weighting) therefore have no input on PLUTO particles.
+Cosmic-ray and dust particles carry a `:mass`, Lagrangian ones do not: for those the mass-weighted reductions (`msum`, `center_of_mass`, default projection weighting) have no input.
 
 ### `getinfo_chombo`
 
@@ -2537,6 +2539,8 @@ getinfo_chombo(output, path; gamma=nothing, verbose=true)
 ```
 
 Read the metadata of a Chombo HDF5 output: component names, level count and grid layout, returned as an `InfoType`.
+
+`path` is the folder of the run or one file. In a folder the plot files (`data.0005.3d.hdf5`) are used, by the number in their name; checkpoint files (`chk.…`) count on their own and are used only when there is nothing else.
 
 The adiabatic index, which ORION2 files need to turn their energy density into pressure, is not in the file: Mera takes the `gamma` keyword, else a `gamma` entry in `pluto.ini` or `orion2.ini` beside the output, else a number assigned in the problem's `init.c`/`init.cpp`, else 5/3.
 
@@ -2548,7 +2552,9 @@ The Chombo-specific entry point behind [`getinfo`](@ref), which dispatches here 
 gethydro_chombo(info; xrange, yrange, zrange, center, range_unit=:standard, verbose=true)
 ```
 
-Read cell data from a Chombo HDF5 output into a `HydroDataType`, optionally restricted to a spatial range.
+Read cell data from a Chombo HDF5 output into a `HydroDataType`, optionally restricted to a spatial range: only the boxes that meet the range are read.
+
+Momentum densities are turned into velocities and a total energy density into the gas pressure (ORION2); a component Mera does not know keeps its own name.
 
 The Chombo-specific entry point behind [`gethydro`](@ref), which dispatches here for Chombo data. Prefer `gethydro`, which keeps your script code-agnostic.
 
@@ -2560,9 +2566,9 @@ getgroups_gadget(info::InfoType; fields=:all, verbose=true) -> NamedTuple
 
 Read the **FoF group catalogue** of a SUBFIND run (AREPO / IllustrisTNG) into plain arrays.
 
-Returns a NamedTuple with one entry per catalogue field (e.g. `GroupMassType`, `GroupLenType`, `GroupPos`, `Group_M_Crit200`), each concatenated across all catalogue chunks, plus `:n` (the number of groups) — checked against the header's `Ngroups_Total`, so a partial download is an error rather than a silently short catalogue.
+Returns a NamedTuple with one entry per catalogue field (e.g. `GroupMassType`, `GroupLenType`, `GroupPos`, `Group_M_Crit200`), each concatenated across all catalogue chunks, plus `:n` (the number of groups). That number is checked against the header's `Ngroups_Total`, so a partial download is an error rather than a silently short catalogue.
 
-Values come back **exactly as stored** — no unit conversion is applied, unlike snapshot quantities read through [`getvar`](@ref). That keeps the arrays checkable against `h5dump` or `illustris_python`, but it means converting is yours to do.
+Values come back **exactly as stored**: no unit conversion is applied, unlike snapshot quantities read through [`getvar`](@ref). That keeps the arrays checkable against `h5dump` or `illustris_python`, but it means converting is yours to do.
 
 **Use `info.scale`; do not hardcode the factors.** The catalogue's units *are* the run's code units, so the existing scale factors already convert them:
 
@@ -2573,7 +2579,7 @@ gc.Group_R_Crit200                  .* info.scale.kpc   # physical kpc
 gc.GroupPos                         .* info.scale.kpc
 ```
 
-Writing `.* 1e10` instead is the common mistake and it is only **half** the conversion: the catalogue's mass unit is 10¹⁰ M⊙/**h**, so it leaves a factor `h` behind — 1.48× at h = 0.6774. `info.scale.Msol` is exactly `1e10/h` for a TNG-style run, derived from the header's own `UnitMass_in_g` and `HubbleParam` rather than assumed, so it is also right for a run that chose different base units.
+Writing `.* 1e10` instead is the common mistake and it is only **half** the conversion: the catalogue's mass unit is 10¹⁰ M⊙/**h**, so it leaves a factor `h` behind, 1.48× at h = 0.6774. `info.scale.Msol` is exactly `1e10/h` for a TNG-style run, derived from the header's own `UnitMass_in_g` and `HubbleParam` rather than assumed, so it is also right for a run that chose different base units.
 
 `fields` restricts which datasets are read.
 
@@ -6530,7 +6536,7 @@ p = projection(gas, :rho, :g_cm3; xrange=e[1:2], yrange=e[3:4], zrange=e[5:6])
 amrex_extrema(info) -> Dict{String,Tuple{Float64,Float64}}
 ```
 
-Global min/max of every **stored** component, from the per-FAB tables AMReX writes at the end of each `Cell_H`. No cell data is read, so this is instant even on a 30 GB plotfile — useful for colour limits and for sanity-checking a run. The keys are the plotfile's own component names (not Mera symbols), because these are the raw stored values: a momentum density here is not the `:vx` column.
+Global min/max of every **stored** component, from the per-FAB tables AMReX writes at the end of each `Cell_H`. No cell data is read, so this is instant even on a 30 GB plotfile, and useful for colour limits and for sanity-checking a run. The keys are the plotfile's own component names (not Mera symbols), because these are the raw stored values: a momentum density here is not the `:vx` column.
 
 ### `amrex_field_spec`
 
@@ -6543,15 +6549,16 @@ Build the stored-component → Mera-column translation for a plotfile whose comp
 
 Every mapped and unmapped component becomes a column. On top of those, two PRIMITIVES are synthesised when the plotfile does not store them, because the whole Mera analysis layer is written against them:
 
-  * `:vx/:vy/:vz` — momentum densities divided by `:rho`.
-  * `:p` — `(γ−1)·e_int` in code units.
-  * `:temperature` — in **kelvin**, by this cascade (the order matters, and the choice is reported in `provenance`):
+  * `:vx/:vy/:vz`: momentum densities divided by `:rho`.
+  * `:p`: `(γ−1)·e_int` in code units.
+  * `:temperature`: in **kelvin**, by this cascade (the order matters, and the choice is reported in `provenance`):
 
     1. a stored temperature component, scaled by `unit_temperature` (code → kelvin). When `unit_temperature == 1` (CGS / identity), the field is already kelvin and is taken as ground truth; under Quokka `UnitSystem::CUSTOM` the field is code units and this factor is required.
     2. else the stored internal energy density: `T = (γ−1)·e_int/ρ · μ·m_u/k_B` (with `k_B` / `amu` from `constants`, and code specific energy × `unit_v²`);
-    3. else the total energy density minus the kinetic term (and the magnetic term `B²/8π` when the run stores a field), then as (2).
+    3. else the stored pressure: `T = p/ρ · μ·m_u/k_B`, which needs no `γ`;
+    4. else the total energy density minus the kinetic term (and the magnetic term `B²/2` when the run stores a field), then as (2). Quokka and Castro carry the field in units in which `B²/2` is an energy density, as Mera does; `:Gauss` brings in the factor `√(4π)`. A plotfile without velocities and momenta gives no kinetic term, so there is no `:p` and no `:temperature` then.
 
-    Quokka's hydro solver carries no temperature — it is a property of the EOS and the cooling module — so most runs land on (2) or (3), where `μ` is an ASSUMPTION. It defaults to `1.0` atomic mass units and is stated in every log line.
+    Quokka's hydro solver carries no temperature, it is a property of the EOS and the cooling module. So most runs land on (2) to (4), where `μ` is an assumption: it defaults to `1.0` atomic mass units and is stated in every log line.
 
 ### `amrex_foreach_box`
 
@@ -6562,22 +6569,21 @@ amrex_foreach_box(f, info; vars=:all, xrange, yrange, zrange, center, range_unit
 
 Stream an AMReX/Quokka plotfile one box at a time, calling `f(chunk::AMReXBoxChunk)` for each. Returns the number of boxes visited.
 
-This is the escape hatch for files that do not fit: `gethydro` builds a table of every leaf cell, which stops being possible somewhere below a billion cells, while this reads one box, hands it over, and releases it. Peak memory is one box per worker — a few hundred MB — no matter how large the plotfile is.
+This is the escape hatch for files that do not fit: `gethydro` builds a table of every leaf cell, which stops being possible somewhere below a billion cells, while this reads one box, hands it over, and releases it. Peak memory is one box per worker, a few hundred MB, no matter how large the plotfile is.
 
 `vars` and the spatial window behave exactly as in [`gethydro_amrex`](@ref): only the FAB components the requested columns depend on are read, and only boxes that intersect the window are opened.
 
-`max_threads > 1` runs `f` concurrently on different boxes, so **`f` must then be thread safe** — accumulate into per-task state and combine afterwards, as [`amrex_project`](@ref) does. The default of 1 keeps the naive use correct.
+`max_threads > 1` runs `f` concurrently on different boxes, so **`f` must then be thread safe**: accumulate into per-task state and combine afterwards, as [`amrex_project`](@ref) does. The default of 1 keeps the naive use correct.
 
 ```julia
 # total mass, without ever holding the cells
-totals = zeros(Threads.nthreads())
+total = Threads.Atomic{Float64}(0.0)              # several boxes may add to it at the same time
 amrex_foreach_box(info; vars=[:rho], max_threads=8) do c
-    dv = c.cellsize^3
     s = 0.0
-    for (i, m) in enumerate(c.mask); m && (s += c.cols.rho[i]); end
-    totals[Threads.threadid()] += s * dv
+    for (rho, leaf) in zip(c.cols.rho, c.mask); leaf && (s += rho); end
+    Threads.atomic_add!(total, s * c.cellsize^3)
 end
-sum(totals) * info.scale.Msol
+total[] * info.scale.Msol
 ```
 
 ### `amrex_meta`
@@ -6586,7 +6592,7 @@ sum(totals) * info.scale.Msol
 amrex_meta(info) -> Dict{Symbol,Any}
 ```
 
-The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`, `:domain_right_edge`, `:domain_dimensions`, `:fields`, `:ref_ratio`, `:nboxes`, the per-level `:dx`, the column `:provenance`, and — for Quokka — `:metadata` from `metadata.yaml`. Errors when `info` did not come from an AMReX-family reader.
+The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`, `:domain_right_edge`, `:domain_dimensions`, `:fields`, `:ref_ratio`, `:nboxes`, the per-level `:dx`, the column `:provenance`, and, for Quokka, `:metadata` from `metadata.yaml`. Errors when `info` did not come from an AMReX-family reader.
 
 ### `amrex_output_numbers`
 
@@ -6594,7 +6600,7 @@ The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`, 
 amrex_output_numbers(path; prefix="plt") -> Vector{Int}
 ```
 
-Every plotfile number in a run directory, sorted — the AMReX analogue of the RAMSES `output_*` scan, for timeseries and movie loops.
+Every plotfile number in a run directory, sorted: the AMReX analogue of the RAMSES `output_*` scan, for timeseries and movie loops.
 
 ### `amrex_particle_types`
 
@@ -6617,16 +6623,14 @@ Resolve the plotfile directory for snapshot `output`. `path` may be the plotfile
 ```julia
 amrex_project(kernel, info; direction=:z, nx=nothing, res=nothing, vars,
               weight=nothing, xrange, yrange, zrange, center, range_unit,
-              max_threads=1, verbose=true, show_progress=true)
+              max_threads=Threads.nthreads(), verbose=true, show_progress=true)
 ```
 
 A line-of-sight projection computed **while streaming**, for plotfiles too large to load.
 
-!!! warning "Not thread-safe: `max_threads` defaults to 1"
-    Multi-thread mode (`max_threads > 1`) loses scattered cell contributions and the result is not reproducible, so it is refused until that race is fixed. On a 1024×1024×8192 Quokka plotfile, two identical 16-thread runs each dropped whole cell contributions from a few dozen pixels, different ones each time; the totals were low by about 1e-6 relative. `max_threads = 1` is exact against an independent reference (largest relative difference 1.3e-15 over 5.26 million pixels, identical totals). The cause is not yet identified: [`amrex_foreach_box`](@ref) itself is sound, and a caller that streams with it and keeps one accumulator per task reproduces the reference exactly at 16 threads. That is the safe parallel route until this function is fixed.
+`kernel(cols::NamedTuple)` is evaluated per box on the columns named in `vars` (each a flat `Vector{Float64}` over the whole box, `i`-fastest) and returns one value per cell. With `weight = nothing` the result is the unweighted line integral `∫ q dl`, a column density when `q` is a mass density. With a second kernel `weight`, it is the weighted average `∫ q w dl / ∫ w dl`.
 
-
-`kernel(cols::NamedTuple) -> Vector{Float64}` is evaluated per box on the columns named in `vars` (each a flat `Vector{Float64}` over the whole box, `i`-fastest) and returns one value per cell. With `weight = nothing` the result is the unweighted line integral `∫ q dl` — a column density when `q` is a mass density. With a second kernel `weight`, it is the weighted average `∫ q w dl / ∫ w dl`.
+`max_threads` boxes are worked on at the same time, each thread with an image of its own; the images are added at the end, so the result is the same with any number of threads, up to rounding. `kernel` and `weight` then run on several boxes at once: let them compute from `cols` alone and change nothing outside.
 
 The map is **conservative**: a cell contributes `q · dl · (its footprint ∩ the pixel) / (pixel area)`, so a cell finer than a pixel contributes its area share and a cell coarser than a pixel fills every pixel it covers. Cell and pixel counts must divide one another on each transverse axis (an error says so when they do not).
 
@@ -6636,10 +6640,10 @@ The output frame is always the **full transverse domain**; `xrange`/`yrange`/`zr
 
 Returns a `NamedTuple`:
 
-  * `image` — `(n0, n1)`, first index along the first transverse axis (`x`,`x`,`y` for `direction = :z`, `:y`, `:x` respectively), second along the other;
-  * `bounds` — `[p0_lo, p0_hi, p1_lo, p1_hi]` in code units, in the **simulation's own** coordinates (`domain_left_edge` added back);
-  * `axes` — the two transverse axis symbols;
-  * `weight_sum` — the denominator map when `weight` was given, else `nothing`;
+  * `image`: `(n0, n1)`, first index along the first transverse axis (`x`,`x`,`y` for `direction = :z`, `:y`, `:x` respectively), second along the other;
+  * `bounds`: `[p0_lo, p0_hi, p1_lo, p1_hi]` in code units, in the **simulation's own** coordinates (`domain_left_edge` added back);
+  * `axes`: the two transverse axis symbols;
+  * `weight_sum`: the denominator map when `weight` was given, else `nothing`;
   * `ncells`, `nboxes`, `bytes_read`, `seconds`.
 
 ```julia
@@ -6655,7 +6659,7 @@ end
 amrex_provenance(info) -> Dict{Symbol,String}
 ```
 
-Where each Mera column came from — `"stored: gasDensity"` for a component read straight off disk, or the exact expression for a derived one. `:temperature` in particular is rarely stored by Quokka; this says whether it was read or reconstructed, and with which `μ`. See [`amrex_field_spec`](@ref).
+Where each Mera column came from: `"stored: gasDensity"` for a component read straight off disk, or the exact expression for a derived one. `:temperature` in particular is rarely stored by Quokka; this says whether it was read or reconstructed, and with which `μ`. See [`amrex_field_spec`](@ref).
 
 ### `baryon_fraction`
 
@@ -6730,7 +6734,7 @@ A columnar view of the catalog: a `NamedTuple` of equal-length vectors — `id`,
 configflags(info::InfoType) -> Vector{String}
 ```
 
-The **compile-time flags** the run was built with, read from the snapshot's `/Config` group (AREPO/IllustrisTNG write one; older GADGET builds may not). Returns an empty vector when the group is absent — that is normal, not an error.
+The **compile-time flags** the run was built with, read from the snapshot: the `/Config` group of AREPO/IllustrisTNG and GADGET-4, or the list that newer versions of GIZMO write into the header. Returns an empty vector for a snapshot without them, which is normal, not an error.
 
 This is the only reliable way to know which optional fields a snapshot contains, and therefore how to interpret build-dependent data: `GFM` present means `GFM_Metallicity` is a metal mass fraction, `BH_ADIOS_WIND` means `blackholes.txt` will exist, and so on. Use it before trusting the guessed `colnames` of a [`getlogs`](@ref) table.
 
@@ -6820,12 +6824,12 @@ gethydro_amrex(info; vars=:all, xrange, yrange, zrange, center, range_unit,
                verbose=true, show_progress=true, max_threads=Threads.nthreads()) -> HydroDataType
 ```
 
-Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType` — the AMR hierarchy flattened to LEAF cells with columns `(:level, :cx, :cy, :cz, <vars…>)`.
+Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType`: the AMR hierarchy flattened to LEAF cells with columns `(:level, :cx, :cy, :cz, <vars…>)`.
 
 Two things keep this affordable on a production plotfile (the 512×512×2048 Quokka box this was written against is 33 GB on disk):
 
   * **Box pruning.** `xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a window; boxes that miss it are never opened, and the cells that survive are then clipped exactly, so a window is a true I/O saving rather than a post-filter.
-  * **Column selection.** `vars=[:rho]` reads only the FAB components that column depends on — the components of a FAB are contiguous blocks, so one of eight fields costs one eighth of the bytes. Derived columns pull in their inputs automatically (`:temperature` from an energy density also needs ρ and the momenta).
+  * **Column selection.** `vars=[:rho]` reads only the FAB components that column depends on. The components of a FAB are contiguous blocks, so one of eight fields costs one eighth of the bytes. Derived columns pull in their inputs automatically (`:temperature` from an energy density also needs ρ and the momenta).
 
 `vars` names Mera columns, not plotfile components; `info.variable_list` lists them and `amrex_provenance(info)` says where each one comes from.
 
@@ -6842,7 +6846,7 @@ Two things keep this affordable on a production plotfile (the 512×512×2048 Quo
 gethydro_athena(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> HydroDataType
 ```
 
-Read an Athena++ HDF5 snapshot described by `info` (from [`getinfo_athena`](@ref)) into a `HydroDataType` with columns `(:level, :cx, :cy, :cz, <vars…>)` in Mera's AMR convention, so the analysis layer works on it unchanged. Each MeshBlock's cells are placed on the level lattice via its `LogicalLocation` and `level`.
+Read an Athena++ HDF5 snapshot described by `info` (from [`getinfo_athena`](@ref)) into a `HydroDataType` with columns `(:level, :cx, :cy, :cz, <vars…>)` in Mera's AMR convention, so the analysis layer works on it unchanged. Each MeshBlock's cells are placed on the level lattice via its `LogicalLocation` and `level`. From a file of conserved variables the velocities and the pressure are computed.
 
 `xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time (the leaf-cell analogue of Athena++'s own `athdf(x1_min=…, x1_max=…)`), exactly as for the RAMSES [`gethydro`](@ref); the returned object's `ranges` records it.
 
@@ -6852,7 +6856,7 @@ Read an Athena++ HDF5 snapshot described by `info` (from [`getinfo_athena`](@ref
 gethydro_flash(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose=true) -> HydroDataType
 ```
 
-Read a FLASH HDF5 snapshot described by `info` (from [`getinfo_flash`](@ref)) into a `HydroDataType` with columns `(:level, :cx, :cy, :cz, <vars…>)` in Mera's AMR convention. Only **leaf** blocks (`node type == 1`) are loaded. `xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time, reading only the intersecting leaf blocks (per-block HDF5 hyperslabs), exactly as for the RAMSES [`gethydro`](@ref).
+Read a FLASH HDF5 snapshot described by `info` (from [`getinfo_flash`](@ref)) into a `HydroDataType` with columns `(:level, :cx, :cy, :cz, <vars…>)` in Mera's AMR convention. Only **leaf** blocks (`node type == 1`) are loaded. The magnetic field is stored as in the other codes, with the energy density B²/2 in code units, whatever `UnitSystem` the run used. `xrange`/`yrange`/ `zrange` (+ `center`, `range_unit`) select a spatial window at load time, reading only the intersecting leaf blocks, exactly as for the RAMSES [`gethydro`](@ref).
 
 ### `gethydro_quokka`
 
@@ -6860,7 +6864,7 @@ Read a FLASH HDF5 snapshot described by `info` (from [`getinfo_flash`](@ref)) in
 gethydro_quokka(info; kwargs...) -> HydroDataType
 ```
 
-Quokka cell data. Identical to [`gethydro_amrex`](@ref) — Quokka's plotfiles *are* AMReX plotfiles; only the field translation differs, and `info` already carries it.
+Quokka cell data. Identical to [`gethydro_amrex`](@ref): Quokka's plotfiles *are* AMReX plotfiles; only the field translation differs, and `info` already carries it.
 
 ### `getinfo_amrex`
 
@@ -6872,20 +6876,26 @@ getinfo_amrex(output::Int, path::String; unit_length=1.0, unit_density=1.0,
 
 Read an AMReX/BoxLib plotfile's metadata into a Mera `InfoType` (`simcode = "AMReX"`). `path` may be the plotfile directory itself, or the run directory that holds `plt<output>` with any zero-padding. AMR levels map onto `levelmin`/`levelmax`; see the header of `read_data/AMReX/reader_amrex.jl` for the geometry mapping, and [`amrex_extent`](@ref) / [`amrex_domain`](@ref) for the two consequences of a non-cubic domain that does not start at the origin.
 
-`gamma`, the adiabatic index, is not in a plotfile: pass the run's value. Without it Mera assumes 5/3 and says so; it sets the derived pressure. `mu` (mean molecular weight, atomic mass units) is used only where `:temperature` has to be reconstructed from an energy density — see [`amrex_field_spec`](@ref) for the cascade.
+`gamma`, the adiabatic index, is not in a plotfile: pass the run's value. Without it Mera assumes 5/3 and says so; it sets the derived pressure. `mu` (mean molecular weight, atomic mass units) is used only where `:temperature` has to be reconstructed from an energy density, see [`amrex_field_spec`](@ref) for the cascade.
 
-**Units.** A bare AMReX plotfile records no units, so the run is treated as dimensionless (`unit_* = 1`) unless you pass the run's CGS `unit_length` / `unit_density` / `unit_velocity` — the convention [`getinfo_pluto`](@ref) and [`getinfo_athena`](@ref) use. Quokka runs carry their units in `metadata.yaml`; [`getinfo_quokka`](@ref) reads them.
+**Units.** A bare AMReX plotfile records no units, so the run is treated as dimensionless (`unit_* = 1`) unless you pass the run's CGS `unit_length` / `unit_density` / `unit_velocity`, the convention [`getinfo_pluto`](@ref) and [`getinfo_athena`](@ref) use. Quokka runs carry their units in `metadata.yaml`; [`getinfo_quokka`](@ref) reads them.
+
+**Nyx.** A cosmological run of Nyx counts in comoving Mpc, solar masses and km/s, and writes its scale factor and cosmology beside the plotfile (`comoving_a`, `job_info`). Mera takes the units and `aexp`, `H0`, `omega_m`, `omega_l` from there, so lengths, densities and pressures come out physical. Gravity (`:phi_grav`, `:grav_x`, …) stays as stored.
 
 ### `getinfo_athena`
 
 ```julia
 getinfo_athena(output::Int, path::String; unit_length=1.0, unit_density=1.0,
-               unit_velocity=1.0, verbose=true) -> InfoType
+               unit_velocity=1.0, gamma=nothing, verbose=true) -> InfoType
 ```
 
 Read Athena++ HDF5 (`.athdf`) snapshot metadata for `output` in `path` (a directory holding the `…NNNNN.athdf` file, or the file itself) into a Mera `InfoType` (`simcode = "Athena++"`). The AMR level range maps to `levelmin`/`levelmax` (`levelmin == levelmax` ⇒ uniform grid). Feed the result to [`gethydro`](@ref).
 
-**Adiabatic index.** Read from `<hydro> gamma` in the run's `athinput.<problem>` beside the output (or in the folder above); the `.athdf` does not record it. Without that file γ = 5/3 is assumed.
+A run with several HDF5 outputs writes several files with one number. The first one is read and a message names them all; give the path of another file to read that.
+
+**Grid.** The root grid may have any shape with cells that are cubes of one size. If it is not a cube of 2^L cells per side, it sits in the smallest one that holds it, and positions are measured from its lower corner; `getinfo` says where that is.
+
+**Adiabatic index.** Read from `<hydro> gamma` in the run's `athinput.<problem>` beside the output (or in the folder above); the `.athdf` does not record it. `gamma=` gives it by hand. With neither, γ = 5/3 is assumed, and a message says so.
 
 **Units.** Athena++ data is in **code units**; supply the run's CGS `unit_length`/`unit_density`/ `unit_velocity` for physical `:kpc`/`:Msol`/… conversions (defaults treat the run as dimensionless, see [`getinfo_pluto`](@ref) for the same convention).
 
@@ -6896,28 +6906,34 @@ getinfo_flash(output::Int, path::String; unit_length=1.0, unit_density=1.0,
               unit_velocity=1.0, verbose=true) -> InfoType
 ```
 
-Read FLASH HDF5 snapshot metadata for `output` in `path` (a directory holding the `…_hdf5_plt_cnt_NNNN` / `…_hdf5_chk_NNNN` file, or the file itself) into a Mera `InfoType` (`simcode = "FLASH"`). The PARAMESH refinement range maps to `levelmin`/`levelmax`. Feed the result to [`gethydro`](@ref).
+Read FLASH HDF5 snapshot metadata for `output` in `path` (a directory holding the `…hdf5_plt_cnt_NNNN` / `…hdf5_chk_NNNN` file, or the file itself) into a Mera `InfoType` (`simcode = "FLASH"`). The PARAMESH refinement range maps to `levelmin`/`levelmax`. Feed the result to [`gethydro`](@ref).
 
-**Units.** FLASH usually writes **CGS**, so the defaults (`unit_* = 1`) treat code units as CGS and `:kpc`/`:Msol`/… conversions are already physical. Override `unit_length`/`unit_density`/ `unit_velocity` for a run in scaled units (same convention as [`getinfo_athena`](@ref)).
+FLASH counts plot files, checkpoints and forced outputs each on their own. In a folder the number means a plot file, or a checkpoint where there are no plot files; give the path of a file to read any other.
+
+**Units.** FLASH usually writes **CGS**, so the defaults (`unit_* = 1`) treat code units as CGS and `:kpc`/`:Msol`/… conversions are already physical. Override `unit_length`/`unit_density`/ `unit_velocity` for a run in scaled units (same convention as [`getinfo_athena`](@ref)). The comoving quantities of a cosmological run are converted to proper ones with its scale factor.
 
 ### `getinfo_gadget`
 
 ```julia
 getinfo_gadget(output::Int, path::String; unit_length=1.0, unit_density=1.0,
-               unit_velocity=1.0, verbose=true) -> InfoType
+               unit_velocity=1.0, gamma=nothing, verbose=true) -> InfoType
 ```
 
-Read GADGET/AREPO HDF5 snapshot metadata (the `Header` group) for snapshot `output` in `path` into a Mera `InfoType`. `path` may be a directory holding the `snap…_NNN.hdf5` file — or its `snap…_NNN.K.hdf5` chunks, or a `snapdir_NNN/` chunk directory — or a snapshot file itself. `simcode` is set from the file (`"GADGET"` or `"AREPO"`). Feed the result to [`getparticles`](@ref) or [`getparticles_gadget`](@ref).
+Read what a GADGET-format snapshot says about itself (the `Header` group) into a Mera `InfoType`. `path` may be the folder with the `snap…_NNN.hdf5` file or its chunks `snap…_NNN.K.hdf5`, the folder above a chunk folder `snapdir_NNN/`, or a snapshot file itself. An output that is not there is an error which names those that are. `simcode` names the code that wrote the file as far as it tells (`"GADGET"`, `"AREPO"` or `"GIZMO"`). Feed the result to [`getparticles`](@ref).
 
-Everything is particle data: `particles = true`, and hydro/gravity/RT/clumps are all `false` even for AREPO, whose gas cells arrive as `PartType0` rather than as an AMR grid. The advertised `particles_variable_list` is built from the fields actually present in the file, so a snapshot without magnetic fields simply does not offer `:bx`/`:by`/`:bz`. `:volume` and `:T` appear as derived fields when `Density` and `InternalEnergy` are stored.
+Everything is particle data: `particles = true`, and hydro/gravity/RT/clumps are all `false` even for AREPO, whose gas cells arrive as `PartType0` rather than as an AMR grid. The advertised `particles_variable_list` is built from the fields that the snapshot stores, so one without magnetic fields does not offer `:bx`/`:by`/`:bz`. `:volume` and `:T` appear as derived fields when `Density` and `InternalEnergy` are stored. `info.part_info` counts the particles by kind; Monte Carlo tracers (PartType3 of IllustrisTNG), which have no positions, only count as `gas_tracer`.
 
-**Units.** Read from the header (`UnitLength_in_cm`, `UnitMass_in_g`, `UnitVelocity_in_cm_per_s`), or from a `Units` or `Parameters` group when the header has none (GADGET-3 as run by AGORA writes them to `Units`), or from the run's parameter file next to the snapshot (`parameters-usedvalues`, else a single `param.txt` or `*.param` that sets the units; the only source for a binary snapshot), and corrected for `h` and the scale factor `a`, so a standard cosmological snapshot is dimensionally correct without any keyword. The `unit_length`, `unit_density` and `unit_velocity` keywords (in **CGS**) override the header, for the runs that do not record it:
+**Units.** Read from the header (`UnitLength_in_cm`, `UnitMass_in_g`, `UnitVelocity_in_cm_per_s`; GIZMO's `UnitLength_In_CGS`, …), or from a `Units` or `Parameters` group when the header has none (GADGET-3 as run by AGORA writes them to `Units`), or from the run's parameter file next to the snapshot (`parameters-usedvalues`, else a single `param.txt` or `*.param` that sets the units; the only source for a binary snapshot), and corrected for `h` and the scale factor `a`, so a standard cosmological snapshot is dimensionally correct without any keyword. The `unit_length`, `unit_density` and `unit_velocity` keywords (in **CGS**) override the header, for the runs that do not record it:
 
 ```julia
 info = getinfo_gadget(99, path)              # header units, h- and a-corrected
 gas  = getparticles(info)
 getvar(gas, :mass, :Msol)
 ```
+
+**Adiabatic index.** AREPO, GADGET-4 and newer versions of GIZMO list the options they were compiled with, and `info.gamma` follows from them (1 for an isothermal run). Other files do not record it: Mera takes 5/3, the default of these codes, and `gamma=` gives another value.
+
+**The box.** Mera's box is the cube `[0, boxlen]³`, which is the box of the run where it has one. An isolated run without a box (`BoxSize = 0`, or particles around 0) is put into a cube around its origin that holds all particles: positions count from the lower corner of that cube, and `[:bc]`, the middle of the box, is the origin of the run.
 
 A multi-chunk snapshot is read as a whole; if the header's `NumFilesPerSnapshot` disagrees with the number of files found, Mera warns and reads what is present rather than failing.
 
@@ -6931,7 +6947,7 @@ getinfo_quokka(output::Int, path::String; gamma=nothing, mu=1.0, prefix="plt",
 
 Read a Quokka plotfile's metadata into a Mera `InfoType` (`simcode = "Quokka"`). `path` may be the plotfile directory itself or the run directory holding `plt<output>` with any zero-padding, so `getinfo(145664, "run1/")` finds `run1/plt0145664`.
 
-**Units** come from `metadata.yaml`. Quokka records four factors — `unit_length` [cm], `unit_mass` [g], `unit_time` [s], and `unit_temperature` [K] — plus a `constants:` block (`k_B`, `G`, `c`, and radiation constants when present). A dimensionless run (`UnitSystem::CONSTANTS`) writes `.nan` for all four units; those are read as 1 (code units), and the physics then lives in `constants:`, which is overlaid onto `info.constants` before temperature reconstruction. Under `UnitSystem::CUSTOM` a stored temperature field is in code units and is scaled by `unit_temperature` to kelvin; under CGS (`unit_* = 1`) the field is already kelvin. The `unit_length` / `unit_mass` / `unit_time` / `unit_temperature` keywords override the file. Everything downstream (`:kpc`, `:Msol`, `:Myr`, …) follows from the length/mass/time factors.
+**Units** come from `metadata.yaml`. Quokka records four factors (`unit_length` [cm], `unit_mass` [g], `unit_time` [s], and `unit_temperature` [K]) plus a `constants:` block (`k_B`, `G`, `c`, and radiation constants when present). A dimensionless run (`UnitSystem::CONSTANTS`) writes `.nan` for all four units; those are read as 1 (code units), and the physics then lives in `constants:`, which is overlaid onto `info.constants` before temperature reconstruction. Under `UnitSystem::CUSTOM` a stored temperature field is in code units and is scaled by `unit_temperature` to kelvin; under CGS (`unit_* = 1`) the field is already kelvin. The `unit_length` / `unit_mass` / `unit_time` / `unit_temperature` keywords override the file. Everything downstream (`:kpc`, `:Msol`, `:Myr`, …) follows from the length/mass/time factors.
 
 **`gamma` and `mu`** are ASSUMPTIONS, not file contents: a plotfile records neither. `gamma` sets the derived pressure: pass the run's value (the problem's `EOS_Traits`); a `gamma` entry in `metadata.yaml` is used if present, else Mera assumes 5/3 and says so. `mu` (default 1.0 atomic mass units) is used only when `:temperature` has to be reconstructed from an energy density. Both are echoed in the summary and kept in [`amrex_provenance`](@ref). Derived temperature uses `info.constants.kB` / `amu` (after the metadata overlay).
 
@@ -6946,10 +6962,10 @@ getlogs(info::InfoType, which=:physics; max_bytes=2e8, every=1, arange=nothing,
 
 Read the **run-time logs** of an AREPO/GADGET run. `which` is
 
-  * `:physics` (default) — every available physics log (`sfr`, `blackholes`, `sn`, `metals_*`, `energy`, `info`),
-  * `:config` — the small read-once tables (`eos`, `sfrrate`, the sub-grid bin tables),
-  * `:performance` — the bookkeeping logs. **Read only when asked for explicitly**; these run to many gigabytes and are excluded from every default,
-  * `:all` — physics + config (still not performance),
+  * `:physics` (default): every available physics log (`sfr`, `blackholes`, `sn`, `metals_*`, `energy`, `info`),
+  * `:config`: the small read-once tables (`eos`, `sfrrate`, the sub-grid bin tables),
+  * `:performance`: the bookkeeping logs. **Read only when asked for explicitly**; these run to many gigabytes and are excluded from every default,
+  * `:all`: physics + config (still not performance),
   * a single name such as `:sfr`, which returns that one table.
 
 Each table is a `NamedTuple` of plain `Vector{Float64}` columns:
@@ -6962,19 +6978,21 @@ Each table is a `NamedTuple` of plain `Vector{Float64}` columns:
 plus each column under its name, so `t.a` and `t.sfr_total` work directly and go straight into `lines!`, [`pdf`](@ref) or [`profile`](@ref).
 
 !!! warning "Column meanings are build-dependent"
-    How many columns a log has, and what they mean, depends on the compile-time flags the run was built with. Mera always gives you the raw columns and `ncols`; `colnames` is a best-effort guess for the common TNG-like layout and `colnames_verified` is `false` unless you supplied `colnames` yourself. Nothing is renamed or rescaled on a guess — check against your own `Config` group before trusting a name.
+    How many columns a log has, and what they mean, depends on the compile-time flags the run was built with. Mera always gives you the raw columns and `ncols`; `colnames` is a best-effort guess for the common TNG-like layout and `colnames_verified` is `false` unless you supplied `colnames` yourself. Nothing is renamed or rescaled on a guess, so check against your own `Config` group before trusting a name.
 
 
 Keywords:
 
-  * `max_bytes` — refuse to read a file larger than this (default 200 MB). The performance logs are far above it on purpose.
-  * `every=N` — keep every Nth row, applied **while streaming**, so a 179 MB `sfr.txt` can be down-sampled without ever being held in memory.
-  * `arange=(lo,hi)` — keep rows whose scale factor lies in `[lo, hi]`, inclusive, also applied while streaming.
-  * `dedupe` — `:last` (default) keeps the last occurrence of each time, which undoes the duplicated stretch a **restart** appends; `:none` returns the raw rows. Restarts are counted either way, in `restarts` and `restart_events` (below).
-  * `colnames` — override the guessed names, and mark them verified.
+  * `max_bytes`: refuse to read a file larger than this (default 200 MB), whatever the other keywords say. The performance logs are far above it on purpose.
+  * `every=N`: keep every Nth row, applied **while streaming**, so a 179 MB `sfr.txt` can be down-sampled without ever being held in memory.
+  * `arange=(lo,hi)`: keep rows whose scale factor lies in `[lo, hi]`, inclusive, also applied while streaming.
+  * `dedupe`: `:last` (default) keeps the last occurrence of each time, which undoes the duplicated stretch a **restart** appends; `:none` returns the raw rows. Restarts are counted either way, in `restarts` and `restart_events` (below).
+  * `colnames`: override the guessed names, and mark them verified.
+
+`arange` and `dedupe` need a time in the first column (in `info.txt` they use the time of the record), so they leave the `:config` tables alone.
 
 !!! note "`every` samples the raw stream, and `dedupe` runs afterwards"
-    The order is: parse → `arange` → `every` → `dedupe`. So `every=100` keeps every hundredth **raw** row, and the deduplication then removes some of those — you do not get exactly a hundredth of what the default call returns. Measured on a real 175 MB `sfr.txt` (2 041 340 raw lines, 1 044 616 distinct scale factors):
+    The order is: parse → `arange` → `every` → `dedupe`. So `every=100` keeps every hundredth **raw** row, and the deduplication then removes some of those: you do not get exactly a hundredth of what the default call returns. Measured on a real 175 MB `sfr.txt` (2 041 340 raw lines, 1 044 616 distinct scale factors):
 
     |                                           call |      rows |
     | ----------------------------------------------:| ---------:|
@@ -6983,27 +7001,27 @@ Keywords:
     |               `getlogs(info, :sfr; every=100)` |    19 538 |
     | `getlogs(info, :sfr; every=100, dedupe=:none)` |    20 414 |
 
-    This order is deliberate: sampling before deduplication is what keeps `every=` O(1) in memory. Deduplicating first would mean holding the whole distinct set before sampling — for the file above, 47.8 MB instead of 0.9 MB, 51× more, and it would remove the only reason `every=` is cheap on a multi-gigabyte log. If you need exactly every Nth *distinct* time, sample the returned columns yourself.
+    This order is deliberate: sampling before deduplication is what keeps `every=` O(1) in memory. Deduplicating first would mean holding the whole distinct set before sampling, for the file above 47.8 MB instead of 0.9 MB, 51× more, and it would remove the only reason `every=` is cheap on a multi-gigabyte log. If you need exactly every Nth *distinct* time, sample the returned columns yourself.
 
 
 !!! note "The default row count is about half of `wc -l`"
-    AREPO writes several rows per scale factor, so `dedupe=:last` — the default — roughly halves the count on a real file (1 044 614 from 2 041 340 lines above). Rows were not lost; duplicated times were collapsed. Pass `dedupe=:none` to see the file as written.
+    AREPO writes several rows per scale factor, so `dedupe=:last`, the default, roughly halves the count on a real file (1 044 614 from 2 041 340 lines above). Rows were not lost; duplicated times were collapsed. Pass `dedupe=:none` to see the file as written.
 
-    `:last` means "keep the last row at each time" unconditionally — it collapses duplicates whether or not the run ever restarted. (It used to run only when a backward step had been seen, which made the same keyword mean two different things depending on an unrelated property of the file.)
+    `:last` means "keep the last row at each time" unconditionally: it collapses duplicates whether or not the run ever restarted. (It used to run only when a backward step had been seen, which made the same keyword mean two different things depending on an unrelated property of the file.)
 
 
 !!! note "`restarts` counts backward steps; `restart_events` counts turnarounds"
     Both are reported because "how many restarts" stops being obvious once a descent covers more than one row:
 
-      * `restarts` — rows whose scale factor is **below the previous row**. One per backward step.
-      * `restart_events` — **maximal descending runs**. One per place the series turns around.
+      * `restarts`: rows whose scale factor is **below the previous row**. One per backward step.
+      * `restart_events`: **maximal descending runs**. One per place the series turns around.
 
-    A restart that simply re-emits an earlier block produces one step and one event, so the two agree in the ordinary case; they diverge only when consecutive rows keep decreasing. Both count the rows Mera actually parsed, so a `wc -l`-style count over the raw file can read one higher — a truncated final row is dropped here but is still a line there.
+    A restart that simply re-emits an earlier block produces one step and one event, so the two agree in the ordinary case; they diverge only when consecutive rows keep decreasing. Both count the rows Mera actually parsed, so a `wc -l`-style count over the raw file can read one higher: a truncated final row is dropped here but is still a line there.
 
     Those two say a run *was* resumed. `restart_at` and `restart_a` say **where**:
 
-      * `restart_at` — the row indices at which the scale factor steps back, in the **parsed** rows, i.e. *before* `dedupe` removes anything. (After `dedupe=:last` the series is monotonic by construction, so there is nothing left to point at.)
-      * `restart_a` — the scale factor at each of those rows. This one stays meaningful after deduplication and is what you would mark on a plot.
+      * `restart_at`: the row indices at which the scale factor steps back, in the **parsed** rows, i.e. *before* `dedupe` removes anything. (After `dedupe=:last` the series is monotonic by construction, so there is nothing left to point at.)
+      * `restart_a`: the scale factor at each of those rows. This one stays meaningful after deduplication and is what you would mark on a plot.
 
     This is the part worth having when a physics curve shows a discontinuity: a jump sitting exactly on a resume boundary is an artifact of the restart, a jump between them is not.
 
@@ -7039,7 +7057,7 @@ getparticles_amrex(info; ptype=nothing, vars=:all, xrange, yrange, zrange, cente
                    range_unit, namemap=Dict(), verbose=true) -> PartDataType
 ```
 
-Read one AMReX particle container into a Mera `PartDataType` with columns `:x,:y,:z` (measured from `domain_left_edge`, like the cell data) plus every component the container stores. A plotfile may hold several containers — pass `ptype="CIC_particles"` to pick one; with no `ptype` the single container is used, and it is an error when there is more than one. `amrex_meta(info)[:particle_types]` lists them.
+Read one AMReX particle container into a Mera `PartDataType` with columns `:x,:y,:z` (measured from `domain_left_edge`, like the cell data) plus every component the container stores. A plotfile may hold several containers: pass `ptype="CIC_particles"` to pick one; with no `ptype` the single container is used, and it is an error when there is more than one. `amrex_meta(info)[:particle_types]` lists them.
 
 **Keywords**
 
@@ -7052,17 +7070,19 @@ Read one AMReX particle container into a Mera `PartDataType` with columns `:x,:y
 ### `getparticles_gadget`
 
 ```julia
-getparticles_gadget(info::InfoType; families=:all, vars=:all, xrange, yrange, zrange,
+getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=nothing, xrange, yrange, zrange,
                     center, range_unit, verbose=true, show_progress=true) -> PartDataType
 ```
 
-Read the particles of a GADGET HDF5 snapshot described by `info` (from [`getinfo_gadget`](@ref)) into a `PartDataType` with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`. `:family` is the GADGET particle type (0 gas, 1 halo/DM, 2 disk, 3 bulge, 4 stars, 5 boundary/BH). Restrict to a subset with `families` (e.g. `families=[4]` for stars, `[1,4]` for DM+stars).
+Read the particles of a GADGET-format snapshot described by `info` (from [`getinfo_gadget`](@ref)) into a `PartDataType` with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`. `:family` is the GADGET particle type (0 gas, 1 halo/DM, 2 disk, 3 bulge, 4 stars, 5 boundary/BH). Restrict to a subset with `families` (e.g. `families=[4]` for stars, `[1,4]` for DM+stars).
 
-`xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time — particles outside it are dropped **per type as they are read**, so a sub-region of a large snapshot never accumulates in memory (the RAMSES/grid [`getparticles`](@ref) convention).
+`xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time. The particles outside it are dropped **chunk by chunk as they are read**, so a sub-region of a large snapshot never needs the memory of the whole (as in [`getparticles`](@ref) for RAMSES).
 
-`vars` limits which **stored gas columns** are read — the usual dominant memory cost on a large snapshot. The nine base columns above always load; `vars` selects among `:rho, :u, :ne, :metallicity, :sfr, :nh, :mach, :gpot, :bx, :by, :bz` and `:volume` (derived from `:rho`, which it pulls in automatically). On a 16-chunk CAMELS snapshot: 21 columns 120 MB, `vars=[:rho]` 61 MB, `vars=Symbol[]` 51 MB. Derived quantities need their inputs — `getvar(:T)`, `:p` and `:cs` come from `:u` — and say so clearly if it was not loaded. An unknown symbol is rejected immediately.
+`halo=i` loads the particles of FoF group `i` instead (numbered from 0 as in the group catalogue, which must be beside the snapshot). It works for AREPO and GADGET-4, which store their particles group by group, and reads only the rows of the group.
 
-Multi-file snapshots (`snap_NNN.0.hdf5 … snap_NNN.K.hdf5`, optionally inside `snapdir_NNN/` — the IllustrisTNG layout) are read chunk by chunk with the window applied per chunk. A particle type may be **absent from chunk 0**, so field discovery scans forward for a chunk that carries it; counts above 2³² are combined from `NumPart_Total` and `NumPart_Total_HighWord`. Without a spatial window the columns are sized from the header once, rather than grown per chunk.
+`vars` limits which **stored fields** are read, usually the largest part of the memory that a big snapshot needs. The nine base columns above always load. `vars` selects among the fields that `info.particles_variable_list` names (`:rho, :u, :ne, :sfr, :metallicity, :gpot, :bx`, …) and `:volume`, which is the mass over `:rho` and brings that along. On a CAMELS snapshot of 16 chunks, 21 columns take 120 MB, `vars=[:rho]` 61 MB and `vars=Symbol[]` 51 MB. Derived quantities need their inputs: `getvar(:T)`, `:p` and `:cs` come from `:u`, and say so if it was not loaded. An unknown symbol is an error.
+
+Snapshots of several files (`snap_NNN.0.hdf5 … snap_NNN.K.hdf5`, also inside a folder `snapdir_NNN/`, the layout of IllustrisTNG) are read file by file. A particle type may be **absent from file 0**, so its fields are taken from the first file that holds it. What a snapshot leaves out (velocities, say) is filled with `NaN`, which a line on the screen says.
 
 ### `getparticles_quokka`
 
@@ -7095,9 +7115,9 @@ groupfields(info::InfoType) -> Vector{NamedTuple}
 
 List the datasets in the **group catalogue** without reading any of them. Each entry is `(name, table, shape, eltype)`, where `table` is `:Group` (the FoF level, what [`getgroups`](@ref) reads) or `:Subhalo` (the SUBFIND substructure level).
 
-`getgroups(info; fields=[...])` needs the field names in advance, and which fields exist depends on the build — so this answers "what can I ask for?" cheaply, reading only the HDF5 metadata. Shapes are reported **as Mera returns them**, i.e. after the reader's `permutedims`: row = group, so a scalar is `(n,)`, a vector `(n, 3)`, a metal array `(n, 10)`.
+`getgroups(info; fields=[...])` needs the field names in advance, and which fields exist depends on the build, so this answers "what can I ask for?" cheaply, reading only the HDF5 metadata. Shapes are reported **as Mera returns them**, for all chunks of the catalogue together and after the reader's `permutedims`: row = group, so a scalar is `(n,)`, a vector `(n, 3)`, a metal array `(n, 10)`.
 
-An absent catalogue gives an empty vector, not an error — a run without SUBFIND is normal.
+An absent catalogue gives an empty vector, not an error: a run without SUBFIND is normal.
 
 ```julia
 for f in groupfields(info)
@@ -7117,7 +7137,7 @@ groupinfo(path::String, snap::Int; unit_length=1.0, unit_density=1.0, unit_veloc
 
 Build an [`InfoType`](@ref) from a **group catalogue's own header**, without a snapshot.
 
-Group catalogues are routinely complete when particle data is not — a run may keep 37 catalogues and only 10 snapshots, because catalogues are small and snapshots are not. Halo tracking and merger trees need exactly the missing case. The catalogue files carry `Time`, `Redshift`, `BoxSize`, `HubbleParam`, `Omega0` and `OmegaLambda` in their own `Header`, so nothing is actually absent — only the entry point was.
+Group catalogues are routinely complete when particle data is not: a run may keep 37 catalogues and only 10 snapshots, because catalogues are small and snapshots are not. Halo tracking and merger trees need exactly the missing case. The catalogue files carry `Time`, `Redshift`, `BoxSize`, `HubbleParam`, `Omega0` and `OmegaLambda` in their own `Header`, so nothing is actually absent, only the entry point was.
 
 The result carries the same unit scales [`getinfo`](@ref) would produce, so `info.scale.*` converts catalogue values exactly as it does for a snapshot-backed run.
 
@@ -7131,7 +7151,7 @@ Fields that describe particle data (`particles_variable_list`, `levelmax`, …) 
 
 **Keywords**
 
-  * `unit_length`, `unit_density`, `unit_velocity`: the code units in CGS, overriding the header, as for [`getinfo_gadget`](@ref). With the default `1.0` the header's units are used, or GADGET's own defaults (1 kpc/h, 1e10 Msol/h, 1 km/s) when the header has none.
+  * `unit_length`, `unit_density`, `unit_velocity`: the code units in CGS, overriding the files, as for [`getinfo_gadget`](@ref). With the default `1.0` they come from the catalogue, else from the run's parameter file or from the snapshot of the same output, else they are GADGET's own defaults (1 kpc/h, 1e10 Msol/h, 1 km/s), which a line on the screen says.
   * `verbose::Bool = true`: print a summary.
 
 See also [`getgroups`](@ref).
@@ -7249,11 +7269,11 @@ loglist(info::InfoType) -> Vector{NamedTuple}
 
 List the **run-time log files** an AREPO/GADGET run wrote beside its snapshots, without reading any of them. Each entry is `(name, path, bytes, rows_est, kind, available)` with `kind` one of
 
-  * `:physics` — one row per timestep (`sfr.txt`, `blackholes.txt`, `SN.txt`, `metals_*.txt`, `energy.txt`, `info.txt`). These are the science logs and are read by default.
-  * `:config` — small read-once tables (`eos.txt`, `sfrrate.txt`, the sub-grid bin tables).
-  * `:performance` — `cpu.txt`, `timebins.txt`, `timings.txt`, … These are bookkeeping, not science, and can be **many gigabytes**. [`getlogs`](@ref) never reads them unless you name one explicitly.
+  * `:physics`: one row per timestep (`sfr.txt`, `blackholes.txt`, `SN.txt`, `metals_*.txt`, `energy.txt`, `info.txt`). These are the science logs and are read by default.
+  * `:config`: small read-once tables (`eos.txt`, `sfrrate.txt`, the sub-grid bin tables).
+  * `:performance`: `cpu.txt`, `timebins.txt`, `timings.txt`, … These are bookkeeping, not science, and can be **many gigabytes**. [`getlogs`](@ref) never reads them unless you name one explicitly.
 
-Which files exist depends on the build's compile-time flags, so entries that are absent are reported with `available = false` rather than being an error. `rows_est` is estimated from the file size and the length of its first lines — it is an order of magnitude, not a count.
+Which files exist depends on the build's compile-time flags, so entries that are absent are reported with `available = false` rather than being an error. `rows_est` is estimated from the file size and the length of its first lines: an order of magnitude, not a count.
 
 ```julia
 info = getinfo(32, "/path/to/run")
@@ -7413,7 +7433,7 @@ Names Quokka has used across versions are all accepted (`gasTemperature` and `te
 read_amrex_header(dir) -> AMReXPlotfile
 ```
 
-Parse an AMReX plotfile directory: its plain-text `Header` and every `Level_L/Cell_H` index. No FAB data is touched — this is the cheap metadata pass behind [`getinfo_amrex`](@ref).
+Parse an AMReX plotfile directory: its plain-text `Header` and every `Level_L/Cell_H` index. No FAB data is touched: this is the cheap metadata pass behind [`getinfo_amrex`](@ref).
 
 ### `read_quokka_metadata`
 
@@ -7421,7 +7441,7 @@ Parse an AMReX plotfile directory: its plain-text `Header` and every `Level_L/Ce
 read_quokka_metadata(plotdir) -> Dict{String,Any}
 ```
 
-Parse `<plotdir>/metadata.yaml`, the side-car Quokka writes next to every plotfile: `quokka_version`, the Quokka and AMReX git hashes, a `units:` block, a `constants:` block, and whatever else the problem generator recorded. Returns an empty `Dict` when the file is absent. `.nan` — how a dimensionless run spells "no units" — comes back as `NaN`.
+Parse `<plotdir>/metadata.yaml`, the side-car Quokka writes next to every plotfile: `quokka_version`, the Quokka and AMReX git hashes, a `units:` block, a `constants:` block, and whatever else the problem generator recorded. Returns an empty `Dict` when the file is absent. `.nan`, how a dimensionless run spells "no units", comes back as `NaN`.
 
 ### `render`
 
@@ -7495,14 +7515,14 @@ The **star-formation density threshold** of the run, together with *how it was o
 
 `method`:
 
-  * `:parameter` — `CritPhysDensity` from the run's parameters, **when it is greater than zero**. Then it really is the threshold, in code density units converted to `unit`.
-  * `:measured` — the minimum hydrogen number density among cells with `sfr > 0` in the `data` you pass. Exact for that snapshot, but needs the data loaded (and `:sfr`/`:rho` read).
-  * `:auto` (default) — `:parameter` when it is available and non-zero, else `:measured` when `data` is given, else an error explaining what to supply.
+  * `:parameter`: `CritPhysDensity` from the run's parameters, **when it is greater than zero**. Then it really is the threshold, converted to `unit`. AREPO and GADGET take the parameter as a hydrogen number density in h² cm⁻³: at h = 0.7 a value of 0.1 is 0.049 hydrogen nuclei per cm³. GIZMO takes it as the mass density over the proton mass, in cm⁻³.
+  * `:measured`: the minimum hydrogen number density among cells with `sfr > 0` in the `data` you pass. Exact for that snapshot, but needs the data loaded (and `:sfr`/`:rho` read).
+  * `:auto` (default): `:parameter` when it is available and non-zero, else `:measured` when `data` is given, else an error explaining what to supply.
 
 !!! warning "`CritPhysDensity = 0` does not mean "no threshold""
-    When `CritPhysDensity` is zero, AREPO does not use a supplied physical threshold at all: it derives one at run time from the Springel & Hernquist self-regulation condition using `MaxSfrTimescale`, `FactorEVP`, `TempSupernova` and `TempClouds`. **That derived number is not stored in the snapshot.** Mera will not invent it — ask for `:measured` with data loaded, which recovers it exactly.
+    When `CritPhysDensity` is zero, AREPO does not use a supplied physical threshold at all: it derives one at run time from the Springel & Hernquist self-regulation condition using `MaxSfrTimescale`, `FactorEVP`, `TempSupernova` and `TempClouds`. **That derived number is not stored in the snapshot.** Mera will not invent it: ask for `:measured` with data loaded, which recovers it exactly.
 
-    Two nearby values are *not* the threshold and are commonly mistaken for it: `CritOverDensity` is a separate comoving-overdensity floor (at z ≈ 3.4 it corresponds to n_H ≈ 9e-4 cm⁻³, three decades below the physical threshold, so it is not the binding criterion there), and `SelfShieldingDensity` is a different parameter that merely lands close. On the reference run the measured threshold was 0.1065 cm⁻³ while `SelfShieldingDensity` was 0.1295 and the commonly quoted TNG value 0.13 — both ~22 % high. Mera therefore defaults to neither.
+    Two nearby values are *not* the threshold and are commonly mistaken for it: `CritOverDensity` is a separate comoving-overdensity floor (at z ≈ 3.4 it corresponds to n_H ≈ 9e-4 cm⁻³, three decades below the physical threshold, so it is not the binding criterion there), and `SelfShieldingDensity` is a different parameter that merely lands close. On the reference run the measured threshold was 0.1065 cm⁻³ while `SelfShieldingDensity` was 0.1295 and the commonly quoted TNG value 0.13, both ~22 % high. Mera therefore defaults to neither.
 
 
 ```julia

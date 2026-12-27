@@ -9,8 +9,9 @@ and the rest run on Athena++ data unchanged.
 !!! note "Scope"
     3-D Cartesian, hydro and cell-centred MHD fields. **AMR is supported**, each Athena++
     MeshBlock carries a level and a logical location, which map onto Mera's `level`/`cx,cy,cz`
-    convention. The root grid must be a power of two per axis. Athena++ data are in **code
-    units**; supply the run's CGS units for physical conversions (see below).
+    convention. The domain may have any shape, its cells must be cubes of one size per level.
+    Athena++ data are in **code units**; supply the run's CGS units for physical conversions (see
+    below).
 
 ## Usage
 
@@ -74,7 +75,7 @@ julia> info = getinfo(400, "/data/athena_AM06/AM06");
 
 Code: Athena++
 output: 400  time: 4000.0 [code units]
-root grid: 128³ (level 7), MaxLevel 4 ⇒ levels 7:11, boxlen = 4000.0
+root grid: 128×128×128 (level 7), MaxLevel 4 ⇒ levels 7:11, boxlen = 4000.0
 MeshBlocks: 3424   variables: (rho, p, vx, vy, vz, bx, by, bz)
 -------------------------------------------------------
 ```
@@ -132,8 +133,25 @@ from the keyword `gamma=`; otherwise Mera assumes 5/3 and says so. See [Differen
 ## Variable names
 
 Athena++ `VariableNames` are mapped to Mera's canonical symbols: `rho→:rho`, `press→:p`,
-`vel1/2/3→:vx/:vy/:vz`, `Bcc1/2/3→:bx/:by/:bz` (and the conserved-variable names `dens`, `mom1…`,
-`Etot`). Unmapped names pass through as-is.
+`vel1/2/3→:vx/:vy/:vz`, `Bcc1/2/3→:bx/:by/:bz`. A file of conserved variables (`variable = cons` in
+the input file) holds `dens`, `mom1/2/3` and `Etot`: Mera divides the momentum densities by the
+density and computes the pressure, p = (γ-1)(E - ½ρv² - ½B²), so `:vx`, `:vy`, `:vz` and `:p` are
+there as in a file of primitive variables. Unmapped names pass through as-is.
+
+## Which file, which domain
+
+A run writes one file per `<output>` block of its input file, `blast.out1.00005.athdf`,
+`blast.out2.00005.athdf`, …, with different variables. In a folder, `getinfo(5, path)` takes the first
+file with the number 5 and names the others; give the path of the file itself to read another one.
+
+A root grid that is not a cube of 64, 128, … cells per side sits in the smallest such cube that holds
+it, from its lower corner on, as for [FLASH](flash_reader.md) and [AMReX](amrex_reader.md). The rest of
+the box holds no cells; `getinfo` prints which part is filled. Positions are measured from the lower
+corner of the domain.
+
+Files that Mera cannot place on this grid are refused with the reason: a stretched grid, cells that are
+not cubes, polar and spherical coordinates, 2-D runs, and files with ghost zones (`ghost_zones = true`),
+with a slice or with a sum along an axis.
 
 ## How it maps onto Mera's grid
 
@@ -143,7 +161,9 @@ level `L` with logical location `(l1,l2,l3)` and block size `(nx1,nx2,nx3)` cont
 (and likewise `cy`, `cz`), the same 1-based level-lattice indexing the RAMSES/PLUTO readers use,
 so off-axis projections, profiles, subregions and movies are all correct. This contract is
 verified data-free in `test/57_athena_reader_tests.jl`, which synthesises tiny `.athdf` files and
-checks that a value written at a known cell reads back at the right `(:level,:cx,:cy,:cz)`.
+checks that a value written at a known cell reads back at the right `(:level,:cx,:cy,:cz)`. The file
+also holds the edges of every MeshBlock, and Mera checks at every load that they are where the rule
+above puts them.
 
 ## Reference readers
 
