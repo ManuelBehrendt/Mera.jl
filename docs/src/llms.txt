@@ -108,9 +108,9 @@ companion file has all of them.
 
 | left out | Mera takes | in |
 |---|---|---|
-| `range_unit`, `center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
+| `range_unit`, `center_unit`, `data_center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units (`data_center` counted in code units up to 1.12) | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
 | `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
-| `data_center_unit` | code units, unlike the units above; `data_center` itself is `center` when left out | `projection` |
+| `data_center`, the origin of the axes and of radii | `center` | `projection` |
 | `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
 | `center` | the middle of the loaded data, for the frame, `thickness` and `depth` | a tilted `projection` or `slice` |

@@ -152,8 +152,7 @@ end
 # weighting.  Here we exercise the remaining surface area: data_center
 # kwarg, multi-variable list, and explicit mask BitArray.
 @testset "Projection variants (data_center / mask / multi-var)" begin
-    boxlen   = hydro.info.boxlen
-    centre3  = [boxlen/2, boxlen/2, boxlen/2]
+    centre3  = [0.5, 0.5, 0.5]
 
     @testset "data_center kwarg accepted by projection API" begin
         # NB: only an API-acceptance smoke test.  `data_center` does NOT

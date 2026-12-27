@@ -451,8 +451,8 @@ Averaging:
 - `mode::Symbol = :standard`: `:standard` gives the weighted mean, `:sum` the weighted sum per
   pixel. `:sd` and `:mass` are not affected.
 - `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and
-  spherical quantities, when it should differ from `center`. Name the unit: without it the
-  numbers are code units, not fractions of the box as for `center`.
+  spherical quantities, when it should differ from `center`. Without a unit the numbers are
+  fractions of the box, as for `center`.
 - `gravity_data`: a gravity object, as an alternative to passing `grav` as an argument.
 
 Output and performance:

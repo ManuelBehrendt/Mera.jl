@@ -430,13 +430,24 @@ end
 
 
 # The origin of the map axes as fractions of the box: `data_center` where it is given, else `center`.
-# Its unit `:standard` means code units here, while it means fractions of the box for `center`.
+# Without a unit both count in fractions of the box. Up to Mera 1.12 `data_center` counted in code units
+# there, so numbers outside the box are an error, and the change is said once.
 function prepdatacenter(info::InfoType, center::CenterType, range_unit::Symbol, data_center::CenterType, data_center_unit::Symbol)
     center      = center_in_standardnotation(info, center, range_unit)
     data_center = _as_center(data_center)
     length(data_center) == 1 && _is_middle(data_center[1]) && return [0.5, 0.5, 0.5]
     length(data_center) == 3 || error("[Mera]: data_center must be [:bc] or a 3-element [x, y, z], not $data_center.")
-    in_code_units(d) = data_center_unit === :standard ? d : d / getunit(info, data_center_unit)
-    return Float64[d === missing ? c : _is_middle(d) ? 0.5 : in_code_units(d) / info.boxlen
-                   for (c, d) in zip(center, data_center)]
+    boxlen = info.boxlen
+    if data_center_unit === :standard
+        numbers = filter(d -> d isa Real, data_center)
+        all(d -> 0 <= d <= 1, numbers) || throw(ArgumentError(
+            "projection: data_center = $data_center lies outside the box. Without `data_center_unit` it counts in " *
+            "fractions of the box, 0 to 1, as `center` does. Name the unit, for example data_center_unit=:kpc."))
+        isempty(numbers) || boxlen == 1 || @info "[Mera]: `data_center` without a unit counts in fractions of the " *
+            "box, as `center` does. Up to Mera 1.12 it counted in code units." maxlog=1
+        box = 1.0
+    else
+        box = boxlen * getunit(info, data_center_unit)
+    end
+    return Float64[d === missing ? c : _is_middle(d) ? 0.5 : d / box for (c, d) in zip(center, data_center)]
 end

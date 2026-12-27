@@ -48,11 +48,13 @@ using Statistics
         @test projection(gas, :sd; fov=0.2, res=64, quiet...).maps[:sd] ==
               projection(gas, :sd; fov=0.2, center=[0., 0., 0.], res=64, quiet...).maps[:sd] != frame.maps[:sd]
 
-        # the origin of the axes is the exception: numbers without a unit are code units
+        # and so is the origin of the axes (code units up to Mera 1.12, so numbers outside the box are an error)
         from(; kw...) = (m = projection(gas, [:sd, :vr_cylinder]; center=[:bc], res=16, quiet..., kw...); (m.cextent, m.maps[:vr_cylinder]))
-        @test from(data_center=[4., 5., 6.]) == from(data_center=[8., 10., 12.], data_center_unit=:kpc) != from()
+        @test from(data_center=[0.4, 0.5, 0.6]) == from(data_center=[8., 10., 12.], data_center_unit=:kpc) != from()
+        @test_throws "fractions of the box" from(data_center=[4., 5., 6.])
+        @test_logs (:info, r"without a unit counts in fractions of the box") match_mode=:any from(data_center=[0.4, 0.5, 0.6])
         @test from() == from(data_center=middle_kpc, data_center_unit=:kpc)
-        @test all(from(data_center=bc) == from() for bc in (:bc, [:bc], [:boxcenter], [:bc, 5., :bc], [missing, :bc, 5.]))
+        @test all(from(data_center=bc) == from() for bc in (:bc, [:bc], [:boxcenter], [:bc, 0.5, :bc], [missing, :bc, 0.5]))
         @test_throws "data_center must be" from(data_center=[1., 2.])
 
         slab(; kw...) = projection(gas, :mass; los=[0., 0., 1.], center=[:bc], res=64, quiet..., kw...).maps[:mass]
@@ -67,8 +69,7 @@ using Statistics
     end
 
     @testset "a centre means the same in every form" begin
-        same(f; code=false) = all(isequal(f(c), f(code ? 10middle : middle)) for c in
-            (:bc, [:bc], :boxcenter, [:boxcenter], [:bc, code ? 5. : 0.5, :boxcenter]))
+        same(f) = all(isequal(f(c), f(middle)) for c in (:bc, [:bc], :boxcenter, [:boxcenter], [:bc, 0.5, :boxcenter]))
         window = (xrange=[-0.2, 0.2], res=16)
         @test same(c -> getvar(gas, :r_sphere; center=c))
         @test same(c -> ncells(subregion(gas, :sphere; radius=0.2, center=c, verbose=false)))
@@ -76,7 +77,7 @@ using Statistics
         @test same(c -> projection(gas, :sd; center=c, window..., quiet...).maps[:sd])
         @test same(c -> projection(gas, :sd; center=c, inclination=30, window..., quiet...).maps[:sd])
         @test same(c -> projection(gas, :sd; myargs=ArgumentsType(; center=c, window...), quiet...).maps[:sd])
-        @test same(c -> projection(gas, :vr_cylinder; myargs=ArgumentsType(; data_center=c, res=16), quiet...).maps[:vr_cylinder]; code=true)
+        @test same(c -> projection(gas, :vr_cylinder; myargs=ArgumentsType(; data_center=c, res=16), quiet...).maps[:vr_cylinder])
         @test same(c -> slice(gas, :rho; center=c, inclination=30, res=16).map)
         @test same(c -> covering_grid(gas, :rho; center=c, xrange=[-0.2, 0.2], verbose=false).grid)
         @test same(c -> profile(gas, :r_sphere, :rho; center=c).mean)
