@@ -161,7 +161,26 @@ end
                      reinterpret(UInt8, Int32[2]), Vector{UInt8}("de"), reinterpret(UInt8, Int32[-2]))
         write(path, bytes)
         @test String(RW.read_record(RW.FortranReader(path))) == "abcde"
+        # and written that way: [-3]abc[3] [-3]def[-3] [2]gh[-2]
+        RW.FortranWriter(w -> RW.write_record(w, "abcdefgh"; max_subrecord=3), path)
+        marker(i) = reinterpret(Int32, read(path)[i:i+3])[1]
+        @test marker.((1, 8, 12, 19, 23, 29)) == (-3, 3, -3, -3, 2, -2) && filesize(path) == 32
+        @test String(RW.read_record(RW.FortranReader(path))) == "abcdefgh"
+        @test Mera.FortranFiles.trimstring(read(Mera.FortranFile(path), Mera.FortranFiles.FString{8})) == "abcdefgh"
         rm(path)
+    end
+
+    @testset "velocities behind a wall (data-free)" begin
+        names = ["density", "velocity_x", "velocity_y", "velocity_z", "pressure"]
+        cell = [1.0, 2.0, -3.0, 4.0, 5.0]
+        gas = RW.MemoryCellSet("hydro", Vector{UInt8}[], 5, [permutedims(repeat(cell, 1, 1, 8), (2, 3, 1))])
+        value = RW.memory_value(gas, RW.vector_components(names), true)
+        behind(flip, clamp) = [value(ntuple(_ -> RW.BoundaryCellSource(1, 1, flip, clamp), 8), 1, 1, v) for v in 1:5]
+        open_wall = (false, false, false)
+        @test [value(Int32(1), 1, 1, v) for v in 1:5] == cell
+        @test behind((true, false, false), (0, 0, 0)) == [1.0, -2.0, -3.0, 4.0, 5.0]     # a reflexive wall at x
+        @test behind(open_wall, (-1, -1, 0)) == [1.0, 0.0, -3.0, 4.0, 5.0]               # `no_inflow`, lower walls
+        @test behind(open_wall, (1, 1, 0)) == [1.0, 2.0, 0.0, 4.0, 5.0]                  # `no_inflow`, upper walls
     end
 
     @testset "Hilbert curve (data-free)" begin
@@ -343,6 +362,15 @@ end
             ti = RW.read_global_tree(dir, o; verbose=false, namelist="")
             @test ti.boundaries == t.boundaries
             @test ti.geom == t.geom
+        end
+
+        @testset "boundary cells copy the gas on the other side of the wall" begin
+            t = RW.read_global_tree(dir, o; verbose=false)
+            @test isempty(t.boundaries) == (key !== :mhdtube3d)
+            sources = [(l, b, r, RW.boundary_cell_source(t, l, b, 1, r, true)) for l in eachindex(t.bnd_src)
+                       for (b, (r, _, _)) in t.bnd_src[l] if RW.boundary_region(t.boundaries, RW.coarse_cell_of(b, l)) == r]
+            @test all(((l, b, r, s),) -> s.g == RW.boundary_fallback_grid(t, l, b, r), sources)
+            @test all(((l, b, r, s),) -> s.clamp == (isodd(t.boundaries[r].btype) ? -1 : 1, 0, 0), sources)
         end
 
         @testset "guards" begin

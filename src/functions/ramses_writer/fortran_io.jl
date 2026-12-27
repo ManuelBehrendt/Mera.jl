@@ -133,19 +133,20 @@ _bytes(x::AbstractString) = Vector{UInt8}(codeunits(x))
 Writes ONE Fortran record whose payload is the concatenation of `items`
 (scalars, arrays, or strings). Types are written exactly as given, so pass
 `Int32(...)` where RAMSES has a default `integer` and `Float64` for `real(dp)`.
+A payload above `max_subrecord` bytes is split as gfortran does it.
 """
-function write_record(w::FortranWriter, items...)
+function write_record(w::FortranWriter, items...; max_subrecord::Int=MAX_SUBRECORD)
     payload = UInt8[]
     for x in items
         append!(payload, _bytes(x))
     end
     n = length(payload)
-    if n <= MAX_SUBRECORD                      # the normal case: one record
+    if n <= max_subrecord                      # the normal case: one record
         write(w.io, Int32(n)); write(w.io, payload); write(w.io, Int32(n))
         return nothing
     end
     # gfortran subrecords for payloads > 2 GB
-    chunks = collect(Iterators.partition(1:n, MAX_SUBRECORD))
+    chunks = collect(Iterators.partition(1:n, max_subrecord))
     for (i, c) in enumerate(chunks)
         len = Int32(length(c))
         write(w.io, i < length(chunks) ? -len : len)
