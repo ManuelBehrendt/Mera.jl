@@ -1,5 +1,5 @@
 # ============================================================================
-# 32_rt_tests.jl — RAMSES radiative-transfer (RT) support
+# 32_rt_tests.jl: RAMSES radiative-transfer (RT) support
 # ============================================================================
 # Covers the RT layer built on getinfo/getrt:
 #   * getinfo parses the RT descriptor (info_rt → nGroups, nIons, iIons,
@@ -86,11 +86,11 @@ end
     # isH2 = iseven(nIons) and isHe = nIons ≥ 3. _rt_species must remap accordingly.
     hv = [:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01, :scalar_02, :scalar_03]   # hydro output
     sp(rtd) = Mera._rt_species(rtd, hv)
-    # default (no H2, with He): [xHII, xHeII, xHeIII] — iIons → xHII (legacy layout)
+    # default (no H2, with He): [xHII, xHeII, xHeIII], iIons → xHII (legacy layout)
     s3 = sp(Dict(:iIons => 6, :nIons => 3))
     @test (s3.isH2, s3.isHe) == (false, true)
     @test (s3.iHI, s3.iHII, s3.iHeII, s3.iHeIII) == (0, 6, 7, 8)
-    # H2 + He: [xHI, xHII, xHeII, xHeIII] — iIons → xHI, everything shifts by one
+    # H2 + He: [xHI, xHII, xHeII, xHeIII], iIons → xHI, everything shifts by one
     s4 = sp(Dict(:iIons => 6, :nIons => 4))
     @test (s4.isH2, s4.isHe) == (true, true)
     @test (s4.iHI, s4.iHII, s4.iHeII, s4.iHeIII) == (6, 7, 8, 9)
@@ -146,7 +146,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test info.nvarrt == 4 * rtd[:nGroups]
             # iIons points inside the hydro variable list (ionization scalars)
             @test 1 <= rtd[:iIons] <= length(info.variable_list)
-            # this RAMSES-RT output carries the unit/energy descriptor keys — assert
+            # this RAMSES-RT output carries the unit/energy descriptor keys; assert
             # them unconditionally so a parse regression FAILS (not silently skips)
             @test haskey(rtd, :unit_np)
             @test haskey(rtd, :unit_pf)
@@ -304,7 +304,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test all(0.0 .<= pxh.maps[:xHII] .<= 1.0 + 1e-6)
 
             # mode=:sum (volume-weighted sum) differs from the default volume-weighted
-            # average — guards against the two modes silently collapsing
+            # average, which guards against the two modes silently collapsing
             pavg = projection(rt, :Np1, mode=:standard, verbose=false, show_progress=false)
             @test pnp.maps[:Np1] != pavg.maps[:Np1]
             @test maximum(pavg.maps[:Np1]) <= maximum(getvar(rt, :Np1)) + 1e-12  # average bounded by max cell value
@@ -539,7 +539,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             for v in (:cellsize, :volume, :r_cylinder, :ϕ)
                 @test length(getvar(rt, v)) == length(rt.data)
             end
-            # centred cell indices differ from raw — exercises the :cz branch (A2 fix)
+            # centred cell indices differ from raw, which exercises the :cz branch (A2 fix)
             @test getvar(rt, :cz, center=[:bc]) != getvar(rt, :cz)
             @test getvar(rt, :x,  center=[:bc]) != getvar(rt, :x)
             # generic hydro variable via the hydro_data fallback, aligned to RT cells
@@ -580,7 +580,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         @test_throws ErrorException getvar(gas, :xHI)
         @test_throws ErrorException getvar(gas, :recomb_rate)
 
-        # :mu / :T_rt DO work without RT — they fall back to the constant μ that
+        # :mu / :T_rt DO work without RT: they fall back to the constant μ that
         # Mera's temperature scaling assumes, and stay consistent with :T(:K).
         mu_const = gas.info.scale.K / gas.info.scale.T_mu
         mu = getvar(gas, :mu)

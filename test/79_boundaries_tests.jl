@@ -1,4 +1,4 @@
-# 79_boundaries_tests.jl — boundary-condition inference, data-free.
+# 79_boundaries_tests.jl: boundary-condition inference, data-free.
 #
 # info_*.txt does not record boundary conditions. When a namelist is present they
 # can be inferred, and Mera reports the answer without acting on it.

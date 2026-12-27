@@ -549,7 +549,7 @@ using Random
             @test occursin("VTKFile", vtm_content)
             @test occursin("vtkMultiBlockDataSet", vtm_content)
             @test occursin("Block", vtm_content)
-            # VTM block indices must be 0-based (VTK convention) — was 1-based, which can make
+            # VTM block indices must be 0-based (VTK convention); they were 1-based, which can make
             # ParaView skip/misalign the first block.
             idxs = [parse(Int, m.captures[1]) for m in eachmatch(r"<Block index=\"(\d+)\"", vtm_content)]
             @test !isempty(idxs) && minimum(idxs) == 0 && idxs == collect(0:length(idxs)-1)

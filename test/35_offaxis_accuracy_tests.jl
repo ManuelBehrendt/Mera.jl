@@ -4,7 +4,7 @@
 # Why this file exists
 # --------------------
 # The conservation proof (file 34) shows that :cic, :ngp and :overlap all preserve the
-# projected TOTAL to machine precision — by construction (partition-of-unity deposit,
+# projected TOTAL to machine precision, by construction (partition-of-unity deposit,
 # Hockney & Eastwood 1988, "Computer Simulation Using Particles"). Conservation is
 # NECESSARY but NOT SUFFICIENT: it says nothing about *where* the mass lands. The three
 # binnings differ in SPATIAL FIDELITY, and that difference is the whole reason :overlap
@@ -14,13 +14,13 @@
 # Physics of the difference
 # -------------------------
 # :cic / :ngp deposit each cell at its (rotated) CENTRE. When a cell's projected shadow is
-# larger than a pixel — i.e. when the map resolution exceeds the data resolution — a coarse
+# larger than a pixel, i.e. when the map resolution exceeds the data resolution, a coarse
 # cell illuminates only ~1 pixel (:ngp) or a 2x2 stencil (:cic) and leaves the rest of its true
 # footprint empty ("holes"). :overlap splits each cell into n^3 sub-points (n=ceil(cellsize/pixel))
 # that cover the rotated cube shadow, so it fills the footprint. The discrepancy GROWS with
 # res/cell and VANISHES when pixels are larger than cells (then all three coincide).
 #
-# We use :spiral_ugrid — a UNIFORM single-level grid (cell size = boxlen/2^lmax) — so
+# We use :spiral_ugrid, a UNIFORM single-level grid (cell size = boxlen/2^lmax), so
 # "pixels per cell" = res/2^lmax is exact and the regime is unambiguous.
 #
 # Required dataset: :spiral_ugrid (uniform-grid hydro).
@@ -78,7 +78,7 @@ end
         @test hn[64] < hn[256]
     end
     # Takeaway asserted above: conservation is identical for all three (file 34), but spatial
-    # fidelity is not — :overlap is hole-free at every resolution, while :cic/:ngp degrade as
+    # fidelity is not; :overlap is hole-free at every resolution, while :cic/:ngp degrade as
     # the map out-resolves the data. Use :overlap for publication maps, :cic/:ngp for fast previews.
 
     @testset "same fidelity story via physical pixel size (pxsize)" begin
@@ -108,7 +108,7 @@ end
     end
 
     # =====================================================================================
-    #  :exact — the analytic box-spline (chord-integral) footprint.  Unlike :overlap (n³
+    #  :exact, the analytic box-spline (chord-integral) footprint.  Unlike :overlap (n³
     #  supersampling, capped at nmax), :exact integrates the line-of-sight column over each
     #  pixel exactly: hole-free at EVERY resolution, no nmax cap, and converges to the same
     #  map as :overlap (which is itself a convergent approximation of :exact).

@@ -13,7 +13,7 @@
 #   * All other tiers are skipped if simulation data is not available
 #     (no /Volumes/FASTStorage/... mount and MERA_TEST_DATA not set).
 #   * To run the same suite via Pkg.test (recommended for CI / Codecov),
-#     use `Pkg.test("Mera"; coverage=true)` — that drives `runtests.jl`
+#     use `Pkg.test("Mera"; coverage=true)`; that drives `runtests.jl`
 #     which respects MERA_SMOKE_ONLY.
 
 using Mera, Test, Statistics

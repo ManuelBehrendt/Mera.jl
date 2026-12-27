@@ -1,9 +1,9 @@
 # ============================================================================
 # 51_movie_tests.jl
 #
-# getmovie / savemovie — projection-over-outputs → frames → animated GIF.
-#   PART A (data-free) — the built-in colormaps + the MeraMovie struct.
-#   PART B (data-backed) — frames from the 3-D Sedov series + GIF round-trip.
+# getmovie / savemovie: projection-over-outputs → frames → animated GIF.
+#   PART A (data-free): the built-in colormaps + the MeraMovie struct.
+#   PART B (data-backed): frames from the 3-D Sedov series + GIF round-trip.
 # ============================================================================
 
 using JLD2   # used below; do not rely on another test file importing it

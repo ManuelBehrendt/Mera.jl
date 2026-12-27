@@ -404,7 +404,7 @@ end  # @testset "I/O optimization layer coverage (65)"
 # --- regressions for the 2026-07-02 bug fixes -------------------------------------
 @testset "IO bug-fix regressions" begin
     # runtime cache toggle: ENV["MERA_CACHE_ENABLED"]=false now actually disables
-    # caching (used to be a const frozen at package load — the toggle was inert)
+    # caching (used to be a const frozen at package load, the toggle was inert)
     d = mktempdir(); fn = joinpath(d, "reg.bin"); write(fn, "payload")
     calls = Ref(0)
     rdr = p -> (calls[] += 1; "data")

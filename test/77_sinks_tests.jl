@@ -16,7 +16,7 @@ end
 #
 # RAMSES writes sinks as ONE csv per output (sink_NNNNN.csv) with two header lines: the column
 # names, and the dimensional formula of each column in terms of m / l / t. That format is simple
-# enough to write by hand, so the reader can be tested without shipping a sink simulation — the
+# enough to write by hand, so the reader can be tested without shipping a sink simulation, the
 # file below IS the oracle, exactly as for the legacy particle fixture.
 #
 # What this cannot cover is detection inside a real output tree; that needs a fixture and is noted
@@ -32,7 +32,7 @@ end
           2,     8.0000000000E+00,     3.0000000000E+01,     4.0000000000E+01,     0.0000000000E+00,     0.0000000000E+00,     0.0000000000E+00,     1.0000000000E+00,     0.0000000000E+00,     0.0000000000E+00,     3.0000000000E+00,     1.0000000000E-01,     2.0000000000E-03,     6.0000000000E+00,     4.0000000000E+00,     8.0000000000E+00
 """
 
-    # a catalogue with the headers but no sinks — legitimate, since sinks form during a run
+    # a catalogue with the headers but no sinks, legitimate, since sinks form during a run
     SINK_CSV_EMPTY = """
  # id,msink,x,y,z,vx,vy,vz,lx,ly,lz,tform,acc_rate,rho_gas,cs**2,level
  # 1,m,l,l,l,l t**-1,l t**-1,l t**-1,m l**2 t**-1,m l**2 t**-1,m l**2 t**-1,t,m t**-1,m l**-3,l**2 t**-2,1
@@ -274,7 +274,7 @@ if DATA_AVAILABLE && isdir(DATASETS[:sinks3d_multi].path)
         ids(o) = sort(Int.(getvar(o, :id)))
         B = (center=[:bc], range_unit=:pc, verbose=false)
 
-        # each shape selects a DIFFERENT subset — the point of this fixture
+        # each shape selects a DIFFERENT subset, the point of this fixture
         @test ids(subregion(s, :sphere,   radius=55; B...))              == [1, 2]
         @test ids(subregion(s, :sphere,   radius=75; B...))              == [1, 2, 3, 4, 6]
         @test ids(shellregion(s, :sphere, radius=[55., 75.]; B...))      == [3, 4, 6]

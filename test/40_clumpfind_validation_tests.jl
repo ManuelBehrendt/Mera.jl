@@ -473,7 +473,7 @@ end
         lab, k = Mera._graphseg3d(xs, ys, zs, fs, 0.5, 1.0)
         @test k == 2 && clump_recovery(lab, truth).ari ≈ 1.0
         @test length(lab) == length(xs) && all(>=(1), lab)     # every point segmented (no noise concept)
-        # larger scale k merges everything once within linking range — coarser segmentation
+        # larger scale k merges everything once within linking range, coarser segmentation
         xs2 = collect(0.0:0.2:7.0); ys2 = zeros(length(xs2)); zs2 = zeros(length(xs2))
         fs2 = 10.0 .- 0.1 .* xs2                                # gentle gradient, all connected
         @test last(Mera._graphseg3d(xs2, ys2, zs2, fs2, 0.5, 100.0)) == 1
@@ -526,7 +526,7 @@ end
             push!(truth, lab)
         end
         # spatial FoF cannot separate the two spatially-overlapping streams: it merges them, so it
-        # fails to recover the kinematic truth (poor ARI) — the contrast that motivates phase-space FoF.
+        # fails to recover the kinematic truth (poor ARI), the contrast that motivates phase-space FoF.
         slab = first(Mera._fof3d(xs, ys, zs, 0.8))
         @test clump_recovery(slab, truth).ari < 0.5
         # …6-D FoF with a velocity scale below the 200 km/s separation recovers both exactly

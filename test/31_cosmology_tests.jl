@@ -1,5 +1,5 @@
 # ============================================================================
-# 31_cosmology_tests.jl — cosmological-run support
+# 31_cosmology_tests.jl: cosmological-run support
 # ============================================================================
 # Covers the full cosmology layer built on getinfo/InfoType:
 #   * iscosmological, redshift, cosmology (NamedTuple)
@@ -11,7 +11,7 @@
 #     (particles) and :overdensity / :delta (hydro), incl. their non-cosmo guards
 #
 # Validation strategy (to avoid circular "tests the code against itself"):
-#   * INDEPENDENT anchors — values not produced by the code under test: the
+#   * INDEPENDENT anchors: values not produced by the code under test: the
 #     Friedmann self-check τ(a_snap) == RAMSES-stored info.time; hand-computed
 #     Hubble time 977.8/H0, ρ_crit ≈ 9.2e-30·E²; the known yt_cosmo numbers
 #     (z≈0.143, age≈11.9 Gyr); and hard physical bounds (0 ≤ age < age-of-universe,

@@ -7,12 +7,12 @@
 # Resolved in the same order as testdata/fetch_fixtures.sh, so the suite finds the fixtures
 # wherever they happen to be and nobody has to configure anything by hand:
 #
-#   1. $MERA_TEST_DATA               — an explicit override, honoured even when it does not
+#   1. $MERA_TEST_DATA               an explicit override, honoured even when it does not
 #                                      exist, so a typo shows up as a warning instead of being
 #                                      silently replaced by some other directory
 #   2. the maintainer's external drive
-#   3. testdata/fixtures/            — inside this checkout, where fetch_fixtures.sh downloads to
-#   4. ~/.julia/mera_testdata/       — where download_testdata() puts them, so a reviewer who
+#   3. testdata/fixtures/            inside this checkout, where fetch_fixtures.sh downloads to
+#   4. ~/.julia/mera_testdata/       where download_testdata() puts them, so a reviewer who
 #                                      downloaded the public simulations only has to run the tests
 #
 # A candidate only counts if it actually contains RAMSES-PUBLIC; an empty directory left behind
@@ -68,7 +68,7 @@ end
 
 # Test datasets configuration
 const DATASETS = Dict(
-    # Primary test dataset - has hydro, gravity, clumps, cooling (4 CPUs, L3-L7)
+    # Primary test dataset: has hydro, gravity, clumps, cooling (4 CPUs, L3-L7)
     :spiral_clumps => (
         path = joinpath(SIMULATION_PATH, "RAMSES/spiral_clumps"),
         output = 100,
@@ -90,7 +90,7 @@ const DATASETS = Dict(
         has_particles = true,
         has_clumps = false
     ),
-    # Uniform grid simulation with particles - good for projection tests
+    # Uniform grid simulation with particles, good for projection tests
     :spiral_ugrid => (
         path = joinpath(SIMULATION_PATH, "RAMSES/spiral_ugrid"),
         output = 1,
@@ -99,7 +99,7 @@ const DATASETS = Dict(
         has_particles = true,
         has_clumps = false
     ),
-    # Milky Way simulation - multi-CPU for parallelization tests
+    # Milky Way simulation, multi-CPU for parallelization tests
     :mw_L10 => (
         path = joinpath(SIMULATION_PATH, "RAMSES/mw_L10"),
         output = 300,
@@ -136,7 +136,7 @@ const DATASETS = Dict(
         has_particles = true,
         has_clumps = false
     ),
-    # Cosmological zoom (yt project public sample, Turk et al. 2011) — the only
+    # Cosmological zoom (yt project public sample, Turk et al. 2011), the only
     # cosmological run in the suite; used to exercise the cosmology accessors.
     # z ≈ 0.143 (aexp ≈ 0.875), H0 = 70.3, Ωm = 0.276, ΩΛ = 0.724, flat (Ωk = 0).
     :yt_cosmo => (
@@ -160,7 +160,7 @@ const DATASETS = Dict(
         has_clumps = false,
         has_rt = true
     ),
-    # RAMSES MHD (constrained transport) — yt community sample "ramses_mhd_128"
+    # RAMSES MHD (constrained transport), yt community sample "ramses_mhd_128"
     # (3-D MHD tube test, output_00027). Ships WITHOUT a hydro_file_descriptor
     # (older format), so MHD is detected from the nvar≥11 / 3-D heuristic; the 6
     # face-centred B components give cell-centred :bx/:by/:bz = ½(left+right).
@@ -174,7 +174,7 @@ const DATASETS = Dict(
         has_clumps = false,
         has_mhd = true
     ),
-    # RAMSES MHD on an AMR grid — yt community sample "ramses_mhd_amr" (output_00019,
+    # RAMSES MHD on an AMR grid, yt community sample "ramses_mhd_amr" (output_00019,
     # levels 5–8). Also ships without a hydro_file_descriptor, so it exercises the
     # no-descriptor MHD heuristic on the AMR (not uniform-grid) reader path.
     # Download: https://yt-project.org/data/ramses_mhd_amr.tar.gz (extract output_00019 here)
@@ -188,7 +188,7 @@ const DATASETS = Dict(
         has_mhd = true
     ),
     # 3-D Sedov blast time-series (levelmin=5/levelmax=6 AMR, ~13 outputs) generated
-    # from sedov3d.nml — the multi-snapshot fixture for timeseries() (46_timeseries_tests).
+    # from sedov3d.nml, the multi-snapshot fixture for timeseries() (46_timeseries_tests).
     # `timeseries_sedov3d_mera` holds the same outputs converted to mera (.jld2) files,
     # so both the RAMSES and mera-file code paths are exercised.
     :timeseries_sedov3d => (
@@ -205,13 +205,13 @@ const DATASETS = Dict(
 )
 
 # ---------------------------------------------------------------------------------------------
-# PUBLIC fixtures — generated from the namelists in `testdata/`, not from private simulations.
+# PUBLIC fixtures: generated from the namelists in `testdata/`, not from private simulations.
 #
 # Every one is reproducible from a text file plus a RAMSES build (see testdata/README.md), and
 # every one carries an ANALYTIC ORACLE: the expected answer follows from the setup, so a test
 # asserts physics rather than a number recorded from a previous run. They are small enough to
 # publish, which is what makes the data-backed tier verifiable by someone who is not the
-# maintainer. `RAMSES_VERSION` is the release each was generated with — legacy_particles needs an
+# maintainer. `RAMSES_VERSION` is the release each was generated with; legacy_particles needs an
 # OLD RAMSES, because a modern one cannot emit the pversion=0 particle header.
 # ---------------------------------------------------------------------------------------------
 const PUBLIC_PATH = joinpath(SIMULATION_PATH, "RAMSES-PUBLIC")
@@ -221,7 +221,7 @@ const PUBLIC_AVAILABLE = isdir(PUBLIC_PATH)
 # unit conversion the identity and so hides conversion bugs. Four of them cannot change: their
 # units come from RAMSES's own test configurations, and altering them would invalidate the
 # published reference solutions. Unit coverage comes instead from the fixtures that do carry real
-# scales — unit_d/unit_l/unit_t are themselves reference quantities for rt-dirac and smbh-bondi,
+# scales; unit_d/unit_l/unit_t are themselves reference quantities for rt-dirac and smbh-bondi,
 # and the Stromgren oracle must convert to :kpc3 and Kelvin to reach the r_S and t_rec its namelist
 # documents. See "A note on unit scales" in test/README.md.
 const PUBLIC_FIXTURES = Dict(
@@ -354,7 +354,7 @@ const PUBLIC_FIXTURES = Dict(
     ),
     :legacy_particles3d => (
         path = joinpath(PUBLIC_PATH, "legacy_particles3d"),
-        ramses_version = "stable_17_09",       # NOT 2026.05 — see testdata/namelists/
+        ramses_version = "stable_17_09",       # NOT 2026.05, see testdata/namelists/
         outputs = 3, boxlen = 1.0,
         # the ascii input file IS the oracle: 4x4x4 lattice, m_i = 1e-3 * i
         oracle = (pversion = 0, npart = 64, mass_total = 2.08,

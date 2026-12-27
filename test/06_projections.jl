@@ -248,7 +248,7 @@ end
             #   4. lmax=N + res=64 yields a 64×64 map (res wins).
             #   5. pxsize equivalent to res produces the same map.
             #
-            # NB: historical test bug — the original assertion checked
+            # NB: historical test bug: the original assertion checked
             # `proj.lmax == lmax_test` against a field that never moves
             # (.lmax is sim metadata, not the kwarg).  The correct field
             # is .lmax_projected.  The check was always shielded by
@@ -1727,7 +1727,7 @@ end
         @testset "mode=:sum vs :standard differ for an intensive variable" begin
             # For :rho (intensive), :standard returns a weighted average per
             # pixel and :sum returns the unnormalised accumulator, so the
-            # totals must differ — and :sum should be (much) larger.
+            # totals must differ, and :sum should be (much) larger.
             proj_std = projection(hydro, :rho, res=32, mode=:standard,
                                   verbose=false, show_progress=false)
             proj_sum = projection(hydro, :rho, res=32, mode=:sum,
@@ -1803,7 +1803,7 @@ end
         # data_center= sets the coordinate origin used for derived
         # quantities (independent of the projection geometry center=).
         # Mera's prepboxcenter does not accept Symbol scalars in the
-        # data_center array — only numeric values — so we pass explicit
+        # data_center array (only numeric values), so we pass explicit
         # kpc coordinates here.
         # ----------------------------------------------------------------
         @testset "data_center default → equals center" begin
@@ -1827,7 +1827,7 @@ end
         end
 
         @testset "data_center offset is plumbed through for scalar :rho" begin
-            # :rho is a scalar field — its projection map is independent
+            # :rho is a scalar field: its projection map is independent
             # of where you place data_center. So shifting data_center
             # must not change the map. This proves data_center is wired
             # in without distorting scalar projections.
@@ -2030,7 +2030,7 @@ end
 
         @testset "zrange/xrange select a world-space sub-box and reduce the projected mass" begin
             # off-axis xrange/yrange/zrange are WORLD-space spatial bounds relative to `center` (like
-            # the axis-aligned path & a `subregion`), NOT a rotated camera-plane crop — so each is a
+            # the axis-aligned path & a `subregion`), NOT a rotated camera-plane crop, so each is a
             # strict spatial subset of the full box.
             full = projection(hydro, :mass, :Msol, los=[1.0,1,1], verbose=false, show_progress=false)
             # a central z-slab keeps strictly less mass than the full box
@@ -2060,7 +2060,7 @@ end
             @test minimum(pv.maps[:vlos]) < 0 && maximum(pv.maps[:vlos]) > 0   # rotation: both signs
             @test all(ps.maps[:σlos] .>= 0) && maximum(ps.maps[:σlos]) > 0     # dispersion ≥ 0
             @test pv.direction == :offaxis
-            # several maps (incl. kinematics) from ONE call — also guards off-axis forwarding of
+            # several maps (incl. kinematics) from ONE call. It also guards off-axis forwarding of
             # the (vars, units) method (a bug where multi-var off-axis fell back to the axis path)
             m = projection(hydro, [:sd, :vlos, :σlos], [:Msol_pc2, :km_s, :km_s],
                            inclination=60, axis=:angmom, center=[:bc], verbose=false, show_progress=false)
@@ -2072,7 +2072,7 @@ end
             @test all(isfinite.(po.maps[:vlos]))
             # ANALYTIC ORACLE: the map's mass-weighted global ⟨v_los⟩ must equal Σ m (v·ŵ) / Σ m
             # computed straight from the cells with the SAME ŵ the camera used (pv.los). This pins
-            # the sign and the v·ŵ formula — a basis flip or vx/vy swap would fail it.
+            # the sign and the v·ŵ formula: a basis flip or vx/vy swap would fail it.
             w = pv.los
             vxk = getvar(hydro,:vx,:km_s); vyk = getvar(hydro,:vy,:km_s); vzk = getvar(hydro,:vz,:km_s)
             mm  = getvar(hydro,:mass)
@@ -2094,8 +2094,8 @@ end
                                     fov=15, fov_unit=:kpc, res=64)
             @test length(seq) == 4
             @test length(unique([size(m.maps[:mass]) for m in seq])) == 1   # one shared FOV → no jitter
-            # the PHYSICAL extent must also be (near-)constant across angles, not just the pixel count
-            # — a cubic window's rotated bounding box varies with angle (the object visibly zooms); the
+            # the PHYSICAL extent must also be (near-)constant across angles, not just the pixel count.
+            # A cubic window's rotated bounding box varies with angle (the object visibly zooms); the
             # rotation-invariant spherical FOV keeps the camera-plane extent fixed.
             wseq = [m.extent[2]-m.extent[1] for m in seq]
             @test (maximum(wseq) - minimum(wseq)) / minimum(wseq) < 0.02     # < 2% FOV drift (was ~35%)
@@ -2136,7 +2136,7 @@ end
             # Strong engine regression: on real AMR the analytic :exact deposit and the convergent
             # :overlap supersampler must agree pixel-for-pixel (overlap → exact as nmax grows), and
             # conserve the same total. (NB: the off-axis path uses its own centred pixel-grid origin,
-            # so it is NOT byte-identical to the legacy axis `direction=:z` path — they agree in
+            # so it is NOT byte-identical to the legacy axis `direction=:z` path; they agree in
             # total, see the "reproduces direction=:z total" testset above; the per-pixel reference
             # for the off-axis engine is :overlap, which shares its grid convention.)
             xr = [-30.0, 30]; yr = [-30.0, 30]
@@ -2220,7 +2220,7 @@ end
                 @test tstar > 0 && tdm > 0
                 # cross-check the split totals against the raw particle masses. The :sd grid drops a
                 # few particles exactly on the box edge slightly differently per subset, so this
-                # agreement is at the histogram-discretization level (~1e-3), not bit-exact — that is
+                # agreement is at the histogram-discretization level (~1e-3), not bit-exact; that is
                 # still far tighter than the old bug, which gave tstar/tall == 1.
                 mass = getvar(part, :mass)
                 if :family in cols

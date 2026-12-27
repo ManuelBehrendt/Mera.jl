@@ -538,7 +538,7 @@ end
             @test haskey(d, k)
             @test d[k] > 0
         end
-        # the per-datatype tallies are disjoint and fit inside the folder total — guards against the
+        # the per-datatype tallies are disjoint and fit inside the folder total, which guards against the
         # prefix-collision bug where "rt" ⊂ "part" made the RT tally double-count the particle files.
         @test d[:amr] + d[:hydro] + d[:gravity] + d[:particle] + d[:clump] + d[:rt] + d[:sink] <= d[:folder]
     end

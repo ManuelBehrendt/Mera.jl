@@ -75,7 +75,7 @@
 
     @testset "ProjectionCard pxsize (data-free)" begin
         # A card is built before any data is read, so a physical pixel size cannot become a
-        # pixel count at construction — it is resolved against boxlen when the report runs.
+        # pixel count at construction: it is resolved against boxlen when the report runs.
         cres = ProjectionCard(:hydro, :sd; unit=:Msol_pc2, res=512)
         cpx  = ProjectionCard(:hydro, :sd; unit=:Msol_pc2, pxsize=[100., :pc])
         @test cres.pxsize === nothing
@@ -178,7 +178,7 @@
             @test q.summary.npart > 0 && q.summary.nstars > 0 && q.summary.ndm >= 0
             @test q.summary.npart == q.summary.nstars + q.summary.ndm + q.summary.nsinks
             # the global budget carries the gas mass and (spiral_ugrid has particles) stellar/DM mass + SFR
-            # (radial profiles live in the report system — see SFRCard / ProfileCard, not quicklook)
+            # (radial profiles live in the report system, see SFRCard / ProfileCard, not quicklook)
             @test q.budget.gas_mass_Msol > 0
             @test q.budget.has_particles && q.budget.stellar_mass_Msol > 0 && q.budget.n_stars > 0
             @test q.budget.sfr10 >= 0.0 && q.budget.sfr_mean >= 0.0
@@ -411,7 +411,7 @@
         end
 
         @testset "component & direction selection" begin
-            # one gas projection (compact) — only :z map, no :x/:y
+            # one gas projection (compact): only :z map, no :x/:y
             q1 = quicklook(dc.output; path=dc.path, directions=[:z], verbose=false)
             @test haskey(q1.maps, :z) && !haskey(q1.maps, :x) && !haskey(q1.maps, :y)
             # only hydro: gas maps + phase, no particle maps
@@ -427,7 +427,7 @@
 
         @testset "coarse/sampled APPROXIMATE path + hydro-less output" begin
             # Force the budgeted coarse read on an AMR output (spiral_clumps) by capping lmax below
-            # levelmax — exercises the sampled=true branch that the default (full-fitting) tests skip.
+            # levelmax, which exercises the sampled=true branch that the default (full-fitting) tests skip.
             ac = DATASETS[:spiral_clumps]
             info = getinfo(ac.output, ac.path, verbose=false)
             if info.levelmax > info.levelmin
@@ -453,8 +453,8 @@
             # Hydro-less guard: the gas block is gated on `want.hydro && info.hydro`, so a request that
             # excludes hydro must skip gethydro entirely and never error. (`datatypes=[:stars]` exercises
             # the want.hydro=false branch; the info.hydro=false branch mirrors the proven info.particles
-            # guard — every dataset in the suite has hydro, so it can't be exercised with real data here.)
-            qg = quicklook(ac.output; path=ac.path, datatypes=[:dm], verbose=false)   # skip hydro — must not throw
+            # guard: every dataset in the suite has hydro, so it can't be exercised with real data here.)
+            qg = quicklook(ac.output; path=ac.path, datatypes=[:dm], verbose=false)   # skip hydro, must not throw
             @test qg isa QuickLookResult && qg.summary.gas_mass_Msol === nothing
         end
 

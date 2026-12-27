@@ -75,7 +75,7 @@ end
     gamma = hydro.info.gamma
     boxlen = hydro.info.boxlen
     # `center` with the default center_unit=:standard is a BOX FRACTION in [0,1], not code
-    # units — so the box centre is [0.5,0.5,0.5], not [boxlen/2,...]. This read boxlen/2 = 50
+    # units, so the box centre is [0.5,0.5,0.5], not [boxlen/2,...]. This read boxlen/2 = 50
     # on the boxlen=100 fixture, i.e. a point 50 box-lengths away. It went unnoticed because
     # every identity asserted below (vr²+vϕ² = vx²+vy², and the spherical equivalent) is
     # invariant under the choice of centre.
@@ -421,7 +421,7 @@ end
         @test all(vp .> 0)
 
         # Independent check. The previous version of this test recomputed the implementation's
-        # own expression from the same inputs and asserted isapprox — a transcription of the
+        # own expression from the same inputs and asserted isapprox, a transcription of the
         # source line, which cannot fail and did not catch a 1.5e7 unit error.
         #
         # Substituting M = ρ·Δx³ eliminates mass: α_vir = 5c_s²/(G·ρ·Δx²). That is algebraically

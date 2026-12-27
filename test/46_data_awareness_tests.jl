@@ -1,5 +1,5 @@
 # ============================================================================
-# 46_data_awareness_tests.jl — data / quantity / descriptor awareness
+# 46_data_awareness_tests.jl: data / quantity / descriptor awareness
 # ============================================================================
 # Verifies that Mera correctly recognises WHICH data a RAMSES output contains
 # (hydro / gravity / particles / clumps / RT / MHD and their combinations),
@@ -15,7 +15,7 @@
 @testset "Descriptor parsing & MHD detection (data-free)" begin
     cn    = Mera._canonical_hydro_name
     ismhd = Mera._is_mhd_descriptor
-    # canonical names — identical for descriptor v0 ("variable # i: name") and
+    # canonical names, identical for descriptor v0 ("variable # i: name") and
     # v1 ("ivar, name, type"), since both parse to these symbols:
     @test cn("density") == :rho
     @test cn("velocity_x") == :vx && cn("velocity_y") == :vy && cn("velocity_z") == :vz
@@ -41,7 +41,7 @@ _has_Bfield(info) = any(v -> occursin(r"^b[xyz]_(left|right)$", string(v)), info
 _awareness_outdir(ds) = joinpath(ds.path, "output_" * lpad(string(ds.output), 5, '0'))
 
 # Independently scan the output directory and require getinfo's capability flags to match
-# the files actually on disk (so the check is not tied to the DATASETS *usage* flags —
+# the files actually on disk (so the check is not tied to the DATASETS *usage* flags:
 # several fixtures ship hydro/gravity/particle files they don't use in other tests).
 @testset "Capability awareness (detection matches files on disk)" begin
     for (key, ds) in DATASETS
@@ -118,7 +118,7 @@ end
             cols = propertynames(gas.data.columns)
             keycols = (:level, :cx, :cy, :cz, :cpu)
             datacols = filter(c -> !(c in keycols), cols)
-            # every loaded data column carries its descriptor name — none left as positional :varN
+            # every loaded data column carries its descriptor name, none left as positional :varN
             @test collect(datacols) == info.variable_list
             @test !any(c -> occursin(r"^var\d+$", string(c)), datacols)
         end

@@ -5,7 +5,7 @@
 # Each test is an analytic oracle or a conservation/identity check.
 # Required datasets: :spiral_clumps (AMR) and :spiral_ugrid (uniform).
 
-# Data-free profile/phase unit tests (pure-function kernels — run even without simulation data):
+# Data-free profile/phase unit tests (pure-function kernels, run even without simulation data):
 # binning input-validation guards and weighted-statistic oracles against hand-computed values.
 using JLD2            # used below; do not rely on another test file importing it
 using LinearAlgebra   # cross/dot/norm in the camera-basis tests
@@ -175,7 +175,7 @@ end
         pm = phase(gas, :rho, :T; weight=:mass, weight_unit=:Msol, kw...)
         @test pc.weight === :mass && pc.weight_unit === :standard
         @test pm.weight === :mass && pm.weight_unit === :Msol
-        # H really is summed in that unit — the ratio is exactly the scale factor, so a colour
+        # H really is summed in that unit: the ratio is exactly the scale factor, so a colour
         # bar can be labelled from .weight_unit instead of being assumed solar
         @test isapprox(sum(pm.H) / sum(pc.H), gas.info.scale.Msol; rtol=1e-10)
         @test isapprox(sum(pm.H), mtot * gas.info.scale.Msol; rtol=1e-12)
@@ -318,7 +318,7 @@ end
         @test xk ≈ xp
         @test Mera.center_in_standardnotation(gas.info, Any[48000.0,50000.0,52000.0], :pc) ≈
               Mera.center_in_standardnotation(gas.info, Any[48.0,50.0,52.0], :kpc)
-        # m.center records the user's resolved centre — all three components, incl. the LOS axis
+        # m.center records the user's resolved centre, all three components, incl. the LOS axis
         c = collect(center_of_mass(gas, :kpc))
         m = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=c, range_unit=:kpc,
                        xrange=[-10,10], yrange=[-10,10], pxsize=[1.0,:kpc], verbose=false, show_progress=false)
@@ -478,7 +478,7 @@ end
 
     # ----------------------------------------------------------------------------------------------
     # Roadmap features (D1–D11): physical bin size, map-profile centering, dispersion, cstat parity,
-    # bootstrap math, vector weights — analytic oracles, not finiteness checks.
+    # bootstrap math, vector weights: analytic oracles, not finiteness checks.
     # ----------------------------------------------------------------------------------------------
     @testset "roadmap features (D1–D11)" begin
         rk = (weight=:mass, center=[:bc], center_unit=:kpc, xunit=:kpc)

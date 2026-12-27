@@ -1,9 +1,9 @@
 # ============================================================================
-# 69_config_tests.jl — ~/.mera.toml resolution (data-free)
+# 69_config_tests.jl: ~/.mera.toml resolution (data-free)
 # ============================================================================
 # Config parsing was previously untested: three plaintext files were read inline
 # in notifications.jl with no coverage at all. These pin the contract that
-# mera_config() promises — precedence, legacy fallback, and graceful failure.
+# mera_config() promises: precedence, legacy fallback, and graceful failure.
 #
 # Every case drives $MERA_CONFIG and the MERA_* variables through `withenv`, so
 # nothing here reads or writes the real $HOME.
@@ -71,7 +71,7 @@
     @testset "no config anywhere is not an error" begin
         mktempdir() do d
             # `home` points at an empty directory so the developer's real ~/email.txt and
-            # ~/zulip.txt cannot leak into the result — the first draft of this test read
+            # ~/zulip.txt cannot leak into the result; the first draft of this test read
             # them and failed on the maintainer's machine only.
             withenv("MERA_CONFIG" => joinpath(d, "absent.toml"),
                     "MERA_EMAIL_TO" => nothing, "MERA_ZULIP_API_KEY" => nothing,

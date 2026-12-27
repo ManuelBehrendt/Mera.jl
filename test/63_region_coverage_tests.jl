@@ -1,4 +1,4 @@
-# 63_region_coverage_tests.jl — Region coverage: RT, gravity & particle paths
+# 63_region_coverage_tests.jl: Region coverage: RT, gravity & particle paths
 # =============================================================================
 # Targets the under-tested per-type region files: subregion_rt.jl,
 # shellregion_rt.jl, subregion_gravity.jl, subregion_particles.jl,
@@ -275,7 +275,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             out = subregion(grav, :cuboid; inverse=true, kw...)
             @test length(inn.data) + length(out.data) == n
             @test out.ranges == grav.ranges
-            # dispatcher forwards `cell` for gravity — exercise cell=false both ways
+            # dispatcher forwards `cell` for gravity; exercise cell=false both ways
             pin  = subregion(grav, :cuboid; cell=false, kw...)
             pout = subregion(grav, :cuboid; cell=false, inverse=true, kw...)
             @test length(pin.data) + length(pout.data) == n
@@ -344,7 +344,7 @@ else
 end
 
 # ============================================================================
-# Particles: cuboid-inverse / cylinder / shells — the PartDataType paths
+# Particles: cuboid-inverse / cylinder / shells, the PartDataType paths
 # 07_regions leaves untouched.  Particles are points, so every geometric
 # bound is exact, and shell membership can be recomputed independently from
 # the raw positions (ground truth, not Mera-vs-Mera).

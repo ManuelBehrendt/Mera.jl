@@ -18,8 +18,8 @@
 # distributes its full weight across pixels, so the sum over the map is invariant under rotation
 # and rebinning.
 #
-# IMPORTANT — this is a NECESSARY, not a SUFFICIENT, check. Because conservation is a
-# partition-of-unity identity, ALL THREE binnings (:cic, :ngp, :overlap) pass it to ~1e-16 — so
+# IMPORTANT: this is a NECESSARY, not a SUFFICIENT, check. Because conservation is a
+# partition-of-unity identity, ALL THREE binnings (:cic, :ngp, :overlap) pass it to ~1e-16, so
 # this file deliberately tells you nothing about which method is more *accurate*. The spatial
 # fidelity (where the mass lands, and how :overlap differs from :cic/:ngp) is measured separately
 # in `35_offaxis_accuracy_tests.jl`. Read the two files together.
@@ -46,7 +46,7 @@ end
     relerr(a, b) = abs(a - b) / abs(b)
 
     # ----------------------------------------------------------------------
-    # Hydro: mass (extensive) — Σ over the :mass map must equal getvar mass total
+    # Hydro: mass (extensive), Σ over the :mass map must equal getvar mass total
     # ----------------------------------------------------------------------
     @testset "Hydro mass: invariant under angle × pixel size × binning" begin
         gas  = load_test_hydro(:spiral_clumps)
@@ -83,7 +83,7 @@ end
 
     # ----------------------------------------------------------------------
     # SUBREGION (off-centre cuboid): an off-axis view of a loaded subregion must conserve the
-    # *subregion* total too. Regression for the half-cell border drop — re-clipping an already
+    # *subregion* total too. Regression for the half-cell border drop: re-clipping an already
     # loaded subregion on bare cell CENTRES used to silently lose ~0.4-0.9% off-axis (NGP and the
     # footprint binnings alike, since it is a pre-deposit selection cut). It must now conserve to
     # round-off, like the full box.
@@ -108,7 +108,7 @@ end
     end
 
     # ----------------------------------------------------------------------
-    # Hydro: volume (extensive, mode=:sum) — same invariance
+    # Hydro: volume (extensive, mode=:sum), same invariance
     # ----------------------------------------------------------------------
     @testset "Hydro volume: invariant under angle × pixel size" begin
         gas  = load_test_hydro(:spiral_clumps)
@@ -134,7 +134,7 @@ end
     end
 
     # ----------------------------------------------------------------------
-    # Particles: surface density — Σ(sd · pixel_area) conserves mass, any geometry
+    # Particles: surface density, Σ(sd · pixel_area) conserves mass, any geometry
     # ----------------------------------------------------------------------
     @testset "Particle sd: invariant under angle × pixel size × binning" begin
         ds = DATASETS[:spiral_ugrid]

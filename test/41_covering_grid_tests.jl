@@ -73,7 +73,7 @@
             # estimated dims == the actual grid's dims
             cg = covering_grid(gas, :rho; lmax=6, verbose=false)
             @test size(cg[:rho]) == est.dims
-            # estimator also works from an InfoType (no data) — blow-up unknown
+            # estimator also works from an InfoType (no data), blow-up unknown
             einfo = covering_grid_memory(info; lmax=6, verbose=false)
             @test einfo.dims == (64, 64, 64) && einfo.amr_ncells === missing
         end

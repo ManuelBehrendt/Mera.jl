@@ -1,4 +1,4 @@
-# 02_unit_system.jl - Unit System Tests
+# 02_unit_system.jl: Unit System Tests
 # =====================================
 # Tests for physical constants, unit conversions, and scale factor formulas.
 # Validates that scale factors are computed correctly from RAMSES base units.
@@ -6,14 +6,14 @@
 @testset "Unit System" begin
 
     # NO SIMULATION DATA REQUIRED. Scale factors are pure arithmetic on (unit_l, unit_d, unit_t)
-    # and `constants` is a package table, so this file only ever needed three numbers — yet it
+    # and `constants` is a package table, so this file only ever needed three numbers, yet it
     # used to load a RAMSES fixture and was therefore wrapped in `if !DATA_AVAILABLE … skip`.
     # In CI (MERA_SMOKE_ONLY=1) all 326 lines collapsed to a single @test_skip, leaving the suite
     # with NO absolute unit anchor there: every other unit test is a self-consistency check that
     # cancels a wrong unit_v or unit_l exactly.
     #
     # The values below are deliberately NOT a fixture's. Every RAMSES fixture in this repo has
-    # boxlen = 100 code = 100 kpc, so scale.kpc == 1 — and a scale of 1 cannot detect a wrong
+    # boxlen = 100 code = 100 kpc, so scale.kpc == 1, and a scale of 1 cannot detect a wrong
     # conversion, which is precisely how several silent unit bugs survived. These are chosen so
     # that no scale factor lands on 1.
     constants = Mera.createconstants()
@@ -45,7 +45,7 @@
         @testset "Hydrogen Mass" begin
             # Mera uses mH = 1.66e-24 g (RAMSES convention)
             # CODATA 2018: mH = 1.6735575e-24 g
-            # ~0.8% difference - intentional for RAMSES compatibility
+            # ~0.8% difference, intentional for RAMSES compatibility
             @test isapprox(constants.mH, 1.66e-24, rtol=1e-10)
             @test isapprox(constants.mH, CODATA[:mH], rtol=1e-2)
         end
@@ -72,7 +72,7 @@
     end
 
     # =====================================================================
-    # Reference values (external cross-check) — CORRECTNESS TESTS
+    # Reference values (external cross-check): CORRECTNESS TESTS
     #
     # These tests validate scale-factor CORRECTNESS by deriving expected
     # values from EXTERNAL constants (the CODATA dictionary defined in
@@ -89,7 +89,7 @@
     @testset "Reference values (external cross-check)" begin
         @testset "Length: anchor + external pc/kpc/Mpc" begin
             # Anchor: scale.kpc is unit_l expressed in kpc, checked against an EXTERNAL
-            # kpc-in-cm. This used to read `isapprox(scale.kpc, 1.0)` — true only because
+            # kpc-in-cm. This used to read `isapprox(scale.kpc, 1.0)`, true only because
             # every RAMSES fixture here has unit_l = 1 kpc. 1.0 is the single value that
             # cannot detect a wrong conversion (x·1 == x/1), which is the degeneracy that
             # let several silent unit bugs through. Derived from unit_l, it now holds for
@@ -97,7 +97,7 @@
             @test isapprox(scale.kpc, unit_l / CODATA[:kpc], rtol=1e-6)
             # Round-trip scale.cm through EXTERNAL kpc-in-cm should give back
             # the same scale.kpc.  A wrong factor inside createscales (e.g.
-            # /1e2 instead of /1e3) would break this — the formula test would
+            # /1e2 instead of /1e3) would break this; the formula test would
             # not, because it would copy the same wrong factor.
             @test isapprox(scale.cm / CODATA[:kpc], scale.kpc, rtol=1e-6)
             @test isapprox(scale.cm / CODATA[:pc],  scale.pc,  rtol=1e-6)
@@ -132,7 +132,7 @@
     end
 
     # =====================================================================
-    # Formula-Based Scale Factor REGRESSION LOCKS  — not correctness tests
+    # Formula-Based Scale Factor REGRESSION LOCKS, not correctness tests
     #
     # Each test below verifies that scale.X equals a re-application of the
     # SAME formula used inside createscales (with Mera's own constants).
@@ -140,7 +140,7 @@
     # formula, copying that formula into the test produces the same wrong
     # value and the test passes anyway.
     #
-    # Their value is regression protection — if someone changes a formula
+    # Their value is regression protection: if someone changes a formula
     # in createscales, the test fails until the test is also updated.
     # That intentional "pin" forces the change to be acknowledged in two
     # places, which makes accidental refactor breakage hard.

@@ -40,14 +40,14 @@ end
     # Some testsets in this file are CORRECTNESS tests that compare Mera's
     # result against an independent code path (Julia stdlib mean/min/max in
     # wstat, the algebraic combined-COM invariant, mass vs. msum filter
-    # effects, dimensional bounds on bulk velocity, etc.) — those bite if
+    # effects, dimensional bounds on bulk velocity, etc.); those bite if
     # Mera produces a wrong answer.
     #
     # Other testsets are REGRESSION LOCKS that recompute the same formula
     # Mera uses internally (e.g. `msum(hydro) ≈ sum(rho .* volume)`,
     # `center_of_mass ≈ Σ(m·r)/Σ(m)`).  Those catch refactor breakage and
-    # serialization/dispatch bugs, but they CANNOT catch a wrong formula
-    # — if the source and the test both use the same wrong expression they
+    # serialization/dispatch bugs, but they CANNOT catch a wrong formula:
+    # if the source and the test both use the same wrong expression they
     # will agree and pass.  Where this pattern is in play, the testset
     # comment is explicit so a reviewer can tell at a glance.
     #
@@ -64,7 +64,7 @@ end
     scale = hydro.info.scale
 
     # ========================================================================
-    # msum() - Total Mass Calculation
+    # msum(): Total Mass Calculation
     # ========================================================================
     @testset "msum()" begin
 
@@ -88,7 +88,7 @@ end
     end
 
     # ========================================================================
-    # center_of_mass() - Center of Mass Calculation
+    # center_of_mass(): Center of Mass Calculation
     # ========================================================================
     @testset "center_of_mass()" begin
 
@@ -131,7 +131,7 @@ end
     end
 
     # ========================================================================
-    # bulk_velocity() - Bulk Velocity Calculation
+    # bulk_velocity(): Bulk Velocity Calculation
     # ========================================================================
     @testset "bulk_velocity()" begin
 
@@ -187,7 +187,7 @@ end
     end
 
     # ========================================================================
-    # getextent() - Spatial Extent
+    # getextent(): Spatial Extent
     # ========================================================================
     @testset "getextent()" begin
 
@@ -214,7 +214,7 @@ end
     end
 
     # ========================================================================
-    # getpositions() - Position Extraction
+    # getpositions(): Position Extraction
     # ========================================================================
     @testset "getpositions()" begin
 
@@ -235,7 +235,7 @@ end
     end
 
     # ========================================================================
-    # getvelocities() - Velocity Extraction
+    # getvelocities(): Velocity Extraction
     # ========================================================================
     @testset "getvelocities()" begin
 
@@ -253,7 +253,7 @@ end
     end
 
     # ========================================================================
-    # getmass() - Mass Extraction
+    # getmass(): Mass Extraction
     # ========================================================================
     @testset "getmass()" begin
 
@@ -329,7 +329,7 @@ end
     end
 
     # ========================================================================
-    # average_mweighted() - Mass-Weighted Average
+    # average_mweighted(): Mass-Weighted Average
     # ========================================================================
     @testset "average_mweighted()" begin
 
@@ -373,7 +373,7 @@ end
 
         @testset "dataoverview()" begin
             # dataoverview() previously called IndexedTables.nicename, which
-            # accessed Core.TypeName.mt — a field removed in Julia 1.12.
+            # accessed Core.TypeName.mt, a field removed in Julia 1.12.
             # Fixed in src/functions/overview.jl via named reducers
             # reduce((min = min, max = max), ...) that bypass nicename, so this
             # now works on all supported Julia versions.
@@ -438,7 +438,7 @@ end
     end
 
     # ========================================================================
-    # bulk_velocity, center_of_mass, msum — uncovered variants
+    # bulk_velocity, center_of_mass, msum: uncovered variants
     # ========================================================================
     # The earlier @testsets cover the happy path with hydro + default
     # weighting. These tests exercise the remaining branches in
@@ -478,7 +478,7 @@ end
             @test all(isapprox.(v_bulk, v_avg, rtol=RTOL_UNITS))
 
             # weighting=:no MUST produce a different result from the
-            # default (mass-weighted) — otherwise the kwarg is silently
+            # default (mass-weighted); otherwise the kwarg is silently
             # ignored. Previously this test only checked `isfinite`, which
             # would pass even on a no-op kwarg.
             v_avg_default = average_velocity(hydro)              # :mass weighted

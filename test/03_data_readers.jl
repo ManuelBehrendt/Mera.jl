@@ -62,7 +62,7 @@
 @testset "MHD descriptor naming (data-free)" begin
     cn = Mera._canonical_hydro_name
     ismhd = Mera._is_mhd_descriptor
-    # canonical name normalisation (same for descriptor v0 and v1 — both parse to these names)
+    # canonical name normalisation (same for descriptor v0 and v1, both parse to these names)
     @test cn("density") == :rho
     @test cn("velocity_x") == :vx && cn("velocity_y") == :vy && cn("velocity_z") == :vz
     @test cn("pressure") == :p && cn("thermal_pressure") == :p
@@ -363,7 +363,7 @@ end
 
         @testset "Spatial Range Selection (standard + kpc)" begin
             boxlen = gravity.info.boxlen
-            # reference full-box load at the same (default) lmax — the fixture may be lmax-capped,
+            # reference full-box load at the same (default) lmax; the fixture may be lmax-capped,
             # so compare the sub-box against a full read with identical settings.
             g_full = getgravity(gravity.info, verbose=false, show_progress=false)
             g_std = getgravity(gravity.info, xrange=[0.25,0.75], yrange=[0.25,0.75], zrange=[0.25,0.75],
@@ -551,7 +551,7 @@ end
     end
 
     # ========================================================================
-    # getparticles() — stars=, presorted=, single-variable, family column
+    # getparticles(): stars=, presorted=, single-variable, family column
     # ========================================================================
     # These exercise code paths in src/read_data/RAMSES/reader_particles.jl
     # that no other test file touches: the `stars` filter, the `presorted`
@@ -677,7 +677,7 @@ end
     # Legacy-format particles (pversion == 0)
     # ========================================================================
     # The `manu_sim_sf_L14` snapshot is a RAMSES output WITHOUT a
-    # part_file_descriptor.txt — i.e. the legacy pre-family/tag particle
+    # part_file_descriptor.txt, i.e. the legacy pre-family/tag particle
     # format, which no other dataset in DATASETS has. Small hand-made files
     # of both formats are read in 105_reader_particles_tests.jl.
     @testset "getparticles() legacy format (pversion == 0)" begin

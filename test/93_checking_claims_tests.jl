@@ -1,5 +1,5 @@
 # ============================================================================
-# 93_checking_claims_tests.jl — every code block of docs/src/checking_claims.md runs
+# 93_checking_claims_tests.jl: every code block of docs/src/checking_claims.md runs
 # ============================================================================
 # The page "Checking Mera's Claims" says that each of its checks returns `true` on the public test
 # simulations. This test holds it to that: it runs the page's ```julia blocks in order, in one

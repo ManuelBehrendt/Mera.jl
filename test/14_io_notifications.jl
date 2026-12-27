@@ -112,7 +112,7 @@ end
 # ============================================================================
 
 # ----------------------------------------------------------------------------
-# B.0  bell() sound selection — bundled sounds, ~/bell.txt default, list (data-free)
+# B.0  bell() sound selection: bundled sounds, ~/bell.txt default, list (data-free)
 # ----------------------------------------------------------------------------
 @testset "bell() sound selection" begin
     sounddir = joinpath(pkgdir(Mera), "src", "sounds")
@@ -132,7 +132,7 @@ end
     @test Mera._bell_resolve(0, avail)      === nothing           # out of range
     @test Mera._bell_resolve(99, avail)     === nothing
     @test Mera._bell_resolve("nope", avail) === nothing           # unknown name
-    # default resolution from the configured `[bell] sound` — a name OR a number
+    # default resolution from the configured `[bell] sound`, a name OR a number
     @test Mera._bell_default_sound(avail; raw="chime")    == "chime"
     @test Mera._bell_default_sound(avail; raw="  gong ")  == "gong"      # whitespace-tolerant
     @test Mera._bell_default_sound(avail; raw="2")        == avail[2]    # by number

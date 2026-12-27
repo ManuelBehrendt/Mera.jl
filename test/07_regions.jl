@@ -96,7 +96,7 @@ end
     center_kpc = boxlen_kpc / 2
 
     # ========================================================================
-    # subregion() — cuboid in standard units
+    # subregion(): cuboid in standard units
     # ========================================================================
     @testset "cuboid(standard units)" begin
         sub = subregion(hydro, :cuboid,
@@ -116,7 +116,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — cuboid in kpc, with explicit centre
+    # subregion(): cuboid in kpc, with explicit centre
     # ========================================================================
     @testset "cuboid(kpc units, centred)" begin
         half_kpc = boxlen_kpc / 4
@@ -143,7 +143,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — standard vs kpc equivalence
+    # subregion(): standard vs kpc equivalence
     # ========================================================================
     @testset "Standard / kpc equivalence" begin
         half_kpc = boxlen_kpc / 4
@@ -162,7 +162,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — full-box round-trip preserves mass
+    # subregion(): full-box round-trip preserves mass
     # ========================================================================
     @testset "Full-box round-trip" begin
         full_sub = subregion(hydro, :cuboid,
@@ -173,7 +173,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — spherical
+    # subregion(): spherical
     # ========================================================================
     @testset "Sphere" begin
         radius_kpc = boxlen_kpc / 4
@@ -197,7 +197,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — cylinder
+    # subregion(): cylinder
     # ========================================================================
     @testset "Cylinder" begin
         radius_kpc = boxlen_kpc / 4
@@ -222,7 +222,7 @@ end
     end
 
     # ========================================================================
-    # shellregion() — sphere
+    # shellregion(): sphere
     # ========================================================================
     @testset "Spherical shell" begin
         r_in  = boxlen_kpc / 8
@@ -247,7 +247,7 @@ end
     end
 
     # ========================================================================
-    # shellregion() — cylinder
+    # shellregion(): cylinder
     # ========================================================================
     @testset "Cylindrical shell" begin
         r_in  = boxlen_kpc / 8
@@ -726,7 +726,7 @@ end
             sh_std = shellregion(obj, :sphere, center=cfrac, radius=[0.04, 0.14], range_unit=:standard, verbose=false)
             sh_kpc = shellregion(obj, :sphere, center=ckpc,  radius=[0.04boxlen_kpc, 0.14boxlen_kpc], range_unit=:kpc, verbose=false)
             @test 0 < length(sh_std.data) == length(sh_kpc.data)
-            # the selected sphere is actually centred at cfrac≈0.6 (NOT the origin — that was the bug)
+            # the selected sphere is actually centred at cfrac≈0.6 (NOT the origin, that was the bug)
             xf = getvar(s_std, :x) ./ boxlen
             @test 0.45 < (minimum(xf) + maximum(xf)) / 2 < 0.75
         end

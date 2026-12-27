@@ -3,7 +3,7 @@
 # Builds the fully synthetic, data-free clump field from examples/synthetic_clumps.jl
 # (a real Mera HydroDataType + PartDataType, no simulation files) whose clump population
 # is known exactly, and scores every finder + feature against that ground truth. Runs in
-# CI everywhere — no MERA_TEST_DATA required. This is the accuracy harness behind the
+# CI everywhere, no MERA_TEST_DATA required. This is the accuracy harness behind the
 # documentation example (docs/src/clumpfind_synthetic.md).
 # ==============================================================================
 
@@ -239,7 +239,7 @@
 
     @testset "HDBSCAN runs with noise labels (no out-of-bounds)" begin
         # HDBSCAN is the only finder that emits noise labels (== 0). The main labelling loop must
-        # skip them — otherwise `members[0]` was an out-of-bounds write masked by `@inbounds`,
+        # skip them; otherwise `members[0]` was an out-of-bounds write masked by `@inbounds`,
         # corrupting an adjacent array → a cryptic ConcurrencyViolationError. Guard the regression.
         cat = clumpfind(gas, HDBSCANFinder(:rho; threshold=thr, linking_length=ll, min_cluster_size=8))
         @test cat isa ClumpCatalog                           # returns a catalog instead of throwing

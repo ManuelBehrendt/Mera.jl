@@ -937,7 +937,7 @@ else
         end
 
         # --------------------------------------------------------------------
-        # Compression behaviour — regression test for the bug where
+        # Compression behaviour: regression test for the bug where
         # batch_convert_mera produced uncompressed files by default
         # (JLD2.save without a compress= kwarg). The default now matches
         # savedata's API: nothing → LZ4FrameCompressor().
@@ -1043,7 +1043,7 @@ else
 
     @testset "backward-compat: newest Mera reads ALL old-schema datatypes (hydro+particles+gravity)" begin
         # The newest Mera (now on JLD2 0.6 + JLD2Lz4) must read every datatype in a pre-existing,
-        # LZ4-compressed mera file written by an OLDER Mera/JLD2 — and the data must be *usable*
+        # LZ4-compressed mera file written by an OLDER Mera/JLD2, and the data must be *usable*
         # (getvar), not just loadable. JLD2_complete holds an old hydro+particles+gravity file.
         # NOTE: we cannot WRITE an older JLD2 version from within one test run (only one JLD2 is
         # loaded), so backward-compat is verified by reading committed old-format fixtures.

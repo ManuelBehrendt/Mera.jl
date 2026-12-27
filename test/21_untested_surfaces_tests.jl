@@ -326,7 +326,7 @@ end
     end
 
     # ------------------------------------------------------------------------
-    # shellregion(:cylinder) on gravity — covers the previously-uncovered
+    # shellregion(:cylinder) on gravity, covers the previously-uncovered
     # cylinder + inverse paths in src/functions/regions/shellregion_gravity.jl
     # ------------------------------------------------------------------------
     @testset "shellregion(:cylinder) on gravity" begin

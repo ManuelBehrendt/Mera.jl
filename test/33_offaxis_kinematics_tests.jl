@@ -383,7 +383,7 @@ end
     @testset "nmax caps sub-sampling cost" begin
         # huge cell, nmax=1 => a single sub-point (cost is capped), but the hole-free :overlap
         # deposit lays that sub-point down as a footprint-sized top-hat, so a capped coarse cell
-        # still spreads over its projected shadow and conserves its mass — it no longer collapses
+        # still spreads over its projected shadow and conserves its mass: it no longer collapses
         # onto one pixel. Center it so the size-8 footprint fits the [0,8]² grid (no edge clipping).
         g, wg = newgrids()
         Mera.deposit_rotated_cells_overlap!(g, wg, [4.0], [4.0], [8.0], [10.0], [1.0],

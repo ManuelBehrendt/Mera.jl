@@ -1,11 +1,11 @@
 # No reader may leave an InfoType field uninitialized.
 #
 # Mera's structs are built with `new()` and filled field by field, so a field a reader forgets
-# holds whatever memory was there — subnormals near 1e-314 that differ between processes. That
+# holds whatever memory was there: subnormals near 1e-314 that differ between processes. That
 # is invisible to a format/contract test: the field exists and has the right type.
 #
 # Two real cases motivated this. ScalesType003 had 16 gravity fields never assigned (fixed in
-# c9bbf1544), and the GADGET reader — which serves GADGET, AREPO, SWIFT and GIZMO — never set
+# c9bbf1544), and the GADGET reader, which serves GADGET, AREPO, SWIFT and GIZMO, never set
 # `gamma`. Nothing routed GADGET data through `getvar_hydro`, which is the only consumer of
 # `info.gamma` for :cs, so it was latent rather than active; but every other reader sets it
 # (PLUTO/Chombo/Athena++ use 5/3, FLASH and RAMSES read it), and one routing change would have
@@ -31,7 +31,7 @@ end
 
 @testset "InfoType initialization across codes" begin
     R = SIMULATION_PATH
-    # RAMSES only on this branch. The other frontends — and the rest of this table — are on
+    # RAMSES only on this branch. The other frontends, and the rest of this table, are on
     # `multicode`; the check itself is written to take any number of codes, so it needs no
     # change when they are merged back in.
     cases = [

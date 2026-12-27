@@ -1,9 +1,9 @@
 # 42_kernel_oracle_tests.jl  --  conservation + weighted-statistics oracle (DATA-FREE)
 # ==============================================================================
 # Validates Mera's core numerical kernels against ANALYTIC ground truth on synthetic
-# arrays — no simulation data, so it runs in smoke CI on every Julia version. Two themes:
+# arrays: no simulation data, so it runs in smoke CI on every Julia version. Two themes:
 #   • weighted statistics (profile/phase): weighted mean/std/quantile, bin edges, geometry,
-#     cumulative/normalize — checked against closed-form / Statistics.jl.
+#     cumulative/normalize, checked against closed-form / Statistics.jl.
 #   • conservation (projection deposit): Σ deposited weight == Σ input weight to ~1e-12,
 #     on-axis AND off-axis, invariant to the sub-sampling parameter nmax.
 # These are the falsifiable correctness guarantees behind the high-level API.
@@ -206,7 +206,7 @@ using Statistics, LinearAlgebra, Random
         xc = 1.0 .* (rand(rng, n) .- 0.5); yc = 1.0 .* (rand(rng, n) .- 0.5); zc = 1.0 .* (rand(rng, n) .- 0.5)
         cs = fill(0.06, n); vals = randn(rng, n); wts = rand(rng, n) .+ 0.1
         Σw = sum(wts)
-        # several tilted lines of sight — total weight is conserved regardless of camera angle
+        # several tilted lines of sight: total weight is conserved regardless of camera angle
         for los in ([0.0,0.0,1.0], [0.3,0.2,1.0], [1.0,1.0,1.0], [0.5,-0.4,0.8])
             r, u, w = Mera.build_camera_basis(los)
             # project 3-D centres onto the tilted image plane
@@ -254,7 +254,7 @@ end
 # ------------------------------------------------------------------------------------------
 # Off-axis AMR deposit: registration / seam-free contract (DATA-FREE).
 # A synthetic, fully-filled two-level uniform medium (left half coarse, right half fine, ρ=1) has a
-# FLAT true column everywhere — so any stripe/seam/hole at the level interface would be an artefact.
+# FLAT true column everywhere, so any stripe/seam/hole at the level interface would be an artefact.
 # Locks in that :exact and :overlap register every AMR level to the same pixel grid (no half-pixel
 # offset, no level seam, no holes), incl. the #245 capped top-hat path. Guards against a recurrence
 # of the "AMR misalignment" reports (which were actually the :cic/:ngp point-deposit moiré).

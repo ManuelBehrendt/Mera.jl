@@ -17,7 +17,7 @@
     end
 
     # A user reported that projections at inclination 0 and inclination 1 came out rotated 90
-    # degrees from each other. The line of sight was correct in both cases — only the image
+    # degrees from each other. The line of sight was correct in both cases; only the image
     # "up" jumped, because at inclination 0 the reference axis IS the line of sight, so the
     # pole-projection that defines up degenerates to the zero vector and an unrelated basis
     # vector was substituted. Nothing about the output looked wrong; the maps were simply
@@ -91,7 +91,7 @@
             base = (axis=:angmom, binning=:overlap, center=[:bc], pxsize=[0.5, :kpc],
                     verbose=false, show_progress=false)
 
-            # aperture=:square must give a pixel-IDENTICAL frame at every inclination — this is
+            # aperture=:square must give a pixel-IDENTICAL frame at every inclination; this is
             # what a gallery or an orbit sequence needs, and what a cubic window cannot do.
             sizes = [size(projection(gas, :sd, :Msol_pc2; inclination=i, fov=22, fov_unit=:kpc,
                                      aperture=:square, base...).maps[:sd]) for i in (0, 30, 60, 90)]
@@ -123,7 +123,7 @@
         @testset "fov also cuts the companion object (gravity combo)" begin
             # The fov branch subregions the hydro object; the gravity data passed alongside must
             # be cut by the SAME sphere or the deposit indexes past its end (BoundsError).
-            # both objects must carry the SAME cells in the same order — load_test_hydro caps
+            # both objects must carry the SAME cells in the same order; load_test_hydro caps
             # the level range for speed, so load the pair explicitly at one lmax
             info = load_test_info(:spiral_clumps)
             gas  = gethydro(info;  lmax=6, verbose=false, show_progress=false)
@@ -198,7 +198,7 @@
             # resolves the cells, and this test used to get that backwards.
             #
             # res=32 gives a pixel of exactly the cell size, so every cell falls inside one pixel
-            # and the footprint deposit reduces EXACTLY to the centre deposit — :overlap and :cic
+            # and the footprint deposit reduces EXACTLY to the centre deposit; :overlap and :cic
             # agree to 2.96e-16 relative. The old assertion here was `m_cic != m_default`, which
             # therefore could not hold... except that at >= 2 threads :overlap picks up ~1.7e-13
             # of threaded-reduction noise, which made `!=` true by accident. Single-threaded it
@@ -207,7 +207,7 @@
             m_cic32 = projection(gas, :sd, :Msol_pc2; binning=:cic, w32...)
             @test isapprox(m_cic32.maps[:sd], m_default.maps[:sd]; rtol=1e-12)
 
-            # Resolve the cells and the kernels genuinely part company — this is the real claim,
+            # Resolve the cells and the kernels genuinely part company: this is the real claim,
             # and it is thread-count independent because it is a physical difference, not noise.
             w64 = (los=[1,1,1], res=64, center=[:bc], verbose=false, show_progress=false)
             m_def64 = projection(gas, :sd, :Msol_pc2; w64...)

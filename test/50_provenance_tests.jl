@@ -1,9 +1,9 @@
 # ============================================================================
 # 50_provenance_tests.jl
 #
-# provenance / provenance_string — a reproducible record of where a result came from.
-#   PART A (data-free) — Provenance struct, human-readable time / redshift, show.
-#   PART B (data-backed) — extraction from snapshots (non-cosmo Myr + cosmological z),
+# provenance / provenance_string: a reproducible record of where a result came from.
+#   PART A (data-free): Provenance struct, human-readable time / redshift, show.
+#   PART B (data-backed): extraction from snapshots (non-cosmo Myr + cosmological z),
 #           the full set of .info-carrying objects, and the no-info error.
 # ============================================================================
 

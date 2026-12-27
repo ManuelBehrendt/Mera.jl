@@ -2,8 +2,8 @@
 #
 # These fixtures are generated from the namelists in `testdata/` (see testdata/README.md), not
 # from private simulations, so anyone can regenerate them from a text file plus a RAMSES build.
-# Each test asserts a fact that follows from the SETUP — a scaling law, a conservation law, a
-# count that was put in by construction — rather than a number recorded from an earlier run.
+# Each test asserts a fact that follows from the SETUP (a scaling law, a conservation law, a
+# count that was put in by construction) rather than a number recorded from an earlier run.
 # That is the difference between an oracle and a golden master: a golden master locks in whatever
 # the code did last time, including its bugs.
 #
@@ -17,7 +17,7 @@ else
 
     # ---------------------------------------------------------------- diagnostics
     # Each oracle writes what it MEASURED next to what theory says, as a small CSV. Numbers, not
-    # pictures, on purpose: they are dependency-free, a few KB, and DIFFABLE between runs — so a
+    # pictures, on purpose: they are dependency-free, a few KB, and DIFFABLE between runs, so a
     # slope drifting from 0.375 to 0.361 across commits is visible, which an image cannot show.
     # Figures can be generated from these afterwards (see docs/make_timeseries_figures.jl for the
     # pattern). In CI this directory is what `actions/upload-artifact` would publish.
@@ -46,7 +46,7 @@ else
     #
     # After INTENTIONALLY changing a fixture or an algorithm, refresh with:
     #     MERA_UPDATE_BASELINES=1 julia --project -e 'using Pkg; Pkg.test()'
-    # and commit the diff — reviewing that diff is the moment to decide whether the change was
+    # and commit the diff: reviewing that diff is the moment to decide whether the change was
     # meant. A missing baseline is reported, not failed, so a fresh fixture can be added first.
     BASELINE_DIR = joinpath(@__DIR__, "baselines")
     UPDATE_BASELINES = get(ENV, "MERA_UPDATE_BASELINES", "0") == "1"
@@ -484,7 +484,7 @@ else
         ok = findall(i -> ts[i] > 0 && isfinite(Rs[i]) && Rs[i] > 0, eachindex(ts))
         @test length(ok) >= 5
         slope = _slope(log10.(ts[ok]), log10.(Rs[ok]))
-        # the fitted line needs the least-squares INTERCEPT too — anchoring it on the first point
+        # the fitted line needs the least-squares INTERCEPT too; anchoring it on the first point
         # instead puts the curve 0.36 % off the actual fit, which is visible in a plot
         lx = log10.(ts[ok]); ly = log10.(Rs[ok])
         intercept = (sum(ly) - slope * sum(lx)) / length(lx)
@@ -605,12 +605,12 @@ end
             info = getinfo(n, P, verbose=false)
             @test info.clumps
             c = getclumps(info, verbose=false)
-            # four blobs went in, so four clumps must come out — in EVERY snapshot, since the gas
+            # four blobs went in, so four clumps must come out, in EVERY snapshot, since the gas
             # is frozen (static_gas) and nothing can merge or fragment
             @test length(c.data) == f.oracle.nclumps
 
             px = getvar(c, :peak_x); py = getvar(c, :peak_y); pz = getvar(c, :peak_z)
-            # A top-hat blob has a DEGENERATE density peak — every cell in it has the same rho —
+            # A top-hat blob has a DEGENERATE density peak (every cell in it has the same rho),
             # so the finder picks a deterministic cell somewhere inside. Assert containment, not
             # equality with the centre.
             for (bx, by, bz) in f.oracle.blob_centres
@@ -638,7 +638,7 @@ end
         f = PUBLIC_FIXTURES[:stromgren3d]; P = f.path
         kpc = 3.08568025e21; Myr = 3.1556926e13
 
-        # The analytic reference is FIXED, at the case-B rate for 1e4 K — the same numbers the
+        # The analytic reference is FIXED, at the case-B rate for 1e4 K, the same numbers the
         # namelist header derives. Recomputing r_S per snapshot from that snapshot's temperature
         # (as this test used to) is not the closed-form solution: r_S and t_rec are constants of
         # it, and making them float hid a real drift behind an accidentally flat ratio.
@@ -654,7 +654,7 @@ end
             info.time > 0 || continue
             gas = gethydro(info, verbose=false, show_progress=false)
             # Mera maps the RT ionisation fractions to semantic names via the RT descriptor's
-            # iIons, so ask for :xHII rather than the raw passive scalar :scalar_00 — this also
+            # iIons, so ask for :xHII rather than the raw passive scalar :scalar_00; this also
             # exercises that mapping, which the scalar column would not.
             xHII = getvar(gas, :xHII)
             vol  = getvar(gas, :volume, :kpc3)
@@ -663,7 +663,7 @@ end
             # radius from the IONISED VOLUME (one octant), not the outermost ionised cell
             R = (6 * sum(vol[ion]) / pi)^(1/3)
 
-            # :T_rt, NOT :T — see the oracle comment in test_config.jl. :T applies the constant
+            # :T_rt, NOT :T, see the oracle comment in test_config.jl. :T applies the constant
             # mu = 1/0.76 baked into scale.K; this run is pure hydrogen, so ionised gas has
             # mu ~ 0.5 and :T reports ~2.6x too hot.
             Tion = sum(getvar(gas, :T_rt)[ion] .* vol[ion]) / sum(vol[ion])
@@ -680,7 +680,7 @@ end
         @test length(ratios) >= 5
 
         # 1. the analytic curve must reproduce the r/r_S sampling the namelist documents for these
-        #    six output times — an external check on the LAW, independent of what Mera measured
+        #    six output times, an external check on the LAW, independent of what Mera measured
         @test length(shape) == length(f.oracle.r_over_rS)
         for (got, want) in zip(shape, f.oracle.r_over_rS)
             @test isapprox(got, want; atol = 0.01)
@@ -803,7 +803,7 @@ end
                 dmax = max(dmax, maximum(abs.(getvar(gm, q) .- getvar(gr, q))))
             end
             push!(rt, (n, length(gr.data), length(gm.data), dmax))
-            # derived quantities must agree too — the scales survived the round trip
+            # derived quantities must agree too: the scales survived the round trip
             @test getvar(gm, :T, :K) == getvar(gr, :T, :K)
             @test msum(gm, :Msol) == msum(gr, :Msol)
         end
@@ -815,7 +815,7 @@ end
         # Sinks must store like every other data type. This exercises four separate pieces at once:
         # the savedata dispatch, the JLD2 rconvert registration, the cuboid subregion method that
         # loaddata always calls, and the viewdata datatype list. A hand-built InfoType cannot cover
-        # it — JLD2 serialises the whole info object — so it belongs here, with a real fixture.
+        # it (JLD2 serialises the whole info object), so it belongs here, with a real fixture.
         f = PUBLIC_FIXTURES[:sinks3d]
         n = last(sort(checkoutputs(f.path, verbose=false).outputs))
         info = getinfo(n, f.path, verbose=false)
@@ -873,7 +873,7 @@ end
         p = getparticles(info, verbose=false, show_progress=false)
         @test length(p.data) == f.oracle.npart
 
-        # the legacy layout has NO :family / :tag columns — that is the format difference itself
+        # the legacy layout has NO :family / :tag columns; that is the format difference itself
         cols = propertynames(Mera.columns(p.data))
         @test all(in(cols), (:x, :y, :z, :id, :vx, :vy, :vz, :mass))
         @test !in(:family, cols)
@@ -915,7 +915,7 @@ end
             blocks
         end
         # nstep_coarse links an output to its log block; Mera's InfoType does not expose it, so read
-        # it from RAMSES's own info file — which is the right source here anyway.
+        # it from RAMSES's own info file, which is the right source here anyway.
         function _coarse_step(p, n)
             f = joinpath(p, "output_" * lpad(n,5,"0"), "info_" * lpad(n,5,"0") * ".txt")
             m = match(r"nstep_coarse\s*=\s*(\d+)", read(f, String))
@@ -954,7 +954,7 @@ end
         # the state the reference describes.
         #
         # Reproducing them requires Mera to read positions, cell sizes, levels and all hydro
-        # variables correctly — an external check that owes nothing to our own measurements.
+        # variables correctly, an external check that owes nothing to our own measurements.
         #
         # The reduction is RAMSES's, from tests/visu/visu_ramses.py :: check_solution:
         #   1. snap values within 1e-14 relative of the mean to the mean (their noise filter)
@@ -1024,9 +1024,9 @@ end
     @testset "RAMSES reference solutions: 3-D MHD and 3-D RT" begin
         # Same idea as the sedov3d test above, on two further configurations from RAMSES's own
         # suite, run UNCHANGED so their published *-ref.dat applies directly:
-        #   tests/mhd/abc-flow   — 3-D MHD, 22 quantities including all six face-centred B components
-        #   tests/rt/rt-dirac    — 3-D RT + MHD, 25 quantities including the ionisation scalars
-        #   tests/sink/smbh-bondi — Bondi accretion onto a sink, 40 quantities of which 24 are
+        #   tests/mhd/abc-flow     3-D MHD, 22 quantities including all six face-centred B components
+        #   tests/rt/rt-dirac      3-D RT + MHD, 25 quantities including the ionisation scalars
+        #   tests/sink/smbh-bondi   Bondi accretion onto a sink, 40 quantities of which 24 are
         #                           sink_*; this is the reference check for the getsinks reader
         # (github.com/ramses-organisation/ramses, tag 2026.05). Reduction and tolerance are theirs.
         VARMAP = Dict(
@@ -1186,7 +1186,7 @@ end
                 @test got !== nothing            # every reference quantity must be reachable
                 got === nothing && continue
                 # RAMSES's comparator scores 0-vs-nonzero as an INFINITE error, so a published
-                # zero must be reproduced EXACTLY — which the faithful reduction above does.
+                # zero must be reproduced EXACTLY, which the faithful reduction above does.
                 @test isapprox(got, expected; rtol = f.oracle.tolerance)
                 expected == 0.0 || (worst = max(worst, abs(got-expected)/abs(expected)))
             end
