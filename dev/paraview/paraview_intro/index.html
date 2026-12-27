@@ -9,71 +9,75 @@
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0</code></pre><pre><code class="language-julia hljs">?export_vtk</code></pre><pre><code class="nohighlight hljs">search: export_vtk export exponent</code></pre><pre><code class="nohighlight hljs">  Export particle data to VTK format for visualization in tools like
-  ParaView.
-  ----------------------------
+Mera v1.12.1 | Julia 1.13.5 | 4 threads</code></pre><pre><code class="language-julia hljs">?export_vtk</code></pre><pre><code class="nohighlight hljs">search: export_vtk exportdata export exponent</code></pre><pre><code class="nohighlight hljs">  export_vtk(gas::HydroDataType, outprefix::String; scalars=[:rho], scalars_unit=[:nH], kwargs...)
+  export_vtk(part::PartDataType, outprefix::String; scalars=[:mass], scalars_unit=[:Msol], kwargs...)
 
-    •  export data that is present in your database and can be processed
-       by getvar() (done internally)
-    •  select scalar(s) and their unit(s)
-    •  select a vector and its unit (like velocity)
-    •  export data in log10
-    •  creates binary files with optional compression
-    •  supports multi-threading
+  Write cells or particles to VTK files, for 3-D viewers such as ParaView.
 
-  -&gt; generates VTU files; each particle is represented as a vertex point with
-  associated scalar and vector data.
-
-  export_vtk(
-      dataobject::PartDataType, outprefix::String;
-      scalars::Vector{Symbol} = [:mass],
-      scalars_unit::Vector{Symbol} = [:Msol],
-      scalars_log10::Bool=false,
-      vector::Array{&lt;:Any,1}=[missing, missing, missing],
-      vector_unit::Symbol = :km_s,
-      vector_name::String = &quot;velocity&quot;,
-      vector_log10::Bool=false,
-      positions_unit::Symbol = :standard,
-      chunk_size::Int = 50000,
-      compress::Bool = false,
-      max_particles::Int = 100_000_000,
-      verbose::Bool = true,
-      myargs::ArgumentsType=ArgumentsType()
-  )
+  Cells are written as cubes of their size, one file per level
+  (&lt;outprefix&gt;_L&lt;level&gt;.vtu, and &lt;outprefix&gt;_vec_L&lt;level&gt;.vtu for a vector),
+  with multiblock files that collect them (&lt;outprefix&gt;_scalar.vtm,
+  &lt;outprefix&gt;_vector.vtm). Particles are written as points to one file,
+  &lt;outprefix&gt;.vtu.
 
   Arguments
-  ---------
+  ≡≡≡≡≡≡≡≡≡
 
-  Required:
-  ⋅⋅⋅⋅⋅⋅⋅⋅⋅
+    •  gas, part: the data to export, or a selection.
+    •  outprefix::String: the start of the file names, with its folder,
+       e.g. &quot;vtk/galaxy&quot;.
 
-    •  **dataobject::PartDataType:*** needs to be of type &quot;PartDataType&quot;
-    •  outprefix: The base path and prefix for output file (e.g.,
-       &quot;foldername/particles&quot; will create &quot;foldername/particles.vtu&quot;).
+  Keywords
+  ≡≡≡≡≡≡≡≡
 
-  Predefined/Optional Keywords:
-  ⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅
+  Data:
 
-    •  scalars: List of scalar variables to export (default is particle
-       mass); from the database or a predefined quantity (see field:
-       info, function getvar(), dataobject.data)
-    •  scalars_unit: Sets the unit for the list of scalars (default is
-       :Msol).
-    •  scalars_log10: Apply log10 to the scalars (default false).
-    •  vector: List of vector component variables to export (default is
-       missing).
-    •  vector_unit: Sets the unit for the vector components (default is
-       km/s).
-    •  vector_name: The name of the vector field in the VTK file
-       (default: &quot;velocity&quot;).
-    •  vector_log10: Apply log10 to the vector components (default:
-       false).
-    •  positions_unit: Sets the unit of the particle positions (default:
-       code units); usefull in paraview to select regions
-    •  chunk_size::Int = 50000: Size of data chunks for processing
-       (reserved for future optimizations).
-    •  compress: If false (default), disable compression.
-    •  max_particles: Maximum number of particles to export (caps output
-       if exceeded), (default: 100000000)
-    •  verbose: If true (default), print detailed progress and diagnostic
-       messages.</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../17_multi_Volume_Rendering/">« In Mera</a><a class="docs-footer-nextpage" href="../08_hydro_VTK_export/">ParaView: Hydro »</a><div class="flexbox-break"></div><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 12:49">Saturday 26 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+    •  scalars, scalars_unit: the quantities to write and one unit each;
+       anything getvar computes. Defaults: [:rho] in [:nH] for cells,
+       [:mass] in [:Msol] for particles.
+    •  scalars_log10::Bool = false: write log10 of the scalars. Zero
+       becomes -30, and negative values are written as log10 of their
+       absolute value, with a count of them.
+    •  vector = [missing, missing, missing]: three components of a
+       vector, e.g. [:vx, :vy, :vz].
+    •  vector_unit::Symbol = :km_s, vector_name = &quot;velocity&quot;,
+       vector_log10::Bool = false: its unit, its name in the file, and
+       log10.
+    •  positions_unit::Symbol = :standard: the unit of the positions;
+       :standard means code length.
+
+  Levels (cells only):
+
+    •  lmin = gas.lmin, lmax = gas.lmax: the levels to write.
+    •  interpolate_higher_levels::Bool = true: average cells finer than
+       lmax onto level lmax; with false they are left out.
+    •  max_cells::Int = 100_000_000: the most points per level; above it,
+       the points with the most finer cells under them are kept.
+
+  Limits and output:
+
+    •  max_particles::Int = 100_000_000: particles only; the first
+       max_particles rows are written.
+    •  compress::Bool: compress the files; on by default for cells, off
+       for particles.
+    •  sidecar::Bool = true: write &lt;file&gt;.meta.json next to every file:
+       units, provenance, SHA-256. sidecar(false) stops all sidecars.
+    •  anonymize::Bool = false, note = &quot;&quot;, include_script::Bool = false:
+       for the sidecars, as in exportdata.
+    •  chunk_size::Int = 50000: not used at present.
+    •  verbose::Bool = true: print progress.
+    •  myargs::ArgumentsType: set verbose in one object.
+
+  Examples
+  ≡≡≡≡≡≡≡≡
+
+  julia&gt; export_vtk(gas, &quot;vtk/galaxy&quot;; scalars=[:rho, :T], scalars_unit=[:nH, :K],
+                    scalars_log10=true, vector=[:vx, :vy, :vz], positions_unit=:kpc)
+
+  julia&gt; export_vtk(stars, &quot;vtk/stars&quot;; scalars=[:mass, :age], scalars_unit=[:Msol, :Myr])
+
+  See also exportdata, savedata, readsidecar.
+
+  Returns, for cells, the written paths (scalar_files, vector_files,
+  scalar_vtm, vector_vtm), with vector_vtm empty without a vector; for
+  particles, nothing.</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../17_multi_Volume_Rendering/">« In Mera</a><a class="docs-footer-nextpage" href="../08_hydro_VTK_export/">ParaView: Hydro »</a><div class="flexbox-break"></div><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 18:43">Sunday 27 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
