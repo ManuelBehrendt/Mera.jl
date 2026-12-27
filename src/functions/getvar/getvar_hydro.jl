@@ -952,9 +952,12 @@ function get_data(  dataobject::HydroDataType,
 
         elseif i == :etherm
             selected_unit = getunit(dataobject, :etherm, vars, units)
-            # the internal energy of an ideal gas, p·V/(γ - 1)
+            # the internal energy of an ideal gas; the change is said once, since a script may have corrected p·V by hand
+            γ_minus_1 = _gamma_minus_1(dataobject.info.gamma, :etherm)
+            @info "[Mera]: `:etherm` is the thermal energy p·V/(γ-1). Up to Mera 1.12 it was p·V, here " *
+                  "$(round(1 / γ_minus_1, digits=3)) times smaller." maxlog=1
             volume = getvar(filtered_dataobject, :volume, mask=use_mask_in_recursion)
-            vars_dict[:etherm] = select(masked_data, :p) .* volume .* (selected_unit / _gamma_minus_1(dataobject.info.gamma, :etherm))
+            vars_dict[:etherm] = select(masked_data, :p) .* volume .* (selected_unit / γ_minus_1)
 
         elseif i == :r_cylinder
             selected_unit = getunit(dataobject, :r_cylinder, vars, units)

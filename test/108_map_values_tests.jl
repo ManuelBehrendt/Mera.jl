@@ -82,6 +82,7 @@ using Test, Mera, Random, Statistics
         pV = getvar(gas, :p) .* getvar(gas, :volume)
         @test getvar(gas, :etherm) ≈ 1.5 .* pV && getvar(diatomic, :etherm, :erg) ≈ 2.5 .* pV .* info.scale.erg
         @test sum(projection(diatomic, :etherm, :erg; mode=:sum, res=8, quiet...).maps[:etherm]) ≈ 2.5 * sum(pV) * info.scale.erg
+        @test_logs (:info, r"Up to Mera 1.12 it was p·V, here 1.5 times smaller") match_mode=:any getvar(gas, :etherm)
         half = getvar(gas, :x) .< L / 2
         @test getvar(gas, :etherm; mask=half) ≈ 1.5 .* pV[half]
         # an isothermal gas has neither a thermal energy nor an entropy, but its thermal motion counts for a clump
