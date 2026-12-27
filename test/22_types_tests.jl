@@ -96,7 +96,7 @@ using DataStructures: SortedDict
     # property fallbacks defined in src/types.jl:764-814.
     @testset "HydroMapsType / PartMapsType getproperty aliases" begin
         # The aliases only touch `ranges`, `effres`, `pixsize`,
-        # `maps_unit`.  Build minimal structs inline -- the helper
+        # `maps_unit`.  Build minimal structs inline; the helper
         # function that used to live here was removed as unused.
         h = Mera.HydroMapsType(
             SortedDict{Any,Any}(),

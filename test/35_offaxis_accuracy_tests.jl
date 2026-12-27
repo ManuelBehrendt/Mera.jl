@@ -1,4 +1,4 @@
-# 35_offaxis_accuracy_tests.jl  --  Off-axis binning ACCURACY / spatial fidelity
+# 35_offaxis_accuracy_tests.jl: Off-axis binning ACCURACY / spatial fidelity
 # ==============================================================================
 #
 # Why this file exists

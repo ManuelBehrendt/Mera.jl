@@ -1,19 +1,19 @@
-# 33_offaxis_kinematics_tests.jl  --  Off-axis projection primitives (Phase A1 + A2)
+# 33_offaxis_kinematics_tests.jl: Off-axis projection primitives (Phase A1 + A2)
 # ===================================================================================
 #
 # What is tested
 # --------------
 # The pure, data-free building blocks of the off-axis projection path:
 #
-# A1 -- camera kinematics (turn a line of sight into a camera basis):
+# A1: camera kinematics (turn a line of sight into a camera basis):
 #   Mera.build_camera_basis(los[, up])  -> (right, up, w)   orthonormal, right-handed
 #   Mera.resolve_los(; los, theta, phi, direction, angle_unit, up, L) -> (los_vec, up_hint)
 #   Mera.is_offaxis(; los, theta, phi, direction)           -> Bool routing
 #
-# A2 -- deposit kernel (bin rotated cell centres onto the camera-plane grid):
+# A2: deposit kernel (bin rotated cell centres onto the camera-plane grid):
 #   Mera.deposit_rotated_cells_to_grid!(grid, weight_grid, x_cam, y_cam, values,
 #                                       weights, grid_extent, grid_resolution; binning)
-#   Mera.block_sum_reduce(fine, s)   -- supersampling reduction (sum-conserving)
+#   Mera.block_sum_reduce(fine, s)      supersampling reduction (sum-conserving)
 #
 # These touch NO simulation data, so this file runs in every CI tier
 # (registered under "Quality & Fundamentals" in runtests.jl, like 30/31/32).
@@ -26,8 +26,8 @@
 #     (identical to the axis-aligned direction=:z mapping: image x->sim x, y->sim y).
 #   * Spherical angles (physics convention): los=[sinθcosφ, sinθsinφ, cosθ],
 #     so θ=0 -> +z, (θ=90°,φ=0) -> +x, (θ=90°,φ=90°) -> +y.
-#   * auto-up (when up is nothing or parallel to los) is DETERMINISTIC -- the
-#     world axis least parallel to los -- so projections are reproducible.
+#   * auto-up (when up is nothing or parallel to los) is DETERMINISTIC (the
+#     world axis least parallel to los), so projections are reproducible.
 
 import LinearAlgebra: dot, cross, norm
 import Random: MersenneTwister
@@ -39,7 +39,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
 
 @testset "Off-axis camera kinematics (A1)" begin
 
-    @testset "build_camera_basis -- convention & handedness" begin
+    @testset "build_camera_basis: convention & handedness" begin
         # los=z, up=y -> right=x, up=y (matches direction=:z)
         r, u, w = Mera.build_camera_basis([0.0, 0, 1], [0.0, 1, 0])
         @test r ≈ [1.0, 0, 0]
@@ -56,7 +56,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         end
     end
 
-    @testset "build_camera_basis -- edge cases & determinism" begin
+    @testset "build_camera_basis: edge cases & determinism" begin
         # up (anti)parallel to los -> deterministic auto-up fallback, still orthonormal
         @test isortho(Mera.build_camera_basis([0.0, 0, 1], [0.0, 0, 5])...)
         @test isortho(Mera.build_camera_basis([0.0, 0, 1], [0.0, 0, -2])...)
@@ -69,13 +69,13 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test_throws ArgumentError Mera.build_camera_basis([0.0, 0, 1], [0.0, 0, 0])
     end
 
-    @testset "resolve_los -- axis presets" begin
+    @testset "resolve_los: axis presets" begin
         @test Mera.resolve_los(direction=:x)[1] ≈ [1.0, 0, 0]
         @test Mera.resolve_los(direction=:y)[1] ≈ [0.0, 1, 0]
         @test Mera.resolve_los(direction=:z)[1] ≈ [0.0, 0, 1]
     end
 
-    @testset "resolve_los -- spherical angles (degrees by default)" begin
+    @testset "resolve_los: spherical angles (degrees by default)" begin
         @test Mera.resolve_los(theta=0, phi=0)[1] ≈ [0.0, 0, 1]                       # +z
         @test Mera.resolve_los(theta=90, phi=0)[1]  ≈ [1.0, 0, 0] atol=1e-12          # :deg default
         @test Mera.resolve_los(theta=90, phi=90)[1] ≈ [0.0, 1, 0] atol=1e-12
@@ -84,7 +84,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test Mera.resolve_los(phi=72)[1] ≈ [0.0, 0, 1]
     end
 
-    @testset "resolve_los -- inclination/azimuth (user-oriented, object-agnostic)" begin
+    @testset "resolve_los: inclination/azimuth (user-oriented, object-agnostic)" begin
         # default reference axis = box +z; degrees
         @test Mera.resolve_los(inclination=0)[1] ≈ [0.0, 0, 1]                # looking down the axis
         l90 = Mera.resolve_los(inclination=90)[1]
@@ -117,7 +117,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
     # `inclination=0` matches the image orientation of `direction=:z`. The docstring states the
     # conversion, so pin it here: if either convention is ever changed, this fails instead of
     # silently rotating every off-axis figure by 90 degrees.
-    @testset "resolve_los -- azimuth is phi plus 90 degrees (axis=:z)" begin
+    @testset "resolve_los: azimuth is phi plus 90 degrees (axis=:z)" begin
         for (tilt, ph) in [(0, 0), (30, 0), (60, 30), (90, 0), (90, 90), (45, 180), (20, 270)]
             from_spherical = Mera.resolve_los(theta=tilt, phi=ph)[1]
             from_tilt      = Mera.resolve_los(inclination=tilt, azimuth=ph + 90, axis=:z)[1]
@@ -139,7 +139,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
     # theta/phi keeps working in 1.8; it only warns. The point of the test is that the
     # deprecation is a message and NOT a behaviour change: same vector as before, once per
     # session, and silent when the user has turned Mera's output off.
-    @testset "resolve_los -- theta/phi deprecation notice" begin
+    @testset "resolve_los: theta/phi deprecation notice" begin
         Mera.reset_hints()
         out = capture_stdout() do; Mera.resolve_los(theta=60, phi=30); end
         @test occursin("deprecated", out)
@@ -193,14 +193,14 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test Mera.resolve_los(direction=:faceon, L=[0.0,0,1])[1] isa Vector
     end
 
-    @testset "resolve_los -- explicit vectors" begin
+    @testset "resolve_los: explicit vectors" begin
         @test Mera.resolve_los(los=[2.0, 0, 0])[1] ≈ [2.0, 0, 0]          # not normalized here
         @test Mera.resolve_los(los=[0.0, 3, 0])[1] ≈ [0.0, 3, 0]         # canonical: los=
         # explicit up hint is passed through untouched
         @test Mera.resolve_los(los=[0.0, 0, 1], up=[1.0, 0, 0])[2] == [1.0, 0, 0]
     end
 
-    @testset "resolve_los -- disk presets (faceon / edgeon)" begin
+    @testset "resolve_los: disk presets (faceon / edgeon)" begin
         L = [0.0, 0, 4]
         # face-on: look along the spin axis
         @test Mera.resolve_los(direction=:faceon, L=L)[1] ≈ [0.0, 0, 1]
@@ -216,7 +216,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test uv2 ≈ L2 ./ norm(L2)
     end
 
-    @testset "resolve_los -- error handling" begin
+    @testset "resolve_los: error handling" begin
         @test_throws ArgumentError Mera.resolve_los(direction=:faceon)        # missing L
         @test_throws ArgumentError Mera.resolve_los(direction=:edgeon)        # missing L
         @test_throws ArgumentError Mera.resolve_los(direction=:faceon, L=[0.0, 0, 0])
@@ -225,7 +225,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test_throws ArgumentError Mera.resolve_los(los=[1.0, 0])             # wrong length
     end
 
-    @testset "is_offaxis -- routing" begin
+    @testset "is_offaxis: routing" begin
         # axis-aligned presets stay on the existing fast path
         @test !Mera.is_offaxis(direction=:z)
         @test !Mera.is_offaxis(direction=:x)
@@ -249,7 +249,7 @@ end
     res = (4, 4)
     newgrids() = (zeros(Float64, 4, 4), zeros(Float64, 4, 4))
 
-    @testset "CIC -- exact placement" begin
+    @testset "CIC: exact placement" begin
         # point at the centre of pixel (1,1) -> full weight there
         g, wg = newgrids()
         Mera.deposit_rotated_cells_to_grid!(g, wg, [0.5], [0.5], [7.0], [1.0], ext, res)
@@ -268,7 +268,7 @@ end
         @test sum(g) ≈ 8.0
     end
 
-    @testset "NGP -- single pixel" begin
+    @testset "NGP: single pixel" begin
         g, wg = newgrids()
         Mera.deposit_rotated_cells_to_grid!(g, wg, [1.6], [2.9], [5.0], [2.0], ext, res; binning=:ngp)
         @test g[2, 3] ≈ 10.0        # value*weight, pixel index = floor(coord)+1
@@ -327,7 +327,7 @@ end
         @test g1 == g2 && w1 == w2
     end
 
-    @testset "block_sum_reduce -- sum-conserving downsample" begin
+    @testset "block_sum_reduce: sum-conserving downsample" begin
         fine = reshape(collect(1.0:16.0), 4, 4)   # 4x4
         out = Mera.block_sum_reduce(fine, 2)       # -> 2x2, each = sum of a 2x2 block
         @test size(out) == (2, 2)

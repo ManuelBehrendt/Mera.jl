@@ -1,4 +1,4 @@
-# 37_derived_fields_tests.jl  --  Derived-field dependency registry & add_field
+# 37_derived_fields_tests.jl: Derived-field dependency registry & add_field
 # ==============================================================================
 # Covers the field registry layered alongside getvar:
 #   * getvar_requirements: transitive raw-variable resolver (no data needed)

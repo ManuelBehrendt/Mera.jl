@@ -1,4 +1,4 @@
-# 74_kinematics_derived_tests.jl  --  rest-frame kinematics + derived fields (data-free)
+# 74_kinematics_derived_tests.jl: rest-frame kinematics + derived fields (data-free)
 # ==============================================================================
 # Everything here is built from synthetic objects, no simulation files, no MERA_TEST_DATA.
 # Several of these exist because a real cosmological zoom analysis produced WRONG-BUT-PLAUSIBLE

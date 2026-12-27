@@ -1,4 +1,4 @@
-# 54_clumpfind_synthetic_tests.jl  --  Structure finder on a synthetic ground-truth field
+# 54_clumpfind_synthetic_tests.jl: Structure finder on a synthetic ground-truth field
 # ==============================================================================
 # Builds the fully synthetic, data-free clump field from examples/synthetic_clumps.jl
 # (a real Mera HydroDataType + PartDataType, no simulation files) whose clump population

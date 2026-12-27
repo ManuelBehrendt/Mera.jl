@@ -1,4 +1,4 @@
-# 05_derived_variables.jl  --  Derived Variable Tests
+# 05_derived_variables.jl: Derived Variable Tests
 # ====================================================
 #
 # What is tested
@@ -6,7 +6,7 @@
 # getvar() for derived physics quantities, with formulas validated by
 # recomputing the canonical expression directly in CGS from primitives:
 #   - Sound speed cs = sqrt(gamma * P / rho)
-#   - Temperature  -- code-units (p/rho), :T_mu (mu=1 in K), :K (sim's mu)
+#   - Temperature: code-units (p/rho), :T_mu (mu=1 in K), :K (sim's mu)
 #   - Mach number  M = |v| / cs, per-component machx/machy/machz
 #   - Jeans length lambda_J = cs * sqrt(3pi / (32 G rho))   [Mera convention]
 #   - Jeans mass   M_J  = (4pi/3) * (lambda_J/2)^3 * rho
@@ -240,7 +240,7 @@ end
             # Regression lock against Mera's documented Jeans-mass formula
             # (see src/functions/getvar/getvar_hydro.jl around the :jeansmass
             # branch).  Catches a refactor that changes the formula, but
-            # not a wrong formula in both source and test -- see file
+            # not a wrong formula in both source and test, see file
             # header note.
             jeans_l = getvar(hydro, :jeanslength)
             rho     = getvar(hydro, :rho)
@@ -691,12 +691,12 @@ end
             # Compare Mera's :a_magnitude derived variable against the
             # manual cross-product computation.  (Previously this testset
             # only asserted `a_mag_manual >= 0`, which is trivially true
-            # by the definition of sqrt -- and didn't touch any Mera-
+            # by the definition of sqrt, and didn't touch any Mera-
             # derived quantity at all.)
             @test all(isfinite.(a_mag_manual))
             a_mag_mera = getvar(gravity, :a_magnitude)
             @test isapprox(a_mag_mera, a_mag_manual, rtol=RTOL_PHYSICS)
-            # Most cells must have non-zero acceleration -- otherwise the
+            # Most cells must have non-zero acceleration; otherwise the
             # gravity solver produced an all-zero field.
             @test maximum(a_mag_mera) > 0
         end
@@ -872,7 +872,7 @@ end
 
         @testset "Numeric Center" begin
             # Numeric centre values are interpreted in the active
-            # range_unit -- which defaults to :standard, i.e. fractions
+            # range_unit, which defaults to :standard, i.e. fractions
             # of the box in [0, 1].  Mera multiplies by boxlen internally
             # to get the centre in code units, so the box midpoint is
             # [0.5, 0.5, 0.5], NOT [boxlen/2, boxlen/2, boxlen/2].
@@ -887,7 +887,7 @@ end
 
             # Verify the centre kwarg actually shifted the coordinate.
             # Without this assertion the test would pass even if `center=`
-            # were silently ignored -- length/isfinite would still hold.
+            # were silently ignored; length/isfinite would still hold.
             x_default = getvar(hydro, :x)                       # no centre
             @test isapprox(x_num, x_default .- boxlen/2, rtol=RTOL_UNITS)
         end

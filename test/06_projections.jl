@@ -1,4 +1,4 @@
-# 06_projections.jl  --  Projection Tests
+# 06_projections.jl: Projection Tests
 # ========================================
 #
 # What is tested
@@ -7,15 +7,15 @@
 # on the returned HydroMapsType / PartMapsType, organised in 14 top-
 # level testsets:
 #
-#   1.  Hydro Projections          -- API surface: kwargs, directions,
+#   1.  Hydro Projections             API surface: kwargs, directions,
 #                                     resolution, unit conversion, multi-
 #                                     variable, lmax/res/pxsize equivalence,
 #                                     spatial range selection.
-#   2.  Projection Metadata        -- info reference, lmax stored.
-#   3.  Surface Density (:sd)      -- minimal structure sanity.
-#   4.  Velocity Projections       -- :vx and velocity magnitude.
-#   5.  Thermodynamic Projections  -- :T and :p basic structure.
-#   6.  Projection Consistency     -- determinism + resolution monotonicity.
+#   2.  Projection Metadata           info reference, lmax stored.
+#   3.  Surface Density (:sd)         minimal structure sanity.
+#   4.  Velocity Projections          :vx and velocity magnitude.
+#   5.  Thermodynamic Projections     :T and :p basic structure.
+#   6.  Projection Consistency        determinism + resolution monotonicity.
 #   7.  Projection Ground Truth (Synthetic Uniform Grid)
 #         Build a HydroDataType from scratch (uniform 32³ cells), assert
 #         projections match ANALYTICAL totals (no Mera function on RHS).
@@ -33,19 +33,19 @@
 #         explicit lmax= kwarg.  Includes a mode=:standard preservation
 #         testset so the conservation fix doesn't collapse averaging
 #         mode into sum mode.
-#   10. Weighting Options          -- :mass vs :volume weighting MUST
+#   10. Weighting Options             :mass vs :volume weighting MUST
 #                                     produce different maps on real data
 #                                     for many intensive variables; mode=
 #                                     :sum on extensive ignores weighting.
-#   11. Center Options             -- numeric center vs :bc symbol
+#   11. Center Options                numeric center vs :bc symbol
 #                                     equivalence and unit-interpretation.
-#   12. Derived Variable Projections -- :cs, :mach, :ekin spot-checks.
-#   13. Particle Projections       -- separate code path; basic + kwargs
+#   12. Derived Variable Projections    :cs, :mach, :ekin spot-checks.
+#   13. Particle Projections          separate code path; basic + kwargs
 #                                     + mask-by-:family + Ground Truth.
 #   14. Projection mode / data_center / pxsize
 #         The original mode/data_center/pxsize block (kept for coverage
 #         of edge cases beyond the Ground Truth + Conservation suites).
-#   15. Gravity Data Loading       -- loadable; projection itself only
+#   15. Gravity Data Loading          loadable; projection itself only
 #                                     supports HydroDataType directly.
 #
 # Provenance of the Ground Truth / Conservation suites
@@ -79,8 +79,8 @@ end
     # Testing strategy note
     # ------------------------------------------------------------------------
     # Unlike the formula-heavy 04 / 05 files, this file tests projection()
-    # API contracts -- types, kwarg effects, determinism, geometric
-    # invariants -- rather than re-deriving physical formulas.  That means
+    # API contracts (types, kwarg effects, determinism, geometric
+    # invariants) rather than re-deriving physical formulas.  That means
     # there are very few regression-locks but a higher risk of weak tests
     # that pass on a silently-ignored kwarg.  Each testset is intended to
     # validate the kwarg or contract named in its title:
@@ -95,7 +95,7 @@ end
     #     equivalence / monotonicity / strict-difference assertions.
     #
     # Where a testset only type-checks the returned HydroMapsType, it is
-    # there to guard against the projection() call THROWING -- not to
+    # there to guard against the projection() call THROWING, not to
     # validate the result.  Those testsets are deliberately minimal.
     # ------------------------------------------------------------------------
 
@@ -199,7 +199,7 @@ end
             # (not just metadata).  If `unit=:Msol_pc3` were silently
             # ignored both maps would be identical and the test below
             # would catch it.  Use the maximum as a single robust scalar
-            # comparison -- it must differ by a known scale factor.
+            # comparison: it must differ by a known scale factor.
             @test maximum(proj_msol.maps[:rho]) != maximum(proj_code.maps[:rho])
             @test isapprox(maximum(proj_msol.maps[:rho]),
                            maximum(proj_code.maps[:rho]) * hydro.info.scale.Msol_pc3,
@@ -227,7 +227,7 @@ end
 
         @testset "Resolution kwargs: lmax / res / pxsize" begin
             # The three kwargs (lmax, res, pxsize) are THREE WAYS to
-            # specify ONE thing -- the output map resolution -- with
+            # specify ONE thing (the output map resolution) with
             # priority pxsize > res > lmax (see projection_hydro.jl
             # line 614 "Determine grid resolution").  They do NOT
             # filter or aggregate cells.
@@ -396,7 +396,7 @@ end
             @test sum(proj_low.maps[:rho])  > 0
             @test sum(proj_high.maps[:rho]) > 0
             # The point of the testset name: a higher-resolution map MUST
-            # have a wider value spread than a lower-resolution one --
+            # have a wider value spread than a lower-resolution one:
             # 16×16 averages many cells per pixel and washes out extremes,
             # while 64×64 preserves them.  Compare max-to-mean ratios:
             # the high-res map's peak relative to its mean must exceed
@@ -414,7 +414,7 @@ end
     # ========================================================================
     # The conservation testset below validates the projection pipeline
     # END-TO-END but uses Mera's own getvar/msum on both sides of the
-    # assertion -- so a bug shared by msum AND projection would still
+    # assertion, so a bug shared by msum AND projection would still
     # pass.  This testset closes that loop by building a HydroDataType
     # from scratch (3D uniform cube of cells with HAND-CHOSEN ρ, v, p)
     # and asserting projection output against ANALYTICALLY computed
@@ -428,7 +428,7 @@ end
     #   COMMIT_SPLIT_PLAN.txt Step 3D (:mass) and Step 3E (:ekin /
     #   :etherm / :volume).  When projection_hydro.jl is reverted to the
     #   pre-fix state, ALL eight extensive-variable sum-assertions in
-    #   this testset fail, each off by exactly (boxlen / 2^L)^3 -- the
+    #   this testset fail, each off by exactly (boxlen / 2^L)^3, the
     #   per-cell mass for the uniform fill.  For L=5 / boxlen=100 this
     #   ratio is 30.52, which is the unambiguous fingerprint of the
     #   accumulator bug `Σ(value · mass · fraction)` when mass is
@@ -455,7 +455,7 @@ end
             #     a bug confusing :ekin with :etherm would show.
             #   * ρ = 1 keeps msum = boxlen³ (easy to verify by eye).
             ρ, vx, vy, vz, p = 1.0, 0.7, 0.4, 0.2, 0.5
-            L = 5                         # 32^3 = 32 768 cells -- fast
+            L = 5                         # 32^3 = 32 768 cells, fast
             N = 2^L
             gas = build_synthetic_uniform_hydro(template, L;
                                                 rho=ρ, vx=vx, vy=vy, vz=vz, p=p)
@@ -591,7 +591,7 @@ end
 
                 # Derived intensive (T, cs).  We don't have a clean
                 # closed-form (depends on unit system / γ), so only
-                # assert UNIFORMITY of the output -- max ≈ min within
+                # assert UNIFORMITY of the output: max ≈ min within
                 # tight tolerance, for BOTH weightings.
                 for var in [:T, :cs]
                     for w in [:mass, :volume]
@@ -682,7 +682,7 @@ end
     # Why this matters
     # ----------------
     # Projection has to handle cells of DIFFERENT sizes contributing to
-    # the SAME output pixel -- a level-9 cell covers 1/8 the area of a
+    # the SAME output pixel: a level-9 cell covers 1/8 the area of a
     # level-8 cell, so its mass contribution per pixel differs.  The
     # uniform-grid test never exercises that path.  Here, with uniform
     # ρ, every cell contributes ρ × cell_volume × overlap_fraction.
@@ -697,7 +697,7 @@ end
                                             rho=ρ, vx=vx, vy=vy, vz=vz, p=p)
 
         # Compute the analytical totals from the actual cell volumes.
-        # V_total is whatever the real fixture covers -- not assumed to
+        # V_total is whatever the real fixture covers, not assumed to
         # be boxlen³ (some fixtures load subregions).
         V_total       = sum(getvar(gas_amr, :volume))
         m_total       = ρ * V_total
@@ -835,7 +835,7 @@ end
         # ----------------------------------------------------------------
         # Averaging modes (mass / volume weighting) on REAL-AMR layout.
         # Mirrors the synthetic uniform-grid averaging tests but on
-        # the actual AMR cell distribution -- exercises the multi-level
+        # the actual AMR cell distribution, which exercises the multi-level
         # overlap math AND the weighting= dispatch simultaneously.
         # With uniform input every weighting collapses to the input
         # constant, regardless of how the AMR cells are arranged.
@@ -926,12 +926,12 @@ end
     # of the surface-density map over the projection area must equal the
     # total mass of the source data, regardless of resolution / pixel
     # size / mode.  Mera's projection passes mass through an AMR-level
-    # loop, multi-threaded accumulation, and a histogram step -- any of
+    # loop, multi-threaded accumulation, and a histogram step; any of
     # those could silently leak or double-count mass without showing up
     # in the rest of this file's tests (which only check positivity and
     # finite values, not the value-against-source).
     #
-    # Tolerance: RTOL_CONSERVATION (5%) -- mass-conservation in projections
+    # Tolerance: RTOL_CONSERVATION (5%), mass-conservation in projections
     # is tighter than per-cell physics (RTOL_PHYSICS) but looser than
     # machine precision because boundary cells and AMR refinement
     # boundaries introduce real discretisation error proportional to the
@@ -942,7 +942,7 @@ end
 
         # ------------------------------------------------------------------
         # Σ( surface_density · pixel_area ) == total mass
-        # Verified across a sweep of res values -- mass conservation must
+        # Verified across a sweep of res values: mass conservation must
         # not depend on grid sampling.
         # ------------------------------------------------------------------
         @testset "Σ(sd·dA) == msum across resolutions" begin
@@ -970,7 +970,7 @@ end
 
         # ------------------------------------------------------------------
         # mode=:sum mass-map path: each pixel holds accumulated mass in
-        # CODE UNITS, so the pixel sum equals msum(hydro) directly --
+        # CODE UNITS, so the pixel sum equals msum(hydro) directly,
         # no area scaling needed.  This validates an alternative reduction
         # path that doesn't go through the surface-density code.
         # ------------------------------------------------------------------
@@ -1228,7 +1228,7 @@ end
         end
 
         # ------------------------------------------------------------------
-        # Gap fillers -- make the conservation guarantee independent of
+        # Gap fillers: make the conservation guarantee independent of
         # which resolution-selector kwarg the user reaches for.
         # ------------------------------------------------------------------
 
@@ -1311,7 +1311,7 @@ end
         # Mass-weighted and volume-weighted temperature projections must
         # both succeed AND produce numerically different maps.  If the
         # `weighting=` kwarg were silently ignored both maps would be
-        # identical -- the inequality below catches that.
+        # identical; the inequality below catches that.
         proj_mass = projection(hydro, :T, weighting=[:mass],   res=32,
                                verbose=false, show_progress=false)
         proj_vol  = projection(hydro, :T, weighting=[:volume], res=32,
@@ -1346,7 +1346,7 @@ end
                                 verbose=false, show_progress=false)
                 @test all(isfinite, pm.maps[var])
                 @test all(isfinite, pv.maps[var])
-                # The maps must differ -- if they don't, the weighting
+                # The maps must differ: if they don't, the weighting
                 # kwarg is being silently ignored for `var`.
                 @test pm.maps[var] != pv.maps[var]
             end
@@ -1356,7 +1356,7 @@ end
         # mode=:sum on extensive variables should IGNORE the weighting=
         # kwarg by design.  :ekin/:etherm/:volume in mode=:sum produce
         # exact per-column sums independent of which weighting was
-        # requested -- the user is asking for a sum, not an average.
+        # requested: the user is asking for a sum, not an average.
         # Conservation must hold for both weighting choices.
         # ------------------------------------------------------------------
         @testset "mode=:sum on extensive ignores weighting= (conservation holds)" begin
@@ -1522,7 +1522,7 @@ end
             # Different projection directions must produce different maps
             # for a non-isotropic particle distribution (spiral_ugrid has
             # a galactic disc + halo, anisotropic in z).  Mirrors the
-            # hydro "Different Directions Give Different Maps" test --
+            # hydro "Different Directions Give Different Maps" test:
             # without this, the direction kwarg could be silently ignored
             # on the particle code path and the type checks above would
             # still pass.
@@ -1553,7 +1553,7 @@ end
 
         # Particle mask by :family column (when present).  Exercises the
         # mask= kwarg with a real boolean selector built from particle
-        # attributes -- typical postprocessing: project stars only,
+        # attributes, typical postprocessing: project stars only,
         # excluding DM, sinks, etc.  Asserts the masked surface-density
         # integrates to the masked mass total, NOT the full mass.
         @testset "Particle Mask by :family" begin
@@ -1588,7 +1588,7 @@ end
         # projections integrate / average to ANALYTICAL totals.
         #
         # No Mera function appears on the right-hand side of any sum
-        # assertion -- the expected values come straight from
+        # assertion: the expected values come straight from
         # mass_const, vx_const, and the particle count.
         # ==================================================================
         @testset "Particle Ground Truth (Synthetic Values on Real Layout)" begin
@@ -1646,7 +1646,7 @@ end
             #   The particle :vx projection in mode=:standard divides
             #   by `(boxlen/res)³ × res` (projection_particles.jl ~720),
             #   so the per-pixel result is NOT the bare mass-weighted
-            #   mean velocity -- it's that mean scaled by the particle
+            #   mean velocity: it's that mean scaled by the particle
             #   path's normalisation convention.  Asserting the exact
             #   constant would lock in implementation details rather
             #   than the physical contract.  Instead we check uniformity:
@@ -1888,7 +1888,7 @@ end
     end
 
     # ========================================================================
-    # Off-axis projection (Phase A3) -- arbitrary line of sight on real AMR.
+    # Off-axis projection (Phase A3): arbitrary line of sight on real AMR.
     # Data-free kinematics/deposit unit tests live in 33_offaxis_kinematics_tests.jl;
     # here we check the full engine on real data: conservation, equivalence, presets.
     # ========================================================================
@@ -2018,7 +2018,7 @@ end
 
         @testset "intensive var: global mass-weighted mean recovered & angle-invariant" begin
             # The mass-weighted spatial mean of an intensive map equals the global
-            # mass-weighted mean of the cells -- the same number for any viewing angle.
+            # mass-weighted mean of the cells, the same number for any viewing angle.
             gmean = sum(getvar(hydro, :vx, :km_s) .* getvar(hydro, :mass)) / sum(getvar(hydro, :mass))
             for los in ([0.0,0,1],[1.0,1,1],[2.0,-1,0.5])
                 p = projection(hydro, [:vx, :sd], [:km_s, :Msol_pc2], los=los, res=200,

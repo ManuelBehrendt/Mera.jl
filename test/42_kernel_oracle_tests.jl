@@ -1,4 +1,4 @@
-# 42_kernel_oracle_tests.jl  --  conservation + weighted-statistics oracle (DATA-FREE)
+# 42_kernel_oracle_tests.jl: conservation + weighted-statistics oracle (DATA-FREE)
 # ==============================================================================
 # Validates Mera's core numerical kernels against ANALYTIC ground truth on synthetic
 # arrays: no simulation data, so it runs in smoke CI on every Julia version. Two themes:

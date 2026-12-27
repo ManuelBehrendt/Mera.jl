@@ -1,4 +1,4 @@
-# 55_region_algebra_tests.jl  --  Composable regions with exact edge-cell splitting
+# 55_region_algebra_tests.jl: Composable regions with exact edge-cell splitting
 # ==============================================================================
 # Phase 1 of the region-algebra work: AbstractRegion value types (Sphere/Cuboid/
 # Cylinder/SphericalShell) selected by subregion(obj, region; split), with an exact

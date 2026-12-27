@@ -1,4 +1,4 @@
-# 68_offaxis_api_tests.jl -- canonical `slice`, the view-specifier error, binning default
+# 68_offaxis_api_tests.jl: canonical `slice`, the view-specifier error, binning default
 @testset verbose=true "off-axis API surface (data-free where possible)" begin
     @testset "the view-specifier error teaches the alternatives" begin
         err = try

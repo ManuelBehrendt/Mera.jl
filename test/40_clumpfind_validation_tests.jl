@@ -1,4 +1,4 @@
-# 40_clumpfind_validation_tests.jl  --  Structure-finder framework (v2 Phase 1)
+# 40_clumpfind_validation_tests.jl: Structure-finder framework (v2 Phase 1)
 # ==============================================================================
 # Data-free correctness of the refactored clumpfinder core: the two neighbour-index
 # backends agree with each other and with a brute-force O(N²) oracle, the FoF kernel is

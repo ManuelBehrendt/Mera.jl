@@ -1,4 +1,4 @@
-# 27_data_conversion_tests.jl  --  Data Conversion / RAMSES->JLD2 Tests
+# 27_data_conversion_tests.jl: Data Conversion / RAMSES->JLD2 Tests
 # ======================================================================
 #
 # What is tested
@@ -15,7 +15,7 @@
 #       spatial xrange selection with extent verification
 #       lmax restriction
 #       compression: default (LZ4) plus explicit LZ4FrameCompressor()
-#       (NOTE: convertdata does NOT accept compress=false -- the uncompressed
+#       (NOTE: convertdata does NOT accept compress=false; the uncompressed
 #        regression check lives in batch_convert_mera below.)
 #       viewdata / infodata over the converted file
 #   - check_available_files output-discovery helper
@@ -39,7 +39,7 @@
 #
 # 27 tests the convertdata + batch_convert_mera entry points (RAMSES
 # -> JLD2 in one call, plus the batch upgrader) and the helper
-# utilities (memory monitors, output-number parsing, etc.) -- these
+# utilities (memory monitors, output-number parsing, etc.); these
 # code paths are NOT exercised by 10.  The basic savedata/loaddata
 # round-trip portions overlap intentionally because the convertdata
 # pipeline funnels through them; the overlap acts as a cross-check
@@ -501,7 +501,7 @@ else
     # ========================================================================
     # Each overload form must produce a file that ROUND-TRIPS through
     # loaddata to the original data.  Previously this testset only
-    # checked file existence -- if an overload silently wrote zeros,
+    # checked file existence: if an overload silently wrote zeros,
     # the test would pass.  Now we also load back and verify the
     # length AND total mass match the original.
     @testset "savedata Method Overloads" begin

@@ -23,7 +23,7 @@ include("test_config.jl")
 include("test_utilities.jl")
 
 # Data-dependent files in the order runtests.jl loads them.
-# Keep in sync with runtests.jl -- the isfile() guard below silently
+# Keep in sync with runtests.jl: the isfile() guard below silently
 # skips missing entries, so a stale name here would not error out but
 # would silently drop the file from coverage.
 const DATA_FILES = String[

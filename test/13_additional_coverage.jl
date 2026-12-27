@@ -1,4 +1,4 @@
-# 13_additional_coverage.jl  --  Helper, Overview & Global-State Functions
+# 13_additional_coverage.jl: Helper, Overview & Global-State Functions
 # ========================================================================
 #
 # Scope
@@ -23,12 +23,12 @@
 # What is INTENTIONALLY NOT here
 # ------------------------------
 # Per-feature tests live in their focused tier file:
-#   * 04 -- msum / bulk_velocity / center_of_mass numerics
-#   * 06 -- projection contract + conservation + units
-#   * 07 -- subregion / shellregion contract + inside/outside
-#   * 08 -- getvar formulas + finiteness + reference values
-#   * 11 -- error / API misuse paths
-#   * 12 -- cross-step integration pipelines
+#   * 04: msum / bulk_velocity / center_of_mass numerics
+#   * 06: projection contract + conservation + units
+#   * 07: subregion / shellregion contract + inside/outside
+#   * 08: getvar formulas + finiteness + reference values
+#   * 11: error / API misuse paths
+#   * 12: cross-step integration pipelines
 #
 # Earlier this file duplicated many of those (subregion type checks,
 # getvar finiteness, projection size checks, etc.); those duplicates
@@ -39,7 +39,7 @@
 # Julia 1.12 / IndexedTables compatibility
 # ----------------------------------------
 # dataoverview() on hydro/gravity/particles formerly used IndexedTables.nicename
-# which accesses `Core.TypeName.mt` -- removed in Julia 1.12.  Fixed in
+# which accesses `Core.TypeName.mt`, removed in Julia 1.12.  Fixed in
 # src/functions/overview.jl by passing named reducers
 # reduce((min = min, max = max), ...) that bypass nicename, so dataoverview now
 # works on all supported Julia versions and these cases run as real assertions.
@@ -185,7 +185,7 @@ end
         proj_full   = projection(hydro, :rho, res=32,
                                  verbose=false, show_progress=false)
         @test proj_masked isa Mera.HydroMapsType
-        # The masked projection MUST differ from the unmasked one --
+        # The masked projection MUST differ from the unmasked one:
         # otherwise the mask= kwarg is being silently ignored.
         @test proj_masked.maps[:rho] != proj_full.maps[:rho]
     end
@@ -275,7 +275,7 @@ end
     # mask= kwarg restricts the calculation; output must still be finite
     # and 3-component.  A bug that silently ignored mask= would return
     # the unmasked COM, which the previous length+isfinite checks would
-    # not catch -- assert the masked result actually differs.
+    # not catch; assert the masked result actually differs.
     ncells = length(hydro.data)
     mask_half = [i <= ncells ÷ 2 for i in 1:ncells]
     com_masked = center_of_mass(hydro, mask=mask_half)

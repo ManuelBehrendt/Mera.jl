@@ -1,4 +1,4 @@
-# 20_clump_tests.jl  --  Clump Function Tests
+# 20_clump_tests.jl: Clump Function Tests
 # ============================================
 #
 # What is tested
@@ -18,7 +18,7 @@
 #   - Synthetic ground-truth: build a ClumpDataType with hand-picked
 #     masses and peak positions, compare Mera's getvar-extracted
 #     values and the manual mass-weighted COM to closed-form analytical
-#     totals at rtol=1e-12.  This closes the circular-test loop --
+#     totals at rtol=1e-12.  This closes the circular-test loop:
 #     no Mera function appears on the right-hand side of the COM
 #     assertion, only hand-computed expectations.
 #
@@ -256,7 +256,7 @@
                     # direction=:z (default) :x returns peak_x.  With
                     # direction=:x or :y a different axis maps to :x.
                     # Verify the kwarg has SOME effect on at least one
-                    # alternative direction -- catches silent ignore.
+                    # alternative direction, catches silent ignore.
                     x_z = getvar(clumps, :x, direction=:z)
                     x_y = getvar(clumps, :x, direction=:y)
                     x_x = getvar(clumps, :x, direction=:x)
@@ -657,7 +657,7 @@
                     com_z = sum(z .* mass) / total_mass
 
                     boxlen = clumps.boxlen
-                    # COM must lie inside the simulation box -- a
+                    # COM must lie inside the simulation box; a
                     # stronger assertion than isfinite().
                     @test 0 <= com_x <= boxlen
                     @test 0 <= com_y <= boxlen

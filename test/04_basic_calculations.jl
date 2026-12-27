@@ -1,4 +1,4 @@
-# 04_basic_calculations.jl  --  Basic Calculation Tests
+# 04_basic_calculations.jl: Basic Calculation Tests
 # ======================================================
 #
 # What is tested
@@ -351,7 +351,7 @@ end
             # Verify formula against an independent manual recomputation:
             #   <T>_m = Σ(T_i · m_i) / Σ(m_i)
             # (Regression lock; catches a wrong implementation but not a
-            # wrong formula -- see file header note.)
+            # wrong formula, see file header note.)
             T     = getvar(hydro, :T)
             mass  = getmass(hydro)
             expected_T = sum(T .* mass) / sum(mass)
@@ -394,7 +394,7 @@ end
             t = gettime(hydro)
             @test t >= 0
             @test isfinite(t)
-            # gettime is a thin getter over info.time -- a wrong dispatch
+            # gettime is a thin getter over info.time; a wrong dispatch
             # (e.g. picking up boxlen or aexp) is caught here.
             @test t == hydro.info.time
 
@@ -541,7 +541,7 @@ end
                 v_p = bulk_velocity(part)
                 @test length(v_p) == 3
                 @test all(isfinite.(v_p))
-                # Manual reconstruction matches Mera's bulk_velocity --
+                # Manual reconstruction matches Mera's bulk_velocity,
                 # parallels the hydro path's check, catches a wrong
                 # weighting dispatch on the particle branch.
                 vx_p = getvar(part, :vx); m_pp = getvar(part, :mass)
@@ -560,7 +560,7 @@ end
                 clumps  = getclumps(info_sc, verbose=false)
                 if length(clumps.data) > 0
                     # Cross-check msum against an independent column-sum
-                    # of mass_cl -- catches a wrong msum dispatch on the
+                    # of mass_cl, which catches a wrong msum dispatch on the
                     # clump branch.
                     m_msum   = msum(clumps)
                     m_direct = sum(clumps.data.columns.mass_cl)
@@ -570,7 +570,7 @@ end
                     com_c = center_of_mass(clumps)
                     @test length(com_c) == 3
                     @test all(isfinite.(com_c))
-                    # COM must lie inside the box -- parallels the hydro
+                    # COM must lie inside the box, parallels the hydro
                     # and particle paths above.
                     @test all(0 .<= collect(com_c) .<= info_sc.boxlen)
                 else

@@ -1,4 +1,4 @@
-# 64_datautils_coverage_tests.jl  --  data-free coverage for the data-utils layer
+# 64_datautils_coverage_tests.jl: data-free coverage for the data-utils layer
 # ==============================================================================
 #
 # Targets the under-tested branches of four source files WITHOUT any simulation

@@ -1,4 +1,4 @@
-# 41_covering_grid_tests.jl  --  covering_grid / slice (fixed-resolution buffer)
+# 41_covering_grid_tests.jl: covering_grid / slice (fixed-resolution buffer)
 # ==============================================================================
 # The paint kernel (_cg_paint!) and dims math (_grid_dims) are pure array ops → tested
 # data-free for volume-conservation and replication/downsample correctness. The public

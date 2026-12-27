@@ -1,4 +1,4 @@
-# 36_offaxis_features_tests.jl  --  Off-axis / LOS feature additions
+# 36_offaxis_features_tests.jl: Off-axis / LOS feature additions
 # ==============================================================================
 # Covers the post-review feature set built on the off-axis core:
 #   slice (off-axis cutting plane; alias offaxis_slice), profile / phase.

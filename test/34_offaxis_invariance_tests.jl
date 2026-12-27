@@ -1,4 +1,4 @@
-# 34_offaxis_invariance_tests.jl  --  Off-axis projection: conservation regression
+# 34_offaxis_invariance_tests.jl: Off-axis projection: conservation regression
 # =================================================================================
 #
 # What this checks (and what it does NOT)
@@ -37,7 +37,7 @@ end
     # line-of-sight directions spanning the sphere (axis, diagonals, skew, presets)
     LOS = [[0.0,0,1], [1.0,0,0], [0.0,1,0], [1.0,1,1], [1.0,-2,0.5],
            [-2.0,1,3], [0.3,0.4,0.866]]
-    # final-map pixel counts -- deliberately incl. non-power-of-two values
+    # final-map pixel counts, deliberately incl. non-power-of-two values
     RESES = [50, 100, 137, 200, 256]
     # The deposit conserves the total to floating-point round-off; the small residual is
     # dominated by getvar unit-conversion arithmetic, hence 1e-12 (not strictly eps).

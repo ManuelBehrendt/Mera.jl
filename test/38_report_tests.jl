@@ -1,4 +1,4 @@
-# 38_report_tests.jl  --  Composable report system (Phase 1)
+# 38_report_tests.jl: Composable report system (Phase 1)
 # ==============================================================================
 # Covers the card recipes + read-once engine + QuickReport + ascii/jld2 backends.
 # The card/trait testset is data-free; the engine tests need :spiral_ugrid

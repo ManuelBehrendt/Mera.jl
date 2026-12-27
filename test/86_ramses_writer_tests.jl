@@ -1,4 +1,4 @@
-# 86_ramses_writer_tests.jl  --  writing RAMSES outputs: repartition, writeramses and friends
+# 86_ramses_writer_tests.jl: writing RAMSES outputs: repartition, writeramses and friends
 #
 # Three claims are tested, each against something independent of the writer itself:
 #

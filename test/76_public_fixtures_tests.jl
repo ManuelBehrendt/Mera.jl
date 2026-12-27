@@ -1,4 +1,4 @@
-# 76_public_fixtures_tests.jl  --  Analytic oracles on the PUBLIC, reproducible RAMSES fixtures
+# 76_public_fixtures_tests.jl: Analytic oracles on the PUBLIC, reproducible RAMSES fixtures
 #
 # These fixtures are generated from the namelists in `testdata/` (see testdata/README.md), not
 # from private simulations, so anyone can regenerate them from a text file plus a RAMSES build.

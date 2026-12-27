@@ -1,9 +1,9 @@
-# 28_coverage_boost_tests.jl  --  Long-tail Coverage Tests
+# 28_coverage_boost_tests.jl: Long-tail Coverage Tests
 # ========================================================
 #
 # Scope
 # -----
-# Code paths that don't fit any focused tier file -- mostly the "long
+# Code paths that don't fit any focused tier file, mostly the "long
 # tail" of getvar-derived variables (angular momentum components,
 # squared velocities, gravity-derived redshift/specific-energy,
 # particle ϕ), plus a few exported helpers nobody else exercises
@@ -15,24 +15,24 @@
 # during a "push line coverage %" pass.  Most of that overlapped with
 # the focused tier files added later:
 #
-#   07_regions.jl                  -- subregion / shellregion + inverse
+#   07_regions.jl                     subregion / shellregion + inverse
 #                                     (all data types, all shapes)
-#   08_physics_and_contracts.jl    -- finiteness / positivity / getvar
+#   08_physics_and_contracts.jl       finiteness / positivity / getvar
 #                                     formula correctness
-#   10_io_export.jl + 19_vtk       -- VTK + savedata/loaddata
-#   13_additional_coverage.jl      -- helper / overview / global state
+#   10_io_export.jl + 19_vtk          VTK + savedata/loaddata
+#   13_additional_coverage.jl         helper / overview / global state
 #                                     (wstat, bulk_velocity, center_of_mass,
 #                                     viewfields, dataoverview, humanize,
 #                                     gettime, usedmemory, ...)
-#   14_io_notifications.jl         -- viewdata verbose, checkoutputs,
+#   14_io_notifications.jl            viewdata verbose, checkoutputs,
 #                                     getinfo verbose
-#   20_clump_tests.jl              -- clump getvar + subregion
-#   21_untested_surfaces_tests.jl  -- gravity a_magnitude,
+#   20_clump_tests.jl                 clump getvar + subregion
+#   21_untested_surfaces_tests.jl     gravity a_magnitude,
 #                                     particle r_sphere / r_cylinder /
 #                                     v² decompositions, subregion on
 #                                     gravity / particles
-#   26_io_config_tests.jl          -- recommend_buffer_size
-#   27_data_conversion_tests.jl    -- parse_output_number, filter_by_range,
+#   26_io_config_tests.jl             recommend_buffer_size
+#   27_data_conversion_tests.jl       parse_output_number, filter_by_range,
 #                                     check_available_files
 #
 # Those duplicates were removed in this pass.  What remains is the
@@ -52,7 +52,7 @@
 #
 # Data-DRIVEN testsets:
 #   - construct_datatype for all four types (hydro, gravity, particles,
-#     clumps) -- the public helper that wraps a filtered IndexedTable
+#     clumps), the public helper that wraps a filtered IndexedTable
 #     back into a Mera *DataType
 #   - Gravity-derived variables NOT in 21:
 #       * :specific_gravitational_energy (finiteness)
@@ -377,7 +377,7 @@ else
     # ========================================================================
     # Hydro angular momentum components
     # ========================================================================
-    # :l*_cylinder and :l*_sphere derived variables -- finiteness only
+    # :l*_cylinder and :l*_sphere derived variables: finiteness only
     # (closed-form formula tests would belong in 08, but 08's scope
     # is the per-cell physics formulas already, and adding 5 more
     # would dilute its focus; documenting here keeps them centralised).
@@ -392,7 +392,7 @@ else
     # ========================================================================
     # Hydro squared velocities
     # ========================================================================
-    # :v*2 derived variables (vz², vϕ_cylinder², vr_cylinder²) --
+    # :v*2 derived variables (vz², vϕ_cylinder², vr_cylinder²),
     # squares so positivity is the meaningful check.
     @testset "Hydro squared velocities" begin
         @test all(getvar(gas, :vz2)                          .>= 0)

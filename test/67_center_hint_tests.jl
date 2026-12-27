@@ -1,4 +1,4 @@
-# 67_center_hint_tests.jl  --  the `center` reminders and the one-off hint policy (data-free)
+# 67_center_hint_tests.jl: the `center` reminders and the one-off hint policy (data-free)
 # ==============================================================================
 # `center` in getvar is the ORIGIN of the derived coordinate frame; in a region it PLACES the
 # shape. Both default to the box CORNER on the older API. For absolute positions that is the

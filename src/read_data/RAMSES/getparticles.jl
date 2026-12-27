@@ -204,7 +204,7 @@ function getparticles( dataobject::InfoType;
 
     # ===== APPLY stars=false FILTER (if requested) =====
     # The `stars` kwarg was historically plumbed through the reader stack
-    # but never actually applied -- it was a no-op flag.  This block makes
+    # but never actually applied: it was a no-op flag.  This block makes
     # it functional:
     #   - New format (pversion > 0): drop rows with family == 2 (RAMSES
     #     star family code).
@@ -212,7 +212,7 @@ function getparticles( dataobject::InfoType;
     #     birth != 0 (legacy convention: DM has birth == 0, stars have a
     #     non-zero formation time, a negative one in cosmological runs).
     # If neither column is present in the loaded variable subset (e.g. a
-    # legacy output read with vars=[:vx]) the filter is skipped --
+    # legacy output read with vars=[:vx]) the filter is skipped:
     # without family/birth there is no way to identify stars at this
     # stage.  Memory cost: stars are read and then discarded; acceptable
     # for the simple-correctness fix.  A future optimisation could push
