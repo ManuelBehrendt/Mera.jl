@@ -142,6 +142,34 @@ end
         @test r2.nrows == 5
         @test isnan(r2.nsync_hyd[3])                 # record index 2 -> row 3
         @test all(isfinite, r2.nsync_grv)
+        # a resumed run repeats records, and arange cuts by time here as in the tables; GADGET-2 calls
+        # a record "Begin Step"
+        dir3 = mktempdir(); info3 = _logs_fixture_info(dir3)
+        write(joinpath(dir3, "info.txt"), join(("\nBegin Step $i, Time: $t, Redshift: $(1/t - 1), Systemstep: 0.1, Dloga: 0.1\n"
+                                                for (i, t) in ((0, 0.1), (1, 0.2), (2, 0.3), (1, 0.2), (2, 0.31), (3, 0.4)))))
+        raw = getlogs(info3, :info; dedupe=:none, verbose=false)
+        @test raw.nrows == 6 && raw.restarts == 1 && raw.restart_at == [4] && raw.restart_a == [0.2]
+        r3 = getlogs(info3, :info; verbose=false)
+        @test r3.time == [0.1, 0.2, 0.31, 0.4] && r3.sync == 0:3 && r3.restarts == 1
+        @test getlogs(info3; arange=(0.2, 0.35), verbose=false).info.time == [0.2, 0.31]
+    end
+
+    @testset "8b. tables of settings have no time, a file can be named by a relative path" begin
+        dir = mktempdir(); info = _logs_fixture_info(dir)
+        write_sfr_log(dir; nrows=10, a0=0.1, a1=0.5)
+        write(joinpath(dir, "stellar_photometrics_bins.txt"), "3 0\n1 10\n2 20\n1 30\n5 40\n")
+        t = getlogs(info, :photometrics; verbose=false)
+        @test t.cols[2] == [0, 10, 20, 30, 40] && t.restarts == 0      # nothing repeated, nothing dropped
+        both = getlogs(info, :all; arange=(0.2, 0.3), verbose=false)
+        @test both.photometrics.nrows == 5 && both.sfr.nrows < 10
+        # the logs and the parameter file are found from a file or a relative path, too
+        write(joinpath(dir, "parameters-usedvalues"), "UnitLength_in_cm 3.085678e24\n")
+        chunk = joinpath("snapdir_032", "snap_032.0.hdf5")
+        @test Mera._gadget_log_dirs(joinpath(dir, chunk)) == [joinpath(dir, "snapdir_032"), dir]
+        cd(dir) do
+            @test all(p -> last(Mera._read_gadget_paramfile(p))["UnitLength_in_cm"] == "3.085678e24",
+                      (chunk, "snapdir_032", "snapdir_032/", "."))
+        end
     end
 
     @testset "9. registry: :logs is a capability" begin
@@ -305,9 +333,13 @@ end
         end
         # a positive CritPhysDensity IS the threshold
         d1 = mktempdir(); _mk_sf(d1; critphys=0.05); i1 = getinfo(32, d1, verbose=false)
+        # It is a hydrogen number density in h² cm⁻³ (set_units_sfr in AREPO and GADGET)
         r1 = sf_threshold(i1)
-        @test r1.value == 0.05
+        @test r1.value ≈ 0.05 * 0.6774^2 && r1.unit === :nH
+        @test sf_threshold(i1; unit=:g_cm3).value ≈ r1.value / i1.scale.nH * i1.scale.g_cm3
         @test r1.method === :parameter
+        i1.simcode = "GIZMO"                               # GIZMO takes ρ/m_p in cm⁻³
+        @test sf_threshold(i1).value ≈ 0.05 * 0.76
         @test occursin("CritPhysDensity", r1.note)
 
         # CritPhysDensity = 0 -> derived at run time, not stored: measure it instead
@@ -359,6 +391,20 @@ end
         # an absent catalogue is empty, never an error
         d2 = mktempdir(); i2 = _logs_fixture_info(d2)
         @test isempty(groupfields(i2))
+        # several chunks: the shapes are those of the whole catalogue, and a table that is empty in the
+        # first chunk (no subhalo there) comes from the next one
+        gd2 = joinpath(d2, "groups_032"); mkpath(gd2)
+        for (chunk, ngroup, nsub) in ((0, 3, 0), (1, 2, 4))
+            Mera.HDF5.h5open(joinpath(gd2, "fof_subhalo_tab_032.$chunk.hdf5"), "w") do f
+                hg = Mera.HDF5.attributes(Mera.HDF5.create_group(f, "Header"))
+                hg["Ngroups_Total"] = Int32(5); hg["Nsubgroups_Total"] = Int32(4)
+                G = Mera.HDF5.create_group(f, "Group"); G["GroupPos"] = rand(3, ngroup)
+                S = Mera.HDF5.create_group(f, "Subhalo")
+                nsub > 0 && (S["SubhaloMass"] = rand(Float32, nsub))
+            end
+        end
+        @test [(e.name, e.table, e.shape) for e in groupfields(i2)] ==
+              [(:GroupPos, :Group, (5, 3)), (:SubhaloMass, :Subhalo, (4,))]
     end
 
     # ---------------------------------------------------------------------------------

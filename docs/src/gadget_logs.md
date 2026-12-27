@@ -33,14 +33,17 @@ They are excluded from `:physics` and from `:all`, so reading one is always expl
 getlogs(info, :cpu; max_bytes=1e10)         # opt in, and raise the ceiling deliberately
 ```
 
-Every read is capped by `max_bytes` (200 MB by default). Rather than raising it, prefer
-down-sampling, both keywords are applied **while streaming**, so a 179 MB `sfr.txt` never
-has to be held in memory:
+A file larger than `max_bytes` (200 MB by default) is refused, whatever the other keywords say.
+Raise the limit for it, and keep only the rows you need: both keywords below are applied **while
+streaming**, so the file itself never has to be held in memory:
 
 ```julia
 getlogs(info, :sfr; every=100)              # every 100th row
 getlogs(info, :sfr; arange=(0.2, 0.35))     # only this range of scale factor, inclusive
 ```
+
+The `:config` files are tables of settings without a time, so `arange` and `dedupe` (below) leave them
+as they are.
 
 ## Which files exist depends on the build
 
@@ -150,8 +153,9 @@ Sync-Point 0, TimeBin=0, Time: 0.0078125, Redshift: 127, Systemstep: 0, Dloga: 0
 ```
 
 It parses into `(sync, timebin, time, redshift, systemstep, dloga, nsync_grv, nsync_hyd)`,
-tolerating fields a record omits (they come back `NaN`). It reaches ~313 MB on a production
-run, so it is streamed like the rest and obeys `max_bytes` and `every`.
+tolerating fields a record omits (they come back `NaN`). GADGET-2 writes `Begin Step` instead of
+`Sync-Point`; both are read. The file reaches ~313 MB on a production run, so it is streamed like the
+rest and takes `max_bytes`, `every`, `arange` and `dedupe`, with the time of the record as its time.
 
 ## The parameter file
 
@@ -180,6 +184,10 @@ never a silent guess:
 sf_threshold(info)                            # :parameter, when CritPhysDensity > 0
 sf_threshold(info, gas; method=:measured)     # exact: min n_H among cells with sfr > 0
 ```
+
+The value comes in hydrogen nuclei per cm³, or in the `unit` you name. AREPO and GADGET hold
+`CritPhysDensity` in h² cm⁻³, so the physical threshold is smaller than the number in the parameter
+file: 0.1 stands for 0.049 cm⁻³ at h = 0.7. Mera does that conversion for you.
 
 When `CritPhysDensity` is `0`, as it is on a TNG-like run, AREPO does **not** use a
 supplied threshold: it derives one at run time from the Springel & Hernquist self-regulation
