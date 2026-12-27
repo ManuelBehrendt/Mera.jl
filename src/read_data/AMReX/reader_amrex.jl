@@ -3,14 +3,14 @@
 #
 # A frontend for the *container* every AMReX application writes: the `pltNNNNN/` directory
 # with a plain-text `Header`, one `Level_L/Cell_H` index per AMR level, and the binary FAB
-# blobs `Level_L/Cell_D_NNNNN` those indices point into. Codes built on AMReX — Quokka,
-# Castro, MAESTRO, Nyx, WarpX, PeleC — all write this container; only the component NAMES
+# blobs `Level_L/Cell_D_NNNNN` those indices point into. Codes built on AMReX (Quokka,
+# Castro, MAESTROeX, Nyx, Orion, WarpX, PeleC) all write this container; only the component NAMES
 # and their physical meaning differ. That split is mirrored here: this file knows the
 # container and the geometry, and a thin per-code layer (read_data/AMReX/reader_quokka.jl)
 # supplies the name → physics mapping, the units and the code-specific extras.
 #
-# Output: Mera's standard AMR `HydroDataType` — the level hierarchy flattened to a LEAF
-# cell list with columns `(:level, :cx, :cy, :cz, <vars…>)` in the RAMSES convention — so
+# Output: Mera's standard AMR `HydroDataType`, the level hierarchy flattened to a LEAF
+# cell list with columns `(:level, :cx, :cy, :cz, <vars…>)` in the RAMSES convention, so
 # getvar / projection / profiles / subregion / filterdata run unchanged. Leaf extraction:
 # a coarse cell is kept only if it is NOT covered by a box on the next finer level.
 #
@@ -26,8 +26,8 @@
 #     mera level = levelmin + Σ log2(ref_ratio)           (per level; ref_ratio usually 2)
 #
 # Two consequences, both surfaced to the user by `getinfo`:
-#   • A non-cubic domain occupies only part of Mera's nominal box. Nothing is wrong — the
-#     rest simply holds no cells — but a full-box projection frames the CUBE.
+#   • A non-cubic domain occupies only part of Mera's nominal box. Nothing is wrong, the
+#     rest simply holds no cells, but a full-box projection frames the CUBE.
 #     `amrex_extent(info)` returns the box-normalised bounds the data actually spans.
 #   • Mera coordinates are measured from `domain_left_edge`: `getvar(:x)` = physical −
 #     `domain_left_edge[1]`. `amrex_domain(info)` returns the edges to convert back.
@@ -35,8 +35,8 @@
 # ── Fields ───────────────────────────────────────────────────────────────────────────
 # What a plotfile stores and what an analysis wants are not the same list: AMReX codes
 # write CONSERVED variables (ρ, ρu, ρE), Mera's analysis layer wants primitives (ρ, u, p).
-# `AMReXFieldSpec` states that translation explicitly — for each output column, the FAB
-# components it needs and the closure that computes it — so `gethydro` reads exactly the
+# `AMReXFieldSpec` states that translation explicitly (for each output column, the FAB
+# components it needs and the closure that computes it), so `gethydro` reads exactly the
 # bytes a request implies and nothing more. See `amrex_field_spec`.
 # ====================================================================================
 
@@ -130,12 +130,12 @@ _amrex_ceillog2(n::Integer) = n <= 1 ? 0 : (l = ceil(Int, log2(n)); 2^l < n ? l+
     read_amrex_header(dir) -> AMReXPlotfile
 
 Parse an AMReX plotfile directory: its plain-text `Header` and every `Level_L/Cell_H`
-index. No FAB data is touched — this is the cheap metadata pass behind
+index. No FAB data is touched: this is the cheap metadata pass behind
 [`getinfo_amrex`](@ref).
 """
 function read_amrex_header(dir::String)
     hfile = joinpath(dir, "Header")
-    isfile(hfile) || error("[Mera] AMReX: no `Header` in $dir — not a plotfile directory.")
+    isfile(hfile) || error("[Mera] AMReX: no `Header` in $dir, so it is not a plotfile directory.")
     lines = readlines(hfile)
     k = 0
     nextline() = (k += 1; k <= length(lines) ? lines[k] :
@@ -171,7 +171,7 @@ function read_amrex_header(dir::String)
     end
     coordline = nextline()
     coord = length(split(coordline)) == 1 ? parse(Int, strip(coordline)) : 0
-    nextline()                                          # bwidth (boundary width) — unused
+    nextline()                                          # bwidth (boundary width), unused
 
     n0 = _boxdims(prob_domain[1])
     nmax = maximum(ntuple(i -> i <= ndim ? n0[i] : 1, 3))
@@ -193,7 +193,7 @@ function read_amrex_header(dir::String)
         lev = parse(Int, v[1]); ngrids = parse(Int, v[2])
         lev == L || error("[Mera] AMReX: $hfile level block out of order (expected $L, got $lev).")
         nextline()                                      # per-level step count
-        for _ in 1:(ngrids * ndim); nextline(); end     # physical grid edges — Cell_H is authoritative
+        for _ in 1:(ngrids * ndim); nextline(); end     # physical grid edges, Cell_H is authoritative
         prefix = String(strip(nextline()))              # e.g. "Level_0/Cell"
         push!(levels, _read_amrex_level_header(dir, prefix, L, mera_levels[L+1],
                                                prob_domain[L+1], dx[L+1], ngrids, ndim))
@@ -239,7 +239,7 @@ function _read_amrex_level_header(dir::String, prefix::String, level::Int, mera_
     end
 
     # Optional per-FAB min/max tables: a blank line, "nfab,ncomp", then one CSV row per FAB.
-    # These make `amrex_extrema` (colour limits, sanity checks) free — no cell data needed.
+    # These make `amrex_extrema` (colour limits, sanity checks) free: no cell data needed.
     fabmin = _read_amrex_minmax(lines, k, nb, ncomp)
     fabmax = isempty(fabmin) ? fabmin : _read_amrex_minmax(lines, k + nb + 2, nb, ncomp)
 
@@ -280,7 +280,7 @@ end
 struct AMReXFabHeader
     bpr::Int                 # bytes per real (4 or 8)
     bigendian::Bool
-    box::AMReXBox            # the FAB's own box — INCLUDES ghost cells when there are any
+    box::AMReXBox            # the FAB's own box, INCLUDES ghost cells when there are any
     ncomp::Int
     datastart::Int           # byte offset of the first value
 end
@@ -370,7 +370,7 @@ end
 
 # Clear the cells of `mask` whose CENTRE falls outside the box-normalised `ranges`. Applied
 # while the schedule is built, so the output columns are sized to the cells that survive
-# rather than to whole boxes — on a 256³ window of the 512×512×2048 Quokka box that is the
+# rather than to whole boxes: on a 256³ window of the 512×512×2048 Quokka box that is the
 # difference between allocating 17M rows and 100M.
 function _amrex_apply_range!(mask::BitArray{3}, box::AMReXBox, pd::AMReXBox, ML::Int, ranges)
     s = 1.0 / 2.0^ML
@@ -403,12 +403,12 @@ end
 The translation from the components an AMReX plotfile stores to the columns Mera hands to
 the analysis layer. For every output symbol it records
 
-* `deps[sym]`    — the 0-based FAB component indices that column needs, and
-* `compute[sym]` — a closure `Dict{Int,Vector{Float64}} -> Vector{Float64}` building it,
+* `deps[sym]`: the 0-based FAB component indices that column needs, and
+* `compute[sym]`: a closure `Dict{Int,Vector{Float64}} -> Vector{Float64}` building it,
 
 so `gethydro_amrex` can read exactly the bytes a `vars=` request implies. `provenance[sym]`
 is a one-line human explanation (`"stored: gasDensity"`, `"(γ-1)·e_int/ρ·μ·m_u/k_B, μ=1"`)
-that `getinfo` prints and the report cites — a derived column should never look stored.
+that `getinfo` prints and the report cites: a derived column should never look stored.
 """
 struct AMReXFieldSpec
     outputs::Vector{Symbol}
@@ -434,7 +434,7 @@ end
     AMREX_VARMAP :: Dict{String,Tuple{Symbol,Symbol}}
 
 Generic BoxLib/AMReX component name → `(Mera symbol, role)` for the common
-Castro / MAESTRO / Nyx spellings. A per-code layer passes its own table to
+Castro / MAESTROeX / Nyx / Orion spellings. A per-code layer passes its own table to
 [`amrex_field_spec`](@ref); an unmapped component is exposed as a `:direct` column under
 its own sanitised name, so nothing in a plotfile is ever silently lost.
 
@@ -444,10 +444,12 @@ Roles: `:rho` mass density · `:mom` momentum density · `:vel` velocity ·
 `:direct` copy through · `:skip` do not expose.
 """
 const AMREX_VARMAP = Dict{String,Tuple{Symbol,Symbol}}(
-    "density"      => (:rho, :rho),
+    "density"      => (:rho, :rho),   "rho"        => (:rho, :rho),
     "xmom"         => (:vx, :mom),    "ymom"       => (:vy, :mom),    "zmom"       => (:vz, :mom),
     "x_momentum"   => (:vx, :mom),    "y_momentum" => (:vy, :mom),    "z_momentum" => (:vz, :mom),
     "x_velocity"   => (:vx, :vel),    "y_velocity" => (:vy, :vel),    "z_velocity" => (:vz, :vel),
+    "xvel"         => (:vx, :vel),    "yvel"       => (:vy, :vel),    "zvel"       => (:vz, :vel),
+    "velx"         => (:vx, :vel),    "vely"       => (:vy, :vel),    "velz"       => (:vz, :vel),
     "pressure"     => (:p, :pres),
     "rho_E"        => (:Etot, :etot), "eden"       => (:Etot, :etot),
     "rho_e"        => (:eint, :eint), "rho_eint"   => (:eint, :eint),
@@ -476,9 +478,9 @@ Every mapped and unmapped component becomes a column. On top of those, two PRIMI
 synthesised when the plotfile does not store them, because the whole Mera analysis layer
 is written against them:
 
-* `:vx/:vy/:vz` — momentum densities divided by `:rho`.
-* `:p` — `(γ−1)·e_int` in code units.
-* `:temperature` — in **kelvin**, by this cascade (the order matters, and the choice is
+* `:vx/:vy/:vz`: momentum densities divided by `:rho`.
+* `:p`: `(γ−1)·e_int` in code units.
+* `:temperature`: in **kelvin**, by this cascade (the order matters, and the choice is
   reported in `provenance`):
 
   1. a stored temperature component, scaled by `unit_temperature` (code → kelvin). When
@@ -487,13 +489,15 @@ is written against them:
      is required.
   2. else the stored internal energy density: `T = (γ−1)·e_int/ρ · μ·m_u/k_B`
      (with `k_B` / `amu` from `constants`, and code specific energy × `unit_v²`);
-  3. else the total energy density minus the kinetic term (and the magnetic term
+  3. else the stored pressure: `T = p/ρ · μ·m_u/k_B`, which needs no `γ`;
+  4. else the total energy density minus the kinetic term (and the magnetic term
      `B²/2` when the run stores a field), then as (2). Quokka and Castro carry the
      field in units in which `B²/2` is an energy density, as Mera does; `:Gauss`
-     brings in the factor `√(4π)`.
+     brings in the factor `√(4π)`. A plotfile without velocities and momenta gives
+     no kinetic term, so there is no `:p` and no `:temperature` then.
 
-  Quokka's hydro solver carries no temperature — it is a property of the EOS and the
-  cooling module — so most runs land on (2) or (3), where `μ` is an ASSUMPTION. It
+  Quokka's hydro solver carries no temperature, it is a property of the EOS and the
+  cooling module. So most runs land on (2) to (4), where `μ` is an assumption: it
   defaults to `1.0` atomic mass units and is stated in every log line.
 """
 function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VARMAP,
@@ -503,8 +507,7 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
     γ = Float64(gamma); μ = Float64(mu)
     kB = constants.kB; amu = constants.amu
     v2 = Float64(unit_v)^2                       # code specific energy → cgs (cm²/s²)
-    uT = Float64(unit_temperature)
-    (isfinite(uT) && uT != 0.0) || (uT = 1.0)
+    uT = isfinite(unit_temperature) && unit_temperature != 0 ? Float64(unit_temperature) : 1.0
     spec = AMReXFieldSpec()
 
     # ---- classify the stored components ------------------------------------------------
@@ -518,13 +521,12 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
         roles[sym] = role; idx[sym] = ci - 1
         push!(order, (sym, role, ci - 1))
     end
-    findrole(r) = [t for t in order if t[2] === r]
-
-    irho = nothing
-    for (s, r, ci) in order; r === :rho && (irho = ci); end
-    imom = findrole(:mom); ivel = findrole(:vel); ibf = findrole(:bfield)
-    ieint = findrole(:eint); ietot = findrole(:etot)
-    ipres = findrole(:pres); itemp = findrole(:temp)
+    # The stored components behind a role, and the first of them. Every name below is given once: the
+    # functions collected in `spec` run later and would see a second value.
+    components(r) = Int[ci for (sym, role, ci) in order if role === r]
+    component(r) = (c = components(r); isempty(c) ? nothing : first(c))
+    irho, cint, cE, cp, cT = component.((:rho, :eint, :etot, :pres, :temp))
+    mom, vel, bf = components.((:mom, :vel, :bfield))
 
     # ---- direct pass-through of everything stored --------------------------------------
     for (sym, role, ci) in order
@@ -540,12 +542,9 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
                 _spec_add!(spec, sym, [ci], c -> c[ci],
                            "stored: $(fields[ci+1])  [kelvin, ground truth]")
             else
-                _uT = uT
-                _spec_add!(spec, sym, [ci], c -> c[ci] .* _uT,
+                _spec_add!(spec, sym, [ci], c -> c[ci] .* uT,
                            "stored: $(fields[ci+1]) × unit_temperature=$uT → kelvin")
             end
-        elseif role === :eint
-            _spec_add!(spec, sym, [ci], c -> c[ci], "stored: $(fields[ci+1])")
         else
             _spec_add!(spec, sym, [ci], c -> c[ci], "stored: $(fields[ci+1])")
         end
@@ -553,13 +552,13 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
 
     # ---- internal energy density e_int (code units): stored, else E_tot − kin − mag ----
     eint_deps = Int[]; eint_f = nothing; eint_why = ""
-    if !isempty(ieint)
-        ci = ieint[1][3]
-        eint_deps = [ci]; eint_f = c -> c[ci]
-        eint_why = "stored: $(fields[ci+1])"
-    elseif !isempty(ietot) && irho !== nothing
-        cE = ietot[1][3]
-        mom = [t[3] for t in imom]; vel = [t[3] for t in ivel]; bf = [t[3] for t in ibf]
+    if cint !== nothing
+        eint_deps = [cint]; eint_f = c -> c[cint]
+        eint_why = "stored: $(fields[cint+1])"
+    elseif cE !== nothing && irho !== nothing && isempty(mom) && isempty(vel)
+        cp === nothing && push!(spec.notes, "no pressure or temperature: \"$(fields[cE+1])\" is the total energy, " *
+                                "and the plotfile holds no velocity to take the kinetic part off")
+    elseif cE !== nothing && irho !== nothing
         eint_deps = vcat([cE, irho], mom, vel, bf)
         eint_f = function (c)
             e = copy(c[cE])
@@ -583,31 +582,30 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
     end
 
     # ---- pressure ----------------------------------------------------------------------
-    if isempty(ipres) && eint_f !== nothing
-        f = eint_f
-        _spec_add!(spec, :p, eint_deps, c -> (γ - 1.0) .* f(c),
+    if cp === nothing && eint_f !== nothing
+        _spec_add!(spec, :p, eint_deps, c -> (γ - 1.0) .* eint_f(c),
                    "(γ-1)·e_int with e_int = $eint_why, γ=$(round(γ, sigdigits=6))")
         push!(spec.notes, "pressure :p derived as (γ-1)·e_int  [e_int = $eint_why, γ=$(round(γ, sigdigits=6))]")
     end
 
     # ---- temperature, by the documented cascade ----------------------------------------
-    if !isempty(itemp)
-        ci = itemp[1][3]
-        # column already added above (with unit_temperature scaling when needed)
-        if uT == 1.0
-            push!(spec.notes, "temperature :$(itemp[1][1]) read from the stored field \"$(fields[ci+1])\" [kelvin]")
-        else
-            push!(spec.notes, "temperature :$(itemp[1][1]) = stored \"$(fields[ci+1])\" × unit_temperature=$uT → kelvin")
-        end
+    T_unit = μ * amu / kB * v2                    # kelvin per p/ρ in code units
+    if cT !== nothing                             # its column was added above, in kelvin
+        name = first(sym for (sym, role, ci) in order if role === :temp)
+        push!(spec.notes, uT == 1.0 ? "temperature :$name read from the stored field \"$(fields[cT+1])\" [kelvin]" :
+                          "temperature :$name = stored \"$(fields[cT+1])\" × unit_temperature=$uT → kelvin")
+    elseif irho !== nothing && cint === nothing && cp !== nothing
+        _spec_add!(spec, :temperature, [cp, irho], c -> T_unit .* c[cp] ./ c[irho],
+                   "p/ρ·μ·m_u/k_B with p = stored: $(fields[cp+1]), μ=$μ")
+        push!(spec.notes, "temperature :temperature derived as p/ρ · μ·m_u/k_B  [p = stored: $(fields[cp+1]), " *
+                          "μ=$μ amu is an assumption, set it with mu=…]")
     elseif eint_f !== nothing && irho !== nothing
-        f = eint_f
-        deps = unique(vcat(eint_deps, irho))
-        fac = (γ - 1.0) * μ * amu / kB * v2
-        _spec_add!(spec, :temperature, deps, c -> fac .* f(c) ./ c[irho],
+        _spec_add!(spec, :temperature, unique(vcat(eint_deps, irho)),
+                   c -> (γ - 1.0) * T_unit .* eint_f(c) ./ c[irho],
                    "(γ-1)·e_int/ρ·μ·m_u/k_B with e_int = $eint_why, γ=$(round(γ, sigdigits=6)), μ=$μ")
         push!(spec.notes,
               "temperature :temperature derived as (γ-1)·e_int/ρ · μ·m_u/k_B  " *
-              "[e_int = $eint_why, γ=$(round(γ, sigdigits=6)), μ=$μ amu — an ASSUMPTION; " *
+              "[e_int = $eint_why, γ=$(round(γ, sigdigits=6)), μ=$μ amu is an assumption, " *
               "set it with mu=…]")
     end
 
@@ -674,7 +672,7 @@ end
 
 The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`,
 `:domain_right_edge`, `:domain_dimensions`, `:fields`, `:ref_ratio`, `:nboxes`, the
-per-level `:dx`, the column `:provenance`, and — for Quokka — `:metadata` from
+per-level `:dx`, the column `:provenance`, and, for Quokka, `:metadata` from
 `metadata.yaml`. Errors when `info` did not come from an AMReX-family reader.
 """
 function amrex_meta(info::InfoType)
@@ -686,7 +684,7 @@ end
 """
     amrex_provenance(info) -> Dict{Symbol,String}
 
-Where each Mera column came from — `"stored: gasDensity"` for a component read straight
+Where each Mera column came from: `"stored: gasDensity"` for a component read straight
 off disk, or the exact expression for a derived one. `:temperature` in particular is
 rarely stored by Quokka; this says whether it was read or reconstructed, and with which
 `μ`. See [`amrex_field_spec`](@ref).
@@ -730,7 +728,7 @@ end
     amrex_extrema(info) -> Dict{String,Tuple{Float64,Float64}}
 
 Global min/max of every **stored** component, from the per-FAB tables AMReX writes at the
-end of each `Cell_H`. No cell data is read, so this is instant even on a 30 GB plotfile —
+end of each `Cell_H`. No cell data is read, so this is instant even on a 30 GB plotfile, and
 useful for colour limits and for sanity-checking a run. The keys are the plotfile's own
 component names (not Mera symbols), because these are the raw stored values: a momentum
 density here is not the `:vx` column.
@@ -778,13 +776,18 @@ domain that does not start at the origin.
 
 `gamma`, the adiabatic index, is not in a plotfile: pass the run's value. Without it Mera assumes
 5/3 and says so; it sets the derived pressure. `mu` (mean molecular weight, atomic mass units) is
-used only where `:temperature` has to be reconstructed from an energy density — see
+used only where `:temperature` has to be reconstructed from an energy density, see
 [`amrex_field_spec`](@ref) for the cascade.
 
 **Units.** A bare AMReX plotfile records no units, so the run is treated as dimensionless
 (`unit_* = 1`) unless you pass the run's CGS `unit_length` / `unit_density` /
-`unit_velocity` — the convention [`getinfo_pluto`](@ref) and [`getinfo_athena`](@ref) use.
+`unit_velocity`, the convention [`getinfo_pluto`](@ref) and [`getinfo_athena`](@ref) use.
 Quokka runs carry their units in `metadata.yaml`; [`getinfo_quokka`](@ref) reads them.
+
+**Nyx.** A cosmological run of Nyx counts in comoving Mpc, solar masses and km/s, and writes its scale
+factor and cosmology beside the plotfile (`comoving_a`, `job_info`). Mera takes the units and `aexp`,
+`H0`, `omega_m`, `omega_l` from there, so lengths, densities and pressures come out physical. Gravity
+(`:phi_grav`, `:grav_x`, …) stays as stored.
 """
 function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
                        unit_density::Real=1.0, unit_velocity::Real=1.0,
@@ -794,6 +797,13 @@ function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
     plotdir = amrex_plotfile(output, path; prefix=prefix)
     pf = read_amrex_header(plotdir)
     _amrex_check_geometry(pf)
+    nyx = _nyx_cosmology(plotdir)
+    if nyx !== nothing && unit_length == unit_density == unit_velocity == 1
+        c = createconstants()
+        unit_length = nyx.a * c.Mpc; unit_density = c.Msol / unit_length^3; unit_velocity = 1e5
+        verbose && println("[Mera]: a run of Nyx at the scale factor ", nyx.a, ": its comoving Mpc, ",
+                           "solar masses and km/s are converted to physical quantities.")
+    end
     info = InfoType()
     gamma = _amrex_gamma(gamma, nothing, verbose)
     info.gamma = gamma
@@ -803,11 +813,32 @@ function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
     _code_units_notice("This AMReX plotfile", unit_length, unit_density, unit_velocity; verbose=verbose)
     spec = amrex_field_spec(pf.fields; varmap=varmap, gamma=gamma, mu=mu, unit_v=info.unit_v)
     _amrex_fill_info!(info, pf, output, path, "AMReX", copy(spec.outputs))
+    if nyx !== nothing
+        info.aexp = nyx.a; info.H0 = 100 * nyx.h
+        info.omega_m = nyx.omega_m; info.omega_l = nyx.omega_l; info.omega_k = 1 - nyx.omega_m - nyx.omega_l
+        info.time /= nyx.a                    # Nyx counts in Mpc/(km/s), the time unit here holds the factor a
+    end
     _amrex_finish_info!(info, pf, plotdir, spec,
                         Dict{Symbol,Any}(:specbuilder => :amrex, :mu => Float64(mu),
-                                         :varmap => varmap))
+                                         :varmap => varmap, :partmap => _AMREX_PARTMAP);
+                        partmap=_AMREX_PARTMAP)
     verbose && _amrex_print_info(info, pf, spec)
     return info
+end
+
+# The scale factor and the cosmology that Nyx writes beside its plotfile, `nothing` for other codes and
+# for a run of Nyx without expansion, which has h = 0 and no fixed units.
+function _nyx_cosmology(plotdir::String)
+    file, job = joinpath(plotdir, "comoving_a"), joinpath(plotdir, "job_info")
+    (isfile(file) && isfile(job)) || return nothing
+    a = tryparse(Float64, strip(readline(file)))
+    lines = readlines(job)
+    om, ol, h = map(("Omega_m (comoving):", "Omega_lambda (comoving):", "h (comoving):")) do name
+        k = findfirst(l -> startswith(l, name), lines)
+        k === nothing ? nothing : tryparse(Float64, lines[k][length(name)+1:end])
+    end
+    (any(isnothing, (a, om, ol, h)) || a <= 0 || h <= 0) && return nothing
+    return (a=a, omega_m=om, omega_l=ol, h=h)
 end
 
 # Shared tail of every AMReX-family getinfo: particles, stash, constants/scales, defaults.
@@ -815,7 +846,6 @@ function _amrex_finish_info!(info::InfoType, pf::AMReXPlotfile, plotdir::String,
                              spec::AMReXFieldSpec, extra::Dict{Symbol,Any};
                              partmap::AbstractDict=Dict{String,Symbol}())
     ptypes = amrex_particle_types(plotdir)
-    info.particles = !isempty(ptypes)
     pinfo = Dict{String,Any}()
     pvars = Symbol[]
     for pt in ptypes
@@ -830,6 +860,7 @@ function _amrex_finish_info!(info::InfoType, pf::AMReXPlotfile, plotdir::String,
                                      :real_names => ph.real_names, :int_names => ph.int_names)
         isempty(pvars) && (pvars = cols)
     end
+    info.particles = !isempty(pinfo)
     info.particles_variable_list = pvars
     extra[:particle_types] = ptypes
     extra[:particle_info] = pinfo
@@ -854,7 +885,8 @@ function _amrex_print_info(info::InfoType, pf::AMReXPlotfile, spec::AMReXFieldSp
     n0 = _boxdims(pf.prob_domain[1])
     printtime("", true)
     println("Code: ", info.simcode, "   (", pf.version, ")")
-    println("output: ", round(Int, info.output), "  time: ", round(pf.time, sigdigits=6), " [code units]")
+    println("output: ", round(Int, info.output), "  time: ", round(info.time, sigdigits=6), " [code units]",
+            iscosmological(info) ? "  redshift: $(round(redshift(info), sigdigits=4))" : "")
     println("domain: ", n0[1], "×", n0[2], "×", n0[3], " cells on level ", pf.levelmin,
             ", AMReX levels 0:", pf.finest_level, " ⇒ Mera levels ", info.levelmin, ":", info.levelmax)
     println("        x ", pf.domain_lo[1], " … ", pf.domain_hi[1],
@@ -864,13 +896,13 @@ function _amrex_print_info(info::InfoType, pf::AMReXPlotfile, spec::AMReXFieldSp
             join(string.([length(l.boxes) for l in pf.levels]), " / "))
     if n0[1] != n0[2] || n0[1] != n0[3]
         e = amrex_extent(info)
-        println("NOTE: non-cubic domain — the data spans x=", round.((e[1],e[2]), digits=4),
+        println("NOTE: the domain is no cube, the data spans x=", round.((e[1],e[2]), digits=4),
                 " y=", round.((e[3],e[4]), digits=4), " z=", round.((e[5],e[6]), digits=4),
                 " of Mera's box (see `amrex_extent`).")
     end
     if any(!=(0.0), pf.domain_lo)
-        println("NOTE: domain_left_edge ≠ 0 — Mera coordinates start there ",
-                "(getvar(:x) = physical − ", pf.domain_lo[1], "); see `amrex_domain`.")
+        println("NOTE: Mera's positions count from the domain's lower corner ", Tuple(pf.domain_lo),
+                ", see `amrex_domain`.")
     end
     println("variables: (", join(string.(spec.outputs), ", "), ")")
     for n in spec.notes; println("  · ", n); end
@@ -900,41 +932,34 @@ or a run directory holding `plt<output>` with any zero-padding (`plt0145664`, `p
 function amrex_plotfile(output::Int, path::String; prefix::String="plt")
     isdir(path) || error("[Mera] AMReX: $path is not a directory.")
     _is_amrex_plotfile(path) && return abspath(path)
-    for d in readdir(path)
-        startswith(d, prefix) || continue
-        occursin(".old.", d) && continue
-        m = match(r"(\d+)$", d)
-        m === nothing && continue
-        parse(Int, m.captures[1]) == output || continue
-        full = joinpath(path, d)
-        _is_amrex_plotfile(full) && return abspath(full)
-    end
-    error("[Mera] AMReX: no plotfile for output $output in $path " *
-          "(looked for $(prefix)<digits>/Header).")
+    number(name) = _amrex_number(name, prefix)
+    names = filter(d -> number(d) !== nothing, readdir(path))
+    dirs = [joinpath(path, d) for d in _files_of_output("AMReX", output, path, names, number)]
+    k = findfirst(_is_amrex_plotfile, dirs)
+    k === nothing && error("[Mera] AMReX: $(first(dirs)) is not a complete plotfile.")
+    return abspath(dirs[k])
+end
+
+# The output number at the end of a plotfile's name, `nothing` for any other name. AMReX renames a
+# plotfile it is about to write again to `plt00010.old.<number>`, which is no snapshot of its own.
+function _amrex_number(name::AbstractString, prefix::AbstractString)
+    (startswith(name, prefix) && !occursin(".old.", name)) || return nothing
+    m = match(r"(\d+)$", name)
+    return m === nothing ? nothing : parse(Int, m[1])
 end
 
 """
     amrex_output_numbers(path; prefix="plt") -> Vector{Int}
 
-Every plotfile number in a run directory, sorted — the AMReX analogue of the RAMSES
+Every plotfile number in a run directory, sorted: the AMReX analogue of the RAMSES
 `output_*` scan, for timeseries and movie loops.
 """
 function amrex_output_numbers(path::String; prefix::String="plt")
-    nums = Int[]
-    isdir(path) || return nums
-    if _is_amrex_plotfile(path)
-        m = match(r"(\d+)$", basename(rstrip(abspath(path), '/')))
-        m === nothing || push!(nums, parse(Int, m.captures[1]))
-        return nums
-    end
-    for d in readdir(path)
-        startswith(d, prefix) || continue
-        occursin(".old.", d) && continue
-        m = match(r"(\d+)$", d)
-        m === nothing && continue
-        _is_amrex_plotfile(joinpath(path, d)) && push!(nums, parse(Int, m.captures[1]))
-    end
-    return sort!(unique!(nums))
+    isdir(path) || return Int[]
+    _is_amrex_plotfile(path) &&
+        return _numbers_in([basename(rstrip(abspath(path), '/'))], name -> _amrex_number(name, ""))
+    number(name) = _amrex_number(name, prefix)
+    return _numbers_in((d for d in readdir(path) if number(d) !== nothing && _is_amrex_plotfile(joinpath(path, d))), number)
 end
 
 # A directory is an AMReX plotfile when it holds a HyperCLaw `Header` and a `Level_0`.
@@ -978,7 +1003,7 @@ end
     gethydro_amrex(info; vars=:all, xrange, yrange, zrange, center, range_unit,
                    verbose=true, show_progress=true, max_threads=Threads.nthreads()) -> HydroDataType
 
-Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType` — the AMR
+Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType`: the AMR
 hierarchy flattened to LEAF cells with columns `(:level, :cx, :cy, :cz, <vars…>)`.
 
 Two things keep this affordable on a production plotfile (the 512×512×2048 Quokka box
@@ -988,7 +1013,7 @@ this was written against is 33 GB on disk):
   boxes that miss it are never opened, and the cells that survive are then clipped
   exactly, so a window is a true I/O saving rather than a post-filter.
 * **Column selection.** `vars=[:rho]` reads only the FAB components that column depends
-  on — the components of a FAB are contiguous blocks, so one of eight fields costs one
+  on. The components of a FAB are contiguous blocks, so one of eight fields costs one
   eighth of the bytes. Derived columns pull in their inputs automatically (`:temperature`
   from an energy density also needs ρ and the momenta).
 
@@ -1167,17 +1192,19 @@ struct AMReXParticleHeader
     finest_level::Int
     grids::Vector{NTuple{4,Int}}    # (level, file_number, num_particles, byte offset)
     fnwidth::Int                    # DATA_%0<fnwidth>d
+    packed_ids::Bool                # id and cpu are the two halves of one 64-bit number
 end
 
 """
     read_amrex_particle_header(plotdir, ptype) -> AMReXParticleHeader
 
-Parse `<plotdir>/<ptype>/Header`, an AMReX `Version_Two_Dot_Zero_*` particle container.
+Parse `<plotdir>/<ptype>/Header`, an AMReX `Version_Two_*` particle container.
 
 Record layout on disk, per grid, at the offset the header gives: the integer components
 first (`num_int` per particle, interleaved), then the reals (`num_real` per particle,
 interleaved), the first `dim` of which are the positions. A container written without the
-checkpoint flag carries no integer components at all.
+checkpoint flag carries no integer components at all. `Version_Two_Dot_One`, which AMReX uses for
+checkpoints and Castro also in its plotfiles, packs id and cpu into 64 bits.
 """
 function read_amrex_particle_header(plotdir::String, ptype::String)
     dir = joinpath(plotdir, ptype)
@@ -1202,8 +1229,8 @@ function read_amrex_particle_header(plotdir::String, ptype::String)
     npart = parse(Int, strip(nextline()))
     nextline()                                    # max_next_id
     finest = parse(Int, strip(nextline()))
-    # Without the checkpoint flag AMReX writes NO integer components — not the base
-    # (id, cpu) pair and not the declared extras.
+    # Without the checkpoint flag AMReX writes NO integer components, neither the base
+    # (id, cpu) pair nor the declared extras.
     is_chk || empty!(int_names)
     nib = is_chk ? 2 : 0
     nrb = dim
@@ -1222,7 +1249,15 @@ function read_amrex_particle_header(plotdir::String, ptype::String)
     isdir(l0) && any(f -> occursin(r"^DATA_\d{4}$", f), readdir(l0)) && (fnwidth = 4)
     return AMReXParticleHeader(ptype, dir, bpr, dim, real_names, int_names, is_chk,
                                nib, nrb, nib + length(int_names), nrb + nre, npart,
-                               finest, grids, fnwidth)
+                               finest, grids, fnwidth, startswith(version, "Version_Two_Dot_One"))
+end
+
+# id and cpu from the two halves of the 64-bit number of a `Version_Two_Dot_One` container: a sign
+# bit (1 = positive), 39 bits of the id, 24 bits of the cpu.
+function _amrex_unpack_id(high::Int32, low::Int32)
+    bits = UInt64(reinterpret(UInt32, high)) << 32 | reinterpret(UInt32, low)
+    id = Int((bits >> 24) & 0x7fffffffff)
+    return (bits >> 63 == 1 ? id : -id), Int(bits & 0xffffff)
 end
 
 """
@@ -1244,6 +1279,9 @@ function amrex_particle_types(plotdir::String)
     end
     return out
 end
+
+# Component names of Nyx' dark matter particles
+const _AMREX_PARTMAP = Dict("xvel" => :vx, "yvel" => :vy, "zvel" => :vz)
 
 # Canonical Mera names for the base components every AMReX particle carries.
 const _AMREX_PART_BASE_REAL = (:x, :y, :z)
@@ -1271,7 +1309,7 @@ end
 
 Read one AMReX particle container into a Mera `PartDataType` with columns `:x,:y,:z`
 (measured from `domain_left_edge`, like the cell data) plus every component the container
-stores. A plotfile may hold several containers — pass `ptype="CIC_particles"` to pick
+stores. A plotfile may hold several containers: pass `ptype="CIC_particles"` to pick
 one; with no `ptype` the single container is used, and it is an error when there is more
 than one. `amrex_meta(info)[:particle_types]` lists them.
 
@@ -1292,7 +1330,7 @@ function getparticles_amrex(info::InfoType;
                             verbose::Bool=true)
     verbose = checkverbose(verbose)
     (vars === :all || vars == [:all]) || throw(ArgumentError(
-        "getparticles_amrex: column selection (vars=$vars) is not supported — an AMReX " *
+        "getparticles_amrex: column selection (vars=$vars) is not supported: an AMReX " *
         "particle record is one interleaved struct, so every component is read anyway. " *
         "Select columns after loading."))
     m = amrex_meta(info)
@@ -1333,6 +1371,13 @@ function getparticles_amrex(info::InfoType;
                     col = cols[ph.num_real + c]::Vector{Float64}
                     @inbounds for i in 1:np
                         col[pos + i] = Float64(idata[(i-1)*ph.num_int + c])
+                    end
+                end
+                if ph.packed_ids
+                    ids = cols[ph.num_real + 1]::Vector{Float64}; cpus = cols[ph.num_real + 2]::Vector{Float64}
+                    @inbounds for i in 1:np
+                        k = (i-1)*ph.num_int
+                        ids[pos + i], cpus[pos + i] = _amrex_unpack_id(idata[k + 1], idata[k + 2])
                     end
                 end
             end
@@ -1389,8 +1434,8 @@ end
 # and six components add another 412 GB, so there is no machine on which "load it, then
 # reduce it" is the plan. The reduction has to happen while the data is still on disk.
 #
-# `amrex_foreach_box` is that: it hands the caller one box at a time — the requested
-# columns, dense over the box, with the leaf/window mask already applied — and forgets it
+# `amrex_foreach_box` is that: it hands the caller one box at a time (the requested
+# columns, dense over the box, with the leaf/window mask already applied) and forgets it
 # again. Peak memory is one box per worker, whatever the file's size.
 # `amrex_project` is the reduction this was written for.
 
@@ -1399,13 +1444,13 @@ end
 
 One box of a plotfile, as [`amrex_foreach_box`](@ref) hands it over.
 
-* `box` / `prob_domain` — the integer index box and its level's index space. The box's
+* `box` / `prob_domain`: the integer index box and its level's index space. The box's
   first cell sits at global 0-based index `box.lo[d] - prob_domain.lo[d]` on axis `d`
   of the level-`mera_level` lattice; [`amrex_box_origin`](@ref) returns that triple.
-* `dims`, `cellsize` — the box's shape and its cell size in code units.
-* `mask` — which of those cells count: leaf cells (not covered by a finer level) that also
+* `dims`, `cellsize`: the box's shape and its cell size in code units.
+* `mask`: which of those cells count: leaf cells (not covered by a finer level) that also
   fall inside the requested window. `n` is `count(mask)`.
-* `cols` — the requested columns, each a `Vector{Float64}` of `prod(dims)` values in
+* `cols`: the requested columns, each a `Vector{Float64}` of `prod(dims)` values in
   AMReX's own `i`-fastest order, dense over the WHOLE box (masked cells included), so a
   kernel can work on them without a gather.
 """
@@ -1487,15 +1532,15 @@ each. Returns the number of boxes visited.
 
 This is the escape hatch for files that do not fit: `gethydro` builds a table of every
 leaf cell, which stops being possible somewhere below a billion cells, while this reads
-one box, hands it over, and releases it. Peak memory is one box per worker — a few hundred
-MB — no matter how large the plotfile is.
+one box, hands it over, and releases it. Peak memory is one box per worker, a few hundred
+MB, no matter how large the plotfile is.
 
 `vars` and the spatial window behave exactly as in [`gethydro_amrex`](@ref): only the FAB
 components the requested columns depend on are read, and only boxes that intersect the
 window are opened.
 
 `max_threads > 1` runs `f` concurrently on different boxes, so **`f` must then be thread
-safe** — accumulate into per-task state and combine afterwards, as [`amrex_project`](@ref)
+safe**: accumulate into per-task state and combine afterwards, as [`amrex_project`](@ref)
 does. The default of 1 keeps the naive use correct.
 
 ```julia
@@ -1542,11 +1587,8 @@ function amrex_foreach_box(f::Function, info::InfoType;
         return nothing
     end
     if nthr > 1 && length(sched) > 1
-        # Contiguous slices rather than @threads, so a task's identity (and therefore any
-        # per-task buffer the caller keys on) is stable across the I/O inside `run`.
-        chunks = [idx:nthr:length(sched) for idx in 1:nthr]
-        @sync for c in chunks
-            Threads.@spawn for idx in c; run(idx); end
+        @sync for first in 1:nthr                  # every task takes each nthr-th box
+            Threads.@spawn for idx in first:nthr:length(sched); run(idx); end
         end
     else
         for idx in eachindex(sched); run(idx); end
@@ -1559,8 +1601,8 @@ end
 # ------------------------------------------------------------------------------------
 
 # How a level's cells map onto the output pixels of one transverse axis.
-#   cpp > 1  : `cpp` cells per pixel — they share it, so each contributes 1/cpp of the area
-#   ppc > 1  : `ppc` pixels per cell — the cell covers them all, each at full value
+#   cpp > 1  : `cpp` cells per pixel, they share it, so each contributes 1/cpp of the area
+#   ppc > 1  : `ppc` pixels per cell, the cell covers them all, each at full value
 struct _PixMap
     cpp::Int          # cells per pixel (1 when pixels are finer)
     ppc::Int          # pixels per cell (1 when cells are finer)
@@ -1570,7 +1612,7 @@ function _pixmap(ncell_level::Int, npix::Int, axisname::String)
     if ncell_level >= npix
         ncell_level % npix == 0 || error(
             "[Mera] amrex_project: $(ncell_level) cells along $axisname do not divide into " *
-            "$(npix) pixels — some pixels would collect more cells than others. Choose a " *
+            "$(npix) pixels, so some pixels would collect more cells than others. Choose a " *
             "resolution that divides the cell count.")
         return _PixMap(ncell_level ÷ npix, 1)
     end
@@ -1589,7 +1631,7 @@ A line-of-sight projection computed **while streaming**, for plotfiles too large
 
 `kernel(cols::NamedTuple)` is evaluated per box on the columns named in `vars` (each a flat
 `Vector{Float64}` over the whole box, `i`-fastest) and returns one value per cell. With
-`weight = nothing` the result is the unweighted line integral `∫ q dl` — a column density
+`weight = nothing` the result is the unweighted line integral `∫ q dl`, a column density
 when `q` is a mass density. With a second kernel `weight`, it is the weighted average
 `∫ q w dl / ∫ w dl`.
 
@@ -1612,12 +1654,12 @@ select which cells contribute (a depth cut along the line of sight, say), not th
 
 Returns a `NamedTuple`:
 
-* `image` — `(n0, n1)`, first index along the first transverse axis (`x`,`x`,`y` for
+* `image`: `(n0, n1)`, first index along the first transverse axis (`x`,`x`,`y` for
   `direction = :z`, `:y`, `:x` respectively), second along the other;
-* `bounds` — `[p0_lo, p0_hi, p1_lo, p1_hi]` in code units, in the **simulation's own**
+* `bounds`: `[p0_lo, p0_hi, p1_lo, p1_hi]` in code units, in the **simulation's own**
   coordinates (`domain_left_edge` added back);
-* `axes` — the two transverse axis symbols;
-* `weight_sum` — the denominator map when `weight` was given, else `nothing`;
+* `axes`: the two transverse axis symbols;
+* `weight_sum`: the denominator map when `weight` was given, else `nothing`;
 * `ncells`, `nboxes`, `bytes_read`, `seconds`.
 
 ```julia

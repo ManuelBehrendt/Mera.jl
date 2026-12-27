@@ -39,6 +39,10 @@ The particle codes keep their gas as particles, so `gethydro` refuses them and n
 only RAMSES has `getgravity`, `getrt` and `getclumps`. [`capabilities`](@ref) lists what a
 reader provides.
 
+A window given while loading (`xrange`, `yrange`, `zrange`) takes every cell it touches from a RAMSES
+output. From the other grid codes it takes the cells whose centre lies in it. So compare cells of
+different codes after `subregion`, which treats all of them alike.
+
 ## Where the units come from
 
 | Code | Source | Without it |
@@ -50,7 +54,8 @@ reader provides.
 | Chombo | taken to be CGS | |
 | Athena++ | not stored in the output | code units, Mera says so |
 | PLUTO | not stored in the output (they live in `definitions.h`) | code units, Mera says so |
-| AMReX plotfile without Quokka metadata | not stored | code units, Mera says so |
+| Nyx (an AMReX plotfile) | always comoving Mpc, M⊙ and km/s; the scale factor and cosmology lie in the plotfile | code units for runs without expansion |
+| other AMReX plotfiles | not stored | code units, Mera says so |
 
 For cosmological GADGET, GIZMO and AREPO runs, Mera converts comoving quantities with `h` to
 physical ones on reading: positions scale with `a/h`, densities with `h²/a³`, masses with `1/h`.
@@ -81,8 +86,8 @@ hot. The [Chombo page](41_chombo_First_Inspection.md) shows one.
   reads `a`, the redshift, `h` and the Ω values from the header. A run counts as cosmological when
   the file says so, or when its time and redshift fit together, `a = 1/(1+z)`: the header of an
   isolated run may hold Ω values, too.
-- A cosmological FLASH run stores comoving quantities and its scale factor; Mera converts them to
-  proper ones.
+- Cosmological runs of FLASH and Nyx store comoving quantities and their scale factor; Mera converts
+  them to proper ones.
 
 ## Particle families
 
@@ -104,7 +109,7 @@ density whatever wrote it.
 | Mera | RAMSES | FLASH | Athena++ | PLUTO | Quokka, AMReX | GADGET, AREPO |
 |---|---|---|---|---|---|---|
 | `:rho` | density | `dens` | `rho`, `dens` | `rho` | `density` | `Density` |
-| `:vx` | velocity | `velx` | `vel1` (or from `mom1`) | `vx1` | `x_velocity` (or from `xmom`) | `Velocities` |
+| `:vx` | velocity | `velx` | `vel1` (or from `mom1`) | `vx1` | `x_velocity`, `xvel` (or from `xmom`) | `Velocities` |
 | `:p` | pressure | `pres` | `press` | `prs` | `pressure` | from `InternalEnergy` |
 | `:bx` | magnetic field | `magx` | `Bcc1` | `Bx1`, `bx1` | `x-BField`, `x_B`, `B_x` | `MagneticField` |
 | `:hsml` | | | | | | `SmoothingLength`, `KernelMaxRadius` |

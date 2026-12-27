@@ -31,7 +31,8 @@ the same columns, units and cell convention, so every function and every tutoria
 2. **Most formats store no physical units.** PLUTO and Athena++ data, and a bare AMReX plotfile,
    load in code units (`unit_* = 1`). Pass the run's CGS units to `getinfo`:
    `getinfo(5, path; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)`. FLASH is
-   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, GADGET, GIZMO and AREPO from
+   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, a cosmological Nyx plotfile
+   is converted from its comoving Mpc, solar masses and km/s, GADGET, GIZMO and AREPO from
    the snapshot or a parameter file beside it, or GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s,
    with a printed note) when neither has them. A unit symbol such as `:kpc` on code-unit data gives
    a number, but not a physical one.

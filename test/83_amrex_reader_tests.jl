@@ -16,7 +16,8 @@
 #     rather than a cell count, because that is the property analysis actually depends on;
 #   • `vars=` column selection returning the same numbers as a full read;
 #   • the load-time window agreeing cell-for-cell with the same cut applied afterwards;
-#   • the AMReX particle record layout, including the base id/cpu components.
+#   • the AMReX particle record layout, including the base id/cpu components, which newer
+#     checkpoint containers (and Castro's plotfiles) pack into 64 bits.
 # ====================================================================================
 
 using Mera, Test
@@ -50,7 +51,7 @@ const _AMREX_FIELDS = ["density", "xmom", "ymom", "zmom", "rho_e"]
 #   16×8×32 base cells  → non-cubic, so Mera pads to a 32³ cube (levelmin = 5)
 #   domain_lo ≠ 0       → Mera coordinates are offset from physical ones
 #   level 1 refines the index box (8,2,8)…(15,5,23) by 2
-function _make_fixture(dir; quokka::Bool=false)
+function _make_fixture(dir; quokka::Bool=false, kw...)
     l0 = AMReXTestLevel([((0,0,0), (7,7,31)), ((8,0,0), (15,7,31))], (0,0,0), (15,7,31))
     l1 = AMReXTestLevel([((16,4,16), (31,11,47))], (0,0,0), (31,15,63))
     fields = quokka ? ["gasDensity", "x-GasMomentum", "y-GasMomentum", "z-GasMomentum",
@@ -59,8 +60,13 @@ function _make_fixture(dir; quokka::Bool=false)
     write_amrex_plotfile(dir, fields, [l0, l1];
                          domain_lo=(-1.0, 2.0, 0.0), domain_hi=(3.0, 4.0, 8.0),
                          time=1.25, ref_ratio=[2],
-                         value=(quokka ? _qval : _val), metadata=meta)
+                         value=(quokka ? _qval : _val), metadata=meta, kw...)
     return dir
+end
+
+# what a call prints
+_amrex_printed(f) = mktemp() do path, io
+    redirect_stdout(f, io); close(io); read(path, String)
 end
 
 # Physical cell centre of a Mera row, undoing the domain offset.
@@ -82,7 +88,16 @@ end
         @test basename(amrex_plotfile(42, run1)) == "plt00042"
         # the plotfile directory itself is accepted, whatever its number
         @test amrex_plotfile(0, joinpath(run1, "plt00042")) == abspath(joinpath(run1, "plt00042"))
-        @test_throws ErrorException amrex_plotfile(7, run1)
+        @test amrex_output_numbers(joinpath(run1, "plt00042")) == [42]
+        # a missing one is an error that names those that are there
+        @test_throws "no output 7 in $run1; it holds output(s) 42, 100" amrex_plotfile(7, run1)
+        # neither a plotfile that AMReX has renamed nor an unfinished one counts
+        mkpath(joinpath(run1, "plt00042.old.0012345")); mkpath(joinpath(run1, "plt00200", "Level_0"))
+        write(joinpath(run1, "plt00200", "Header"), "")
+        @test amrex_output_numbers(run1) == [42, 100]
+        @test_throws "plt00200 is not a complete plotfile" amrex_plotfile(200, run1)
+        @test_throws "is not a directory" amrex_plotfile(1, joinpath(run1, "nothing_here"))
+        @test isempty(amrex_output_numbers(joinpath(run1, "nothing_here")))
 
         # metadata.yaml is what distinguishes a Quokka run — and it must win the race
         # against the generic reader, or the units would be silently dropped.
@@ -153,6 +168,22 @@ end
         @test maxerr < 1e-12
     end
 
+    # The same run with ghost cells around every box, and in single precision: neither may change the
+    # cells, whether they are read as a table or box by box.
+    @testset "ghost cells and single precision" begin
+        gas = gethydro(getinfo_amrex(7, plotdir; verbose=false); verbose=false, show_progress=false)
+        for (n, precision, ghost, rtol) in ((40, Float64, 2, 0.0), (41, Float32, 0, 1e-6), (42, Float32, 1, 1e-6))
+            info = getinfo_amrex(n, _make_fixture(joinpath(tmp, "plt000$n"); precision, ghost); verbose=false)
+            same = gethydro(info; verbose=false, show_progress=false)
+            @test all(s -> isapprox(getvar(same, s), getvar(gas, s); rtol), [:level, :cx, :cy, :cz, info.variable_list...])
+            mass = 0.0
+            amrex_foreach_box(info; vars=[:rho], verbose=false) do c
+                mass += sum(c.cols.rho[vec(c.mask)]) * c.cellsize^3
+            end
+            @test mass ≈ msum(gas) rtol=1e-6
+        end
+    end
+
     @testset "vars= selects columns without changing them" begin
         info = getinfo_amrex(7, plotdir; verbose=false)
         full = gethydro(info; verbose=false, show_progress=false)
@@ -207,7 +238,19 @@ end
         gt = gethydro(it; vars=[:temperature], verbose=false, show_progress=false)
         @test maximum(getvar(gt, :temperature)) ≈ 1e4 * (1 + 1 - 1/16) rtol=1e-12
 
-        # (3) neither stored → total energy minus the kinetic term
+        # the pressure comes from the stored internal energy, also when the temperature is stored, too:
+        # it was (γ-1) times the temperature then
+        pdir = write_amrex_plotfile(joinpath(tmp, "plt00016"), ["density", "rho_e", "Temp"], [l0];
+                                    value=(n, x, y, z) -> n == "density" ? 2.0 : n == "rho_e" ? 30.0 * (1 + x) : 1e4)
+        ip = getinfo_amrex(16, pdir; gamma=1.4, verbose=false)
+        gp = gethydro(ip; verbose=false, show_progress=false)
+        @test getvar(gp, :p) ≈ 0.4 .* getvar(gp, :eint) && all(getvar(gp, :temperature) .== 1e4)
+        quokka = amrex_field_spec(["gasDensity", "gasInternalEnergy", "temperature"];
+                                  varmap=quokka_varmap(["gasDensity", "gasInternalEnergy", "temperature"]), unit_temperature=10.0)
+        stored = Dict(0 => [2.0], 1 => [30.0], 2 => [5.0])
+        @test quokka.compute[:p](stored) ≈ [20.0] && quokka.compute[:temperature](stored) ≈ [50.0]
+
+        # (4) neither stored → total energy minus the kinetic term
         edir = joinpath(tmp, "plt00009")
         write_amrex_plotfile(edir, ["density", "xmom", "rho_E"], [l0];
                              domain_lo=(0.0,0.0,0.0), domain_hi=(1.0,1.0,1.0),
@@ -220,7 +263,32 @@ end
         @test all(getvar(ge, :temperature) .≈
                   (ie.gamma - 1) * eint / 2.0 * (ie.constants.amu / ie.constants.kB))
 
-        # (3) with a magnetic field, B²/2 comes off too — otherwise a magnetically
+        # the same with velocities in place of momenta; without either there is no kinetic term to
+        # take off, so there is no pressure rather than one that is too high
+        for (n, names, derived) in ((12, ["density", "x_velocity", "rho_E"], true), (13, ["density", "rho_E"], false))
+            dir = write_amrex_plotfile(joinpath(tmp, "plt000$n"), names, [l0];
+                                       value=(n, x, y, z) -> n == "density" ? 2.0 : n == "x_velocity" ? 3.0 : 100.0)
+            info = getinfo_amrex(n, dir; verbose=false)
+            @test (:p in info.variable_list) == (:temperature in info.variable_list) == derived
+            @test any(contains("no velocity"), amrex_meta(info)[:notes]) != derived
+            derived && @test all(getvar(gethydro(info; vars=[:p], verbose=false, show_progress=false), :p) .≈ (info.gamma - 1) * eint)
+        end
+
+        # (3) Orion stores the pressure and calls its velocities xvel, yvel, zvel: no γ is needed
+        odir = write_amrex_plotfile(joinpath(tmp, "plt00015"), ["density", "eden", "pressure", "xvel", "yvel", "zvel"], [l0];
+                                    value=(n, x, y, z) -> n == "density" ? 2.0 : n == "eden" ? 100.0 : n == "pressure" ? 10.0 * x :
+                                                          n == "xvel" ? 3.0 : n == "yvel" ? 4.0 : 0.0)
+        io = getinfo_amrex(15, odir; mu=1.5, gamma=1.1, verbose=false)
+        @test io.variable_list == [:rho, :Etot, :p, :vx, :vy, :vz, :temperature]
+        @test occursin("p = stored: pressure", amrex_provenance(io)[:temperature])
+        go = gethydro(io; verbose=false, show_progress=false)
+        @test all(getvar(go, :v) .≈ 5.0)
+        @test getvar(go, :temperature) ≈ getvar(go, :p) ./ 2.0 .* (1.5 * c.amu / c.kB)
+        # MAESTROeX' names, and a momentum beside the velocity it gives: one column each
+        @test amrex_field_spec(["velx", "vely", "velz", "rho"]).outputs == [:vx, :vy, :vz, :rho]
+        @test amrex_field_spec(["density", "xmom", "xvel"]).outputs == [:rho, :vx]
+
+        # (4) with a magnetic field, B²/2 comes off too: otherwise a magnetically
         # dominated cell reports the field energy as heat
         mdir = joinpath(tmp, "plt00010")
         write_amrex_plotfile(mdir, ["density", "xmom", "rho_E", "x_B", "y_B", "z_B"], [l0];
@@ -249,6 +317,43 @@ end
         ic = getinfo_amrex(14, cdir; verbose=false)
         @test all(s -> s in ic.variable_list, (:bx, :by, :bz))
         @test all(getvar(gethydro(ic; vars=[:p], verbose=false, show_progress=false), :p) .≈ (ic.gamma - 1) * eint_b)
+    end
+
+    # Nyx keeps comoving lengths and densities in Mpc and solar masses, velocities in km/s
+    @testset "a cosmological run of Nyx" begin
+        dir = write_amrex_plotfile(joinpath(tmp, "plt00030"), ["density", "xmom", "rho_e", "Temp"],
+                                   [AMReXTestLevel([((0,0,0), (7,7,7))], (0,0,0), (7,7,7))];
+                                   domain_hi=(8.0, 8.0, 8.0), time=0.001,
+                                   value=(n, x, y, z) -> n == "density" ? 6e9 : n == "xmom" ? 6e9 * 20 : n == "rho_e" ? 9e10 : 1e4)
+        job(h) = write(joinpath(dir, "job_info"), " Nyx Job Information\nOmega_m (comoving):      0.3\n" *
+                                                  "Omega_lambda (comoving): 0.7\nh (comoving):            $h\n")
+        write(joinpath(dir, "comoving_a"), "0.25\n"); job(0.7)
+        write_amrex_particles(dir, "DM", fill(4.0, 3, 2), [1e8 2e8; -5.0 5.0; 0 0; 0 0];
+                              extra_names=["mass", "xvel", "yvel", "zvel"], is_checkpoint=false)
+
+        info = getinfo(30, dir; verbose=false); c = info.constants
+        @test (info.aexp, info.H0, info.omega_m, info.omega_l) == (0.25, 70.0, 0.3, 0.7)
+        @test redshift(info) ≈ 3 && gettime(info, :Gyr) ≈ cosmology(info).age_Gyr
+        @test info.time * info.unit_t ≈ 0.001 * c.Mpc / 1e5                     # Mpc/(km/s), without a
+        gas = gethydro(info; verbose=false, show_progress=false)
+        @test getvar(gas, :cellsize, :Mpc) ≈ fill(1.0 * 0.25, 512)
+        @test getvar(gas, :rho, :g_cm3) ≈ fill(6e9 * c.Msol / (0.25 * c.Mpc)^3, 512)
+        @test getvar(gas, :vx, :km_s) ≈ fill(20.0, 512)
+        @test msum(gas, :Msol) ≈ 6e9 * 8.0^3
+        # p = 2/3 ρe: 1e4 K for μ = 1e4 k_B / (m_u · 2/3 · 15 km²/s²)
+        mu = 1e4 * c.kB / (c.amu * 2/3 * 15e10)
+        @test getvar(setcomposition!(gas; mu), :T, :K) ≈ getvar(gas, :temperature) rtol=1e-3
+        dm = getparticles(info; verbose=false)
+        @test propertynames(dm.data.columns) == (:x, :y, :z, :mass, :vx, :vy, :vz)
+        @test getvar(dm, :mass, :Msol) ≈ [1e8, 2e8] && getvar(dm, :vx, :km_s) ≈ [-5.0, 5.0]
+        text = _amrex_printed(() -> getinfo(30, dir))
+        @test occursin("a run of Nyx at the scale factor 0.25", text) && occursin("redshift: 3.0", text)
+
+        # units given by hand win; a run of Nyx without expansion (h = 0) has no fixed units
+        @test getinfo(30, dir; unit_length=1.0, unit_density=2.0, verbose=false).unit_d == 2.0
+        job(0.0)
+        plain = getinfo(30, dir; verbose=false)
+        @test plain.unit_l == plain.unit_d == 1.0 && !iscosmological(plain)
     end
 
     @testset "Quokka layer: units, names, radiation, scalars" begin
@@ -421,6 +526,30 @@ end
             getinfo_quokka(20, pdir; verbose=false); ptype="Sink_particles", verbose=false)
         @test length(sinks.data) == np && Mera.select(sinks.data, :mass) ≈ extra[1, :]
 
+        # Castro writes its tracers like a checkpoint: id and cpu packed into 64 bits, so that ids
+        # beyond 2^31 fit. The half with the sign bit made every id negative.
+        ids = [1, 2, 3_000_000_000, 4, 2^39 - 1]; cpus = [0, 7, 100_000, 3, 1]
+        write_amrex_particles(pdir, "Tracer", pos, extra[1:1, :]; extra_names=["real_comp0"], ids, cpus, packed=true,
+                              int_extra=reshape(Int32.(11:15), 1, np), int_names=["int_comp0"], precision=Float32)
+        tr = getparticles(getinfo_quokka(20, pdir; verbose=false); ptype="Tracer", verbose=false)
+        @test Mera.select(tr.data, :id) == ids && Mera.select(tr.data, :cpu) == cpus
+        @test Mera.select(tr.data, :int_comp0) == 11:15
+        @test Mera.select(tr.data, :x) ≈ pos[1, :] .+ 1 rtol=1e-6
+        @test Mera._amrex_unpack_id(_pack_amrex_id(-12, 3)...) == (-12, 3)       # an invalid particle
+
+        # a container of the old BoxLib layout is left out with a warning, the others stay readable
+        mkpath(joinpath(pdir, "Old_particles"))
+        write(joinpath(pdir, "Old_particles", "Header"), "Version_One_Dot_Zero\n")
+        old = @test_logs (:warn, r"skipping particle container \"Old_particles\"") match_mode=:any getinfo_quokka(20, pdir; verbose=false)
+        @test old.particles && !haskey(amrex_meta(old)[:particle_info], "Old_particles")
+        @test_throws "pre-AMReX BoxLib layout" getparticles(old; ptype="Old_particles", verbose=false)
+
+        # what getinfo prints about a domain that is no cube, its corner and the particles
+        text = _amrex_printed(() -> @test_logs (:warn,) match_mode=:any getinfo_quokka(20, pdir))
+        @test occursin("the domain is no cube, the data spans x=(0.0, 0.5) y=(0.0, 0.25) z=(0.0, 1.0)", text)
+        @test occursin("count from the domain's lower corner (-1.0, 2.0, 0.0)", text)
+        @test occursin("particles \"Star_particles\": 5  (x, y, z, mass, vx, luminosity_0, id, cpu, stage)", text)
+
         # a container written without the checkpoint flag carries NO integer components
         write_amrex_particles(pdir, "Plain_particles", pos, extra[1:1, :];
                               extra_names=["mass"], int_names=["stage"], is_checkpoint=false)
@@ -460,6 +589,19 @@ end
         @test all(depth.image .≈ 8.0)             # the domain is 8 long in z
         @test_throws ArgumentError amrex_project(c -> c.rho[1:3], info; vars=[:rho], max_threads=1, verbose=false)
         @test_throws ArgumentError amrex_project(c -> 1.0, info; vars=[:rho], max_threads=1, verbose=false)
+
+        # Pixels finer than a cell: the cell fills all of them, so four pixels have the mean of the
+        # one they divide. With a weight the image is the weighted mean, and its sums add up.
+        project(n; kw...) = amrex_project(c -> c.rho, info; vars=[:rho], nx=n, verbose=false, show_progress=false, kw...)
+        quarters(image) = [sum(@view image[2i-1:2i, 2j-1:2j]) / 4 for i in 1:size(image, 1)÷2, j in 1:size(image, 2)÷2]
+        @test size(project(32).image) == (32, 16)
+        @test quarters(project(32).image) ≈ img.image
+        @test project(32).image == amrex_project(c -> c.rho, info; vars=[:rho], res=(32, 16), verbose=false, show_progress=false).image
+        fine, coarse = project(32; weight=c -> c.rho), project(16; weight=c -> c.rho)
+        @test quarters(fine.weight_sum) ≈ coarse.weight_sum ≈ img.image
+        @test quarters(fine.image .* fine.weight_sum) ≈ coarse.image .* coarse.weight_sum
+        @test_throws "do not divide" project(6)                    # 16 cells into 6 pixels
+        @test_throws "whole multiple" project(40)
     end
 
     # Many boxes behind each other, so that every box adds to the same pixels: with one variable

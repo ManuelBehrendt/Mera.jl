@@ -8,8 +8,8 @@
 Mera's analysis layer is **code-blind**: it works on a generic uniform/AMR cell list, not on
 RAMSES file formats. This page adds two frontends, layered the way the codes themselves are:
 
-* an **AMReX / BoxLib plotfile** reader — the `pltNNNNN/` container that
-  [AMReX](https://amrex-codes.github.io) applications write (Castro, MAESTRO, Nyx, WarpX,
+* an **AMReX / BoxLib plotfile** reader, for the `pltNNNNN/` container that
+  [AMReX](https://amrex-codes.github.io) applications write (Castro, MAESTROeX, Nyx, Orion, WarpX,
   PeleC, Quokka, …): a plain-text `Header`, one `Level_L/Cell_H` index per AMR level, and the
   binary FABs those indices point into;
 * a **[Quokka](https://github.com/quokka-astro/quokka)** layer on top of it, which supplies
@@ -26,8 +26,9 @@ Both produce the same Mera structs as the RAMSES reader, so [`getvar`](@ref),
 !!! note "Scope"
     3-D Cartesian plotfiles (`coord_sys = 0`) with cubic cells, double or single precision,
     either endianness. **AMR is supported**: refinement ratios are read from the `Header`, and
-    the hierarchy is flattened to leaf cells. Particles are read from AMReX
-    `Version_Two_Dot_Zero_*` containers. Checkpoints (`chkNNNNN/`) are not read — plotfiles only.
+    the hierarchy is flattened to leaf cells. Particles are read from AMReX `Version_Two_*`
+    containers; one in the older BoxLib layout (`Version_One_*`) is left out with a warning.
+    Checkpoints (`chkNNNNN/`) are not read, plotfiles only.
 
 ## Usage
 
@@ -45,7 +46,8 @@ filterdata(gas, Above(:rho, 100, unit=:nH))
 ```
 
 `path` may be the run directory (Mera finds `plt<output>` with any zero-padding) or the
-plotfile directory itself. [`getinfo_quokka`](@ref) and [`getinfo_amrex`](@ref) are the
+plotfile directory itself. An output that is not there is an error that names those that are.
+[`getinfo_quokka`](@ref) and [`getinfo_amrex`](@ref) are the
 explicit entry points; use the latter for a non-Quokka AMReX application, with its own
 `varmap=`.
 
@@ -69,8 +71,8 @@ domain is an arbitrary `nx × ny × nz` brick anchored at `domain_left_edge`. So
 
 Two consequences follow, and `getinfo` prints both when they apply:
 
-**A non-cubic domain fills only part of Mera's box.** Nothing is wrong — the padding simply
-holds no cells — but a full-box projection frames the *cube*.
+**A non-cubic domain fills only part of Mera's box.** Nothing is wrong, the padding simply
+holds no cells, but a full-box projection frames the *cube*.
 [`amrex_extent`](@ref) returns the box-normalised bounds the data actually spans:
 
 ```julia
@@ -106,9 +108,11 @@ julia> amrex_provenance(info)
   :gpot         "stored: gpot"
 ```
 
-Every stored component becomes a column — including ones Mera has no opinion about
+Every stored component becomes a column, including ones Mera has no opinion about
 (`scalar_0`, `Erad_1`, `gpot`), under a sanitised version of their own name. On top of those,
-velocities, pressure and temperature are synthesised when the run does not store them.
+velocities, pressure and temperature are synthesised when the run does not store them. A plotfile
+that holds the total energy but no velocity gives no pressure, because the kinetic energy in it is
+unknown.
 
 ### Temperature
 
@@ -116,16 +120,17 @@ velocities, pressure and temperature are synthesised when the run does not store
 module, so most runs write none. Mera therefore resolves `:temperature` by a cascade, in this
 order, and records which branch it took:
 
-1. a stored `temperature` / `gasTemperature` component — scaled by `unit_temperature` to
+1. a stored `temperature` / `gasTemperature` component, scaled by `unit_temperature` to
    kelvin (`unit_temperature = 1` under CGS means the field is already kelvin; under
    Quokka `UnitSystem::CUSTOM` the field is code units and the factor is required);
 2. else the stored internal energy density: `T = (γ−1)·e_int/ρ · μ·m_u/k_B`
    (using `k_B` / `amu` from `info.constants`, after any Quokka `metadata.yaml` overlay);
-3. else the total energy density minus the kinetic term (and the magnetic term `B²/2` when
+3. else the stored pressure: `T = p/ρ · μ·m_u/k_B`, which needs no `γ` (Orion);
+4. else the total energy density minus the kinetic term (and the magnetic term `B²/2` when
    the run stores a field; Quokka and Castro carry the field in units in which `B²/2` is an
    energy density), then as (2).
 
-Branches 2 and 3 need a **mean molecular weight**, which no plotfile records. It is the `mu`
+Branches 2 to 4 need a **mean molecular weight**, which no plotfile records. It is the `mu`
 keyword, in atomic mass units, and it defaults to `1.0`:
 
 ```julia
@@ -139,7 +144,7 @@ in exactly the same way, and sets the derived pressure.
 
 !!! warning "`:temperature` is in kelvin, not code units"
     It is the one column that is not in the snapshot's own units, because a temperature has no
-    natural code unit here. `getvar(gas, :temperature)` is already kelvin — do not ask for
+    natural code unit here. `getvar(gas, :temperature)` is already kelvin, so do not ask for
     `:K`. Mera's *derived* `:T` (`= p/ρ`, i.e. `T/μ` until you multiply by a unit) is unrelated
     and still available.
 
@@ -158,12 +163,20 @@ flux divides by c. See [Differences between Codes](differences_between_codes.md#
 ## Units
 
 A **bare AMReX plotfile records no units**, so a run is treated as dimensionless
-(`unit_* = 1`) unless you supply the CGS scales — the same convention as
+(`unit_* = 1`) unless you supply the CGS scales, the same convention as
 [`getinfo_pluto`](@ref) and [`getinfo_athena`](@ref):
 
 ```julia
 info = getinfo_amrex(42, "run/"; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)
 ```
+
+A cosmological run of **Nyx** needs none of this. Nyx counts in comoving Mpc, solar masses and km/s and
+writes its scale factor and cosmology beside the plotfile (`comoving_a`, `job_info`). Mera takes the
+units, the redshift and the density parameters from there, so `getvar(gas, :rho, :g_cm3)` is the
+physical density and `gettime(info, :Gyr)` the age of the universe. Two things to know: gravity
+(`:phi_grav`, `:grav_x`, …) stays as Nyx stores it, and Nyx does not write its baryon density, so
+`getvar(gas, :overdensity)` asks you to set it first (`gas.info.omega_b = 0.048`). A run of Nyx without
+expansion (its shock tubes, `h = 0`) has no fixed units and is read like any other plotfile.
 
 A **Quokka** run carries them in `metadata.yaml`: four unit factors (`unit_length` [cm],
 `unit_mass` [g], `unit_time` [s], `unit_temperature` [K]) plus a `constants:` block
@@ -186,8 +199,8 @@ Everything downstream (`:kpc`, `:Msol`, `:Myr`, `:g_cm3`, …) follows from thes
 
 ## Reading less than the whole file
 
-A production plotfile is large — the 512×512×2048 Quokka box these frontends were developed
-against is 33 GB — so the reader is built to read a fraction of it.
+A production plotfile is large (the 512×512×2048 Quokka box these frontends were developed
+against is 33 GB), so the reader is built to read a fraction of it.
 
 **Column selection.** The components of a FAB are stored as contiguous blocks, so asking for
 one of eight fields really does read one eighth of the bytes. `vars=` names *Mera columns*,
@@ -213,7 +226,7 @@ gas = gethydro(info; xrange=[0.0, 0.125], yrange=[0.0, 0.125], zrange=[0.4375, 0
 
 **Extrema without reading anything.** AMReX writes per-FAB minima and maxima at the end of
 each `Cell_H`. [`amrex_extrema`](@ref) returns the global range of every stored component from
-those tables — instant, even on a 33 GB plotfile. The keys are the plotfile's own component
+those tables: instant, even on a 33 GB plotfile. The keys are the plotfile's own component
 names, because these are raw stored values (a momentum density here is not the `:vx` column):
 
 ```julia-repl
@@ -234,8 +247,9 @@ prt.data                                     # :x,:y,:z, :mass, :vx,…, :id, :c
 
 Positions are Mera coordinates, i.e. measured from `domain_left_edge`, exactly like the cell
 data. Columns follow the container's own storage order: `:x,:y,:z`, then the extra real
-components, then `:id,:cpu` and the extra integer components — a container written without the
-checkpoint flag carries no integer components at all.
+components, then `:id,:cpu` and the extra integer components. A container written without the
+checkpoint flag carries no integer components at all. Castro writes the tracers of its plotfiles in the
+form of a checkpoint, with id and cpu packed into one number; Mera unpacks them.
 
 Quokka also writes `<ptype>/Fields.yaml`, the physical **dimensions** `[M, L, T, Θ]` of each
 component. [`quokka_particle_units`](@ref) reads it:
@@ -255,10 +269,16 @@ julia> quokka_particle_units(plotdir, "StochasticStellarPop_particles")[:luminos
 
 The frontends were written against the real AMReX format and validated against an independent
 reader of the same format. On a 256³ window of a production Quokka plotfile (512×512×2048 cells,
-8 components), Mera's cell values agree with that reader's uniform grid **bit for bit** for every stored component — `gasDensity`, `gasEnergy`, `temperature`, `gpot`,
-`scalar_0` — and to one ulp for the momenta, which Mera round-trips through velocity. Particle
-components (mass, velocities, birth times, ids, integer stages) agree exactly on all 193 445
-particles.
+8 components), Mera's cell values agree with that reader's uniform grid **bit for bit** for every
+stored component (`gasDensity`, `gasEnergy`, `temperature`, `gpot`, `scalar_0`), and to one ulp for the
+momenta, which Mera round-trips through velocity. Particle components (mass, velocities, birth times,
+ids, integer stages) agree exactly on all 193 445 particles.
+
+The generic reader was checked by hand on four public samples of yt. In a star formation run of Orion
+with six levels, the 1.9 million leaf cells fill the domain exactly, and density, pressure, velocities
+and total energy fit together to 15 digits. A Lyman-α run of Nyx at redshift 100 gives back the baryon
+density of its input file, Ωb = 0.045, and the temperature of its gas. A small Nyx file and a
+radiation test on a brick of 512×8×8 cells complete the set.
 
 ## API
 

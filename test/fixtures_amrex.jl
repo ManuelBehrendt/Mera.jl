@@ -9,8 +9,8 @@
 #
 # This writer emits the same bytes AMReX does — plain-text `Header`, one `Level_L/Cell_H`
 # index per level, native little-endian FABs with their `FAB ((8, …))` preamble, and an
-# AMReX `Version_Two_Dot_Zero_double` particle container. It is a test fixture, not a
-# general writer: 3-D Cartesian, double precision, one FAB file per level, no ghosts.
+# AMReX `Version_Two` particle container. It is a test fixture, not a general writer: 3-D
+# Cartesian, one FAB file per level.
 #
 # Cell values come from an analytic function of the CELL CENTRE, so every test can check
 # a value against the position the reader claims for it.
@@ -33,7 +33,8 @@ constants:
   c: 2.99792458e10
 """
 
-const _FAB_PREAMBLE = "FAB ((8, (64 11 52 0 1 12 0 1023)),(8, (8 7 6 5 4 3 2 1)))"
+const _FAB_PREAMBLE = Dict(Float64 => "FAB ((8, (64 11 52 0 1 12 0 1023)),(8, (8 7 6 5 4 3 2 1)))",
+                           Float32 => "FAB ((8, (32 8 23 0 1 9 0 127)),(4, (4 3 2 1)))")
 
 _boxstr(lo, hi) = "((" * join(lo, ",") * ") (" * join(hi, ",") * ") (0,0,0))"
 
@@ -51,7 +52,7 @@ end
 
 """
     write_amrex_plotfile(dir, fields, levels; domain_lo, domain_hi, time, ref_ratio,
-                         value, metadata=nothing)
+                         value, metadata=nothing, precision=Float64, ghost=0)
 
 Write a synthetic AMReX plotfile into `dir`.
 
@@ -60,6 +61,8 @@ Write a synthetic AMReX plotfile into `dir`.
 * `value(name, x, y, z)` — the value of component `name` at the physical cell centre.
 * `metadata` — when given, also write it verbatim as `metadata.yaml`, which is what makes
   the plotfile a *Quokka* one as far as detection is concerned.
+* `precision` is the type of the stored numbers; `ghost` layers of cells around every box
+  hold the value -1e30, which must never reach a column.
 
 Returns `dir`.
 """
@@ -70,7 +73,8 @@ function write_amrex_plotfile(dir::String, fields::Vector{String},
                               time::Float64=0.0,
                               ref_ratio::Vector{Int}=fill(2, length(levels)-1),
                               value::Function,
-                              metadata::Union{Nothing,String}=nothing)
+                              metadata::Union{Nothing,String}=nothing,
+                              precision::DataType=Float64, ghost::Int=0)
     ispath(dir) && rm(dir; recursive=true)
     mkpath(dir)
     ncomp = length(fields); nlev = length(levels); finest = nlev - 1
@@ -106,7 +110,7 @@ function write_amrex_plotfile(dir::String, fields::Vector{String},
             end
         end
         println(hdr, "Level_$(L-1)/Cell")
-        _write_amrex_level(dir, L-1, lv, fields, dxs[L], domain_lo, value)
+        _write_amrex_level(dir, L-1, lv, fields, dxs[L], domain_lo, value, precision, ghost)
     end
     write(joinpath(dir, "Header"), String(take!(hdr)))
     metadata === nothing || write(joinpath(dir, "metadata.yaml"), metadata)
@@ -116,7 +120,8 @@ end
 fill_steps(nlev::Int) = zeros(Int, nlev)
 
 function _write_amrex_level(dir::String, L::Int, lv::AMReXTestLevel, fields::Vector{String},
-                            dx::NTuple{3,Float64}, domain_lo::NTuple{3,Float64}, f::Function)
+                            dx::NTuple{3,Float64}, domain_lo::NTuple{3,Float64}, f::Function,
+                            precision::DataType, ghost::Int)
     ldir = joinpath(dir, "Level_$L"); mkpath(ldir)
     ncomp = length(fields)
     offsets = Int[]
@@ -125,26 +130,25 @@ function _write_amrex_level(dir::String, L::Int, lv::AMReXTestLevel, fields::Vec
     open(joinpath(ldir, "Cell_D_00000"), "w") do io
         for (bi, (lo, hi)) in enumerate(lv.boxes)
             push!(offsets, position(io))
-            write(io, _FAB_PREAMBLE * _boxstr(collect(lo), collect(hi)) * " $ncomp\n")
+            write(io, _FAB_PREAMBLE[precision] * _boxstr(collect(lo) .- ghost, collect(hi) .+ ghost) * " $ncomp\n")
             n = ntuple(d -> hi[d] - lo[d] + 1, 3)
             for (ci, name) in enumerate(fields)
-                v = Vector{Float64}(undef, prod(n))
-                m = 0
+                v = fill(precision(-1e30), n .+ 2ghost)
+                inner = @view v[ghost+1:ghost+n[1], ghost+1:ghost+n[2], ghost+1:ghost+n[3]]
                 for k in 1:n[3], j in 1:n[2], i in 1:n[1]
                     x = domain_lo[1] + (lo[1] - lv.prob_lo[1] + i - 0.5) * dx[1]
                     y = domain_lo[2] + (lo[2] - lv.prob_lo[2] + j - 0.5) * dx[2]
                     z = domain_lo[3] + (lo[3] - lv.prob_lo[3] + k - 0.5) * dx[3]
-                    m += 1
-                    v[m] = f(name, x, y, z)
+                    inner[i, j, k] = f(name, x, y, z)
                 end
-                mins[ci, bi] = minimum(v); maxs[ci, bi] = maximum(v)
+                mins[ci, bi] = minimum(inner); maxs[ci, bi] = maximum(inner)
                 write(io, v)                            # native little-endian, i fastest
             end
         end
     end
     nb = length(lv.boxes)
     h = IOBuffer()
-    println(h, 1); println(h, 1); println(h, ncomp); println(h, 0)
+    println(h, 1); println(h, 1); println(h, ncomp); println(h, ghost)
     println(h, "(", nb, " 0")
     for (lo, hi) in lv.boxes; println(h, _boxstr(collect(lo), collect(hi))); end
     println(h, ")")
@@ -163,10 +167,12 @@ end
 
 """
     write_amrex_particles(plotdir, ptype, positions, extra; extra_names, int_extra=…,
-                          int_names=…, is_checkpoint=true, fields_yaml=nothing)
+                          int_names=…, is_checkpoint=true, fields_yaml=nothing,
+                          ids=1:N, cpus=zeros(Int, N), packed=false, precision=Float64)
 
-Write one AMReX `Version_Two_Dot_Zero_double` particle container: all particles in a
-single grid on level 0. `positions` is `3 × N`, `extra` is `nreal_extra × N`.
+Write one AMReX particle container: all particles in a single grid on level 0. `positions`
+is `3 × N`, `extra` is `nreal_extra × N`. The version is `Version_Two_Dot_Zero`, with id and
+cpu as they are, or with `packed=true` `Version_Two_Dot_One`, which packs both into 64 bits.
 """
 function write_amrex_particles(plotdir::String, ptype::String,
                                positions::Matrix{Float64}, extra::Matrix{Float64};
@@ -174,14 +180,16 @@ function write_amrex_particles(plotdir::String, ptype::String,
                                int_extra::Matrix{Int32}=zeros(Int32, 0, size(positions, 2)),
                                int_names::Vector{String}=String[],
                                is_checkpoint::Bool=true,
-                               fields_yaml::Union{Nothing,String}=nothing)
+                               fields_yaml::Union{Nothing,String}=nothing,
+                               ids=1:size(positions, 2), cpus=zeros(Int, size(positions, 2)),
+                               packed::Bool=false, precision::DataType=Float64)
     dir = joinpath(plotdir, ptype); mkpath(joinpath(dir, "Level_0"))
     np = size(positions, 2)
     nreal = 3 + size(extra, 1)
     nint = is_checkpoint ? 2 + size(int_extra, 1) : 0
 
     h = IOBuffer()
-    println(h, "Version_Two_Dot_Zero_double")
+    println(h, "Version_Two_Dot_", packed ? "One" : "Zero", "_", precision === Float32 ? "single" : "double")
     println(h, 3)
     println(h, length(extra_names))
     for n in extra_names; println(h, n); end
@@ -199,15 +207,15 @@ function write_amrex_particles(plotdir::String, ptype::String,
         if nint > 0                                     # ints first, interleaved
             buf = Vector{Int32}(undef, nint * np)
             for i in 1:np
-                buf[(i-1)*nint + 1] = Int32(i)          # id
-                buf[(i-1)*nint + 2] = Int32(0)          # cpu
+                buf[(i-1)*nint + 1], buf[(i-1)*nint + 2] =
+                    packed ? _pack_amrex_id(ids[i], cpus[i]) : (Int32(ids[i]), Int32(cpus[i]))
                 for c in 1:size(int_extra, 1)
                     buf[(i-1)*nint + 2 + c] = int_extra[c, i]
                 end
             end
             write(io, buf)
         end
-        buf = Vector{Float64}(undef, nreal * np)
+        buf = Vector{precision}(undef, nreal * np)
         for i in 1:np
             for d in 1:3; buf[(i-1)*nreal + d] = positions[d, i]; end
             for c in 1:size(extra, 1); buf[(i-1)*nreal + 3 + c] = extra[c, i]; end
@@ -216,4 +224,11 @@ function write_amrex_particles(plotdir::String, ptype::String,
     end
     fields_yaml === nothing || write(joinpath(dir, "Fields.yaml"), fields_yaml)
     return dir
+end
+
+# AMReX_Particle.H: the sign of the id (1 = positive), 39 bits of its size, 24 bits of the cpu;
+# written as the upper and the lower 32 bits.
+function _pack_amrex_id(id::Integer, cpu::Integer)
+    bits = UInt64(id > 0) << 63 | UInt64(abs(id)) << 24 | UInt64(cpu)
+    return reinterpret(Int32, UInt32(bits >> 32)), reinterpret(Int32, UInt32(bits & 0xffffffff))
 end

@@ -1,27 +1,28 @@
 # ====================================================================================
-# Quokka reader (reader_quokka.jl) — the code layer on top of the AMReX container
+# Quokka reader (reader_quokka.jl): the code layer on top of the AMReX container
 #
 # Quokka (Wibking & Krumholz 2022) writes plain AMReX plotfiles, so everything about the
-# *container* — Header, Cell_H, FABs, particle records, AMR levels, leaf extraction — is
+# *container* (Header, Cell_H, FABs, particle records, AMR levels, leaf extraction) is
 # handled by read_data/AMReX/reader_amrex.jl. This file adds only what is Quokka's own:
 #
-#   • `metadata.yaml`  — the units (unit_length / unit_mass / unit_time / unit_temperature)
+#   • `metadata.yaml`, the units (unit_length / unit_mass / unit_time / unit_temperature)
 #     and the code/AMReX git hashes. This is what makes a Quokka run DIMENSIONAL where a
 #     bare AMReX plotfile is not.
-#   • the component names — `gasDensity`, `x-GasMomentum`, `gasEnergy`, `gasInternalEnergy`,
-#     `radEnergy-GroupN`, `x-RadFlux-GroupN`, `scalar_N`, `x-BField`, `gpot`, … — mapped to
+#   • the component names (`gasDensity`, `x-GasMomentum`, `gasEnergy`, `gasInternalEnergy`,
+#     `radEnergy-GroupN`, `x-RadFlux-GroupN`, `scalar_N`, `x-BField`, `gpot`, …), mapped to
 #     Mera's canonical symbols, with the radiation groups and passive scalars discovered
 #     from the field list instead of hard-coded.
-#   • `<ptype>/Fields.yaml` — the DIMENSIONS of each particle component, matched to the
+#   • `<ptype>/Fields.yaml`, the DIMENSIONS of each particle component, matched to the
 #     header's component names by NAME (the YAML is alphabetically sorted, so matching by
-#     position silently relabels every field — see the note on `quokka_particle_units`).
+#     position silently relabels every field, see the note on `quokka_particle_units`).
 #
 # ── Temperature ──────────────────────────────────────────────────────────────────────
 # Quokka's hydro solver has no temperature: it is a property of the EOS and the cooling
 # module, so most runs write none. `:temperature` therefore comes from the cascade in
 # `amrex_field_spec`: a stored `temperature` field if present, else the stored internal
-# energy, else total energy minus the kinetic (and magnetic) terms — the last two needing
-# an assumed mean molecular weight `mu` (default 1.0 amu), which every log line states.
+# energy, else the stored pressure, else total energy minus the kinetic (and magnetic) terms.
+# All but the first need an assumed mean molecular weight `mu` (default 1.0 amu), which every
+# log line states.
 # `amrex_provenance(info)[:temperature]` records which branch was taken.
 # ====================================================================================
 
@@ -31,7 +32,7 @@
 #
 # A dependency-free reader for the subset of YAML Quokka writes: block mappings, block
 # sequences and plain scalars (including `.nan`, which is how a dimensionless run spells
-# "no units"). It is deliberately small — this is a metadata side-car, not a data path —
+# "no units"). It is deliberately small (this is a metadata side-car, not a data path),
 # and unknown constructs degrade to strings instead of raising.
 
 _yaml_strip_comment(s::AbstractString) = (m = match(r"(^|\s)#", s); m === nothing ? s : s[1:prevind(s, m.offset)])
@@ -117,7 +118,7 @@ end
 Parse `<plotdir>/metadata.yaml`, the side-car Quokka writes next to every plotfile:
 `quokka_version`, the Quokka and AMReX git hashes, a `units:` block, a `constants:` block,
 and whatever else the problem generator recorded. Returns an empty `Dict` when the file is
-absent. `.nan` — how a dimensionless run spells "no units" — comes back as `NaN`.
+absent. `.nan`, how a dimensionless run spells "no units", comes back as `NaN`.
 """
 function read_quokka_metadata(plotdir::String)
     fn = joinpath(plotdir, "metadata.yaml")
@@ -131,7 +132,7 @@ function read_quokka_metadata(plotdir::String)
     end
 end
 
-# A unit value of NaN / 0 / missing means "this run is in whatever units it likes" — the
+# A unit value of NaN / 0 / missing means "this run is in whatever units it likes": the
 # only safe reading is 1, i.e. code units, exactly as for a bare AMReX plotfile.
 function _quokka_unit(units, key::String, default::Float64=1.0)
     units isa AbstractDict || return default
@@ -165,7 +166,7 @@ Known keys (`k_B`, `G`, `c`, …) update the matching fields; aliases (`kB`/`k_B
 `amu`/`m_u`) stay in sync. Unknown keys are ignored here (kept in the stash for callers).
 
 This matters for `UnitSystem::CONSTANTS`, where Quokka sets all four `unit_*` to NaN and
-the real physics lives only in this block — without it, temperature reconstruction would
+the real physics lives only in this block: without it, temperature reconstruction would
 use Mera's default `kB` against a dimensionless energy density.
 """
 function _quokka_apply_constants!(constants, meta_constants)
@@ -305,9 +306,8 @@ function quokka_particle_units(plotdir::String, ptype::String)
             base = replace(name, r"_\d+$" => "")
             dims = get(y, base, nothing)
         end
-        (dims isa AbstractVector && length(dims) >= 4) || continue
-        vals = ntuple(i -> dims[i] isa Number ? Int(dims[i]) : 0, 4)
-        out[_amrex_sanitize(name)] = vals
+        (dims isa AbstractVector && length(dims) >= 4 && all(e -> e isa Real && isinteger(e), dims[1:4])) || continue
+        out[_amrex_sanitize(name)] = ntuple(i -> Int(dims[i]), 4)
     end
     return out
 end
@@ -359,8 +359,8 @@ Read a Quokka plotfile's metadata into a Mera `InfoType` (`simcode = "Quokka"`).
 may be the plotfile directory itself or the run directory holding `plt<output>` with any
 zero-padding, so `getinfo(145664, "run1/")` finds `run1/plt0145664`.
 
-**Units** come from `metadata.yaml`. Quokka records four factors — `unit_length` [cm],
-`unit_mass` [g], `unit_time` [s], and `unit_temperature` [K] — plus a `constants:` block
+**Units** come from `metadata.yaml`. Quokka records four factors (`unit_length` [cm],
+`unit_mass` [g], `unit_time` [s], and `unit_temperature` [K]) plus a `constants:` block
 (`k_B`, `G`, `c`, and radiation constants when present). A dimensionless run
 (`UnitSystem::CONSTANTS`) writes `.nan` for all four units; those are read as 1 (code
 units), and the physics then lives in `constants:`, which is overlaid onto
@@ -426,7 +426,7 @@ function getinfo_quokka(output::Int, path::String; gamma=nothing, mu::Real=1.0,
                          :particle_units => Dict{String,Any}(
                              pt => quokka_particle_units(plotdir, pt)
                              for pt in amrex_particle_types(plotdir))))
-    # createconstants! inside _amrex_finish_info! resets to defaults — re-apply the file.
+    # createconstants! inside _amrex_finish_info! resets to defaults, so apply the file again.
     _quokka_apply_constants!(info.constants, file_constants)
     if verbose
         _amrex_print_info(info, pf, spec)
@@ -447,7 +447,7 @@ end
 """
     gethydro_quokka(info; kwargs...) -> HydroDataType
 
-Quokka cell data. Identical to [`gethydro_amrex`](@ref) — Quokka's plotfiles *are* AMReX
+Quokka cell data. Identical to [`gethydro_amrex`](@ref): Quokka's plotfiles *are* AMReX
 plotfiles; only the field translation differs, and `info` already carries it.
 """
 gethydro_quokka(info::InfoType; kwargs...) = gethydro_amrex(info; kwargs...)

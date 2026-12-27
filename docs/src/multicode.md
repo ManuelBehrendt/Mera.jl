@@ -28,7 +28,7 @@ It is development work, not part of any 1.x release. Install it with:
 | **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
 | **GADGET**, GIZMO | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
 | **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | real run (AGORA), format fixtures | [AREPO](arepo_reader.md) |
-| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real run (Sedov), format fixtures | [AMReX / Quokka](amrex_reader.md) |
+| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real runs (Sedov; yt samples of Nyx and Orion), format fixtures | [AMReX / Quokka](amrex_reader.md) |
 
 GADGET and AREPO are different codes, one smoothed-particle, one moving-mesh, but they write the
 same HDF5 snapshot layout, so one reader serves both and each has its own page for what differs.
@@ -65,8 +65,8 @@ and `:output_files` say what [`simulationrecord`](@ref), [`timeseries`](@ref) an
 reader for: the physics of the run, the files that define it, the list of its outputs, and the files of
 one output.
 
-AMReX/BoxLib is the container used by Quokka, and by Castro, Nyx and WarpX, so one reader opens
-several codes at once.
+AMReX/BoxLib is the container used by Quokka, and by Castro, MAESTROeX, Nyx, Orion and WarpX, so one
+reader opens several codes at once.
 
 Data is loaded **per type**, exactly as for RAMSES: [`gethydro`](@ref) always, and
 [`getparticles`](@ref) where the code wrote particles (PLUTO). Only what a code actually stored is
