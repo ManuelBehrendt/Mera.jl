@@ -15,7 +15,7 @@ part = getparticles(info, families=[1,2,3])        # collisionless only
 c = contamination(part, halo_pos, r200; range_unit=:kpc)
 
 c.clean            # false ⇒ do not quote anything from this region
-c.conclusive       # false ⇒ "clean" only means nothing was FOUND — see below
+c.conclusive       # false ⇒ "clean" only means nothing was FOUND, see below
 c.d_over_radius    # nearest boundary particle, in units of the radius
 c.n_lowres         # how many are actually inside
 c.families         # which PartTypes were classified high-res vs boundary
@@ -149,7 +149,7 @@ length of the very same cell. Where the run wrote `GFM_CoolingRate` (Mera's `:co
 
 ```julia
 getvar(gas, :t_cool, :Myr)      # (ρu) / (|Λ| n_H²)
-getvar(gas, :l_cool, :pc)       # c_s · t_cool — where thermal instability fragments gas
+getvar(gas, :l_cool, :pc)       # c_s · t_cool, where thermal instability fragments gas
 resolved = getvar(gas, :cellsize, :pc) .< getvar(gas, :l_cool, :pc)
 ```
 
@@ -224,7 +224,7 @@ snapshot without either being wrong:
 
 ```julia
 clumping(gas)                                # cell-by-cell, volume-weighted
-clumping(gas; grid=13.7, grid_unit=:kpc)     # fixed grid — the published form
+clumping(gas; grid=13.7, grid_unit=:kpc)     # fixed grid, the published form
 clumping(gas; mask=getvar(gas,:cellsize,:pc) .< 500)   # resolution-restricted
 ```
 

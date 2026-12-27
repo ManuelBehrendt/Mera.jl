@@ -68,7 +68,7 @@ path = "/data/pluto_sedov3d"
 
 info = getinfo(5, path); gas = gethydro(info)              # 1. load (auto-detects PLUTO)
 
-extrema(getvar(gas, :rho))                                 # 2. inspect — getvar works unchanged
+extrema(getvar(gas, :rho))                                 # 2. inspect, getvar works unchanged
 getvar(gas, :cellsize)[1]                                  #    = boxlen / 2^level
 msum(gas)                                                  #    total mass (code units)
 

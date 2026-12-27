@@ -172,7 +172,7 @@ came out biased low. It now engages automatically, `sfr_snapshot(stars).mass_fie
 
 ```julia
 getvar(gas, :rho, :g_cm3)        # physical density
-getvar(gas, :T, :K)              # temperature [K] — matches the official TNG formula
+getvar(gas, :T, :K)              # temperature [K], matches the official TNG formula
                                  # (bare `getvar(gas, :T)` is code units, as for :p/:cs)
 getvar(gas, :metallicity)        # metal mass fraction M_Z/M_tot
 getvar(gas, :metallicity, :Zsun) # the same, in units of solar metallicity
@@ -252,7 +252,7 @@ tessellation into a plain `Nx×Ny×Nz` array, for an FFT, a power spectrum, or e
 that expects a regular grid:
 
 ```julia
-covering_grid_memory(gas, [:rho, :T]; lmax=8)            # check the size first — a uniform
+covering_grid_memory(gas, [:rho, :T]; lmax=8)            # check the size first, a uniform
 cg = covering_grid(gas, [:rho, :T], [:g_cm3, :K]; lmax=8) # grid is dense and can dwarf the mesh
 cg[:rho]                                                  # the 3-D array
 ```

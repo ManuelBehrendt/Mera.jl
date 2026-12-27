@@ -75,7 +75,7 @@ snapshot's own `/Config` group:
 
     ```julia
     t = getlogs(info, :sfr; colnames=[:a, :m_expected, :sfr_total, :sfr_active, :m_stars, :cum])
-    t.colnames_verified      # true — you asserted these
+    t.colnames_verified      # true, you asserted these
     ```
 
 ## Truncation and restarts
@@ -93,7 +93,7 @@ loop. Mera counts the occurrences in `restarts` and, by default, keeps the last 
 time:
 
 ```julia
-t = getlogs(info, :sfr)                   # dedupe=:last (default) — `a` comes back monotonic
+t = getlogs(info, :sfr)                   # dedupe=:last (default), `a` comes back monotonic
 raw = getlogs(info, :sfr; dedupe=:none)   # the rows exactly as written
 t.restarts                                # backward STEPS (rows below their predecessor)
 t.restart_events                          # turnarounds (maximal descending runs)
@@ -104,7 +104,7 @@ t.restart_events                          # turnarounds (maximal descending runs
 
 ```julia
 t = getlogs(info, :sfr)
-t.restart_a            # e.g. [0.28, 0.37] — the run was resumed at these scale factors
+t.restart_a            # e.g. [0.28, 0.37], the run was resumed at these scale factors
 vlines!(ax, t.restart_a)
 ```
 

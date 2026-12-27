@@ -128,7 +128,7 @@ the valid ones.
     default is also code units:
 
     ```julia
-    filterdata(gas, Above(:T, 1e5))              # 1e5 in CODE units — probably not what you meant
+    filterdata(gas, Above(:T, 1e5))              # 1e5 in CODE units, probably not what you meant
     filterdata(gas, Above(:T, 1e5; unit=:K))     # 1e5 K
     ```
 
@@ -352,7 +352,7 @@ forming galaxy:
 
 ```julia
 dm = getparticles_gadget(info; families=[1]); st = getparticles_gadget(info; families=[4])
-# scatter getvar(dm,:x) vs getvar(dm,:y), and the stars — or project with a finer lmax/res
+# scatter getvar(dm,:x) vs getvar(dm,:y), and the stars, or project with a finer lmax/res
 ```
 
 ## Gas analysis (AREPO / IllustrisTNG)
