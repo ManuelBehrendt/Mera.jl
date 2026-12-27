@@ -290,10 +290,11 @@ fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
   and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
 * sinks — when the output has a sink catalogue, the dashboard gives their number and mass and the
   plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
-* `particle_subsample` — for **very large particle runs**, read only ~this fraction of the particle
-  CPU files (e.g. `0.1`); RAMSES balances ~equal particles per CPU, so this reads ~that fraction of
-  particles (skipping whole files → cuts I/O & memory). The particle census, masses and SFR are then
-  scaled up by 1/fraction and flagged approximate. (Gas is bounded separately by `budget`/`lmax`.)
+* `particle_subsample`: for very large runs, read only this fraction of the particle files, e.g. `0.1`
+  for every tenth one. That saves time and memory. The numbers of particles, their masses and the SFR
+  are then scaled up and marked as estimates. Each file holds one part of the box, so the estimate is
+  rough: in a run with few files, or with all its stars in one galaxy, it can be off by a large factor.
+  (Gas is bounded separately by `budget`/`lmax`.)
 
 When a particle file is present, the budget includes the stellar and dark-matter mass and the current
 star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@ref)); these are exact
@@ -435,9 +436,8 @@ function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
     end
 
     # --- particles (read once, when wanted & present): budget + face-on stellar / dark-matter Σ maps.
-    # For very large particle runs, `particle_subsample < 1` reads only ~that fraction of CPU files
-    # (skipping whole files → cuts I/O & memory); extensive quantities are then scaled up by 1/fraction
-    # and flagged approximate (RAMSES balances ~equal particles per CPU, so the estimate is unbiased).
+    # For very large particle runs, `particle_subsample < 1` reads only that fraction of the files, which
+    # saves time and memory; numbers, masses and rates are then scaled up and marked as estimates.
     parts = nothing
     gas_in_particles = want.hydro && !info.hydro       # GADGET, AREPO: the gas is a particle type
     if info.particles && (want.stars || want.dm || gas_in_particles)
