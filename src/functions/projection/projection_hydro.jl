@@ -1957,7 +1957,7 @@ end
 
 Centre-only deposit kernel for off-axis projections (`binning=:cic`/`:ngp`): each rotated
 cell centre lands on its nearest pixel (`:ngp`) or is spread bilinearly over the 4
-surrounding pixels (`:cic`). Fast preview quality — cells wider than a pixel leave
+surrounding pixels (`:cic`). Fast preview quality: cells wider than a pixel leave
 speckle/moiré; the footprint-aware kernels below fix that. Exactly weight-conserving.
 Internal; see the "Off-axis Projection: How It Works Internally" docs page.
 """
@@ -2082,7 +2082,7 @@ cube is split into `ns³` sub-points (`ns = ⌈cellsize/pixel⌉`, capped at `nm
 sub-point rotated into the camera frame and CIC-deposited with weight `1/ns³`; cells
 coarser than the cap deposit each sub-cube as a footprint-sized top-hat, so the camera
 plane tiles without holes at any viewing angle. Converges to the `:exact` kernel.
-Per-cell contributions sum to exactly 1 — the kernel is weight-conserving by construction.
+Per-cell contributions sum to exactly 1: the kernel is weight-conserving by construction.
 Threaded over contiguous cell chunks of similar work into per-thread grids (summed at the end).
 Internal; see the "Off-axis Projection: How It Works Internally" docs page.
 """
@@ -2403,7 +2403,7 @@ end
 Analytic deposit kernel for off-axis projections (`binning=:exact`): for every pixel a
 cell covers, the line-of-sight **chord length** through the rotated cube is integrated
 over the pixel area (polygon clipping against the six cube faces), i.e. the true column
-integral — the fidelity reference the other kernels are compared against. Sub-pixel
+integral, the fidelity reference the other kernels are compared against. Sub-pixel
 cells fall back to a CIC 4-pixel stencil. Weight-conserving; threaded like `:overlap`.
 Internal; see the "Off-axis Projection: How It Works Internally" docs page.
 """

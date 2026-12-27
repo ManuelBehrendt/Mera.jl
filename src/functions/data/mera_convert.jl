@@ -405,7 +405,7 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         
         if isa(e, OutOfMemoryError)
             # Critical memory error - system is in dangerous state
-            safe_println("  ✗ OUT OF MEMORY: $(basename(old_path)) - Consider reducing thread count or processing in smaller batches")
+            safe_println("  ✗ OUT OF MEMORY: $(basename(old_path)). Consider fewer threads or smaller batches")
         else
             # General conversion error - log for debugging
             safe_println("  ✗ FAILED to convert $(basename(old_path)): $(sprint(showerror, e))")
@@ -840,7 +840,7 @@ function batch_convert_mera(input_dir::String, output_dir::String,
             if check_safety_margin_violation(safety_margin)
                 Threads.atomic_add!(safety_violations, 1)  # Count violation
                 current_usage = get_memory_usage_percentage()
-                @warn "Safety margin violation detected ($(round(current_usage, digits=1))% > $(round(safety_limit, digits=1))%) - file $i/$(length(target_files))"
+                @warn "Safety margin violation detected ($(round(current_usage, digits=1))% > $(round(safety_limit, digits=1))%), file $i/$(length(target_files))"
                 GC.gc()  # Force garbage collection to recover memory
             end
         end
@@ -895,7 +895,7 @@ function batch_convert_mera(input_dir::String, output_dir::String,
         elseif violation_rate > 10
             safe_println("Recommendation: Reduce thread count by 25% or increase safety margin to 0.85")
         else
-            safe_println("Recommendation: Minor adjustment - consider reducing thread count by 1-2")
+            safe_println("Recommendation: Minor adjustment, consider reducing thread count by 1 or 2")
         end
     else
         safe_println("\n✅ No safety margin violations detected during conversion.")

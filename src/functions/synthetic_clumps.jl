@@ -12,8 +12,8 @@
 #
 #  Exported API: `synthetic_clumps`, `save_synthetic_clumps`, `load_synthetic_clumps`.
 #  Used by `test/54_clumpfind_synthetic_tests.jl` (accuracy assertions, CI, no data) and
-#  by `docs/make_clumpfind_figures.jl` (documentation figures). See the "Clump Finding —
-#  Synthetic Example" docs page.
+#  by `docs/make_clumpfind_figures.jl` (documentation figures). See the page
+#  "Clump Finding: Synthetic Example" of the documentation.
 # =====================================================================================
 
 # ---- ground-truth clump population --------------------------------------------------
@@ -207,29 +207,29 @@ end
     synthetic_clumps(; seed=1, lmax=7, background=:floor, noise=0.0,
                        disk_amp=14.0, disk_hr=0.22, disk_hz=0.10) -> NamedTuple
 
-Build a reproducible, **data-free** 3-D Mera test bench with a known clump population — no
+Build a reproducible, **data-free** 3-D Mera test bench with a known clump population, no
 simulation files required. Returns `(; gas, particles, truth, info, true_label)`:
 
-* `gas`        — a [`HydroDataType`](@ref): eight Gaussian density clumps spread through the
+* `gas`: a [`HydroDataType`](@ref) with eight Gaussian density clumps spread through the
   `2^lmax`³ volume (box = 1 kpc), with per-cell velocities and pressure.
-* `particles`  — a [`PartDataType`](@ref): one particle bag per clump plus a two-component
+* `particles`: a [`PartDataType`](@ref) with one particle bag per clump plus a two-component
   kinematic stream (for [`PhaseSpaceFoF`](@ref)).
-* `truth`      — the ground-truth catalog (`id, name, kind, pos, mass, width, vsig, bound`).
-* `true_label` — `true_label(x,y,z)::Int`, the dominant clump id at a position (0 = background).
+* `truth`: the ground-truth catalog (`id, name, kind, pos, mass, width, vsig, bound`).
+* `true_label`: `true_label(x,y,z)::Int`, the dominant clump id at a position (0 = background).
 
 The data and all finders are fully **three-dimensional**; the clumps sit at different `z`,
 including a touching pair and a kinematically-hot unbound clump. The same eight clumps can
 be embedded in different environments to test how well a finder separates them from the floor:
 
-* `background=:floor` (default) — a flat low background; clumps are isolated islands.
-* `background=:galaxy` — clumps embedded in a smooth exponential ISM disk (`disk_amp`,
+* `background=:floor` (default): a flat low background; clumps are isolated islands.
+* `background=:galaxy`: clumps embedded in a smooth exponential ISM disk (`disk_amp`,
   radial/vertical scales `disk_hr`/`disk_hz`) whose inner region is itself elevated, so a
   fixed low threshold captures the diffuse disk as a spurious structure.
-* `noise>0` — multiplicative log-normal per-cell fluctuations (turbulent ISM); `noise` is
+* `noise>0`: multiplicative log-normal per-cell fluctuations (turbulent ISM); `noise` is
   the dispersion of `ln ρ` (e.g. `0.2`).
 
 Either non-default option fills the **whole** grid (use `lmax=6` to keep it fast). The clump
-ground truth is unchanged — the background is labelled 0, so a finder that absorbs the floor
+ground truth is unchanged: the background is labelled 0, so a finder that absorbs the floor
 into its clumps is penalised by [`clump_recovery`](@ref).
 
 ```julia
@@ -238,7 +238,7 @@ cat = clumpfind(F.gas, ThresholdFoF(:rho; threshold=5.0, linking_length=2.0/2^7)
 ```
 
 See also [`save_synthetic_clumps`](@ref), [`load_synthetic_clumps`](@ref), and the
-"Clump Finding — Synthetic Example" documentation page.
+"Clump Finding: Synthetic Example" documentation page.
 """
 function synthetic_clumps(; seed=1, lmax=_LMAX, background::Symbol=:floor, noise::Real=0.0,
                             disk_amp::Real=14.0, disk_hr::Real=0.22, disk_hz::Real=0.10)
@@ -284,7 +284,7 @@ save_synthetic_clumps(path::AbstractString="."; seed::Int=1) = _write_synthetic_
 function _write_synthetic_clumps(fn, seed)
     F = synthetic_clumps(seed=seed)
     mkpath(dirname(abspath(fn)))
-    readme = "Mera synthetic clump test field — see the Clump Finding — Synthetic Example docs"
+    readme = "Mera synthetic clump test field, see the page Clump Finding: Synthetic Example of the documentation"
     entries = ("gas" => F.gas, "particles" => F.particles, "truth" => F.truth, "readme" => readme)
     return _write_jld2(fn, entries; compress=JLD2Lz4.Lz4Filter())
 end

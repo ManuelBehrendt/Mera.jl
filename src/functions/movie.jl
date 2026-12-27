@@ -46,12 +46,12 @@ end
              time_unit=:Myr, verbose=true) -> MeraMovie
 
 Project `quantity` for every output of a simulation and collect the maps into a
-[`MeraMovie`](@ref) — the frames of a movie of the run evolving. Like [`timeseries`](@ref) it
+[`MeraMovie`](@ref), the frames of a movie of the run evolving. Like [`timeseries`](@ref) it
 loads **one snapshot at a time** (RAM-safe) and discovers outputs the same way (RAMSES or
 `mera_files`).
 
 Axis-aligned by default (`direction=:z`); for an **off-axis** movie use any
-of projection's view controls — a `los`/`up` (e.g. from [`face_on`](@ref)/[`edge_on`](@ref)),
+of projection's view controls: a `los`/`up` (e.g. from [`face_on`](@ref)/[`edge_on`](@ref)),
 the angles `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`, with `angle_unit`),
 or `axis=:angmom` to auto-orient face-on. `res`/`pxsize`/`lmax` and the region keywords cut
 cost per frame.
@@ -62,7 +62,7 @@ first frame's extent is recorded, and a size change between snapshots stops the 
 `fov`/`fov_unit` (with `aperture=:circle|:square`) to select a fixed sphere about `center`,
 exactly as [`rotation_sequence`](@ref) does, so every frame shares one window.
 
-**Moving the camera** — two different movies, and neither invents a frame; every one is a real
+**Moving the camera.** There are two different movies, and neither invents a frame; every one is a real
 projection from a real viewpoint:
 
 * `angles` sweeps that whole list at **every** snapshot, giving `outputs x angles` frames:
@@ -425,18 +425,18 @@ colormap. In the picture x runs to the right and y upwards, as in a plot.
 The labels are printed (when `verbose`) and, when `annotate=true`, **burned onto the frames**
 with a built-in bitmap font (no font dependency). Control the look:
 
-- `tag_scale` — font size: `:auto` (default, scales with the frame) or an integer.
-- `tag_position` — `:topleft` (default), `:topright`, `:bottomleft`, `:bottomright`, or an
+- `tag_scale`: font size, `:auto` (default, scales with the frame) or an integer.
+- `tag_position`: `:topleft` (default), `:topright`, `:bottomleft`, `:bottomright`, or an
   explicit `(row, col)` pixel.
-- `tag_color` — `:white` (default), `:yellow`, `:red`, `:cyan`, `:green`, `:black`, an `RGB`,
+- `tag_color`: `:white` (default), `:yellow`, `:red`, `:cyan`, `:green`, `:black`, an `RGB`,
   or an `(r,g,b)` tuple.
 
 **Scratch frames.** Set `save_frames` to a directory to also write each rendered frame as
 `frame_00001.png`, … in it (the directory is created). Those PNGs can be re-assembled later
-with [`moviefromframes`](@ref) — or fed to `ffmpeg` for an MP4.
+with [`moviefromframes`](@ref), or fed to `ffmpeg` for an MP4.
 
 **Persisting the movie object.** A `file` ending in `.jld2` stores the whole `MeraMovie`
-(the numeric frames + metadata) to a JLD2 file instead of encoding a GIF — reload it with
+(the numeric frames + metadata) to a JLD2 file instead of encoding a GIF. Reload it with
 [`loadmovie`](@ref). Same Julia-native way [`savemap`](@ref) persists a map;
 nothing is re-rendered, so it round-trips exactly.
 

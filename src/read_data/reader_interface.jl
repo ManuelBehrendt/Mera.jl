@@ -90,7 +90,7 @@ Wrap a function in a closure if it does not accept the full keyword set. The pub
 entry points also pass any EXTRA user keywords through to the frontend (e.g.
 `getparticles(info; families=[0])` reaches `getparticles_gadget`), so a frontend with
 code-specific options just declares them; unknown keywords raise its MethodError.
-A capability left `nothing` marks the code as not supporting it — the public entry
+A capability left `nothing` marks the code as not supporting it: the public entry
 points then raise a clear error, `supports` returns `false`, and the docs capability
 matrix shows a gap. `detect` (optional) is tried by `detect_simcode` before the
 built-in detection chain.
@@ -217,7 +217,7 @@ end
 
 Whether the reader that produced `info` provides the entry point `what`
 (one of `:info, :hydro, :particles, :gravity, :rt, :clumps`). This is a
-capability of the READER, not of the snapshot — e.g. `supports(info, :hydro)`
+capability of the READER, not of the snapshot, e.g. `supports(info, :hydro)`
 is `true` for any RAMSES run even if that run wrote no hydro files.
 
 ```julia

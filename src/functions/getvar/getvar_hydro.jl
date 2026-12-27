@@ -838,7 +838,7 @@ function get_data(  dataobject::HydroDataType,
             elseif i in column_names                       # already cell-centred (manual)
                 vars_dict[i] = select(masked_data, i) .* selected_unit
             else
-                error("getvar :$i needs the magnetic field — load an MHD run (face fields " *
+                error("getvar :$i needs the magnetic field. Load an MHD run (face fields " *
                       ":$(faces[1])/:$(faces[2])); the default gethydro(info) (:all) reads them.")
             end
 

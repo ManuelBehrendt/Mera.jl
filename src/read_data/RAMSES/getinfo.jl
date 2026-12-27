@@ -437,7 +437,7 @@ function readhydrofile1!(dataobject::InfoType)
         # No hydro descriptor (older RAMSES MHD): match yt's heuristic — a 3D run with
         # nvar ≥ 11 is MHD (the CT module silently adds 3 to nvar). B faces at 5–10,
         # thermal pressure at 11. (Regression-safe: non-MHD test runs all have nvarh ≤ 8.)
-        @info "Mera: no hydro descriptor and nvarh=$nvarh (≥11) on a 3D run — assuming a RAMSES " *
+        @info "Mera: no hydro descriptor and nvarh=$nvarh (≥11) on a 3D run, assuming a RAMSES " *
               "MHD layout (B faces at 5–10, pressure at 11). If this is hydro with ≥6 passive " *
               "scalars instead, the names are positional (:var6…)."
         variable_list = _mhd_nodescriptor_varlist(nvarh)

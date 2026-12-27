@@ -320,7 +320,7 @@ It supports both cell-based and point-based selection modes for precise boundary
 - `height::Real=0.`: Total cylinder height (extends ±height/2 from center plane)
 - `center::CenterType=[0., 0., 0.]`: Cylinder center position
 - `range_unit::Symbol=:standard`: Units (:standard, :kpc, :Mpc, etc.)
-- `direction::Symbol=:z`: Cylinder axis orientation — only `:z` is implemented (`:x`/`:y` raise an error); for arbitrary orientations use the value-type `cylinder(r, h; axis=…)` region
+- `direction::Symbol=:z`: Cylinder axis orientation, only `:z` is implemented (`:x`/`:y` raise an error); for arbitrary orientations use the value-type `cylinder(r, h; axis=…)` region
 - `cell::Bool=true`: Cell-based (true) vs point-based (false) selection mode
 - `inverse::Bool=false`: Select outside the region instead of inside
 - `periodic=false`: Wrap the region around the box faces. `true` applies to all three axes;
@@ -370,7 +370,7 @@ function subregioncylinder(dataobject::HydroDataType;
     # a centre was never given -> the region lands at the box corner: say so once
     _region_corner_hint(:cylinder, center; shell=false, verbose=verbose)
     if radius == 0. || height == 0.
-        error("[Mera]: subregion(:cylinder) needs a nonzero `radius` and `height` — got " *
+        error("[Mera]: subregion(:cylinder) needs a nonzero `radius` and `height`, got " *
               "radius = $(radius), height = $(height).")
     end
 
@@ -579,7 +579,7 @@ function subregionsphere(dataobject::HydroDataType;
     # a centre was never given -> the region lands at the box corner: say so once
     _region_corner_hint(:sphere, center; shell=false, verbose=verbose)
     if radius == 0.
-        error("[Mera]: subregion(:sphere) needs a nonzero `radius` — got radius = $(radius).")
+        error("[Mera]: subregion(:sphere) needs a nonzero `radius`, got radius = $(radius).")
     end
 
     boxlen = dataobject.boxlen

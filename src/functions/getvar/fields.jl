@@ -366,7 +366,7 @@ end
 """
     getvar_optional(kind::Symbol, vars) -> Vector{Symbol}
 
-The **optional** columns of `vars` — ones that change the *result* when present but are not
+The **optional** columns of `vars`, the ones that change the *result* when present but are not
 needed for it to work. Empty for most fields.
 
 The case this exists for is AREPO gas temperature: `getvar(gas, :T)` needs `:u`, but takes μ
@@ -376,8 +376,8 @@ The two differ by up to a factor ~2 for ionised gas, so which variant ran depend
 these, so they never make a valid load look insufficient.
 
 ```julia
-getvar_requirements(:particles, :T)   # [:u]        — what it needs
-getvar_optional(:particles, :T)       # [:ne]       — what would improve it
+getvar_requirements(:particles, :T)   # [:u]: what it needs
+getvar_optional(:particles, :T)       # [:ne]: what would improve it
 ```
 """
 function getvar_optional(kind::Symbol, vars)
@@ -398,15 +398,15 @@ end
               unit::Symbol=:standard, description::String="")
 
 Register a user-defined derived field that then behaves like any built-in `getvar`
-quantity — it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
+quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
 
-* `compute(dataobject, deps)` — your kernel. `deps` is a `Dict{Symbol,Vector}` holding the
+* `compute(dataobject, deps)`: your kernel. `deps` is a `Dict{Symbol,Vector}` holding the
   arrays of `depends_on` (already centered / masked consistently). Return the field in
   **code units**; the requested `unit` (or this field's default `unit`) is applied for you.
-* `depends_on` — the variables your kernel needs (built-in or other user fields). These are
+* `depends_on`: the variables your kernel needs (built-in or other user fields). These are
   also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the
   read-only-what-you-need logic in `project`/`quicklook`) cover your field.
-* `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`,
+* `datatypes`: a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`,
   `:particle`, `:clump`, `:sink`.
 * `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means
   code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not
@@ -435,7 +435,7 @@ function add_field(name::Symbol, compute::Function;
     deps = collect(Symbol, depends_on)
     opts = collect(Symbol, optional)
     isempty(intersect(deps, opts)) || throw(ArgumentError(
-        "add_field: $(intersect(deps, opts)) appears in both depends_on and optional — a " *
+        "add_field: $(intersect(deps, opts)) appears in both depends_on and optional. A " *
         "column is either required or optional, not both."))
     for kind in kinds
         k = _canon_kind(kind)
@@ -725,7 +725,7 @@ end
     _unknown_var_error(dataobject, v)
 
 Raised when `getvar` is asked for a name nothing can compute. Replaces a bare `KeyError`
-thrown from inside `get_data`, which named the symbol and nothing else — no indication of what
+thrown from inside `get_data`, which named the symbol and nothing else: no indication of what
 was valid, and no hint that the intended name differs only by a Greek letter.
 """
 function _unknown_var_error(dataobject, v::Symbol)
@@ -737,8 +737,8 @@ function _unknown_var_error(dataobject, v::Symbol)
         msg *= "\n  Did you mean: " * join(":" .* string.(first(near, 5)), ", ") * "?"
     end
     msg *= "\n  Stored columns: " * join(":" .* string.(sort(stored)), ", ")
-    msg *= "\n  Note the coordinate components use Greek letters — :vθ_sphere, :vϕ_cylinder — " *
-           "though the ASCII spellings (:vtheta_sphere, :vphi_cylinder) are accepted too."
+    msg *= "\n  The coordinate components use Greek letters (:vθ_sphere, :vϕ_cylinder). " *
+           "The ASCII spellings (:vtheta_sphere, :vphi_cylinder) are accepted too."
     msg *= "\n  `list_fields(obj)` reports every derived field available for this object."
     error(msg)
 end
@@ -846,12 +846,12 @@ end
 const USER_UNITS = Dict{Symbol,Float64}()
 
 """
-Solar metallicity **as a convention**, not as a measurement — `Z⊙ = 0.0127`, the value
+Solar metallicity **as a convention**, not as a measurement: `Z⊙ = 0.0127`, the value
 AREPO/GFM compiles in as `GFM_SOLAR_METALLICITY`.
 
 This number is **not stored in any snapshot or parameter file**, so it cannot be read: it has
 to be declared. Mera declares this one and says so rather than baking it in silently, because
-the choice moves published numbers substantially — the common values differ by ~50 %:
+the choice moves published numbers substantially. The common values differ by ~50 %:
 
 | source | Z⊙ |
 |---|---|
@@ -861,7 +861,7 @@ the choice moves published numbers substantially — the common values differ by
 
 `getvar(gas, :metallicity)` returns the raw **metal mass fraction** `M_Z/M_tot`;
 `getvar(gas, :metallicity, :Zsun)` divides by this constant. To use a different convention,
-re-register the unit — the value is yours to choose, and worth stating in any paper:
+re-register the unit. The value is yours to choose, and worth stating in any paper:
 
 ```julia
 add_unit(:Zsun, 1 / 0.0134)      # Asplund et al. (2009) instead
@@ -873,7 +873,7 @@ const MERA_ZSUN_GFM = 0.0127
     add_unit(name::Symbol, factor::Real)
 
 Register a custom unit: a value in code units is multiplied by `factor` to convert to this unit.
-The name then works anywhere a unit symbol is accepted — in [`add_field`](@ref) (as the field's
+The name then works anywhere a unit symbol is accepted: in [`add_field`](@ref) (as the field's
 default `unit`), and in `getvar(obj, var, name)`.
 
 ```julia

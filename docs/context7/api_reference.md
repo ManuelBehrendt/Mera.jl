@@ -109,11 +109,11 @@ add_field(name::Symbol, compute::Function; depends_on=Symbol[], datatypes=:hydro
           unit::Symbol=:standard, description::String="")
 ```
 
-Register a user-defined derived field that then behaves like any built-in `getvar` quantity — it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
+Register a user-defined derived field that then behaves like any built-in `getvar` quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
 
-  * `compute(dataobject, deps)` — your kernel. `deps` is a `Dict{Symbol,Vector}` holding the arrays of `depends_on` (already centered / masked consistently). Return the field in **code units**; the requested `unit` (or this field's default `unit`) is applied for you.
-  * `depends_on` — the variables your kernel needs (built-in or other user fields). These are also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the read-only-what-you-need logic in `project`/`quicklook`) cover your field.
-  * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`.
+  * `compute(dataobject, deps)`: your kernel. `deps` is a `Dict{Symbol,Vector}` holding the arrays of `depends_on` (already centered / masked consistently). Return the field in **code units**; the requested `unit` (or this field's default `unit`) is applied for you.
+  * `depends_on`: the variables your kernel needs (built-in or other user fields). These are also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the read-only-what-you-need logic in `project`/`quicklook`) cover your field.
+  * `datatypes`: a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`.
   * `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not know what your field measures.
 
 ```julia
@@ -287,7 +287,7 @@ average_mweighted(dataobject, var::Symbol; mask=[false]) -> Float64
 
 Mass-weighted mean of `var` over the cells or particles in `dataobject`: $\langle q \rangle_m = \sum m_i q_i / \sum m_i$.
 
-The mass weight is the natural one for intensive quantities — it follows the dense gas, whereas a volume weight follows the diffuse. Use [`wstat`](@ref) when you also want the median, spread or higher moments, or to weight by something other than mass.
+The mass weight is the natural one for intensive quantities: it follows the dense gas, whereas a volume weight follows the diffuse. Use [`wstat`](@ref) when you also want the median, spread or higher moments, or to weight by something other than mass.
 
 ```julia
 average_mweighted(gas, :T)              # mass-weighted mean temperature, code units
@@ -340,17 +340,17 @@ The **clumping factor** $C = \langle n^2 \rangle / \langle n \rangle^2$ of the g
 
 `C = 1` is a uniform medium; larger means the mass is concentrated into a smaller fraction of the volume. It is the usual way to quantify how much unresolved structure a simulation has, and the usual way to get burned:
 
-!!! danger "C depends on the averaging scale — say which one you used"
+!!! danger "C depends on the averaging scale: say which one you used"
     On a moving mesh, cell-by-cell and fixed-grid values are **different quantities**, not an approximation of one another. A Voronoi mesh spanning six decades in density gives enormous weight to its smallest cells; a fixed grid does not. Measured on one IPM box: **12 800** cell-by-cell against **2 276** over well-resolved cells only. Published values are almost always fixed-grid. Quote the grid size with the number, or the number means nothing.
 
 
 **Cell-by-cell** (the default) weights each cell by `weight`:
 
-  * `:volume` — the volume-weighted mean density, the convention C is normally defined with.
-  * `:mass` — mass-weighted. This answers a *different* question — how clumpy is the gas the mass is actually in — and it does **not** simply give a larger number. For a two-phase medium whose mass sits overwhelmingly in the dense phase the weighted distribution is narrow, so `C → 1`: equal volumes at `n = 1` and `99` give `C = 1.96` volume-weighted but `1.01` mass-weighted. Neither is the other's approximation.
-  * `:none` — a plain average over cells, which weights a tiny cell the same as a huge one and is almost never what you want on an unstructured mesh.
+  * `:volume`: the volume-weighted mean density, the convention C is normally defined with.
+  * `:mass`: mass-weighted. This answers a *different* question, how clumpy is the gas the mass is actually in, and it does **not** simply give a larger number. For a two-phase medium whose mass sits overwhelmingly in the dense phase the weighted distribution is narrow, so `C → 1`: equal volumes at `n = 1` and `99` give `C = 1.96` volume-weighted but `1.01` mass-weighted. Neither is the other's approximation.
+  * `:none`: a plain average over cells, which weights a tiny cell the same as a huge one and is almost never what you want on an unstructured mesh.
 
-**On a fixed grid** (`grid = L`) the cells are first deposited onto a cube of side `L`, and C is computed over those equal-volume bins — the form that compares to published values:
+**On a fixed grid** (`grid = L`) the cells are first deposited onto a cube of side `L`, and C is computed over those equal-volume bins, the form that compares to published values:
 
 ```julia
 clumping(gas)                                    # cell-by-cell, volume-weighted
@@ -361,7 +361,7 @@ clumping(gas; mask=getvar(gas,:cellsize,:pc) .< 500)   # resolution-restricted
 Returns `(C, mean_n, mean_n2, n_cells, weight, grid, grid_cells, empty_fraction)` with `mean_n` in `cm⁻³`.
 
 !!! note "How the grid is filled, and when not to trust it"
-    Each cell's **mass** goes to the bin containing its centre (nearest-grid-point), so total mass is conserved exactly and sub-`L` structure is averaged away — which is the point. A cell **larger** than `L` is not spread across the bins it really covers, so `L` below the typical cell size does not measure anything: it resolves the deposition, not the gas. Mera warns when `L` is below the median cell size. Use a box-shaped selection — empty bins are counted as genuine voids, which is right for a box and wrong for a sphere.
+    Each cell's **mass** goes to the bin containing its centre (nearest-grid-point), so total mass is conserved exactly and sub-`L` structure is averaged away, which is the point. A cell **larger** than `L` is not spread across the bins it really covers, so `L` below the typical cell size does not measure anything: it resolves the deposition, not the gas. Mera warns when `L` is below the median cell size. Use a box-shaped selection: empty bins are counted as genuine voids, which is right for a box and wrong for a sphere.
 
 
 See also [`getvar`](@ref) for `:cellsize`, and the Zoom Simulations page.
@@ -433,7 +433,7 @@ cosmic_time(info::InfoType, a; unit=:Gyr)
 
 The **age of the universe** at scale factor `a`, for this run's own cosmology. Accepts a scalar or any array, and is vectorised over it.
 
-[`gettime`](@ref) answers for the snapshot; this answers for any epoch, which is what tracking across a set of outputs needs — an output tells you its scale factor, and `a` alone is not a time.
+[`gettime`](@ref) answers for the snapshot; this answers for any epoch, which is what tracking across a set of outputs needs: an output tells you its scale factor, and `a` alone is not a time.
 
 ```julia
 cosmic_time(info, 0.2276)                     # Gyr at the snapshot's scale factor
@@ -450,7 +450,7 @@ Returns a `Float64` in `unit` for a single `a`, or a vector for a vector of scal
 lookback_time(info::InfoType, a; unit=:Gyr, from=1.0)
 ```
 
-Time elapsed **between** scale factor `a` and `from` — by default `from = 1.0`, i.e. the standard lookback time from the present day. Pass `from = info.aexp` to measure back from the snapshot instead. Scalar or array.
+Time elapsed **between** scale factor `a` and `from`, by default `from = 1.0`, i.e. the standard lookback time from the present day. Pass `from = info.aexp` to measure back from the snapshot instead. Scalar or array.
 
 ```julia
 lookback_time(info, 0.2276)                  # Gyr since z = 3.39, from today
@@ -465,7 +465,7 @@ Returns a `Float64` in `unit` for a single `a`, or a vector for a vector of scal
 age_of_universe(info::InfoType; unit=:Gyr)
 ```
 
-The age of the universe **today** (`a = 1`) for this run's cosmology — `cosmic_time(info, 1)`.
+The age of the universe **today** (`a = 1`) for this run's cosmology, `cosmic_time(info, 1)`.
 
 A natural sanity check on a run's cosmological parameters, and one people otherwise compute by hand: a Planck-like ΛCDM gives ≈ 13.8 Gyr, so a value far from it means the parameters read from the header are not what you assumed.
 
@@ -514,7 +514,7 @@ getunit(dataobject, quantity::Symbol, vars, units; uname=false) -> Real
 
 Return the numerical factor that converts `quantity` from Mera's internal **code units** into the requested unit, or `1.0` when `:standard` (code units) is asked for.
 
-This is the conversion every `getvar(gas, :rho, :g_cm3)`-style call performs internally. Reach for it directly when you hold raw arrays and need the same factor Mera would apply — multiplying by it is exactly what the unit argument does.
+This is the conversion every `getvar(gas, :rho, :g_cm3)`-style call performs internally. Reach for it directly when you hold raw arrays and need the same factor Mera would apply: multiplying by it is exactly what the unit argument does.
 
 ```julia
 getunit(info, :Msol)                       # grams-per-code-mass -> Msol factor
@@ -530,7 +530,7 @@ getunit(info, :length, :cgs)               # the factor of :cm
 
 With `uname=true` the unit's name is returned alongside the factor, for a label: `getunit(info, :rho, :SI; uname=true)` ends with `:kg_m3`.
 
-Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers — this function is how you avoid it.
+Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers: this function is how you avoid it.
 
 See also [`createscales`](@ref), [`createconstants`](@ref), [`getvar`](@ref).
 
@@ -542,8 +542,8 @@ center_of(data; method=:com, unit=:standard, mask=[false])
 
 Find the centre of an object and return `[x, y, z]` in `unit`.
 
-  * `method=:com` — mass-weighted centre of mass (delegates to [`center_of_mass`](@ref)).
-  * `method=:densest` (`:peak`) — position of the densest hydro cell (needs hydro data).
+  * `method=:com`: mass-weighted centre of mass (delegates to [`center_of_mass`](@ref)).
+  * `method=:densest` (`:peak`): position of the densest hydro cell (needs hydro data).
 
 `mask` (a `Bool`/`BitArray` over the cells/particles) restricts the calculation.
 
@@ -556,7 +556,7 @@ face_on(data; center=:com, aperture=nothing, range_unit=:standard)
 Return a [`GalaxyFrame`](@ref) oriented **face-on**: the line of sight is the object's angular-momentum (spin) axis, so a [`projection`](@ref) with `los=fr.los` sees the disk from above.
 
   * `center`: `:com` (default), `:densest`, `[:bc]` for the box centre, or `[x,y,z]` in `range_unit`.
-  * `aperture` — optional sphere radius (in `range_unit`) around the centre; measure the spin only from gas inside it, to isolate the disk from the halo/outskirts.
+  * `aperture`: optional sphere radius (in `range_unit`) around the centre; measure the spin only from gas inside it, to isolate the disk from the halo/outskirts.
 
 ```julia
 fr = face_on(gas)                         # whole object, centred on the CoM
@@ -565,7 +565,7 @@ projection(gas, :sd; los=fr.los, up=fr.up, center=fr.center, range_unit=fr.cente
 ```
 
 !!! warning "Several objects, mergers, cosmological boxes"
-    The bare call assumes **one** object: it uses the global CoM and the *summed* angular momentum, which are meaningless when the box holds many galaxies (the CoM lands between them and unrelated spins cancel). Point it at the object instead — give a seed `center` (a known/halo position, or `:densest` for the densest peak) **and** an `aperture`; the frame then re-centres on the local CoM inside that sphere and measures only that object's spin:
+    The bare call assumes **one** object: it uses the global CoM and the *summed* angular momentum, which are meaningless when the box holds many galaxies (the CoM lands between them and unrelated spins cancel). Point it at the object instead: give a seed `center` (a known/halo position, or `:densest` for the densest peak) **and** an `aperture`; the frame then re-centres on the local CoM inside that sphere and measures only that object's spin:
 
     ```julia
     fr = face_on(gas; center=:densest, aperture=30, range_unit=:kpc)   # the densest galaxy
@@ -632,10 +632,10 @@ sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit=:Myr, mass=:
 
 Star-formation rate from a **single snapshot**, from the star particles (`birth ≠ 0`; cosmological birth times are converted to ages via `stellar_age`). Two complementary measures:
 
-  * **Instantaneous (recent window).** For each look-back window `Δt` in `windows`, `SFR(Δt) = M_*(age ≤ Δt) / Δt` — the standard observational "current SFR" (Hα ≈ 5–10 Myr, FUV ≈ 100 Myr). Returned in M⊙/yr.
+  * **Instantaneous (recent window).** For each look-back window `Δt` in `windows`, `SFR(Δt) = M_*(age ≤ Δt) / Δt`, the standard observational "current SFR" (Hα ≈ 5–10 Myr, FUV ≈ 100 Myr). Returned in M⊙/yr.
   * **Lifetime mean.** total stellar mass / age of the oldest star, in M⊙/yr.
 
-`mass` selects the mass field; `:auto` (default) prefers a stored **initial-mass** column and falls back to current `:mass` — SFR should use the initial stellar mass (current mass is reduced by post-formation mass loss). Returns `(; windows, time_unit, sfr, sfr_mean, n_stars, stellar_mass_Msol, oldest_age, mass_field, eta_sn)` where `sfr` is the per-window vector aligned to `windows`. With no star particles every rate is `0.0`.
+`mass` selects the mass field; `:auto` (default) prefers a stored **initial-mass** column and falls back to current `:mass`. SFR should use the initial stellar mass (current mass is reduced by post-formation mass loss). Returns `(; windows, time_unit, sfr, sfr_mean, n_stars, stellar_mass_Msol, oldest_age, mass_field, eta_sn)` where `sfr` is the per-window vector aligned to `windows`. With no star particles every rate is `0.0`.
 
 `eta_sn`, `t_sn_delay` (in Myr, whatever `time_unit` is) work exactly as in [`sfr`](@ref): when only the current `:mass` is stored, the default `:auto` rebuilds birth masses with the settings the run recorded, and the returned `eta_sn` says which value was applied (`0.0` when nothing was). Windows shorter than `t_sn_delay` are unaffected; the 100 Myr window and the lifetime mean move the most.
 
@@ -655,7 +655,7 @@ s.eta_sn                           # the SN mass-loss fraction applied (0.0 if n
     |                             SFR(< 10 Myr) |          **+4.2 %** |
     | Σ mass over all stars (the lifetime mean) |         **+30.6 %** |
 
-    So a history recomputed with `:minit` shifts a little at the young end and a lot at the old end. That is physics, not a bug — `:mass` is the *present* mass, already reduced by feedback and winds, and SFR is defined from the mass that actually formed.
+    So a history recomputed with `:minit` shifts a little at the young end and a lot at the old end. That is physics, not a bug: `:mass` is the *present* mass, already reduced by feedback and winds, and SFR is defined from the mass that actually formed.
 
     This became visible on GADGET/AREPO only once `GFM_InitialMass` was mapped to `:minit`; before that `:auto` was forced to fall back to `:mass`. `mass_field` in the returned NamedTuple always says which was used, and `mass=:mass` reproduces the old numbers exactly.
 
@@ -670,9 +670,9 @@ depletion_time(dataobject, sfr_Msol_yr; mass=:mass, mask=[false]) -> NamedTuple
 
 **Gas depletion time and star-formation efficiency per free-fall time.** Given a gas region and its star-formation rate `sfr_Msol_yr` [M⊙/yr], returns
 
-  * `t_depl_Gyr = M_gas / SFR` — how long the present SFR would take to consume the gas;
-  * `t_ff_mw_Myr` — the **mass-weighted mean free-fall time** `⟨√(3π/32Gρ)⟩` (per-cell `:freefall_time`);
-  * `eps_ff = SFR · ⟨t_ff⟩ / M_gas` — the dimensionless star-formation efficiency *per free-fall time* (Krumholz–McKee), typically ~0.01–0.1;
+  * `t_depl_Gyr = M_gas / SFR`: how long the present SFR would take to consume the gas;
+  * `t_ff_mw_Myr`: the **mass-weighted mean free-fall time** `⟨√(3π/32Gρ)⟩` (per-cell `:freefall_time`);
+  * `eps_ff = SFR · ⟨t_ff⟩ / M_gas`: the dimensionless star-formation efficiency *per free-fall time* (Krumholz–McKee), typically ~0.01–0.1;
   * `M_gas_Msol`, `sfr`.
 
 Use a `mask` (e.g. dense star-forming gas `getvar(gas,:rho,:nH) .> 27`) to measure the efficiency of the gas actually forming stars. Works on any grid data with `:mass` and `:freefall_time`.
@@ -689,11 +689,11 @@ d.t_depl_Gyr, d.eps_ff
 timeseries(path, reducer; kwargs...)
 ```
 
-Run `reducer` on every snapshot of a simulation and collect the results into a single table — one row per output, ordered by output number.
+Run `reducer` on every snapshot of a simulation and collect the results into a single table, one row per output, ordered by output number.
 
 `reducer` receives the loaded data object of one snapshot and returns either a scalar or a `NamedTuple`. The returned table always carries an `output` column and a `time` column (physical time in **Myr** by default, from [`gettime`](@ref); a cosmological run additionally gets `redshift` and `aexp` columns). A scalar reducer value lands in a `value` column, a `NamedTuple` is expanded into one column per field.
 
-Snapshots are loaded **strictly one at a time** and released before the next, so memory stays bounded — suited to a laptop with limited RAM. Loading respects `JULIA_NUM_THREADS` (cap it at 4 on a laptop); snapshots are processed sequentially.
+Snapshots are loaded **strictly one at a time** and released before the next, so memory stays bounded, suited to a laptop with limited RAM. Loading respects `JULIA_NUM_THREADS` (cap it at 4 on a laptop); snapshots are processed sequentially.
 
 **Arguments**
 
@@ -707,8 +707,8 @@ Snapshots are loaded **strictly one at a time** and released before the next, so
   * `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect, a Mera file holds the cells it was saved with.
   * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
   * `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
-  * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader — cutting the region is the main lever to reduce RAM per snapshot.
-  * `time_unit::Symbol = :Myr` : unit for the `time` column — physical by default (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological run also gets `redshift` and `aexp` columns automatically.
+  * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader. Cutting the region is the main lever to reduce RAM per snapshot.
+  * `time_unit::Symbol = :Myr` : unit for the `time` column, physical by default (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological run also gets `redshift` and `aexp` columns automatically.
   * `verbose::Bool = true` : print per-snapshot progress.
   * `notify::Bool = false` : call [`notifyme`](@ref) when finished. It sends nothing unless `~/.mera.toml` is set up.
 
@@ -786,7 +786,7 @@ Pk = pdf(gas, :rho; norm=:peak)              # peak = 1 (compare shapes)
 pdf(m::DataMapsType, var; weight=:area, norm=:density, logbins=true, bins=60, valrange=nothing)
 ```
 
-PDF of the pixel values of a projected 2D map `m.maps[var]` (a [`projection`](@ref) result). With `var=:sd` and the default area weighting this is the **column-density PDF (N-PDF)** — a standard observational diagnostic. `weight` is `:area` (every pixel counts equally), `:value` (weight by the pixel value), or another map key `Symbol` in `m.maps` (weight pixel-by-pixel by that map). Other keywords are as for the cell/particle method.
+PDF of the pixel values of a projected 2D map `m.maps[var]` (a [`projection`](@ref) result). With `var=:sd` and the default area weighting this is the **column-density PDF (N-PDF)**, a standard observational diagnostic. `weight` is `:area` (every pixel counts equally), `:value` (weight by the pixel value), or another map key `Symbol` in `m.maps` (weight pixel-by-pixel by that map). Other keywords are as for the cell/particle method.
 
 ```julia
 pdf(map2d::AbstractMatrix; weights=nothing, norm=:density, logbins=true, bins=60, valrange=nothing)
@@ -800,13 +800,13 @@ PDF of the values of a raw 2D array (e.g. a `mock_observe` image or any matrix).
 getvar_optional(kind::Symbol, vars) -> Vector{Symbol}
 ```
 
-The **optional** columns of `vars` — ones that change the *result* when present but are not needed for it to work. Empty for most fields.
+The **optional** columns of `vars`, the ones that change the *result* when present but are not needed for it to work. Empty for most fields.
 
 The case this exists for is AREPO gas temperature: `getvar(gas, :T)` needs `:u`, but takes μ from `:ne` when that was loaded and otherwise falls back to a neutral-primordial μ ≈ 1.22. The two differ by up to a factor ~2 for ionised gas, so which variant ran depends on the `vars=` used at load time. [`getvar_requirements`](@ref) deliberately does **not** report these, so they never make a valid load look insufficient.
 
 ```julia
-getvar_requirements(:particles, :T)   # [:u]        — what it needs
-getvar_optional(:particles, :T)       # [:ne]       — what would improve it
+getvar_requirements(:particles, :T)   # [:u]: what it needs
+getvar_optional(:particles, :T)       # [:ne]: what would improve it
 ```
 
 ## Configuration API Reference
@@ -856,7 +856,7 @@ output_mode(mode::Union{Bool,Nothing})
 output_mode()
 ```
 
-Master switch that sets **both** [`verbose`](@ref) and [`showprogress`](@ref) at once — so you don't toggle them separately. Same meaning as those: `output_mode(false)` silences all Mera text *and* progress bars globally, `output_mode(true)` forces both on, and `output_mode(nothing)` reverts both to each function's own `verbose=`/`show_progress=` argument (the neutral default). `output_mode()` with no argument prints the current state of both.
+Master switch that sets **both** [`verbose`](@ref) and [`showprogress`](@ref) at once, so you don't toggle them separately. Same meaning as those: `output_mode(false)` silences all Mera text *and* progress bars globally, `output_mode(true)` forces both on, and `output_mode(nothing)` reverts both to each function's own `verbose=`/`show_progress=` argument (the neutral default). `output_mode()` with no argument prints the current state of both.
 
 ```julia
 output_mode(false)    # quiet: no messages, no progress bars, anywhere
@@ -950,7 +950,7 @@ Path of the `~/.mera.toml` in effect, or `nothing` when no TOML config exists (i
 mera_config_example([io]) -> nothing
 ```
 
-Print a complete, commented `~/.mera.toml` template covering email, Zulip and the bell sound. Copy it, fill in what you use, and `chmod 600` it — it holds an API key.
+Print a complete, commented `~/.mera.toml` template covering email, Zulip and the bell sound. Copy it, fill in what you use, and `chmod 600` it, because it holds an API key.
 
 ### `createconstants`
 
@@ -958,7 +958,7 @@ Print a complete, commented `~/.mera.toml` template covering email, Zulip and th
 createconstants() -> PhysicalUnitsType
 ```
 
-Return Mera's table of physical constants in **CGS** units — `G`, `c`, `kB`, `mH`, `Msol`, `pc`, `yr` and the rest. This is what `info.constants` holds, and what every derived quantity is built from.
+Return Mera's table of physical constants in **CGS** units: `G`, `c`, `kB`, `mH`, `Msol`, `pc`, `yr` and the rest. This is what `info.constants` holds, and what every derived quantity is built from.
 
 Use it to get the constants without an `InfoType` in hand; [`createconstants!`](@ref) fills the field on an existing `info` instead.
 
@@ -968,7 +968,7 @@ c.G       # 6.6743e-8  cm³ g⁻¹ s⁻²
 c.Msol    # 1.9891e33  g
 ```
 
-Mixing these CGS constants with code-unit quantities is the classic source of silently wrong answers — convert first, e.g. `getvar(gas, :rho, :g_cm3)`.
+Mixing these CGS constants with code-unit quantities is the classic source of silently wrong answers: convert first, e.g. `getvar(gas, :rho, :g_cm3)`.
 
 See also [`createconstants!`](@ref), [`createscales`](@ref), [`getunit`](@ref).
 
@@ -979,11 +979,11 @@ createscales(info::InfoType) -> ScalesType
 createscales(unit_l, unit_d, unit_t, unit_m, constants) -> ScalesType
 ```
 
-Build the unit-conversion table — the object behind `info.scale`. Every entry is the factor that takes a code-unit quantity into that unit, so `getvar(gas, :rho) .* info.scale.g_cm3` and `getvar(gas, :rho, :g_cm3)` agree.
+Build the unit-conversion table, the object behind `info.scale`. Every entry is the factor that takes a code-unit quantity into that unit, so `getvar(gas, :rho) .* info.scale.g_cm3` and `getvar(gas, :rho, :g_cm3)` agree.
 
 The four-number form builds scales without an `InfoType`, which is how the unit tests check the conversions against CODATA without reading a snapshot.
 
-Note a scale of exactly `1.0` cannot detect an inverted conversion (`x*1 == x/1`) — a fixture whose `scale.kpc` is 1 will not catch a reciprocal bug.
+Note a scale of exactly `1.0` cannot detect an inverted conversion (`x*1 == x/1`): a fixture whose `scale.kpc` is 1 will not catch a reciprocal bug.
 
 See also [`createscales!`](@ref), [`createconstants`](@ref), [`getunit`](@ref).
 
@@ -1098,7 +1098,7 @@ formation_redshift(info::InfoType, birth)
 
 Redshift `z_form = 1/a_birth − 1` at which each star particle formed, for a **cosmological** RAMSES run, from its super-conformal `:birth` time(s) (scalar or array). Non-star sentinels (`birth = 0`) and birth times after the snapshot return `NaN`, so filter with `birth .< 0` (or `isfinite`). See also [`formation_time`](@ref).
 
-(Note: via `getvar(particles, :zform)` these `NaN`s become `0` — getvar maps all `NaN`s to `0` — so there too, select stars with `birth .< 0`.)
+(Note: via `getvar(particles, :zform)` these `NaN`s become `0`, because getvar maps all `NaN`s to `0`, so there too, select stars with `birth .< 0`.)
 
 ```julia
 zf = formation_redshift(info, getvar(part, :birth))
@@ -1142,7 +1142,7 @@ Convert a proper mass density at the snapshot to comoving (`comoving = proper * 
 critical_density(info::InfoType; unit=:g_cm3, z=redshift(info)) -> Float64
 ```
 
-Critical density at redshift `z`, `ρ_crit(z) = 3H(z)²/8πG`, with `H(z) = H0·E(a)` and the full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)` — the same value `cosmology(info).rho_crit_cgs` reports at the snapshot redshift.
+Critical density at redshift `z`, `ρ_crit(z) = 3H(z)²/8πG`, with `H(z) = H0·E(a)` and the full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)`, the same value `cosmology(info).rho_crit_cgs` reports at the snapshot redshift.
 
 Note this is **not** `ρ̄_m/Ωm`. The mean matter density scales exactly as `(1+z)³` whatever ΩΛ does, so [`mean_matter_density`](@ref) uses `Ωm·ρ_crit,0·(1+z)³`; the critical density follows `E(a)`, which adds the ΩΛ term. At z ≈ 3.4 with Planck-like parameters the two differ by a couple of percent, so they are not interchangeable.
 
@@ -1480,7 +1480,7 @@ Visual statistics overview of a **loaded** object (needs a Makie backend: `using
   * **Gravity / AMR:** cells per level, the acceleration |a| and potential distributions, and the |a|–potential relation.
   * **Particles:** the per-family census, the mass distribution, the projected x–y density, and the speed distribution.
 
-All panels use [`getvar`](@ref) (physical units, derived fields) and are computed in one pass over the cells/particles — the visual companion to [`amroverview`](@ref) / [`dataoverview`](@ref).
+All panels use [`getvar`](@ref) (physical units, derived fields) and are computed in one pass over the cells/particles, the visual companion to [`amroverview`](@ref) / [`dataoverview`](@ref).
 
 ### `viewmodule`
 
@@ -1552,7 +1552,7 @@ getextent(proj::DataMapsType, unit::Symbol=:standard; center::Bool=false) -> [xm
 
 Map extent of a [`projection`](@ref) result in a physical `unit` (e.g. `:kpc`, `:pc`, `:Mpc`).
 
-The stored `proj.extent`/`proj.cextent` fields are in **code length** units — so when the map values are physical (e.g. surface density in `:Msol_pc2`) the plotting axes would otherwise be mismatched. This scales them: `getextent(proj, :kpc)` gives `[xmin,xmax,ymin,ymax]` in kpc. `center=true` returns the centre-relative extent (`proj.cextent`). Equivalent to `proj.extent .* proj.scale.<unit>`.
+The stored `proj.extent`/`proj.cextent` fields are in **code length** units, so when the map values are physical (e.g. surface density in `:Msol_pc2`) the plotting axes would otherwise be mismatched. This scales them: `getextent(proj, :kpc)` gives `[xmin,xmax,ymin,ymax]` in kpc. `center=true` returns the centre-relative extent (`proj.cextent`). Equivalent to `proj.extent .* proj.scale.<unit>`.
 
 ```julia
 getextent(data, unit=:standard; center=[0, 0, 0], center_unit=:standard,
@@ -1666,7 +1666,7 @@ The entry points the reader that produced `info` provides, e.g. `[:info, :hydro,
 supports(info::InfoType, what::Symbol) -> Bool
 ```
 
-Whether the reader that produced `info` provides the entry point `what` (one of `:info, :hydro, :particles, :gravity, :rt, :clumps`). This is a capability of the READER, not of the snapshot — e.g. `supports(info, :hydro)` is `true` for any RAMSES run even if that run wrote no hydro files.
+Whether the reader that produced `info` provides the entry point `what` (one of `:info, :hydro, :particles, :gravity, :rt, :clumps`). This is a capability of the READER, not of the snapshot, e.g. `supports(info, :hydro)` is `true` for any RAMSES run even if that run wrote no hydro files.
 
 ```julia
 info = getinfo(300, "sim/")        # e.g. a PLUTO run
@@ -1690,7 +1690,7 @@ Register a simulation-code frontend. This is the public extension point for a re
   * `particles(info::InfoType; xrange, yrange, zrange, center, range_unit, verbose)` → `PartDataType`
   * `gravity` / `rt` / `clumps`: analogous to `hydro`.
 
-Wrap a function in a closure if it does not accept the full keyword set. The public entry points also pass any EXTRA user keywords through to the frontend (e.g. `getparticles(info; families=[0])` reaches `getparticles_gadget`), so a frontend with code-specific options just declares them; unknown keywords raise its MethodError. A capability left `nothing` marks the code as not supporting it — the public entry points then raise a clear error, `supports` returns `false`, and the docs capability matrix shows a gap. `detect` (optional) is tried by `detect_simcode` before the built-in detection chain.
+Wrap a function in a closure if it does not accept the full keyword set. The public entry points also pass any EXTRA user keywords through to the frontend (e.g. `getparticles(info; families=[0])` reaches `getparticles_gadget`), so a frontend with code-specific options just declares them; unknown keywords raise its MethodError. A capability left `nothing` marks the code as not supporting it: the public entry points then raise a clear error, `supports` returns `false`, and the docs capability matrix shows a gap. `detect` (optional) is tried by `detect_simcode` before the built-in detection chain.
 
 `select_vars=true` declares that the `hydro` entry point implements COLUMN SELECTION: it accepts `vars=[…]` and reads only what those columns need. `gethydro` then forwards the user's `vars`. By default it refuses a `vars=` it cannot honour, rather than silently returning every variable. Only claim this when the reader really reads less. A format whose records interleave every field cannot.
 
@@ -1931,24 +1931,24 @@ quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
           verbose=true) -> QuickLookResult
 ```
 
-**A first impression of a simulation output.** Reads the header for instant facts (box, levels, finest cell, time/redshift, and the cell & particle census) and — unless `read=false` — does a single **budgeted** hydro read (only the coarse AMR levels when the full output would exceed `budget` cells), then builds surface-density projections along **each axis** (`.maps.x/.y/.z` — face-on plus the two edge-on views), a ρ–T phase diagram, a **global snapshot budget** (gas / stellar / dark-matter mass and the current SFR), and prints a compact dashboard. On an **MHD run** it additionally reads the magnetic field and adds a face-on `|B|` map (`.maps.bmag`, μG) plus `|B|` and plasma-β ranges.
+**A first impression of a simulation output.** Reads the header for instant facts (box, levels, finest cell, time/redshift, and the cell & particle census) and, unless `read=false`, does a single **budgeted** hydro read (only the coarse AMR levels when the full output would exceed `budget` cells), then builds surface-density projections along **each axis** (`.maps.x/.y/.z`, face-on plus the two edge-on views), a ρ–T phase diagram, a **global snapshot budget** (gas / stellar / dark-matter mass and the current SFR), and prints a compact dashboard. On an **MHD run** it additionally reads the magnetic field and adds a face-on `|B|` map (`.maps.bmag`, μG) plus `|B|` and plasma-β ranges.
 
 **Units.** The dashboard and the plot use physical units picked to suit the run: kpc and M⊙ for a galaxy, cm, g and g/cm³ for a run with RAMSES's default units (1 cm, 1 g/cm³, 1 s). The summary fields always keep the units in their names (`box_kpc`, `gas_mass_Msol`, `nH_range`, …), and `summary.units` says which units were shown.
 
 **How long it takes.** `read=false` returns immediately whatever the run size: it touches no data. A reading call is dominated by the number of per-CPU files, not by the box size, because every one of them has to be opened. On a 640-CPU output that is tens of seconds; on a run with several thousand CPU domains, expect minutes. The reader threads over those files, so `julia -t N` helps, and progress is printed as it goes. `budget` and `lmax` reduce the cells taken from each file but not the number of files opened; only a spatial range does that, by skipping the CPU domains that fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
 
-  * `budget` — the most cells to read. If the full output has more, only the levels that stay within it are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes it is estimated from the size of the files. `lmax` overrides the choice.
-  * `read=false` — header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
-  * `res` — pixel size of the quick map.
-  * `datatypes` — which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are present). `[:hydro]` reads gas only; `[:stars]` or `[:dm]` skip the gas read entirely (faster); the panels and census adapt to what was read.
-  * `directions` — which projection axes, any subset of `[:z, :x, :y]` (`:z` = face-on for a disk in the xy-plane; `:x`, `:y` = the two edge-on views). Applies to the gas maps and to the stellar and dark-matter maps alike. Use `directions=[:z]` for a single, compact map per component. The face-on map keeps the bare key (`q.maps.stars`); edge-on views are `q.maps.stars_x` / `.stars_y` (and `dm_x` / `dm_y`).
-  * RT — on a radiative-transfer run the temperature uses μ per cell from the tracked ionisation, and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
-  * sinks — when the output has a sink catalogue, the dashboard gives their number and mass and the plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
+  * `budget`: the most cells to read. If the full output has more, only the levels that stay within it are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes it is estimated from the size of the files. `lmax` overrides the choice.
+  * `read=false`: header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
+  * `res`: pixel size of the quick map.
+  * `datatypes`: which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are present). `[:hydro]` reads gas only; `[:stars]` or `[:dm]` skip the gas read entirely (faster); the panels and census adapt to what was read.
+  * `directions`: which projection axes, any subset of `[:z, :x, :y]` (`:z` = face-on for a disk in the xy-plane; `:x`, `:y` = the two edge-on views). Applies to the gas maps and to the stellar and dark-matter maps alike. Use `directions=[:z]` for a single, compact map per component. The face-on map keeps the bare key (`q.maps.stars`); edge-on views are `q.maps.stars_x` / `.stars_y` (and `dm_x` / `dm_y`).
+  * RT: on a radiative-transfer run the temperature uses μ per cell from the tracked ionisation, and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
+  * sinks: when the output has a sink catalogue, the dashboard gives their number and mass and the plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
   * `particle_subsample`: for very large runs, read only this fraction of the particle files, e.g. `0.1` for every tenth one. That saves time and memory. The numbers of particles, their masses and the SFR are then scaled up and marked as estimates. Each file holds one part of the box, so the estimate is rough: in a run with few files, or with all its stars in one galaxy, it can be off by a large factor. (Gas is bounded separately by `budget`/`lmax`.)
 
 When a particle file is present, the budget includes the stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@ref)); these are exact even when the hydro read is coarse. Returns a [`QuickLookResult`](@ref); figure/summary data is in `.maps`, `.phase`, `.budget`.
 
-For radial density profiles and any other composable cards, use [`report`](@ref) — the composable form of this first look: `report(output)` runs a default card trio (map, phase, **radial profile**), and you can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot / JLD2 / file.
+For radial density profiles and any other composable cards, use [`report`](@ref), the composable form of this first look: `report(output)` runs a default card trio (map, phase, **radial profile**), and you can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot / JLD2 / file.
 
 Not a replacement for [`getinfo`](@ref). With `read=false` the two report much the same header facts, but `getinfo` returns the `InfoType` that `gethydro`, `getparticles` and the other readers require, so it is what a script calls. `quicklook` returns a `QuickLookResult` and is what you call on a directory you have not seen before.
 
@@ -2500,13 +2500,13 @@ covering_grid(obj, var, [unit]; lmax=obj.lmax, center=[0.,0.,0.],
               range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true) -> CoveringGridResult
 ```
 
-Resample **AMR cell data** (`HydroDataType`, `GravDataType`, or `RtDataType`) — or **moving-mesh gas** carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`) — onto a **uniform Nx×Ny×Nz grid** at refinement level `lmax` over the (optional) sub-box, every output cell sampled (not integrated). `var` may be a `Symbol` or a vector; `unit` likewise (defaults to code units).
+Resample **AMR cell data** (`HydroDataType`, `GravDataType`, or `RtDataType`), or **moving-mesh gas** carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`), onto a **uniform Nx×Ny×Nz grid** at refinement level `lmax` over the (optional) sub-box, every output cell sampled (not integrated). `var` may be a `Symbol` or a vector; `unit` likewise (defaults to code units).
 
-For AMR cells, coarse leaves are replicated and fine leaves volume-averaged. For moving-mesh gas each output cell centre takes the value of the **nearest generator** that reaches it (KD-tree, capped at `(√3/2)·V^(1/3)` — the same ownership rule [`projection`](@ref)'s `weighting=:voronoi` uses, so the two agree about which cell owns a point). Output cells that no cell reaches are `NaN` in both cases.
+For AMR cells, coarse leaves are replicated and fine leaves volume-averaged. For moving-mesh gas each output cell centre takes the value of the **nearest generator** that reaches it (KD-tree, capped at `(√3/2)·V^(1/3)`, the same ownership rule [`projection`](@ref)'s `weighting=:voronoi` uses, so the two agree about which cell owns a point). Output cells that no cell reaches are `NaN` in both cases.
 
 Point particles without a `:volume` column (stars, dark matter) have no extent to resample and raise an `ArgumentError`; use [`projection`](@ref) for those. Clumps raise a `MethodError`.
 
-A uniform grid is dense and can be far larger than the AMR data — call [`covering_grid_memory`](@ref) first; this errors rather than allocate past `max_bytes`.
+A uniform grid is dense and can be far larger than the AMR data. Call [`covering_grid_memory`](@ref) first; this errors rather than allocate past `max_bytes`.
 
 `center`, in `range_unit`, is what the ranges count from, and the origin of quantities that are measured from a point or an axis, such as `:r_sphere` or `:vr_cylinder`.
 
@@ -2527,7 +2527,7 @@ covering_grid_memory(obj, [vars]; lmax=obj.lmax, center=[0.,0.,0.], xrange=[miss
                      verbose=true) -> NamedTuple
 ```
 
-Predict the size of the [`covering_grid`](@ref) **before allocating it** — a uniform grid is dense and can dwarf the sparse AMR data, so size it first. Returns `(; level, dims, ncells, nvars, bytes_per_array, result_bytes, peak_bytes, amr_ncells, blowup)`: `result_bytes` is the returned arrays, `peak_bytes` the transient high-water mark during construction (`(nvars+1)` arrays — one shared geometric weight), and `blowup` = output cells ÷ AMR cells. `vars` only sets `nvars` (default 1). Pass an `InfoType` to size without loading data (then `amr_ncells`/`blowup` are `missing`).
+Predict the size of the [`covering_grid`](@ref) **before allocating it**: a uniform grid is dense and can dwarf the sparse AMR data, so size it first. Returns `(; level, dims, ncells, nvars, bytes_per_array, result_bytes, peak_bytes, amr_ncells, blowup)`: `result_bytes` is the returned arrays, `peak_bytes` the transient high-water mark during construction (`(nvars+1)` arrays, with one shared geometric weight), and `blowup` = output cells ÷ AMR cells. `vars` only sets `nvars` (default 1). Pass an `InfoType` to size without loading data (then `amr_ncells`/`blowup` are `missing`).
 
 ## Masking & Filtering API Reference
 
@@ -2538,7 +2538,7 @@ filterdata(obj, condition...; verbose=true) -> same-type Mera object
 filterdata(obj, quantity, predicate; unit=:standard, verbose=true) -> same-type Mera object
 ```
 
-Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a **new object of the same type** — chainable with `projection`, `getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit, `:SI` and `:cgs` too, and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The `quantity`/`predicate` form is a shorthand for a single condition.
+Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a **new object of the same type**, chainable with `projection`, `getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit, `:SI` and `:cgs` too, and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The `quantity`/`predicate` form is a shorthand for a single condition.
 
 ```julia
 hot   = filterdata(gas, Above(:T, 1e4; unit=:K))
@@ -2587,7 +2587,7 @@ getparticlemask(dataobject::PartDataType, select; verbose=true) -> Vector{Bool}
 
 Boolean mask selecting a subset of particles, for use as the `mask=` argument of [`profile`](@ref), [`phase`](@ref) (and `projection`, `getvar`, …). `select` may be
 
-  * a **named type** — `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`), `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (gas tracer, family 0);
+  * a **named type**: `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`), `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (gas tracer, family 0);
   * a **family code** `Int`, or a vector of codes (matched against the RAMSES `:family` column);
   * a **`NamedTuple`** combining `family` and/or `tag`, e.g. `(family=2,)`, `(tag=3,)`, `(family=2, tag=1)`.
 
@@ -2606,7 +2606,7 @@ phase(parts, :r_cylinder, :vz; mask=getparticlemask(parts, :dm), center=[:bc], r
 FilterCondition
 ```
 
-Supertype of the composable value-space selectors passed to [`getmask`](@ref) / [`filterdata`](@ref): [`Above`](@ref), [`Below`](@ref), [`InRange`](@ref). Combine them with `&` (and), `|` (or) and `!` (not) — e.g. `Above(:T, 1e4; unit=:K) & Below(:rho, 100; unit=:nH)`.
+Supertype of the composable value-space selectors passed to [`getmask`](@ref) / [`filterdata`](@ref): [`Above`](@ref), [`Below`](@ref), [`InRange`](@ref). Combine them with `&` (and), `|` (or) and `!` (not), e.g. `Above(:T, 1e4; unit=:K) & Below(:rho, 100; unit=:nH)`.
 
 ### `Above`
 
@@ -2646,7 +2646,7 @@ Keep rows where `getvar(obj, quantity, unit) == value` (within `atol`). Best for
 IsFinite(quantity; unit=:standard)
 ```
 
-Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`) — data hygiene, e.g. before a statistic. Combine with `!` to select the non-finite rows instead.
+Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`): data hygiene, e.g. before a statistic. Combine with `!` to select the non-finite rows instead.
 
 ### `AbovePercentile`
 
@@ -2655,7 +2655,7 @@ AbovePercentile(quantity, p; unit=:standard)
 BelowPercentile(quantity, p; unit=:standard)
 ```
 
-Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`) — an **adaptive** threshold, e.g. the densest 10 % of cells: `AbovePercentile(:rho, 90)`.
+Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`), an **adaptive** threshold, e.g. the densest 10 % of cells: `AbovePercentile(:rho, 90)`.
 
 ### `BelowPercentile`
 
@@ -2671,7 +2671,7 @@ Keep rows below the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`)
 Satisfies(quantity, f; unit=:standard)
 ```
 
-Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value — a composable arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand).
+Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value, a composable arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand).
 
 ### `@filter`
 
@@ -3771,13 +3771,13 @@ getmovie(path, quantity; unit=:standard, datatype=:hydro, outputs=:all, mera_fil
          time_unit=:Myr, verbose=true) -> MeraMovie
 ```
 
-Project `quantity` for every output of a simulation and collect the maps into a [`MeraMovie`](@ref) — the frames of a movie of the run evolving. Like [`timeseries`](@ref) it loads **one snapshot at a time** (RAM-safe) and discovers outputs the same way (RAMSES or `mera_files`).
+Project `quantity` for every output of a simulation and collect the maps into a [`MeraMovie`](@ref), the frames of a movie of the run evolving. Like [`timeseries`](@ref) it loads **one snapshot at a time** (RAM-safe) and discovers outputs the same way (RAMSES or `mera_files`).
 
-Axis-aligned by default (`direction=:z`); for an **off-axis** movie use any of projection's view controls — a `los`/`up` (e.g. from [`face_on`](@ref)/[`edge_on`](@ref)), the angles `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`, with `angle_unit`), or `axis=:angmom` to auto-orient face-on. `res`/`pxsize`/`lmax` and the region keywords cut cost per frame.
+Axis-aligned by default (`direction=:z`); for an **off-axis** movie use any of projection's view controls: a `los`/`up` (e.g. from [`face_on`](@ref)/[`edge_on`](@ref)), the angles `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`, with `angle_unit`), or `axis=:angmom` to auto-orient face-on. `res`/`pxsize`/`lmax` and the region keywords cut cost per frame.
 
 **Hold the frame still.** Without `fov` an off-axis projection auto-fits its window to the rotated data, which differs from snapshot to snapshot: the object appears to zoom, only the first frame's extent is recorded, and a size change between snapshots stops the encode. Pass `fov`/`fov_unit` (with `aperture=:circle|:square`) to select a fixed sphere about `center`, exactly as [`rotation_sequence`](@ref) does, so every frame shares one window.
 
-**Moving the camera** — two different movies, and neither invents a frame; every one is a real projection from a real viewpoint:
+**Moving the camera.** There are two different movies, and neither invents a frame; every one is a real projection from a real viewpoint:
 
   * `angles` sweeps that whole list at **every** snapshot, giving `outputs x angles` frames: *orbit, then step time*. The snapshot stays resident while its angles render, trading the one-snapshot-at-a-time memory profile for the extra viewpoints.
   * `sweep` advances **one** angle across the series: one frame per snapshot, each a different time *and* angle, *orbit while time passes*. Give one value per output, or a `(lo, hi)` pair to spread linearly over them. Memory profile unchanged.
@@ -3828,13 +3828,13 @@ Write a [`MeraMovie`](@ref) to an **animated GIF** (`file`), using FileIO with I
 
 The labels are printed (when `verbose`) and, when `annotate=true`, **burned onto the frames** with a built-in bitmap font (no font dependency). Control the look:
 
-  * `tag_scale` — font size: `:auto` (default, scales with the frame) or an integer.
-  * `tag_position` — `:topleft` (default), `:topright`, `:bottomleft`, `:bottomright`, or an explicit `(row, col)` pixel.
-  * `tag_color` — `:white` (default), `:yellow`, `:red`, `:cyan`, `:green`, `:black`, an `RGB`, or an `(r,g,b)` tuple.
+  * `tag_scale`: font size, `:auto` (default, scales with the frame) or an integer.
+  * `tag_position`: `:topleft` (default), `:topright`, `:bottomleft`, `:bottomright`, or an explicit `(row, col)` pixel.
+  * `tag_color`: `:white` (default), `:yellow`, `:red`, `:cyan`, `:green`, `:black`, an `RGB`, or an `(r,g,b)` tuple.
 
-**Scratch frames.** Set `save_frames` to a directory to also write each rendered frame as `frame_00001.png`, … in it (the directory is created). Those PNGs can be re-assembled later with [`moviefromframes`](@ref) — or fed to `ffmpeg` for an MP4.
+**Scratch frames.** Set `save_frames` to a directory to also write each rendered frame as `frame_00001.png`, … in it (the directory is created). Those PNGs can be re-assembled later with [`moviefromframes`](@ref), or fed to `ffmpeg` for an MP4.
 
-**Persisting the movie object.** A `file` ending in `.jld2` stores the whole `MeraMovie` (the numeric frames + metadata) to a JLD2 file instead of encoding a GIF — reload it with [`loadmovie`](@ref). Same Julia-native way [`savemap`](@ref) persists a map; nothing is re-rendered, so it round-trips exactly.
+**Persisting the movie object.** A `file` ending in `.jld2` stores the whole `MeraMovie` (the numeric frames + metadata) to a JLD2 file instead of encoding a GIF. Reload it with [`loadmovie`](@ref). Same Julia-native way [`savemap`](@ref) persists a map; nothing is re-rendered, so it round-trips exactly.
 
 **Sidecar.** With `sidecar=true` (the default; the global switch [`sidecar`](@ref) overrides it) a readable `<file>.meta.json` is written next to the movie: frames, outputs, times, units, the rendering settings and the environment. A movie does not carry its simulation path, so pass `source` (the `InfoType` or a data object of the run) to record the provenance too. `anonymize=true` keeps only the last two parts of that path; `note` is a free text stored in the sidecar; `include_script=true` also stores the text of the running script.
 
@@ -4239,7 +4239,7 @@ Visualise a [`run_benchmark`](@ref) result as a 3-panel I/O figure: **IOPS scali
 ```julia
 using Mera, CairoMakie
 res = run_benchmark("/path/to/output_00250/"; runs=20)   # benchmark your own data folder
-fig = plot_results(res)                                   # no download needed — built in
+fig = plot_results(res)                                   # no download needed, built in
 Makie.save("io_benchmark.png", fig)
 ```
 
@@ -4257,7 +4257,7 @@ Benchmark the structure finders on a loaded hydro object `gas`: each finder's wa
 
 **Get an email and/or Zulip notification, e.g., when your calculations are finished.**
 
-Both channels are configured in **`~/.mera.toml`**. Print a template with [`mera_config_example`](@ref), fill in the parts you want, then `chmod 600 ~/.mera.toml` — it holds an API key. Configure either channel, or both; each is used only if present.
+Both channels are configured in **`~/.mera.toml`**. Print a template with [`mera_config_example`](@ref), fill in the parts you want, then `chmod 600 ~/.mera.toml`: it holds an API key. Configure either channel, or both; each is used only if present.
 
 ```toml
 [email]
@@ -4274,7 +4274,7 @@ channel   = "alerts"                     # optional, for every message that name
 
 **Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera does not load it itself). It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not. The channel must exist. Without `channel` in the file, a message that names none goes to "alerts".
 
-Every value can also come from an environment variable — `MERA_EMAIL_TO`, `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` — which take precedence over the file and keep secrets off disk. The legacy `email.txt`, `zulip.txt` and `bell.txt` in `$HOME` still work; `~/.mera.toml` wins where both exist. See [`mera_config`](@ref).
+Every value can also come from an environment variable (`MERA_EMAIL_TO`, `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL`), which take precedence over the file and keep secrets off disk. The legacy `email.txt`, `zulip.txt` and `bell.txt` in `$HOME` still work; `~/.mera.toml` wins where both exist. See [`mera_config`](@ref).
 
 Output Capture (optional):
 
@@ -4370,14 +4370,14 @@ julia> notifyme(msg="Function output:", capture_output=() -> sum(rand(100)))
 bell(sound = nothing)
 ```
 
-Play a short notification sound — e.g. when a long calculation finishes.
+Play a short notification sound, e.g. when a long calculation finishes.
 
 Pick the sound in any of these ways (first match wins):
 
-1. **by name** — `bell(:chime)` (a `Symbol` or `String`);
-2. **by number** — `bell(2)` (the position shown by `bell(:list)`, also a numeric string like `bell("2")`);
-3. **a configured default** — `[bell] sound = "gong"` in `~/.mera.toml`, the `MERA_BELL_SOUND` environment variable, or the legacy `~/bell.txt` (see [`mera_config`](@ref));
-4. **the built-in fallback** — `:strum` (the original Mera sound).
+1. **by name**: `bell(:chime)` (a `Symbol` or `String`);
+2. **by number**: `bell(2)` (the position shown by `bell(:list)`, also a numeric string like `bell("2")`);
+3. **a configured default**: `[bell] sound = "gong"` in `~/.mera.toml`, the `MERA_BELL_SOUND` environment variable, or the legacy `~/bell.txt` (see [`mera_config`](@ref));
+4. **the built-in fallback**: `:strum` (the original Mera sound).
 
 **19 sounds ship with Mera.** List them with their numbers using `bell(:list)`: `arpeggio`, `bell`, `bird`, `bloop`, `bongo`, `chime`, `coin`, `coindrop`, `cosmic`, `ding`, `done`, `door`, `frog`, `gong`, `knock`, `oscillations`, `owl`, `strum`, `whistle`.
 
@@ -4608,7 +4608,7 @@ optimize_image_for_zulip(image_path; max_dimension=1024, max_file_size=1_000_000
 
 Shrink an image so it uploads comfortably to Zulip, returning a path to use.
 
-Downscales past `max_dimension` and re-encodes to approach `max_file_size`. Re-encoding can make an already-small PNG *larger*, so the result is whichever file is genuinely smaller — the original is returned unchanged when optimisation would not help.
+Downscales past `max_dimension` and re-encodes to approach `max_file_size`. Re-encoding can make an already-small PNG *larger*, so the result is whichever file is genuinely smaller: the original is returned unchanged when optimisation would not help.
 
 ## Off-axis Projection & LOS API Reference
 
@@ -4622,9 +4622,9 @@ A single, **non-integrated cutting plane** through AMR cell data (`HydroDataType
 
 **Axis-aligned (default).** `slice_axis=:z, slice_pos=0.5, slice_unit=:standard, lmax=obj.lmax, center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). `center` is what the ranges count from, and the origin of quantities such as `:r_sphere` or `:vr_cylinder`. Returns a `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
-**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword — `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`, or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in which its point on the plane lies. That is a **point sample**, not an integral, so it depends on the resolution and conserves no mass. Without a `center` the plane goes through the middle of the loaded data, which is the box centre when the whole box is loaded. Returns a `NamedTuple` with `.map`, `.extent` (measured from `center`) and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and `.depth` (how far the centre of that cell lies from the plane). There is no cell count: exactly one cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
+**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword: `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`, or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in which its point on the plane lies. That is a **point sample**, not an integral, so it depends on the resolution and conserves no mass. Without a `center` the plane goes through the middle of the loaded data, which is the box centre when the whole box is loaded. Returns a `NamedTuple` with `.map`, `.extent` (measured from `center`) and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and `.depth` (how far the centre of that cell lies from the plane). There is no cell count: exactly one cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
 
-**Empty (NaN) pixels are expected** in off-axis mode. Without `xrange`/`yrange` the frame is the axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle — the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame fills. For a mass-conserving map use [`projection`](@ref).
+**Empty (NaN) pixels are expected** in off-axis mode. Without `xrange`/`yrange` the frame is the axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle: the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame fills. For a mass-conserving map use [`projection`](@ref).
 
 `offaxis_slice` is an alias of this function for the off-axis mode; `slice` is the name the documentation uses.
 
@@ -4642,7 +4642,7 @@ oa.map                                                            # 2-D camera-p
 offaxis_slice(dataobject, var [, unit]; <view & range kwargs>, res=256, pxsize=nothing)
 ```
 
-**Alias of [`slice`](@ref)** — kept so existing scripts keep working, and for when you want the off-axis intent spelled out at the call site. `slice(obj, var; los=…/inclination=…/…)` dispatches here automatically whenever an off-axis view keyword is given, so the two are interchangeable and return the same `NamedTuple`.
+**Alias of [`slice`](@ref)**, kept so existing scripts keep working, and for when you want the off-axis intent spelled out at the call site. `slice(obj, var; los=…/inclination=…/…)` dispatches here automatically whenever an off-axis view keyword is given, so the two are interchangeable and return the same `NamedTuple`.
 
 **`offset` / `offset_unit`** move the plane along the line of sight, which is what lets a cutting plane *travel* through an object: `offset=0` (the default) puts it through `center`, and sweeping `offset` produces the frames of a fly-through. `offset_unit` defaults to `range_unit`. The axis-aligned path spells the same idea `slice_pos`/`slice_unit`.
 
@@ -4688,12 +4688,12 @@ Render `var` from a sequence of viewing angles for an **orbit movie**, all shari
 
 Because the off-axis camera is **orthographic** (parallel rays, observer at infinity), the only control over what is in frame is the FOV, not a camera distance. The FOV must be **rotation- invariant** or the frame would breathe with angle, so a **sphere** of radius `fov` is selected about `center`. Omit `fov` (`fov=nothing`) to **auto-fit the galaxy**: the mass-enclosed 99% radius (so the frame fits the object rather than chasing the few sparse outermost cells / a diffuse halo), capped so the selection stays inside the box. The aperture chooses how the sphere is framed:
 
-  * `aperture=:circle` (default) — the sphere shows as a **circular aperture**; the rectangular frame's corners (beyond radius `fov`) are empty.
-  * `aperture=:square` — a slightly larger sphere (radius `√2·fov`, enclosing the `±fov` square at every angle) is selected and each frame cropped to that square → a **full rectangular frame** with no circular aperture and no data dropped inside it.
+  * `aperture=:circle` (default): the sphere shows as a **circular aperture**; the rectangular frame's corners (beyond radius `fov`) are empty.
+  * `aperture=:square`: a slightly larger sphere (radius `√2·fov`, enclosing the `±fov` square at every angle) is selected and each frame cropped to that square → a **full rectangular frame** with no circular aperture and no data dropped inside it.
 
-**Threading.** By default each frame's `projection` multithreads internally and the frames run sequentially. With `parallel_frames=true` the **frames** run concurrently (`Threads.@threads`) and each projection is single-threaded — this fills all cores when there are ≳ `nthreads()` frames and is typically ~1.5–2× faster for an orbit movie (it runs that many projections at once, so it uses proportionally more transient memory; results are identical to round-off).
+**Threading.** By default each frame's `projection` multithreads internally and the frames run sequentially. With `parallel_frames=true` the **frames** run concurrently (`Threads.@threads`) and each projection is single-threaded: this fills all cores when there are ≳ `nthreads()` frames and is typically ~1.5–2× faster for an orbit movie (it runs that many projections at once, so it uses proportionally more transient memory; results are identical to round-off).
 
-Returns a `Vector` of map objects — one per angle — ready to montage or animate.
+Returns a `Vector` of map objects, one per angle, ready to montage or animate.
 
 `pxsize = [value, unit]` sets the pixel size instead of `res`. `verbose` is accepted for compatibility but has no effect: the frames are always made quietly.
 
@@ -4731,7 +4731,7 @@ Returns the file name written, as a `String`.
 loadmap(filename; verbose=true) -> DataMapsType
 ```
 
-Load a projection result saved with [`savemap`](@ref) from a JLD2 file (the `.jld2` extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-trips — maps, units, geometry, camera basis, and `info` — ready to plot, re-project, or carry [`provenance`](@ref).
+Load a projection result saved with [`savemap`](@ref) from a JLD2 file (the `.jld2` extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-trips (maps, units, geometry, camera basis, and `info`), ready to plot, re-project, or carry [`provenance`](@ref).
 
 ## Projections API Reference
 
@@ -4966,14 +4966,14 @@ Cell-boundary line segments of the AMR cells **at one refinement `level`**, view
 
 The result is the 2-D **footprint** of that level's cells (collapsed along `direction`), so it suits **both** a projection and a slice:
 
-  * **slice** — pass a thin `zrange` (the slice plane) → the exact in-plane cell grid there;
-  * **projection** — use the full column → where that level's cells project to along the line of sight.
+  * **slice**: pass a thin `zrange` (the slice plane) → the exact in-plane cell grid there;
+  * **projection**: use the full column → where that level's cells project to along the line of sight.
 
 (The two coincide when the refined region is a column-aligned box, and differ for irregular refinement.)
 
-**Off-axis** views work too: pass the same view keywords as [`projection`](@ref) — `los`/`up`, `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or `direction=:faceon`/`:edgeon`. For a map made with `angmom_radius` or a `mask`, pass its own view, `los=p.los, up=p.up`. Each cell centre is projected through the camera basis and drawn as a cell-sized square (an approximate indicator; the true tilted-cube silhouette is a hexagon). Off-axis overlays are *not* edge-de-duplicated, so on dense AMR pick a coarser `level` or a sub-region to keep the segment count manageable.
+**Off-axis** views work too: pass the same view keywords as [`projection`](@ref), `los`/`up`, `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or `direction=:faceon`/`:edgeon`. For a map made with `angmom_radius` or a `mask`, pass its own view, `los=p.los, up=p.up`. Each cell centre is projected through the camera basis and drawn as a cell-sized square (an approximate indicator; the true tilted-cube silhouette is a hexagon). Off-axis overlays are *not* edge-de-duplicated, so on dense AMR pick a coarser `level` or a sub-region to keep the segment count manageable.
 
-Returns a NamedTuple: `segments` (a `Vector{NTuple{4,Float64}}` of `(x1,y1,x2,y2)` in the plane coordinates and `unit`), `extent` `[xmin,xmax,ymin,ymax]`, and the `level` used. Plot with `linesegments!` — or, after `using Makie`, the convenience `gridoverlay!(ax, go)`.
+Returns a NamedTuple: `segments` (a `Vector{NTuple{4,Float64}}` of `(x1,y1,x2,y2)` in the plane coordinates and `unit`), `extent` `[xmin,xmax,ymin,ymax]`, and the `level` used. Plot with `linesegments!`, or, after `using Makie`, the convenience `gridoverlay!(ax, go)`.
 
 ```julia
 p  = projection(gas, :sd)
@@ -5293,7 +5293,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
           max_threads=Threads.nthreads()) -> ClumpCatalog
 ```
 
-**3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM) — positions in `pos_unit`, mass in `mass_unit`.
+**3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM), positions in `pos_unit`, mass in `mass_unit`.
 
   * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` does the same and keeps only the self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
   * `iterative_unbinding=true` runs SUBFIND-style unbinding (Springel+2001): members with positive total energy in the bulk-velocity frame are stripped iteratively until convergence, so each clump's reported membership/mass is its self-bound subset. Implies the boundedness analysis.
@@ -5302,7 +5302,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
   * `tidal` (needs `substructure=true`) truncates each sub-clump at its tidal/Hill radius in the host: `tidal=true` uses the analytic Jacobi radius, `tidal=:tensor` the least-squares tidal-tensor radius from a `gravity` object (`getgravity`); `tidal_sample` scales the host sampling region.
   * `hierarchy=true` (for a [`Dendrogram`](@ref) finder) also returns the multi-scale merger tree in `cat.tree` (a [`StructureTree`](@ref)).
   * `max_threads` caps the threads used for the per-clump analysis (deterministic regardless of count).
-  * `validators` — a **composable chain** of value-typed acceptance criteria ([`MinMembers`](@ref), [`Bound`](@ref), [`VirialBelow`](@ref), [`MassAbove`](@ref), [`Custom`](@ref)) that a clump must **all** satisfy (an AND). It is a clearer alternative to the boundedness kwargs: a [`Bound`](@ref) in the chain configures the boundedness pass (potential, iterative unbinding) and keeps only self-bound clumps; the predicate validators filter the catalog. A non-empty `validators` overrides `boundedness`/`bound_only`/`min_members`/`egrav`/`iterative_unbinding`. Membership-mutating validators run during the analysis, predicates after — independent of the order listed.
+  * `validators`: a **composable chain** of value-typed acceptance criteria ([`MinMembers`](@ref), [`Bound`](@ref), [`VirialBelow`](@ref), [`MassAbove`](@ref), [`Custom`](@ref)) that a clump must **all** satisfy (an AND). It is a clearer alternative to the boundedness kwargs: a [`Bound`](@ref) in the chain configures the boundedness pass (potential, iterative unbinding) and keeps only self-bound clumps; the predicate validators filter the catalog. A non-empty `validators` overrides `boundedness`/`bound_only`/`min_members`/`egrav`/`iterative_unbinding`. Membership-mutating validators run during the analysis, predicates after, independent of the order listed.
 
 ```julia
 gas = gethydro(getinfo(output, path))
@@ -5359,7 +5359,7 @@ cat[1].bound                      # self-bound across all three species?
 clumpfind(map::DataMapsType, field; threshold, connectivity=8, min_pixels=1) -> ClumpCatalog
 ```
 
-**2D connected-component** finder on a [`projection`](@ref) map. Pixels with `map[field] ≥ threshold` are grouped by `connectivity` (4 or 8). Per region it returns pixel count `n_members`, `mass` (area-integral `Σ value · pixel_area`, exact for a surface-density map), `com` (value-weighted centroid), `peak` & `peak_pos`, and `radius` — positions in the map's extent units.
+**2D connected-component** finder on a [`projection`](@ref) map. Pixels with `map[field] ≥ threshold` are grouped by `connectivity` (4 or 8). Per region it returns pixel count `n_members`, `mass` (area-integral `Σ value · pixel_area`, exact for a surface-density map), `com` (value-weighted centroid), `peak` & `peak_pos`, and `radius`, positions in the map's extent units.
 
 ### `ClumpCatalog`
 
@@ -5386,7 +5386,7 @@ fig = massfunctionplot(cat; cumulative=true)
 
 Abstract supertype of the criteria a candidate clump must satisfy to be kept.
 
-Validators passed to [`clumpfind`](@ref) combine as an AND: a clump survives only if it passes every one. Concrete subtypes include `MinMembers`, and membership tests such as unbinding are applied during the analysis while predicates are applied after — that order is enforced regardless of the order you list them in.
+Validators passed to [`clumpfind`](@ref) combine as an AND: a clump survives only if it passes every one. Concrete subtypes include `MinMembers`, and membership tests such as unbinding are applied during the analysis while predicates are applied after: that order is enforced regardless of the order you list them in.
 
 ### `MinMembers`
 
@@ -5426,7 +5426,7 @@ Keep clumps with `mass > m` (in the catalog's `mass_unit`).
 Custom(f)
 ```
 
-Keep clumps for which `f(clump)::Bool` is true (`clump` is the per-clump NamedTuple, with fields `n_members, mass, com, peak, radius` and — when bound — `e_kin, e_grav, alpha_vir, bound`).
+Keep clumps for which `f(clump)::Bool` is true (`clump` is the per-clump NamedTuple, with fields `n_members, mass, com, peak, radius` and, when bound, `e_kin, e_grav, alpha_vir, bound`).
 
 ### `AbstractNeighborIndex`
 
@@ -5456,7 +5456,7 @@ The choice for dense, compact point sets. See [`HashGrid`](@ref) for the sparse 
 MortonGrid <: AbstractNeighborIndex
 ```
 
-Neighbour-search backend (pass as `backend=MortonGrid` to any finder). Like `CellLinkedList`, but the indexed points are visited in Morton (Z-order) order so spatially-near points are also near in the traversal — neighbour lookups then touch cache-resident coordinates and the access pattern is near-sequential (the locality an out-of-core path also needs). Produces exactly the same neighbour pairs as the `CellLinkedList`/`HashGrid` backends; only the traversal order, and hence speed on large selections, differs.
+Neighbour-search backend (pass as `backend=MortonGrid` to any finder). Like `CellLinkedList`, but the indexed points are visited in Morton (Z-order) order so spatially-near points are also near in the traversal: neighbour lookups then touch cache-resident coordinates and the access pattern is near-sequential (the locality an out-of-core path also needs). Produces exactly the same neighbour pairs as the `CellLinkedList`/`HashGrid` backends; only the traversal order, and hence speed on large selections, differs.
 
 ### `synthetic_clumps`
 
@@ -5465,27 +5465,27 @@ synthetic_clumps(; seed=1, lmax=7, background=:floor, noise=0.0,
                    disk_amp=14.0, disk_hr=0.22, disk_hz=0.10) -> NamedTuple
 ```
 
-Build a reproducible, **data-free** 3-D Mera test bench with a known clump population — no simulation files required. Returns `(; gas, particles, truth, info, true_label)`:
+Build a reproducible, **data-free** 3-D Mera test bench with a known clump population, no simulation files required. Returns `(; gas, particles, truth, info, true_label)`:
 
-  * `gas`        — a [`HydroDataType`](@ref): eight Gaussian density clumps spread through the `2^lmax`³ volume (box = 1 kpc), with per-cell velocities and pressure.
-  * `particles`  — a [`PartDataType`](@ref): one particle bag per clump plus a two-component kinematic stream (for [`PhaseSpaceFoF`](@ref)).
-  * `truth`      — the ground-truth catalog (`id, name, kind, pos, mass, width, vsig, bound`).
-  * `true_label` — `true_label(x,y,z)::Int`, the dominant clump id at a position (0 = background).
+  * `gas`: a [`HydroDataType`](@ref) with eight Gaussian density clumps spread through the `2^lmax`³ volume (box = 1 kpc), with per-cell velocities and pressure.
+  * `particles`: a [`PartDataType`](@ref) with one particle bag per clump plus a two-component kinematic stream (for [`PhaseSpaceFoF`](@ref)).
+  * `truth`: the ground-truth catalog (`id, name, kind, pos, mass, width, vsig, bound`).
+  * `true_label`: `true_label(x,y,z)::Int`, the dominant clump id at a position (0 = background).
 
 The data and all finders are fully **three-dimensional**; the clumps sit at different `z`, including a touching pair and a kinematically-hot unbound clump. The same eight clumps can be embedded in different environments to test how well a finder separates them from the floor:
 
-  * `background=:floor` (default) — a flat low background; clumps are isolated islands.
-  * `background=:galaxy` — clumps embedded in a smooth exponential ISM disk (`disk_amp`, radial/vertical scales `disk_hr`/`disk_hz`) whose inner region is itself elevated, so a fixed low threshold captures the diffuse disk as a spurious structure.
-  * `noise>0` — multiplicative log-normal per-cell fluctuations (turbulent ISM); `noise` is the dispersion of `ln ρ` (e.g. `0.2`).
+  * `background=:floor` (default): a flat low background; clumps are isolated islands.
+  * `background=:galaxy`: clumps embedded in a smooth exponential ISM disk (`disk_amp`, radial/vertical scales `disk_hr`/`disk_hz`) whose inner region is itself elevated, so a fixed low threshold captures the diffuse disk as a spurious structure.
+  * `noise>0`: multiplicative log-normal per-cell fluctuations (turbulent ISM); `noise` is the dispersion of `ln ρ` (e.g. `0.2`).
 
-Either non-default option fills the **whole** grid (use `lmax=6` to keep it fast). The clump ground truth is unchanged — the background is labelled 0, so a finder that absorbs the floor into its clumps is penalised by [`clump_recovery`](@ref).
+Either non-default option fills the **whole** grid (use `lmax=6` to keep it fast). The clump ground truth is unchanged: the background is labelled 0, so a finder that absorbs the floor into its clumps is penalised by [`clump_recovery`](@ref).
 
 ```julia
 F = synthetic_clumps()
 cat = clumpfind(F.gas, ThresholdFoF(:rho; threshold=5.0, linking_length=2.0/2^7))
 ```
 
-See also [`save_synthetic_clumps`](@ref), [`load_synthetic_clumps`](@ref), and the "Clump Finding — Synthetic Example" documentation page.
+See also [`save_synthetic_clumps`](@ref), [`load_synthetic_clumps`](@ref), and the "Clump Finding: Synthetic Example" documentation page.
 
 ### `clumpplot`
 
@@ -5662,7 +5662,7 @@ See also [`subregion`](@ref), [`sphericalshell`](@ref), [`cylindricalshell`](@re
 @region [unit=…] [center=…] begin … end
 ```
 
-Build a (composite) region with shared constructor defaults and named parts. Inside the block, every `Sphere`/`Cuboid`/`Cylinder`/`SphericalShell`/`CylindricalShell` call that does not set `range_unit`/`center` itself receives the block's `unit`/`center`; explicit keywords always win. Assignments name intermediate parts; the block's last expression is the returned region — an ordinary [`AbstractRegion`](@ref) value, identical to writing the constructors out by hand.
+Build a (composite) region with shared constructor defaults and named parts. Inside the block, every `Sphere`/`Cuboid`/`Cylinder`/`SphericalShell`/`CylindricalShell` call that does not set `range_unit`/`center` itself receives the block's `unit`/`center`; explicit keywords always win. Assignments name intermediate parts; the block's last expression is the returned region, an ordinary [`AbstractRegion`](@ref) value, identical to writing the constructors out by hand.
 
 ```julia
 capstone = @region unit=:kpc center=[:bc] begin
@@ -5787,24 +5787,24 @@ Mutable Struct: Contains the maps/units returned by an AMR cell-based projection
 
 **Fields**
 
-  * `maps::SortedDict{Symbol,Array{Float64,2}}` — one 2D map per requested quantity, keyed by variable symbol (e.g. `:sd`, `:rho`, `:vx`, `:T`). For an intensive variable the map is the weighted average per pixel; for an extensive variable (`:sd`, and `:mass`/`:ekin`/`:etherm`/ `:volume` under `mode=:sum`) it is the per-pixel column/sum. Access as `proj.maps[:sd]`.
-  * `maps_unit::SortedDict{Symbol,Symbol}` — the physical unit of each map (e.g. `:Msol_pc2`, `:g_cm3`, `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
-  * `maps_lmax::SortedDict` — **always empty.** A leftover field: both projection engines create it and neither ever writes to it. Do not read a level from it.
-  * `maps_weight::SortedDict{Symbol,Symbol}` — the weighting used per map: `:mass`, `:volume`, or `:nothing` for the extensive `:sum`/`:sd` accumulations that carry no weighting.
-  * `maps_mode::SortedDict{Symbol,Symbol}` — how each map was reduced: `:mass_weighted`, `:volume_weighted`, `:standard`, or `:sum`.
-  * `lmax_projected::Real` — the maximum AMR level actually used in the projection.
-  * `lmin::Int`, `lmax::Int` — the simulation's level range carried over for provenance.
-  * `ranges::Array{Float64,1}` — the 6-element projected sub-box `[xmin,xmax,ymin,ymax,zmin,zmax]` in box-fraction units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices of this.)
-  * `extent::Array{Float64,1}` — `[xmin,xmax,ymin,ymax]` of the map in **code length** units (multiply by `proj.scale.kpc` etc. for physical axes); the data-plane extent for plotting.
-  * `cextent::Array{Float64,1}` — the same extent but **centred** on the chosen projection centre (so the centre sits at 0); use for axes labelled relative to the centre.
-  * `ratio::Float64` — pixel aspect ratio of the map (xspan/yspan).
-  * `effres::Int` — the effective square resolution (pixels per side); `proj.res` aliases this.
-  * `pixsize::Float64` — physical size of one pixel in **code length** units (× `scale` for kpc/pc).
-  * `boxlen::Float64` — the simulation box length in code units.
-  * `smallr::Float64`, `smallc::Float64` — hydro density/sound-speed floors (0 for RT projections).
-  * `scale::ScalesType003` — unit-conversion factors (code↔physical) inherited from the dataset.
-  * `info::InfoType` — the full simulation descriptor (provenance: output, paths, cosmology, …).
-  * `los`, `up`, `cam_right`, `center::Vector{Float64}` — off-axis camera basis and centre; empty `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
+  * `maps::SortedDict{Symbol,Array{Float64,2}}`: one 2D map per requested quantity, keyed by variable symbol (e.g. `:sd`, `:rho`, `:vx`, `:T`). For an intensive variable the map is the weighted average per pixel; for an extensive variable (`:sd`, and `:mass`/`:ekin`/`:etherm`/ `:volume` under `mode=:sum`) it is the per-pixel column/sum. Access as `proj.maps[:sd]`.
+  * `maps_unit::SortedDict{Symbol,Symbol}`: the physical unit of each map (e.g. `:Msol_pc2`, `:g_cm3`, `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
+  * `maps_lmax::SortedDict`: **always empty.** A leftover field: both projection engines create it and neither ever writes to it. Do not read a level from it.
+  * `maps_weight::SortedDict{Symbol,Symbol}`: the weighting used per map, `:mass`, `:volume`, or `:nothing` for the extensive `:sum`/`:sd` accumulations that carry no weighting.
+  * `maps_mode::SortedDict{Symbol,Symbol}`: how each map was reduced, `:mass_weighted`, `:volume_weighted`, `:standard`, or `:sum`.
+  * `lmax_projected::Real`: the maximum AMR level actually used in the projection.
+  * `lmin::Int`, `lmax::Int`: the simulation's level range carried over for provenance.
+  * `ranges::Array{Float64,1}`: the 6-element projected sub-box `[xmin,xmax,ymin,ymax,zmin,zmax]` in box-fraction units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices of this.)
+  * `extent::Array{Float64,1}`: `[xmin,xmax,ymin,ymax]` of the map in **code length** units (multiply by `proj.scale.kpc` etc. for physical axes); the data-plane extent for plotting.
+  * `cextent::Array{Float64,1}`: the same extent but **centred** on the chosen projection centre (so the centre sits at 0); use for axes labelled relative to the centre.
+  * `ratio::Float64`: pixel aspect ratio of the map (xspan/yspan).
+  * `effres::Int`: the effective square resolution (pixels per side); `proj.res` aliases this.
+  * `pixsize::Float64`: physical size of one pixel in **code length** units (× `scale` for kpc/pc).
+  * `boxlen::Float64`: the simulation box length in code units.
+  * `smallr::Float64`, `smallc::Float64`: hydro density/sound-speed floors (0 for RT projections).
+  * `scale::ScalesType003`: unit-conversion factors (code↔physical) inherited from the dataset.
+  * `info::InfoType`: the full simulation descriptor (provenance: output, paths, cosmology, …).
+  * `los`, `up`, `cam_right`, `center::Vector{Float64}`: off-axis camera basis and centre; empty `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
 
 ### `AbstractFinder`
 
@@ -5820,7 +5820,7 @@ Supertype of the seven 3D structure-finding algorithms passed to [`clumpfind`](@
 AbstractRegion
 ```
 
-Supertype of the composable region value types passed to [`subregion`](@ref): [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref), [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type; `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the per-cell inside-fraction. Regions compose with the boolean operators `∩` (intersection), `∪` (union), `\` (difference) and `!` (complement) — e.g. `sphere(20) \ cylinder(5, 30)` drills a cylindrical hole through a ball.
+Supertype of the composable region value types passed to [`subregion`](@ref): [`Cuboid`](@ref), [`Sphere`](@ref), [`Cylinder`](@ref), [`SphericalShell`](@ref), [`CylindricalShell`](@ref). A region is a geometry-relative-to-`center` value type; `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the per-cell inside-fraction. Regions compose with the boolean operators `∩` (intersection), `∪` (union), `\` (difference) and `!` (complement), e.g. `sphere(20) \ cylinder(5, 30)` drills a cylindrical hole through a ball.
 
 ### `ArgumentsType`
 
@@ -5863,7 +5863,7 @@ Abstract Supertype of all datasets that contain mass variables
 
 Mutable Struct: The runtime cost model behind [`report`](@ref)'s dry-run and budget modes
 
-Holds the per-unit coefficients of the work a report does — per read, per cell, per projection pixel, per deposited cell, per histogram bin, per particle — together with multiplicative corrections learned per cost class, so estimates track this machine rather than a generic one. Corrections are updated passively from every real `report` run, or actively via `calibrate!`.
+Holds the per-unit coefficients of the work a report does (per read, per cell, per projection pixel, per deposited cell, per histogram bin, per particle), together with multiplicative corrections learned per cost class, so estimates track this machine rather than a generic one. Corrections are updated passively from every real `report` run, or actively via `calibrate!`.
 
 `preview` prints the resulting dry-run; `downsample` shrinks a plan to a wall-time target, which is the mechanism behind `report(...; budget_s=…)`.
 
@@ -5907,7 +5907,7 @@ Multi-scale hierarchy finder (Rosolowsky & Leroy 2008): the finest density peaks
 DensityWatershed(field=:rho; threshold, linking_length, threshold_unit=:standard, peak_min_distance=2·linking_length, persistence=0.0, backend=CellLinkedList)
 ```
 
-Watershed finder: friends-of-friends for connectivity, then each connected group is split into density-descending basins (peaks separated by `peak_min_distance`), so touching cores are resolved along their saddles (DENMAX/SUBFIND-style). `persistence` (in `field` units) prunes shallow basins: a basin whose prominence — peak value minus the saddle at which it joins a deeper basin — is below `persistence` is merged into that deeper basin (topological contrast control, Rosolowsky & Leroy 2008 `min_delta`). `persistence=0` keeps every local maximum (bare watershed).
+Watershed finder: friends-of-friends for connectivity, then each connected group is split into density-descending basins (peaks separated by `peak_min_distance`), so touching cores are resolved along their saddles (DENMAX/SUBFIND-style). `persistence` (in `field` units) prunes shallow basins: a basin whose prominence (peak value minus the saddle at which it joins a deeper basin) is below `persistence` is merged into that deeper basin (topological contrast control, Rosolowsky & Leroy 2008 `min_delta`). `persistence=0` keeps every local maximum (bare watershed).
 
 ### `DescriptorType`
 
@@ -5932,7 +5932,7 @@ fr = face_on(gas)
 projection(gas, :sd; los=fr.los, up=fr.up, center=fr.center, range_unit=fr.center_unit)
 ```
 
-Fields: `center` (in `center_unit`), `los` (unit vector the camera looks along), `up` (unit vector for the camera's up direction), `angmom` (the net angular-momentum vector the frame was derived from), and `info` (the source snapshot — so `provenance(frame)` works).
+Fields: `center` (in `center_unit`), `los` (unit vector the camera looks along), `up` (unit vector for the camera's up direction), `angmom` (the net angular-momentum vector the frame was derived from), and `info` (the source snapshot, so `provenance(frame)` works).
 
 ### `GraphSegFinder`
 
@@ -5960,7 +5960,7 @@ Mutable Struct: Contains the collected information about grid
 HDBSCANFinder(field=:rho; threshold, linking_length, threshold_unit=:standard, min_cluster_size=5, min_samples=min_cluster_size, backend=CellLinkedList)
 ```
 
-Density-adaptive finder — a self-contained HDBSCAN* (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in any stable cluster are labelled noise (dropped). `linking_length` only bounds the neighbour search (set it generously).
+Density-adaptive finder, a self-contained HDBSCAN* (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in any stable cluster are labelled noise (dropped). `linking_length` only bounds the neighbour search (set it generously).
 
 ### `Histogram2DMapType`
 
@@ -6030,23 +6030,23 @@ Mutable Struct: Contains the maps/units returned by a **particle** projection (`
 
 **Fields**
 
-  * `maps::SortedDict{Symbol,Array{Float64,2}}` — one 2D map per requested quantity, keyed by variable symbol (e.g. `:sd` surface density, `:vx`, `:age`). `:sd` is the column mass per pixel area; intensive variables are mass- or volume-weighted averages per pixel.
-  * `maps_unit::SortedDict{Symbol,Symbol}` — the physical unit of each map (e.g. `:Msol_pc2`, `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
-  * `maps_lmax::SortedDict` — **always empty.** A leftover field that is created and never written, on this path as on the grid one.
-  * `maps_mode::SortedDict{Symbol,Symbol}` — how each map was reduced: `:mass_weighted`, `:volume_weighted`, `:sph`, `:voronoi`, or `:sum` when `mode=:sum` was given. `weighting` picks the weight, `mode` picks a weighted mean against a per-pixel total.
-  * `lmax_projected::Real` — the maximum grid level used.
-  * `lmin::Int`, `lmax::Int` — the simulation's level range carried over for provenance.
-  * `ref_time::Real` — the reference time (code units) used to convert birth times to ages for age-dependent quantities (e.g. `:age`); taken from `info.time` unless overridden.
-  * `ranges::Array{Float64,1}` — the 6-element projected sub-box `[xmin,…,zmax]` in box-fraction units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices.)
-  * `extent::Array{Float64,1}` — `[xmin,xmax,ymin,ymax]` of the map in **code length** units (× `proj.scale.kpc` etc. for physical axes).
-  * `cextent::Array{Float64,1}` — the same extent **centred** on the projection centre.
-  * `ratio::Float64` — pixel aspect ratio of the map (xspan/yspan).
-  * `effres::Int` — effective square resolution (pixels per side); `proj.res` aliases this.
-  * `pixsize::Float64` — physical size of one pixel in **code length** units (× `scale` for kpc/pc).
-  * `boxlen::Float64` — the simulation box length in code units.
-  * `scale::ScalesType003` — unit-conversion factors (code↔physical) inherited from the dataset.
-  * `info::InfoType` — the full simulation descriptor (provenance).
-  * `los`, `up`, `cam_right`, `center::Vector{Float64}` — off-axis camera basis and centre; empty `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
+  * `maps::SortedDict{Symbol,Array{Float64,2}}`: one 2D map per requested quantity, keyed by variable symbol (e.g. `:sd` surface density, `:vx`, `:age`). `:sd` is the column mass per pixel area; intensive variables are mass- or volume-weighted averages per pixel.
+  * `maps_unit::SortedDict{Symbol,Symbol}`: the physical unit of each map (e.g. `:Msol_pc2`, `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
+  * `maps_lmax::SortedDict`: **always empty.** A leftover field that is created and never written, on this path as on the grid one.
+  * `maps_mode::SortedDict{Symbol,Symbol}`: how each map was reduced, `:mass_weighted`, `:volume_weighted`, `:sph`, `:voronoi`, or `:sum` when `mode=:sum` was given. `weighting` picks the weight, `mode` picks a weighted mean against a per-pixel total.
+  * `lmax_projected::Real`: the maximum grid level used.
+  * `lmin::Int`, `lmax::Int`: the simulation's level range carried over for provenance.
+  * `ref_time::Real`: the reference time (code units) used to convert birth times to ages for age-dependent quantities (e.g. `:age`); taken from `info.time` unless overridden.
+  * `ranges::Array{Float64,1}`: the 6-element projected sub-box `[xmin,…,zmax]` in box-fraction units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices.)
+  * `extent::Array{Float64,1}`: `[xmin,xmax,ymin,ymax]` of the map in **code length** units (× `proj.scale.kpc` etc. for physical axes).
+  * `cextent::Array{Float64,1}`: the same extent **centred** on the projection centre.
+  * `ratio::Float64`: pixel aspect ratio of the map (xspan/yspan).
+  * `effres::Int`: effective square resolution (pixels per side); `proj.res` aliases this.
+  * `pixsize::Float64`: physical size of one pixel in **code length** units (× `scale` for kpc/pc).
+  * `boxlen::Float64`: the simulation box length in code units.
+  * `scale::ScalesType003`: unit-conversion factors (code↔physical) inherited from the dataset.
+  * `info::InfoType`: the full simulation descriptor (provenance).
+  * `los`, `up`, `cam_right`, `center::Vector{Float64}`: off-axis camera basis and centre; empty `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
 
 ### `PersistenceFinder`
 
@@ -6070,7 +6070,7 @@ A [`phase`](@ref) (2-D histogram) card for a [`ReportPlan`](@ref).
 PhaseSpaceFoF(field=:rho; threshold, linking_length_pos, linking_length_vel, threshold_unit=:standard, backend=CellLinkedList)
 ```
 
-6-D phase-space friends-of-friends (Rockstar-style; Behroozi+2013): points link only when within `linking_length_pos` in space **and** `linking_length_vel` (km/s) in velocity, so kinematically distinct populations that overlap spatially — streams, subhaloes, tidal debris — separate. Needs velocities (the finder loads them automatically).
+6-D phase-space friends-of-friends (Rockstar-style; Behroozi+2013): points link only when within `linking_length_pos` in space **and** `linking_length_vel` (km/s) in velocity, so kinematically distinct populations that overlap spatially (streams, subhaloes, tidal debris) separate. Needs velocities (the finder loads them automatically).
 
 ### `PhysicalUnitsType001`
 
@@ -6098,7 +6098,7 @@ ProjectionCard(kind, var; unit=:standard, weight=:mass, res=256, pxsize=nothing,
 
 A [`projection`](@ref) card (surface-density / mass-weighted map) for a [`ReportPlan`](@ref).
 
-Resolution is set either by `res` (pixels per side) or by `pxsize=[value, unit]` (physical size of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. `weight` is what a mean along the line of sight is weighted by. With `:mass`, particles that carry a size of their own are smoothed over it, as in [`projection`](@ref); for particles `:sph` and `:voronoi` are possible as well. Because a card is built before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report` runs — `estimate`/`preview` therefore resolve it against the box at that point.
+Resolution is set either by `res` (pixels per side) or by `pxsize=[value, unit]` (physical size of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. `weight` is what a mean along the line of sight is weighted by. With `:mass`, particles that carry a size of their own are smoothed over it, as in [`projection`](@ref); for particles `:sph` and `:voronoi` are possible as well. Because a card is built before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report` runs: `estimate`/`preview` therefore resolve it against the box at that point.
 
 ### `Provenance`
 
@@ -6114,7 +6114,7 @@ Reproducibility record returned by [`provenance`](@ref): `mera_version`, `mera_b
 QuickLookResult
 ```
 
-Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used` (level actually read, `nothing` for a header-only call), `ncells` (cells read), `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple` of surface-density projections: gas `x, y, z`, and with particles `stars` and `dm` face-on and `stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary` (a `NamedTuple` of facts + estimates).
+Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used` (level actually read, `nothing` for a header-only call), `ncells` (cells read), `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple` of surface-density projections: gas `x, y, z`, and with particles `stars` and `dm` face-on and `stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot budget (gas/stellar/DM mass and current SFR) or `nothing`), and `summary` (a `NamedTuple` of facts + estimates).
 
 ### `QuickReport`
 
@@ -6196,7 +6196,7 @@ Mutable Struct: Contains the unit scales of the loaded simulation
 
 The current scale type, reachable as `info.scale` and as the `scale` field of every data object. Each field converts a code-unit value into that physical unit, e.g. `scale.kpc`.
 
-Identical to `ScalesType002` plus the `:nG` (nanogauss) magnetic unit. Versioned rather than extended in place so pre-existing mera/JLD2 files — which store the 133-field `ScalesType002` layout — still reconstruct; the JLD2 typemap upgrades them on load.
+Identical to `ScalesType002` plus the `:nG` (nanogauss) magnetic unit. Versioned rather than extended in place so pre-existing mera/JLD2 files, which store the 133-field `ScalesType002` layout, still reconstruct; the JLD2 typemap upgrades them on load.
 
 ### `StructureNode`
 
@@ -6204,7 +6204,7 @@ Identical to `ScalesType002` plus the `:nG` (nanogauss) magnetic unit. Versioned
 StructureNode
 ```
 
-One node of a [`StructureTree`](@ref): `id`, `parent` (0 at a root), `children` (ids), an `is_leaf` flag, the `peak` field value in its subtree, the `base` level at which it forms (the saddle where it merges into its parent, or the threshold at a root), and member counts `n_self` (points it owns directly — nonzero only for leaves) and `n_subtree` (points in the whole subtree).
+One node of a [`StructureTree`](@ref): `id`, `parent` (0 at a root), `children` (ids), an `is_leaf` flag, the `peak` field value in its subtree, the `base` level at which it forms (the saddle where it merges into its parent, or the threshold at a root), and member counts `n_self` (points it owns directly, nonzero only for leaves) and `n_subtree` (points in the whole subtree).
 
 ### `StructureTree`
 
@@ -6252,7 +6252,7 @@ The Wendland (1995) C6 kernel in 3-D (Dehnen & Aly 2012). Name: `sph_kernel=:wen
 add_unit(name::Symbol, factor::Real)
 ```
 
-Register a custom unit: a value in code units is multiplied by `factor` to convert to this unit. The name then works anywhere a unit symbol is accepted — in [`add_field`](@ref) (as the field's default `unit`), and in `getvar(obj, var, name)`.
+Register a custom unit: a value in code units is multiplied by `factor` to convert to this unit. The name then works anywhere a unit symbol is accepted: in [`add_field`](@ref) (as the field's default `unit`), and in `getvar(obj, var, name)`.
 
 ```julia
 add_unit(:Msun_per_yr, 1.0)                      # e.g. for an SFR-like custom field
@@ -6298,7 +6298,7 @@ clump_massfunction(cat::ClumpCatalog; nbins=20, scale=:log, cumulative=false)
     -> (mass, N)
 ```
 
-The clump mass function. Differential (default): histogram of clump masses into `nbins` (`scale=:log` ⇒ log-spaced bins) — returns `(bin_centres, counts)`. Cumulative (`cumulative=true`): returns `(sorted_mass, N(≥M))`.
+The clump mass function. Differential (default): histogram of clump masses into `nbins` (`scale=:log` ⇒ log-spaced bins). Returns `(bin_centres, counts)`. Cumulative (`cumulative=true`): returns `(sorted_mass, N(≥M))`.
 
 ### `clump_recovery`
 
@@ -6308,10 +6308,10 @@ clump_recovery(found_labels, true_labels; background=0) -> NamedTuple
 
 Compare a found clump segmentation against a known ground truth, label-for-label over the same points. Returns `(; ari, completeness, purity, merit, n_found, n_true, n_points)`:
 
-  * `ari` — **Adjusted Rand Index** (Hubert & Arabie 1985): 1 = perfect agreement, 0 = chance-level, can be slightly negative. The standard clustering-quality metric.
-  * `completeness` — mass/count-weighted fraction of each *true* clump captured by its best-matching found clump, averaged over true clumps (1 = every true clump is fully contained in one found clump).
-  * `purity` — the same from the found side (1 = no found clump mixes two true clumps).
-  * `merit` — mean bijective merit `Σ max_i n_ij²/(|found_i|·|true_j|)` (Srisawat+2013 "SUSSING"), rewarding one-to-one matches.
+  * `ari`: **Adjusted Rand Index** (Hubert & Arabie 1985): 1 = perfect agreement, 0 = chance-level, can be slightly negative. The standard clustering-quality metric.
+  * `completeness`: mass/count-weighted fraction of each *true* clump captured by its best-matching found clump, averaged over true clumps (1 = every true clump is fully contained in one found clump).
+  * `purity`: the same from the found side (1 = no found clump mixes two true clumps).
+  * `merit`: mean bijective merit `Σ max_i n_ij²/(|found_i|·|true_j|)` (Srisawat+2013 "SUSSING"), rewarding one-to-one matches.
 
 `background` (default `0`) is the label for unassigned points; those points are excluded from `completeness`/`purity`/`merit` (but kept in `ari`, which scores the full partition). Both label vectors must be the same length and indexed by the same points.
 
@@ -6326,7 +6326,7 @@ m.ari            # ≈ 1 when the finder recovers the input clumps
 clumptable(cat::ClumpCatalog) -> NamedTuple
 ```
 
-A columnar view of the catalog: a `NamedTuple` of equal-length vectors — `id`, `n_members`, `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts (`mass_gas`, `n_gas`, …). Drop straight into `DataFrame(clumptable(cat))` or `CSV.write`.
+A columnar view of the catalog, a `NamedTuple` of equal-length vectors (`id`, `n_members`, `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts (`mass_gas`, `n_gas`, …)). Drop straight into `DataFrame(clumptable(cat))` or `CSV.write`.
 
 ### `createconstants!`
 
@@ -6362,7 +6362,7 @@ Returns `nothing`.
 downsample(plan::ReportPlan, target_s) -> ReportPlan
 ```
 
-Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first drop the read level (fewest cells — helps every card), then shrink projection resolution and histogram bins. Used by `report(...; budget_s=target_s)`. Never goes below `levelmin` / minimum sane resolution.
+Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first drop the read level (fewest cells, helps every card), then shrink projection resolution and histogram bins. Used by `report(...; budget_s=target_s)`. Never goes below `levelmin` / minimum sane resolution.
 
 ### `estimate`
 
@@ -6509,16 +6509,16 @@ localdispersion(dataobject; patchsize=[500,:pc], components=(:vr_cylinder,:vϕ_c
                 quantiles=[0.16,0.5,0.84]) -> NamedTuple
 ```
 
-**Local (patch-de-streamed) velocity dispersion — turbulent ⊕ thermal.** The TIGRESS/SILCC-style turbulence measure: the field of view is tiled into square `patchsize` patches in the (x, y) plane, the **per-patch mass-weighted mean velocity is subtracted** from every cell (so bulk rotation, shear and spiral streaming on scales larger than `patchsize` are removed), and the residual dispersion is the genuine small-scale turbulence below `patchsize`.
+**Local (patch-de-streamed) velocity dispersion, turbulent ⊕ thermal.** The TIGRESS/SILCC-style turbulence measure: the field of view is tiled into square `patchsize` patches in the (x, y) plane, the **per-patch mass-weighted mean velocity is subtracted** from every cell (so bulk rotation, shear and spiral streaming on scales larger than `patchsize` are removed), and the residual dispersion is the genuine small-scale turbulence below `patchsize`.
 
-This differs from [`velocitydispersion`](@ref), which removes the mean per *radial bin*: here the de-streaming is on a *spatial grid*, so it does not absorb non-circular streaming into "turbulence". Restrict the input first (e.g. [`shellregion`](@ref) to a solar annulus, and/or a midplane `mask`) — this returns **aggregate scalars over the whole supplied region**, not a radial profile.
+This differs from [`velocitydispersion`](@ref), which removes the mean per *radial bin*: here the de-streaming is on a *spatial grid*, so it does not absorb non-circular streaming into "turbulence". Restrict the input first (e.g. [`shellregion`](@ref) to a solar annulus, and/or a midplane `mask`): this returns **aggregate scalars over the whole supplied region**, not a radial profile.
 
 Per the supplied region it returns the mass-weighted aggregate:
 
   * `sigma_r`,`sigma_phi`,`sigma_z` (the `components` order), `sigma_turb_3d = √(Σσ_i²)`, `sigma_turb_1d = √(Σσ_i²/n)`;
   * with `thermal=true`: `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`, `sigma_total = √(sigma_turb_1d²+sigma_thermal²)`;
   * `mach = sigma_turb_1d/⟨c_s⟩`, `anisotropy = sigma_z/σ_in-plane` (for a 3-component triplet, z last);
-  * `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of σ*total / Mach / anisotropy at `quantiles` (`sigma*total*q`,`mach*q`,`anisotropy*q`) — the physical region-to-region scatter, suitable as error bars. Only patches with ≥`min*cells*per*patch` cells enter the percentiles.
+  * `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of σ*total / Mach / anisotropy at `quantiles` (`sigma*total*q`,`mach*q`,`anisotropy*q`): the physical region-to-region scatter, suitable as error bars. Only patches with ≥`min*cells*per*patch` cells enter the percentiles.
 
 `mu` is the tracer mean molecular weight in H-atom masses (`2.33` molecular, `1.0` atomic, `0.6` ionized).
 
@@ -6533,10 +6533,10 @@ phase(dataobject, xvar, yvar [, cvar]; weight=:mass, nbins=(100,100), xrange=not
       mask=[false], verbose=true) -> NamedTuple
 ```
 
-**2D phase diagram** — the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`). With a third field `cvar`, also returns the per-bin weighted **mean** of `cvar`. `H[i,j]` is the total weight in x-bin `i`, y-bin `j`. Each axis scale is `:linear` or `:log`, and **`:log` is base 10** (edges `10 .^ range(log10(lo), log10(hi), …)`, so an `xbinsize`/`ybinsize` under `:log` is a **dex** step); non-positive values have no log bin and are dropped with a warning. `normalize=:sum`/`:pdf` adds `fraction`/`pdf` (2-D). With `cvar`, `cstat` selects a richer per-bin reduction of `cvar` in addition to `mean`: `:std`, `:median`, `:min`, `:max`, `:full` (all four), or a function `f(cview, wview)` (→ `custom`). Any non-`:mean` `cstat` also returns a per-bin weighted `quantiles` array (`nbx × nby × length(quantiles)`) at the `quantiles` levels (with `qlevels`).
+**2D phase diagram**: the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`). With a third field `cvar`, also returns the per-bin weighted **mean** of `cvar`. `H[i,j]` is the total weight in x-bin `i`, y-bin `j`. Each axis scale is `:linear` or `:log`, and **`:log` is base 10** (edges `10 .^ range(log10(lo), log10(hi), …)`, so an `xbinsize`/`ybinsize` under `:log` is a **dex** step); non-positive values have no log bin and are dropped with a warning. `normalize=:sum`/`:pdf` adds `fraction`/`pdf` (2-D). With `cvar`, `cstat` selects a richer per-bin reduction of `cvar` in addition to `mean`: `:std`, `:median`, `:min`, `:max`, `:full` (all four), or a function `f(cview, wview)` (→ `custom`). Any non-`:mean` `cstat` also returns a per-bin weighted `quantiles` array (`nbx × nby × length(quantiles)`) at the `quantiles` levels (with `qlevels`).
 
 !!! warning "`H` is in `weight_unit`, which defaults to CODE UNITS"
-    `weight_unit` is the unit the weight is summed in, and like every other `*unit` it defaults to `:standard` = code units. On a simulation whose code mass is not solar (e.g. 10¹⁰ M⊙/h) a `weight=:mass` colour bar labelled "M⊙" is then wrong by that factor — 10.17 dex in one reported case. Pass the unit you want to plot in, and read it back from `.weight_unit`:
+    `weight_unit` is the unit the weight is summed in, and like every other `*unit` it defaults to `:standard` = code units. On a simulation whose code mass is not solar (e.g. 10¹⁰ M⊙/h) a `weight=:mass` colour bar labelled "M⊙" is then wrong by that factor, 10.17 dex in one reported case. Pass the unit you want to plot in, and read it back from `.weight_unit`:
 
     ```julia
     ph = phase(gas, :rho, :T; xscale=:log, yscale=:log, weight_unit=:Msol)
@@ -6558,7 +6558,7 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 phase(m::DataMapsType, xvar, yvar [, cvar]; weight=:none, nbins=(100,100), …) -> NamedTuple
 ```
 
-**2D phase diagram from a projected map** — bin two map variables against each other, weighted by `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
+**2D phase diagram from a projected map**: bin two map variables against each other, weighted by `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
 
 **Returns**
 
@@ -6582,24 +6582,24 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
         bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 ```
 
-**1D profile from 3D data.** Bin by `xvar` and reduce `yvar` (or the weight itself) per bin. Any `getvar` fields, for hydro / gravity / RT / particle data; the classic use is a radial profile with `xvar` a length (`:r_cylinder`, `:r_sphere`, `:z`, …) about a physical `center`. (Clumps expose only their own catalogue columns — they have no `:mass`/`:rho`/`:r_sphere` getvar field — so radial/mass profiles are not available for clump data.)
+**1D profile from 3D data.** Bin by `xvar` and reduce `yvar` (or the weight itself) per bin. Any `getvar` fields, for hydro / gravity / RT / particle data; the classic use is a radial profile with `xvar` a length (`:r_cylinder`, `:r_sphere`, `:z`, …) about a physical `center`. (Clumps expose only their own catalogue columns (they have no `:mass`/`:rho`/`:r_sphere` getvar field), so radial/mass profiles are not available for clump data.)
 
-  * `weight` — `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative** (negative summed weights make the weighted mean/std/quantiles ill-defined → `NaN`). Mass/volume weighting works for any data type that has that field (`:volume` is grid-only; particles use `:mass`).
-  * `center`/`center_unit` — reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`). `range_unit` is accepted as a back-compat alias of `center_unit`.
-  * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give each its own, and `unit` in the result is then a list in the order of the fields.
+  * `weight`: `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative** (negative summed weights make the weighted mean/std/quantiles ill-defined → `NaN`). Mass/volume weighting works for any data type that has that field (`:volume` is grid-only; particles use `:mass`).
+  * `center`/`center_unit`: reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`). `range_unit` is accepted as a back-compat alias of `center_unit`.
+  * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit`, unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give each its own, and `unit` in the result is then a list in the order of the fields.
   * `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and `unit` does the same.
-  * `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is clamped to the smallest positive value, and non-positive values are dropped with a warning (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless number, 0.1 = ten bins per decade), not a width in `xunit`.
-  * `bootstrap=N` (>0) — also return **bootstrap confidence intervals** for the per-bin mean and median by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife) — meant for modest counts.
-  * `quantiles` — percentile levels for the per-bin weighted quantiles (default 16/50/84%).
-  * `edges` — an explicit vector of bin edges (overrides `nbins`/`xrange`/`scale`); given in `xunit`.
-  * `geometry` — `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`) adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density), in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
-  * `cumulative` — `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
-  * `normalize` — `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge` (integral = 1).
-  * `statistic` — a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
+  * `scale`: `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every bin holds ~the same number of points, robust for sparse outer radii / noisy data). **`:log` is base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is clamped to the smallest positive value, and non-positive values are dropped with a warning (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless number, 0.1 = ten bins per decade), not a width in `xunit`.
+  * `bootstrap=N` (>0): also return **bootstrap confidence intervals** for the per-bin mean and median by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife), meant for modest counts.
+  * `quantiles`: percentile levels for the per-bin weighted quantiles (default 16/50/84%).
+  * `edges`: an explicit vector of bin edges (overrides `nbins`/`xrange`/`scale`); given in `xunit`.
+  * `geometry`: `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`) adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density), in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
+  * `cumulative`: `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
+  * `normalize`: `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge` (integral = 1).
+  * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
 
-`yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass — the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
+`yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
 
-Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -6610,9 +6610,9 @@ profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, s
 
 **1D profile from a projected 2D map** (a [`projection`](@ref) result). Bin the pixels of `m.maps[var]` by `xvar` and reduce per bin with the same statistics as the data method. `xvar` is
 
-  * `:r` — image-plane radius from `center` (a surface-brightness / Σ(R) profile),
-  * `:x` / `:y` — an image-plane coordinate, or
-  * another map key — bin one map against another (any map vs any map).
+  * `:r`: image-plane radius from `center` (a surface-brightness / Σ(R) profile),
+  * `:x` / `:y`: an image-plane coordinate, or
+  * another map key: bin one map against another (any map vs any map).
 
 `weight` is `:none`/`:area` (equal pixels) or another map key (e.g. `weight=:sd` for a column-weighted profile of `:vlos`). For the `:r`/`:x`/`:y` cases `center` (default: the map centre) is in `center_unit` (`range_unit` accepted as an alias) while `xrange` is in `xunit` (the radius is converted from code units via the map's `scale`). `edges`, `geometry` (`:cylindrical` annulus area for a 2-D map), `cumulative` and `statistic` work as in the data method.
 
@@ -6629,9 +6629,9 @@ profile3d(dataobject, xvar, yvar, zvar [, cvar]; weight=:mass, nbins=(50,50,50),
           center=[:bc], range_unit=:standard, normalize=:none, mask=[false]) -> NamedTuple
 ```
 
-**3D profile** — the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D generalization of [`phase`](@ref). `H[i,j,k]` is the total weight in the (i,j,k) cell, and `sum(H)` is the total weight (e.g. a ρ–T–Z mass cube). With a fourth field `cvar`, also returns the per-bin weighted **mean** of `cvar`. `normalize=:sum` adds `fraction = H/ΣH`; `:pdf` also adds `pdf` (÷ the 3-D cell volume, so the integral is 1). Each axis takes its own `range`/`scale`/`unit`, and `nbins` is an integer or a 3-tuple. As in [`phase`](@ref), a `:log` axis is **base 10** and its `binsize` is a **dex** step. Marginalizing one axis (`sum(H; dims=3)`) recovers the corresponding [`phase`](@ref).
+**3D profile**: the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D generalization of [`phase`](@ref). `H[i,j,k]` is the total weight in the (i,j,k) cell, and `sum(H)` is the total weight (e.g. a ρ–T–Z mass cube). With a fourth field `cvar`, also returns the per-bin weighted **mean** of `cvar`. `normalize=:sum` adds `fraction = H/ΣH`; `:pdf` also adds `pdf` (÷ the 3-D cell volume, so the integral is 1). Each axis takes its own `range`/`scale`/`unit`, and `nbins` is an integer or a 3-tuple. As in [`phase`](@ref), a `:log` axis is **base 10** and its `binsize` is a **dex** step. Marginalizing one axis (`sum(H; dims=3)`) recovers the corresponding [`phase`](@ref).
 
-Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`pdf` if normalized), plus `weight`/`weight_unit`. As in [`phase`](@ref), `H` is the summed weight in `weight_unit`, which defaults to `:standard` = **code units** — pass e.g. `weight_unit=:Msol` to sum in solar masses instead of relabelling afterwards.
+Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`pdf` if normalized), plus `weight`/`weight_unit`. As in [`phase`](@ref), `H` is the summed weight in `weight_unit`, which defaults to `:standard` = **code units**. Pass e.g. `weight_unit=:Msol` to sum in solar masses instead of relabelling afterwards.
 
 `xbinsize`, `ybinsize`, `zbinsize` set a bin width instead of a number of bins, in the axis unit or as `[value, unit]`; on a `:log` axis a plain number of dex. With `cvar`, `cstat` (`:mean` by default; `:std`, `:median`, `:min`, `:max`, `:quantiles`, `:full` or a function `f(values, weights)`) adds per-bin statistics, and `quantiles` sets the levels returned with them. `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
 
@@ -6642,11 +6642,11 @@ profiletimeseries(loadfn, outputs, xvar [, yvar]; field=nothing, time_unit=:Myr,
     -> NamedTuple
 ```
 
-**Stack a profile across snapshots** into a (`nbins` × `n_snapshots`) matrix — a radius-vs-time map (e.g. the evolution of a rotation/density/temperature profile). `loadfn(output)` returns a loaded data object for that snapshot, e.g. `out -> gethydro(getinfo(out, path), verbose=false)`. For each output, `profile(loadfn(output), xvar, yvar; kwargs...)` is computed and the field `field` (default `:mean` with a `yvar`, else `:sum`) is stacked as a column; the snapshot time comes from [`gettime`](@ref) in `time_unit`.
+**Stack a profile across snapshots** into a (`nbins` × `n_snapshots`) matrix, a radius-vs-time map (e.g. the evolution of a rotation/density/temperature profile). `loadfn(output)` returns a loaded data object for that snapshot, e.g. `out -> gethydro(getinfo(out, path), verbose=false)`. For each output, `profile(loadfn(output), xvar, yvar; kwargs...)` is computed and the field `field` (default `:mean` with a `yvar`, else `:sum`) is stacked as a column; the snapshot time comes from [`gettime`](@ref) in `time_unit`.
 
 For a **vector `yvar`** (`[:rho, :T]`) the per-field statistics live under `pr.fields[field]`, so pass `field=(:fieldname, :stat)` (e.g. `field=(:rho, :mean)`) to pick which field/statistic to stack; the default is the first field's `:mean`.
 
-Pass a **fixed radius axis** (`xrange`+`nbins` or explicit `edges`) so the columns align — otherwise the per-snapshot bin counts differ and an error is raised. Extra `kwargs` are forwarded to `profile`.
+Pass a **fixed radius axis** (`xrange`+`nbins` or explicit `edges`) so the columns align, otherwise the per-snapshot bin counts differ and an error is raised. Extra `kwargs` are forwarded to `profile`.
 
 Returns `x` (bin centres), `edges`, `t` (times in `time_unit`), `outputs`, `M` (`nbins` × `n_snap` matrix of `field`) and `field`.
 
@@ -6669,7 +6669,7 @@ report(plan::ReportPlan; output=:ascii, budget_s=nothing, verbose=true)
 report(sim_output::Int; path=".", cards=:default, output=:ascii, lmax=-1, budget=10_000_000, budget_s=nothing, verbose=true)
 ```
 
-Run a composable first-look [`ReportPlan`] and return a [`QuickReport`]. Each datatype is read **once** with the minimal variable set unioned across its cards (via [`getvar_requirements`](@ref)). `output` (the backend) is rendered immediately — `:ascii` prints a dashboard, `:jld2`/`:file` write the report — and the `QuickReport` is returned for re-rendering / re-analysis.
+Run a composable first-look [`ReportPlan`] and return a [`QuickReport`]. Each datatype is read **once** with the minimal variable set unioned across its cards (via [`getvar_requirements`](@ref)). `output` (the backend) is rendered immediately (`:ascii` prints a dashboard, `:jld2`/`:file` write the report), and the `QuickReport` is returned for re-rendering / re-analysis.
 
 ```julia
 report(1; path=sim, output=:ascii, cards=[
@@ -6686,7 +6686,7 @@ save_clumps(filename, cat::ClumpCatalog; source=nothing, sidecar=true, anonymize
             note="", include_script=false) -> String
 ```
 
-Write a [`ClumpCatalog`](@ref) to `filename` as a JLD2 file (full fidelity — per-clump fields, boundedness, nested `subclumps`, the hierarchy `tree`, and `meta` are all preserved). A `.jld2` extension is appended if missing. Reload with [`load_clumps`](@ref). For a flat tabular export (CSV/DataFrame) use [`clumptable`](@ref) instead.
+Write a [`ClumpCatalog`](@ref) to `filename` as a JLD2 file (full fidelity: per-clump fields, boundedness, nested `subclumps`, the hierarchy `tree`, and `meta` are all preserved). A `.jld2` extension is appended if missing. Reload with [`load_clumps`](@ref). For a flat tabular export (CSV/DataFrame) use [`clumptable`](@ref) instead.
 
 **Keywords**
 
@@ -6750,11 +6750,11 @@ velocitydispersion(dataobject; rvar=:r_cylinder, components=(:vr_cylinder,:vϕ_c
                    thermal=false, mu=:auto, Tvar=:T_rt) -> NamedTuple
 ```
 
-**Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard deviation of each velocity `component` — the *rest-frame* dispersion (about the per-bin mean, so net rotation/streaming does NOT inflate it) — plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean. The default cylindrical triplet gives σ*R / σ*φ / σ*z (use `(:vr*sphere,:vθ*sphere,:vϕ*sphere)`for the spherical decomposition). Each σ is exactly the`std`of [`profile`](@ref) on that component — this is a convenience wrapper; see the profiles tutorial for the manual recipe.
+**Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard deviation of each velocity `component`, the *rest-frame* dispersion (about the per-bin mean, so net rotation/streaming does NOT inflate it), plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean. The default cylindrical triplet gives σ*R / σ*φ / σ*z (use `(:vr*sphere,:vθ*sphere,:vϕ*sphere)`for the spherical decomposition). Each σ is exactly the`std`of [`profile`](@ref) on that component. This is a convenience wrapper; see the profiles tutorial for the manual recipe.
 
-Returns `x` (bin centres), `edges`, `count`, `sigma` (total), `sigma_components` (`nbins × n`) and `mean_components` (`nbins × n`) with the `components` order, and `neff` (Kish — small ⇒ noisy σ).
+Returns `x` (bin centres), `edges`, `count`, `sigma` (total), `sigma_components` (`nbins × n`) and `mean_components` (`nbins × n`) with the `components` order, and `neff` (Kish, small ⇒ noisy σ).
 
-**Orbital anisotropy.** Pass the spherical triad — exactly `(:vr_sphere, :vθ_sphere, :vϕ_sphere)`, with Greek letters, though the ASCII spellings `:vtheta_sphere` / `:vphi_sphere` are accepted — and the result also carries `sigma_r`, `sigma_t = √(σ_θ² + σ_φ²)` and the anisotropy parameter `beta`:
+**Orbital anisotropy.** Pass the spherical triad (exactly `(:vr_sphere, :vθ_sphere, :vϕ_sphere)`, with Greek letters, though the ASCII spellings `:vtheta_sphere` / `:vphi_sphere` are accepted), and the result also carries `sigma_r`, `sigma_t = √(σ_θ² + σ_φ²)` and the anisotropy parameter `beta`:
 
 ```julia
 vd = velocitydispersion(part; components=(:vr_sphere, :vθ_sphere, :vϕ_sphere),
@@ -6765,7 +6765,7 @@ vd.beta            # 1 − σ_t²/(2σ_r²):  0 isotropic, →1 radial, <0 tange
 `sigma` alone is direction-averaged and hides this. The fields appear **only** for the spherical triad: β is defined against the spherical radius, and computing it from the cylindrical `R` would give a different quantity that still looks like a plausible β.
 
 !!! warning "β is blind to sign"
-    It is built from variances, so it says *how anisotropic*, never *which way*. Inner-halo radial bias is feedback-driven outflow just as readily as it is infall. Read `beta` together with the mean radial velocity in `mean_components` — that is what carries the sign.
+    It is built from variances, so it says *how anisotropic*, never *which way*. Inner-halo radial bias is feedback-driven outflow just as readily as it is infall. Read `beta` together with the mean radial velocity in `mean_components`: that is what carries the sign.
 
 
 !!! warning "β depends on the aperture, and can change sign with it"
@@ -6776,29 +6776,29 @@ vd.beta            # 1 − σ_t²/(2σ_r²):  0 isotropic, →1 radial, <0 tange
     |                 radial shells (this function) | 193.8 | 257.9 |        **−0.190** |    **−0.620** |
     | 13.7 ckpc/h cells, about each cell's own mean |   ~39 |       |        **+0.438** |    **+0.100** |
 
-    Opposite signs, both correct. A shell contains the full spread of large-scale motion — orbiting substructure, rotation — which is tangentially biased; a small cell sees only local turbulence, which is radially biased because it is compressive. Use [`localdispersion`](@ref) for the small-scale variant.
+    Opposite signs, both correct. A shell contains the full spread of large-scale motion (orbiting substructure, rotation), which is tangentially biased; a small cell sees only local turbulence, which is radially biased because it is compressive. Use [`localdispersion`](@ref) for the small-scale variant.
 
     The actionable form is stronger than "match the aperture before comparing": **β has no meaning at all unless the aperture is stated.** A paper reporting "β = 0.3 at R200c" is incomplete until it says over what volume the dispersion was taken. State yours.
 
 
 !!! note "Dispersions need no rest frame; the means do"
-    Subtracting a constant boost leaves a standard deviation unchanged, so `sigma`, `sigma_components` and `beta` are the same in any frame — no `vcenter` is needed or accepted here. `mean_components` is *not*: for an object with bulk motion those means are box-frame. Get the frame from `bulk_velocity` and subtract it, or compute the means through [`getvar`](@ref) with `vcenter=`.
+    Subtracting a constant boost leaves a standard deviation unchanged, so `sigma`, `sigma_components` and `beta` are the same in any frame: no `vcenter` is needed or accepted here. `mean_components` is *not*: for an object with bulk motion those means are box-frame. Get the frame from `bulk_velocity` and subtract it, or compute the means through [`getvar`](@ref) with `vcenter=`.
 
 
 **Thermal & total dispersion (`thermal=true`).** The kinematic σ above is *turbulent* (bulk) motion only. Set `thermal=true` to also fold in the gas thermal motion and report the quantity an observer measures as a line width. It adds, per bin:
 
-  * `sigma_turb_1d = √(Σσ_i²/n)` — the **1-D** turbulent dispersion (the `sigma` field is the 3-D √(Σσ_i²));
-  * `sigma_thermal = √(k_B⟨T⟩/(μ m_H))` — the 1-D thermal speed at mean molecular weight `mu`, from the mass-weighted ⟨T⟩. `mu=:auto` (default) follows `getvar(:mu)`: the per-cell value from the ionization state on an RT run, mass-weighted per bin, and the constant Mera's temperature scaling assumes on a run without RT. Give a number when the thermal speed should be that of an *observed tracer* rather than of the mean gas (`2.33` molecular, `1.0` atomic H, `0.6` ionized);
-  * `sigma_total = √(sigma_turb_1d² + sigma_thermal²)` — the total (turbulent ⊕ thermal) 1-D dispersion;
-  * `mach = sigma_turb_1d / ⟨c_s⟩` — the turbulent Mach number (⟨c_s⟩ the mass-weighted sound speed);
-  * `cs`, `T`, `mu` — the per-bin mass-weighted sound speed / temperature and the `mu` used.
+  * `sigma_turb_1d = √(Σσ_i²/n)`: the **1-D** turbulent dispersion (the `sigma` field is the 3-D √(Σσ_i²));
+  * `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`: the 1-D thermal speed at mean molecular weight `mu`, from the mass-weighted ⟨T⟩. `mu=:auto` (default) follows `getvar(:mu)`: the per-cell value from the ionization state on an RT run, mass-weighted per bin, and the constant Mera's temperature scaling assumes on a run without RT. Give a number when the thermal speed should be that of an *observed tracer* rather than of the mean gas (`2.33` molecular, `1.0` atomic H, `0.6` ionized);
+  * `sigma_total = √(sigma_turb_1d² + sigma_thermal²)`: the total (turbulent ⊕ thermal) 1-D dispersion;
+  * `mach = sigma_turb_1d / ⟨c_s⟩`: the turbulent Mach number (⟨c_s⟩ the mass-weighted sound speed);
+  * `cs`, `T`, `mu`: the per-bin mass-weighted sound speed / temperature and the `mu` used.
 
 `Tvar` selects the temperature field. The default `:T_rt` is the temperature computed with the local μ, which is the right one in ionized gas and is equal to `:T` to machine precision on a run without RT, so it is safe either way; pass `Tvar=:T` for the constant-μ temperature. For a **local, patch-de-streamed** turbulent ⊕ thermal dispersion (TIGRESS/SILCC-style, removing bulk flow on a chosen length scale rather than per-radial-bin), see [`localdispersion`](@ref).
 
 !!! note "What kind of dispersion this is (3-D, per-annulus)"
-    This is the **3-D, per-bin** dispersion: all cells in a radial bin, variance of the velocity *component* about the **single per-bin mean**. The bin-mean rotation/streaming is removed, but a velocity **gradient across the bin** (e.g. the rotation curve varying over the annulus width, a warp, or vertical structure binned only in radius) is *not* — by the law of total variance `σ²_bin = ⟨σ²_local⟩ + Var[⟨v⟩_local]`, this σ also carries the intra-bin shear term, so it is an **upper bound** on the local random dispersion. Shrink the bins, or bin in 2-D/3-D ([`profile3d`](@ref)/[`phase`](@ref) in R and z or azimuth), to localise it.
+    This is the **3-D, per-bin** dispersion: all cells in a radial bin, variance of the velocity *component* about the **single per-bin mean**. The bin-mean rotation/streaming is removed, but a velocity **gradient across the bin** (e.g. the rotation curve varying over the annulus width, a warp, or vertical structure binned only in radius) is *not*: by the law of total variance `σ²_bin = ⟨σ²_local⟩ + Var[⟨v⟩_local]`, this σ also carries the intra-bin shear term, so it is an **upper bound** on the local random dispersion. Shrink the bins, or bin in 2-D/3-D ([`profile3d`](@ref)/[`phase`](@ref) in R and z or azimuth), to localise it.
 
-    For a **local, per-pixel** dispersion of the *line-of-sight* velocity instead, use the projected map `projection(obj, :σlos)` and profile it (`profile(proj, :σlos; xvar=:r, weight=:sd)`). There σ = √(⟨v²⟩−⟨v⟩²) is taken about **each pixel's own mean** (the local bulk/rotation velocity is removed per pixel), so it is locally rest-frame; it still includes sub-pixel / along-the-line-of-sight ordered motion (beam smearing). Note these two are also physically different quantities — a 3-D velocity *component* vs a projected line-of-sight dispersion.
+    For a **local, per-pixel** dispersion of the *line-of-sight* velocity instead, use the projected map `projection(obj, :σlos)` and profile it (`profile(proj, :σlos; xvar=:r, weight=:sd)`). There σ = √(⟨v²⟩−⟨v⟩²) is taken about **each pixel's own mean** (the local bulk/rotation velocity is removed per pixel), so it is locally rest-frame; it still includes sub-pixel / along-the-line-of-sight ordered motion (beam smearing). Note these two are also physically different quantities: a 3-D velocity *component* vs a projected line-of-sight dispersion.
 
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.

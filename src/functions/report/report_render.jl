@@ -61,9 +61,9 @@ end
 # (or GLMakie) activates the real methods.
 render(r::QuickReport, ::Val{:plot}; kwargs...) = _plot_report(r; kwargs...)
 _plot_report(r; kwargs...) =
-    error("render(report, :plot) needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("render(report, :plot) needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")
 _save_card_pngs(r, dir) =
-    error("render(report, :file; mode=:dir) (per-card PNGs) needs a Makie backend — `using CairoMakie`.")
+    error("render(report, :file; mode=:dir) (one PNG per card) needs a Makie backend. Load one first: `using CairoMakie`.")
 
 render(r::QuickReport, ::Val{B}; kwargs...) where {B} =
     throw(ArgumentError("unknown report backend :$(B) (use :ascii, :jld2, :file, or :plot)"))

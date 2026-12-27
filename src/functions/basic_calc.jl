@@ -147,7 +147,7 @@ com(dataobject::Union{ContainMassDataSetType, AbstractVector{<:ContainMassDataSe
 Mass-weighted mean of `var` over the cells or particles in `dataobject`:
 ``\\langle q \\rangle_m = \\sum m_i q_i / \\sum m_i``.
 
-The mass weight is the natural one for intensive quantities — it follows the dense gas, whereas
+The mass weight is the natural one for intensive quantities: it follows the dense gas, whereas
 a volume weight follows the diffuse. Use [`wstat`](@ref) when you also want the median, spread or
 higher moments, or to weight by something other than mass.
 

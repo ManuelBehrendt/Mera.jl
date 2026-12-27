@@ -16,7 +16,7 @@
 
 Supertype of the composable value-space selectors passed to [`getmask`](@ref) /
 [`filterdata`](@ref): [`Above`](@ref), [`Below`](@ref), [`InRange`](@ref). Combine them with
-`&` (and), `|` (or) and `!` (not) — e.g. `Above(:T, 1e4; unit=:K) & Below(:rho, 100; unit=:nH)`."""
+`&` (and), `|` (or) and `!` (not), e.g. `Above(:T, 1e4; unit=:K) & Below(:rho, 100; unit=:nH)`."""
 abstract type FilterCondition end
 
 """    Above(quantity, value; unit=:standard)
@@ -46,7 +46,7 @@ Equals(q::Symbol, v::Real; unit::Symbol=:standard, atol::Real=0.0) = Equals(q, F
 
 """    IsFinite(quantity; unit=:standard)
 
-Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`) — data hygiene,
+Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`): data hygiene,
 e.g. before a statistic. Combine with `!` to select the non-finite rows instead."""
 struct IsFinite <: FilterCondition; quantity::Symbol; unit::Symbol; end
 IsFinite(q::Symbol; unit::Symbol=:standard) = IsFinite(q, unit)
@@ -54,7 +54,7 @@ IsFinite(q::Symbol; unit::Symbol=:standard) = IsFinite(q, unit)
 """    AbovePercentile(quantity, p; unit=:standard)
     BelowPercentile(quantity, p; unit=:standard)
 
-Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`) — an
+Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`), an
 **adaptive** threshold, e.g. the densest 10 % of cells: `AbovePercentile(:rho, 90)`."""
 struct AbovePercentile <: FilterCondition; quantity::Symbol; p::Float64; unit::Symbol; end
 AbovePercentile(q::Symbol, p::Real; unit::Symbol=:standard) = AbovePercentile(q, Float64(p), unit)
@@ -68,7 +68,7 @@ BelowPercentile(q::Symbol, p::Real; unit::Symbol=:standard) = BelowPercentile(q,
 
 """    Satisfies(quantity, f; unit=:standard)
 
-Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value — a composable
+Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value, a composable
 arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand)."""
 struct Satisfies <: FilterCondition; quantity::Symbol; f; unit::Symbol; end
 Satisfies(q::Symbol, f; unit::Symbol=:standard) = Satisfies(q, f, unit)
@@ -195,7 +195,7 @@ end
     filterdata(obj, quantity, predicate; unit=:standard, verbose=true) -> same-type Mera object
 
 Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space
-`condition` and return a **new object of the same type** — chainable with `projection`,
+`condition` and return a **new object of the same type**, chainable with `projection`,
 `getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit, `:SI`
 and `:cgs` too, and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The
 `quantity`/`predicate` form is a shorthand for a single condition.

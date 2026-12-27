@@ -22,7 +22,7 @@ projection(gas, :sd; los=fr.los, up=fr.up, center=fr.center, range_unit=fr.cente
 
 Fields: `center` (in `center_unit`), `los` (unit vector the camera looks along),
 `up` (unit vector for the camera's up direction), `angmom` (the net angular-momentum
-vector the frame was derived from), and `info` (the source snapshot — so `provenance(frame)`
+vector the frame was derived from), and `info` (the source snapshot, so `provenance(frame)`
 works).
 """
 struct GalaxyFrame
@@ -54,8 +54,8 @@ _vcross(a, b) = [a[2]*b[3] - a[3]*b[2],
 
 Find the centre of an object and return `[x, y, z]` in `unit`.
 
-- `method=:com` — mass-weighted centre of mass (delegates to [`center_of_mass`](@ref)).
-- `method=:densest` (`:peak`) — position of the densest hydro cell (needs hydro data).
+- `method=:com`: mass-weighted centre of mass (delegates to [`center_of_mass`](@ref)).
+- `method=:densest` (`:peak`): position of the densest hydro cell (needs hydro data).
 
 `mask` (a `Bool`/`BitArray` over the cells/particles) restricts the calculation.
 """
@@ -236,7 +236,7 @@ angular-momentum (spin) axis, so a [`projection`](@ref) with `los=fr.los` sees t
 from above.
 
 - `center`: `:com` (default), `:densest`, `[:bc]` for the box centre, or `[x,y,z]` in `range_unit`.
-- `aperture` — optional sphere radius (in `range_unit`) around the centre; measure the
+- `aperture`: optional sphere radius (in `range_unit`) around the centre; measure the
   spin only from gas inside it, to isolate the disk from the halo/outskirts.
 
 ```julia
@@ -248,7 +248,7 @@ projection(gas, :sd; los=fr.los, up=fr.up, center=fr.center, range_unit=fr.cente
 !!! warning "Several objects, mergers, cosmological boxes"
     The bare call assumes **one** object: it uses the global CoM and the *summed* angular
     momentum, which are meaningless when the box holds many galaxies (the CoM lands
-    between them and unrelated spins cancel). Point it at the object instead — give a seed
+    between them and unrelated spins cancel). Point it at the object instead: give a seed
     `center` (a known/halo position, or `:densest` for the densest peak) **and** an
     `aperture`; the frame then re-centres on the local CoM inside that sphere and measures
     only that object's spin:

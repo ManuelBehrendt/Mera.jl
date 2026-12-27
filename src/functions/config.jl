@@ -148,11 +148,11 @@ config_get(section::AbstractString, key::AbstractString, default=nothing) =
     mera_config_example([io]) -> nothing
 
 Print a complete, commented `~/.mera.toml` template covering email, Zulip and the bell
-sound. Copy it, fill in what you use, and `chmod 600` it — it holds an API key.
+sound. Copy it, fill in what you use, and `chmod 600` it, because it holds an API key.
 """
 function mera_config_example(io::IO=stdout)
     println(io, """
-    # ~/.mera.toml — Mera user configuration.  chmod 600 this file: it holds a secret.
+    # ~/.mera.toml: Mera user configuration.  chmod 600 this file: it holds a secret.
 
     [email]
     to = "you@example.com"          # notifyme() sends here via the local `mail` command

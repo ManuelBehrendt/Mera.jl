@@ -16,7 +16,7 @@ const MERA_CACHE_ENABLED = get(ENV, "MERA_CACHE_ENABLED", "true") == "true"
 Select the rows of `t` where `keep` is true, working on whole columns.
 
 `filter(p -> …, t)` walks the table row by row, and StructArrays materialises a full `NamedTuple`
-for every row it visits — on a 12-column AREPO gas table that is ~80 allocations *per particle*,
+for every row it visits: on a 12-column AREPO gas table that is ~80 allocations *per particle*,
 which dominated the axis-aligned particle projection (~90 alloc/particle, 4.2 GiB for 800k cells).
 Selecting each column by index instead is the same result for a constant number of allocations.
 
@@ -34,30 +34,30 @@ end
 As [`_subset_table`](@ref), but carrying the **primary key** over, and **lazily**: the columns
 are `view`s into `t`, not copies.
 
-`t[findall(keep)]` preserves the pkey, so the `getvar` masking paths — which used it — must too,
+`t[findall(keep)]` preserves the pkey, so the `getvar` masking paths, which used it, must too,
 or a masked call would hand back a differently-keyed table than an unmasked one. `findall`
 returns ascending indices and the table was already sorted by its key, so the subset is still
 sorted and this costs no re-sort.
 
 Why views: a mask selects rows, but copying materialises EVERY column, while a `getvar` call
-reads two or three of them. That copy is essentially the whole cost of a masked `getvar` —
-measured at 83–120 % of it — and it grows with table width, which the caller cannot control.
+reads two or three of them. That copy is essentially the whole cost of a masked `getvar`,
+measured at 83–120 % of it, and it grows with table width, which the caller cannot control.
 Views make the subset O(kept rows) in the columns actually read. Element access through a
 `SubArray` is slower than through a dense `Vector`, so the downstream arithmetic does pay a
 little, but the saving dominates: 1.5–4.5x faster end to end on 2M rows, and 206 MB → 8 MB at
 20 columns / 50 % kept.
 
-!!! warning "The result ALIASES `t` — read-only, transient use only"
+!!! warning "The result ALIASES `t`: read-only, transient use only"
     Mutating a column of the result writes through to `t`, and holding the result keeps the whole
     parent table alive. Both are fine for the four `getvar` mask sites this serves: they read,
-    never write, and drop the subset when the call returns — and the unmasked branch right next
+    never write, and drop the subset when the call returns. The unmasked branch right next
     to them already hands the REAL `dataobject.data` to the same code, so this makes the two
     branches behave alike rather than adding a new hazard.
 
-    For a subset the caller keeps — `subregion`, `shellregion`, the readers — use the copying
+    For a subset the caller keeps (`subregion`, `shellregion`, the readers) use the copying
     [`_subset_table`](@ref) instead, or a 1000-row region would pin a 25M-row table in memory.
 
-!!! danger "`idx` MUST stay ascending — this is a safety invariant, not an optimisation"
+!!! danger "`idx` MUST stay ascending: this is a safety invariant, not an optimisation"
     If the rows handed to `IndexedTables.table(...; pkey=pk)` are not already in key order it
     sorts them IN PLACE, and with view columns that sort writes straight through into `t`. Fed
     a deliberately rotated index vector, this corrupted 258 of 500 rows of the caller's data.
@@ -65,7 +65,7 @@ little, but the saving dominates: 1.5–4.5x faster end to end on 2M rows, and 2
     Two things keep that from happening, and both must hold: `keep` is a `Bool` mask, so
     `findall` returns ascending indices; and `t` was already sorted by its key, so an ascending
     subset of it is still sorted. Do NOT change this to take an index vector directly, and do
-    not reorder `idx` — with the copying [`_subset_table`](@ref) that would merely have been
+    not reorder `idx`: with the copying [`_subset_table`](@ref) that would merely have been
     wrong, here it silently damages the source table.
 """
 @inline function _subset_table_keyed(t, keep::AbstractVector{Bool})
@@ -85,7 +85,7 @@ Nearest separation `d` under periodic boundaries of period `L`, i.e. wrapped int
 RAMSES boxes are periodic, so the true distance between two points is the shortest of the
 direct separation and the ones going around the box. For a point near a face the direct
 separation is the LONG way round: with `L = 0.5`, a cell at `d = 0.45` is really `0.05` away.
-Getting this wrong is silent — every distance stays finite and plausible — and it changes
+Getting this wrong is silent, because every distance stays finite and plausible, and it changes
 answers qualitatively: measuring a Sedov blast at the box origin with direct distances gives a
 fitted expansion exponent of 1.41 instead of the correct 0.4.
 
@@ -101,8 +101,8 @@ end
 Evaluate a row predicate over a table WITHOUT materialising a `NamedTuple` per row.
 
 `pred(c, i)` receives the table's column NamedTuple `c` and a row index, so it reads
-`c.cx[i]` where the row-wise form read `p.cx`. The arithmetic is written out identically —
-this is a loop over columns, not a broadcast rewrite — so results are bit-for-bit what
+`c.cx[i]` where the row-wise form read `p.cx`. The arithmetic is written out identically
+(this is a loop over columns, not a broadcast rewrite), so results are bit-for-bit what
 `filter(p -> …, t)` produced, while skipping the per-row NamedTuple that made the row-wise
 form cost ~80 allocations per row on a wide table (see [`_subset_table`](@ref)).
 
@@ -137,7 +137,7 @@ end
 """
     createconstants() -> PhysicalUnitsType
 
-Return Mera's table of physical constants in **CGS** units — `G`, `c`, `kB`, `mH`, `Msol`, `pc`,
+Return Mera's table of physical constants in **CGS** units: `G`, `c`, `kB`, `mH`, `Msol`, `pc`,
 `yr` and the rest. This is what `info.constants` holds, and what every derived quantity is built
 from.
 
@@ -151,7 +151,7 @@ c.Msol    # 1.9891e33  g
 ```
 
 Mixing these CGS constants with code-unit quantities is the classic source of silently wrong
-answers — convert first, e.g. `getvar(gas, :rho, :g_cm3)`.
+answers: convert first, e.g. `getvar(gas, :rho, :g_cm3)`.
 
 See also [`createconstants!`](@ref), [`createscales`](@ref), [`getunit`](@ref).
 """
@@ -238,14 +238,14 @@ end
     createscales(info::InfoType) -> ScalesType
     createscales(unit_l, unit_d, unit_t, unit_m, constants) -> ScalesType
 
-Build the unit-conversion table — the object behind `info.scale`. Every entry is the factor that
+Build the unit-conversion table, the object behind `info.scale`. Every entry is the factor that
 takes a code-unit quantity into that unit, so `getvar(gas, :rho) .* info.scale.g_cm3` and
 `getvar(gas, :rho, :g_cm3)` agree.
 
 The four-number form builds scales without an `InfoType`, which is how the unit tests check the
 conversions against CODATA without reading a snapshot.
 
-Note a scale of exactly `1.0` cannot detect an inverted conversion (`x*1 == x/1`) — a fixture whose
+Note a scale of exactly `1.0` cannot detect an inverted conversion (`x*1 == x/1`): a fixture whose
 `scale.kpc` is 1 will not catch a reciprocal bug.
 
 See also [`createscales!`](@ref), [`createconstants`](@ref), [`getunit`](@ref).
@@ -746,7 +746,7 @@ Return the numerical factor that converts `quantity` from Mera's internal **code
 requested unit, or `1.0` when `:standard` (code units) is asked for.
 
 This is the conversion every `getvar(gas, :rho, :g_cm3)`-style call performs internally. Reach for
-it directly when you hold raw arrays and need the same factor Mera would apply — multiplying by it
+it directly when you hold raw arrays and need the same factor Mera would apply: multiplying by it
 is exactly what the unit argument does.
 
 ```julia
@@ -765,7 +765,7 @@ getunit(info, :length, :cgs)               # the factor of :cm
 With `uname=true` the unit's name is returned alongside the factor, for a label:
 `getunit(info, :rho, :SI; uname=true)` ends with `:kg_m3`.
 
-Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers —
+Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers:
 this function is how you avoid it.
 
 See also [`createscales`](@ref), [`createconstants`](@ref), [`getvar`](@ref).
@@ -1066,7 +1066,7 @@ dangerous case: the results are plausible numbers that differ between processes.
 @inline function _check_unit_factor(factor, unit::Symbol)
     if !isfinite(factor) || (factor != 0 && abs(factor) < 1e-300)
         error("getunit: the conversion factor for `:$unit` is $factor, which cannot be a " *
-              "real unit — the field exists on the scale struct but was never assigned a " *
+              "real unit. The field exists on the scale struct but was never assigned a " *
               "value. This is a bug in Mera, please report it with the simulation code and " *
               "output number. Meanwhile, pass the quantity's physical unit instead " *
               "(e.g. :cm_s2 for accelerations, :erg_g for the potential).")

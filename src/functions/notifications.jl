@@ -11,16 +11,16 @@
 """
     bell(sound = nothing)
 
-Play a short notification sound — e.g. when a long calculation finishes.
+Play a short notification sound, e.g. when a long calculation finishes.
 
 Pick the sound in any of these ways (first match wins):
-1. **by name** — `bell(:chime)` (a `Symbol` or `String`);
-2. **by number** — `bell(2)` (the position shown by `bell(:list)`, also a numeric
+1. **by name**: `bell(:chime)` (a `Symbol` or `String`);
+2. **by number**: `bell(2)` (the position shown by `bell(:list)`, also a numeric
    string like `bell("2")`);
-3. **a configured default** — `[bell] sound = "gong"` in `~/.mera.toml`, the
+3. **a configured default**: `[bell] sound = "gong"` in `~/.mera.toml`, the
    `MERA_BELL_SOUND` environment variable, or the legacy `~/bell.txt`
    (see [`mera_config`](@ref));
-4. **the built-in fallback** — `:strum` (the original Mera sound).
+4. **the built-in fallback**: `:strum` (the original Mera sound).
 
 **19 sounds ship with Mera.** List them with their numbers using `bell(:list)`:
 `arpeggio`, `bell`, `bird`, `bloop`, `bongo`, `chime`, `coin`, `coindrop`,
@@ -116,7 +116,7 @@ end
 Shrink an image so it uploads comfortably to Zulip, returning a path to use.
 
 Downscales past `max_dimension` and re-encodes to approach `max_file_size`. Re-encoding can
-make an already-small PNG *larger*, so the result is whichever file is genuinely smaller —
+make an already-small PNG *larger*, so the result is whichever file is genuinely smaller:
 the original is returned unchanged when optimisation would not help.
 """
 function optimize_image_for_zulip(image_path::String; max_dimension=1024, max_file_size=1_000_000)
@@ -295,7 +295,7 @@ end
 ### Get an email and/or Zulip notification, e.g., when your calculations are finished.
 
 Both channels are configured in **`~/.mera.toml`**. Print a template with
-[`mera_config_example`](@ref), fill in the parts you want, then `chmod 600 ~/.mera.toml` —
+[`mera_config_example`](@ref), fill in the parts you want, then `chmod 600 ~/.mera.toml`:
 it holds an API key. Configure either channel, or both; each is used only if present.
 
 ```toml
@@ -317,8 +317,8 @@ does not load it itself). It is the richer channel: it carries image and file at
 posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not. The channel must
 exist. Without `channel` in the file, a message that names none goes to "alerts".
 
-Every value can also come from an environment variable — `MERA_EMAIL_TO`,
-`MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` —
+Every value can also come from an environment variable (`MERA_EMAIL_TO`,
+`MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL`),
 which take precedence over the file and keep secrets off disk. The legacy `email.txt`,
 `zulip.txt` and `bell.txt` in `\$HOME` still work; `~/.mera.toml` wins where both exist.
 See [`mera_config`](@ref).

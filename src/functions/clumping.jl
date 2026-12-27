@@ -22,7 +22,7 @@ The **clumping factor** ``C = \\langle n^2 \\rangle / \\langle n \\rangle^2`` of
 the volume. It is the usual way to quantify how much unresolved structure a simulation has, and
 the usual way to get burned:
 
-!!! danger "C depends on the averaging scale — say which one you used"
+!!! danger "C depends on the averaging scale: say which one you used"
     On a moving mesh, cell-by-cell and fixed-grid values are **different quantities**, not an
     approximation of one another. A Voronoi mesh spanning six decades in density gives enormous
     weight to its smallest cells; a fixed grid does not. Measured on one IPM box: **12 800**
@@ -31,17 +31,17 @@ the usual way to get burned:
 
 **Cell-by-cell** (the default) weights each cell by `weight`:
 
-* `:volume` — the volume-weighted mean density, the convention C is normally defined with.
-* `:mass` — mass-weighted. This answers a *different* question — how clumpy is the gas the
-  mass is actually in — and it does **not** simply give a larger number. For a two-phase medium
+* `:volume`: the volume-weighted mean density, the convention C is normally defined with.
+* `:mass`: mass-weighted. This answers a *different* question, how clumpy is the gas the
+  mass is actually in, and it does **not** simply give a larger number. For a two-phase medium
   whose mass sits overwhelmingly in the dense phase the weighted distribution is narrow, so
   `C → 1`: equal volumes at `n = 1` and `99` give `C = 1.96` volume-weighted but `1.01`
   mass-weighted. Neither is the other's approximation.
-* `:none` — a plain average over cells, which weights a tiny cell the same as a huge one and is
+* `:none`: a plain average over cells, which weights a tiny cell the same as a huge one and is
   almost never what you want on an unstructured mesh.
 
 **On a fixed grid** (`grid = L`) the cells are first deposited onto a cube of side `L`, and C is
-computed over those equal-volume bins — the form that compares to published values:
+computed over those equal-volume bins, the form that compares to published values:
 
 ```julia
 clumping(gas)                                    # cell-by-cell, volume-weighted
@@ -54,10 +54,10 @@ in `cm⁻³`.
 
 !!! note "How the grid is filled, and when not to trust it"
     Each cell's **mass** goes to the bin containing its centre (nearest-grid-point), so total
-    mass is conserved exactly and sub-`L` structure is averaged away — which is the point. A
+    mass is conserved exactly and sub-`L` structure is averaged away, which is the point. A
     cell **larger** than `L` is not spread across the bins it really covers, so `L` below the
     typical cell size does not measure anything: it resolves the deposition, not the gas. Mera
-    warns when `L` is below the median cell size. Use a box-shaped selection — empty bins are
+    warns when `L` is below the median cell size. Use a box-shaped selection: empty bins are
     counted as genuine voids, which is right for a box and wrong for a sphere.
 
 See also [`getvar`](@ref) for `:cellsize`, and the Zoom Simulations page.
@@ -78,7 +78,7 @@ function clumping(dataobject::DataSetType;
         "clumping: weight=:$weight is not supported; use :volume (default), :mass or :none."))
 
     n = getvar(dataobject, :rho, :nH, mask=mask)          # cm⁻³
-    isempty(n) && error("clumping: the selection is empty — no cells to average over.")
+    isempty(n) && error("clumping: the selection is empty, there are no cells to average over.")
 
     if grid === nothing
         w = weight === :volume ? getvar(dataobject, :volume, mask=mask) :

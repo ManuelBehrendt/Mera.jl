@@ -126,7 +126,7 @@ function _apply_vframe(dataobject, v0)
     cols = propertynames(t.columns)
     for c in (:vx, :vy, :vz)
         c in cols || error(
-            "getvar: vcenter= was given, but this object has no :$c column — there is no " *
+            "getvar: vcenter= was given, but this object has no :$c column, so there is no " *
             "velocity to transform. Reload including the velocity components.")
     end
     # A per-cell field from vcenter=<function>: subtract elementwise instead of a constant.

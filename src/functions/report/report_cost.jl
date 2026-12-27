@@ -12,8 +12,8 @@
 """
 Mutable Struct: The runtime cost model behind [`report`](@ref)'s dry-run and budget modes
 
-Holds the per-unit coefficients of the work a report does — per read, per cell, per
-projection pixel, per deposited cell, per histogram bin, per particle — together with
+Holds the per-unit coefficients of the work a report does (per read, per cell, per
+projection pixel, per deposited cell, per histogram bin, per particle), together with
 multiplicative corrections learned per cost class, so estimates track this machine rather
 than a generic one. Corrections are updated passively from every real `report` run, or
 actively via `calibrate!`.
@@ -193,7 +193,7 @@ _shrink(c::ReportCard, ρ) = c
 """    downsample(plan::ReportPlan, target_s) -> ReportPlan
 
 Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first drop the read
-level (fewest cells — helps every card), then shrink projection resolution and histogram bins.
+level (fewest cells, helps every card), then shrink projection resolution and histogram bins.
 Used by `report(...; budget_s=target_s)`. Never goes below `levelmin` / minimum sane resolution."""
 function downsample(plan::ReportPlan, target_s::Real)
     info = getinfo(plan.output, plan.path, verbose=false)

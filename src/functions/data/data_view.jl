@@ -82,7 +82,7 @@ function viewdata(output::Int;
             catch e
                 # report which datatype could not be read instead of crashing opaquely on a
                 # corrupt/foreign entry; skip it so the rest of the overview still prints.
-                @warn "viewdata: could not read metadata for datatype '$rname' — skipping it." exception=e
+                @warn "viewdata: could not read metadata for datatype '$rname', skipping it." exception=e
             end
         end
 

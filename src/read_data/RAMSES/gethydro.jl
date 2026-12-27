@@ -118,7 +118,7 @@ function gethydro(dataobject::InfoType;
         show_progress = checkprogress(show_progress)
 
         lmax < dataobject.levelmax && @warn "gethydro: `lmax` is not applied to the " *
-            "$(dataobject.simcode) reader — external readers load all leaf cells; choose the " *
+            "$(dataobject.simcode) reader. It loads all leaf cells: choose the " *
             "resolution at analysis time instead (e.g. `projection(…, lmax=, res=)`)." maxlog=1
         # `vars` is a NAMED parameter, so it never reaches `kwargs...` and used to be dropped
         # in silence, meaning a column selection returned every variable instead. A frontend
@@ -132,7 +132,7 @@ function gethydro(dataobject::InfoType;
         end
         vars == [:all] || throw(ArgumentError(
             "gethydro: column selection (vars=$vars) is not implemented for the " *
-            "$(dataobject.simcode) reader — every variable in the file is returned. " *
+            "$(dataobject.simcode) reader. It returns every variable in the file. " *
             "Drop `vars`, or select columns after loading."))
         return rdr.funcs[:hydro](dataobject; xrange=xrange, yrange=yrange, zrange=zrange,
                                  center=center, range_unit=range_unit, verbose=verbose, kwargs...)

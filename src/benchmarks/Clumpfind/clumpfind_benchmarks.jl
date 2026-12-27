@@ -70,7 +70,7 @@ function clumpfind_benchmarks(gas; threshold::Real, threshold_unit::Symbol=:nH,
         push!(grav_times, (egrav=eg, time=t))
     end
 
-    @printf("\nthread scaling — boundedness per-clump stats:\n%-10s %10s %10s\n", "threads", "time[s]", "speedup")
+    @printf("\nthread scaling, boundedness per clump:\n%-10s %10s %10s\n", "threads", "time[s]", "speedup")
     base = nothing; scaling = NamedTuple[]
     for nt in unique(clamp.([1, 2, 4, 8, Threads.nthreads()], 1, Threads.nthreads()))
         t = _best_time(() -> clumpfind(gas, :rho; threshold, threshold_unit, linking_length=ll,
