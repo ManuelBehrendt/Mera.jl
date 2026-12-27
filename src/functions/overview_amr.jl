@@ -123,6 +123,35 @@ function _amr_header_counts!(numbl, numbound, path::AbstractString, nb::Integer)
     return nothing
 end
 
+# The cells that a read down to a level gives, for every level of a RAMSES output. RAMSES writes the number
+# of grids of the whole run per level into the header of every file, so the first file is enough. A grid has
+# 8 cells: such a read takes the leaf cells of the coarser levels and all cells of the last one, also the
+# refined ones. `nothing` for other codes, and when the header cannot be read.
+function _cells_upto(info)
+    isdefined(info, :simcode) && info.simcode == "RAMSES" && info.ndim == 3 || return nothing
+    grids = try
+        _grids_per_level(info.fnames.amr * "out00001", Int(info.grid_info.nlevelmax))
+    catch
+        return nothing
+    end
+    leaves = 8 .* grids[1:end-1] .- grids[2:end]
+    return cumsum([0; leaves]) .+ 8 .* grids
+end
+
+# The first row of the record numbtot(10, nlevelmax), which follows the own and copied grids (see
+# _amr_header_counts!). RAMSES can be built to count with 8 bytes; the length of the record tells.
+function _grids_per_level(path::AbstractString, nlevelmax::Int)
+    f = FortranFile(path)
+    try
+        skiplines(f, 22)
+        bytes = read(f.io, Int32)
+        T = bytes == 40nlevelmax ? Int32 : bytes == 80nlevelmax ? Int64 : error("unexpected amr header in $path")
+        return Int.(read!(f.io, Matrix{T}(undef, 10, nlevelmax))[1, :])
+    finally
+        close(f)
+    end
+end
+
 # One row per level, from levelmin to the finest level that has grids.
 function _amr_level_table(grids, copies, empty, levelmin::Integer, boxlen::Real, nblocks::Integer)
     ncpu, nlev = size(grids)

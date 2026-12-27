@@ -60,13 +60,9 @@ const _QL_CMAP = Dict(:z => :viridis, :x => :viridis, :y => :viridis,
                       :dm => :cividis, :dm_x => :cividis, :dm_y => :cividis, :phase => :roma,
                       :bmag => :plasma, :xHII => :cividis)
 
-# Estimate the leaf-cell count from the hydro files on disk.
-#
-# RAMSES puts no leaf-cell total in the info file. `ngrid_current` looks like one but is not: it
-# reads 21305 on a 640-CPU MW run and 25604 on a small spiral run whose true size is ~100x smaller,
-# so it carries almost no signal about how big a read will be. The bytes on disk do: 2.87 GB of
-# hydro versus 0.04 GB for those same two runs. Dividing by nvarh*8 lands within a small factor of
-# the leaf count, which is all a budget decision needs. Costs one stat per CPU file, no read.
+# Estimate the leaf-cell count from the hydro files on disk, for outputs without a RAMSES header
+# (see _cells_by_level): the bytes divided by nvarh*8 lie within a small factor of it. Costs one
+# stat per file, no read.
 function _quicklook_cells_ondisk(info)
     dir = dirname(info.fnames.hydro)
     stem = basename(info.fnames.hydro)                      # e.g. "hydro_00300."
@@ -163,20 +159,32 @@ function _qnum(x)
     return isinteger(v) && abs(v) >= 1 ? string(Int(v)) : string(v)
 end
 
-# The level to read, so that the predicted number of leaf cells stays within `budget`, and whether that
-# leaves out finer levels: everything if it fits, else the finest level that does.
+# The cells that a read down to each level from levelmin to levelmax gives: counted in the header of a
+# RAMSES output, else estimated from the size of the files, with an eighth for each level left out and
+# never fewer than the base grid. `nothing` when there are no files to measure.
+function _cells_by_level(info)
+    levels  = info.levelmin:info.levelmax
+    counted = _cells_upto(info)
+    counted === nothing || return [counted[min(l, end)] for l in levels]
+    all_levels = _quicklook_cells_ondisk(info)
+    all_levels === nothing && return nothing
+    base = 2.0^(info.ndim * info.levelmin)
+    return [round(Int, max(base, all_levels / 2.0^(info.ndim * (info.levelmax - l)))) for l in levels]
+end
+
+# All leaf cells of the output, `nothing` where no header counts them.
+function _cells_in_output(info)
+    cells = _cells_upto(info)
+    return cells === nothing ? nothing : last(cells)
+end
+
+# The level to read, so that the number of cells stays within `budget`, and whether that leaves out
+# finer levels: everything if it fits, else the finest level that does.
 function _quicklook_level(info, budget::Int)
-    est = _quicklook_cells_ondisk(info)
-    if est === nothing                                       # no hydro files to measure
-        return info.levelmax, false
-    end
-    est <= budget && return info.levelmax, false             # whole output fits → read it exactly
-    # Cell counts roughly octuple per level, so drop levels until the estimate fits, and take the
-    # finest one that does.
-    for l in (info.levelmax - 1):-1:info.levelmin
-        est * 8.0^(l - info.levelmax) <= budget && return l, true
-    end
-    return info.levelmin, true
+    cells = _cells_by_level(info)
+    (cells === nothing || last(cells) <= budget) && return info.levelmax, false
+    fits = something(findlast(<=(budget), cells), 1)
+    return info.levelmin + fits - 1, true
 end
 
 # the particles that are gas: those with a valid size of their own (:hsml or :volume)
@@ -243,7 +251,7 @@ function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
 end
 
 """
-    quicklook(output; path=".", budget=2_000_000, read=true, res=256, lmax=nothing,
+    quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
               particle_subsample=1.0, datatypes=[:hydro,:stars,:dm], directions=[:z,:x,:y],
               verbose=true) -> QuickLookResult
 
@@ -268,8 +276,10 @@ and progress is printed as it goes. `budget` and `lmax` reduce the cells taken f
 not the number of files opened; only a spatial range does that, by skipping the CPU domains that
 fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
 
-* `budget` — cell-count cap; if the full output is predicted larger, only coarse levels are read and
-  the result is flagged `sampled=true` (estimates labelled APPROXIMATE). `lmax` overrides the choice.
+* `budget` — the most cells to read. If the full output has more, only the levels that stay within it
+  are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled
+  APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes
+  it is estimated from the size of the files. `lmax` overrides the choice.
 * `read=false` — header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
 * `res` — pixel size of the quick map.
 * `datatypes` — which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are
@@ -307,7 +317,7 @@ you have not seen before.
 `X_frac` and `mu` set the gas composition used for `:nH` and temperatures, as in
 [`setcomposition!`](@ref); by default the run's own values are kept.
 """
-function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
+function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
                    read::Bool=true, res::Int=256, lmax=nothing, particle_subsample::Real=1.0,
                    datatypes::Vector{Symbol}=[:hydro, :stars, :dm],
                    directions::Vector{Symbol}=[:z, :x, :y], verbose::Bool=true,
@@ -336,8 +346,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     finest_pc = has_grid ? info.boxlen / 2.0^info.levelmax * sc.pc : nothing
     # particle census — header-only (no data read), available even when read=false. The total is the
     # sum of the per-family counts (Nstars/Ndm/Nsinks): `part_info.Npart` is not reliably populated
-    # in all formats, but the family counts are. (There is no reliable header-only TOTAL cell count —
-    # `grid_info.ngrid_current` is not the leaf-cell total — so cells are reported from the read.)
+    # in all formats, but the family counts are.
     pf = info.part_info; hp = info.particles
     nstars = hp ? pf.Nstars : 0; ndm = hp ? pf.Ndm : 0; nsinks = hp ? pf.Nsinks : 0
     # physical time: for a cosmological run info.time is CONFORMAL time (negative, not an age), so use
@@ -347,6 +356,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     facts = (output=output, simcode=info.simcode, units=du, box_kpc=info.boxlen*sc.kpc,
              levelmin=info.levelmin, levelmax=info.levelmax, finest_cell_pc=finest_pc,
              ncpu=info.ncpu, ndim=info.ndim, nvarh=info.nvarh, has_grid=has_grid,
+             ncells_total=_cells_in_output(info),
              time_Myr=time_Myr, redshift=z,
              box_comoving_Mpc = cosmo ? info.boxlen * sc.Mpc / info.aexp : nothing,
              npart = nstars + ndm + nsinks, nstars = nstars, ndm = ndm, nsinks = nsinks)
@@ -581,6 +591,7 @@ function _quicklook_print(s, t0)
             (grid ? "      levels $(s.levelmin)–$(s.levelmax)  (finest $(show(s.finest_cell_pc, Lc)))" : ""))
     grid && println("│ grid       : ndim $(s.ndim) · ncpu $(s.ncpu) · nvarh $(s.nvarh)" *
                     (g(:boundaries) in (:periodic, :nonperiodic, :mixed) ? " · $(s.boundaries) box" : ""))
+    g(:ncells_total) !== nothing && println("│ cells      : $(s.ncells_total) in all levels")
     g(:map_center_code) !== nothing &&
         println("│ maps       : shifted across the periodic box to centre the structure")
     println("│ time       : $(show(s.time_Myr, Tu))" *

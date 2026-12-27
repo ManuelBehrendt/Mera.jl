@@ -401,6 +401,12 @@
                 # gas mass is an EXTENSIVE total → conserved even on the coarse read (de-refinement)
                 @test isapprox(qc.summary.gas_mass_Msol, qf.summary.gas_mass_Msol; rtol=1e-3)
                 @test qc.summary.sampled == true                                  # drives the APPROXIMATE labels
+                # a budget reads the finest level that stays within it
+                budget = 150_000
+                qb = quicklook(ac.output; path=ac.path, datatypes=[:hydro], directions=[:z],
+                               budget=budget, verbose=false)
+                finer = gethydro(info, [:rho], lmax=qb.lmax_used + 1, verbose=false, show_progress=false)
+                @test qb.sampled && qb.ncells <= budget < length(finer.data)
             else
                 @test_skip "spiral_clumps is not AMR (levelmax == levelmin) — cannot force coarse read"
             end
@@ -499,12 +505,12 @@
             # active calibration helper runs
             @test calibrate!(dc.output; path=dc.path, verbose=false) isa Mera.CostModel
 
-            # the estimate knows roughly how much there is to read, so a budget leaves the resolution
-            # alone when there is time enough
+            # the estimate knows how much there is to read, so a budget leaves the resolution alone
+            # when there is time enough
             for ds in (dc, DATASETS[:spiral_clumps])
                 info = getinfo(ds.output, ds.path, verbose=false)
                 full = length(gethydro(info, [:rho], verbose=false, show_progress=false).data)
-                @test 0.5 < Mera._predicted_cells(info, info.levelmax) / full < 3
+                @test Mera._predicted_cells(info, info.levelmax) == full
                 @test Mera._predicted_cells(info, info.levelmin) >= 8^info.levelmin
                 plan = ReportPlan(ds.output; path=ds.path, budget=10 * full)
                 parts = getparticles(info, verbose=false, show_progress=false)

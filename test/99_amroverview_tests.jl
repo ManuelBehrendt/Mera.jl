@@ -37,6 +37,22 @@
         @test n == [2, 1, 3, 0] && isempty(cpus)
     end
 
+    @testset "cells within a budget" begin
+        info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose = false)
+        n = length(gethydro(info, [:rho], verbose = false, show_progress = false).data)
+        @test last(Mera._cells_upto(info)) == n
+        @test Mera._quicklook_level(info, n) == (info.levelmax, false)
+
+        # an output of another code has no such header: the size of its files gives an estimate
+        other = deepcopy(info); other.simcode = "OTHER"
+        @test Mera._cells_upto(other) === nothing
+        @test n <= last(Mera._cells_by_level(other)) < 3n
+        other.fnames.hydro = "/nowhere/hydro_"
+        @test Mera._cells_by_level(other) === nothing
+        @test Mera._quicklook_level(other, 1) == (info.levelmax, false)
+        @test Mera._predicted_cells(other, info.levelmax) == 8^info.levelmin
+    end
+
     if !PUBLIC_AVAILABLE
         @info "RAMSES-PUBLIC fixtures not present at $PUBLIC_PATH: skipping the amroverview(info) checks."
     else
@@ -56,6 +72,11 @@
                 gas = gethydro(info, [:rho], lmax = r.level, verbose = false, show_progress = false)
                 @test length(gas.data) == r.cells_upto
             end
+
+            # the header of the first file alone gives the same numbers, which quicklook uses
+            @test Mera._cells_upto(info)[select(t, :level)] == select(t, :cells_upto)
+            @test quicklook(info.output, path = path, read = false, verbose = false).summary.ncells_total ==
+                  sum(select(t, :cells))
 
             # the leaf cells per level agree with amroverview of the loaded data
             gas = gethydro(info, [:rho], verbose = false, show_progress = false)

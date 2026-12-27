@@ -180,10 +180,10 @@ preview(plan)        # prints a per-card cells/time table + total
 estimate(plan)       # the same numbers as a NamedTuple
 ```
 
-The number of cells is estimated from the size of the files, within about a factor of two. The model
-**self-calibrates**, every real `report` learns this machine's timing; `calibrate!(400; path="/sim")`
-runs a quick active calibration. Keep a run within a wall-time target with the **budget**, which drops
-the read level first, then shrinks resolution/bins:
+The number of cells comes from the header of the output (for codes other than RAMSES it is estimated
+from the size of the files). The model **self-calibrates**, every real `report` learns this machine's
+timing; `calibrate!(400; path="/sim")` runs a quick active calibration. Keep a run within a wall-time
+target with the **budget**, which drops the read level first, then shrinks resolution/bins:
 
 ```julia
 report(plan; budget_s=10.0)        # auto-fit ~10 s

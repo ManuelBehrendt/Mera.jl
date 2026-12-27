@@ -307,7 +307,7 @@ _withcost(rc::ReportResultCard, dt::Float64) =
 # =====================================================================================
 #  The plan
 # =====================================================================================
-"""    ReportPlan(output; path=".", cards=[], lmax=-1, budget=2_000_000)
+"""    ReportPlan(output; path=".", cards=[], lmax=-1, budget=10_000_000)
 
 A declarative, inspectable plan of report cards. Build it, [`preview`](@ref) its cost, then
 run it with [`report`](@ref). `cards` is a vector of [`ReportCard`] (or `:default` for the
@@ -321,7 +321,7 @@ struct ReportPlan
     lmax::Int
     budget::Int
 end
-function ReportPlan(output::Int; path::String=".", cards=ReportCard[], lmax::Int=-1, budget::Int=2_000_000)
+function ReportPlan(output::Int; path::String=".", cards=ReportCard[], lmax::Int=-1, budget::Int=10_000_000)
     # the default cards take their units from the run (kpc and M⊙/pc² for a galaxy, cm and g/cm²
     # for a run with RAMSES's default units) and add the maps of an RT or MHD run, so the header
     # is read here
@@ -367,7 +367,7 @@ _resolve_cards(cards::AbstractVector) = isempty(cards) ? _default_cards() : coll
 #  The engine: read each datatype once, compute every card, assemble the QuickReport
 # =====================================================================================
 """    report(plan::ReportPlan; output=:ascii, budget_s=nothing, verbose=true)
-    report(sim_output::Int; path=".", cards=:default, output=:ascii, lmax=-1, budget=2_000_000, budget_s=nothing, verbose=true)
+    report(sim_output::Int; path=".", cards=:default, output=:ascii, lmax=-1, budget=10_000_000, budget_s=nothing, verbose=true)
 
 Run a composable first-look [`ReportPlan`] and return a [`QuickReport`]. Each datatype is read
 **once** with the minimal variable set unioned across its cards (via [`getvar_requirements`](@ref)).
@@ -472,7 +472,7 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
 end
 
 report(sim_output::Int; path::String=".", cards=:default, output::Symbol=:ascii,
-       lmax::Int=-1, budget::Int=2_000_000, budget_s=nothing, verbose::Bool=true) =
+       lmax::Int=-1, budget::Int=10_000_000, budget_s=nothing, verbose::Bool=true) =
     report(ReportPlan(sim_output; path=path, cards=cards, lmax=lmax, budget=budget);
            output=output, budget_s=budget_s, verbose=verbose)
 
@@ -538,12 +538,11 @@ function _report_summary(info, luse, sampled, ncards)
      ncards=ncards)
 end
 
-# Leaf cells that a read down to level `lmax` gives, for the cost model: estimated from the size of the
-# files as in quicklook, an eighth for each level left out, and never fewer than the base grid.
+# Cells that a read down to level `lmax` gives, for the cost model
 function _predicted_cells(info, lmax::Int)
-    base = 2.0^(info.ndim * info.levelmin)
-    all_levels = something(_quicklook_cells_ondisk(info), base)
-    return round(Int, max(base, all_levels / 2.0^(info.ndim * (info.levelmax - lmax))))
+    cells = _cells_by_level(info)
+    cells === nothing && return 2^(info.ndim * info.levelmin)
+    return cells[clamp(lmax, info.levelmin, info.levelmax) - info.levelmin + 1]
 end
 
 # minimal hydro read-set a group of cards needs (or `nothing` ⇒ full read); shared by engine & cost
