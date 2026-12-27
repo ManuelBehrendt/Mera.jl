@@ -15,18 +15,22 @@ const _LOADALL_GETTERS = (hydro     = gethydro,
                           sinks     = getsinks,
                           rt        = getrt)
 
-_loadall_available(info) = (hydro     = info.hydro,
-                            gravity   = info.gravity,
-                            particles = info.particles,
-                            clumps    = info.clumps,
-                            sinks     = info.sinks,
-                            rt        = info.rt)
+_loadall_available(info::InfoType) = (hydro     = info.hydro,
+                                      gravity   = info.gravity,
+                                      particles = info.particles,
+                                      clumps    = info.clumps,
+                                      sinks     = info.sinks,
+                                      rt        = info.rt)
+
+# A Mera file may hold less than the simulation has.
+_loadall_available(merafile::AbstractString) =
+    jldopen(f -> NamedTuple(c => haskey(f, string(c)) for c in keys(_LOADALL_GETTERS)), merafile)
 
 # A converted snapshot is `output_NNNNN.jld2` in the folder; a RAMSES one is a directory.
 # Detecting it here means the same call works on either, which is the point: a script should
 # not change shape because you converted the data.
-_is_merafile(path, output) =
-    isfile(joinpath(string(path), "output_" * lpad(output, 5, '0') * ".jld2"))
+_merafile_path(path, output) = joinpath(string(path), "output_" * lpad(output, 5, '0') * ".jld2")
+_is_merafile(path, output) = isfile(_merafile_path(path, output))
 
 """
     loadall(path, output; components, myargs, verbose, kwargs...) -> NamedTuple
@@ -49,8 +53,8 @@ d.info.levelmax
 
 # Keywords
 - `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every
-  component the snapshot actually has, so a run without gravity simply returns fewer fields
-  rather than failing.
+  component the snapshot, or the Mera file, actually has, so a run without gravity simply returns
+  fewer fields rather than failing.
 - `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point
   of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
 - `verbose::Bool = true`: print what is read.
@@ -85,7 +89,7 @@ function loadall(path::AbstractString, output::Int;
     merafile = _is_merafile(path, output)
     info  = merafile ? infodata(output, string(path), verbose=false) :
                        getinfo(output, string(path), verbose=false)
-    avail = _loadall_available(info)
+    avail = _loadall_available(merafile ? _merafile_path(path, output) : info)
 
     wanted = components === nothing ?
              Tuple(k for k in keys(_LOADALL_GETTERS) if getfield(avail, k)) :

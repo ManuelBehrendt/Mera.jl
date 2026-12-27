@@ -208,6 +208,17 @@ using Mera, Test
         end
     end
 
+    @testset "a Mera file holds less than the run (data-free)" begin
+        info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        dir = mktempdir()
+        savedata(gethydro(info, verbose=false, show_progress=false), dir, fmode=:write, verbose=false)
+        @test info.particles
+        d = @test_logs min_level=Base.CoreLogging.Warn loadall(dir, 2; verbose=false)      # nothing to warn about
+        @test keys(d) == (:hydro, :info) && length(d.hydro.data) == 512
+        d = loadall(dir, 2; components=(:hydro, :particles), verbose=false)
+        @test d.particles === nothing && length(d.hydro.data) == 512
+    end
+
     if isdir(hydro_only)
         # a snapshot missing components returns fewer fields rather than failing
         g = loadall(hydro_only, 7; verbose=false)
