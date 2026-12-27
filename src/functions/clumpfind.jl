@@ -1132,7 +1132,7 @@ COM) — positions in `pos_unit`, mass in `mass_unit`.
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
   (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
   `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`).
-  `bound_only=true` keeps only self-bound clumps. The potential is
+  `bound_only=true` does the same and keeps only the self-bound clumps. The potential is
   set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to
   `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut
   1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
@@ -1192,6 +1192,7 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
             iterative_unbinding = bv.iterative; softening = bv.softening; direct_max = bv.direct_max
         end
     end
+    boundedness |= bound_only                                           # the bound flag needs the energies
     need_b = boundedness || substructure || iterative_unbinding
     tidal === :tensor && gravity === nothing &&
         throw(ArgumentError("tidal=:tensor needs a `gravity` object (getgravity) for the tidal tensor"))
@@ -1569,7 +1570,8 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
                    mass_unit::Symbol=:Msol, min_members::Int=1, boundedness::Bool=false,
                    bound_only::Bool=false, egrav::Symbol=:approx, direct_max::Int=2000,
                    softening::Real=0.0, iterative_unbinding::Bool=false)
-    need_b = boundedness || iterative_unbinding
+    boundedness |= bound_only || iterative_unbinding
+    need_b = boundedness
     ax = Float64[]; ay = Float64[]; az = Float64[]; am = Float64[]; comp = Symbol[]
     names = Symbol[]
     mg = Float64[]; bvx = Float64[]; bvy = Float64[]; bvz = Float64[]; bet = Float64[]; bem = Float64[]

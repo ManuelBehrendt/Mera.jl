@@ -80,6 +80,17 @@
         @test maximum(c.alpha_vir for c in cold) < cat[hot].alpha_vir
     end
 
+    @testset "bound_only needs no other keyword" begin
+        every = clumpfind(gas, fof(); boundedness=true, egrav=:tree)
+        bound = clumpfind(gas, fof(); bound_only=true, egrav=:tree)
+        @test 0 < bound.nclumps == count(c -> c.bound, every) < every.nclumps
+        @test [c.mass for c in bound] == [c.mass for c in every if c.bound]
+        # the same with several components, where unbinding adds the energies as well
+        several(; kw...) = clumpfind([(name=:gas, obj=gas, field=:rho, threshold=thr)]; linking_length=ll, egrav=:tree, kw...)
+        @test several(bound_only=true).nclumps == bound.nclumps
+        @test all(haskey(c, :alpha_vir) for c in several(iterative_unbinding=true))
+    end
+
     @testset "validator chain drops the unbound clump" begin
         nall   = clumpfind(gas, fof()).nclumps
         nbound = clumpfind(gas, fof(); validators=[Bound(:tree)]).nclumps
