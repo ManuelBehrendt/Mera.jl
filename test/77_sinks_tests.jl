@@ -284,6 +284,12 @@ if DATA_AVAILABLE && isdir(DATASETS[:sinks3d_multi].path)
         inv = shellregion(s, :sphere, radius=[55., 75.], inverse=true; B...)
         @test ids(inv) == [1, 2, 5]
         @test length(inv.data) + 3 == length(s.data)
+        for (shape, size) in ((:sphere, (radius=55,)), (:cylinder, (radius=55, height=100)),
+                              (:cuboid, (xrange=[-40, 60], yrange=[-60, 40], zrange=[-90, 90])))
+            @test sort([ids(subregion(s, shape; size..., B...)); ids(subregion(s, shape; inverse=true, size..., B...))]) == 1:6
+        end
+        tube(; kw...) = ids(shellregion(s, :cylinder; radius=[30., 75.], height=100, kw..., B...))
+        @test sort([tube(); tube(inverse=true)]) == 1:6 && 0 < length(tube()) < 6
 
         # sinks accrete between the two outputs: the catalogue is not static
         s1 = getsinks(getinfo(1, ds.path, verbose=false), verbose=false)

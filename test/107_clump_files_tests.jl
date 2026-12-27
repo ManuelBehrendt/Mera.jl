@@ -86,6 +86,16 @@ using Random
             @test matrix(subregion(clumps, region; verbose=false)) == expected[inside, :]
             @test matrix(subregion(clumps, region; inverse=true, verbose=false)) == expected[setdiff(1:6, inside), :]
         end
+        # the same with a shape by its name; the peaks have a distance of 14.1 kpc in x and y
+        B = (center=[26., 27., 28.], range_unit=:kpc, verbose=false)
+        for (shape, size, inside) in ((:sphere, (radius=20.0,), 1:3), (:cylinder, (radius=15.0, height=5.0), [2]),
+                                      (:cylinder, (radius=15.0, height=12.0), 1:3), (:cuboid, (xrange=[-1, 11], yrange=[-1, 11], zrange=[-1, 11]), 2:3))
+            @test matrix(subregion(clumps, shape; size..., B...)) == expected[inside, :]
+            @test matrix(subregion(clumps, shape; size..., inverse=true, B...)) == expected[setdiff(1:6, inside), :]
+        end
+        @test_throws "needs a nonzero `radius`" subregion(clumps, :sphere; B...)
+        @test_throws "needs a nonzero `radius` and `height`" subregion(clumps, :cylinder; radius=5.0, B...)
+        @test_throws "needs nonzero inner and outer radii" shellregion(clumps, :sphere; radius=[0.0, 5.0], B...)
         short = output(mktempdir(), [[[1.0, 5.0]]]; header=[:index, :ncell])
         @test matrix(load(short)) == [1.0 5.0]
         @test_throws "no :peak_x, :peak_y and :peak_z" load(short; xrange=[0.1, 0.2])
