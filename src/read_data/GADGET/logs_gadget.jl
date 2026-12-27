@@ -448,6 +448,7 @@ plot(t.a, t.sfr_total)
 function getlogs(info::InfoType, which::Symbol=:physics;
                  max_bytes::Real=_GADGET_LOG_MAX_BYTES, every::Int=1, arange=nothing,
                  dedupe::Symbol=:last, colnames=nothing, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     every >= 1 || throw(ArgumentError("getlogs: every must be >= 1, got $every"))
     dedupe in (:last, :none) ||
         throw(ArgumentError("getlogs: dedupe must be :last or :none, got :$dedupe"))

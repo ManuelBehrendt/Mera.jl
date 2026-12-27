@@ -779,6 +779,7 @@ function getinfo_amrex(output::Int, path::String; unit_length::Real=1.0,
                        unit_density::Real=1.0, unit_velocity::Real=1.0,
                        gamma=nothing, mu::Real=1.0, varmap::AbstractDict=AMREX_VARMAP,
                        prefix::String="plt", verbose::Bool=true)
+    verbose = checkverbose(verbose)
     plotdir = amrex_plotfile(output, path; prefix=prefix)
     pf = read_amrex_header(plotdir)
     _amrex_check_geometry(pf)
@@ -995,6 +996,8 @@ function gethydro_amrex(info::InfoType;
                         center=[0., 0., 0.], range_unit::Symbol=:standard,
                         verbose::Bool=true, show_progress::Bool=true,
                         max_threads::Int=Threads.nthreads())
+    verbose = checkverbose(verbose)
+    show_progress = checkprogress(show_progress)
     m = amrex_meta(info)
     plotdir = m[:plotfile]::String
     pf = read_amrex_header(plotdir)
@@ -1277,6 +1280,7 @@ function getparticles_amrex(info::InfoType;
                             center=[0., 0., 0.], range_unit::Symbol=:standard,
                             namemap::AbstractDict=Dict{String,Symbol}(),
                             verbose::Bool=true)
+    verbose = checkverbose(verbose)
     (vars === :all || vars == [:all]) || throw(ArgumentError(
         "getparticles_amrex: column selection (vars=$vars) is not supported — an AMReX " *
         "particle record is one interleaved struct, so every component is read anyway. " *
@@ -1504,6 +1508,7 @@ function amrex_foreach_box(f::Function, info::InfoType;
                            xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                            center=[0., 0., 0.], range_unit::Symbol=:standard,
                            max_threads::Int=1, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     m = amrex_meta(info)
     pf = read_amrex_header(m[:plotfile]::String)
     _amrex_check_geometry(pf)
@@ -1632,6 +1637,8 @@ function amrex_project(kernel::Function, info::InfoType;
                        center=[0., 0., 0.], range_unit::Symbol=:standard,
                        max_threads::Int=1,
                        verbose::Bool=true, show_progress::Bool=true)
+    verbose = checkverbose(verbose)
+    show_progress = checkprogress(show_progress)
     direction in (:x, :y, :z) || error("[Mera] amrex_project: direction must be :x, :y or :z.")
     max_threads > 1 && error(
         "[Mera] amrex_project: max_threads=$max_threads is refused — multi-thread projection " *

@@ -80,6 +80,7 @@ gc.GroupMassType[1, 1]                # group 1, gas mass  [1e10 Msol/h]
 See [`getparticles_gadget`](@ref) with `halo=` to load one group's particles.
 """
 function getgroups_gadget(info::InfoType; fields=:all, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fns = _groupcat_files(round(Int, info.output), info.path)
     want = fields === :all ? nothing : Set{String}(string.(fields))
     out = Dict{Symbol,Any}(); ngroups = 0; ntot = -1
@@ -153,6 +154,7 @@ See also [`getgroups`](@ref).
 """
 function groupinfo(path::String, snap::Int; unit_length::Real=1.0, unit_density::Real=1.0,
                    unit_velocity::Real=1.0, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fns = _groupcat_files(snap, path)
     fn  = first(fns)
     info = InfoType(); info.descriptor = _external_descriptor()

@@ -215,6 +215,7 @@ getvar(gethydro(info), :x, :kpc)        # now physically correct
 function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
                        unit_density::Real=1.0, unit_velocity::Real=1.0, gamma=nothing,
                        verbose::Bool=true)
+    verbose = checkverbose(verbose)
     geometry, (n1, n2, n3), (xc1, xc2, xc3) = _pluto_read_grid(joinpath(path, "grid.out"))
     geometry == "CARTESIAN" ||
         error("PLUTO reader (v1) supports CARTESIAN geometry only; got $geometry.")
@@ -280,6 +281,7 @@ exactly as for the RAMSES [`gethydro`](@ref); the returned object's `ranges` rec
 function gethydro_pluto(info::InfoType;
                         xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                         center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     path = info.path; n = 2^info.levelmin; ncell = n^3
     output = round(Int, info.output)
     vars = info.variable_list
@@ -345,6 +347,7 @@ function getparticles_pluto(info::InfoType;
                             xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                             center=[0., 0., 0.], range_unit::Symbol=:standard,
                             vars=:all, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     # `vars` arrives from the generic getparticles router. Column selection is not implemented
     # for PLUTO particle files (they are small and single-file), so refuse rather than accept
     # and ignore it — silently swallowing keywords is what this reader used to do with the

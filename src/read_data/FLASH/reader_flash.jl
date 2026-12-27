@@ -104,6 +104,7 @@ and `:kpc`/`:Msol`/… conversions are already physical. Override `unit_length`/
 """
 function getinfo_flash(output::Int, path::String; unit_length::Real=1.0, unit_density::Real=1.0,
                        unit_velocity::Real=1.0, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _flash_file(output, path)
     info = InfoType(); info.descriptor = _external_descriptor()
     _flash_mu = nothing            # set from the file below, used after the block closes
@@ -237,6 +238,7 @@ Read a FLASH HDF5 snapshot described by `info` (from [`getinfo_flash`](@ref)) in
 function gethydro_flash(info::InfoType;
                         xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                         center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _flash_file(round(Int, info.output), info.path)
     data = nothing; ncell = 0; vsyms = info.variable_list; ranges = [0., 1., 0., 1., 0., 1.]
     h5open(fn, "r") do f

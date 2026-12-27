@@ -472,6 +472,7 @@ the number of files found, Mera warns and reads what is present rather than fail
 """
 function getinfo_gadget(output::Int, path::String; unit_length::Real=1.0, unit_density::Real=1.0,
                         unit_velocity::Real=1.0, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fns = _gadget_files(output, path)
     fn = first(fns)
     info = InfoType(); info.descriptor = _external_descriptor()
@@ -676,6 +677,8 @@ function getparticles_gadget(info::InfoType; families=:all, vars=:all, halo=noth
                              xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                              center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true,
                              show_progress::Bool=true)
+    verbose = checkverbose(verbose)
+    show_progress = checkprogress(show_progress)
     fns = _gadget_files(round(Int, info.output), info.path)
     # `halo=i` selects one FoF group by MEMBERSHIP rather than geometry — the idiom the TNG
     # workflow uses (illustris_python has no spatial selection at all). Membership comes from the

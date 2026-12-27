@@ -121,6 +121,7 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
                        candidate_families=:auto,
                        ratio::Real=2.0,
                        verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     cols = propertynames(dataobject.data.columns)
     :family in cols || error(
@@ -221,6 +222,7 @@ function contamination(info::InfoType, center::CenterType, radius::Real;
                        candidate_families=:auto,
                        ratio::Real=2.0,
                        verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     # A full-box read is unnecessary: the answer only needs the neighbourhood. 10x the radius
     # comfortably contains the ~2–3x clearances a healthy zoom shows, and keeps this runnable

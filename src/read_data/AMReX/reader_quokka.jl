@@ -387,6 +387,7 @@ function getinfo_quokka(output::Int, path::String; gamma=nothing, mu::Real=1.0,
                         unit_time::Union{Nothing,Real}=nothing,
                         unit_temperature::Union{Nothing,Real}=nothing,
                         verbose::Bool=true)
+    verbose = checkverbose(verbose)
     plotdir = amrex_plotfile(output, path; prefix=prefix)
     pf = read_amrex_header(plotdir)
     _amrex_check_geometry(pf)

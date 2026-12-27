@@ -140,6 +140,26 @@ end
     end
 end
 
+# The global switch `verbose(false)` silences the reader functions of every code, also when they
+# are called directly (test 62 checks the way through getinfo, gethydro and getparticles).
+@testset "verbose(false) silences every reader (data-free)" begin
+    mode = Mera.verbose_mode
+    for (name, mk) in (("PLUTO", _synth_pluto), ("Athena++", _synth_athena), ("FLASH", _synth_flash),
+                       ("Quokka", d -> _synth_amrex(d; quokka=true)), ("AMReX", d -> _synth_amrex(d; quokka=false)))
+        d = mktempdir(); mk(d)
+        reader = Mera._reader_by_simcode(getinfo(0, d, verbose=false).simcode).funcs
+        load() = reader[:hydro](reader[:info](0, d); xrange=[0., 0.5])
+        @testset "$name" begin
+            try
+                verbose(nothing); @test !isempty(capture_stdout(load))
+                verbose(false);   @test isempty(capture_stdout(load))
+            finally
+                verbose(mode)
+            end
+        end
+    end
+end
+
 # Every reader names the files that define its runs; sidecars record them with their SHA-256.
 @testset "input files of each code (data-free)" begin
     sha(f) = bytes2hex(open(Mera.SHA.sha256, f))

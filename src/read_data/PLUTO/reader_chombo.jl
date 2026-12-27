@@ -103,6 +103,7 @@ The Chombo-specific entry point behind [`getinfo`](@ref), which dispatches here 
 detects a Chombo file. Prefer `getinfo`, which keeps your script code-agnostic.
 """
 function getinfo_chombo(output::Int, path::String; gamma=nothing, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _chombo_file(output, path)
     h5open(fn, "r") do f
         a = attributes(f)
@@ -171,6 +172,7 @@ data. Prefer `gethydro`, which keeps your script code-agnostic.
 function gethydro_chombo(info::InfoType;
                          xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                          center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _chombo_file(round(Int, info.output), info.path)
     h5open(fn, "r") do f
         a = attributes(f)

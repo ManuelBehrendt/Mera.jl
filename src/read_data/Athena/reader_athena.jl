@@ -92,6 +92,7 @@ dimensionless, see [`getinfo_pluto`](@ref) for the same convention).
 """
 function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_density::Real=1.0,
                         unit_velocity::Real=1.0, gamma::Union{Real,Nothing}=nothing, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _athena_file(output, path)
     info = InfoType(); info.descriptor = _external_descriptor()
     h5open(fn, "r") do f
@@ -208,6 +209,7 @@ RAMSES [`gethydro`](@ref); the returned object's `ranges` records it.
 function gethydro_athena(info::InfoType;
                          xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                          center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = _athena_file(round(Int, info.output), info.path)
     data = nothing; ncell = 0; vsyms = info.variable_list; ranges = [0., 1., 0., 1., 0., 1.]
     h5open(fn, "r") do f
