@@ -613,7 +613,7 @@ See also [`face_on`](@ref), [`edge_on`](@ref), [`center_of`](@ref), [`projection
 
 ```julia
 sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit=:Myr, mass=:auto,
-             mask=[false], eta_sn=:auto, t_sn_delay=5.0) -> NamedTuple
+             mask=[false], eta_sn=:auto, t_sn_delay=:auto) -> NamedTuple
 ```
 
 Star-formation rate from a **single snapshot**, from the star particles (`birth ≠ 0`; cosmological birth times are converted to ages via `stellar_age`). Two complementary measures:
@@ -623,7 +623,7 @@ Star-formation rate from a **single snapshot**, from the star particles (`birth 
 
 `mass` selects the mass field; `:auto` (default) prefers a stored **initial-mass** column and falls back to current `:mass` — SFR should use the initial stellar mass (current mass is reduced by post-formation mass loss). Returns `(; windows, time_unit, sfr, sfr_mean, n_stars, stellar_mass_Msol, oldest_age, mass_field, eta_sn)` where `sfr` is the per-window vector aligned to `windows`. With no star particles every rate is `0.0`.
 
-`eta_sn`, `t_sn_delay` work exactly as in [`sfr`](@ref): when only the current `:mass` is stored, the default `:auto` rebuilds birth masses with the fraction the run recorded, and the returned `eta_sn` says which value was applied (`0.0` when nothing was). The shortest window is usually younger than `t_sn_delay`, so it is unaffected; the 100 Myr window and the lifetime mean move the most.
+`eta_sn`, `t_sn_delay` (in Myr, whatever `time_unit` is) work exactly as in [`sfr`](@ref): when only the current `:mass` is stored, the default `:auto` rebuilds birth masses with the settings the run recorded, and the returned `eta_sn` says which value was applied (`0.0` when nothing was). Windows shorter than `t_sn_delay` are unaffected; the 100 Myr window and the lifetime mean move the most.
 
 ```julia
 s = sfr_snapshot(parts)            # default 5/10/100 Myr windows + mean (auto initial-mass)
@@ -1173,48 +1173,46 @@ For a first impression of an unfamiliar output rather than an object to work wit
 ### `checksimulations`
 
 ```julia
-checksimulations(path="."; verbose=true, filternames=String[]) -> Dict
+checksimulations(path="./"; verbose=true, filternames=String[]) -> Dict
 ```
 
-Scan `path` for simulation folders and report which outputs each one holds.
+List every simulation in the folder `path` with the outputs it holds.
 
-Where [`checkoutputs`](@ref) inspects a single simulation, this walks a directory of them — the view you want when a project directory holds many runs and you need to know what is on disk before loading anything. `filternames` restricts the scan to named subfolders.
+[`checkoutputs`](@ref) looks at one simulation, this function at a folder of them: the view you want when a project folder holds many runs and you need to know what is on the disk before loading anything. Subfolders without outputs are left out, and so are those named in `filternames`.
+
+Returns a dictionary that counts the simulations from 1, like the printed list. Each entry has the name of the folder, `name`, and the result of `checkoutputs`, `N`. `verbose=false` returns it without printing the list.
 
 ```julia
-checksimulations("/data/simulations")               # every run under the folder
-checksimulations("/data", filternames=["mw_L10"])   # just one
+sims = checksimulations("/data/simulations");            # every run in this folder
+sims[1].name, sims[1].N.outputs
+checksimulations("/data", filternames=["old_tests"]);    # without this subfolder
 ```
 
 See also [`checkoutputs`](@ref), [`storageoverview`](@ref).
 
 ### `checkoutputs`
 
-**Get the existing simulation snapshots in a given folder**
-
-  * returns field `outputs` with Array{Int,1} containing the output-numbers of the existing simulations
-  * returns field `miss` with Array{Int,1} containing the output-numbers of empty simulation folders
-  * returns field `path` as String
-
 ```julia
-checkoutputs(path::String="./"; verbose::Bool=true)
-return CheckOutputNumberType
+checkoutputs(path="./"; verbose=true) -> CheckOutputNumberType
 ```
 
-**Examples**
+List the outputs of the simulation in the folder `path`: every folder named `output_` and a number.
+
+Returns an object with the fields
+
+  * `outputs`: the numbers of the outputs that hold an info file, so Mera can read them,
+  * `miss`: the numbers of the folders without an info file, left by a run that stopped while writing,
+  * `path`: the folder that was searched.
+
+`verbose=false` returns the lists without printing the summary.
 
 ```julia
-# Example 1:
-# look in current folder
-julia> N = checkoutputs();
-julia> N.outputs
-julia> N.miss
-julia> N.path
-
-# Example 2:
-# look in given path
-# without any keyword
-julia>N = checkoutputs("simulation001");
+N = checkoutputs("/path/to/simulation");
+N.outputs           # e.g. [1, 2, 3]
+N.miss
 ```
+
+See also [`checksimulations`](@ref), [`getinfo`](@ref).
 
 ### `viewfields`
 
@@ -1904,7 +1902,7 @@ See also [`provenance`](@ref), [`readsidecar`](@ref), [`datacite`](@ref).
 ### `quicklook`
 
 ```julia
-quicklook(output; path=".", budget=2_000_000, read=true, res=256, lmax=nothing,
+quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
           particle_subsample=1.0, datatypes=[:hydro,:stars,:dm], directions=[:z,:x,:y],
           verbose=true) -> QuickLookResult
 ```
@@ -1915,7 +1913,7 @@ quicklook(output; path=".", budget=2_000_000, read=true, res=256, lmax=nothing,
 
 **How long it takes.** `read=false` returns immediately whatever the run size: it touches no data. A reading call is dominated by the number of per-CPU files, not by the box size, because every one of them has to be opened. On a 640-CPU output that is tens of seconds; on a run with several thousand CPU domains, expect minutes. The reader threads over those files, so `julia -t N` helps, and progress is printed as it goes. `budget` and `lmax` reduce the cells taken from each file but not the number of files opened; only a spatial range does that, by skipping the CPU domains that fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
 
-  * `budget` — cell-count cap; if the full output is predicted larger, only coarse levels are read and the result is flagged `sampled=true` (estimates labelled APPROXIMATE). `lmax` overrides the choice.
+  * `budget` — the most cells to read. If the full output has more, only the levels that stay within it are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes it is estimated from the size of the files. `lmax` overrides the choice.
   * `read=false` — header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
   * `res` — pixel size of the quick map.
   * `datatypes` — which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are present). `[:hydro]` reads gas only; `[:stars]` or `[:dm]` skip the gas read entirely (faster); the panels and census adapt to what was read.
@@ -2001,7 +1999,7 @@ d.info.levelmax
 
 **Keywords**
 
-  * `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every component the snapshot actually has, so a run without gravity simply returns fewer fields rather than failing.
+  * `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every component the snapshot, or the Mera file, actually has, so a run without gravity simply returns fewer fields rather than failing.
   * `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
   * `verbose::Bool = true`: print what is read.
   * any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work directly without a bundle. A keyword that none of them knows is an error.
@@ -5249,7 +5247,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
 
 **3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM) — positions in `pos_unit`, mass in `mass_unit`.
 
-  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal, gas), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
+  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal, gas), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
   * `iterative_unbinding=true` runs SUBFIND-style unbinding (Springel+2001): members with positive total energy in the bulk-velocity frame are stripped iteratively until convergence, so each clump's reported membership/mass is its self-bound subset. Implies the boundedness analysis.
   * `deblend=true`/`:peak` splits merged clumps at their density peaks (members assigned to the nearest peak); `deblend=:watershed` instead assigns by density-descending basins. Peaks are separated by `peak_min_distance` (in `pos_unit`). (Equivalent to using a [`DensityWatershed`](@ref) finder.)
   * `substructure=true` builds a bound-substructure tree: each top-level clump is split into density basins (watershed) and the **gravitationally self-bound** ones (≥ `sub_min_members`) are attached as nested `subclumps` (with `n_subclumps`). Implies the boundedness analysis.
@@ -6097,7 +6095,7 @@ The first argument of a card says what it is about: `:hydro`, `:particles`, `:st
 ### `ReportPlan`
 
 ```julia
-ReportPlan(output; path=".", cards=[], lmax=-1, budget=2_000_000)
+ReportPlan(output; path=".", cards=[], lmax=-1, budget=10_000_000)
 ```
 
 A declarative, inspectable plan of report cards. Build it, [`preview`](@ref) its cost, then run it with [`report`](@ref). `cards` is a vector of [`ReportCard`] (or `:default` for the quicklook figures, the star-formation history, and the ionised-fraction or `|B|` map of an RT or MHD run). `lmax=-1` picks a budgeted level (coarse if the full output exceeds `budget` cells), mirroring [`quicklook`](@ref).
@@ -6618,7 +6616,7 @@ Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:
 
 ```julia
 report(plan::ReportPlan; output=:ascii, budget_s=nothing, verbose=true)
-report(sim_output::Int; path=".", cards=:default, output=:ascii, lmax=-1, budget=2_000_000, budget_s=nothing, verbose=true)
+report(sim_output::Int; path=".", cards=:default, output=:ascii, lmax=-1, budget=10_000_000, budget_s=nothing, verbose=true)
 ```
 
 Run a composable first-look [`ReportPlan`] and return a [`QuickReport`]. Each datatype is read **once** with the minimal variable set unioned across its cards (via [`getvar_requirements`](@ref)). `output` (the backend) is rendered immediately — `:ascii` prints a dashboard, `:jld2`/`:file` write the report — and the `QuickReport` is returned for re-rendering / re-analysis.
@@ -6667,7 +6665,7 @@ Generate the synthetic field with [`synthetic_clumps`](@ref) and write it to `pa
 
 ```julia
 sfr(p::PartDataType; tbinsize=10.0, trange=[missing, missing], mass=:auto, mask=[false],
-    mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=5.0) -> (t_Myr, sfr)
+    mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto) -> (t_Myr, sfr)
 ```
 
 Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
@@ -6682,7 +6680,7 @@ Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (
   * `mask`: a Bool vector over the particles (length == number of particles) to subselect.
   * `mode`: `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
   * `closed`: which edge belongs to a bin, `:left` or `:right`.
-  * `eta_sn`, `t_sn_delay`: **SN mass-loss correction** for runs that store only the *current* mass: a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`) and says on screen that it did, because it changes the numbers. `eta_sn=0` switches it off, a number sets it by hand. Ignored (with a warning) when an initial-mass field is used, which is already the birth mass, and a no-op when the run records no `eta_sn`.
+  * `eta_sn`, `t_sn_delay`: **SN mass-loss correction** for runs that store only the *current* mass: a star older than `t_sn_delay` Myr has shed a fraction `eta_sn` of its birth mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes both from the namelist of the run: the fraction `eta_sn`, and the age `t_sne` at which RAMSES lets a star explode (10 Myr if not given; with mass loading, `f_w` > 0, a star loses the mass at its birth, which is a delay of 0). It says so on screen, because it changes the numbers. `eta_sn=0` switches it off, a number sets it by hand. Stars of the initial conditions that were older than the delay from the start keep their mass. Ignored (with a warning) when an initial-mass field is used, which is already the birth mass, and a no-op when the run records no `eta_sn`.
 
 ```julia
 t, s = sfr(parts; tbinsize=50.0)            # SFR [M⊙/yr] vs t [Myr]

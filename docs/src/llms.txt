@@ -285,7 +285,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one.
    A map of a region cut with `periodic=true` across a face held one end of it only, and the inverse
    of such a cuboid counted cells twice. `sfr` lost the stars of the last time step when the last bin
-   ended there. `timeseries(...; mera_files=true)` ignored the region. `profile(gas, :r_sphere;
+   ended there; `sfr` and `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial
+   conditions 1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic
+   energy. `timeseries(...; mera_files=true)` ignored the region. `profile(gas, :r_sphere;
    unit=:Msol)` without a second quantity stayed in code units. `axis=:angmom` without `inclination`
    showed the view along z. `@where tbl :a > :b` returned an empty table. In `report`, cards for
    `:stars` or `:dm` took all particles. `savemovie` mirrored the maps.
@@ -416,7 +418,8 @@ round-off.
   nothing: use `projection` for totals.
 - `covering_grid` resamples to a uniform 3-D grid; `export_vtk(gas, "out")` writes ParaView files.
 - Star formation: `sfr(part; tbinsize=10.0)` gives the history `(t_Myr, sfr)` from the star
-  particles; `depletion_time(gas_region, sfr_Msol_yr)` the depletion time and efficiency per
+  particles, by default with the mass they formed with (the supernova loss `eta_sn` of the namelist
+  added back); `depletion_time(gas_region, sfr_Msol_yr)` the depletion time and efficiency per
   free-fall time; `localdispersion(gas; patchsize=[500, :pc])` the local velocity dispersion.
 - Cosmological runs: `iscosmological(info)`, `redshift(info)`, `lookback_time(info, a)`,
   `comoving_to_proper_length(info, l)` and the matching density functions.
