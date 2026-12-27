@@ -74,7 +74,7 @@ _log_entries() = (_GADGET_PHYSICS_LOGS..., _GADGET_CONFIG_LOGS..., _GADGET_PERF_
 # same both-places search `_groupcat_files` does for the group catalogue.
 function _gadget_log_dirs(path::String)
     here = abspath(path)
-    here = isdir(here) ? String(rstrip(here, '/')) : dirname(here)
+    here = isdir(here) ? _folder_path(here) : dirname(here)
     return filter(isdir, unique([here, dirname(here)]))
 end
 

@@ -165,10 +165,14 @@ end
         # the logs and the parameter file are found from a file or a relative path, too
         write(joinpath(dir, "parameters-usedvalues"), "UnitLength_in_cm 3.085678e24\n")
         chunk = joinpath("snapdir_032", "snap_032.0.hdf5")
-        @test Mera._gadget_log_dirs(joinpath(dir, chunk)) == [joinpath(dir, "snapdir_032"), dir]
+        folder = joinpath(dir, "snapdir_032")
+        # joinpath(..., "") ends with the separator of the system, a backslash on Windows
+        for path in (joinpath(dir, chunk), folder, folder * "/", joinpath(folder, ""))
+            @test Mera._gadget_log_dirs(path) == [folder, dir]
+        end
         cd(dir) do
             @test all(p -> last(Mera._read_gadget_paramfile(p))["UnitLength_in_cm"] == "3.085678e24",
-                      (chunk, "snapdir_032", "snapdir_032/", "."))
+                      (chunk, "snapdir_032", "snapdir_032/", joinpath("snapdir_032", ""), "."))
         end
     end
 

@@ -106,7 +106,7 @@ end
 function _groupcat_units(f, h, snap::Int, path::String)
     units = _gadget_units(f, h, path)
     units.length > 0 && return units
-    for place in (path, dirname(rstrip(abspath(path), '/')))
+    for place in (path, dirname(_folder_path(abspath(path))))
         snapshot = try; _gadget_file(snap, place); catch; continue; end
         return _gadget_open(s -> _gadget_units(s, attributes(s["Header"]), place), snapshot)
     end

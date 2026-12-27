@@ -763,6 +763,17 @@ end
         @test Mera.detect_simcode(d1) == :gadget                      # not :chombo
         @test getinfo_gadget(5, d1, verbose=false).part_info.Npart == 5
         @test Mera._groupcat_files(5, d1) == [joinpath(d1, "fof_subhalo_tab_005.hdf5")]
+        # joinpath(..., "") ends with the separator of the system, a backslash on Windows
+        beside = joinpath(d1, "snapdir_005"); mkpath(beside)
+        for path in (joinpath(d1, ""), d1 * "/")
+            @test Mera._groupcat_files(5, path) == [joinpath(d1, "fof_subhalo_tab_005.hdf5")]
+        end
+        around = joinpath(d1, "groups_005"); mkpath(around)
+        cp(joinpath(d1, "fof_subhalo_tab_005.hdf5"), joinpath(around, "fof_subhalo_tab_005.0.hdf5"))
+        for path in (beside, joinpath(beside, ""), beside * "/")
+            @test Mera._groupcat_files(5, path) == [joinpath(around, "fof_subhalo_tab_005.0.hdf5")]
+        end
+        rm(around; recursive=true); rm(beside)
 
         # chunks in snapshot_NNN/, units only in a `Units` group (Mpc/h, not GADGET's kpc/h)
         d2 = mktempdir(); sd = joinpath(d2, "snapshot_009"); mkpath(sd)

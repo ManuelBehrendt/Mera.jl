@@ -957,7 +957,7 @@ Every plotfile number in a run directory, sorted: the AMReX analogue of the RAMS
 function amrex_output_numbers(path::String; prefix::String="plt")
     isdir(path) || return Int[]
     _is_amrex_plotfile(path) &&
-        return _numbers_in([basename(rstrip(abspath(path), '/'))], name -> _amrex_number(name, ""))
+        return _numbers_in([basename(_folder_path(abspath(path)))], name -> _amrex_number(name, ""))
     number(name) = _amrex_number(name, prefix)
     return _numbers_in((d for d in readdir(path) if number(d) !== nothing && _is_amrex_plotfile(joinpath(path, d))), number)
 end

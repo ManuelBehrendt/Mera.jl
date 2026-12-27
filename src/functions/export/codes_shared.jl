@@ -3,9 +3,12 @@
 # physics summary every code fills in, and the parameter-file parser several codes share.
 # ====================================================================================
 
+# the path of a folder without a separator at its end, so that `dirname` gives the folder around it
+_folder_path(path::AbstractString) = joinpath(splitpath(path)...)
+
 # the folder of the snapshot (`info.path` may name the folder or the file itself) and its parent
 function _snapshot_dirs(dir::AbstractString)
-    dir = rstrip(isfile(dir) ? dirname(dir) : String(dir), '/')
+    dir = _folder_path(isfile(dir) ? dirname(dir) : dir)
     parent = dirname(dir)
     return parent == dir ? [dir] : [dir, parent]
 end

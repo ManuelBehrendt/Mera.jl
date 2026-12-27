@@ -151,7 +151,8 @@ end
 # or a snapshot file, so both that folder and the one around it are searched. AGORA's AREPO run
 # keeps the catalogue right beside the snapshot, `fof_subhalo_tab_142.hdf5`.
 function _groupcat_files(output::Int, path::String)
-    here = isdir(path) ? String(rstrip(path, '/')) : dirname(abspath(path))
+    here = abspath(path)
+    here = isdir(here) ? _folder_path(here) : dirname(here)
     around = dirname(here)
     catalogues(dir) = filter(f -> _is_hdf5_name(f) && _is_groupcat_name(f), readdir(dir))
     first_of(dir, files) = joinpath.(dir, _in_chunk_order(filter(f -> _gadget_base(f) == _gadget_base(first(files)), files)))

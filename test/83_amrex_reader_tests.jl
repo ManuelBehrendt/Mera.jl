@@ -89,6 +89,7 @@ end
         # the plotfile directory itself is accepted, whatever its number
         @test amrex_plotfile(0, joinpath(run1, "plt00042")) == abspath(joinpath(run1, "plt00042"))
         @test amrex_output_numbers(joinpath(run1, "plt00042")) == [42]
+        @test amrex_output_numbers(joinpath(run1, "plt00042", "")) == [42]      # with a separator at the end
         # a missing one is an error that names those that are there
         @test_throws "no output 7 in $run1; it holds output(s) 42, 100" amrex_plotfile(7, run1)
         # neither a plotfile that AMReX has renamed nor an unfinished one counts

@@ -337,5 +337,8 @@ end
         put("plt00007"); put("plt00003"); put("plt00009.old.4")
         mkpath(joinpath(d, "chk00005"))                     # a checkpoint, not a plotfile
         @test amrex_output_numbers(d) == [3, 7]
+        for path in (joinpath("runs", "disc"), joinpath("runs", "disc", ""), "runs/disc/")
+            @test Mera._snapshot_dirs(path) == [joinpath("runs", "disc"), "runs"]
+        end
     end
 end
