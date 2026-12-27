@@ -652,7 +652,7 @@ end
 
 function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             units::Array{Symbol,1};
-                            #parttypes::Array{Symbol,1}=[:stars],
+                            parttypes::Array{Symbol,1}=[:all],
                             lmax::Real=dataobject.lmax,
                             res::Union{Real, Missing}=missing,
                             pxsize::Array{<:Any,1}=[missing, missing],
@@ -696,7 +696,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             myargs::ArgumentsType=ArgumentsType() )
 
     return   create_projection(   dataobject, vars, units=units,
-                                #parttypes=parttypes,
+                                parttypes=parttypes,
                                 lmax=lmax,
                                 res=res,
                                 pxsize=pxsize,

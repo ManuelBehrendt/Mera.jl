@@ -979,6 +979,11 @@ end
                                     show_progress=false).maps[:sd])
             @test sd([:stars]) / sd([:all]) ≈ 24 / 63
             @test sd([:dm]) / sd([:all]) ≈ 7 / 63
+            # every way to name the quantity takes the choice
+            stars = (parttypes=[:stars], res=4, verbose=false, show_progress=false)
+            maps = [projection(p, :sd; stars...), projection(p, :sd, :standard; stars...), projection(p, [:sd]; stars...),
+                    projection(p, [:sd], :standard; stars...), projection(p, [:sd], [:standard]; stars...)]
+            @test all(m -> m.maps[:sd] == maps[1].maps[:sd], maps) && sum(maps[1].maps[:sd]) == sd([:stars])
         finally
             delete!(Mera._FAMILY_CODES, "FAMTOY")
         end
