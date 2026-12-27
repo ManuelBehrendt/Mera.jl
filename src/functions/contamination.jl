@@ -14,8 +14,14 @@
 
 # Code units per unit of `range_unit`. Positions come out of getvar in CODE units, so both the
 # centre and the radius must be brought into that same space — see the note at the call site.
-_range_unit_factor(dataobject, range_unit::Symbol) =
-    range_unit === :standard ? Float64(dataobject.boxlen) : 1.0 / getunit(dataobject.info, :length, range_unit)
+_range_unit_factor(info::InfoType, range_unit::Symbol) =
+    range_unit === :standard ? Float64(info.boxlen) : 1.0 / getunit(info, :length, range_unit)
+
+# Along which axes does the box continue at the opposite face? The box of a cosmological run is
+# periodic, so a boundary particle just behind a face is a close neighbour. Without this the check
+# would call an object at a face clean while such particles sit inside it.
+_wrapping_axes(info::InfoType, periodic) =
+    _periodic_flags(periodic === :auto ? iscosmological(info) : periodic)
 
 # Which families are low-resolution? Derived, not hard-coded: type numbering varies between
 # zooms, so assuming "2 and 3" is exactly the kind of guess this library refuses to make.
@@ -64,7 +70,8 @@ end
 
 """
     contamination(dataobject::PartDataType, center, radius;
-                  range_unit=:standard, lowres_families=:auto, ratio=2.0, verbose=true)
+                  range_unit=:standard, lowres_families=:auto, ratio=2.0,
+                  periodic=:auto, verbose=true)
     contamination(info::InfoType, center, radius; kwargs...)
 
 **Has the low-resolution boundary of a zoom reached your object?** Run this before quoting any
@@ -109,6 +116,11 @@ Passing `info` instead loads the collisionless families for you, restricted to a
 `search_radius` (default `10 × radius`) so a full-box read is not required. If nothing is found
 in that volume, `d_nearest` is `Inf` and the search extent is reported.
 
+Distances go the short way around a periodic box: near a face of the box the particles on the
+opposite side are neighbours. `periodic=:auto` does this for every cosmological run. Give `true`,
+`false` or one flag per axis, such as `(true, true, false)`, for a run where you know better. The
+particles on the opposite side have to be loaded; with `info` this happens by itself.
+
 !!! note "Gas has its own answer"
     AREPO snapshots carry `HighResGasMass`, read by Mera as `:highresgasmass`. Where present,
     `getvar(gas, :highresgasmass) ./ getvar(gas, :mass)` is the same check for gas cells.
@@ -120,6 +132,7 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
                        lowres_families=:auto,
                        candidate_families=:auto,
                        ratio::Real=2.0,
+                       periodic=:auto,
                        verbose::Bool=true)
     verbose = checkverbose(verbose)
 
@@ -136,7 +149,7 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
     # collapsed by a factor boxlen and the function reported a contaminated halo as CLEAN.
     # A safety check that fails toward "fine" is worse than no check, so this is deliberately
     # a single expression rather than two.
-    f = _range_unit_factor(dataobject, range_unit)
+    f = _range_unit_factor(dataobject.info, range_unit)
     r = radius * f
 
     fam  = collect(IndexedTables.select(dataobject.data, :family))
@@ -151,9 +164,10 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
         "getparticles(info, families=[1,2,3]), or pass candidate_families=/lowres_families= " *
         "explicitly if this run numbers its types differently.")
 
-    x = getvar(dataobject, :x, center=cen)
-    y = getvar(dataobject, :y, center=cen)
-    z = getvar(dataobject, :z, center=cen)
+    x, y, z = map((:x, :y, :z), _wrapping_axes(dataobject.info, periodic)) do axis, wraps
+        separation = getvar(dataobject, axis, center=cen)
+        wraps ? _minimum_image.(separation, dataobject.boxlen) : separation
+    end
     d = sqrt.(x.^2 .+ y.^2 .+ z.^2)
 
     islow  = [f in lowfams for f in fam]
@@ -222,6 +236,7 @@ function contamination(info::InfoType, center::CenterType, radius::Real;
                        lowres_families=:auto,
                        candidate_families=:auto,
                        ratio::Real=2.0,
+                       periodic=:auto,
                        verbose::Bool=true)
     verbose = checkverbose(verbose)
 
@@ -230,16 +245,24 @@ function contamination(info::InfoType, center::CenterType, radius::Real;
     # on a snapshot with hundreds of millions of particles.
     sr = search_radius === nothing ? 10 * radius : search_radius
     range_unit = _unit_name(:length, range_unit)
+    # Where the cube passes a face of a periodic box, a part of it lies at the other end of that axis:
+    # read the whole axis there.
+    middle = center_in_standardnotation(info, center, range_unit)
+    reach  = sr * _range_unit_factor(info, range_unit) / info.boxlen
+    ranges = map(middle, _wrapping_axes(info, periodic)) do c, wraps
+        wraps && (c - reach < 0 || c + reach > 1) ? [missing, missing] : [-sr, sr]
+    end
     # vars=Symbol[] reads NO optional columns: positions, mass, id and family are base columns
     # that always load, and they are all this check needs. On a snapshot with hundreds of
     # millions of particles that difference is gigabytes.
     part = getparticles(info; families=[1, 2, 3, 5], vars=Symbol[],
-                        xrange=[-sr, sr], yrange=[-sr, sr], zrange=[-sr, sr],
+                        xrange=ranges[1], yrange=ranges[2], zrange=ranges[3],
                         center=center, range_unit=range_unit, verbose=false,
                         show_progress=false)
     res = contamination(part, center, radius;
                         range_unit=range_unit, lowres_families=lowres_families,
-                        candidate_families=candidate_families, ratio=ratio, verbose=verbose)
+                        candidate_families=candidate_families, ratio=ratio, periodic=periodic,
+                        verbose=verbose)
     if verbose && !isfinite(res.d_nearest)
         println("        (searched a cube of half-width $(sr) $(range_unit); pass " *
                 "search_radius= to widen it)")

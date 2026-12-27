@@ -837,6 +837,33 @@ end
         end
     end
 
+    @testset "contamination(info, ...) reads across a face of a periodic box" begin
+        d = mktempdir()
+        h5open(joinpath(d, "snap_004.hdf5"), "w") do f
+            hg = attributes(create_group(f, "Header"))
+            hg["BoxSize"] = 100.0; hg["Time"] = 0.5; hg["Redshift"] = 1.0; hg["HubbleParam"] = 0.7
+            hg["Omega0"] = 0.3; hg["OmegaLambda"] = 0.7
+            hg["NumPart_Total"] = UInt32[0, 3, 2, 0, 0, 0]
+            hg["MassTable"] = [0.0, 1.0, 43.0, 0.0, 0.0, 0.0]
+            # a halo at x = 99.9, one heavy particle 0.5 away through the face, one far off in y
+            for (t, x, y) in ((1, [99.9, 99.5, 0.1], [50.0, 50.0, 50.0]), (2, [0.4, 0.4], [50.0, 80.0]))
+                g = create_group(f, "PartType$t")
+                g["Coordinates"] = permutedims(hcat(x, y, fill(50.0, length(x))))
+                g["Velocities"] = zeros(Float32, 3, length(x)); g["ParticleIDs"] = UInt32.(10t .+ eachindex(x))
+            end
+        end
+        info = getinfo(4, d, verbose=false)
+        @test iscosmological(info)
+        c = contamination(info, [0.999, 0.5, 0.5], 0.01; verbose=false)
+        @test !c.clean && c.conclusive && c.n_lowres == 1
+        @test c.d_nearest ≈ 0.005
+        @test c.n_lowres_seen == 1                          # only the axis that wraps is read in full
+        cut = contamination(info, [0.999, 0.5, 0.5], 0.01; periodic=false, verbose=false)
+        @test cut.clean && !cut.conclusive                  # the box ends at its face
+        kpc = getunit(info, :length, :kpc) * info.boxlen    # the same with a unit
+        @test contamination(info, [0.999, 0.5, 0.5] .* kpc, 0.01kpc; range_unit=:kpc, verbose=false).n_lowres == 1
+    end
+
     # GADGET-3, GIZMO and AGORA's AREPO name the star and metal fields without the GFM_ prefix;
     # StellarFormationTime is a scale factor only in a cosmological run
     @testset "StellarFormationTime, Metallicity and InitialStellarMass (GADGET-3, GIZMO)" begin

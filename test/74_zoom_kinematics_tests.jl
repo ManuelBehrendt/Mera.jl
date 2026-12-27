@@ -567,6 +567,38 @@ end
         @test ct.clean && ct.conclusive && ct.n_lowres_seen > 0
     end
 
+    @testset "contamination: an object at a face of a periodic box" begin
+        # The same halo twice: in the middle of the box, and so close to a face that the boundary
+        # particles inside its radius lie at the other end of the box. The answer must be the same.
+        info = _zoom_info()
+        info.aexp = 0.5; info.omega_l = 0.7                   # a cosmological run: its box is periodic
+        S = _zoom_snapshot(info; d_boundary=2.35, contaminate=4)
+        moved(by) = begin
+            part = deepcopy(S.part)
+            part.data = IndexedTables.transform(part.data,
+                [axis => mod.(getvar(S.part, axis) .+ b * info.boxlen, info.boxlen) for (axis, b) in zip((:x, :y, :z), by)])
+            (part, mod.(S.center .+ by, 1))
+        end
+        middle = contamination(S.part, S.center, S.radius; verbose=false)
+        @test !middle.clean && middle.n_lowres == 4
+        for by in ([0.499, 0.0, 0.0], [0.0, -0.499, 0.0], [0.499, 0.499, -0.4999])
+            part, center = moved(by)
+            c = contamination(part, center, S.radius; verbose=false)
+            @test (c.clean, c.n_lowres, c.distinct_masses) == (middle.clean, middle.n_lowres, middle.distinct_masses)
+            @test c.d_nearest ≈ middle.d_nearest
+            @test c.mass_fraction_lowres ≈ middle.mass_fraction_lowres
+        end
+
+        # the wrap can be set by hand, for all axes or for one; without it this halo looks clean
+        part, center = moved([0.499, 0.0, 0.0])
+        check(periodic) = contamination(part, center, S.radius; periodic, verbose=false)
+        @test check(false).clean && check((false, true, true)).clean
+        @test check(true).n_lowres == check((true, false, false)).n_lowres == 4
+        # an idealised run says nothing about its faces, so nothing wraps by itself
+        part.info = deepcopy(info); part.info.aexp = 1.0; part.info.omega_l = 0.0
+        @test contamination(part, center, S.radius; verbose=false).clean
+    end
+
     @testset "contamination: units and refusals" begin
         info = _zoom_info()
         S = _zoom_snapshot(info; d_boundary=2.85)
