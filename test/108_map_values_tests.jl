@@ -76,6 +76,22 @@ using Test, Mera, Random, Statistics
         @test getvar(stars, :vx2, :km_s) ≈ getvar(stars, :vx2) .* km_s^2                  # as getvar does
     end
 
+    @testset "the thermal energy is p·V/(γ-1)" begin
+        diatomic, isothermal = deepcopy(gas), deepcopy(gas)
+        diatomic.info.gamma, isothermal.info.gamma = 1.4, 1.0
+        pV = getvar(gas, :p) .* getvar(gas, :volume)
+        @test getvar(gas, :etherm) ≈ 1.5 .* pV && getvar(diatomic, :etherm, :erg) ≈ 2.5 .* pV .* info.scale.erg
+        @test sum(projection(diatomic, :etherm, :erg; mode=:sum, res=8, quiet...).maps[:etherm]) ≈ 2.5 * sum(pV) * info.scale.erg
+        half = getvar(gas, :x) .< L / 2
+        @test getvar(gas, :etherm; mask=half) ≈ 1.5 .* pV[half]
+        # an isothermal gas has neither a thermal energy nor an entropy, but its thermal motion counts for a clump
+        for quantity in (:etherm, :entropy_specific, :entropy_density, :entropy_per_particle, :entropy_total)
+            @test_throws "γ = 1.0" getvar(isothermal, quantity)
+        end
+        clump(g) = only(clumpfind(g, :rho; threshold=0, linking_length=2, pos_unit=:standard, boundedness=true).clumps)
+        @test clump(isothermal).e_therm ≈ clump(diatomic).e_therm ≈ 1.5 * sum(pV) * info.scale.erg
+    end
+
     @testset "a dispersion does not depend on the units of its velocity" begin
         for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), mode in (:standard, :sum)
             alone = projection(d, :σx, :km_s; res=6, mode=mode, view..., quiet...).maps[:σx]

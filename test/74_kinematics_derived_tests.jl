@@ -208,6 +208,8 @@ end
             @test getvar(gas, :T, :K) ≈ p_ρu .* u .* sc.K               rtol=1e-14   # μ of the object
             @test getvar(gas, :l_cool, :cm) ≈
                   sqrt.(cs2_u .* u) .* sc.cm_s .* getvar(gas, :t_cool, :s)  rtol=1e-12
+            # the thermal energy m·u; an isothermal gas has none
+            γ == 1 ? (@test_throws "γ = 1.0" getvar(gas, :etherm)) : (@test getvar(gas, :etherm, :erg) ≈ rho .* u .* sc.erg rtol=1e-14)
         end
     end
 

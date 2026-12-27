@@ -130,7 +130,7 @@ function get_data(dataobject::PartDataType,
         # These are DERIVED from stored columns, so say plainly which column is missing rather than
         # letting the table throw `FieldError: type NamedTuple has no field u`. A load that narrowed
         # the columns (`getparticles(...; vars=[...])`) is the usual reason it is absent.
-        elseif (i in (:T, :Temp, :Temperature, :p, :pressure, :cs, :sound_speed)) &&
+        elseif (i in (:T, :Temp, :Temperature, :p, :pressure, :cs, :sound_speed, :etherm)) &&
                !(:u in column_names)
             throw(ArgumentError(
                 "getvar: :$i is derived from the specific internal energy :u, which this object " *
@@ -195,6 +195,12 @@ function get_data(dataobject::PartDataType,
             selected_unit = getunit(dataobject, i, vars, units)
             _, factor = _gas_particle_eos(dataobject.info)
             vars_dict[i] = factor .* select(masked_data, :rho) .* select(masked_data, :u) .* selected_unit
+
+        elseif i == :etherm
+            # the internal energy m·u, as for cells; an isothermal run keeps no energy in :u
+            selected_unit = getunit(dataobject, i, vars, units)
+            _gamma_minus_1(_gas_particle_eos(dataobject.info)[1], i)
+            vars_dict[i] = getvar(filtered_dataobject, :mass, mask=use_mask_in_recursion) .* select(masked_data, :u) .* selected_unit
 
         elseif i == :cs || i == :sound_speed
             # adiabatic sound speed c_s = √(γ(γ-1)·u)

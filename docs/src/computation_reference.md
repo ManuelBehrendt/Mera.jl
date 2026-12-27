@@ -51,7 +51,7 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 | Temperature | `:T` | ``T = (p/\rho)\cdot\texttt{scale.T\_mu}\cdot\mu`` (constant ``\mu = 1/X \approx 1.32``; on an RT run ``\mu`` per cell) |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma\, p/\rho}`` |
 | Kinetic energy | `:ekin` | ``E_\mathrm{kin} = \tfrac12\, m\, v^2`` |
-| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V`` |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V/(\gamma-1)`` |
 
 - **Temperature** `:T` ``= (p/\rho)\cdot s_K``. The `:K` unit scale already folds in a **constant
   mean molecular weight**: ``s_K = \tfrac{m_H}{k_B}\big(\tfrac{\mathrm{unit}_l}{\mathrm{unit}_t}\big)^2\,\mu``
@@ -71,9 +71,12 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 - **Sound speed** `:cs` is adiabatic, with ``\gamma`` taken from `info.gamma` (typically 5/3).
 - **Kinetic energy** `:ekin` is *bulk* motion only, with ``v^2 = v_x^2+v_y^2+v_z^2``; it does
   **not** include thermal/random energy (that is `:etherm`).
-- **Thermal energy** `:etherm` is ``p\,V`` over the cell volume ``V`` (equivalently
-  ``E_\mathrm{therm} = \tfrac{p}{\gamma-1}V`` up to the EOS constant, in the RAMSES convention
-  ``p=(\gamma-1)\rho e``).
+- **Thermal energy** `:etherm` is the internal energy of an ideal gas in the cell, with the
+  ``\gamma`` of the run. For ``\gamma = 5/3`` this is ``\tfrac32\,p\,V``. An isothermal run
+  (``\gamma = 1``) has no thermal energy of its own, so `:etherm` is an error there.
+  **Up to Mera 1.12 `:etherm` was ``p\,V``**, which is 1.5 times too small for ``\gamma = 5/3`` and
+  2.5 times for ``\gamma = 1.4``. [`clumpfind`](@ref) counts the thermal motion as
+  ``\tfrac32\,p\,V`` for every ``\gamma``, the thermal term of the virial theorem.
 
 !!! note "The adiabatic index γ is a single global value"
     ``\gamma`` is read **once** from the RAMSES output header (the `gamma` of the `&hydro_params`
@@ -119,9 +122,10 @@ for RAMSES:
 | Pressure | `:p` | ``p = (\gamma-1)\,\rho\,u`` |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma(\gamma-1)\,u}`` |
 | Volume | `:volume` | ``V = m/\rho`` (stored per particle by the reader) |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = m\,u`` |
 
 An isothermal run (``\gamma = 1``) keeps the square of its sound speed in ``u``. There
-``p = \rho\,u``, ``c_s = \sqrt{u}`` and ``T = u\,\mu\,m_H/k_B``.
+``p = \rho\,u``, ``c_s = \sqrt{u}`` and ``T = u\,\mu\,m_H/k_B``, and `:etherm` is an error.
 
 ``X_H = 0.76``. The electron abundance ``n_e`` comes from the `:ne` column when the snapshot
 carries one; without it Mera falls back to neutral primordial gas, ``\mu = 4/(1+3X_H) \approx

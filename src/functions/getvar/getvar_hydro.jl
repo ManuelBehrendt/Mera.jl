@@ -89,6 +89,15 @@ function _rt_nH(dataobject, data, rtd)
     return select(data, :rho) .* (dataobject.info.unit_d * X / dataobject.info.constants.mH)
 end
 
+# γ - 1 of the run, for a quantity that divides by it. An isothermal gas (γ = 1) has no such quantity:
+# heat flows in and out of it freely.
+function _gamma_minus_1(gamma::Real, quantity::Symbol)
+    gamma > 1 && return gamma - 1
+    throw(ArgumentError("getvar: :$quantity needs an adiabatic index γ above 1, and this run has γ = $gamma. " *
+                        "An isothermal gas has no thermal energy or entropy of its own: take the pressure :p " *
+                        "or the sound speed :cs. If γ is just not known, set it first, as in `gas.info.gamma = 5/3`."))
+end
+
 # Entropy per mass, k_B/m_u ln(P/rho^gamma)/(gamma - 1) in cgs, with P and rho in code units. All
 # other entropies are made from it.
 function _entropy_specific(dataobject, data)
@@ -97,7 +106,7 @@ function _entropy_specific(dataobject, data)
     m_u = dataobject.info.constants.m_u
     pressure = select(data, :p)
     density = select(data, :rho)
-    return @. k_B / m_u * log(pressure / density^gamma) / (gamma - 1)
+    return k_B / m_u / _gamma_minus_1(gamma, :entropy_specific) .* log.(pressure ./ density .^ gamma)
 end
 
 function get_data(  dataobject::HydroDataType,
@@ -943,10 +952,9 @@ function get_data(  dataobject::HydroDataType,
 
         elseif i == :etherm
             selected_unit = getunit(dataobject, :etherm, vars, units)
-            # Thermal energy per cell = pressure × volume (since pressure = thermal energy density)
-            pressure = select(masked_data, :p)
+            # the internal energy of an ideal gas, p·V/(γ - 1)
             volume = getvar(filtered_dataobject, :volume, mask=use_mask_in_recursion)
-            vars_dict[:etherm] = pressure .* volume .* selected_unit
+            vars_dict[:etherm] = select(masked_data, :p) .* volume .* (selected_unit / _gamma_minus_1(dataobject.info.gamma, :etherm))
 
         elseif i == :r_cylinder
             selected_unit = getunit(dataobject, :r_cylinder, vars, units)

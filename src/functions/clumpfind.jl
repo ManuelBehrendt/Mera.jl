@@ -767,13 +767,15 @@ _has_columns(obj, names) = names ⊆ propertynames(getfield(obj, :data).columns)
 _has_bfield(obj) = _has_columns(obj, (:bx, :by, :bz)) ||
     _has_columns(obj, (:bx_left, :by_left, :bz_left, :bx_right, :by_right, :bz_right))
 
-# Thermal energy p·V and magnetic energy B²/8π·V (erg) of every row; zeros where the data have none.
+# Thermal energy 3/2·p·V and magnetic energy B²/8π·V (erg) of every row; zeros where the data have none.
+# 3/2·p·V is the kinetic energy of the thermal motion, the thermal term of the virial theorem. It holds for
+# every adiabatic index, also for isothermal gas, and equals :etherm for γ = 5/3.
 # Gas can also come as particles (moving mesh, SPH): there V = m/ρ, and the rows of stars and dark
 # matter, which have no gas columns, count as zero.
 function _etherm_cgs(obj)
-    obj isa HydroDataType && return getvar(obj, :etherm, :erg)
+    obj isa HydroDataType && return 1.5 .* getvar(obj, :p, :Ba) .* getvar(obj, :volume, :cm3)
     _has_columns(obj, (:rho, :u)) || return zeros(length(getfield(obj, :data)))
-    return _energy_of_gas_particles(obj, getvar(obj, :p, :Ba))
+    return 1.5 .* _energy_of_gas_particles(obj, getvar(obj, :p, :Ba))
 end
 function _emag_cgs(obj)
     _has_bfield(obj) || return zeros(length(getfield(obj, :data)))
@@ -1128,7 +1130,7 @@ centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max membe
 COM) — positions in `pos_unit`, mass in `mass_unit`.
 
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
-  (thermal, gas), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
+  (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
   `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`).
   `bound_only=true` keeps only self-bound clumps. The potential is
   set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to

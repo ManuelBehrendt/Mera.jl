@@ -467,7 +467,7 @@ end
             m_total       = ρ * boxlen^3
             volume_total  = boxlen^3
             ekin_total    = 0.5 * m_total * v_sq
-            etherm_total  = p * boxlen^3
+            etherm_total  = p * boxlen^3 / (gas.info.gamma - 1)
 
             @testset "Data table structure" begin
                 @test length(gas.data) == N^3
@@ -519,7 +519,7 @@ end
                 end
             end
 
-            @testset "projection :etherm mode=:sum equals p × volume" begin
+            @testset "projection :etherm mode=:sum equals p × volume / (γ - 1)" begin
                 for res in [32, 64]
                     pt = projection(gas, :etherm, mode=:sum, res=res,
                                     verbose=false, show_progress=false)
@@ -703,7 +703,7 @@ end
         m_total       = ρ * V_total
         v_sq          = vx^2 + vy^2 + vz^2
         ekin_total    = 0.5 * m_total * v_sq
-        etherm_total  = p * V_total
+        etherm_total  = p * V_total / (gas_amr.info.gamma - 1)
 
         @testset "Structural sanity" begin
             # The synthetic data must echo the real fixture's cell count.
@@ -761,7 +761,7 @@ end
             end
         end
 
-        @testset ":etherm mode=:sum equals p × V_total across AMR levels" begin
+        @testset ":etherm mode=:sum equals p × V_total / (γ - 1) across AMR levels" begin
             for res in [64, 128]
                 pt = projection(gas_amr, :etherm, mode=:sum, res=res,
                                 verbose=false, show_progress=false)

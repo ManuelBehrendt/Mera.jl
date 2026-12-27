@@ -449,7 +449,7 @@ depend only on the loaded volume:
                                                     # fully-covered sim
     msum(gas)     == rho * V_total
     sum(:ekin)    == 0.5 * msum(gas) * (vx^2 + vy^2 + vz^2)
-    sum(:etherm)  == p * V_total
+    sum(:etherm)  == p * V_total / (gamma - 1)
     sum(:volume)  == V_total
 
 Pixel sums in projections must integrate to these analytical totals
@@ -624,7 +624,7 @@ Cells fill the full box (cx, cy, cz ∈ 1:2^level).  This means:
 
     msum(gas) == rho * boxlen^3
     sum(getvar(gas, :ekin))   == 0.5 * msum(gas) * (vx^2 + vy^2 + vz^2)
-    sum(getvar(gas, :etherm)) == p * boxlen^3
+    sum(getvar(gas, :etherm)) == p * boxlen^3 / (gamma - 1)
     sum(getvar(gas, :volume)) == boxlen^3
 
 All analytically known.  Pixel values of a uniform-input projection

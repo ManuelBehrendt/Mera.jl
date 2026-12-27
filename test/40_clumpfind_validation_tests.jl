@@ -292,7 +292,8 @@ end
 
         all_of(obj, field; kw...) = only(clumpfind(obj, field; threshold=0, pos_unit=:standard, linking_length=0.3, kw...).clumps)
         plain = all_of(gas, :rho; boundedness=true)
-        etherm, emag = sum(getvar(gas, :etherm, :erg)), sum(abs2, b) / 2 * gas.boxlen^3 * info.scale.erg
+        # the thermal motion counts 3/2·p·V, whatever the adiabatic index
+        etherm, emag = 1.5 * sum(p .* getvar(gas, :volume)) * info.scale.erg, sum(abs2, b) / 2 * gas.boxlen^3 * info.scale.erg
         @test plain.e_therm ≈ etherm && plain.e_mag == 0
         for (obj, field, members) in ((center, :rho, n), (faces, :rho, n), (moving, :rho, n), (mixed, :mass, n + 10))
             clump = all_of(obj, field; boundedness=true)

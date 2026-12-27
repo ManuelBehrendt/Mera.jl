@@ -113,6 +113,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
   #   :p       = (γ-1)·ρ·u
   #   :cs      = √(γ(γ-1)·u)       — NO μ term, so no optional dependency
   #   :T       = (γ-1)·u·μ·m_H/k_B — μ from :ne when present, else neutral-primordial μ≈1.22
+  #   :etherm  = m·u
   # `:mach` is deliberately NOT registered: it does not exist for particles at all
   # (getvar refuses it — see `_unknown_var_error`). Only :mach_alfven/:mach_fast/:mach_slow
   # do, and those need the magnetic field, which is already recorded below.
@@ -136,7 +137,7 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
     :age=>[:birth], :zform=>[:birth], :formation_redshift=>[:birth], :formation_time=>[:birth],
     # AREPO/GADGET gas thermodynamics (see the note above this Dict)
     :volume=>[:rho], :cellsize=>[:volume], :p=>[:rho,:u], :cs=>[:u],
-    :pressure=>[:rho,:u], :sound_speed=>[:u],
+    :pressure=>[:rho,:u], :sound_speed=>[:u], :etherm=>[:u],
     # radiative cooling (AREPO/TNG GFM_CoolingRate -> :coolrate)
     :t_cool=>[:rho,:u,:coolrate], :l_cool=>[:rho,:u,:coolrate],
     :T=>[:u], :Temp=>[:u], :Temperature=>[:u],
