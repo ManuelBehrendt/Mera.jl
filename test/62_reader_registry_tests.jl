@@ -83,6 +83,42 @@ end
         @test Mera.detect_simcode(mktempdir()) === :ramses
     end
 
+    @testset "getinfo without an output number, and one that is not there" begin
+        # a reader for another code: the only output of the folder, else output 1
+        marker = "__mera_number_dummy__"
+        try
+            for (outputs, expected) in ((path -> [7], 7), (path -> [3, 7], 1), (path -> Int[], 1), (nothing, 1))
+                Mera.register_reader!(:numbers; simcodes=["NUMBERS"], detect=p -> occursin(marker, p), priority=1,
+                                      info=(o, path; verbose=true) -> (o, path), outputs=outputs)
+                @test getinfo(marker) == (expected, marker)
+                @test getinfo(path=marker) == (expected, marker)
+                @test getinfo(marker; output=3) == getinfo(3, marker) == (3, marker)
+            end
+        finally
+            Mera.unregister_reader!(:numbers)
+        end
+
+        # RAMSES: the example that comes with Mera holds output 2 only
+        example = joinpath(pkgdir(Mera), "assets", "mini_ramses")
+        @test getinfo(example; verbose=false).output == 2
+        message(args...) = try getinfo(args...; verbose=false); "" catch e; sprint(showerror, e) end
+        @test occursin("output_00005", message(5, example)) && endswith(message(5, example), "The folder holds output(s) 2.")
+        inside = joinpath(example, "output_00002")
+        @test endswith(message(2, inside), "getinfo(2, \"$example\").") && endswith(message(inside * "/"), "getinfo(2, \"$example\").")
+        @test endswith(message(mktempdir()), "The folder holds no complete RAMSES output.")
+        @test endswith(message(5, joinpath(example, "none")), "info_00005.txt !")
+        # with outputs 1 and 2 in the folder, output 1 is read; with many, the message counts them
+        two = mktempdir()
+        symlink(inside, joinpath(two, "output_00002"))
+        cp(inside, joinpath(two, "output_00001"))
+        mv(joinpath(two, "output_00001", "info_00002.txt"), joinpath(two, "output_00001", "info_00001.txt"))
+        @test Mera._default_output(:ramses, two) == 1
+        for i in 11:30
+            mkpath(joinpath(two, "output_000$i")); touch(joinpath(two, "output_000$i", "info_000$i.txt"))
+        end
+        @test endswith(message(5, two), "The folder holds 22 outputs, 1 to 30.")
+    end
+
     @testset "convertdata works for a registered reader without RAMSES folders" begin
         marker = "__mera_convert_dummy__"
         gas = synthetic_clumps(; lmax=4).gas

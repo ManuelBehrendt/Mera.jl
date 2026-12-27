@@ -8,21 +8,23 @@ to get it fixed for the next person.
 ## "File or folder does not exist"
 
 ```
-[Mera]:  File or folder does not exist: /no/such/path/output_00300/info_00300.txt !
+[Mera]: File or folder does not exist: /sims/disk/output_00300/info_00300.txt ! The folder holds output(s) 1, 2, 5.
 ```
 
 Mera builds the filename from the output number and the path, so this message shows you
 exactly what it looked for. Two things to check:
 
-**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`.
-Use [`checkoutputs`](@ref) to list what is actually there:
+**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`. The end
+of the message names the outputs that are there, and [`checkoutputs`](@ref) lists them:
 
 ```julia
 checkoutputs("/path/to/simulation")
 ```
 
+Without a number, `getinfo(path)` reads output 1, or the only one of a folder with a single output.
+
 **Is the path the parent folder?** It should contain the `output_XXXXX` directories, not be
-one of them.
+one of them. The message says so when it is.
 
 **Are you pointing at non-RAMSES data?** Code detection falls back to RAMSES when it
 recognises nothing, so a PLUTO/Athena++/FLASH/GADGET folder that isn't detected produces this

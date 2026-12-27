@@ -24,7 +24,7 @@ This section provides a comprehensive reference of key Mera.jl functions for hyd
 # Load simulation metadata with hydro information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                    # Specific output
-info = getinfo("/path/to/sim")                         # First output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
 
 # Load hydro data - basic usage
 gas = gethydro(info)                                   # Load all variables, all levels

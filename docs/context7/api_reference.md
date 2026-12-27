@@ -1160,7 +1160,17 @@ getinfo([output::Real]; path::String="", namelist::String="", verbose::Bool=true
 
 Return simulation overview metadata (an `InfoType`) for a RAMSES output. It inspects info, descriptor and header files (hydro / gravity / particles / RT / clumps), parses the namelist when available, gathers compile + build information, and collects basic cosmological units & scaling factors.
 
-Call patterns:     info = getinfo(42)                      # current directory, output 42     info = getinfo(output=42, path="/sim")   # explicit keywords     info = getinfo("/sim"; output=42)        # path first
+Call patterns:
+
+```julia
+info = getinfo(42)                       # current directory, output 42
+info = getinfo(42, "/sim")               # output 42 in the folder /sim
+info = getinfo(output=42, path="/sim")   # the same with keywords
+info = getinfo("/sim"; output=42)        # path first
+info = getinfo("/sim")                   # output 1, or the only one in the folder
+```
+
+[`checkoutputs`](@ref) lists the output numbers in a folder.
 
 Set `verbose=false` to suppress the textual summary. The returned object exposes fields like `descriptor`, `grid_info`, `part_info`, `scale`, and helper accessors (`namelist(info)`, `makefile(info)`, `timerfile(info)`, etc.).
 

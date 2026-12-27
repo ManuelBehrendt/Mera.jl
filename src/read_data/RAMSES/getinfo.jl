@@ -7,9 +7,16 @@ the namelist when available, gathers compile + build information, and collects b
 cosmological units & scaling factors.
 
 Call patterns:
-    info = getinfo(42)                      # current directory, output 42
-    info = getinfo(output=42, path="/sim")   # explicit keywords
-    info = getinfo("/sim"; output=42)        # path first
+
+```julia
+info = getinfo(42)                       # current directory, output 42
+info = getinfo(42, "/sim")               # output 42 in the folder /sim
+info = getinfo(output=42, path="/sim")   # the same with keywords
+info = getinfo("/sim"; output=42)        # path first
+info = getinfo("/sim")                   # output 1, or the only one in the folder
+```
+
+[`checkoutputs`](@ref) lists the output numbers in a folder.
 
 Set `verbose=false` to suppress the textual summary. The returned object exposes
 fields like `descriptor`, `grid_info`, `part_info`, `scale`, and helper accessors
@@ -37,11 +44,13 @@ function getinfo(output::Real, path::String; namelist::String="", code::Symbol=:
     return getinfo(; output=output, path=path, namelist=namelist, code=code, verbose=verbose, kwargs...)
 end
 
-function getinfo(path::String; output::Real=1, namelist::String="", code::Symbol=:auto, verbose::Bool=true, kwargs...)
+function getinfo(path::String; output::Union{Real,Nothing}=nothing, namelist::String="", code::Symbol=:auto,
+                 verbose::Bool=true, kwargs...)
     return getinfo(; output=output, path=path, namelist=namelist, code=code, verbose=verbose, kwargs...)
 end
 
-function getinfo(; output::Real=1, path::String="", namelist::String="", code::Symbol=:auto, verbose::Bool=true, kwargs...)
+function getinfo(; output::Union{Real,Nothing}=nothing, path::String="", namelist::String="", code::Symbol=:auto,
+                 verbose::Bool=true, kwargs...)
     verbose = checkverbose(verbose)
 
     # Multi-code front controller: detect (or honour code=) the simulation code, then
@@ -49,11 +58,13 @@ function getinfo(; output::Real=1, path::String="", namelist::String="", code::S
     # Extra keyword arguments (e.g. unit_length= for the GADGET/PLUTO frontends) are
     # passed through to the frontend; the native RAMSES path rejects leftovers so
     # misspelled keywords still fail loudly.
-    resolved = code === :auto ? detect_simcode(path == "" ? pwd() : path) : code
+    folder = path == "" ? pwd() : path
+    resolved = code === :auto ? detect_simcode(folder) : code
+    output === nothing && (output = _default_output(resolved, folder))
     if resolved !== :ramses
         rdr = _reader(resolved)
         haskey(rdr.funcs, :info) || _capability_error(rdr, :info, "getinfo")
-        info = rdr.funcs[:info](round(Int, output), path == "" ? pwd() : path; verbose=verbose, kwargs...)
+        info = rdr.funcs[:info](round(Int, output), folder; verbose=verbose, kwargs...)
         # Composition is not part of any snapshot format. Whatever the reader could not determine is
         # still at the RAMSES convention, X = 0.76 with mu = 1/X, and quantities built on it (:nH,
         # and :T in Kelvin) inherit that. Saying so once turns a silent assumption into a stated one;
@@ -109,11 +120,31 @@ end
 # 'getinfo' related functions
 # ============================================
 
+# The output that `getinfo` reads when it is not told one: 1, or the only one of a folder with a single
+# output.
+function _default_output(code::Symbol, folder::String)
+    code === :ramses && (!isdir(folder) || isfile(createpath(1, folder).info)) && return 1
+    list = get(_reader(code).funcs, :outputs, nothing)
+    numbers = list === nothing ? Int[] : list(folder)
+    return length(numbers) == 1 ? only(numbers) : 1
+end
+
+# What a folder holds, to end the message about an output that is not there.
+function _outputs_there(folder::String)
+    isdir(folder) || return ""
+    numbers = checkoutputs(folder; verbose=false).outputs
+    isempty(numbers) || return " The folder holds " * (length(numbers) > 12 ?
+        "$(length(numbers)) outputs, $(first(numbers)) to $(last(numbers))." : "output(s) $(join(numbers, ", ")).")
+    above, name = splitdir(rstrip(abspath(folder), '/'))
+    m = match(r"^output_(\d+)$", name)
+    return m === nothing ? " The folder holds no complete RAMSES output." :
+           " This is the folder of one output; the path is that of the folder around it: " *
+           "getinfo($(parse(Int, m[1])), \"$above\")."
+end
+
 function readinfofile!(dataobject::InfoType)
-    if  !isfile(dataobject.fnames.info)
-      println()
-      error("[Mera]:  File or folder does not exist: $(dataobject.fnames.info) !")
-    end
+    isfile(dataobject.fnames.info) || error("[Mera]: File or folder does not exist: " *
+                                            "$(dataobject.fnames.info) !" * _outputs_there(dataobject.path))
     mtime = Dates.unix2datetime(stat(dataobject.fnames.info).mtime)
     ctime = Dates.unix2datetime(stat(dataobject.fnames.info).ctime)
 

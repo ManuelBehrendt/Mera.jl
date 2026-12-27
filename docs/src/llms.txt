@@ -122,6 +122,7 @@ companion file has all of them.
 | `nbins`, `scale`, `xscale`, `yscale` | 50 linear bins, or 100 x 100 (`pdf`: 60 logarithmic ones) | `profile`, `phase` |
 | `pxsize`, `res` | pixels as large as the finest cell, `2^lmax` across the box | `projection` |
 | `lmax` | the finest level: everything is read | getters |
+| the output number | output 1, or the only one of a folder with a single output (since 1.12.2) | `getinfo(path)` |
 | `split` | `true` for the cells a region value cuts, `false` with `fov` and `depth` | `subregion(gas, sphere(r))`, `projection` |
 | composition | hydrogen mass fraction X = 0.76 and μ = 1/X = 1.32 in every cell; an RT run brings its own X and ionisation (trap 15) | `:nH`, `:T` |
 | `direction` | z, the axis of all cylindrical and spherical quantities. `:x` or `:y` takes another axis of the box (since 1.12.2); in a map it only sets the view | `getvar`, `projection` |

@@ -31,7 +31,7 @@ This section provides a comprehensive reference of key Mera.jl functions for par
 # Load simulation metadata with particle information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                   # Specific output
-info = getinfo("/path/to/sim")                        # Latest output
+info = getinfo("/path/to/sim")                        # Output 1, or the only one in the folder
 
 # Load particle data - basic usage
 particles = getparticles(info)                                   # Load all variables, all levels

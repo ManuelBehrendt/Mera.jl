@@ -31,7 +31,7 @@ This section provides a comprehensive reference of key Mera.jl functions for clu
 # Load simulation metadata with clump information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(400, "/path/to/sim")                   # Specific output
-info = getinfo("/path/to/sim")                        # Latest output
+info = getinfo("/path/to/sim")                        # Output 1, or the only one in the folder
 
 # Load clump data - basic usage
 clumps = getclumps(info)                              # Load all clumps, all variables

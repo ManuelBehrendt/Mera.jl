@@ -44,7 +44,7 @@ The `getinfo()` function is your entry point to any RAMSES simulation analysis. 
 # Load specific output number
 info = getinfo(300, "path/to/simulation")
 
-# Load latest available output (default)
+# Without a number: output 1, or the only one in the folder
 info = getinfo("path/to/simulation")
 
 # Load with additional options
@@ -247,7 +247,7 @@ This section provides a comprehensive reference of essential Mera.jl functions f
 # Load simulation metadata
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                    # Specific output
-info = getinfo("/path/to/sim")                         # Latest output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
 
 # Get simulation time
 time_myr = gettime(info, :Myr)                         # In Megayears
