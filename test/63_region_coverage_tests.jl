@@ -53,13 +53,13 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             # stored ranges reflect the request; get_filtered_ranges re-exports them
             xr, yr, zr = Mera.get_filtered_ranges(sub)
             @test xr ≈ [0.3, 0.7] && yr ≈ [0.3, 0.7] && zr ≈ [0.3, 0.7]
-            # a cut of the cut stays inside of it
+            # a cuboid of the cut stays inside of it, a shape with a centre keeps the frame around it
             @test subregion(sub, :cuboid; zrange=[0.4, 0.5], verbose=false).ranges ≈ [0.3, 0.7, 0.3, 0.7, 0.4, 0.5]
             for shape in (:sphere, :cylinder)
-                wide = (; radius=0.3, center=[0.5, 0.5, 0.5], verbose=false)
+                wide = (; radius=0.3, center=[0.4, 0.5, 0.5], verbose=false)
                 shape === :cylinder && (wide = (; wide..., height=0.3))
-                @test subregion(sub, shape; wide...).ranges ≈ sub.ranges
-                @test shellregion(sub, shape; wide..., radius=[0.1, 0.3]).ranges ≈ sub.ranges
+                @test subregion(sub, shape; wide...).ranges ≈ [0.1, 0.7, 0.2, 0.8, 0.2, 0.8]
+                @test shellregion(sub, shape; wide..., radius=[0.1, 0.3]).ranges ≈ [0.1, 0.7, 0.2, 0.8, 0.2, 0.8]
             end
         end
 
@@ -258,13 +258,13 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             # get_filtered_ranges(::GravDataType)
             xr, yr, zr = Mera.get_filtered_ranges(sub)
             @test xr ≈ [0.3, 0.7] && yr ≈ [0.3, 0.7] && zr ≈ [0.3, 0.7]
-            # a cut of the cut stays inside of it
+            # a cuboid of the cut stays inside of it, a shape with a centre keeps the frame around it
             @test subregion(sub, :cuboid; zrange=[0.4, 0.5], verbose=false).ranges ≈ [0.3, 0.7, 0.3, 0.7, 0.4, 0.5]
             for shape in (:sphere, :cylinder)
-                wide = (; radius=0.3, center=[0.5, 0.5, 0.5], verbose=false)
+                wide = (; radius=0.3, center=[0.4, 0.5, 0.5], verbose=false)
                 shape === :cylinder && (wide = (; wide..., height=0.3))
-                @test subregion(sub, shape; wide...).ranges ≈ sub.ranges
-                @test shellregion(sub, shape; wide..., radius=[0.1, 0.3]).ranges ≈ sub.ranges
+                @test subregion(sub, shape; wide...).ranges ≈ [0.1, 0.7, 0.2, 0.8, 0.2, 0.8]
+                @test shellregion(sub, shape; wide..., radius=[0.1, 0.3]).ranges ≈ [0.1, 0.7, 0.2, 0.8, 0.2, 0.8]
             end
         end
 

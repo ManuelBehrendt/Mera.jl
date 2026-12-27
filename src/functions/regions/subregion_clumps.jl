@@ -113,7 +113,7 @@ function subregioncylinder(dataobject::ClumpDataType;
     clumpdata.data = sub_data
     clumpdata.info = dataobject.info
     clumpdata.boxlen = dataobject.boxlen
-    clumpdata.ranges = _ranges_within(dataobject.ranges, ranges)
+    clumpdata.ranges = ranges
     clumpdata.selected_clumpvars = dataobject.selected_clumpvars
     clumpdata.used_descriptors = dataobject.used_descriptors
     clumpdata.scale = dataobject.scale
@@ -172,7 +172,7 @@ function subregionsphere(dataobject::ClumpDataType;
     clumpdata.data = sub_data
     clumpdata.info = dataobject.info
     clumpdata.boxlen = dataobject.boxlen
-    clumpdata.ranges = _ranges_within(dataobject.ranges, ranges)
+    clumpdata.ranges = ranges
     clumpdata.selected_clumpvars = dataobject.selected_clumpvars
     clumpdata.used_descriptors = dataobject.used_descriptors
     clumpdata.scale = dataobject.scale

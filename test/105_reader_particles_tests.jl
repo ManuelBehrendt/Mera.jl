@@ -56,6 +56,7 @@ using Random
         info.constants = Mera.createconstants()
         info.scale = Mera.createscales(info.constants.kpc, 1e-24, 1e15, 1e40, info.constants)
         info.hydro = info.gravity = info.rt = info.clumps = info.sinks = info.namelist = false
+        info.namelist_content = Dict{Any,Any}()
         info.grid_info = Mera.GridInfoType(); info.grid_info.nlevelmax = nlevelmax; info.grid_info.bound_key = walls
         info.descriptor = Mera.DescriptorType(); info.fnames = Mera.createpath(1, path)
         Mera.readparticlesfile1!(info)

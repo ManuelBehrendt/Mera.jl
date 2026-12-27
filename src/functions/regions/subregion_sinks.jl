@@ -13,7 +13,7 @@ function _sink_subset(dataobject::SinkDataType, sub_data, ranges)
     sinkdata.data             = sub_data
     sinkdata.info             = dataobject.info
     sinkdata.boxlen           = dataobject.boxlen
-    sinkdata.ranges           = _ranges_within(dataobject.ranges, ranges)
+    sinkdata.ranges           = ranges
     sinkdata.selected_sinkvars = dataobject.selected_sinkvars
     sinkdata.used_descriptors = dataobject.used_descriptors
     sinkdata.scale            = dataobject.scale
@@ -62,7 +62,7 @@ function subregioncuboid(dataobject::SinkDataType;
     end
 
     printtablememory(sub_data, verbose)
-    return _sink_subset(dataobject, sub_data, ranges)
+    return _sink_subset(dataobject, sub_data, _ranges_within(dataobject.ranges, ranges))
 end
 
 

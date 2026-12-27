@@ -129,7 +129,7 @@ function subregioncylinder(dataobject::PartDataType;
     partdata.lmin = dataobject.lmin
     partdata.lmax = dataobject.lmax
     partdata.boxlen = dataobject.boxlen
-    partdata.ranges = _ranges_within(dataobject.ranges, ranges)
+    partdata.ranges = ranges
     partdata.selected_partvars = dataobject.selected_partvars
     partdata.used_descriptors  = dataobject.used_descriptors
     partdata.scale = dataobject.scale
@@ -187,7 +187,7 @@ function subregionsphere(dataobject::PartDataType;
     partdata.lmin = dataobject.lmin
     partdata.lmax = dataobject.lmax
     partdata.boxlen = dataobject.boxlen
-    partdata.ranges = _ranges_within(dataobject.ranges, ranges)
+    partdata.ranges = ranges
     partdata.selected_partvars = dataobject.selected_partvars
     partdata.used_descriptors  = dataobject.used_descriptors
     partdata.scale = dataobject.scale

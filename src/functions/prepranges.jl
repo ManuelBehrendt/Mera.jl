@@ -159,9 +159,10 @@ function prepranges(    dataobject::InfoType,
     return ranges
 end
 
-# The ranges of a region that was cut out of an object: its own, as far as the object reaches. What was
-# loaded from a part of the box stays a part of the box after a cut. A region outside of the object is
-# empty and keeps its own ranges.
+# The ranges of a cuboid that was cut out of an object: its own, as far as the object reaches. What was
+# loaded from a part of the box stays a part of the box after a cut. A cuboid outside of the object is
+# empty and keeps its own ranges. Regions with a centre (sphere, cylinder, shell) always keep their own,
+# also where they reach out of the data: a tilted view turns the data about the middle of the ranges.
 function _ranges_within(loaded, region)
     ranges = collect(Float64, region)
     for i in (1, 3, 5)
