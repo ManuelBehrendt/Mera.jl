@@ -207,6 +207,12 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test info2.scale.kpc ≈ sc.kpc
     end
 
+    @testset "time of initial conditions" begin
+        start = deepcopy(info); start.time = 0.0
+        @test occursin("simulation time: 0.0 [s]", capture_stdout(() -> Mera.printsimoverview(start, true)))
+        @test occursin(r"simulation time: [1-9][\d.]* \[\w+\]", capture_stdout(() -> Mera.printsimoverview(info, true)))
+    end
+
     @testset "miscellaneous: humanize ladders" begin
         c  = Mera.createconstants()
         # 1 code length = 1 kpc, 1 code velocity = 1 km/s (like the synthetic bench)

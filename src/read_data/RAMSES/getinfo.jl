@@ -1192,6 +1192,7 @@ function printsimoverview(info::InfoType, verbose::Bool)
             println("simulation time: ", round(cosmo_state.age_Gyr, digits=3), " [Gyr] (age of universe)")
         else
             time_val, time_unit  = humanize(info.time, info.scale, 2, "time")
+            time_val == 0 && (time_unit = "s")         # initial conditions: a zero has no unit of its own
             println("simulation time: ",   time_val, " [$time_unit]")
         end
 
