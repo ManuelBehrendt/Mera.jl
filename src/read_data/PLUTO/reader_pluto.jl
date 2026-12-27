@@ -6,16 +6,25 @@
 # produces — a uniform-grid HydroDataType with columns (:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p).
 # The analysis layer (getvar/projection/profiles/…) then works unchanged.
 #
-# Scope (v1): 3-D, Cartesian, **uniform** grid with a power-of-two cell count per axis
-# (so it maps onto Mera's level convention cell-size = boxlen / 2^level). PLUTO is
-# dimensionless here → code units (unit_l = unit_d = unit_t = 1).
+# Scope (v1): 3-D, Cartesian, one uniform grid whose cells are cubes. The domain sits in the
+# smallest cube of 2^level cells per side that holds it, from its lower corner on
+# (`_enclosing_cube`), and positions are measured from that corner. PLUTO is dimensionless here
+# → code units (unit_l = unit_d = unit_t = 1).
 #
-# Format learned from PLUTO's own reader, Tools/pyPLUTO/pyPLUTO.py.
+# Format learned from PLUTO's own reader, Tools/pyPLUTO/pyPLUTO.py, and from its writer.
 # ====================================================================================
 
 # PLUTO variable name → Mera canonical symbol
 const _PLUTO_VARMAP = Dict("rho"=>:rho, "vx1"=>:vx, "vx2"=>:vy, "vx3"=>:vz, "prs"=>:p,
-                           "bx1"=>:bx, "bx2"=>:by, "bx3"=>:bz)
+                           "bx1"=>:bx, "bx2"=>:by, "bx3"=>:bz,       # older versions
+                           "Bx1"=>:bx, "Bx2"=>:by, "Bx3"=>:bz)
+
+# A field on the cell faces (`Bx1s`, `Ex2s`, …, of constrained transport) has one value more along
+# its axis than there are cells. Returns that axis, or `nothing` for a cell-centred variable.
+function _pluto_staggered(name::AbstractString)
+    m = match(r"^[be]x?([123])s$"i, name)
+    return m === nothing ? nothing : parse(Int, m.captures[1])
+end
 
 # PLUTO particle field name → Mera canonical particle symbol
 const _PLUTO_PARTMAP = Dict("id"=>:id, "x1"=>:x, "x2"=>:y, "x3"=>:z,
@@ -41,7 +50,19 @@ function _pluto_read_particle_header(fn::String)
             end
         end
     end
+    isempty(dims) && (dims = ones(Int, length(names)))
     return names, dims, npart, endian, hbytes
+end
+
+# The columns of a particle file. A field with several values per particle (`color` of the
+# Lagrangian particles) gives one column for each of them: `color_1`, `color_2`, …
+function _pluto_particle_columns(names, dims)
+    columns = Symbol[]
+    for (name, dim) in zip(names, dims)
+        sym = get(_PLUTO_PARTMAP, name, Symbol(name))
+        append!(columns, dim == 1 ? [sym] : [Symbol(sym, "_", i) for i in 1:dim])
+    end
+    return columns
 end
 
 # Output numbers of a PLUTO run, read from the first column of dbl.out.
@@ -92,34 +113,9 @@ function detect_simcode(path::String)
     return :ramses
 end
 
-# First *.hdf5 file in a directory (the Chombo/PLUTO-AMR snapshot).
-# Resolve the Chombo `.hdf5` snapshot: prefer a file whose name carries the output number
-# (e.g. `data.0007.3d.hdf5`); fall back to the only/first file (single-output runs ignore it).
-function _chombo_file(output::Int, path::String)
-    isdir(path) || return path
-    files = sort(filter(f -> endswith(lowercase(f), ".hdf5"), readdir(path)))
-    isempty(files) && error("Chombo: no .hdf5 file in $path")
-    tag = lpad(output, 4, '0')
-    for f in files; occursin("." * tag * ".", f) && return joinpath(path, f); end
-    return joinpath(path, files[1])
-end
-_chombo_file(path::String) = _chombo_file(0, path)            # back-compatible 1-arg form
-
-# Output numbers present in a directory of Chombo snapshots (`…\.NNNN\.…\.hdf5`).
-function _chombo_output_numbers(path::String)
-    nums = Int[]
-    isdir(path) || return nums
-    for f in readdir(path)
-        endswith(lowercase(f), ".hdf5") || continue
-        m = match(r"\.(\d+)\.", f)
-        m === nothing || push!(nums, parse(Int, m.captures[1]))
-    end
-    return sort(unique(nums))
-end
-# getinfo_chombo / gethydro_chombo are defined in read_data/PLUTO/reader_chombo.jl (uses HDF5).
-
 # --- grid.out: geometry + per-axis cell edges --------------------------------------
-# Returns (geometry, (n1,n2,n3), (xc1,xc2,xc3)) with cell-centre vectors.
+# Returns (geometry, (n1,n2,n3), (xc1,xc2,xc3), edges) with cell-centre vectors and the two edges of
+# the domain on every axis.
 function _pluto_read_grid(gridfile::String)
     geometry = "CARTESIAN"; nmax = Int[]; xL = Float64[]; xR = Float64[]
     for ln in eachline(gridfile)
@@ -141,7 +137,23 @@ function _pluto_read_grid(gridfile::String)
     xc1 = [0.5*(xL[i] + xR[i]) for i in 1:n1]
     xc2 = [0.5*(xL[off1+i] + xR[off1+i]) for i in 1:n2]
     xc3 = [0.5*(xL[off2+i] + xR[off2+i]) for i in 1:n3]
-    return geometry, (n1, n2, n3), (xc1, xc2, xc3)
+    edges = ((xL[1], xR[n1]), (xL[off1+1], xR[off1+n2]), (xL[off2+1], xR[off2+n3]))
+    return geometry, (n1, n2, n3), (xc1, xc2, xc3), edges
+end
+
+# The grid of a run, checked for what Mera needs: plain Cartesian cells that are all cubes of one
+# size. Returns the cells per axis, the size of a cell and the lower corner of the domain.
+function _pluto_grid(path::AbstractString)
+    geometry, n, centres, edges = _pluto_read_grid(joinpath(path, "grid.out"))
+    geometry == "CARTESIAN" ||
+        error("PLUTO reader (v1) supports CARTESIAN geometry only; got $geometry.")
+    all(>(1), n) || error("PLUTO reader (v1): 3-D only; this run has $(join(n, "×")) cells.")
+    dx = _cubic_cell("PLUTO", [(edges[d][2] - edges[d][1]) / n[d] for d in 1:3])
+    for d in 1:3, i in 1:n[d]
+        abs(centres[d][i] - edges[d][1] - (i - 0.5) * dx) < 1e-3 * dx || error("PLUTO reader: the " *
+            "grid is stretched along x$d (grid.out); Mera needs cells of one size.")
+    end
+    return n, dx, first.(edges)
 end
 
 # --- dbl.out: one row per output (nout time dt nstep single/multiple endian vars…) --
@@ -154,10 +166,6 @@ function _pluto_read_varfile(varfile::String, output::Int)
     end
     error("PLUTO: output $output not found in $varfile.")
 end
-
-_ilog2(n::Integer) = (l = round(Int, log2(n)); 2^l == n ? l :
-    error("PLUTO reader (v1) needs a power-of-two cell count per axis; got $n. " *
-          "Re-run PLUTO with e.g. 64³, or extend the reader for arbitrary sizes."))
 
 # The adiabatic index of a PLUTO (or PLUTO-AMR / ORION2) run. The output does not record it, so
 # take, in order: the `gamma` keyword; a `gamma` entry in pluto.ini or orion2.ini beside the output
@@ -195,6 +203,10 @@ Read PLUTO static-grid metadata (`grid.out` + `dbl.out`) for snapshot `output` i
 into a Mera `InfoType` (`simcode = "PLUTO"`). Uniform 3-D Cartesian grid → `levelmin ==
 levelmax`. Feed the result to [`gethydro`](@ref).
 
+**Grid.** The cells must be cubes of one size. A domain that is not a cube of 2^L cells per side sits
+in the smallest one that holds it, and positions are measured from the lower corner of the domain;
+`getinfo` says where that is.
+
 **Adiabatic index.** PLUTO does not write γ into its output. Mera takes the `gamma` keyword, else
 a `gamma` entry in `pluto.ini`, else a number assigned in the problem's `init.c`/`init.cpp`
 (`g_gamma = 1.4;`), else 5/3 with a note.
@@ -216,14 +228,10 @@ function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
                        unit_density::Real=1.0, unit_velocity::Real=1.0, gamma=nothing,
                        verbose::Bool=true)
     verbose = checkverbose(verbose)
-    geometry, (n1, n2, n3), (xc1, xc2, xc3) = _pluto_read_grid(joinpath(path, "grid.out"))
-    geometry == "CARTESIAN" ||
-        error("PLUTO reader (v1) supports CARTESIAN geometry only; got $geometry.")
-    (n1 == n2 == n3) ||
-        error("PLUTO reader (v1) needs a cubic grid; got $n1×$n2×$n3.")
-    level = _ilog2(n1)
-    time, filetype, endian, vars = _pluto_read_varfile(joinpath(path, "dbl.out"), output)
-    boxlen = (xc1[end] - xc1[1]) + (xc1[2] - xc1[1])     # domain length (centres + one cell)
+    n, dx, corner = _pluto_grid(path)
+    level, boxlen = _enclosing_cube(n, dx)
+    time, filetype, endian, stored = _pluto_read_varfile(joinpath(path, "dbl.out"), output)
+    vars = filter(v -> _pluto_staggered(v) === nothing, stored)   # the cell-centred variables
 
     info = InfoType()
     info.descriptor = _external_descriptor()
@@ -248,7 +256,7 @@ function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
     info.nvarh = length(vars)
     info.gravity_variable_list = Symbol[]
     info.particles_variable_list = has_particles ?
-        [get(_PLUTO_PARTMAP, f, Symbol(f)) for f in _pluto_read_particle_header(pfile)[1]] : Symbol[]
+        _pluto_particle_columns(_pluto_read_particle_header(pfile)[1:2]...) : Symbol[]
     info.rt_variable_list = Symbol[]; info.clumps_variable_list = Symbol[]; info.sinks_variable_list = Symbol[]
     info.ncpu = 1
     info.mtime = Dates.unix2datetime(round(Int, mtime(joinpath(path, "grid.out"))))
@@ -260,8 +268,11 @@ function getinfo_pluto(output::Int, path::String; unit_length::Real=1.0,
         printtime("", verbose)
         println("Code: ", info.simcode)
         println("output: ", output, "  time: ", round(time, sigdigits=5), " [code units]")
-        println("grid: ", n1, "³ uniform Cartesian, level ", level, ", boxlen = ", boxlen)
+        println("grid: ", join(n, "×"), " uniform Cartesian, level ", level, ", boxlen = ", boxlen)
+        _domain_notice(n, level, corner)
         println("variables: (", join(string.(info.variable_list), ", "), ")")
+        length(vars) < length(stored) && println("the fields on the cell faces (",
+            join(setdiff(stored, vars), ", "), ") are not read; the cell-centred ones are")
         println("-------------------------------------------------------")
     end
     return info
@@ -282,33 +293,37 @@ function gethydro_pluto(info::InfoType;
                         xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                         center=[0., 0., 0.], range_unit::Symbol=:standard, verbose::Bool=true)
     verbose = checkverbose(verbose)
-    path = info.path; n = 2^info.levelmin; ncell = n^3
+    path = info.path
+    n, _, _ = _pluto_grid(path); ncell = prod(n)
     output = round(Int, info.output)
     vars = info.variable_list
     nv = length(vars)
-    _, filetype, endian, _ = _pluto_read_varfile(joinpath(path, "dbl.out"), output)
+    _, filetype, endian, stored = _pluto_read_varfile(joinpath(path, "dbl.out"), output)
     filetype == "single_file" ||
         error("PLUTO reader (v1) supports single_file dbl output; got $filetype.")
     swap = (endian == "big") != (ENDIAN_BOM == 0x01020304)   # file endianness vs host
 
-    fn = joinpath(path, "data.$(lpad(output, 4, '0')).dbl")
-    raw = Vector{Float64}(undef, ncell * nv)
-    read!(fn, raw)
-    if swap                              # reverse byte order if the file differs from the host
-        u = reinterpret(UInt64, raw); u .= bswap.(u)
-    end
-
-    # PLUTO single_file layout: var-major, each block ncell doubles, x1 fastest (C order).
+    # PLUTO single_file layout: one variable after the other, x1 fastest (C order).
     cx = Vector{Int32}(undef, ncell); cy = similar(cx); cz = similar(cx)
-    @inbounds for i3 in 1:n, i2 in 1:n, i1 in 1:n
-        k = ((i3-1)*n + (i2-1))*n + i1
+    k = 0
+    @inbounds for i3 in 1:n[3], i2 in 1:n[2], i1 in 1:n[1]
+        k += 1
         cx[k] = i1; cy[k] = i2; cz[k] = i3
     end
     cols = Any[cx, cy, cz]
-    names = Symbol[:cx, :cy, :cz]
-    for (vi, vsym) in enumerate(vars)
-        block = @view raw[((vi-1)*ncell + 1):(vi*ncell)]   # already x1-fastest = our k order
-        push!(cols, Float64.(block)); push!(names, vsym)
+    names = Symbol[:cx, :cy, :cz, vars...]
+    fn = joinpath(path, "data.$(lpad(output, 4, '0')).dbl")
+    faces = _pluto_staggered.(stored)                        # the axis of a field on the cell faces
+    lengths = [prod(ntuple(d -> n[d] + (d == ax), 3)) for ax in faces]
+    filesize(fn) == 8 * sum(lengths) || error("PLUTO reader: $(basename(fn)) holds $(filesize(fn)) " *
+        "bytes; the grid and the variables of dbl.out ($(join(stored, ", "))) need $(8 * sum(lengths)).")
+    open(fn, "r") do io
+        for (ax, len) in zip(faces, lengths)
+            ax === nothing || (skip(io, 8 * len); continue)
+            values = read!(io, Vector{Float64}(undef, len))
+            swap && (u = reinterpret(UInt64, values); u .= bswap.(u))
+            push!(cols, values)
+        end
     end
 
     lvl = fill(Int32(info.levelmin), ncell)            # uniform grid: every cell at levelmin
@@ -333,15 +348,15 @@ end
 Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an
 ASCII `#` header) described by `info` into a Mera `PartDataType` — columns `:x,:y,:z, :id,
 :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs
-unchanged. Positions are in code length (= `info` units).
+unchanged. A field with several values per particle gives one column each (`:color_1`, `:color_2`, …).
+Positions are in code length and measured from the lower corner of the domain, as the gas cells are.
 
 `xrange`/`yrange`/`zrange` with `center` and `range_unit` select a sub-box, with the same
 semantics as [`gethydro_pluto`](@ref): a particle is kept when its position lies inside the
 box-normalised range. `vars` is not supported — every field in the file is returned.
 
-Note this reader provides no `:mass` column, because PLUTO particle files do not carry one;
-mass-weighted reductions (`msum`, `center_of_mass`, default projection weighting) therefore
-have no input on PLUTO particles.
+Cosmic-ray and dust particles carry a `:mass`, Lagrangian ones do not: for those the mass-weighted
+reductions (`msum`, `center_of_mass`, default projection weighting) have no input.
 """
 function getparticles_pluto(info::InfoType;
                             xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
@@ -369,12 +384,12 @@ function getparticles_pluto(info::InfoType;
     swap && (u = reinterpret(UInt64, raw); u .= bswap.(u))
     mat = reshape(raw, tot, npart)                       # column = one particle (particle-major)
 
-    cols = Any[]; outnames = Symbol[]
-    fcol = 1                                             # running field-column index (field_dim≥1)
-    for (fi, fname) in enumerate(names)
-        sym = get(_PLUTO_PARTMAP, fname, Symbol(fname))
-        push!(cols, vec(mat[fcol, :])); push!(outnames, sym)
-        fcol += dims[fi]
+    outnames = _pluto_particle_columns(names, dims)
+    cols = Any[mat[c, :] for c in 1:tot]
+    _, _, corner = _pluto_grid(info.path)                # the gas is measured from there, too
+    for (sym, x0) in zip((:x, :y, :z), corner)
+        c = findfirst(==(sym), outnames)
+        c === nothing || (cols[c] .-= x0)
     end
     # spatial selection, same semantics as gethydro_pluto: ranges are box-normalised by
     # _external_ranges, and a particle is kept when its position/boxlen falls inside. These

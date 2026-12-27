@@ -3,8 +3,61 @@
 #
 # Every such reader builds the same Mera structs the RAMSES reader builds, so it needs the same
 # few pieces: an InfoType with no undefined fields, an empty descriptor, the load-time window
-# in box units, and a way to tell a RAMSES run from its own outputs.
+# in box units, the files of one output, the place of the domain in Mera's box, and a way to tell
+# a RAMSES run from its own outputs.
 # ====================================================================================
+
+# The files of output `output` among `files`; `number` reads the output number from a name and gives
+# `nothing` when there is none. A folder with one single file and no number in its name holds that
+# output, whatever was asked for. In every other case the number must be there: any other file
+# would be another snapshot, handed out without a word.
+function _files_of_output(code::AbstractString, output::Integer, path::AbstractString, files, number)
+    isempty(files) && error("$code: no snapshot file in $path.")
+    hits = [f for f in files if number(f) == output]
+    isempty(hits) || return hits
+    nums = sort!(unique!(Int[n for n in map(number, files) if n !== nothing]))
+    isempty(nums) && length(files) == 1 && return collect(files)
+    isempty(nums) && error("$code: the file names in $path hold no output number. Give the path of " *
+                           "one file instead of the folder.")
+    error("$code: no output $output in $path; it holds " * (length(nums) > 12 ?
+          "$(length(nums)) outputs, $(first(nums)) to $(last(nums))." : "output(s) $(join(nums, ", "))."))
+end
+
+# Several files with the number of one output: say which one is read, and how to read another.
+function _several_files_notice(code::AbstractString, output::Integer, hits, verbose::Bool)
+    verbose && length(hits) > 1 &&
+        println("[Mera]: $code output $output has $(length(hits)) files: $(join(hits, ", ")). Reading " *
+                "$(first(hits)); give the path of another one to getinfo to read that.")
+    return nothing
+end
+
+# Mera's box is a cube with 2^L cells per side on level L. A domain of n[1] × n[2] × n[3] cells of
+# size dx sits in the smallest such cube that holds it, from the lower corner on; the rest of the
+# cube holds no cells. Returns the level of these cells and the side of the cube.
+function _enclosing_cube(n, dx::Real)
+    level = 0
+    while 2^level < maximum(n); level += 1; end
+    return level, 2.0^level * dx
+end
+
+# The size of a cell, which must be the same on every axis: Mera's cells are cubes.
+function _cubic_cell(code::AbstractString, dx)
+    all(d -> isapprox(d, dx[1]; rtol=1e-5), dx) || error("$code reader: the cells must be cubes; " *
+        "this run has cells of $(join(Float64.(dx), " × ")).")
+    return Float64(dx[1])
+end
+
+# Where the domain of a run sits in Mera's box, when that is not simply [0, boxlen] on every axis:
+# `n` cells per axis on level `level`, and the run's own coordinates of its lower corner.
+function _domain_notice(n, level::Integer, corner)
+    all(==(2^level), n) ||
+        println("the domain fills [0, ", join(round.(n ./ 2.0^level, digits=4), "] × [0, "),
+                "] of the box, from its lower corner on; the rest holds no cells")
+    all(iszero, corner) ||
+        println("positions are measured from the lower corner of the domain, which is at (",
+                join(corner, ", "), ") in the run's own coordinates")
+    return nothing
+end
 
 # A RAMSES run folder: some output_NNNNN/ holds info_NNNNN.txt, directly or in group_00001/
 # (IO groups).

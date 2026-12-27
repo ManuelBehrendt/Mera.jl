@@ -541,11 +541,11 @@ include("read_data/RAMSES/reader_blocks.jl")     # how the hydro, gravity and rt
 include("read_data/RAMSES/gethydro.jl")
 include("read_data/RAMSES/reader_hydro.jl")
 include("read_data/external_readers.jl")      # shared by the frontends of the other codes
+include("read_data/AMReX/reader_amrex.jl")   # AMReX/BoxLib plotfile container (Header + FABs)
 include("read_data/PLUTO/reader_pluto.jl")   # PLUTO frontend (static uniform Cartesian grid)
-include("read_data/PLUTO/reader_chombo.jl")  # Chombo / PLUTO-AMR frontend (HDF5)
+include("read_data/PLUTO/reader_chombo.jl")  # Chombo / PLUTO-AMR frontend (HDF5; the boxes of AMReX)
 include("read_data/Athena/reader_athena.jl") # Athena++ frontend (HDF5 .athdf MeshBlocks)
 include("read_data/FLASH/reader_flash.jl")   # FLASH frontend (HDF5 PARAMESH leaf blocks)
-include("read_data/AMReX/reader_amrex.jl")   # AMReX/BoxLib plotfile container (Header + FABs)
 include("read_data/AMReX/reader_quokka.jl")  # Quokka layer on top of the AMReX container
 include("read_data/GADGET/binary_gadget.jl")   # GADGET-2 binary snapshots (SnapFormat 1/2)
 include("read_data/GADGET/reader_gadget.jl")

@@ -332,12 +332,13 @@ end
 # Leaf extraction
 # ------------------------------------------------------------------------------------
 
-# Cells of `box` (level L) that a box on level L+1 covers. AMReX grids are properly
+# Cells of `box` (level L) that one of the boxes on level L+1 covers. The boxes are properly
 # nested, so coarsening a fine box by the refinement ratio lands on whole coarse cells.
-function _amrex_covered_mask(box::AMReXBox, finelevel::AMReXLevel, ref::Int)
+# (Chombo has the same boxes: reader_chombo.jl uses the functions of this section too.)
+function _amrex_covered_mask(box::AMReXBox, fineboxes::Vector{AMReXBox}, ref::Int)
     nx, ny, nz = _boxdims(box)
     cov = falses(nx, ny, nz)
-    for fb in finelevel.boxes
+    for fb in fineboxes
         clo = ntuple(d -> fld(fb.lo[d], ref), 3)
         chi = ntuple(d -> fld(fb.hi[d], ref), 3)
         i0 = max(clo[1], box.lo[1]); i1 = min(chi[1], box.hi[1])
@@ -358,6 +359,13 @@ end
     return ((box.lo[1]-pd.lo[1])*s, (box.hi[1]-pd.lo[1]+1)*s,
             (box.lo[2]-pd.lo[2])*s, (box.hi[2]-pd.lo[2]+1)*s,
             (box.lo[3]-pd.lo[3])*s, (box.hi[3]-pd.lo[3]+1)*s)
+end
+
+# Does an index box meet the box-normalised window `ranges`?
+function _amrex_box_in_window(box::AMReXBox, pd::AMReXBox, ML::Int, ranges)
+    x0, x1, y0, y1, z0, z1 = _amrex_box_bbox(box, pd, ML)
+    return x1 >= ranges[1] && x0 <= ranges[2] && y1 >= ranges[3] && y0 <= ranges[4] &&
+           z1 >= ranges[5] && z0 <= ranges[6]
 end
 
 # Clear the cells of `mask` whose CENTRE falls outside the box-normalised `ranges`. Applied
@@ -1024,12 +1032,8 @@ function gethydro_amrex(info::InfoType;
         ref = li < length(pf.levels) ? pf.ref_ratio[li] : 2
         for (bi, b) in enumerate(lv.boxes)
             nboxtot += 1
-            if !fullbox
-                x0, x1, y0, y1, z0, z1 = _amrex_box_bbox(b, lv.prob_domain, lv.mera_level)
-                (x1 >= ranges[1] && x0 <= ranges[2] && y1 >= ranges[3] && y0 <= ranges[4] &&
-                 z1 >= ranges[5] && z0 <= ranges[6]) || continue
-            end
-            mask = finer === nothing ? trues(_boxdims(b)...) : .!_amrex_covered_mask(b, finer, ref)
+            fullbox || _amrex_box_in_window(b, lv.prob_domain, lv.mera_level, ranges) || continue
+            mask = finer === nothing ? trues(_boxdims(b)...) : .!_amrex_covered_mask(b, finer.boxes, ref)
             fullbox || _amrex_apply_range!(mask, b, lv.prob_domain, lv.mera_level, ranges)
             n = count(mask)
             n == 0 && continue
@@ -1435,12 +1439,8 @@ function _amrex_schedule(pf::AMReXPlotfile, ranges, fullbox::Bool)
         ref = li < length(pf.levels) ? pf.ref_ratio[li] : 2
         for (bi, b) in enumerate(lv.boxes)
             nboxtot += 1
-            if !fullbox
-                x0, x1, y0, y1, z0, z1 = _amrex_box_bbox(b, lv.prob_domain, lv.mera_level)
-                (x1 >= ranges[1] && x0 <= ranges[2] && y1 >= ranges[3] && y0 <= ranges[4] &&
-                 z1 >= ranges[5] && z0 <= ranges[6]) || continue
-            end
-            mask = finer === nothing ? trues(_boxdims(b)...) : .!_amrex_covered_mask(b, finer, ref)
+            fullbox || _amrex_box_in_window(b, lv.prob_domain, lv.mera_level, ranges) || continue
+            mask = finer === nothing ? trues(_boxdims(b)...) : .!_amrex_covered_mask(b, finer.boxes, ref)
             fullbox || _amrex_apply_range!(mask, b, lv.prob_domain, lv.mera_level, ranges)
             n = count(mask)
             n == 0 && continue

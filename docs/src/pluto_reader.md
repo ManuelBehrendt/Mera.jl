@@ -8,8 +8,8 @@ reads PLUTO's output into the same Mera structs, so [`getvar`](@ref), [`projecti
 !!! note "Two formats, one analysis"
     The frontend reads **both** of PLUTO's output formats into the same structs: the static
     **uniform grid** (`grid.out` + `.dbl`) and the **AMR** Chombo `.hdf5` format (see
-    [PLUTO-AMR (Chombo)](#PLUTO-AMR-(Chombo))). Scope: 3-D Cartesian, power-of-two base grid. PLUTO
-    test problems are dimensionless, so data load in **code units**.
+    [PLUTO-AMR (Chombo)](#PLUTO-AMR-(Chombo))). Scope: 3-D Cartesian grids whose cells are cubes of
+    one size. PLUTO test problems are dimensionless, so data load in **code units**.
 
 ## Usage
 
@@ -21,7 +21,7 @@ julia> info = getinfo(5, "/data/pluto_sedov3d");   # detects PLUTO
 
 Code: PLUTO
 output: 5  time: 0.5 [code units]
-grid: 64³ uniform Cartesian, level 6, boxlen = 1.0
+grid: 64×64×64 uniform Cartesian, level 6, boxlen = 1.0
 variables: (rho, vx, vy, vz, p)
 -------------------------------------------------------
 
@@ -116,7 +116,9 @@ otherwise Mera assumes 5/3 and says so. See [Differences between Codes](differen
 ## Variable names
 
 PLUTO variable names are mapped to Mera's canonical symbols: `rho→:rho`, `vx1/vx2/vx3→:vx/:vy/:vz`,
-`prs→:p`, and `bx1/2/3→:bx/:by/:bz` for MHD. Unmapped names pass through as-is.
+`prs→:p`, and `Bx1/2/3→:bx/:by/:bz` for MHD (`bx1/2/3` in older versions). Unmapped names pass
+through as-is. Runs with constrained transport also store the field on the cell faces (`Bx1s`, …);
+Mera reads the cell-centred field and leaves those out.
 
 ## How it maps onto Mera's grid
 
@@ -133,6 +135,13 @@ exactly right is the cell-coordinate mapping (`cell centre = (c − 0.5)·boxlen
 suite pins it: `grid.out` cell centres are parsed and compared against the values the format
 defines, and a synthetic snapshot is written and read back so a shifted index cannot pass.
 
+**A domain of any shape** works. A cube of 64, 128, … cells per side fills Mera's box. Any other
+domain, such as 128 × 128 × 512 cells for a jet, sits in the smallest cube of 2^level cells per side
+that holds it, from its lower corner on; the rest of the box holds no cells, and `getinfo` says which
+part is filled. Give `xrange`/`yrange`/`zrange` to frame it in a map. Positions are measured from
+the lower corner of the domain, also for a run whose own coordinates start somewhere else;
+`getinfo` prints where. Stretched grids and cells that are not cubes are refused with the reason.
+
 ## PLUTO particles
 
 If a PLUTO run wrote Lagrangian particles (`particles.NNNN.dbl`), `getinfo` flags them and
@@ -145,15 +154,17 @@ part = getparticles(info)                  # → PartDataType (:x,:y,:z, :id, :v
 getvar(part, :vx); length(part.data)       # velocities, and how many particles were read
 ```
 
-!!! warning "PLUTO particles carry no mass"
-    PLUTO particle files store no mass field, so Mera's PLUTO `PartDataType` has no `:mass`
-    column. Anything mass-weighted has no input here: [`msum`](@ref), [`center_of_mass`](@ref),
-    [`bulk_velocity`](@ref) and the default `projection(part, :sd)` weighting. Work with counts
-    instead, or attach a mass column yourself if your run uses a constant particle mass.
+!!! warning "Lagrangian particles carry no mass"
+    PLUTO stores a mass for cosmic-ray and dust particles, but none for Lagrangian particles, so
+    their `PartDataType` has no `:mass` column. Anything mass-weighted has no input then:
+    [`msum`](@ref), [`center_of_mass`](@ref), [`bulk_velocity`](@ref) and the default
+    `projection(part, :sd)` weighting. Work with counts instead, or attach a mass column yourself
+    if your run uses a constant particle mass.
 
 The format (an ASCII `#` header, `field_names`/`field_dim`/`nparticles`/`endianity`, followed by
 particle-major binary) is read directly; field names map to Mera symbols (`x1→:x`, `vx1→:vx`, …),
-extra fields keep their names.
+extra fields keep their names. A field with several values per particle gives one column each:
+`:color_1`, `:color_2`, ….
 
 ## PLUTO-AMR (Chombo)
 

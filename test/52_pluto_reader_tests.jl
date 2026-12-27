@@ -4,7 +4,8 @@
 # PLUTO code frontend (multi-code reader): getinfo_pluto / gethydro_pluto read
 # PLUTO static-grid output (grid.out + dbl.out + data.NNNN.dbl) into the standard
 # Mera structs, so the analysis layer runs unchanged.
-#   PART A (data-free) — the format parsers + power-of-two guard.
+#   PART A (data-free) — the format parsers and small runs written here: MHD with fields on the
+#           cell faces, a brick away from the origin with particles, grids Mera cannot take.
 #   PART B (data-backed) — load the 3-D Sedov fixture, verify the coordinate
 #           convention, and confirm getvar/projection/pdf work unchanged.
 # ============================================================================
@@ -17,8 +18,8 @@ const TB_PATH = joinpath(SIMULATION_PATH, "CHOMBO/chombo_3d", "TurbBoxLowRes")
 
 # ------------------------------------------------------------------ PART A
 @testset "format parsers (data-free)" begin
-    @test Mera._ilog2(64) == 6 && Mera._ilog2(128) == 7
-    @test_throws ErrorException Mera._ilog2(48)        # non-power-of-two rejected (v1)
+    @test Mera._enclosing_cube((64, 64, 64), 0.5) == (6, 32.0)     # a cube of 2^level cells is the box
+    @test Mera._enclosing_cube((48, 32, 16), 0.5) == (6, 32.0)     # any other domain sits in the next one
     @test Mera._PLUTO_VARMAP["rho"] == :rho
     @test Mera._PLUTO_VARMAP["vx1"] == :vx && Mera._PLUTO_VARMAP["vx3"] == :vz
     @test Mera._PLUTO_VARMAP["prs"] == :p
@@ -43,6 +44,95 @@ const TB_PATH = joinpath(SIMULATION_PATH, "CHOMBO/chombo_3d", "TurbBoxLowRes")
         @test Mera.detect_simcode(d) == :pluto
         @test Mera.detect_simcode(mktempdir()) == :ramses     # no signature → RAMSES default
     end
+end
+
+# A small PLUTO run in `dir`: a brick of cells of size `dx` with its lower corner at `corner`;
+# `value(name, i, j, k)` gives the stored variables, one after the other, x1 fastest.
+function _write_pluto_run(dir, n, corner, dx, vars, value; output=0, edges=nothing)
+    axis(d) = "$(n[d])\n" * join([begin
+        lo, hi = edges === nothing ? (corner[d] + (i-1)*dx, corner[d] + i*dx) : edges(d, i)
+        " $i  $lo  $hi"; end for i in 1:n[d]], "\n") * "\n"
+    write(joinpath(dir, "grid.out"), "# GEOMETRY:   CARTESIAN\n" * axis(1) * axis(2) * axis(3))
+    write(joinpath(dir, "dbl.out"), "$output 0.5 1e-3 9 single_file little $(join(vars, " "))\n")
+    open(joinpath(dir, "data.$(lpad(output, 4, '0')).dbl"), "w") do io
+        for v in vars
+            ax = Mera._pluto_staggered(v)                 # one value more along the axis of a face field
+            m = ntuple(d -> n[d] + (d == ax), 3)
+            for k in 1:m[3], j in 1:m[2], i in 1:m[1]; write(io, Float64(value(v, i, j, k))); end
+        end
+    end
+end
+
+@testset "PLUTO MHD: fields on the cell faces do not shift the other variables (data-free)" begin
+    vars = ["rho", "vx1", "vx2", "vx3", "Bx1", "Bx2", "Bx3", "prs", "Bx1s", "Bx2s", "Bx3s", "temp_user"]
+    number = Dict(v => 1000.0 * q for (q, v) in enumerate(vars))
+    d = mktempdir()
+    _write_pluto_run(d, (4, 4, 4), (0., 0., 0.), 0.25, vars,
+                     (v, i, j, k) -> number[v] + i + 10j + 100k)
+    info = getinfo(0, d; verbose=false)
+    @test info.variable_list == [:rho, :vx, :vy, :vz, :bx, :by, :bz, :p, :temp_user]
+    gas = gethydro(info; verbose=false)
+    id = Mera.select(gas.data, :cx) .+ 10 .* Mera.select(gas.data, :cy) .+ 100 .* Mera.select(gas.data, :cz)
+    @test all(getvar(gas, :rho) .== 1000 .+ id) && all(getvar(gas, :p) .== 8000 .+ id)
+    @test all(getvar(gas, :bx) .== 5000 .+ id) && all(getvar(gas, :bz) .== 7000 .+ id)
+    # a variable the user added stands behind the face fields, which hold one value more per row
+    @test all(getvar(gas, :temp_user) .== 12000 .+ id)
+    text = capture_stdout(() -> getinfo(0, d))
+    @test occursin("Bx1s, Bx2s, Bx3s) are not read", text)
+    @test !occursin("lower corner", text)                             # a cube at the origin needs no note
+    @test Mera._pluto_staggered("Ex2s") == 2 && Mera._pluto_staggered("b3s") == 3
+    @test Mera._pluto_staggered("rho") === nothing && Mera._pluto_staggered("Bx1") === nothing
+
+    # a file that does not fit the grid and the list of variables is refused
+    open(io -> write(io, 1.0), joinpath(d, "data.0000.dbl"), "a")
+    @test_throws "need $(8 * (9 * 64 + 3 * 80))" gethydro(info; verbose=false)
+end
+
+@testset "PLUTO: a brick away from the origin, with particles (data-free)" begin
+    d = mktempdir(); n = (4, 2, 6); corner = (-1.0, 2.0, 10.0); dx = 0.5
+    _write_pluto_run(d, n, corner, dx, ["rho", "prs"], (v, i, j, k) -> i + 10j + 100k)
+    # one particle in the middle of every cell: position, the number of its cell, a field of 2 values
+    open(joinpath(d, "particles.0000.dbl"), "w") do io
+        println(io, "# PLUTO 4.4 binary particle data file\n# endianity little\n# nparticles $(prod(n))")
+        println(io, "# field_names id x1 x2 x3 color mass\n# field_dim 1 1 1 1 2 1")
+        for k in 1:n[3], j in 1:n[2], i in 1:n[1]
+            write(io, Float64(i + 10j + 100k))
+            write(io, (corner .+ ((i, j, k) .- 0.5) .* dx)...)
+            write(io, 7.0, 8.0, 3.0)
+        end
+    end
+    info = getinfo(0, d; verbose=false)
+    @test info.levelmin == info.levelmax == 3 && info.boxlen == 4.0      # 8³ cells hold the brick
+    gas = gethydro(info; verbose=false)
+    @test length(gas.data) == prod(n) && msum(gas) ≈ sum(getvar(gas, :rho)) * dx^3
+    @test maximum(getvar(gas, :x)) == 1.75 && maximum(getvar(gas, :z)) == 2.75   # from the lower corner on
+    p = getparticles(info; verbose=false)
+    @test info.particles_variable_list == [:id, :x, :y, :z, :color_1, :color_2, :mass]
+    @test Mera.IndexedTables.colnames(p.data) == Tuple(info.particles_variable_list)
+    @test all(getvar(p, :color_1) .== 7) && all(getvar(p, :color_2) .== 8) && msum(p) ≈ 3 * prod(n)
+    # every particle lies in the middle of the cell with its number
+    at(o, q) = sort(collect(zip(getvar(o, q), getvar(o, :x), getvar(o, :y), getvar(o, :z))))
+    @test at(p, :id) == at(gas, :rho)
+    half = (zrange=[0.0, 0.25], center=[0., 0., 0.], range_unit=:standard, verbose=false)
+    @test length(getparticles(info; half...).data) == length(gethydro(info; half...).data) == 4 * 2 * 2
+    text = capture_stdout(() -> getinfo(0, d))
+    @test occursin("fills [0, 0.5] × [0, 0.25] × [0, 0.75] of the box", text)
+    @test occursin("(-1.0, 2.0, 10.0) in the run's own coordinates", text)
+end
+
+@testset "PLUTO: grids Mera cannot take stop with a reason (data-free)" begin
+    rho(v, i, j, k) = 1.0
+    d = mktempdir()                                                   # stretched along x3
+    _write_pluto_run(d, (4, 4, 4), (0., 0., 0.), 0.25, ["rho"], rho;
+                     edges=(a, i) -> a < 3 ? ((i-1)/4, i/4) : (((i-1)/4)^2, (i/4)^2))
+    @test_throws "stretched along x3" getinfo(0, d; verbose=false)
+    d = mktempdir()                                                   # cells twice as long along x2
+    _write_pluto_run(d, (4, 4, 4), (0., 0., 0.), 0.25, ["rho"], rho;
+                     edges=(a, i) -> a == 2 ? ((i-1)/2, i/2) : ((i-1)/4, i/4))
+    @test_throws "must be cubes" getinfo(0, d; verbose=false)
+    d = mktempdir()
+    _write_pluto_run(d, (4, 4, 1), (0., 0., 0.), 0.25, ["rho"], rho)
+    @test_throws "3-D only" getinfo(0, d; verbose=false)
 end
 
 # PLUTO does not write γ into its output: the keyword, pluto.ini, the problem's init source, 5/3

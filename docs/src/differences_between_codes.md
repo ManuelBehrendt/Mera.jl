@@ -101,7 +101,7 @@ density whatever wrote it.
 | `:rho` | density | `dens` | `rho`, `dens` | `rho` | `density` | `Density` |
 | `:vx` | velocity | `velx` | `vel1` (or from `mom1`) | `vx1` | `x_velocity` (or from `xmom`) | `Velocities` |
 | `:p` | pressure | `pres` | `press` | `prs` | `pressure` | from `InternalEnergy` |
-| `:bx` | magnetic field | `magx` | `Bcc1` | `bx1` | | `MagneticField` |
+| `:bx` | magnetic field | `magx` | `Bcc1` | `Bx1`, `bx1` | `x-BField`, `x_B`, `B_x` | `MagneticField` |
 | `:hsml` | | | | | | `SmoothingLength` |
 | `:volume` | cell size³ | cell size³ | cell size³ | cell size³ | cell size³ | mass / density (AREPO) |
 
@@ -124,10 +124,11 @@ rates and `:Fmag<g>` need photon numbers and exist for RAMSES-RT only.
 
 ## Limits
 
-- FLASH reads any box with cubic root cells: a brick such as SILCC's sits in the smallest cube of
-  Mera's lattice that holds it, from its lower corner; the rest of that cube holds no cells.
-  AMReX and Quokka do the same.
-- Athena++: cubic root grids only. PLUTO: uniform cubic grids only.
+- The cells must be cubes, the same size on every axis. The domain may have any shape: a brick such as
+  SILCC's sits in the smallest cube of Mera's lattice that holds it, from its lower corner on; the
+  rest of that cube holds no cells. `getinfo` says which part of the box is filled. This holds for
+  FLASH, AMReX, Quokka, PLUTO and Chombo.
+- Athena++: cubic root grids only. PLUTO: one uniform grid; its AMR runs are read as Chombo files.
 - Mera reads three-dimensional data only, for every code.
 
 See also: [Multi-code overview](multicode.md), [How the Readers Are Tested](validation.md).
