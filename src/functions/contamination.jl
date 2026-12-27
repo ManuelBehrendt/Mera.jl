@@ -3,17 +3,17 @@
 #
 # A zoom refines one region and surrounds it with progressively heavier boundary particles.
 # If those heavy particles reach the object being analysed, every mass, profile and dynamical
-# quantity computed from it is wrong — and nothing about the numbers looks unusual. This is
+# quantity computed from it is wrong, and nothing about the numbers looks unusual. This is
 # the check that has to run BEFORE anything is quoted, and until now everyone wrote it by hand.
 #
 # Measured on an AREPO zoom: the boundary families were 43x heavier than the high-resolution
 # family, and the nearest boundary particle sat at 2.85 R200c of one halo and 2.35 R200c of
-# the other. The haloes were clean; the volume between them was not — so statistics computed
+# the other. The haloes were clean; the volume between them was not, so statistics computed
 # over the inter-halo medium were biased until this was caught.
 # ====================================================================================
 
 # Code units per unit of `range_unit`. Positions come out of getvar in CODE units, so both the
-# centre and the radius must be brought into that same space — see the note at the call site.
+# centre and the radius must be brought into that same space, see the note at the call site.
 _range_unit_factor(info::InfoType, range_unit::Symbol) =
     range_unit === :standard ? Float64(info.boxlen) : 1.0 / getunit(info, :length, range_unit)
 
@@ -34,7 +34,7 @@ _wrapping_axes(info::InfoType, periodic) =
 # run whose boundary particles were all variable-mass would have reported perfectly clean.
 #
 # `candidates` is which PartTypes may be collisionless at all. In the GADGET-HDF5 family that
-# Mera reads, 0 is gas, 4 is stars and 5 is black holes — the same convention the reader itself
+# Mera reads, 0 is gas, 4 is stars and 5 is black holes, the same convention the reader itself
 # relies on to map GFM_* fields. A run that keeps boundary dark matter in PartType5 instead
 # (AGORA's GADGET-3) has no black hole fields there, and the reader then counts 5 as dark
 # matter; `candidate_families=:auto` follows it. They are excluded because they are baryonic, NOT because of
@@ -58,7 +58,7 @@ function _classify_families(fam::AbstractVector, mass::AbstractVector;
     end
     isempty(stats) && return (highres = nothing, lowres = Int[], masses = Dict{Int,Vector{Float64}}(),
                               stats = stats)
-    # lightest candidate by MEDIAN mass — robust to a family with a few outliers
+    # lightest candidate by MEDIAN mass, robust to a family with a few outliers
     highres = argmin(f -> stats[f].med, keys(stats))
     mhi = stats[highres].med
     # a family is boundary when even its LIGHTEST member is well above the high-res mass, so a
@@ -75,22 +75,22 @@ end
     contamination(info::InfoType, center, radius; kwargs...)
 
 **Has the low-resolution boundary of a zoom reached your object?** Run this before quoting any
-mass, profile or dynamical quantity from a zoom simulation — if heavy boundary particles have
+mass, profile or dynamical quantity from a zoom simulation: if heavy boundary particles have
 entered the region, all of them are wrong, and nothing else will tell you.
 
 Returns a NamedTuple:
 
 | field | meaning |
 |---|---|
-| `clean` | `true` only if no low-resolution particle lies inside `radius` **and** the high-resolution family has a single mass. **Check this one** — together with `conclusive`. |
+| `clean` | `true` only if no low-resolution particle lies inside `radius` **and** the high-resolution family has a single mass. **Check this one**, together with `conclusive`. |
 | `conclusive` | `false` if the loaded data contains **no** low-resolution particle at all. Then `clean=true` means "none found", not "none present". |
-| `n_lowres` | how many low-resolution particles are inside `radius` — nonzero invalidates the region |
+| `n_lowres` | how many low-resolution particles are inside `radius`; any number but zero invalidates the region |
 | `n_lowres_seen` | how many were found anywhere in the loaded data |
 | `d_nearest` | distance from `center` to the nearest low-resolution particle, **in `range_unit`** |
-| `d_over_radius` | `d_nearest / radius` — the headline number, e.g. 2.85 means "cleared by 2.85×" |
+| `d_over_radius` | `d_nearest / radius`, the headline number: 2.85 means "cleared by 2.85×" |
 | `mass_fraction_lowres` | low-resolution share of the collisionless mass inside `radius` |
 | `distinct_masses` | number of distinct high-resolution masses inside `radius`; must be 1 |
-| `families` | `(highres, lowres, derived, masses, stats)` — `lowres` is what was **used** (so an explicit override is reflected), `derived` what the automatic rule found |
+| `families` | `(highres, lowres, derived, masses, stats)`: `lowres` is what was **used** (so an explicit override is reflected), `derived` what the automatic rule found |
 
 Families are **derived, not assumed**. Among `candidate_families` (default `:auto`: the dark
 matter types of the run, `(1,2,3)` in the GADGET-HDF5 convention Mera's reader follows, plus 5
@@ -109,7 +109,7 @@ widen `candidate_families` for a run that numbers its types differently.
 part = getparticles(info, families=[1,2,3])          # collisionless only
 c = contamination(part, halo_pos, r200; range_unit=:kpc)
 c.clean          # false ⇒ do not quote anything from this region
-c.d_over_radius  # e.g. 2.85 — nearest boundary particle, in units of r200
+c.d_over_radius  # e.g. 2.85: nearest boundary particle, in units of r200
 ```
 
 Passing `info` instead loads the collisionless families for you, restricted to a cube of
@@ -139,12 +139,12 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
     cols = propertynames(dataobject.data.columns)
     :family in cols || error(
         "contamination: this object has no :family column, so the particle types cannot be " *
-        "told apart. Load it with getparticles(info) — :family is one of the base columns.")
+        "told apart. Load it with getparticles(info): :family is one of the base columns.")
 
     range_unit = _unit_name(:length, range_unit)                 # the message names the unit
     cen = center_in_standardnotation(dataobject.info, center, range_unit)
     # ONE factor, used in both directions: code units per unit of `range_unit`. The centre and
-    # the radius must travel the same path — they did not, and with range_unit=:standard the
+    # the radius must travel the same path. They did not, and with range_unit=:standard the
     # radius stayed a box FRACTION while the distances were in code units. The search region
     # collapsed by a factor boxlen and the function reported a contaminated halo as CLEAN.
     # A safety check that fails toward "fine" is worse than no check, so this is deliberately
@@ -189,12 +189,12 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
     clean = (n_lowres == 0) && (distinct <= 1)
     # "no boundary particle was found" and "no boundary particle exists" are not the same
     # statement, and only one of them is reassuring. If the loaded data contains no low-res
-    # particle at all, `clean` is uninformative rather than good news — say so instead of
+    # particle at all, `clean` is uninformative rather than good news. Say so instead of
     # letting a too-small search region read as a clean halo.
     conclusive = n_lowres_seen > 0
 
     if verbose
-        println("[Mera]: zoom contamination — high-res family PartType$(cls.highres), " *
+        println("[Mera]: zoom contamination: high-res family PartType$(cls.highres), " *
                 "low-res $(isempty(lowfams) ? "none" : join("PartType" .* string.(lowfams), ", "))")
         println("        nearest low-res particle: ",
                 isfinite(d_nearest) ? "$(round(d_nearest / f, digits=4)) $(range_unit)" *
@@ -204,13 +204,13 @@ function contamination(dataobject::PartDataType, center::CenterType, radius::Rea
                 "mass fraction $(round(frac_low, sigdigits=3)), " *
                 "distinct high-res masses $distinct")
         if !conclusive
-            printstyled("        INCONCLUSIVE — no low-resolution particle anywhere in the " *
+            printstyled("        INCONCLUSIVE: no low-resolution particle anywhere in the " *
                         "loaded data.\n        clean=true here means \"none found\", not " *
                         "\"none present\": widen the selection\n        (or search_radius=) " *
                         "before treating this region as uncontaminated.\n";
                         color=:yellow, bold=true)
         elseif !clean
-            printstyled("        NOT CLEAN — quantities computed over this region are " *
+            printstyled("        NOT CLEAN: quantities computed over this region are " *
                         "affected by boundary particles.\n"; color=:red, bold=true)
         end
     end
