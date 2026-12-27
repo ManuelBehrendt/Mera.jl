@@ -30,8 +30,15 @@ using Test, Mera, Random, Statistics
     gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
     gas.scale = info.scale
 
+    # cells of two levels: the half of the box with x < L/2 is refined
+    amr = deepcopy(gas); amr.info.levelmin = 2; amr.lmin = 2
+    cell_key = [:level, :cx, :cy, :cz]
+    two_levels = sort(vcat([(3, x, y, z) for x in 1:4 for y in 1:8 for z in 1:8], [(2, x, y, z) for x in 3:4 for y in 1:4 for z in 1:4]))
+    amr.data = Mera.IndexedTables.table((Int32[c[i] for c in two_levels] for i in 1:4)..., 1 .+ rand(rng, length(two_levels)),
+                                        ones(length(two_levels)); names=[cell_key; :rho; :p], pkey=cell_key)
+
     function particles(; kw...)
-        names = Symbol[:id, :level]; N = length(first(values(kw))); cols = Any[collect(1:N), fill(1, N)]
+        names = Symbol[:id, :level]; local N = length(first(values(kw))); cols = Any[collect(1:N), fill(1, N)]
         for (k, v) in pairs(kw); push!(names, k); push!(cols, v); end
         p = Mera.PartDataType()
         p.data = Mera.IndexedTables.table(cols...; names=names, pkey=[:id])
@@ -131,12 +138,78 @@ using Test, Mera, Random, Statistics
         end
     end
 
+    @testset "a tilted view is measured from `center`" begin
+        # the middle of what a map holds, in the coordinates that belong to `edges`
+        function middle(A, edges, px)
+            a = [edges[1] + (i - 0.5) * px for i in axes(A, 1)]; b = [edges[3] + (j - 0.5) * px for j in axes(A, 2)]
+            return (sum(a .* A), sum(b' .* A)) ./ sum(A)
+        end
+        at_zero(A, edges, px) = maximum(abs, middle(A, edges, px)) < 0.06
+        tilt = (inclination=50, axis=:z); fine = (pxsize=[0.1, :standard],)
+        window = (xrange=[-0.2, 0.2], yrange=[-0.2, 0.2])
+        # one cell and one particle outweigh all others: inside of the box, and in a corner of it
+        for cell in ((6, 2, 7), (8, 8, 1))
+            c = collect((cell .- 0.5) ./ 8)
+            heavy = deepcopy(gas); getproperty(heavy.data.columns, :rho)[findfirst(==(cell), cells)] = 1e6
+            one = particles(; x=[c[1] * L; kw.x], y=[c[2] * L; kw.y], z=[c[3] * L; kw.z], mass=[1e6; kw.mass])
+            for d in (heavy, one), view in (tilt, (los=[0.3, 0.2, 1.],)), frame in ((;), window, (; window..., zrange=[-0.2, 0.2]))
+                m = projection(d, :sd; center=c, fine..., view..., frame..., quiet...)
+                @test at_zero(m.maps[:sd], m.cextent, m.pixsize) && m.center ≈ c
+                @test argmax(profile(m, :sd; nbins=5).mean) == 1           # the profile is that around the centre
+            end
+            # with `fov` the centre is also the middle of the picture, with whole and with cut cells
+            for d in (heavy, one), split in (d === one ? (false,) : (false, true)), aperture in (:circle, :square), view in (tilt, (direction=:y,))
+                cells_cut = split ? (split=true,) : (;)
+                m = projection(d, :sd; center=c, fov=0.2, aperture=aperture, fine..., view..., cells_cut..., quiet...)
+                nx, ny = size(m.maps[:sd]); px = m.pixsize
+                @test at_zero(m.maps[:sd], m.cextent, px) && at_zero(m.maps[:sd], (-nx, nx, -ny, ny) .* px ./ 2, px)
+            end
+            # a cutting plane goes through the centre, and `offset` takes it away from there
+            cut(; frame...) = slice(heavy, :rho; center=c, fine..., tilt..., verbose=false, frame...)
+            for frame in ((;), window)
+                s = cut(; frame...)
+                @test s.center ≈ c .* L && maximum(abs, middle(s.map .== 1e6, s.extent, s.pixsize)) < s.pixsize
+                @test !any(==(1e6), cut(; frame..., offset=0.15).map)
+            end
+            @test cut(; window...).extent ≈ [-2, 2, -2, 2]                  # as asked, also where the box ends
+            # two maps of the same centre share a frame with `fov`, and say so without it
+            both(; frame...) = [projection(d, :sd; center=c, fine..., tilt..., frame..., quiet...) for d in (one, heavy)]
+            @test at_zero(matchframe(both(fov=0.2)...).maps[:sd], last(both(fov=0.2)).cextent, 0.1)
+            @test_throws "tilted view `fov`" matchframe(both()...)
+        end
+        # without a centre everything is measured from the middle of the data
+        part = subregion(gas, :cuboid; xrange=[0.5, 1.], verbose=false)
+        m = projection(part, :sd; tilt..., res=8, quiet...)
+        @test m.cextent == m.extent && m.center == [0.75, 0.5, 0.5]
+        @test slice(part, :rho; tilt..., res=8, verbose=false).center == [7.5, 5., 5.]
+    end
+
+    @testset "a pixel of a cutting plane shows the cell it lies in" begin
+        rows = Dict(zip(two_levels, getvar(amr, :rho)))
+        value(p) = something((get(rows, (l, (floor.(Int, p ./ L .* 2^l) .+ 1)...), nothing) for l in (3, 2))..., NaN)
+        inside(p, margin) = all(x -> margin < x < L - margin, p)
+        for px in (0.7, 0.3, 0.05), window in ((;), (xrange=[-0.3, 0.3], yrange=[-0.1, 0.2])),
+            view in ((los=[0.3, 0.2, 1.],), (inclination=70, azimuth=130, axis=:z))
+
+            s = slice(amr, :rho; center=[0.47, 0.52, 0.41], pxsize=[px, :standard], view..., window..., verbose=false)
+            nx, ny = size(s.map)
+            # the points of the plane that the pixels show, with one more row on each side
+            points = [s.center .+ (s.extent[1] + (i - 0.5) * s.pixsize) .* s.cam_right .+
+                      (s.extent[3] + (j - 0.5) * s.pixsize) .* s.up for i in 0:nx+1, j in 0:ny+1]
+            shown = points[2:end-1, 2:end-1]; held = inside.(shown, 0)
+            @test any(held) && s.map[held] == value.(shown[held])
+            @test all(isnan, s.map[.!inside.(shown, -px)])                   # empty beyond the box
+            # without a window the picture ends where the plane leaves the box
+            @test isempty(window) == (count(p -> inside(p, 0), points) == count(held))
+        end
+    end
+
     @testset "sums and means over the particles of a pixel" begin
         # which pixel of the map `m` holds a particle: the map says how its camera stood
         function pixels(m)
             r = hcat(kw.x, kw.y, kw.z) .- m.center' .* L
             index(axis, from) = floor.(Int, (r * axis .- from) ./ m.pixsize) .+ 1
-            return CartesianIndex.(index(m.cam_right, m.extent[1]), index(m.up, m.extent[3]))
+            return CartesianIndex.(index(m.cam_right, m.cextent[1]), index(m.up, m.cextent[3]))
         end
         total(m, q) = (s = zeros(size(first(values(m.maps)))); foreach((i, x) -> s[i] += x, pixels(m), q); s)
         view = (los=[0.3, 0.2, 1.], binning=:ngp, res=5, quiet...)
@@ -205,15 +278,9 @@ using Test, Mera, Random, Statistics
     end
 
     @testset "a region that reaches around the box" begin
-        # cells of two levels: the half of the box with x < L/2 is refined
-        refined = [(3, x, y, z) for x in 1:4 for y in 1:8 for z in 1:8]
-        coarse  = [(2, x, y, z) for x in 3:4 for y in 1:4 for z in 1:4]
-        levels  = sort(vcat(refined, coarse)); M = length(levels); entry(i) = Int32[c[i] for c in levels]
-        names   = [:level, :cx, :cy, :cz]; keys = (entry(i) for i in 1:4)
-        amr = deepcopy(gas); amr.info.levelmin = 2; amr.lmin = 2
-        amr.data = Mera.IndexedTables.table(keys..., 1 .+ rand(rng, M), ones(M); names=[names; :rho; :p], pkey=names)
         grav = Mera.GravDataType()
-        grav.data = Mera.IndexedTables.table(keys..., randn(rng, M); names=[names; :epot], pkey=names)
+        grav.data = Mera.IndexedTables.table((getproperty(amr.data.columns, k) for k in cell_key)..., randn(rng, length(amr.data));
+                                             names=[cell_key; :epot], pkey=cell_key)
         for field in (:info, :lmin, :lmax, :boxlen, :ranges, :used_descriptors, :scale)
             setfield!(grav, field, getfield(amr, field))
         end

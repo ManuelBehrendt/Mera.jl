@@ -210,6 +210,13 @@ _vmid(m) = (size(m.alpha, 1) ÷ 2, size(m.alpha, 2) ÷ 2)
         # `fov` the frame encloses the mass about that very place
         pc = gas.scale.pc
         @test volumerender(gas, :rho; center=c .* pc, range_unit=:pc, res=8, look...).center ≈ c
+        # the edges of a picture are measured from that place too, whatever the window is
+        for frame in ((;), (xrange=[-0.1, 0.1],))
+            m = volumerender(gas, :rho; center=c, inclination=40, axis=:z, res=64, frame..., look...)
+            middle = ((m.extent[1] + m.extent[2]) / 2, (m.extent[3] + m.extent[4]) / 2) .+ offset(m.alpha) .* m.pixsize
+            @test maximum(abs, middle) < 0.01
+        end
+        @test volumerender(gas, :rho; res=8, look...).center == [0.5, 0.5, 0.5]
         auto(; kw...) = size(rotation_sequence(gas, :sd; angles=[0], axis=:z, pxsize=[1/64, :standard], kw...)[1].maps[:sd])
         @test auto(center=c .* pc, fov_unit=:pc) == auto(center=c)
     end

@@ -1157,7 +1157,7 @@ end
         # gas mass in the margin is outside the star frame: cutting it off warns
         @test_logs (:warn, r"dropped") matchframe(g, s)
         @test_logs matchframe(s, g)
-        shifted = deepcopy(s); shifted.extent .+= s.pixsize / 2
+        shifted = deepcopy(s); shifted.extent .+= s.pixsize / 2; shifted.cextent .+= s.pixsize / 2
         @test_throws ArgumentError matchframe(shifted, g)        # half a pixel apart
         coarse = projection(fpart, :sd, :Msol_pc2; kw..., pxsize=[0.4, :kpc])
         @test_throws ArgumentError matchframe(coarse, g)          # other pixel size

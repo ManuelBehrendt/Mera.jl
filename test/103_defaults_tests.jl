@@ -82,6 +82,10 @@ using Statistics
         @test same(c -> profile(gas, :r_sphere, :rho; center=c).mean)
         half = subregion(gas, :cuboid; yrange=[0.5, 1.], verbose=false)                # the whole box does not turn
         @test same(c -> face_on(half; center=c).los) && same(c -> face_on(half; center=c).center)
+        # without a centre a tilted view looks at the middle of the data
+        @test slice(half, :rho; inclination=30, res=16, verbose=false).center ==
+              projection(half, :sd; inclination=30, res=16, quiet...).center .* half.boxlen ==
+              [half.ranges[2k-1] + half.ranges[2k] for k in 1:3] ./ 2 .* half.boxlen
         @test same(c -> periodic_recenter(projection(gas, :sd; res=16, quiet...); center=c, verbose=false).maps[:sd])
         @test same(c -> volumerender(gas, :rho; center=c, res=16, verbose=false).image)
         # and a wrong one says what is expected

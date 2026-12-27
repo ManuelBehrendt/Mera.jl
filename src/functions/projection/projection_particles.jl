@@ -1668,8 +1668,9 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
     end
 
     ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
+    cextent = _centred_extent(extent, cut_center, pivot, boxlen, cam_right, cam_up)
     return PartMapsType(maps, maps_unit, SortedDict(), maps_mode, lmax, lmin, lmax, ref_time,
-                        ranges, extent, copy(extent), ratio, res, pixsize, boxlen, scale,
+                        ranges, extent, cextent, ratio, res, pixsize, boxlen, scale,
                         dataobject.info,
-                        collect(cam_w), collect(cam_up), collect(cam_right), collect(float.(pivot)))
+                        collect(cam_w), collect(cam_up), collect(cam_right), collect(float.(cut_center)))
 end

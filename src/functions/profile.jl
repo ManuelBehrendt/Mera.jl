@@ -569,10 +569,9 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
     haskey(m.maps, var) || throw(ArgumentError("map has no variable :$var (have $(collect(keys(m.maps))))"))
     A = m.maps[var]; nx, ny = size(A); yv = vec(Float64.(A))
     if xvar in (:r, :x, :y)
-        # Use the OBJECT-centred frame `cextent` (data-centre-relative for axis maps; pivot-relative
-        # for off-axis maps, where it equals `extent`). The reference centre then defaults to the
-        # object centre [0,0] — NOT the FOV midpoint, which is the object centre only for a symmetric
-        # axis-aligned FOV and is wrong for asymmetric or off-axis maps.
+        # Use the OBJECT-centred frame `cextent`, measured from the `center` of the map. The reference
+        # centre then defaults to the object centre [0,0] — NOT the FOV midpoint, which is the object
+        # centre only for a symmetric FOV.
         px = m.pixsize; ce = m.cextent; x0 = ce[1]; y0 = ce[3]
         cu = ru === :standard ? 1.0 : getunit(m.info, ru)
         cc = center === nothing ? nothing : _as_center(center)

@@ -1389,14 +1389,14 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
-    # extent is already pivot-centred, so the centred extent equals extent.
     # Camera metadata: los = viewing direction (cam_w), up, cam_right. `center` stores the user's
     # resolved centre (fractional, all 3 components) for faithful provenance — not the FOV pivot,
     # whose LOS component defaults to the box centre when no zrange is given. The image itself is
-    # built about `pivot`, so this changes only the recorded metadata, not the map.
-    center_frac = collect(float.(center_in_standardnotation(dataobject.info, collect(Any, _as_center(center)), range_unit)))
+    # built about `pivot`, and so is `extent`; `cextent` is measured from the recorded centre.
+    center_frac = _cut_center(dataobject.info, center, range_unit, ranges)
+    cextent = _centred_extent(extent, center_frac, pivot, boxlen, cam_right, cam_up)
     return AMRMapsType(imaps, maps_unit, SortedDict(), maps_weight, maps_mode,
-                       lmax_projected, lmin, simlmax, ranges, extent, copy(extent), ratio,
+                       lmax_projected, lmin, simlmax, ranges, extent, cextent, ratio,
                        res, pixsize, boxlen, _smallr, _smallc, dataobject.scale, dataobject.info,
                        collect(cam_w), collect(cam_up), collect(cam_right), center_frac)
 end

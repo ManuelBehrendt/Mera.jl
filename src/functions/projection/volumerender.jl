@@ -77,8 +77,9 @@ The result of [`volumerender`](@ref).
 * `value`: the value of the quantity you actually see, averaged along the ray and weighted by
   what reaches you (`NaN` where nothing is visible)
 * `look`: the [`VolumeLook`](@ref) used, so the next frame can share it
-* `extent`, `pixsize`: code length, measured from the centre of the view ([`getextent`](@ref))
-* `los`, `up`, `cam_right`, `center`: the camera; `los` points toward the observer
+* `extent`, `pixsize`: code length; the edges are measured from `center` ([`getextent`](@ref))
+* `los`, `up`, `cam_right`, `center`: the camera; `los` points toward the observer, and without a
+  `center` in the call it is the middle of the loaded data
 * `supersample`, `boxlen`, `scale`, `info`
 """
 struct VolumeRenderType
@@ -798,9 +799,11 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
         all_corners = _cell_corners(data, xv, level, boxlen, dataobject.lmax)
         corners = all_corners[:, idx]
     end
+    from = _cut_center(info, center, range_unit, ranges)                 # what the picture measures from
     return (; idx, xs=x_cam[idx], ys=y_cam[idx], cs=cellsize[idx], vs=v[idx], xvs=xv[idx],
             corners, grid_extent=(x0, x1, y0, y1), nx, ny, pixsize, cam_right, cam_up, cam_w,
-            level, data, ncells, center=_center_code(dataobject, center, range_unit), boxlen, info)
+            level, data, ncells, center=from .* boxlen, boxlen, info,
+            extent=_centred_extent([x0, x1, y0, y1], from, pivot, boxlen, cam_right, cam_up))
 end
 
 # Trilinear reconstruction of the field inside a cell.
@@ -1074,7 +1077,7 @@ function _volume_render(dataobject::HydroDataType, l::VolumeLook; supersample::U
     image = _toned_image(R, G, B, T, _tone_curve(l.tone), l.exposure, l.background)
     value = @. ifelse(A > 0, V / A, NaN)
 
-    return VolumeRenderType(image, 1 .- T, value, l, k, collect(Float64, s.grid_extent), s.pixsize,
+    return VolumeRenderType(image, 1 .- T, value, l, k, s.extent, s.pixsize,
                             collect(s.cam_w), collect(s.cam_up), collect(s.cam_right),
                             s.center, s.boxlen, dataobject.scale, s.info)
 end

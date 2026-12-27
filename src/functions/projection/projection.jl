@@ -154,11 +154,19 @@ function _map_unit(dataobject, v::Symbol, vars, units)
     return factor / _unit_factor(dataobject.info, field.unit), unit_name
 end
 
-# The point from which a cut along the line of sight is measured, as fractions of the box: `center`, or
-# the middle of the ranges when the call names no centre. The camera turns about that middle, while the
-# default of `center` is the box corner, where a slab would be empty.
+# The point from which a tilted view measures its cuts and its `cextent`, as fractions of the box:
+# `center`, or the middle of the ranges when the call names no centre. The camera turns about that middle,
+# while the default of `center` is the box corner, where a slab would be empty.
 _cut_center(info, center, range_unit::Symbol, ranges) = isequal(center, [0., 0., 0.]) ?
     [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 : center_in_standardnotation(info, center, range_unit)
+
+# The edges of a tilted map, measured from `center` instead of the `pivot` in the middle of the frame. The
+# two are one point when a window or `fov` is given about `center`. Both are fractions of the box.
+function _centred_extent(extent, center, pivot, boxlen, cam_right, cam_up)
+    away = (center .- pivot) .* boxlen
+    x, y = sum(away .* cam_right), sum(away .* cam_up)
+    return extent .- [x, x, y, y]
+end
 
 # Maps that need no data: the distance of each pixel centre from the origin of the map axes, and its
 # angle about that origin, counted from the first map axis towards the second (0 to 2π).
@@ -544,7 +552,7 @@ function _offaxis_frame(x_cam, y_cam, sel, csize_all, cr, uc, pixsize, win)
 end
 
 # Resolve the off-axis spatial sub-box the SAME way `projection` does (via `prepranges`), so the
-# cubes/slices/components frame the IDENTICAL region as `projection` for matching xrange/yrange/
+# out-of-tree modules under dev/ frame the IDENTICAL region as `projection` for matching xrange/yrange/
 # zrange/center/range_unit. These are WORLD-space spatial bounds relative to `center` (box-fraction
 # aware, box-clamped) — exactly like the axis-aligned path and a `subregion`'s ranges, NOT a rotated
 # camera-plane window. Returns the box-centre `pivot` (standard code-fraction units for
@@ -613,26 +621,32 @@ why empty (NaN) pixels are expected.
 
 It takes the view keywords of [`slice`](@ref): `los`, `up`, `inclination`, `azimuth`, `axis`,
 `position_angle`, `direction`, `angle_unit` (`:deg` by default) and the deprecated `theta`/`phi`;
-the frame keywords `center` (the box centre by default), `range_unit`, `xrange`, `yrange`, `res`
-and `pxsize`; and `mask` and `verbose`.
+the frame keywords `center`, `range_unit`, `xrange`, `yrange`, `res` and `pxsize`; and `mask` and
+`verbose`. Without a `center` the plane goes through the middle of the loaded data, which is the box
+centre when the whole box is loaded.
 """
 function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
         los=nothing, theta=nothing, phi=nothing, inclination=nothing, azimuth=nothing,
         position_angle=nothing, axis=nothing, direction=:z, angle_unit::Symbol=:deg, up=nothing,
-        center=[:bc], range_unit::Symbol=:standard, res::Int=256, pxsize=nothing,
+        center=nothing, range_unit::Symbol=:standard, res::Int=256, pxsize=nothing,
         xrange=[missing,missing], yrange=[missing,missing], offset=nothing, offset_unit=nothing,
         mask=[false], verbose::Bool=true)
     info = dataobject.info; boxlen = dataobject.boxlen
+    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), [missing, missing],
+                        _as_center(something(center, :bc)); dataranges=dataobject.ranges)
+    # all coordinates below are measured from the point that the plane goes through
+    origin = center === nothing ? [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 :
+                                  _center_code(dataobject, center, range_unit) ./ boxlen
+    center = something(center, [:bc])
     Lvec = (direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L) ?
         angmom(dataobject; center=center, range_unit=range_unit) : nothing
     losv, uph = resolve_los(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
                             axis=axis, direction=direction, angle_unit=angle_unit, up=up, L=Lvec)
     roll = position_angle === nothing ? 0.0 : float(position_angle) * _angle_factor(angle_unit)
     cr, uc, w = build_camera_basis(losv, uph; roll=roll)
-    pivot, half, full = _offaxis_view(info, boxlen, xrange, yrange, [missing,missing], center, range_unit, dataobject.ranges)
-    px = getvar(dataobject,:x,center=pivot,center_unit=:standard)
-    py = getvar(dataobject,:y,center=pivot,center_unit=:standard)
-    pz = getvar(dataobject,:z,center=pivot,center_unit=:standard)
+    px = getvar(dataobject, :x, center=origin, center_unit=:standard)
+    py = getvar(dataobject, :y, center=origin, center_unit=:standard)
+    pz = getvar(dataobject, :z, center=origin, center_unit=:standard)
     xcam = px.*cr[1] .+ py.*cr[2] .+ pz.*cr[3]
     ycam = px.*uc[1] .+ py.*uc[2] .+ pz.*uc[3]
     zcam = px.*w[1]  .+ py.*w[2]  .+ pz.*w[3]
@@ -644,9 +658,7 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
     # up to 0.5·csize·√3 at a corner-on tilt). Omitting this factor drops cells the plane really
     # crosses on tilted views and leaves scattered interior holes.
     # `offset` slides the plane along the line of sight, which is what makes a cutting plane
-    # TRAVEL through the object. Without it the plane is pinned at the pivot: the orientation was
-    # fully parameterised but the position was not, so a sweep was impossible off-axis while the
-    # axis-aligned path had `slice_pos` all along.
+    # TRAVEL through the object. The axis-aligned path has `slice_pos` for it.
     zoff = if offset === nothing
         0.0
     else
@@ -657,77 +669,97 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
     sel = sel .& (abs.(zcam .- zoff) .<= 0.5 .* csize .* (abs(w[1]) + abs(w[2]) + abs(w[3])))
     xc = Float64.(xcam[sel]); yc = Float64.(ycam[sel]); zc = Float64.(abs.(zcam[sel] .- zoff))
     cs = Float64.(csize[sel]); vv = Float64.(vals[sel])
-    pcx = Float64.(px[sel]); pcy = Float64.(py[sel]); pcz = Float64.(pz[sel])   # cell world coords (about pivot)
+    pcx = Float64.(px[sel]); pcy = Float64.(py[sel]); pcz = Float64.(pz[sel])   # cell centres along the box axes
     pixsize = _pixsize_code(info, boxlen, res, pxsize)
-    # nearest-cell plane painter (NOT a conservative footprint deposit): unlike the cube/projection
+    rx,ry,rz = cr[1],cr[2],cr[3]; ux,uy,uz = uc[1],uc[2],uc[3]
+    shadow_x = abs(rx) + abs(ry) + abs(rz); shadow_y = abs(ux) + abs(uy) + abs(uz)   # of a cube with edge 1
+    # point sample on the plane (NOT a conservative footprint deposit): unlike the cube/projection
     # paths it deliberately uses a TIGHT frame — a requested xrange/yrange becomes the exact
-    # camera-plane window (symmetric about the box pivot) so every pixel inside it is sampled with no
-    # fold-rim; without a window it auto-fits the painted cells. An empty selection (mask / plane
-    # misses every cell) spans the box instead of crashing on min/max of an empty view.
-    if !(full[1] && full[2])
-        x0,x1,y0,y1 = -half[1], half[1], -half[2], half[2]
+    # camera-plane window so every pixel inside it is sampled with no fold-rim; without a window it
+    # auto-fits the painted cells. An empty selection (mask / plane misses every cell) spans the box
+    # instead of crashing on min/max of an empty view.
+    window = _slice_window(dataobject, xrange, yrange, center, range_unit, origin, ranges, cr, uc)
+    if window !== nothing
+        x0, x1, y0, y1 = window
     elseif isempty(xc)
         hb = boxlen/2; x0,x1,y0,y1 = -hb, hb, -hb, hb
     else
-        pad = pixsize; x0=minimum(xc)-pad; x1=maximum(xc)+pad; y0=minimum(yc)-pad; y1=maximum(yc)+pad
+        x0, x1 = minimum(xc .- shadow_x/2 .* cs), maximum(xc .+ shadow_x/2 .* cs)
+        y0, y1 = minimum(yc .- shadow_y/2 .* cs), maximum(yc .+ shadow_y/2 .* cs)
     end
     nx=max(1,round(Int,(x1-x0)/pixsize)); ny=max(1,round(Int,(y1-y0)/pixsize))
     x1=x0+nx*pixsize; y1=y0+ny*pixsize
     invpx=nx/(x1-x0); invpy=ny/(y1-y0)
-    # depth-buffer paint: nearest-to-plane cell wins per pixel. Each cell is scanned over its
-    # axis-aligned camera-plane bounding box (its projected shadow), but a pixel is only painted if
-    # its sightline actually pierces the cube — the pixel's world point on the slice plane,
-    # X·r̂ + Y·û (about the pivot), must lie inside the cell's axis-aligned cube |·| ≤ h on all three
-    # world axes. This deposits the TRUE plane∩cell cross-section (a rotated quadrilateral for a
-    # tilted view), not the oversized projected rectangle — so cells keep their real shape and large
-    # border cells no longer bleed a low-value frame outward.
-    rx,ry,rz = cr[1],cr[2],cr[3]; ux,uy,uz = uc[1],uc[2],uc[3]
+    # Each cell is scanned over its axis-aligned camera-plane bounding box (its projected shadow), but
+    # it only paints a pixel that it holds — the pixel's world point on the slice plane, X·r̂ + Y·û
+    # (about the origin), must lie inside the cell's axis-aligned cube |·| ≤ h on all three world
+    # axes. This paints the TRUE plane∩cell cross-section (a rotated quadrilateral for a tilted view),
+    # not the oversized projected rectangle — so cells keep their real shape and large border cells
+    # no longer bleed a low-value frame outward.
     # The pixel's world point lies ON THE PLANE, which `offset` moves along the line of sight:
     # X*r + Y*u + offset*w. Without this term the piercing test below still describes the plane
-    # through the pivot, so an offset selects cells and then pierces none of them.
+    # through the origin, so an offset selects cells and then pierces none of them.
     ox, oy, oz = zoff*w[1], zoff*w[2], zoff*w[3]
     pxstep = (x1-x0)/nx; pystep = (y1-y0)/ny
-    tol = 0.5*pixsize                 # half-pixel slack: adjacent cells overlap by ≤1px so the
-                                      # true cross-sections tile with no sub-pixel seam at level
-                                      # boundaries, without re-introducing the oversized footprint.
+    # Half a pixel of slack leaves no seam where rounding puts a point outside of every cell. The cell
+    # that holds the point always wins over a neighbour within the slack; when the plane runs along the
+    # faces of cells and two of them hold the point, the one with its centre closer to the plane does.
+    tol = 0.5*pixsize; rounding = 1e-9*pixsize
+    gap = fill(Inf, nx, ny)           # how far the point lies outside of the cell that painted it
     zbuf = fill(Inf, nx, ny); vbuf = fill(NaN, nx, ny)
-    # Per-pixel diagnostics. A slice is a nearest-cell painter, so "how many cells fed this
-    # pixel" is not a question it can answer: cells tile space, exactly one owns the plane point,
-    # and the count would read 1 everywhere it painted. What a slice CAN say is which pixels it
+    # Per-pixel diagnostics. "How many cells fed this pixel" is not a question a slice can answer:
+    # cells tile space, exactly one owns the plane point, and the count would read 1 everywhere it
+    # painted. What a slice CAN say is which pixels it
     # reached at all, and how big the cell that won was, which is the effective resolution there.
     # Comparing `cellsize` with `pixsize` tells you whether the grid is over- or under-sampled.
     csbuf = fill(NaN, nx, ny)
     @inbounds for i in eachindex(xc)
-        ht = 0.5*cs[i] + tol; zi = zc[i]; pX=pcx[i]; pY=pcy[i]; pZ=pcz[i]
-        radx = ht*(abs(rx)+abs(ry)+abs(rz)); rady = ht*(abs(ux)+abs(uy)+abs(uz))
+        half = 0.5*cs[i]; ht = half + tol; zi = zc[i]; pX=pcx[i]; pY=pcy[i]; pZ=pcz[i]
+        radx = ht*shadow_x; rady = ht*shadow_y
         ix0=clamp(floor(Int,(xc[i]-radx-x0)*invpx)+1,1,nx); ix1=clamp(floor(Int,(xc[i]+radx-x0)*invpx)+1,1,nx)
         iy0=clamp(floor(Int,(yc[i]-rady-y0)*invpy)+1,1,ny); iy1=clamp(floor(Int,(yc[i]+rady-y0)*invpy)+1,1,ny)
         for ix in ix0:ix1
             X = x0 + (ix-0.5)*pxstep
             for iy in iy0:iy1
                 Y = y0 + (iy-0.5)*pystep
-                (abs(X*rx + Y*ux + ox - pX) <= ht && abs(X*ry + Y*uy + oy - pY) <= ht &&
-                 abs(X*rz + Y*uz + oz - pZ) <= ht) || continue
-                if zi < zbuf[ix,iy]; zbuf[ix,iy]=zi; vbuf[ix,iy]=vv[i]; csbuf[ix,iy]=cs[i]; end
+                outside = max(abs(X*rx + Y*ux + ox - pX), abs(X*ry + Y*uy + oy - pY),
+                              abs(X*rz + Y*uz + oz - pZ)) - half
+                outside <= tol || continue
+                outside < rounding && (outside = 0.0)
+                if (outside, zi) < (gap[ix,iy], zbuf[ix,iy])
+                    gap[ix,iy] = outside; zbuf[ix,iy] = zi; vbuf[ix,iy] = vv[i]; csbuf[ix,iy] = cs[i]
+                end
             end
         end
     end
     return (map = vbuf, x = collect(range(x0,x1,length=nx+1)), y = collect(range(y0,y1,length=ny+1)),
             extent = [x0,x1,y0,y1], los = collect(w), up = collect(uc), cam_right = collect(cr),
-            center = _center_code(dataobject, center, range_unit), pixsize = pixsize,
+            center = origin .* boxlen, pixsize = pixsize,
             range_unit = range_unit, scale = dataobject.scale,
             # which pixels the plane actually reached, and the size of the cell that won each one
             coverage = .!isnan.(vbuf), cellsize = csbuf, depth = zbuf)
 end
 
+# The frame of a cutting plane that has a window: `(x0, x1, y0, y1)` in the image, measured from
+# `origin` [code units]. It keeps the size that was asked for where it reaches out of the box, up to two
+# box lengths, and its middle is that of the window. `nothing` without a window in the whole box.
+function _slice_window(dataobject, xrange, yrange, center, range_unit::Symbol, origin, ranges, cam_right, cam_up)
+    all(ismissing, xrange) && all(ismissing, yrange) && ranges[1:4] == [0., 1., 0., 1.] && return nothing
+    _, asked = prepranges(dataobject.info, range_unit, false, collect(xrange), collect(yrange),
+                          [missing, missing], _as_center(center); dataranges=dataobject.ranges, unclamped=true)
+    half(k) = min((asked[2k] - asked[2k-1]) / 2, 1) * dataobject.boxlen
+    away = [(asked[1] + asked[2]) / 2 - origin[1], (asked[3] + asked[4]) / 2 - origin[2], 0.0] .* dataobject.boxlen
+    x, y = sum(away .* cam_right), sum(away .* cam_up)
+    return x - half(1), x + half(1), y - half(2), y + half(2)
+end
+
 # The world window handed to the inner projection. It exists to place the frame pivot, not to
 # select: the sphere has already selected.
 #
-# With `split=true` it has to be PADDED. The region algebra leaves the object's recorded `ranges`
-# spanning the whole box, so the inner call sees a genuine tighter crop and re-clips on bare cell
-# centres. That throws away exactly the rim cells whose fractions `split` was computed for, and
-# the map came out about one percent light. One coarse cell of margin is enough, and it does not
-# enlarge the image, which is auto-fitted to the cells that survive.
+# With `split=true` it has to be PADDED: a cell that the sphere cuts may have its centre outside of it,
+# and a map that ends at the sphere loses what such a cell brings, about one percent of the mass. One
+# coarse cell of margin is enough, and it does not enlarge a tilted image, which is auto-fitted to the
+# cells that survive.
 function _fov_window(dataobject, rsel, cuw, split::Bool)
     split || return [-rsel, rsel]
     pad = (dataobject.boxlen / 2^dataobject.lmin) * cuw
@@ -740,12 +772,19 @@ end
 # `split=true` uses the region algebra instead, which attaches a per-cell `:fraction` column;
 # `getvar(:mass)` and `getvar(:volume)` multiply by it, so a cell half inside the sphere carries
 # half its mass into the map and the rim stops being a half-cell staircase.
-_fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing) =
-    obj === nothing ? nothing :
-    split ? subregion(obj, sphere(rsel; center=center, range_unit=fov_unit); split=true,
-                      refine=refine, refine_to=refine_to, verbose=false) :
-            subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit,
-                      verbose=false)
+#
+# Either way the `ranges` of the result are the window about `center`, whole also where it reaches out of
+# the box or of the loaded data: a window that ended there would no longer have `center` in its middle.
+function _fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing)
+    obj === nothing && return nothing
+    split || return subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
+    src = subregion(obj, sphere(rsel; center=center, range_unit=fov_unit); split=true,
+                    refine=refine, refine_to=refine_to, verbose=false)
+    cuw = fov_unit === :standard ? 1.0/obj.boxlen : getunit(obj.info, fov_unit)
+    src.ranges = first(prepranges(obj.info, _as_center(center), last(_fov_window(obj, rsel, cuw, true)), 0.,
+                                  fov_unit, false))
+    return src
+end
 
 """
     _fov_selection(dataobject, fov, fov_unit, aperture, center) -> (src, win, fov_code, radius)
@@ -1065,7 +1104,8 @@ ratio = s.maps[:sd] ./ gas.maps[:sd]
 Nothing is resampled: each pixel keeps its value, and the frame of `ref` is filled around it.
 This needs the same pixel size and pixel edges that line up, which holds for maps from the same
 snapshot with the same `pxsize`, `center` and view. Off-axis maps must also share one camera
-(`los`, `up` and `center`). Otherwise an `ArgumentError` says which condition fails.
+(`los`, `up` and `center`) and need `fov`, because without it the frame is fitted to the data of each
+map. Otherwise an `ArgumentError` says which condition fails.
 
 # Keywords
 - `fill::Real = 0.0`: the value of the pixels of `ref` that `m` does not cover. `0.0` is what a
@@ -1088,11 +1128,14 @@ function matchframe(m::DataMapsType, ref::DataMapsType; fill::Real=0.0)
          isapprox(m.center, ref.center; atol=tol)) || throw(ArgumentError(
             "matchframe: the two maps look from different cameras (los, up or center differ)."))
     end
-    # where the first pixel of `ref` sits on the grid of `m`, in pixels: must be a whole number
-    di = (ref.extent[1] - m.extent[1]) / px; dj = (ref.extent[3] - m.extent[3]) / px
+    # where the first pixel of `ref` sits on the grid of `m`, in pixels: must be a whole number. Maps along
+    # a box axis are compared from the box corner, tilted ones from their common `center`.
+    mine, theirs = isempty(m.los) ? (m.extent, ref.extent) : (m.cextent, ref.cextent)
+    di = (theirs[1] - mine[1]) / px; dj = (theirs[3] - mine[3]) / px
     (abs(di - round(di)) < 1e-6 && abs(dj - round(dj)) < 1e-6) || throw(ArgumentError(
         "matchframe: the pixel grids are offset by a fraction of a pixel, so no pixel of one " *
-        "map matches a pixel of the other. Use the same center and pxsize for both."))
+        "map matches a pixel of the other. Use the same center and pxsize for both, and in a " *
+        "tilted view `fov`: without it the frame is fitted to the data of each map."))
     di = round(Int, di); dj = round(Int, dj)
     nx = round(Int, (ref.extent[2] - ref.extent[1]) / px)
     ny = round(Int, (ref.extent[4] - ref.extent[3]) / px)
@@ -1112,7 +1155,7 @@ function matchframe(m::DataMapsType, ref::DataMapsType; fill::Real=0.0)
     lost && @warn "matchframe: the first map holds data outside the frame of the second; " *
                   "those pixels were dropped. Swap the arguments to keep them."
     out.extent  = copy(ref.extent)
-    out.cextent = m.cextent .+ (ref.extent .- m.extent)
+    out.cextent = m.cextent .+ (theirs .- mine)
     out.ratio   = ref.ratio
     return out
 end
