@@ -64,7 +64,11 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
 
     # take values from myargs if given
     if !(myargs.direction === missing) && isequal(direction, :z) direction = myargs.direction end
-    if !(myargs.radius === missing) && isequal(radius, [0.,0.]) radius = myargs.radius end
+    if !(myargs.radius === missing) && isequal(radius, [0.,0.])
+        myargs.radius isa AbstractVector || throw(ArgumentError("shellregion: a shell needs radius=[inner, outer], but " *
+                                                                "the bundle holds $(myargs.radius)."))
+        radius = myargs.radius
+    end
     if !(myargs.height === missing) && isequal(height, 0.) height = myargs.height end
     if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end

@@ -87,7 +87,11 @@ function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
     if !(myargs.xrange === missing) && isequal(xrange, [missing, missing]) xrange = myargs.xrange end
     if !(myargs.yrange === missing) && isequal(yrange, [missing, missing]) yrange = myargs.yrange end
     if !(myargs.zrange === missing) && isequal(zrange, [missing, missing]) zrange = myargs.zrange end
-    if !(myargs.radius === missing) && isequal(radius, 0.) radius = myargs.radius end
+    if !(myargs.radius === missing) && isequal(radius, 0.) && shape !== :cuboid
+        myargs.radius isa Real || throw(ArgumentError("subregion: a :$shape has one radius, but the bundle holds " *
+                                                      "$(myargs.radius). A shell with [inner, outer] is made by shellregion."))
+        radius = myargs.radius
+    end
     if !(myargs.height === missing) && isequal(height, 0.) height = myargs.height end
     if !(myargs.center === missing) && isequal(center, [0.,0.,0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end

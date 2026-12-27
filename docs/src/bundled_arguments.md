@@ -97,7 +97,7 @@ functions:
 
 | group | fields |
 |-------|--------|
-| region | `xrange`, `yrange`, `zrange`, `center`, `range_unit`, `radius`, `height` |
+| region | `xrange`, `yrange`, `zrange`, `center`, `range_unit`, `radius` (one number, or `[inner, outer]` for a shell), `height` |
 | resolution / level | `pxsize`, `res`, `lmax` |
 | projection view | `direction`, `los`, `up`, `theta`, `phi`, `inclination`, `azimuth`, `position_angle`, `axis`, `angle_unit` |
 | origin of the map axes and of radii | `data_center`, `data_center_unit` |

@@ -1311,7 +1311,7 @@ Base.@kwdef mutable struct ArgumentsType
     yrange::Union{Array{<:Any,1}, Missing}  = missing
     zrange::Union{Array{<:Any,1}, Missing}  = missing
 
-    radius::Union{Array{<:Real,1}, Missing} = missing
+    radius::Union{Real, Array{<:Real,1}, Missing} = missing     # one radius, or [inner, outer] of a shell
     height::Union{Real, Missing}            = missing
     direction::Union{Symbol, Missing}       = missing
 

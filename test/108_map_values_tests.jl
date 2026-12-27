@@ -101,6 +101,43 @@ using Test, Mera, Random, Statistics
         @test picture(center=at) == picture(center=20 .* at, range_unit=:kpc) != picture()
     end
 
+    @testset "a bundle does the same as the keywords" begin
+        # `field => value` or `(field => value, other keywords that it needs)`: each one changes the result, and the
+        # bundle changes it as the keyword does
+        function bundle_like_keywords(f, fields)
+            result(; kw...) = try f(; kw...) catch e; e isa Union{ArgumentError, ErrorException} || rethrow(); :refused end
+            for given in fields
+                (field, value), needs = given isa Pair ? (given, (;)) : given
+                all_of_it = merge(needs, NamedTuple{(field,)}((value,)))
+                by_keyword = f(; all_of_it...)
+                @test (field, isequal(f(; myargs=ArgumentsType(; all_of_it...)), by_keyword)) == (field, true)
+                @test (field, isequal(result(; needs...), by_keyword)) == (field, false)
+            end
+        end
+        map_of(d; kw...) = (m = projection(d, [:sd, :vr_cylinder]; quiet..., kw...); (m.maps[:sd], m.maps[:vr_cylinder], m.extent))
+        tilt = (inclination=30,)
+        view = [:res => 16, :pxsize => [2., :kpc], :xrange => [0.2, 0.7], :yrange => [0.2, 0.7], :zrange => [0.2, 0.7],
+                :center => [0.4, 0.5, 0.5], :data_center => [0.4, 0.5, 0.5], :direction => :x, :los => [1., 0.3, 0.2],
+                (:up => [1., 0., 0.], (los=[0.2, 0.1, 1.],)), :inclination => 30, (:azimuth => 30, tilt),
+                (:position_angle => 20, tilt), (:axis => [0., 1., 1.], tilt), (:angle_unit => :rad, (inclination=0.5,)),
+                :theta => 40, (:phi => 30, (theta=40,)), (:range_unit => :kpc, (xrange=[2., 12.],)),
+                (:data_center_unit => :kpc, (data_center=[0.4, 0.5, 0.5],))]
+        bundle_like_keywords((; kw...) -> map_of(gas; kw...), [view; :lmax => 2; (:binning => :cic, (tilt..., res=16)); (:nmax => 1, (tilt..., res=40))])
+        bundle_like_keywords((; kw...) -> map_of(stars; kw...), [view; (:binning => :ngp, tilt); (:thickness => 0.1, (zrange=[0.2, 0.7],))])
+        part_of(shape; kw...) = sum(getvar(subregion(gas, shape; verbose=false, kw...), :mass))
+        bundle_like_keywords((; kw...) -> part_of(:cuboid; kw...), [:xrange => [0.2, 0.7], :yrange => [0.2, 0.7], :zrange => [0.2, 0.7],
+                (:center => [:bc], (xrange=[0., 0.3],)), (:range_unit => :kpc, (xrange=[2., 12.],))])
+        ball = (center=[:bc], radius=0.2); disk = (ball..., height=0.1)
+        bundle_like_keywords((; kw...) -> part_of(:sphere; kw...), [(:radius => 0.2, (center=[:bc],)), (:center => [:bc], (radius=0.2,)), (:range_unit => :kpc, (center=[:bc], radius=7.))])
+        bundle_like_keywords((; kw...) -> part_of(:cylinder; kw...), [(:radius => 0.2, (center=[:bc], height=0.1)), (:height => 0.1, ball)])
+        shell_of(shape; kw...) = sum(getvar(shellregion(gas, shape; verbose=false, kw...), :mass))
+        bundle_like_keywords((; kw...) -> shell_of(:sphere; kw...), [(:radius => [0.1, 0.3], (center=[:bc],))])
+        bundle_like_keywords((; kw...) -> shell_of(:cylinder; kw...), [(:height => 0.1, (center=[:bc], radius=[0.1, 0.3]))])
+        @test_throws "one radius" subregion(gas, :sphere; center=[:bc], myargs=ArgumentsType(radius=[0.1, 0.3]), verbose=false)
+        @test_throws "[inner, outer]" shellregion(gas, :sphere; center=[:bc], myargs=ArgumentsType(radius=0.3), verbose=false)
+        @test part_of(:cuboid; xrange=[0.2, 0.7], myargs=ArgumentsType(radius=[0.1, 0.3])) == part_of(:cuboid; xrange=[0.2, 0.7])
+    end
+
     @testset "the unit of a squared velocity is squared" begin
         for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), v in (:vx2, :v2, :vr_cylinder2)
             code = projection(d, v; res=8, view..., quiet...).maps[v]
