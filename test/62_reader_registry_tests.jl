@@ -104,7 +104,9 @@ end
         message(args...) = try getinfo(args...; verbose=false); "" catch e; sprint(showerror, e) end
         @test occursin("output_00005", message(5, example)) && endswith(message(5, example), "The folder holds output(s) 2.")
         inside = joinpath(example, "output_00002")
-        @test endswith(message(2, inside), "getinfo(2, \"$example\").") && endswith(message(inside * "/"), "getinfo(2, \"$example\").")
+        for path in (inside, inside * "/", joinpath(inside, ""))
+            @test endswith(message(2, path), "getinfo(2, $(repr(example))).") && endswith(message(path), "getinfo(2, $(repr(example))).")
+        end
         @test endswith(message(mktempdir()), "The folder holds no complete RAMSES output.")
         @test endswith(message(5, joinpath(example, "none")), "info_00005.txt !")
         # with outputs 1 and 2 in the folder, output 1 is read; with many, the message counts them

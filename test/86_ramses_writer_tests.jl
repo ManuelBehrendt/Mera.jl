@@ -166,7 +166,9 @@ end
         marker(i) = reinterpret(Int32, read(path)[i:i+3])[1]
         @test marker.((1, 8, 12, 19, 23, 29)) == (-3, 3, -3, -3, 2, -2) && filesize(path) == 32
         @test String(RW.read_record(RW.FortranReader(path))) == "abcdefgh"
-        @test Mera.FortranFiles.trimstring(read(Mera.FortranFile(path), Mera.FortranFiles.FString{8})) == "abcdefgh"
+        file = Mera.FortranFile(path)
+        @test Mera.FortranFiles.trimstring(read(file, Mera.FortranFiles.FString{8})) == "abcdefgh"
+        close(file)                                            # Windows does not delete an open file
         rm(path)
     end
 

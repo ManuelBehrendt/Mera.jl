@@ -107,8 +107,9 @@ end
         if !isfile(page)
             @test_skip "docs/src/units_and_constants.md not found (run from a full checkout)"
         else
-            text = split(read(page, String), "| Quantities | `:SI` | `:cgs` |\n")
-            rows = [split(line, '|')[2:4] for line in Iterators.takewhile(startswith("|"), split(text[2], '\n')[2:end])]
+            lines = readlines(page)                                                  # git on Windows writes \r\n
+            first_row = findfirst(==("| Quantities | `:SI` | `:cgs` |"), lines) + 2
+            rows = [split(line, '|')[2:4] for line in Iterators.takewhile(startswith("|"), lines[first_row:end])]
             symbols(cell) = Symbol.(only.(m.captures for m in eachmatch(r"`:([^`]+)`", cell)))
             named = Set{Symbol}()                                                    # the units that the table names
             for (quantities, si, cgs) in rows

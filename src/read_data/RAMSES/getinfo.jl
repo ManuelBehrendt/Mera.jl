@@ -135,11 +135,11 @@ function _outputs_there(folder::String)
     numbers = checkoutputs(folder; verbose=false).outputs
     isempty(numbers) || return " The folder holds " * (length(numbers) > 12 ?
         "$(length(numbers)) outputs, $(first(numbers)) to $(last(numbers))." : "output(s) $(join(numbers, ", ")).")
-    above, name = splitdir(rstrip(abspath(folder), '/'))
-    m = match(r"^output_(\d+)$", name)
+    parts = splitpath(abspath(folder))                       # with or without a slash at the end
+    m = match(r"^output_(\d+)$", last(parts))
     return m === nothing ? " The folder holds no complete RAMSES output." :
            " This is the folder of one output; the path is that of the folder around it: " *
-           "getinfo($(parse(Int, m[1])), \"$above\")."
+           "getinfo($(parse(Int, m[1])), $(repr(joinpath(parts[1:end-1]...))))."
 end
 
 function readinfofile!(dataobject::InfoType)

@@ -96,6 +96,9 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
     # JLD2 stops at such a file with an error that does not name it, which is no help in a loop
     @testset "a damaged file is named in the error" begin
         dir = mktempdir(); file = joinpath(dir, "output_00002.jld2")
+        # on Windows one path can hold both separators
+        slashes(text) = replace(text, '\\' => '/')
+        says(text) = message -> occursin(slashes(text), slashes(message))
         savedata(direct.hydro, dir; fmode=:write, verbose=false)
         whole = read(file)
         readers = (() -> loaddata(2, dir, :hydro; verbose=false), () -> infodata(2, dir; verbose=false),
@@ -108,12 +111,12 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
                 message = redirect_stderr(devnull) do                       # JLD2 warns about an empty file
                     try read(); "" catch err sprint(showerror, err) end
                 end
-                @test occursin("cannot read $file, it may be cut off or damaged ($reason", message)
+                @test message |> says("cannot read $file, it may be cut off or damaged ($reason")
             end
         end
         write(file, whole)
         @test readers[1]().data == direct.hydro.data
-        @test_throws "$file holds no gravity data, only: hydro" loaddata(2, dir, :gravity; verbose=false)
-        @test_throws "there is no file $(joinpath(dir, "output_00003.jld2"))" infodata(3, dir; verbose=false)
+        @test_throws says("$file holds no gravity data, only: hydro") loaddata(2, dir, :gravity; verbose=false)
+        @test_throws says("there is no file $(joinpath(dir, "output_00003.jld2"))") infodata(3, dir; verbose=false)
     end
 end
