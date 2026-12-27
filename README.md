@@ -601,15 +601,15 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured on 2026-10-20: the full suite covers **88.7%**, meaning 17 161 of 19 355 lines across 109
-source files, while the CI tests alone cover **33%**. With the tutorial notebooks run on top, the
-total is **89.8%**. The data-free tier that CI runs is about 2 170 tests in four to seven minutes; with
-the simulation data present the same tier takes roughly 11 minutes, because a few of its files
-opportunistically read every dataset they can find.
+Measured on 2026-12-27: the full suite covers **93.7%**, meaning 17 807 of 19 010 lines across 123
+source files, while the CI tests alone cover **62.6%**. With the tutorial notebooks run on top, the
+total is **94.8%**. The data-free tier that CI runs is about 5 900 tests in five minutes on a laptop, 7 to
+16 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
-a hosted runner can hold. The readers, projections, region selection and mera-file round trips are
-therefore exercised only in the second number.
+a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that
+the tests write themselves, so only the second number shows the readers, projections and regions at
+work on real simulations.
 
 The gap is closing. The public test simulations are published as release assets, and on every
 push `.github/workflows/fixtures.yml` downloads them and runs the physics oracles, the RAMSES

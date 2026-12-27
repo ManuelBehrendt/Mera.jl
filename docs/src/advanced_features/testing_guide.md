@@ -184,15 +184,15 @@ raises is left unchanged, so a failed run is safe to repeat.
 `scripts/run_coverage_with_notebooks.sh` adds the notebooks to the coverage: it runs the unit suite
 with coverage, then executes every notebook with a coverage kernel that records only this
 repository's source. With `UPLOAD=1` it uploads the suite alone under the `local-full` flag and
-the combined result under `local-full-notebooks`. Measured on 2026-10-20: the suite alone covers
-88.7% of the lines, the suite with the notebooks 89.8%.
+the combined result under `local-full-notebooks`. Measured on 2026-12-27: the data-free tests cover 62.6%
+of the lines, the whole suite 93.7%, the suite with the notebooks 94.8%.
 
 Its settings are `NOTEBOOK_DIR` (default `.../Mera-Docs/version_1.1`), `COV_KERNEL` (default
 `mera-docs-1.13-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
 `--code-coverage` for this repository, because such a kernel runs for hours and records nothing.
 
-The suite under coverage takes about two hours, the notebooks several more, so the run is made of
-steps that can be stopped and continued. Every test file and every notebook is a step of its own.
+The suite under coverage takes about 45 minutes, the notebooks four to five hours more, so the run is
+made of steps that can be stopped and continued. Every test file and every notebook is a step of its own.
 When a step ends, its coverage files go to the folder `.coverage_run/` and the step is marked done.
 To stop, press Ctrl-C or close the terminal. To continue, start the same command again: finished
 steps are skipped, and only the step that was cut off runs again. With `UPLOAD=1` the suite is
