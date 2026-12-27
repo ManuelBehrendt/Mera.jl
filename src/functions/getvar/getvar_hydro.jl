@@ -321,8 +321,10 @@ function get_data(  dataobject::HydroDataType,
             if !iscosmological(dataobject.info)
                 error("getvar :$i (gas overdensity) is only defined for cosmological runs.")
             end
-            selected_unit = getunit(dataobject, i, vars, units)
             rho_mean = mean_baryon_density(dataobject.info)
+            rho_mean > 0 || error("getvar :$i needs the baryon density of the run, but it records omega_b = 0. " *
+                                  "Set the run's value first, for example gas.info.omega_b = 0.048.")
+            selected_unit = getunit(dataobject, i, vars, units)
             vars_dict[i] = (select(masked_data, :rho) .* dataobject.info.scale.g_cm3 ./ rho_mean .- 1.0) .* selected_unit
 
         # RT ionization fractions (semantic names) — passive hydro scalars whose

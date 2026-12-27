@@ -577,6 +577,7 @@ function _missing_for(kind::Symbol, name::Symbol, have, info)
     miss = Symbol[r for r in getvar_requirements(kind, name) if !(r in have)]
     name in (:delta, :overdensity, :zform, :formation_redshift, :formation_time) &&
         !iscosmological(info) && push!(miss, :cosmological_run)
+    name in (:delta, :overdensity) && iscosmological(info) && info.omega_b <= 0 && push!(miss, :omega_b)
     return miss
 end
 
