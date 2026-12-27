@@ -696,7 +696,7 @@ Snapshots are loaded **strictly one at a time** and released before the next, so
   * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader — cutting the region is the main lever to reduce RAM per snapshot.
   * `time_unit::Symbol = :Myr` : unit for the `time` column — physical by default (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological run also gets `redshift` and `aexp` columns automatically.
   * `verbose::Bool = true` : print per-snapshot progress.
-  * `notify::Bool = false` : call [`notifyme`](@ref) when finished (a no-op unless `~/email.txt` / `~/zulip.txt` is configured).
+  * `notify::Bool = false` : call [`notifyme`](@ref) when finished. It sends nothing unless `~/.mera.toml` is set up.
 
 **Examples**
 
@@ -914,7 +914,7 @@ mera_config(; reload=false) -> Dict{String,Dict{String,Any}}
 
 The merged user configuration, as `section => key => value`.
 
-Sources, lowest precedence first: the legacy `email.txt`/`zulip.txt`/`bell.txt`, then [`mera_config_path`](@ref)'s TOML, then environment variables. So a `~/.mera.toml` wins over the old files when both exist, and an env var wins over everything.
+Sources, lowest precedence first: the legacy `email.txt`/`zulip.txt`/`bell.txt`, then [`mera_config_path`](@ref)'s TOML, then environment variables. So a `~/.mera.toml` wins over the old files when both exist, and an env var wins over everything. Mera warns when an old file holds other values than the TOML, because these have no effect.
 
 ```julia
 mera_config()["zulip"]["server"]
@@ -1930,7 +1930,7 @@ quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
   * `directions` — which projection axes, any subset of `[:z, :x, :y]` (`:z` = face-on for a disk in the xy-plane; `:x`, `:y` = the two edge-on views). Applies to the gas maps and to the stellar and dark-matter maps alike. Use `directions=[:z]` for a single, compact map per component. The face-on map keeps the bare key (`q.maps.stars`); edge-on views are `q.maps.stars_x` / `.stars_y` (and `dm_x` / `dm_y`).
   * RT — on a radiative-transfer run the temperature uses μ per cell from the tracked ionisation, and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
   * sinks — when the output has a sink catalogue, the dashboard gives their number and mass and the plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
-  * `particle_subsample` — for **very large particle runs**, read only ~this fraction of the particle CPU files (e.g. `0.1`); RAMSES balances ~equal particles per CPU, so this reads ~that fraction of particles (skipping whole files → cuts I/O & memory). The particle census, masses and SFR are then scaled up by 1/fraction and flagged approximate. (Gas is bounded separately by `budget`/`lmax`.)
+  * `particle_subsample`: for very large runs, read only this fraction of the particle files, e.g. `0.1` for every tenth one. That saves time and memory. The numbers of particles, their masses and the SFR are then scaled up and marked as estimates. Each file holds one part of the box, so the estimate is rough: in a run with few files, or with all its stars in one galaxy, it can be off by a large factor. (Gas is bounded separately by `budget`/`lmax`.)
 
 When a particle file is present, the budget includes the stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@ref)); these are exact even when the hydro read is coarse. Returns a [`QuickLookResult`](@ref); figure/summary data is in `.maps`, `.phase`, `.budget`.
 
@@ -4253,11 +4253,12 @@ to = "you@example.com"
 bot_email = "mybot@zulip.example.com"
 api_key   = "..."                        # or set MERA_ZULIP_API_KEY instead
 server    = "https://zulip.example.com"
+channel   = "alerts"                     # optional, for every message that names no channel
 ```
 
 **Email** additionally needs the command-line `mail` client installed; Mera pipes the message to it. Nothing is sent if `[email] to` is unset.
 
-**Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera does not load it itself). It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not.
+**Zulip** needs all three keys, and the HTTP package: run `using HTTP` once per session (Mera does not load it itself). It is the richer channel: it carries image and file attachments, and posts to a channel/topic (`zulip_channel=`, `zulip_topic=`), which email does not. The channel must exist. Without `channel` in the file, a message that names none goes to "alerts".
 
 Every value can also come from an environment variable — `MERA_EMAIL_TO`, `MERA_ZULIP_BOT_EMAIL`, `MERA_ZULIP_API_KEY`, `MERA_ZULIP_SERVER`, `MERA_ZULIP_CHANNEL` — which take precedence over the file and keep secrets off disk. The legacy `email.txt`, `zulip.txt` and `bell.txt` in `$HOME` still work; `~/.mera.toml` wins where both exist. See [`mera_config`](@ref).
 
@@ -4388,7 +4389,7 @@ Convenience function that automatically tracks execution time of a code block an
 
   * task_name: Description of the task being timed
   * code_block: Function or code to execute and time
-  * zulip_channel: Zulip channel for notification (default: "timing")
+  * zulip_channel: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
   * zulip_topic: Zulip topic for notification (default: "Execution Times")
   * include_details: Include detailed performance metrics (default: false)
 
@@ -4428,7 +4429,7 @@ Convenience function for common research workflows where you want to share multi
   * source: Folder with the files to attach, or a list of files
   * file_pattern: Regular expression for the files of the folder (default: images only)
   * max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
-  * zulip_channel: Zulip channel/stream name (default: "results")
+  * zulip_channel: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
   * zulip_topic: Zulip topic name (default: "Analysis Results")
 
 **Examples:**
@@ -4461,7 +4462,7 @@ Creates a progress tracker that automatically sends notifications at specified t
   * time_interval: Send notification every N seconds (default: 300 = 5 minutes)
   * progress_interval: Send notification every N% progress (default: 10%)
   * task_name: Name of the task for notifications
-  * zulip_channel: Zulip channel (default: "progress")
+  * zulip_channel: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
   * zulip_topic: Zulip topic (default: "Task Progress")
 
 **Returns:** ProgressTracker object with update!() method
@@ -4561,7 +4562,7 @@ Wraps risky code with automatic exception notification including full context.
 
   * code_block: Function to execute with exception handling
   * task_description: Description of what the code is doing
-  * zulip_channel: Channel for error notifications (default: "errors")
+  * zulip_channel: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
   * zulip_topic: Topic for error notifications (default: "Exception Reports")
   * include_context: Include system context in error report (default: true)
 
