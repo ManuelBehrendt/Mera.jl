@@ -140,13 +140,24 @@ function _exportset(nt::NamedTuple; kwargs...)
     return _ExportSet(kind, arrays, units, attrs, coords, nothing, "", info)
 end
 
+# Numbers that Julia holds with a wider element type, as `Any` or with `missing` among them: the same
+# numbers in a type that files know, NaN for `missing`. `nothing` for an array of anything else.
+function _plain_numbers(A::AbstractArray)
+    eltype(A) <: Real && isconcretetype(eltype(A)) && return A
+    all(v -> v isa Union{Real,Missing}, A) || return nothing
+    isempty(A) && return similar(A, Float64)
+    numbers = coalesce.(A, NaN)
+    return convert(Array{mapreduce(typeof, promote_type, numbers)}, numbers)
+end
+_plain_numbers(x) = nothing
+
 function _flatten_export!(arrays, attrs, nt::NamedTuple, prefix::String)
     for (k, v) in pairs(nt)
         name = prefix * string(k)
         if v isa InfoType
             continue                                   # recorded as the source, in the sidecar
-        elseif v isa AbstractArray{<:Real}
-            arrays[name] = v
+        elseif (numbers = _plain_numbers(v)) !== nothing
+            arrays[name] = numbers
         elseif v isa NamedTuple
             _flatten_export!(arrays, attrs, v, name * ".")
         elseif v isa Union{Real,Symbol,AbstractString,Nothing,Missing} ||
@@ -164,7 +175,8 @@ function _exportset(t::IndexedTables.IndexedTable; kwargs...)
     attrs = OrderedDict{String,Any}()
     skipped = String[]
     for (k, v) in pairs(IndexedTables.columns(t))
-        eltype(v) <: Real ? (arrays[string(k)] = collect(v)) : push!(skipped, string(k))
+        numbers = _plain_numbers(v)
+        numbers === nothing ? push!(skipped, string(k)) : (arrays[string(k)] = collect(numbers))
     end
     isempty(skipped) || (attrs["skipped_columns"] = skipped)
     coords = [c for c in ("output", "time") if haskey(arrays, c)]
@@ -180,9 +192,12 @@ function _exportset(mv::MeraMovie; kwargs...)
     return _ExportSet("movie", arrays, units, attrs, ["outputs", "times"], nothing, "", nothing)
 end
 
-_exportset(A::AbstractArray{<:Real}; kwargs...) =
-    _ExportSet("array", OrderedDict{String,AbstractArray}("data" => A), OrderedDict{String,String}(),
-               OrderedDict{String,Any}(), String[], nothing, "", nothing)
+function _exportset(A::AbstractArray; kwargs...)
+    numbers = _plain_numbers(A)
+    numbers === nothing && _cannot_export(A)
+    return _ExportSet("array", OrderedDict{String,AbstractArray}("data" => numbers), OrderedDict{String,String}(),
+                      OrderedDict{String,Any}(), String[], nothing, "", nothing)
+end
 
 _exportset(x::Real; kwargs...) =
     _ExportSet("value", OrderedDict{String,AbstractArray}("value" => [x]), OrderedDict{String,String}(),
@@ -247,7 +262,8 @@ function _label_units(s::_ExportSet, vars, units)
     return s
 end
 
-_exportset(x; kwargs...) = throw(ArgumentError(
+_exportset(x; kwargs...) = _cannot_export(x)
+_cannot_export(x) = throw(ArgumentError(
     "exportdata cannot export a $(typeof(x)). It takes a projection, a profile, phase or pdf, " *
     "a timeseries table, a movie, an array, a number, a NamedTuple of arrays, or a data object with `vars`."))
 

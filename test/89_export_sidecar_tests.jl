@@ -201,6 +201,23 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
         exportdata(3.5, f("value.json"); verbose=false)
         @test _J.read(read(f("value.json"), String))["data"]["value"] == [3.5]
+        # matrices that know no coordinates get the indices of their entries
+        exportdata((a=[1 2; 3 4], b=[5 6; 7 8]), f("matrices.csv"); verbose=false)
+        @test readlines(f("matrices.csv")) == ["i,j,a,b", "1,1,1,5", "2,1,3,7", "1,2,2,6", "2,2,4,8"]
+        @test_throws "c do not fit a table with 3 rows" exportdata((a=1:3, b=1:3, c=1:7), f("x.csv"); verbose=false)
+    end
+
+    @testset "numbers with gaps or of type Any" begin
+        t = Mera.IndexedTables.table((output=[1, 2], mass=[1.5, missing], n=Any[1, 2.5], name=["a", "b"]))
+        exportdata(t, f("gaps.csv"); verbose=false)
+        @test readlines(f("gaps.csv")) == ["output,mass,n", "1,1.5,1.0", "2,NaN,2.5"]
+        exportdata((m=[missing, 2], n=Any[1, 2], none=Any[], x=[[1, 2], [3]]), f("gaps.npz"); verbose=false)
+        z = _read_zip(f("gaps.npz"))
+        @test isequal(_read_npy(z["m.npy"]), [NaN, 2.0]) && _read_npy(z["n.npy"]) == [1, 2]
+        @test isempty(_read_npy(z["none.npy"])) && !haskey(z, "x.npy")
+        exportdata(Any[1, 2.5], f("any.npy"); verbose=false)
+        @test _read_npy(read(f("any.npy"))) == [1.0, 2.5]
+        @test_throws "cannot export a Vector{String}" exportdata(["a"], f("x.npy"); verbose=false)
     end
 
     @testset "compress: the same values in every format, and the sidecar says how" begin
@@ -380,6 +397,11 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         @test basename.(getfield.(recs, :file)) == ["a.h5", "b.csv"]
         @test length(sidecaroverview(rd; recursive=true, verbose=false)) == 3
         @test getfield.(sidecaroverview(rd; verify=true, verbose=false), :status) == [:unchanged, :missing]
+        write(joinpath(rd, "c.txt.meta.json"), "{ cut off")
+        @test_logs (:warn, r"Skipping c.txt.meta.json") match_mode=:any sidecaroverview(rd; verbose=false) == recs
+        mv = MeraMovie([rand(4, 3), rand(4, 3)], [4, 7], [0.0, 1.0], [0.0, 1.0, 0.0, 1.0], :sd, :Msol_pc2, :Myr)
+        movie = savemovie(mv, joinpath(rd, "sub", "m.gif"); source=gas.info)
+        @test occursin("2 frames of sd [Msol_pc2], outputs 4..7", sprint(show, MIME"text/plain"(), readsidecar(movie)))
         table = sprint(io -> Mera._print_overview(io, recs, rd))
         @test occursin("2 sidecars", table) && occursin("projection", table)
         @test sprint(io -> Mera._print_overview(io, SidecarRecord[], rd)) == "No sidecars in $rd\n"
