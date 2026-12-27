@@ -67,7 +67,7 @@ function benchmark_levels(path::AbstractString, output::Int;
     println("="^70)
 
     compstr = components === nothing ? "nothing" :
-              "[" * join(":" .* string.(components), ", ") * "]"
+              "[" * _list_names(components) * "]"
     child = joinpath(outdir, "_level_child.jl")
     write(child, """
         using Mera

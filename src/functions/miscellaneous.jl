@@ -1027,7 +1027,7 @@ function _check_unit_dimension(quantity::Union{Nothing,Symbol}, unit::Symbol)
     throw(ArgumentError(
         "getunit: :$unit has the wrong dimension for :$quantity.\n" *
         "  :$quantity is measured in the same units as :$ref; :$unit is not one of those.\n" *
-        "  Valid here: " * join(":" .* first(ok, 10), ", ") *
+        "  Valid here: " * _list_names(first(ok, 10)) *
         (length(ok) > 10 ? ", … (" * string(length(ok)) * " in total)" : "") * ", :standard, :SI, :cgs.\n" *
         "  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³."))
 end
@@ -1048,7 +1048,7 @@ function _resolve_unit(scale, unit::Symbol)
     distance(k) = _editdist(su, lowercase(String(k)))
     near = sort!([k for k in (:SI, :cgs, known...) if distance(k) <= 3], by=distance)
     msg = "getunit: :$unit is not a known unit."
-    isempty(near) || (msg *= "\n  Did you mean: " * join(":" .* string.(first(near, 6)), ", ") * "?")
+    isempty(near) || (msg *= "\n  Did you mean: " * _list_names(first(near, 6)) * "?")
     msg *= "\n  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³." *
            "\n  viewfields(info.scale) lists every unit, add_unit defines one of your own."
     throw(ArgumentError(msg))

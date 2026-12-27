@@ -808,9 +808,10 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
         # one pair of grids for each variable: Σ value·weight and Σ weight
-        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
-        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
-        for var in keys(data_dict)
+        variables = Symbol[var::Symbol for var in keys(data_dict)]
+        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in variables)
+        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in variables)
+        for var in variables
             imaps[var] = zeros(Float64, length1, length2)
         end
 
@@ -825,7 +826,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         @assert length(yval) == n_coords "Y coordinates length mismatch: $(length(yval)) != $n_coords"
         @assert length(leveldata) == n_coords "Level data length mismatch: $(length(leveldata)) != $n_coords"  
         @assert length(weightval) == n_coords "Weight data length mismatch: $(length(weightval)) != $n_coords"
-        for var in keys(data_dict)
+        for var in variables
             @assert length(data_dict[var]) == n_coords "Data for $var length mismatch: $(length(data_dict[var])) != $n_coords"
         end
 
@@ -845,7 +846,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # Each task fills the grids of its own variables, so nothing has to be combined afterwards. For a
         # single variable or few cells there is nothing to gain.
-        variables = collect(keys(data_dict))
         n_tasks = n_coords < 50_000 ? 1 : clamp(max_threads, 1, length(variables))
         if verbose
             println("Available threads: $(Threads.nthreads())")
@@ -874,7 +874,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # Finalize the maps by dividing by weights where appropriate
         pixel_area = (boxlen/res)^2  # Physical area of each pixel in code units
         
-        for var in keys(data_dict)
+        for var in variables
             if var == :sd
                 # Surface density: sum mass directly and divide by pixel area
                 # No weighted average needed since we accumulated mass without weighting
@@ -1767,7 +1767,8 @@ _adds_up(var::Symbol, mode::Symbol) =
     var === :sd || var === :mass || (mode === :sum && var in (:ekin, :etherm, :volume))
 
 # The rows of one level: a range where the table is sorted by level, else the matching rows.
-_level_rows(leveldata, level, sorted::Bool) = sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
+_level_rows(leveldata::AbstractVector{<:Real}, level, sorted::Bool) =
+    sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
 
 # Weights of one for every cell, without storing them.
 struct _UnitWeights <: AbstractVector{Float64}
@@ -1826,7 +1827,7 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
     # overlap fractions. Sum them along the line of sight first and deposit each column once: the
     # map is the same up to rounding, and the number of deposits falls from cells to columns.
     # Only where cells share columns often enough to pay for the two extra arrays.
-    if eltype(x_coords) <: Integer && eltype(y_coords) <: Integer
+    if x_coords isa AbstractVector{<:Integer} && y_coords isa AbstractVector{<:Integer}
         x_lo, x_hi = extrema(x_coords)
         y_lo, y_hi = extrema(y_coords)
         nx = Int(x_hi - x_lo) + 1

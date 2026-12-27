@@ -282,8 +282,10 @@ call Mera from Python via JuliaCall.
 
 ## The first call is slow
 
-Julia compiles as it runs, so expect several seconds on the first call in a session and
-near-instant afterwards. This is normal and not a sign anything is wrong, see
+Julia compiles a function when it runs for the first time. For the usual first steps (reading,
+[`getvar`](@ref), [`projection`](@ref), [`subregion`](@ref)) this already happened when Mera was
+installed, so they take a fraction of a second in a new session. Another function, or a rarely used
+keyword, can take several seconds the first time and is fast afterwards. This is normal, see
 [Julia for Simulation Analysis](julia_for_simulation_analysis.md).
 
 ## Mera's load message is in my way

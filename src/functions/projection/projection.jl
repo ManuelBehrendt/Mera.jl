@@ -165,10 +165,15 @@ _axes_origin(data_center, resolved, cut_center) = isequal(data_center, [missing,
 
 # The edges of a tilted map, measured from `origin` instead of the `pivot` in the middle of the frame. The
 # two are one point when a window or `fov` is given about `center`. Both are fractions of the box.
+#
+# Julia cannot infer the types that the callers pass, so they are fixed first. Arithmetic with unknown types
+# would tie the precompiled code of every map to all methods of `*`: loading CairoMakie, which brings
+# methods of its own, then made Julia compile the first map again.
 function _centred_extent(extent, origin, pivot, boxlen, cam_right, cam_up)
-    away = (origin .- pivot) .* boxlen
-    x, y = sum(away .* cam_right), sum(away .* cam_up)
-    return extent .- [x, x, y, y]
+    floats(v) = convert(Vector{Float64}, v)::Vector{Float64}
+    away = (floats(origin) .- floats(pivot)) .* convert(Float64, boxlen)::Float64
+    x, y = sum(away .* floats(cam_right)), sum(away .* floats(cam_up))
+    return floats(extent) .- [x, x, y, y]
 end
 
 # Maps that need no data: the distance of each pixel centre from the origin of the map axes, and its

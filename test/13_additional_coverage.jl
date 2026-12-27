@@ -19,6 +19,7 @@
 #   * gettime() with :Myr / :Gyr units
 #   * dataoverview / amroverview / storageoverview / namelist /
 #     makefile / timerfile / patchfile / usedmemory
+#   * the precompiled first steps of a session, alone and next to other packages
 #
 # What is INTENTIONALLY NOT here
 # ------------------------------
@@ -599,6 +600,29 @@ end
     @test all(==(1), getvar(part, :family))
     @test sum(getvar(part, :mass)) ≈ 0.01
     @test Mera._first_steps_workload() === nothing
+end
+
+# Other packages add methods to functions of Julia: `*` (Graphics, loaded by CairoMakie), `convert` and `lastindex`
+# (JSON). Where Mera calls such a function with a type that Julia cannot infer, its prepared code is thrown away
+# and the first map of a session takes seconds. Both orders of loading are tested, each in a process of its own.
+if VERSION >= v"1.11" && Base.JLOptions().use_pkgimages == 1 && Base.JLOptions().code_coverage == 0
+    @testset "the prepared code stays valid when other packages are loaded" begin
+        others = """
+            struct Other end
+            struct OtherVector <: AbstractVector{Any} end
+            Base.:*(::Other, ::Float64) = Other()
+            Base.convert(::Type{Symbol}, ::Other) = :other
+            Base.lastindex(::OtherVector) = 0
+            """
+        measure = "print(stdout, (@timed Mera._first_steps_workload()).recompile_time)"
+        script = joinpath(mktempdir(), "first_steps.jl")
+        for code in ("$others\nusing Mera\n$measure", "using Mera\n$others\n$measure")
+            write(script, code)
+            julia = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) $script`
+            seconds = parse(Float64, read(pipeline(julia; stderr=devnull), String))
+            @test seconds < 1                                  # 5 s where a type is not fixed, else about 0
+        end
+    end
 end
 
 end  # @testset "Helper & Overview Functions"
