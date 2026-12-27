@@ -377,6 +377,33 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test_throws ErrorException getvar(g4, :xHeIII)
         end
 
+        @testset "molecular hydrogen, helium $he (synthetic)" for he in (false, true)
+            # with H2 chemistry (an even nIons) RAMSES-RT stores xHI and xHII, the rest is molecular
+            g = deepcopy(gas); n = length(g.data); par = g.info.descriptor.rt
+            ions = [Symbol(:ion_, k) for k in 1:(he ? 4 : 2)]
+            g.info.variable_list = vcat(g.info.variable_list[1:par[:iIons]-1], ions)
+            par[:nIons] = length(ions); par[:X_fraction] = 0.76; par[:Y_fraction] = 0.24
+            xHI = collect(range(0.0, 1.0; length=n)); xHII = (1 .- xHI) ./ 4; xH2 = (1 .- xHI .- xHII) ./ 2
+            stored = he ? (xHI, xHII, fill(0.3, n), fill(0.1, n)) : (xHI, xHII)
+            cols = Mera.IndexedTables.columns(gas.data)
+            gascols = NamedTuple{(:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p)}(cols)
+            g.data = Mera.IndexedTables.table(merge(gascols, NamedTuple{Tuple(ions)}(stored)))
+
+            nH = getvar(g, :rho) .* g.info.unit_d .* 0.76 ./ g.info.constants.mH
+            nHe = nH .* 0.24 ./ (4 * 0.76)
+            @test getvar(g, :xHI) ≈ xHI && getvar(g, :xHII) ≈ xHII && getvar(g, :xH2) ≈ xH2
+            @test getvar(g, :n_HI) ≈ nH .* xHI && getvar(g, :n_H2) ≈ nH .* xH2
+            @test getvar(g, :n_e) ≈ nH .* xHII .+ (he ? 0.5 : 0.0) .* nHe
+            # particles per nucleon: a molecule counts once for two hydrogen atoms
+            mu = 1 ./ (0.76 .* (xHI .+ 2 .* xHII .+ xH2) .+ 0.06 .* (he ? 1.5 : 1.0))
+            @test getvar(g, :mu) ≈ mu
+            @test getvar(g, :T, :K) ≈ getvar(g, :p) ./ getvar(g, :rho) .* g.info.scale.T_mu .* mu
+            odd = isodd.(1:n)
+            @test getvar(g, [:xH2, :mu]; mask=odd)[:mu] ≈ mu[odd] && getvar(g, :n_H2; mask=odd) ≈ (nH .* xH2)[odd]
+            _rt_listed(g, :xHI, :xH2, :n_H2, :mu)
+        end
+        @test_throws "no H2 chemistry" getvar(gas, :xH2)
+
         @testset "list_fields names the fields of this run" begin
             _rt_listed(rt, :Np_total, :Np1_cgs, :Fmag1, :reducedflux1, :Gamma_HI, :photoheating_HI1, :rad_temperature)
             _rt_listed(gas, :xHI, :xHII, :n_HI, :n_e, :em_recomb, :recomb_rate, :mu)
