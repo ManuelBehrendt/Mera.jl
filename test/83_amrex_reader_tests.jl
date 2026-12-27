@@ -480,6 +480,17 @@ end
         @test m["SFH"][1] == Any[63, 3183630491623.9365]
         @test length(m["SFH"]) == 2
         @test read_quokka_metadata(joinpath(tmp, "does_not_exist")) == Dict{String,Any}()
+
+        write(joinpath(d, "metadata.yaml"), "---\nproblem: \"Shock tube\"\nlevels: [1, 2]\nmhd: true  # on\n")
+        @test read_quokka_metadata(d) == Dict("problem" => "Shock tube", "levels" => [1, 2], "mhd" => true)
+        # a file that is no text is left out with a warning
+        mkpath(joinpath(d, "Stars")); no_text = UInt8[0x61, 0x3a, 0xff, 0xfe, 0x20, 0x23]
+        write(joinpath(d, "metadata.yaml"), no_text); write(joinpath(d, "Stars", "Fields.yaml"), no_text)
+        @test isempty(@test_logs (:warn, r"could not parse .*metadata.yaml") read_quokka_metadata(d))
+        @test isempty(@test_logs (:warn, r"could not parse .*Fields.yaml") quokka_particle_units(d, "Stars"))
+        # dimensions without a readable container: there is nothing to give them to
+        write(joinpath(d, "Stars", "Fields.yaml"), "mass: [1, 0, 0, 0]\n")
+        @test isempty(quokka_particle_units(d, "Stars"))
     end
 
     @testset "particles" begin

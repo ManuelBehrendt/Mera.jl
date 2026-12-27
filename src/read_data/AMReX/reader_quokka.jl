@@ -37,7 +37,7 @@
 
 _yaml_strip_comment(s::AbstractString) = (m = match(r"(^|\s)#", s); m === nothing ? s : s[1:prevind(s, m.offset)])
 _yaml_indent(s::AbstractString) = (n = 0; for c in s; c == ' ' ? (n += 1) : break; end; n)
-_yaml_blank(s::AbstractString) = isempty(strip(_yaml_strip_comment(s)))
+_yaml_blank(s::AbstractString) = strip(_yaml_strip_comment(s)) in ("", "---")
 
 function _yaml_scalar(s::AbstractString)
     t = strip(_yaml_strip_comment(s))
