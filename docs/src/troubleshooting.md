@@ -26,21 +26,8 @@ Without a number, `getinfo(path)` reads output 1, or the only one of a folder wi
 **Is the path the parent folder?** It should contain the `output_XXXXX` directories, not be
 one of them. The message says so when it is.
 
-**Are you pointing at non-RAMSES data?** Code detection falls back to RAMSES when it
-recognises nothing, so a PLUTO/Athena++/FLASH/GADGET folder that isn't detected produces this
-same RAMSES-shaped message about a missing `info_XXXXX.txt`, which is confusing, because your
-data has no such file and never should. Name the code explicitly to find out:
-
-```julia
-info = getinfo(path, code=:pluto)     # :pluto, :chombo, :athena, :flash, :gadget, :ramses
-```
-
-Those six are the whole list. `code=` names the reader, so an AREPO snapshot takes `code=:gadget`,
-there is no `:arepo`. Mera still reports the real producer: `info.simcode` reads `"AREPO"`.
-
-If that works, detection failed rather than the file being missing, please
-[report it](https://github.com/ManuelBehrendt/Mera.jl/issues) with your directory listing,
-since detection is meant to handle it. This release reads RAMSES; the frontends for other
+**Is it the data of another code?** This release reads RAMSES only, so a folder of PLUTO, Athena++,
+FLASH, AMReX or GADGET gives the same message about a missing `info_XXXXX.txt`. The readers for these
 codes are on the `multicode` branch, see [Other Simulation Codes](other_codes.md).
 
 ## "3 of the 12 files needed here are missing"
@@ -110,8 +97,8 @@ everything downstream works exactly as on a real snapshot.
 
 ## `UndefVarError: Figure not defined` (or `heatmap`, `Axis`, `plot`)
 
-Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older projection
-pages use **PyPlot**; neither is a Mera dependency:
+Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older pages (projection,
+cosmology, radiative transfer) use **PyPlot**. Neither is a Mera dependency:
 
 ```julia
 using Pkg

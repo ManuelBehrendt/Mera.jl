@@ -105,7 +105,7 @@ These are the **grid** (hydro / gravity / RT) keywords. The particle projection 
 
 **Key features**: 
 - AMR-aware grid mapping with conservative mass preservation
-- Variable-based parallel processing (8+ threads)
+- Several variables in one call are computed in parallel, one thread for each
 - Mass-weighted averaging for intensive quantities
 
 **Common variables**: `:rho`, `:T`, `:sd`, `:mass`, `:v`, `:p`, `:cs`, the box-frame velocity dispersions (`:σx`, `:σy`, `:σz`, `:σ`, and the cylindrical and spherical ones, all available on both paths), and off-axis only: `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:ncell`

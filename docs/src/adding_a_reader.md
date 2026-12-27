@@ -49,8 +49,8 @@ integrates over real cell geometry and splits cells at a region boundary. A Voro
 no such lattice, so a moving-mesh projection has to *deposit* each cell instead, and you choose how:
 
 - `weighting=:mass`, deposit at the cell's point. Fast and mass-conserving, but speckly.
-- `weighting=:sph`, smear over an M4 kernel sized from the cell volume, `h = (3V/4π)^⅓`. Smooth and
-  mass-conserving, and the usual way moving-mesh data is rendered.
+- `weighting=:sph`, smear over a smoothing kernel sized from the cell volume, `h = α·(3V/4π)^⅓` with
+  `α = 2.5` by default. Smooth and mass-conserving, and what Mera takes for such gas by default.
 - `weighting=:voronoi`, sample each line of sight through the nearest cell. Sharp and genuinely
   cell-respecting. Intensive maps such as temperature are exact, but surface density is only
   approximate, so use `:sph` or `:mass` when column mass has to be conserved.

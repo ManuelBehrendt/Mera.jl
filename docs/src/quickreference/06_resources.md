@@ -122,7 +122,7 @@
 
 > **Quick Tips for Success:**
 > - Search for packages: [juliahub.com](https://juliahub.com/) or [pkg.julialang.org](https://pkg.julialang.org/)
-> - Read error messages from the bottom up for the root cause.
+> - Read the first line of an error message: it says what went wrong. The list below it starts where it happened.
 > - Use `] activate .` in your project folder for local environments.
 > - Use `Project.toml` and `Manifest.toml` for reproducibility.
 > - For Python: `using PythonCall; pyimport("numpy")`  |  For R: `using RCall; R"..."`
@@ -165,10 +165,10 @@
 - **Start with notebooks** for exploration, move to scripts for production
 - **Write tests** using the built-in `Test` module
 - **Document your code** with docstrings and comments
-- **Use type annotations** for clarity and performance hints
+- **Give the fields of a `struct` concrete types**. Types of function arguments explain the code, they do not make it faster
 - **Profile before optimizing** with `@profile` and `@btime`
 - **Follow naming conventions**: 
-  - Functions and variables: `snake_case` or `camelCase`
+  - Functions and variables: lowercase, the words joined (`eachindex`) or with `_` between them
   - Types: `PascalCase`
   - Constants: `UPPER_CASE`
   - Mutating functions: end with `!`
@@ -187,15 +187,18 @@
 ] test                 # Run package tests
 using Test
 @test func(input) == expected
-@btime func(input)     # Benchmark function
-@profile func(input)   # Profile function
+using BenchmarkTools   # needs ] add BenchmarkTools
+@btime func(input)     # measure the time, over many runs
+using Profile
+@profile func(input)   # find where the time goes
+Profile.print()
 ```
 
 ## Getting Help
 
 ### When You're Stuck
 
-1. **Read the error message** from bottom to top
+1. **Read the first line of the error message**, then find the first line below it that names your own file
 2. **Check the documentation** with `?function_name`
 3. **Search Julia Discourse** for similar issues
 4. **Ask on Discourse** with a minimal working example

@@ -163,7 +163,7 @@ GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
   known clumps to check a finder against.
   [Clump finding](https://manuelbehrendt.github.io/Mera.jl/stable/clumpfind/)
 - **Read a snapshot once, then re-read it fast.** Save it in Mera's own format and it comes back
-  much faster, from a much smaller file.
+  faster, on a single thread and from a much smaller file.
   [Benchmarks, and where they may not hold](https://manuelbehrendt.github.io/Mera.jl/stable/benchmarks/performance/)
 - **Use your cores without writing parallel code.** Reading and projection are threaded already.
   Start Julia with more threads and Mera uses them. The guide also shows patterns for threading
@@ -276,8 +276,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 ### Projections and grids
 - **`projection`**: mass-conserving 2-D maps of any quantity, on- or off-axis (arbitrary line of
   sight, face-on/edge-on, angular-momentum-aligned). The default kernel spreads each cell over the
-  area its shadow covers, so no pixel is left empty at any pixel size, and it tracks the analytic
-  footprint integral to a median 0.0005 dex per pixel at about a third of the cost. With
+  area its shadow covers, so no pixel is left empty at any pixel size. It follows the exact
+  integral over the cells to about 0.01 dex per pixel (median), at a fraction of the cost. With
   `split=true`, cells cut by the `fov` window or a `depth` slab count by the fraction inside
 - **`volumerender` / `volumelook` / `volumeorbit` / `volumepath`**: volume rendering in Julia, with
   isosurfaces, tone curves and camera paths for movies
@@ -349,8 +349,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   several look-back windows, gas depletion time and efficiency per free-fall time
 
 ### Saving and exporting
-- **`savedata` / `loaddata`**: compressed Mera file archive (LZ4/Zlib/Bzip2): smaller and faster to
-  read than raw RAMSES. `convertdata` and `batch_convert_mera` convert a whole run
+- **`savedata` / `loaddata`**: compressed Mera files (LZ4), smaller and faster to read than raw
+  RAMSES. `convertdata` writes one straight from an output, `batch_convert_mera` brings a folder of
+  older Mera files up to date
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
 - **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt

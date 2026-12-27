@@ -214,7 +214,7 @@ everything else (ascii / jld2 / `:file mode=:bundle`) works with no extra depend
 
 ```julia
 rep.cards               # Vector{ReportResultCard}: each has .label .kind .datatype .data .meta
-rep.cards[1].data.z     # e.g. the raw projection matrix — re-analyzable / re-plottable
+rep.cards[1].data.z     # e.g. the matrix of a map, to analyse or plot it again
 rep.cost.per_card       # (label, seconds) per card
 rep.summary             # header facts (box, levels, time/redshift, sampled?)
 rep.provenance          # mera/julia version, timestamp, the plan

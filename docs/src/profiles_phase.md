@@ -99,7 +99,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `mean_ci`, `median_ci`, `median_se`, `ci_level`, `ci_method`, `nboot` | `nbins×2` / `nbins` | `bootstrap=N` |
 | `custom` | `nbins` | `statistic=f` |
 | `fields[:name]`, `yvars` | per field | vector `yvar` (each field nests the per-bin stats above) |
-| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
+| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` | | provenance (`weight=:vector` for a raw-vector weight) |
 
 ### Choosing the tool
 
