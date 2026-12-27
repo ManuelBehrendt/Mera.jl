@@ -91,10 +91,14 @@ const _J91 = Mera.JSON3
         @test cool == Dict("cooling" => true) && sf == Dict("T2_star" => 1e4, "t_star" => 8.0) && fb == Dict("eta_sn" => 0.1)
         write(info.fnames.namelist, text)
         Mera.readnamelistfile!(info)
-        shown = mktemp() do file, io
-            redirect_stdout(() -> namelist(info), io); flush(io); read(file, String)
+        printed(content) = mktemp() do file, io
+            redirect_stdout(() -> namelist(content), io); flush(io); read(file, String)
         end
+        shown = printed(info)
         @test issorted(first.(findfirst.(["&FEEDBACK_PARAMS", "&RUN_PARAMS", "!pic", "hydro", "&SF_PARAMS"], shown)))
+        # a parameter file without groups: one list, before the groups if there are any
+        shown = printed(Dict{Any,Any}("Softening" => "0.5", "BoxSize" => 50.0, "&RUN" => Dict("hydro" => ".true.")))
+        @test issorted(first.(findfirst.(["BoxSize  \t=50.0", "Softening  \t=0.5", "&RUN\nhydro  \t=.true."], shown)))
         write(info.fnames.namelist, "\0\0&RUN\0")                      # a broken copy is no namelist
         Mera.readnamelistfile!(info)
         @test !info.namelist && isempty(info.namelist_content) && info.boundaries === :unknown
