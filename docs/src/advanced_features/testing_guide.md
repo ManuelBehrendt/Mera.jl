@@ -40,9 +40,9 @@ Modes 2 and 3 are the same command: the suite runs the tests of the data it find
 the maintainer's research simulations run only when their folder (`RAMSES/` under the data root)
 is there, so with the public simulations alone they skip themselves.
 
-Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 5900 tests in five
-minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8000 tests in nine minutes, each with one
-thread. Mode 3 runs about 12900 tests in 14 minutes with four threads.
+Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 6300 tests in six
+minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8400 tests in ten minutes, each with one
+thread. Mode 3 runs about 13400 tests in 15 minutes with four threads.
 
 When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are skipped cleanly, so
 `Pkg.test("Mera")` passes for contributors without data too.

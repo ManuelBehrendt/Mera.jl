@@ -603,7 +603,7 @@ The badges above report two different measurements, not one number twice.
 
 Measured on 2026-12-27: the full suite covers **93.7%**, meaning 17 807 of 19 010 lines across 123
 source files, while the CI tests alone cover **62.6%**. With the tutorial notebooks run on top, the
-total is **94.8%**. The data-free tier that CI runs is about 5 900 tests in five minutes on a laptop, 7 to
+total is **94.8%**. The data-free tier that CI runs is about 6 300 tests in six minutes on a laptop, 7 to
 16 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
