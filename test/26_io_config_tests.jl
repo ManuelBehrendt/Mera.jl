@@ -3,6 +3,9 @@
 #
 # Purpose of the subsystem under test
 # -----------------------------------
+# DEPRECATED since Mera 1.13, to be removed in Mera 2: they never changed how
+# fast Mera loads data.
+#
 # These functions are a **server-side benchmarking and tuning toolkit**,
 # NOT a runtime auto-optimizer.  The tool analyses a simulation's
 # characteristics (file count, average size, CPU count, level range)
@@ -65,6 +68,20 @@ function _capture_stdout(f)
 end
 
 @testset "I/O Configuration & Optimization" begin
+    @testset "the I/O settings are deprecated, which the first call of a session says" begin
+        told = Mera._IO_SETTINGS_WARNED[]
+        Mera._IO_SETTINGS_WARNED[] = false
+        @test_logs (:warn, r"`mera_io_status` and the other I/O settings are deprecated") mera_io_status()
+        @test_logs mera_io_status()                                       # once is enough
+        Mera._IO_SETTINGS_WARNED[] = told
+        # loading data leaves the environment variables of the user alone
+        withenv("MERA_BUFFER_SIZE" => "12345") do
+            run = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+            gethydro(run; verbose=false, show_progress=false); getparticles(run; verbose=false, show_progress=false)
+            @test ENV["MERA_BUFFER_SIZE"] == "12345"
+        end
+    end
+
 
     # ========================================================================
     # Save original ENV so we can restore after tests

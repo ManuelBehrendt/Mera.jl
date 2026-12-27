@@ -18,7 +18,7 @@ the box axes x, y or z.
 |---|---|
 | `direction=:x`, `:y`, `:z` | **axis-aligned.** No camera is built. `m.los` is empty |
 | `direction=:faceon`, `:edgeon` | off-axis |
-| `los=`, `inclination=`, `azimuth=`, `theta=`/`phi=`, `position_angle=` | off-axis |
+| `los=`, `inclination=`, `azimuth=`, `axis=`, `theta=`/`phi=`, `position_angle=` | off-axis |
 
 Some variables exist only on one path, so a call that silently took the other one gives a
 confusing error. Check `m.los`: if it is empty, the camera was never built.
@@ -31,7 +31,7 @@ Give **exactly one** line-of-sight specifier. If you give two, Mera raises an er
 |---|---|
 | `los=[x,y,z]` | the line of sight, pointing toward the camera. Need not be a unit vector |
 | `direction=:faceon` / `:edgeon` | derive the axis from the data's own angular momentum |
-| `inclination=`, `azimuth=` | tilt away from a reference `axis` |
+| `inclination=`, `azimuth=`, `axis=` | tilt away from a reference axis. `axis=` alone looks straight down it |
 | `theta=`, `phi=` | deprecated since 1.8. Use `inclination`/`azimuth`; for `axis=:z`, `azimuth = phi + 90` |
 
 And these modify whichever you chose:
@@ -40,14 +40,13 @@ And these modify whichever you chose:
 |---|---|
 | `up=[x,y,z]` | which way is up in the image |
 | `position_angle=` | roll the image about the line of sight |
-| `axis=` | the reference that `inclination`/`azimuth` tilt away from. Default `:z` |
 | `angle_unit=:deg` (default) or `:rad` | how the angles are read |
 
 ### `axis=` takes
 
-`:x`, `:y`, `:z`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own angular
-momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those presets
-already use `L`.
+`:z` (the default), `:x`, `:y`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own
+angular momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those
+presets already use `L`.
 
 ### How `los` becomes an image
 
@@ -136,7 +135,7 @@ coarse cell wider than `fov`, so a gas map and a star map share a pixel grid onl
 |---|---|
 | `depth=2`, `depth_unit=:kpc` | keep a slab of half-thickness 2 about `center`, measured **along the view** |
 | `depth=[-2, 6]` | an explicit window, foreground and background need not match |
-| particles: `thickness=2, thickness_unit=:kpc` | a slab of that depth along the view, moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
+| particles: `thickness=2, thickness_unit=:kpc` | a slab of that full depth about `center` (so `thickness=4` goes with `depth=2`), moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
 
 `zrange` is world space and does not follow the camera; `depth` does. On an axis-aligned call the
 line of sight **is** a box axis, so `zrange` already cuts this slab and `depth` is refused.
@@ -390,8 +389,9 @@ quantity.
 
 ## Slices
 
-A slice is not a projection. It is a nearest-cell painter on a plane: cells tile space, one owns
-each pixel, and nothing is integrated or conserved.
+A slice is not a projection. It is a sample on a plane: each pixel shows the cell in which its point
+lies, and nothing is integrated or conserved. The plane goes through `center`, or without one through
+the middle of the loaded data.
 
 ```julia
 sl = slice(gas, :rho, :g_cm3; los=[1,2,3], center=[:bc], pxsize=[0.5,:kpc])
@@ -418,15 +418,16 @@ information.
 | `m.maps_unit`, `m.maps_mode` | what each map is in, and how it was made |
 | `m.maps_weight` | **grid maps only**; particle maps have no such field |
 | `m.maps_lmax` | **always empty**, on every path. A leftover field, not a record |
-| `m.center` | a **box fraction**, not a length. On grid maps your `center`, on particle maps the frame centre, empty on axis-aligned maps (a `slice` result's `.center` is code units) |
+| `m.center` | a **box fraction**, not a length: your `center`, or without one the middle of the loaded data. Empty on axis-aligned maps (a `slice` result's `.center` is code units) |
 | `m.los`, `m.up`, `m.cam_right` | the camera that made it |
-| `m.extent`, `getextent(m, :kpc)` | the frame, relative to the frame centre: `center` with `fov` or ranges, otherwise the centre of the loaded data |
+| `m.extent`, `getextent(m, :kpc)` | the frame, relative to its own middle: `center` with `fov` or ranges about it, otherwise the centre of the loaded data |
+| `m.cextent`, `getextent(m, :kpc; center=true)` | the frame, relative to `m.center`. `profile(m, :sd)` measures its radii from there too |
 | `m.pixsize`, `m.ratio` | pixel size and aspect |
 
 Empty off-axis pixels are `0.0`, not `NaN`: filter on `> 0` before taking a logarithm or a
 minimum.
 
-Off-axis, `getextent` is measured from the frame centre. On the axis-aligned path it is absolute
+Off-axis, `getextent` is measured from the middle of the frame. On the axis-aligned path it is absolute
 box coordinates.
 
 ## Reproducing a map

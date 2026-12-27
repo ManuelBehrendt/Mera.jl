@@ -174,6 +174,9 @@ else
             info = getinfo(1, f.path, verbose=false)
             @test info.boundaries === expect
             @test Mera.periodic_axes(info.namelist_content) == axes
+            # comments with a `&` in these files are no groups, a comment behind a name is not part of it
+            @test all(k -> occursin(r"^&[A-Z_]+$", k), keys(info.namelist_content))
+            key === :stromgren3d && @test haskey(info.namelist_content["&RT_GROUPS"], "group_egy")
         end
     end
 
@@ -519,6 +522,12 @@ else
             @test all(isfinite, getvar(gas, :by))
             @test maximum(abs.(getvar(gas, :bz))) == 0.0   # no z-field was ever introduced
         end
+        # the field on the cell faces counts in the energies of a clump
+        gas = gethydro(getinfo(outs[end], P, verbose=false), verbose=false, show_progress=false)
+        clump = only(clumpfind(gas, :rho; threshold=0, pos_unit=:standard, linking_length=2gas.boxlen/2^gas.lmin,
+                               boundedness=true).clumps)
+        @test clump.n_members == length(gas.data)
+        @test clump.e_mag ≈ sum(getvar(gas, :e_magnetic, :erg)) > 0
         # the interesting column is bx_dev: it should sit at the machine-epsilon floor forever
         _diag("mhdtube3d", ["time", "bx_dev_centre", "bx_dev_face", "by_min", "by_max", "bz_absmax"], diag)
     end
@@ -704,6 +713,71 @@ end
             # and for a centre at a corner it must DIFFER from the direct radius
             @test rs != getvar(obj, :r_sphere, center=[0.,0.,0.], center_unit=:standard)
         end
+    end
+
+    # ------------------------------------------------------------------ another axis of the box
+    @testset "getvar about the x or y axis on every data type" begin
+        kw = (verbose=false, show_progress=false)
+        data(get, name, n) = (f = PUBLIC_FIXTURES[name]; get(getinfo(n, f.path; verbose=false); kw...))
+        gas, grav, part = (data(get, :sedov3d_grav_part, 3) for get in (gethydro, getgravity, getparticles))
+        c = [0.4, 0.55, 0.7]                                   # no two components alike
+        # the axis comes last in Cartesian output, and is the third in cyclic order: x to y to z to x
+        axes = ((:x, [3, 2, 1], (2, 3, 1)), (:y, [3, 1, 2], (3, 1, 2)))
+
+        for (d, v, (radial, azimuthal, polar)) in (
+                (gas,  [:vx, :vy, :vz], (:vr_cylinder, :vphi_cylinder, :vtheta_sphere)),
+                (part, [:vx, :vy, :vz], (:vr_cylinder, :vphi_cylinder, :vtheta_sphere)),
+                (grav, [:ax, :ay, :az], (:ar_cylinder, :aphi_cylinder, :atheta_sphere)))
+            P = [getvar(d, n; center=c) for n in (:x, :y, :z)]
+            V = [getvar(d, n) for n in v]
+            r = sqrt.(P[1].^2 .+ P[2].^2 .+ P[3].^2)
+            for (axis, order, (a, b, o)) in axes
+                q(name) = getvar(d, name; center=c, direction=axis)
+                @test q.([:x, :y, :z]) == P[order]
+                @test q.(v) == V[order]
+                R = hypot.(P[a], P[b])
+                outward = (P[a] .* V[a] .+ P[b] .* V[b]) ./ R
+                @test q(:r_cylinder) ≈ R
+                @test q(:r_sphere) ≈ r
+                @test q(:ϕ) ≈ atan.(P[b], P[a])
+                @test q(radial) ≈ outward
+                @test q(azimuthal) ≈ (P[a] .* V[b] .- P[b] .* V[a]) ./ R
+                @test q(polar) ≈ (outward .* P[o] .- V[o] .* R) ./ r
+            end
+        end
+
+        # several quantities, units and a mask in one call; other quantities stay as they are
+        names, units = [:x, :vx, :r_cylinder, :vphi_cylinder, :rho], [:pc, :km_s, :pc, :km_s, :nH]
+        some = getvar(gas, :rho) .> median(getvar(gas, :rho))
+        together = getvar(gas, names, units; center=c, direction=:x, mask=some)
+        for (n, u) in zip(names, units)
+            @test together[n] == getvar(gas, n, u; center=c, direction=:x)[some]
+        end
+        @test getvar(gas, :rho; direction=:x) == getvar(gas, :rho)
+        @test getvar(gas, :lz; center=c, direction=:x) == getvar(gas, :lx; center=c)
+        x, y, z = getpositions(gas, :pc; center=c)
+        @test getpositions(gas, :pc; center=c, direction=:x) == (z, y, x)
+        @test getpositions(gas, :pc; center=c, direction=:y) == (z, x, y)
+        vx, vy, vz = getvelocities(part, :km_s)
+        @test getvelocities(part, :km_s; direction=:x) == (vz, vy, vx)
+        @test_throws ArgumentError getvar(gas, :r_cylinder; center=c, direction=:faceon)
+
+        # a force takes the mass from the gas of the same cells
+        @test getvar(grav, gas, :Fphi_cylinder; center=c, direction=:y) ≈
+              getvar(gas, :mass) .* getvar(grav, :aphi_cylinder; center=c, direction=:y)
+
+        # the magnetic field, the photon flux, sinks and clumps
+        mhd = data(gethydro, :ramses_abc_flow, 2)
+        y, z, by, bz = (getvar(mhd, n; center=c) for n in (:y, :z, :by, :bz))
+        @test getvar(mhd, :bphi_cylinder; center=c, direction=:x) ≈ (y .* bz .- z .* by) ./ hypot.(y, z)
+        rt = data(getrt, :ramses_rt_dirac, 2)
+        @test getvar(rt, :Fx1; direction=:x) == getvar(rt, :Fz1)
+        @test getvar(rt, :r_cylinder; center=c, direction=:x) ≈ hypot.(getvar(rt, :y; center=c), getvar(rt, :z; center=c))
+        sinks = getsinks(getinfo(2, PUBLIC_FIXTURES[:sinks3d].path; verbose=false); verbose=false)
+        @test getvar(sinks, :r_cylinder; center=c, direction=:x) ≈ hypot.(getvar(sinks, :y; center=c), getvar(sinks, :z; center=c))
+        clumps = getclumps(getinfo(4, PUBLIC_FIXTURES[:clumps3d].path; verbose=false); verbose=false)
+        @test getvar(clumps, :x; center=c, direction=:y) == getvar(clumps, :z; center=c)
+        @test getvar(clumps, :peak_z; center=c, direction=:y) == getvar(clumps, :peak_y; center=c)
     end
 
     # ------------------------------------------------------------------ mera files (JLD2)
@@ -1155,6 +1229,21 @@ end
         @test sum(getvar(gas, :volume)) ≈ f.boxlen^3 rtol=1e-12
         @test sum(getvar(gas, :mass)) ≈ f.boxlen^3 rtol=1e-6      # ρ = 1 initially, mass conserved
         @test quicklook(f.output; path=f.path, verbose=false).summary.ncells == length(gas.data)
+        # the namelist and the makefile lie in group_00001/ too, and a record of the run names them
+        inputs = simulationrecord(info).data["input_files"]
+        @test inputs["namelist.txt"]["sha256"] ==
+              bytes2hex(open(Mera.SHA.sha256, joinpath(dirname(info.fnames.info), "namelist.txt")))
+        @test haskey(inputs, "makefile.txt")
+        # a copy of the info file on top, where RAMSES looks for it before a restart, changes nothing
+        name = "output_" * lpad(f.output, 5, '0'); infofile = "info_" * lpad(f.output, 5, '0') * ".txt"
+        mktempdir() do dir
+            cp(joinpath(f.path, name), joinpath(dir, name))
+            chmod(joinpath(dir, name), 0o755)
+            cp(joinpath(f.path, name, "group_00001", infofile), joinpath(dir, name, infofile))
+            top = getinfo(f.output, dir, verbose=false)
+            @test basename(dirname(top.fnames.info)) == "group_00001" && top.hydro
+            @test length(gethydro(top, verbose=false, show_progress=false).data) == length(gas.data)
+        end
     else
         @test_skip "sedov3d_iogroups not available"
     end

@@ -24,7 +24,7 @@ This section provides a comprehensive reference of key Mera.jl functions for hyd
 # Load simulation metadata with hydro information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                    # Specific output
-info = getinfo("/path/to/sim")                         # First output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
 
 # Load hydro data - basic usage
 gas = gethydro(info)                                   # Load all variables, all levels
@@ -109,8 +109,8 @@ mass_dist = select(data_overview, (:level, :mass))    # Mass distribution by lev
 ### Data Quality and Constraints
 ```julia
 # Set physical constraints during loading
-gas = gethydro(info, smallr=1e-11)                    # Minimum density floor
-gas = gethydro(info, smallc=1e5)                      # Minimum sound speed
+gas = gethydro(info, smallr=1e-11)                    # Raise lower densities to this value (code units)
+gas = gethydro(info, smallc=1e-9)                     # The same for the thermal pressure
 
 # Check data integrity
 data_overview = dataoverview(gas)                     # Look for unrealistic values
@@ -312,11 +312,12 @@ The data object also retains important structural information:
 
 ### Setting Physical Constraints
 
-You can set minimum values for density and sound speed when loading data. This is useful for:
+You can set minimum values for the density and the thermal pressure when loading data. This is useful for:
 - **Overwriting negative densities** that may arise from numerical errors
 - **Setting physical floors** to prevent unphysical values
 
-The constraints are stored in the `smallr` (density) and `smallc` (sound speed) fields. Example:
+Both are given in code units, and the loaded object keeps them in the fields `smallr` (density) and
+`smallc` (pressure). Example:
 
 ```julia
 gas = gethydro(info, smallr=1e-11);

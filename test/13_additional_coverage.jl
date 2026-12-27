@@ -152,17 +152,13 @@ end
 # weighting.  Here we exercise the remaining surface area: data_center
 # kwarg, multi-variable list, and explicit mask BitArray.
 @testset "Projection variants (data_center / mask / multi-var)" begin
-    boxlen   = hydro.info.boxlen
-    centre3  = [boxlen/2, boxlen/2, boxlen/2]
+    centre3  = [0.5, 0.5, 0.5]
 
     @testset "data_center kwarg accepted by projection API" begin
-        # NB: only an API-acceptance smoke test.  `data_center` does NOT
-        # affect scalar :rho projections (proven invariant in
-        # 06_projections.jl "data_center offset is plumbed through for
-        # scalar :rho"), so this testset cannot verify the kwarg was
-        # actually honoured -- only that the call succeeds.  The
-        # honoured-vs-ignored distinction would need a vector or
-        # angular-momentum variable; that lives in 06.
+        # NB: only an API-acceptance smoke test. The map of a scalar such as
+        # :rho does not depend on `data_center`. What it changes (radii,
+        # cylindrical and spherical components, the axes) is tested in
+        # 108_map_values_tests.jl.
         proj = projection(hydro, :rho, res=32,
                           center=centre3,
                           data_center=centre3,
@@ -393,6 +389,44 @@ end
         verbose(orig_verbose)
         showprogress(orig_progress)
     end
+end
+
+# Every exported function that prints, or draws a progress bar, has to ask the global switches.
+# A new function that forgets it is named here.
+@testset "exported functions follow verbose() and showprogress()" begin
+    walk(f, ex) = (f(ex); ex isa Expr && foreach(a -> walk(f, a), ex.args))
+    function mentions(body, names...)
+        found = false
+        walk(e -> (e in names || (e isa QuoteNode && e.value in names)) && (found = true), body)
+        return found
+    end
+    unwrap(sig) = sig isa Expr && sig.head in (:where, :(::)) ? unwrap(sig.args[1]) : sig
+    keyword(k) = k isa Expr ? keyword(k.args[1]) : k            # `name::Type=default` -> name
+    keywords(sig) = [keyword(k) for a in sig.args if a isa Expr && a.head === :parameters for k in a.args]
+
+    exported = Set(names(Mera))
+    silent_forgotten = String[]           # methods that print and do not ask `checkverbose`
+    asks_progress = Dict{Symbol,Bool}()   # functions with a progress bar: does a method ask `checkprogress`?
+    source = joinpath(pkgdir(Mera), "src")
+    for (folder, _, files) in walkdir(source), file in filter(endswith(".jl"), files)
+        occursin(joinpath("src", "dev"), folder) && continue     # never shipped
+        file == "repartition.jl" && continue     # internal module, its public form in ramses_api.jl asks
+        path = joinpath(folder, file)
+        walk(Meta.parseall(read(path, String); filename=path)) do ex
+            ex isa Expr && ex.head in (:function, :(=)) && length(ex.args) == 2 || return
+            sig, body = unwrap(ex.args[1]), ex.args[2]
+            sig isa Expr && sig.head === :call || return
+            name = Symbol(lstrip(string(sig.args[1]), '_'))      # `_convertdata` does the work of `convertdata`
+            name in exported || return
+            :verbose in keywords(sig) && mentions(body, :println, :print, :printtime) &&
+                !mentions(body, :checkverbose) && push!(silent_forgotten, "$name in $(relpath(path, source))")
+            :show_progress in keywords(sig) &&
+                (asks_progress[name] = get(asks_progress, name, false) || mentions(body, :checkprogress))
+        end
+    end
+    @test silent_forgotten == String[]
+    @test length(asks_progress) >= 5
+    @test [name for (name, asks) in asks_progress if !asks] == Symbol[]
 end
 
 # ============================================================================

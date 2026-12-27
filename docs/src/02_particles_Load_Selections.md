@@ -44,14 +44,15 @@ particles = getparticles(info, :vx)                       # Single variable
 # :family           → Particle family identifier
 # :tag              → Particle tag
 # :birth            → Birth time/redshift
-# :metals           → Metallicity
-# :var9, :var10...  → Additional variables
+# :metals           → Metallicity (runs with metals)
+# :var9, :var10...  → Further fields of the run, also by name (info.particles_variable_list)
 
 # RAMSES 2017 and earlier
 # :var1, :var2, :var3 → vx, vy, vz
 # :var4             → mass
 # :var5             → birth
-# :var6, :var7...   → Additional variables
+# :var6             → metals (runs with metals)
+# :var7, :var8...   → Further fields of the run
 ```
 
 ### Spatial Range Selection
@@ -80,10 +81,10 @@ particles = getparticles(info, xrange=[-16., 16.],        # Relative to center i
                               center=[24., 24., 24.],
                               range_unit=:kpc)
 
-# Box center shortcuts
-particles = getparticles(info, center=[:boxcenter])      # All dimensions centered
-particles = getparticles(info, center=[:bc])             # Short form
-particles = getparticles(info, center=[:bc, 24., :bc])   # Mixed: center x,z; fixed y
+# The box center has a short form, for all axes or for single ones.
+# A center only has an effect together with a range.
+particles = getparticles(info, zrange=[-2., 2.], center=[:bc], range_unit=:kpc)
+particles = getparticles(info, zrange=[-2., 2.], center=[:bc, :bc, 20.], range_unit=:kpc)
 ```
 
 ### PerformanceOptimization
@@ -127,8 +128,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:31:22.931
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:57:51.325
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -159,8 +160,9 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
+boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
 compilation-file: false
 makefile:         true
@@ -188,7 +190,7 @@ Mera provides flexible ways to reference particle properties with support for di
 | Tag | `:tag` | `:var6` | Particle tag |
 | Birth Time | `:birth` | `:var7` | Birth time/redshift |
 | Metallicity | `:metals` | `:var8` | Metal content |
-| Additional | - | `:var9`, `:var10`, ... | Extended properties |
+| Further fields | their name in RAMSES, e.g. `:potential` | `:var9`, `:var10`, ... | What else the run wrote |
 
 **RAMSES 2017 and Earlier:**
 
@@ -199,7 +201,8 @@ Mera provides flexible ways to reference particle properties with support for di
 | Z-Velocity | `:var3` | Velocity component in z-direction |
 | Mass | `:var4` | Particle mass |
 | Birth Time | `:var5` | Birth time/redshift |
-| Additional | `:var6`, `:var7`, ... | Extended properties |
+| Metallicity | `:var6` | Metal content, in runs with metals |
+| Further fields | `:var7`, `:var8`, ... | What else the run wrote |
 
 **Always Available (Position and Identification):**
 - Position data: `:level`, `:x`, `:y`, `:z`
@@ -208,7 +211,7 @@ Mera provides flexible ways to reference particle properties with support for di
 **Key Features:**
 - Version-dependent variable naming conventions
 - Both symbolic and numeric formats supported
-- Future support for descriptor file variable names
+- Names of further fields come from `part_file_descriptor.txt`; `info.particles_variable_list` shows all names
 - Consistent API across RAMSES versions
 
 ### Loading All Variables (Default Behavior)
@@ -220,7 +223,7 @@ particles = getparticles(info);
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:28.511
+[Mera]: Get particle data: 2026-12-26T13:57:53.766
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -268,7 +271,7 @@ particles_a = getparticles(info, vars=[:mass, :birth]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:32.255
+[Mera]: Get particle data: 2026-12-26T13:57:55.130
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -291,7 +294,7 @@ particles_a = getparticles(info, vars=[:var4, :var7]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:32.618
+[Mera]: Get particle data: 2026-12-26T13:57:55.408
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -314,7 +317,7 @@ particles_a = getparticles(info, [:mass, :birth]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:32.786
+[Mera]: Get particle data: 2026-12-26T13:57:55.574
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -373,7 +376,7 @@ particles_c = getparticles(info, :vx );
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:33.105
+[Mera]: Get particle data: 2026-12-26T13:57:55.914
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1,) = (:vx,)
@@ -455,7 +458,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:33.896
+[Mera]: Get particle data: 2026-12-26T13:57:56.618
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -500,7 +503,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:35.244
+[Mera]: Get particle data: 2026-12-26T13:57:57.138
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -538,7 +541,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:36.337
+[Mera]: Get particle data: 2026-12-26T13:57:57.351
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -568,7 +571,7 @@ kpc	= 1.0000000000006481
 pc	= 1000.0000000006482
 mpc	= 1.0000000000006482e6
 ly	= 3261.5637769461323
-Au	= 2.0626480623310105e23
+Au	= 2.0626480623310104e8
 km	= 3.0856775812820004e16
 m	= 3.085677581282e19
 cm	= 3.085677581282e21
@@ -579,7 +582,7 @@ kpc3	= 1.0000000000019444
 pc3	= 1.0000000000019448e9
 mpc3	= 1.0000000000019446e18
 ly3	= 3.469585750743794e10
-Au3	= 8.775571306099254e69
+Au3	= 8.775571306099254e24
 km3	= 2.9379989454983075e49
 m3	= 2.9379989454983063e58
 cm3	= 2.9379989454983065e64
@@ -711,7 +714,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:36.489
+[Mera]: Get particle data: 2026-12-26T13:57:57.429
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -755,7 +758,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:37.873
+[Mera]: Get particle data: 2026-12-26T13:57:57.899
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -782,7 +785,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:39.055
+[Mera]: Get particle data: 2026-12-26T13:57:58.036
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -811,12 +814,12 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-08-31T13:31:40.430
+[Mera]: Get particle data: 2026-12-26T13:57:58.469
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
 ┌ Warning: [Mera]: requested range extends outside the simulation box; clamped to the box bounds.
-└ @ Mera src/functions/prepranges.jl:97
+└ @ Mera src/functions/prepranges.jl:110
 center: [0.5, 1.0416667, 0.5] ==> [24.0 [kpc] :: 50.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]

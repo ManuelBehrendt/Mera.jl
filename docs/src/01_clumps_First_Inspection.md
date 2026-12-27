@@ -31,7 +31,7 @@ This section provides a comprehensive reference of key Mera.jl functions for clu
 # Load simulation metadata with clump information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(400, "/path/to/sim")                   # Specific output
-info = getinfo("/path/to/sim")                        # Latest output
+info = getinfo("/path/to/sim")                        # Output 1, or the only one in the folder
 
 # Load clump data - basic usage
 clumps = getclumps(info)                              # Load all clumps, all variables
@@ -144,8 +144,8 @@ info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:19:23.860
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:56:33.895
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -172,7 +172,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -180,6 +180,7 @@ clumps:           true
 clump-variables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 -------------------------------------------------------
 namelist-file:    false
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       false
 compilation-file: true
 makefile:         true
@@ -223,7 +224,7 @@ clumps = getclumps(info);
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:19:26.144
+[Mera]: Get clump data: 2026-12-26T13:56:36.003
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -243,7 +244,7 @@ usedmemory(clumps);
 ```
 
 ```
-Memory used: 349.084 KB
+Memory used: 366.525 KB
 ```
 
 ## Understanding Data Types
@@ -293,7 +294,7 @@ viewfields(clumps)
 
 ```
 data ==> IndexedTables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
-info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
+info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :ndim, :levelmin, :levelmax, :boxlen, :time, :aexp, :H0, :omega_m, :omega_l, :omega_k, :omega_b, :unit_l, :unit_d, :unit_m, :unit_v, :unit_t, :gamma, :hydro, :nvarh, :nvarp, :nvarrt, :variable_list, :gravity_variable_list, :particles_variable_list, :rt_variable_list, :clumps_variable_list, :sinks_variable_list, :descriptor, :amr, :gravity, :particles, :rt, :clumps, :sinks, :namelist, :namelist_content, :boundaries, :headerfile, :makefile, :files_content, :timerfile, :compilationfile, :patchfile, :Narraysize, :scale, :grid_info, :part_info, :compilation, :constants)
 boxlen	= 48.0
 ranges	= [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
 selected_clumpvars	= [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]

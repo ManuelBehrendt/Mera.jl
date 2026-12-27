@@ -39,29 +39,18 @@
 #   but only when DATA_AVAILABLE (RAMSES fixtures). 13/22 cover the basic
 #   humanize/getunit/createscales paths. 28 covers construct_datatype with real
 #   data. Everything below is either a branch none of them reach, or a
-#   data-free re-anchor of a metadata path (viewdata/infodata) built on a tiny
-#   synthetic PLUTO snapshot (same recipe as 59_multicode_contract_tests.jl).
+#   data-free re-anchor of a metadata path (viewdata/infodata) built on the tiny
+#   RAMSES output that comes with Mera, assets/mini_ramses.
 # ==============================================================================
 
 using IndexedTables   # used below; do not rely on another test file importing it
 using JLD2
 using CodecLz4
 
-# tiny synthetic PLUTO snapshot (4^3 uniform grid, rho = 1) — the proven
-# data-free way to obtain a fully-populated InfoType/HydroDataType that
-# savedata/loaddata/viewdata/infodata accept (see 59_multicode_contract_tests.jl).
-function _du64_synth_pluto(dir)
-    gl(n) = "$n\n" * join([" $i  $((i-1)/n)  $(i/n)" for i in 1:n], "\n") * "\n"
-    write(joinpath(dir, "grid.out"), "# GEOMETRY:   CARTESIAN\n" * gl(4) * gl(4) * gl(4))
-    write(joinpath(dir, "dbl.out"), "0 0.0 1e-9 0 single_file little rho vx1 vx2 vx3 prs\n")
-    raw = zeros(Float64, 4^3 * 5); raw[1:4^3] .= 1.0
-    write(joinpath(dir, "data.0000.dbl"), reinterpret(UInt8, raw))
-end
-
 # silence expected @warn noise without requiring the Logging stdlib in test deps
 _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())
 
-@testset "Data-utils coverage (data-free)" begin
+@testset "Data-utils coverage" begin
 
     # the verbose-print assertions below rely on per-call verbose defaults, so
     # neutralise any global override a previous test file may have left behind
@@ -70,14 +59,15 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     verbose(nothing)
     showprogress(nothing)
 
-    # ---- shared fixture: PLUTO snapshot -> mera JLD2 file (output 0) ----------
-    snapdir = mktempdir()
-    _du64_synth_pluto(snapdir)
-    info = getinfo(0, snapdir, verbose=false)
-    gas  = gethydro(info, verbose=false)
+    # ---- shared fixture: the RAMSES output that comes with Mera -> mera JLD2 file ----
+    info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+    gas  = gethydro(info, verbose=false, show_progress=false)
     merap = mktempdir()
     savedata(gas, merap; fmode=:write, verbose=false)
-    merafile = joinpath(merap, "output_00000.jld2")
+    # the mera file is named for the output number of the source
+    const_out = info.output
+    outtag    = lpad(const_out, 5, '0')
+    merafile  = joinpath(merap, "output_$(outtag).jld2")
     @test isfile(merafile)
 
     # ========================================================================
@@ -85,7 +75,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     # ========================================================================
     @testset "viewdata" begin
         # silent keyword path returns the overview dictionary
-        ov = viewdata(0, path=merap, verbose=false)
+        ov = viewdata(const_out, path=merap, verbose=false)
         @test ov isa Dict
         @test haskey(ov, "hydro") && haskey(ov, "FileSize")
         @test ov["FileSize"][1] > 0
@@ -95,9 +85,9 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
 
         # positional wrapper + verbose print path (default verbose=true)
         out = capture_stdout() do
-            viewdata(0, merap)
+            viewdata(const_out, merap)
         end
-        @test occursin("Mera-file output_00000.jld2 contains:", out)
+        @test occursin("Mera-file output_$(outtag).jld2 contains:", out)
         @test occursin("Datatype: hydro", out)
         @test occursin("merafile_version: 1.0", out)
         @test occursin("Memory:", out)
@@ -106,21 +96,21 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
 
         # showfull=true prints the JLD2 tree
         out2 = capture_stdout() do
-            viewdata(0, path=merap, showfull=true, verbose=false)
+            viewdata(const_out, path=merap, showfull=true, verbose=false)
         end
         @test occursin("hydro", out2)
 
         # convertstat root entry (what convertdata stores) is read + reported
         statp = mktempdir()
-        cp(merafile, joinpath(statp, "output_00000.jld2"))
-        jldopen(joinpath(statp, "output_00000.jld2"), "a+") do f
+        cp(merafile, joinpath(statp, "output_$(outtag).jld2"))
+        jldopen(joinpath(statp, "output_$(outtag).jld2"), "a+") do f
             f["convertstat"] = Dict("note" => "du64-synthetic")
         end
-        ov2 = viewdata(0, path=statp, verbose=false)
+        ov2 = viewdata(const_out, path=statp, verbose=false)
         @test haskey(ov2, "convertstat")
         @test ov2["convertstat"]["note"] == "du64-synthetic"
         out3 = capture_stdout() do
-            viewdata(0, path=statp)
+            viewdata(const_out, path=statp)
         end
         @test occursin("convert stat: true", out3)
 
@@ -138,8 +128,8 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         # fname kwarg plumbing
         fnp = mktempdir()
         savedata(gas, fnp; fname="du64_", fmode=:write, verbose=false)
-        @test isfile(joinpath(fnp, "du64_00000.jld2"))
-        ov4 = viewdata(0, path=fnp, fname="du64_", verbose=false)
+        @test isfile(joinpath(fnp, "du64_$(outtag).jld2"))
+        ov4 = viewdata(const_out, path=fnp, fname="du64_", verbose=false)
         @test haskey(ov4, "hydro")
     end
 
@@ -147,45 +137,45 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     # data_info.jl — infodata
     # ========================================================================
     @testset "infodata" begin
-        i1 = infodata(0, path=merap, datatype=:hydro, verbose=false)
+        i1 = infodata(const_out, path=merap, datatype=:hydro, verbose=false)
         @test i1 isa Mera.InfoType
-        @test i1.simcode == "PLUTO"
+        @test i1.simcode == "RAMSES"
         @test i1.boxlen ≈ info.boxlen
         @test i1.levelmin == info.levelmin
         # constants + scales are REGENERATED on load, not deserialized stale
         @test i1.constants.pc ≈ Mera.createconstants().pc
         @test i1.scale isa Mera.ScalesType003
-        @test i1.scale.cm == info.unit_l               # unit_l = 1 (dimensionless PLUTO run)
+        @test i1.scale.cm == info.unit_l
 
         # all three positional wrappers funnel into the same load
-        i2 = infodata(0, :hydro; path=merap, verbose=false)
-        i3 = infodata(0, merap, :hydro; verbose=false)
-        i4 = infodata(0, merap; verbose=false)          # auto-detect (hydro)
+        i2 = infodata(const_out, :hydro; path=merap, verbose=false)
+        i3 = infodata(const_out, merap, :hydro; verbose=false)
+        i4 = infodata(const_out, merap; verbose=false)          # auto-detect (hydro)
         for ix in (i2, i3, i4)
             @test ix.boxlen ≈ i1.boxlen
-            @test ix.simcode == "PLUTO"
+            @test ix.simcode == "RAMSES"
         end
 
         # verbose path announces the selected datatype
         out = capture_stdout() do
-            infodata(0, path=merap)
+            infodata(const_out, path=merap)
         end
         @test occursin("Use datatype: hydro", out)
 
         # fname kwarg
         fnp = mktempdir()
         savedata(gas, fnp; fname="du64_", fmode=:write, verbose=false)
-        @test infodata(0, path=fnp, fname="du64_", verbose=false).simcode == "PLUTO"
+        @test infodata(const_out, path=fnp, fname="du64_", verbose=false).simcode == "RAMSES"
 
         # auto-detect priority for files that carry only one (non-hydro) datatype
         autod = mktempdir()
-        for (num, grp) in ((11, "particles"), (12, "clumps"), (13, "gravity"), (14, "rt"))
+        for (num, grp) in ((11, "particles"), (12, "clumps"), (13, "gravity"), (14, "rt"), (15, "sinks"))
             fn = joinpath(autod, Mera.outputname("output_", num) * ".jld2")
             jldopen(fn, "w") do f
                 f[grp * "/info"] = info
             end
         end
-        for num in (11, 12, 13, 14)
+        for num in 11:15
             ia = infodata(num, path=autod, verbose=false)
             @test ia isa Mera.InfoType && ia.boxlen ≈ info.boxlen
         end
@@ -196,7 +186,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test occursin("Use datatype: particles", outp)
 
         # error guards
-        @test_throws ErrorException infodata(0, path=merap, datatype=:clumps, verbose=false)
+        @test_throws ErrorException infodata(const_out, path=merap, datatype=:clumps, verbose=false)
         jldopen(joinpath(autod, "output_00020.jld2"), "w") do f
             f["mystery/info"] = 1
         end
@@ -215,6 +205,12 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test sc.km_s ≈ info2.unit_l / info2.unit_t / 1e5
         @test Mera.createscales!(info2) === info2
         @test info2.scale.kpc ≈ sc.kpc
+    end
+
+    @testset "time of initial conditions" begin
+        start = deepcopy(info); start.time = 0.0
+        @test occursin("simulation time: 0.0 [s]", capture_stdout(() -> Mera.printsimoverview(start, true)))
+        @test occursin(r"simulation time: [1-9][\d.]* \[\w+\]", capture_stdout(() -> Mera.printsimoverview(info, true)))
     end
 
     @testset "miscellaneous: humanize ladders" begin
@@ -261,6 +257,36 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         # memory ladder top end (TB) — 13 stops at GB
         v, u = Mera.humanize(2.0e12, 3, "memory")
         @test u == "TB" && v ≈ round(2.0e12 / 1024.0^4, digits=3)
+    end
+
+
+    @testset "the overview that a region prints" begin
+        c = Mera.createconstants()
+        run = Mera.InfoType()
+        run.boxlen = 48.0
+        run.scale  = Mera.createscales(c.kpc, c.mH, c.kpc / 1e5, c.mH * c.kpc^3, c)
+        printed(f, args...) = mktemp() do path, io
+            redirect_stdout(() -> f(run, args..., true), io)
+            close(io)
+            return read(path, String)
+        end
+        # up to version 1.12.1 a zero in the centre stopped with an UndefVarError
+        center = [24.0, 24.0, 0.0]
+        shown  = "center: [0.5, 0.5, 0.0] ==> [24.0 [kpc] :: 24.0 [kpc] :: 0.0 [kpc]]\n\ndomain:\n" *
+                 "xmin::xmax: 0.375 :: 0.625  \t==> 18.0 [kpc] :: 30.0 [kpc]\n"
+        text = printed(Mera.prepranges, center, 6.0, 0.0, :kpc)
+        @test startswith(text, shown) && endswith(text, "\n\nRadius: 6.0 [kpc]\n")
+        text = printed(Mera.prepranges, center, 6.0, 0.5, :kpc)
+        @test startswith(text, shown) && endswith(text, "\n\nRadius: 6.0 [kpc]\nHeight: 500.0 [pc]\n")
+        text = printed(Mera.prep_spherical_shellranges, center, 0.0, 6.0, :kpc)
+        @test startswith(text, shown)
+        @test endswith(text, "Inner radius: 0.0 [kpc]\nOuter radius: 6.0 [kpc]\nRadius diff: 6.0 [kpc]\n")
+        text = printed(Mera.prep_cylindrical_shellranges, center, 2.0, 6.0, 1.5, :kpc)
+        @test startswith(text, shown) && endswith(text, "Radius diff: 4.0 [kpc]\nHeight: 1.5 [kpc]\n")
+        limits = [-6.0, 6.0]
+        cuboid(info, verbose) = Mera.prepranges(info, :kpc, verbose, limits, limits, limits, center)
+        text = @test_logs (:warn, r"outside the simulation box") printed(cuboid)
+        @test startswith(text, shown) && endswith(text, "zmin::zmax: 0.0 :: 0.125  \t==> 0.0 [kpc] :: 6.0 [kpc]\n\n")
     end
 
     @testset "miscellaneous: viewmodule / skiplines / getunit" begin
@@ -427,6 +453,16 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test JLD2.load(dstf, "payload") == collect(1.0:16.0)
     end
 
+    @testset "a mera file is replaced only by a complete one" begin
+        dir = mktempdir(); name = "output_00001.jld2"; file = joinpath(dir, name)
+        write(file, "old")
+        stops(path) = (write(path, "half"); error("disk full"))
+        @test_throws ErrorException Mera._write_and_replace(stops, file)
+        @test read(file, String) == "old" && readdir(dir) == [name]
+        Mera._write_and_replace(path -> (write(path, "new"); write(path * ".meta.json", "{}")), file)
+        @test read(file, String) == "new" && readdir(dir) == [name, name * ".meta.json"]
+    end
+
     @testset "mera_convert: batch confirmation prompt" begin
         ind = mktempdir()
         jldopen(joinpath(ind, "output_00001.jld2"), "w") do f
@@ -506,6 +542,16 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         # converted (non-skipped) files round-trip
         @test JLD2.load(joinpath(outd, "output_00005.jld2"), "x") == fill(5.0, 8)
         @test JLD2.load(joinpath(outd, "output_00012.jld2"), "x") == fill(12.0, 8)
+
+        # the same folder for both: every file is converted in its place
+        stats = _du64_quietly() do
+            redirect_stdout(devnull) do
+                batch_convert_mera(ind, ind, 1, 12; show_confirmation=false, requested_threads=2,
+                                   safety_margin=1.0, skip_existing=false, sidecar=false)
+            end
+        end
+        @test stats["success"] == 12 && length(readdir(ind)) == 12
+        @test JLD2.load(joinpath(ind, "output_00007.jld2"), "x") == fill(7.0, 8)
     end
 
     @testset "mera_convert: interactive_mera_converter" begin
@@ -597,4 +643,45 @@ end  # outer testset
     @test okc isa Mera.ClumpDataType && length(okc.data) == 1   # clump at r≈0.2, z=0.05
     @test_throws ErrorException shellregion(cl, :cylinder; radius=[0.1, 0.4], height=0.2,
                                             center=[0., 0., 0.], range_unit=:standard, verbose=false)
+end
+
+@testset "the outputs of a run, and the runs of a folder (data-free)" begin
+    folder = mktempdir()
+    # an output is a folder output_NNNNN; without its info file it was not written completely
+    function output(run, n; complete=true)
+        out = mkpath(joinpath(folder, run, "output_" * lpad(n, 5, '0')))
+        complete && touch(joinpath(out, "info_" * lpad(n, 5, '0') * ".txt"))
+    end
+    mkpath(joinpath(folder, "a_no_simulation"))                      # no output: not a simulation
+    output("b_run", 3); output("b_run", 12); output("b_run", 13; complete=false)
+    mkpath(joinpath(folder, "b_run", "output_00003_copy"))           # these are no outputs either
+    mkpath(joinpath(folder, "b_run", "old_output_00001"))
+    touch(joinpath(folder, "b_run", "output_00014"))
+    mkpath(joinpath(folder, ".hidden", "output_00001"))
+    output("c_broken", 1; complete=false)
+    output("d_long_name", 7)
+
+    N = checkoutputs(joinpath(folder, "b_run"); verbose=false)
+    @test N.outputs == [3, 12] && N.miss == [13] && N.path == joinpath(folder, "b_run")
+    mode = Mera.verbose_mode
+    try
+        verbose(nothing)
+        @test capture_stdout(() -> checkoutputs(joinpath(folder, "b_run"))) == "Outputs - existing: 2 betw. 3:12 - missing: 1\n\n"
+        @test capture_stdout(() -> checkoutputs(joinpath(folder, "a_no_simulation"))) == "Outputs - 0\n\n"
+
+        # the simulations count from 1, in the printed list and in the result
+        sims = Dict()
+        text = capture_stdout(() -> (sims = checksimulations(folder)))
+        @test sort(collect(keys(sims))) == [1, 2, 3]
+        @test [sims[i].name for i in 1:3] == ["b_run", "c_broken", "d_long_name"]
+        @test sims[1].N.outputs == [3, 12] && sims[3].N.outputs == [7]
+        @test occursin("Sim 1 \tb_run      \t - Outputs - existing: 2 betw. 3:12 - missing: 1", text)
+        @test occursin("Sim 2 \tc_broken   \t - Outputs - existing: 0 - missing: 1", text)
+        @test occursin("no simulation data found", capture_stdout(() -> checksimulations(joinpath(folder, "a_no_simulation"))))
+        # `filternames` leaves folders out
+        fewer = checksimulations(folder; verbose=false, filternames=["b_run"])
+        @test [fewer[i].name for i in 1:2] == ["c_broken", "d_long_name"]
+    finally
+        verbose(mode)
+    end
 end

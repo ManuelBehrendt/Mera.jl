@@ -179,7 +179,7 @@ function _norm_frame(obj, center, range_unit)
     center = _as_center(center)
     c = prepboxcenter(obj.info, range_unit, center)
     tonorm(v) = range_unit === :standard ? Float64(v) :
-                Float64(v) / (obj.boxlen * getunit(obj.info, range_unit))
+                Float64(v) / (obj.boxlen * getunit(obj.info, :length, range_unit))
     return Float64[tonorm(c[1]), tonorm(c[2]), tonorm(c[3])], tonorm
 end
 
@@ -496,6 +496,20 @@ function _keeploop!(keep::Vector{Bool}, contains::C, xs, ys, zs, bl::Float64, in
     return keep
 end
 
+# The part of each cell of a moving mesh that lies inside, the cell taken as a ball of its volume. A
+# particle without a volume (stars, dark matter) is a point.
+function _ballfracloop!(frac::Vector{Float64}, contains::C, xs, ys, zs, volume, bl::Float64,
+                        inverse::Bool, nsub::Int) where {C}
+    @inbounds for i in eachindex(frac)
+        px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
+        v = Float64(volume[i])
+        f = isfinite(v) && v > 0 ? _sphere_fraction(contains, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl; n=nsub) :
+            contains(px, py, pz) ? 1.0 : 0.0
+        frac[i] = inverse ? 1.0 - f : f
+    end
+    return frac
+end
+
 # Hot loop behind a FUNCTION BARRIER: `cellfrac`/`contains` come out of `_prepare` as
 # non-concrete closures; passing them as parametric arguments lets Julia compile one
 # specialized loop per region type (≈10× over the dynamic-dispatch loop).
@@ -549,6 +563,30 @@ end
 
 const _CellData = Union{HydroDataType, GravDataType, RtDataType}
 
+# How often a cut cell of this level is halved on each side: `refine` times, or until its children are no larger
+# than `target`, a length in units of the box
+_refine_depth(level::Int, refine::Int, target::Nothing) = refine
+_refine_depth(level::Int, refine::Int, target::Float64) = clamp(ceil(Int, log2(1.0 / (target * 2^level))), 0, 10)
+
+# About how many cells the refinement of a boundary makes: the surface inside each cut cell and what lies behind it
+function _refined_cells(frac, keep, levels, refine::Int, target)
+    cells = 0.0
+    @inbounds for i in eachindex(frac)
+        keep[i] && frac[i] < 1.0 - 1e-12 && (cells += 1.5 * 4.0^_refine_depth(Int(levels[i]), refine, target))
+    end
+    return cells
+end
+
+# Too many cells for the memory are an error at once, not after many minutes
+function _check_refined_size(cells::Float64, columns::Int, what::AbstractString; room=2^30 * get_available_memory_gb())
+    bytes = 8 * (2columns + 6) * cells                   # the columns, their copy in the table and six lists
+    bytes <= room || throw(ArgumentError(
+        "subregion: $what makes about $(round(cells, sigdigits=2)) cells at the edge of the region, which need " *
+        "$(_human_bytes(bytes)). Free are $(_human_bytes(room)).\n" *
+        "  Ask for a larger size with `refine_to`, or for a few levels with `refine=2`."))
+    return nothing
+end
+
 """
     subregion(data, region; split=true, inverse=false, nsub=8, refine=0, refine_to=nothing,
               verbose=true) -> same type as data
@@ -581,7 +619,8 @@ gravity, RT, particle, clump and sink data.
   edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
   boundary cell; 2 or 3 is usually enough.
 - `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger
-  than this, e.g. the `pxsize` of a later map. Not together with `refine`.
+  than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not
+  fit into the memory, either keyword is an error before any work.
 - `verbose::Bool = true`: print what is selected.
 
 # Returns
@@ -616,7 +655,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # target child size in the normalised [0,1] frame (same frame as cellsize = 1/2^level)
     tnorm = refine_to === nothing ? nothing :
             refine_to isa AbstractVector ?
-                Float64(refine_to[1]) * getunit(obj.info, Symbol(refine_to[2])) / obj.boxlen :
+                Float64(refine_to[1]) / getunit(obj.info, :length, Symbol(refine_to[2])) / obj.boxlen :
                 Float64(refine_to) / obj.boxlen
     tnorm !== nothing && tnorm <= 0 && error("subregion: `refine_to` must be a positive length.")
     cellfrac, contains = _prepare(region, obj; nsub=nsub)
@@ -672,6 +711,8 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     end
     # geometric boundary refinement: replace straddling cells by their octree children,
     # recursing up to `refine` levels; interior children stop, exterior children vanish
+    how = tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)"
+    _check_refined_size(_refined_cells(frac, keep, lvl, refine, tnorm), length(cols), how)
     CT = eltype(cxv); LT = eltype(lvl)
     idxmap = Int[]; cxn = CT[]; cyn = CT[]; czn = CT[]; lvln = LT[]; fracn = Float64[]
     # `pscale` carries any fraction the parent cell already had from an earlier split cut; the
@@ -695,12 +736,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     end
     @inbounds for i in 1:nrows
         keep[i] || continue
-        d = 0
-        if frac[i] < 1.0 - 1e-12
-            # fixed depth, or per-cell depth so children reach the requested target size
-            d = tnorm === nothing ? refine :
-                clamp(ceil(Int, log2(1.0 / (tnorm * 2^Int(lvl[i])))), 0, 10)
-        end
+        d = frac[i] < 1.0 - 1e-12 ? _refine_depth(Int(lvl[i]), refine, tnorm) : 0
         emit!(i, Int(cxv[i]), Int(cyv[i]), Int(czv[i]), Int(lvl[i]), frac[i], d,
               prior === nothing ? 1.0 : prior[i])
     end
@@ -713,8 +749,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # cellsize would otherwise be read as boxlen/2^lmax for every row)
     isempty(lvln) || (out.lmax = max(out.lmax, Int(maximum(lvln))))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ",
-                tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)", ")")
+        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ", how, ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
     end
     _coverage_hint(length(newdata), nrows, _region_unit(region), "cells"; whole=false, verbose=verbose)
@@ -724,96 +759,50 @@ end
 function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
                    inverse::Bool=false, nsub::Int=8, verbose::Bool=true)
     verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
+    split || return _points_inside(obj, region, "particles"; inverse, verbose)
+
     # `split` needs a cell size: only gas cells carry :volume. Point particles (DM, stars) have no
     # extent, so the in/out test on their position is already exact and split is meaningless.
-    if split && !(:volume in propertynames(IndexedTables.columns(obj.data)))
-        throw(ArgumentError("subregion(particles; split=true) needs a :volume column to size each " *
-                            "cell (AREPO/GADGET gas). Point particles have no extent — use split=false."))
-    end
-    data = obj.data; bl = obj.boxlen
-    xs = IndexedTables.select(data, :x); ys = IndexedTables.select(data, :y); zs = IndexedTables.select(data, :z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data)
-    if split
-        Vc = IndexedTables.select(data, :volume)
-        frac = Vector{Float64}(undef, nrows)
-        blf = Float64(bl)
-        @inbounds for i in 1:nrows
-            px = xs[i]/blf; py = ys[i]/blf; pz = zs[i]/blf
-            rr = (3.0 * Float64(Vc[i]) / (4π)) ^ (1/3) / blf        # r_eff, normalised
-            f = _sphere_fraction(contains, px, py, pz, rr; n=nsub)
-            frac[i] = inverse ? 1.0 - f : f
-        end
-        keep = frac .> 1e-12
-        cols = IndexedTables.columns(data)
-        kept = map(c -> c[keep], cols)
-        newdata = IndexedTables.table(merge(kept, (fraction = frac[keep],));
-                                      pkey = collect(IndexedTables.pkeynames(data)))
-        if verbose
-            println("Region: ", nameof(typeof(region)), "  (particles, split)")
-            println("Selected particles: ", count(keep), " / ", nrows,
-                    "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
-        end
-        _coverage_hint(count(keep), nrows, _region_unit(region), "particles";
-                       whole=all(>=(1.0), frac), verbose=verbose)
-        return _copy_with_data(obj, newdata)
-    end
-    keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
+    cols = IndexedTables.columns(obj.data)
+    :volume in propertynames(cols) || throw(ArgumentError(
+        "subregion(particles; split=true) needs a :volume column to size each " *
+        "cell (AREPO/GADGET gas). Point particles have no extent, use split=false."))
+    _, contains = _prepare(region, obj)
+    nrows = length(obj.data)
+    frac = Vector{Float64}(undef, nrows)
+    _ballfracloop!(frac, contains, cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
+    :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
+    inside = frac .> 1e-12
+    newdata = IndexedTables.table(merge(map(c -> c[inside], cols), (fraction = frac[inside],));
+                                  pkey = collect(IndexedTables.pkeynames(obj.data)))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (particles)")
-        println("Selected particles: ", count(keep), " / ", nrows)
+        println("Region: ", nameof(typeof(region)), "  (particles, split)")
+        println("Selected particles: ", length(newdata), " / ", nrows,
+                "   partial cells: ", count(f -> 1e-12 < f < 1 - 1e-12, frac))
     end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "particles"; verbose=verbose)
+    _coverage_hint(length(newdata), nrows, _region_unit(region), "particles";
+                   whole=all(>=(1.0), frac), verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 
-function subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true)
-    verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
-    data = obj.data; bl = obj.boxlen          # clumps are points at their peak position (code units)
-    xs = IndexedTables.select(data, :peak_x); ys = IndexedTables.select(data, :peak_y); zs = IndexedTables.select(data, :peak_z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data); keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
-    if verbose
-        println("Region: ", nameof(typeof(region)), "  (clumps)")
-        println("Selected clumps: ", count(keep), " / ", nrows)
-    end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "clumps"; verbose=verbose)
-    return _copy_with_data(obj, newdata)
-end
+# clumps lie at their peak
+subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
+    _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
+subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
+    _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
 
-
-function subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true)
-    verbose = checkverbose(verbose)
-    _, contains = _prepare(region, obj)
-    data = obj.data; bl = obj.boxlen          # a sink is a point at :x, :y, :z (code units)
-    xs = IndexedTables.select(data, :x); ys = IndexedTables.select(data, :y); zs = IndexedTables.select(data, :z)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data); keep = Vector{Bool}(undef, nrows)
-    _keeploop!(keep, contains, xs, ys, zs, Float64(bl), inverse,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[keep], cols); pkey = collect(IndexedTables.pkeynames(data)))
+# points have no extent, they are inside or outside
+function _points_inside(obj, region, what::AbstractString; inverse::Bool, verbose::Bool)
+    keep = getmask(obj, region)
+    inverse && (keep = .!keep)
+    data = obj.data
+    newdata = IndexedTables.table(map(c -> c[keep], IndexedTables.columns(data));
+                                  pkey = collect(IndexedTables.pkeynames(data)))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (sinks)")
-        println("Selected sinks: ", count(keep), " / ", nrows)
+        println("Region: ", nameof(typeof(region)), "  ($what)")
+        println("Selected $what: ", length(newdata), " / ", length(data))
     end
-    _coverage_hint(count(keep), nrows, _region_unit(region), "sinks"; verbose=verbose)
+    _coverage_hint(length(newdata), length(data), _region_unit(region), what; verbose=verbose)
     return _copy_with_data(obj, newdata)
 end
 

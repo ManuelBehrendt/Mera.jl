@@ -28,6 +28,14 @@ function _edges_by_step(lo::Float64, hi::Float64, Δ::Float64)
     length(e) < 2 ? [lo, hi] : e
 end
 
+# A range for data that hold one value: about `width` wide, with the value in the middle of a bin, so
+# that rounding noise does not spread it over two.
+function _range_around(value, width, n::Int, binsize)
+    step, bins = binsize === nothing ? (width / n, n) : (Float64(binsize), ceil(Int, width / binsize))
+    lo = value - (cld(bins, 2) - 0.5) * step
+    return lo, lo + bins * step
+end
+
 # bin edges: linear, :log (low edge clamped to smallest positive), or :equal (quantile-spaced, so
 # every bin holds ~the same number of points). `binsize` (opt-in) sets a fixed bin WIDTH instead of a
 # count: in xunit for linear, a dex (log10) step for :log, and disallowed for :equal.
@@ -70,6 +78,9 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
         lo, hi = Float64(rng[1]), Float64(rng[2])
         (isfinite(lo) && isfinite(hi)) || throw(ArgumentError("binning range must be finite (got lo=$lo, hi=$hi)"))
     end
+    # One value everywhere up to rounding (uniform density, isothermal gas) gets a range around it, not
+    # bins that divide the rounding noise. A wave with an amplitude of 1e-6 keeps its own range.
+    one_value(lo, hi) = rng === nothing && hi - lo <= 1e-10 * max(abs(lo), abs(hi))
     if scale === :log
         if lo <= 0                                   # clamp low edge to the smallest positive value
             pos = filter(x -> isfinite(x) && x > 0, v)
@@ -78,8 +89,7 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
             _log_drop_note(v, name, verbose)
         end
         hi <= 0 && throw(ArgumentError("log-scale upper bound must be positive (got $hi)"))
-        # every value the same (uniform initial conditions): one dex around it, so it lands in a bin
-        rng === nothing && hi == lo && ((lo, hi) = (lo / sqrt(10.0), hi * sqrt(10.0)))
+        one_value(lo, hi) && ((lo, hi) = 10.0 .^ _range_around(log10(lo), 1.0, n, binsize))
         hi <= lo && throw(ArgumentError("log-scale range is empty: lo=$lo ≥ hi=$hi"))
         e = binsize === nothing ? collect(10.0 .^ range(log10(lo), log10(hi), length=n+1)) :
                                   10.0 .^ _edges_by_step(log10(lo), log10(hi), Float64(binsize))   # binsize = dex step
@@ -103,25 +113,21 @@ function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing
     scale in (:linear,) || throw(ArgumentError("scale must be :linear, :log or :equal (got :$scale)"))
     # strictly-increasing range (the :log branch guards its own at line 41); a reversed/degenerate
     # linear range would otherwise build collapsed or decreasing edges and silently mis-bin.
-    if rng === nothing && hi == lo                 # every value the same: a range centred on it
-        δ = lo == 0 ? 0.5 : 0.5 * abs(lo)
-        lo, hi = lo - δ, hi + δ
-    end
+    one_value(lo, hi) && ((lo, hi) = _range_around(lo, lo == 0 ? 1.0 : abs(lo), n, binsize))
     hi > lo || throw(ArgumentError("binning range requires lo < hi (got lo=$lo, hi=$hi)"))
     binsize === nothing && return collect(range(lo, hi, length=n+1))
     return _edges_by_step(lo, hi, Float64(binsize))             # binsize = width in xunit
 end
 
 # resolve a `binsize` that may be a scalar (in the axis unit) or a self-describing (value, :unit)
-# tuple into a scalar width in the axis unit `axunit`. A (value,:unit) tuple is invalid for :log
-# (a dex step is dimensionless). Returns `nothing` when no binsize was given.
-function _resolve_binsize(bs, info, axunit::Symbol, scale::Symbol)
+# tuple into a scalar width in the unit `axunit` of the quantity `axis`. A (value,:unit) tuple is invalid
+# for :log (a dex step is dimensionless). Returns `nothing` when no binsize was given.
+function _resolve_binsize(bs, info, axis::Symbol, axunit::Symbol, scale::Symbol)
     bs === nothing && return nothing
     if (bs isa Tuple || bs isa AbstractVector) && length(bs) == 2 && !(bs[2] isa Real)
         scale === :log && throw(ArgumentError("a :log binsize is a dimensionless dex step — pass a scalar, not a (value,:unit) tuple"))
         Float64(bs[1]) > 0 || throw(ArgumentError("binsize must be > 0 (got $(bs[1]))"))
-        gu(u) = u === :standard ? 1.0 : getunit(info, u)
-        return Float64(bs[1]) * gu(axunit) / gu(Symbol(bs[2]))
+        return Float64(bs[1]) * getunit(info, axis, axunit) / getunit(info, axis, Symbol(bs[2]))
     end
     Float64(bs) > 0 || throw(ArgumentError("binsize must be > 0 (got $bs)"))
     return Float64(bs)
@@ -275,14 +281,15 @@ function _bin_quantiles(y, w, m, qs)
     k == 0 && return (NaN, fill(NaN, nq))
     if k < nm; resize!(ys, k); resize!(ws, k); end
     p = sortperm(ys)
-    tot = 0.0; @inbounds for i in 1:k; tot += ws[i]; end
+    tot = foldl(+, ws)
     tot <= 0 && (v = ys[p[1]]; return (v, fill(v, nq)))
     cw = Vector{Float64}(undef, k); acc = 0.0
     @inbounds for i in 1:k; acc += ws[p[i]]; cw[i] = acc; end
-    qval(q) = @inbounds ys[p[clamp(searchsortedfirst(cw, q*tot), 1, k)]]
-    out = Vector{Float64}(undef, nq); @inbounds for j in 1:nq; out[j] = qval(qs[j]); end
-    return (qval(0.5), out)
+    return (_at_quantile(ys, p, cw, tot, 0.5), [_at_quantile(ys, p, cw, tot, q) for q in qs])
 end
+
+# the first of the values `ys`, in the order `p`, whose cumulative weight `cw` reaches the part `q` of the total
+_at_quantile(ys, p, cw, tot, q) = ys[p[clamp(searchsortedfirst(cw, q * tot), 1, length(p))]]
 
 # per-bin weighted statistics of ONE value field over precomputed bin members. Always returns the
 # weighted mean/std/sem/min/max/median/quantiles plus the weighted shape moments skewness & (excess)
@@ -400,13 +407,29 @@ _weights(dataobject, weight::Symbol, n, unit::Symbol=:standard) =
 _weights(dataobject, weight::AbstractVector, n, unit::Symbol=:standard) =
     length(weight) == n ? Float64.(collect(weight)) :
     throw(ArgumentError("weight vector length $(length(weight)) ≠ data length $n"))
+# The unit of the summed weight. A count and a vector of the caller have none.
+_weight_unit(weight, unit::Symbol) = weight isa Symbol && weight !== :none ? _unit_name(weight, unit) : unit
+# The unit of the sum in a profile without a yvar, where the sum is the result. A `unit` that does not fit the
+# weight (:nH for a mass, meant for the axis or shared with other calls) has nothing to act on.
+function _sum_unit(weight, unit::Symbol)
+    (unit === :standard || weight === :none || !(weight isa Symbol)) && return :standard
+    try
+        _check_unit_dimension(weight, unit)
+        return unit
+    catch e
+        e isa ArgumentError || rethrow()
+    end
+    hint(:profile_unit, "a profile without a yvar sums :$weight, and unit=:$unit is no unit of it.",
+         "The sum is in code units. For the axis use xunit=:$unit; weight_unit is the unit of the sum.")
+    return :standard
+end
 # provenance label for the returned `weight` field (don't embed a whole weight vector)
 _wprov(weight) = weight isa AbstractVector ? :vector : weight
 
 """
     profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
-            xunit=:standard, unit=:standard, center=[:bc], range_unit=:standard,
+            xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
             quantiles=[0.16, 0.5, 0.84], mask=[false],
             bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 
@@ -423,7 +446,11 @@ profiles are not available for clump data.)
   `range_unit` is accepted as a back-compat alias of `center_unit`.
 * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is
   `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit`
-  set the x-axis / `yvar` field units.
+  set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give
+  each its own, and `unit` in the result is then a list in the order of the fields.
+* `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by
+  default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and
+  `unit` does the same.
 * `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every
   bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is
   base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is
@@ -455,41 +482,49 @@ Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²
 `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments
 `skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.)
 Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`,
-`weight`) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+`weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
+were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 """
 function profile(dataobject, xvar::Symbol, yvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, normalize::Symbol=:none, statistic=nothing,
-        xunit::Symbol=:standard, unit::Symbol=:standard, center=[:bc], range_unit::Symbol=:standard,
-        center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
+        xunit::Symbol=:standard, unit::Symbol=:standard, weight_unit::Symbol=:standard, center=[:bc],
+        range_unit::Symbol=:standard, center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
     _check_binning_not_empty(dataobject, "profile")
+    xunit, weight_unit = _unit_name(xvar, xunit), _weight_unit(weight, weight_unit)
+    if yvar === nothing                                      # the sum is the result, and `unit` its unit
+        unit = weight_unit = weight_unit === :standard ? _sum_unit(weight, _weight_unit(weight, unit)) : weight_unit
+    end
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
-    bsz = _resolve_binsize(binsize, dataobject.info, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
+    bsz = _resolve_binsize(binsize, dataobject.info, xvar, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
     x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
-    w = _weights(dataobject, weight, length(x))
+    w = _weights(dataobject, weight, length(x), weight_unit)
+    weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
     skip = check_mask(dataobject, mask, false)
     sel = skip ? trues(length(x)) : collect(Bool.(mask))
     x = x[sel]; w = w[sel]
     if yvar isa AbstractVector || yvar isa Tuple             # multiple value fields in one pass
         yvars = Symbol.(collect(yvar))
-        ys = [Float64.(getvar(dataobject, yv, unit, center=center, center_unit=cu))[sel] for yv in yvars]
+        units = [_unit_name(yv, unit) for yv in yvars]       # :SI and :cgs are a unit of its own for each field
+        ys = [Float64.(getvar(dataobject, yv, u, center=center, center_unit=cu))[sel] for (yv, u) in zip(yvars, units)]
         res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                          binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
                          xname=xvar, verbose=checkverbose(true))
-        return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvars, xunit=xunit, unit=unit, source=:data,
-                           info=dataobject.info))
+        return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvars, xunit=xunit,
+                           unit=allequal(units) ? first(units) : units, source=:data, info=dataobject.info))
     end
+    yvar === nothing || (unit = _unit_name(yvar, unit))
     y = yvar === nothing ? nothing :
         Float64.(getvar(dataobject, yvar, unit, center=center, center_unit=cu))[sel]
     res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                      binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
                      xname=xvar, verbose=checkverbose(true))
-    return merge(res, (weight=_wprov(weight), xvar=xvar, yvar=yvar, xunit=xunit, unit=unit, source=:data,
-                       info=dataobject.info))
+    return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvar, xunit=xunit,
+                       unit=unit, source=:data, info=dataobject.info))
 end
 
 # validate the bootstrap request and build a seeded RNG (deterministic), or `nothing` when off.
@@ -500,8 +535,8 @@ function _bootstrap_rng(nboot::Int, ci::Symbol, seed::Int)
     return MersenneTwister(seed)
 end
 
-# physical-per-code factor for a length unit on a map (:standard → 1)
-_lenfac(scale, u::Symbol) = u === :standard ? 1.0 : Float64(getfield(scale, u))
+# The unit of a map as `projection` recorded it
+_unit_of_map(m::DataMapsType, var::Symbol) = isdefined(m, :maps_unit) ? get(m.maps_unit, var, :standard) : :standard
 
 """
     profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -535,20 +570,21 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
     ru  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
-    bsz = _resolve_binsize(binsize, m.info, xunit, scale)
     haskey(m.maps, var) || throw(ArgumentError("map has no variable :$var (have $(collect(keys(m.maps))))"))
+    axis = xvar in (:r, :x, :y) ? :length : xvar
+    xunit = axis === :length ? _unit_name(:length, xunit) : _unit_of_map(m, xvar)     # a map has its unit already
+    bsz = _resolve_binsize(binsize, m.info, axis, xunit, scale)
     A = m.maps[var]; nx, ny = size(A); yv = vec(Float64.(A))
     if xvar in (:r, :x, :y)
-        # Use the OBJECT-centred frame `cextent` (data-centre-relative for axis maps; pivot-relative
-        # for off-axis maps, where it equals `extent`). The reference centre then defaults to the
-        # object centre [0,0] — NOT the FOV midpoint, which is the object centre only for a symmetric
-        # axis-aligned FOV and is wrong for asymmetric or off-axis maps.
+        # Use the OBJECT-centred frame `cextent`, measured from the `center` of the map. The reference
+        # centre then defaults to the object centre [0,0] — NOT the FOV midpoint, which is the object
+        # centre only for a symmetric FOV.
         px = m.pixsize; ce = m.cextent; x0 = ce[1]; y0 = ce[3]
-        cu = ru === :standard ? 1.0 : getunit(m.info, ru)
+        cu = getunit(m.info, :length, ru)
         cc = center === nothing ? nothing : _as_center(center)
         cx, cy = cc === nothing ? (0.0, 0.0) : (cc[1]/cu, cc[2]/cu)
         xs = [x0 + (i-0.5)*px for i in 1:nx]; ys = [y0 + (j-0.5)*px for j in 1:ny]
-        f = _lenfac(m.scale, xunit)                       # code-length → xunit
+        f = getunit(m.info, :length, xunit)               # code-length → xunit
         xv = xvar === :r ? [sqrt((xs[i]-cx)^2 + (ys[j]-cy)^2)*f for j in 1:ny for i in 1:nx] :
              xvar === :x ? [(xs[i]-cx)*f for j in 1:ny for i in 1:nx] :
                            [(ys[j]-cy)*f for j in 1:ny for i in 1:nx]
@@ -567,10 +603,8 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                      binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
                      xname=xvar, verbose=checkverbose(true))
-    # carry the mapped variable's unit (from the projection) so the return matches data-`profile`'s
-    # contract, which also reports `unit`.
-    munit = isdefined(m, :maps_unit) ? get(m.maps_unit, var, :standard) : :standard
-    return merge(res, (var=var, xvar=xvar, weight=_wprov(weight), xunit=xunit, unit=munit, source=:map,
+    # `unit` is the unit of the map, as the data method reports that of its yvar
+    return merge(res, (var=var, xvar=xvar, weight=_wprov(weight), xunit=xunit, unit=_unit_of_map(m, var), source=:map,
                        info=m.info))
 end
 
@@ -604,6 +638,9 @@ also returns a per-bin weighted `quantiles` array (`nbx × nby × length(quantil
     With `weight=:none` the returned `weight_unit` is `:count` (`H` counts cells), and with a
     caller-supplied weight vector it is `:unknown` (the unit is whatever you passed in).
 
+`xunit`, `yunit`, `cunit` and `weight_unit` take the name of a unit, or `:SI` or `:cgs` for the unit of
+each quantity in that system.
+
 # Returns
 A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed-weight grid),
 `xvar`/`yvar`, `weight`, `weight_unit`, `xunit`/`yunit`, and `source=:data`. With `normalize`, also
@@ -623,8 +660,10 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
         verbose::Bool=true)    # nothing to print, accepted as in the other Mera functions
     _check_binning_not_empty(dataobject, "phase")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
-    xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)   # physical bin widths → axis units
-    ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)
+    xunit, yunit, weight_unit = _unit_name(xvar, xunit), _unit_name(yvar, yunit), _weight_unit(weight, weight_unit)
+    cvar === nothing || (cunit = _unit_name(cvar, cunit))
+    xbsz = _resolve_binsize(xbinsize, dataobject.info, xvar, xunit, xscale)   # physical bin widths → axis units
+    ybsz = _resolve_binsize(ybinsize, dataobject.info, yvar, yunit, yscale)
     nbx, nby = nbins isa Tuple ? (nbins[1], nbins[2]) : (nbins, nbins)
     x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
     y = Float64.(getvar(dataobject, yvar, yunit, center=center, center_unit=cu))
@@ -873,6 +912,7 @@ function velocitydispersion(dataobject; rvar::Symbol=:r_cylinder,
         thermal::Bool=false, mu::Union{Real,Symbol}=:auto, Tvar::Symbol=:T_rt)
     comps = Symbol.(collect(components))
     length(comps) >= 1 || throw(ArgumentError("need at least one velocity component"))
+    vunit, xunit = _unit_name(:velocity, vunit), _unit_name(rvar, xunit)
     p = profile(dataobject, rvar, comps; weight=weight, unit=vunit, nbins=nbins, xrange=xrange,
                 scale=scale, binsize=binsize, center=center, range_unit=range_unit,
                 center_unit=center_unit, xunit=xunit, mask=mask)
@@ -936,7 +976,7 @@ end
 function _thermal_sigma(info, T_K, mu, vunit::Symbol)
     kB = info.constants.kB; mH = info.constants.mH          # erg/K, g
     cms_to_vunit = vunit === :standard ? 1.0 :
-                   getunit(info, vunit) / getunit(info, :cm_s)   # physical cm/s → vunit
+                   getunit(info, :velocity, vunit) / getunit(info, :cm_s)   # physical cm/s → vunit
     muv = mu isa Real ? fill(Float64(mu), length(T_K)) : collect(Float64, mu)
     return [ (isfinite(T_K[i]) && T_K[i] > 0 && isfinite(muv[i]) && muv[i] > 0) ?
              sqrt(kB * T_K[i] / (muv[i] * mH)) * cms_to_vunit : NaN for i in eachindex(T_K) ]
@@ -949,14 +989,19 @@ end
 # the mean gas.
 _mu_is_auto(mu) = mu === :auto
 
-# subtract the per-patch weighted mean of `val`: returns the residual val - ⟨val⟩_patch (one pass).
-function _patch_residual(val, w, pid)
-    s = Dict{Int,Float64}(); ws = Dict{Int,Float64}()
-    @inbounds for i in eachindex(val)
-        s[pid[i]]  = get(s,  pid[i], 0.0) + w[i]*val[i]
-        ws[pid[i]] = get(ws, pid[i], 0.0) + w[i]
+# Numbers 1, 2, 3, … for the different values in `ids`, in the order they appear, and how many there are
+function _numbered(ids)
+    number = Dict{Int,Int}()
+    return [get!(number, id, length(number) + 1) for id in ids], length(number)
+end
+
+# The sum of q·w over the cells of each patch
+function _patch_sums(q, w, patch, npatches::Int)
+    sums = zeros(npatches)
+    @inbounds for i in eachindex(q, w, patch)
+        sums[patch[i]] += q[i] * w[i]
     end
-    return [val[i] - s[pid[i]]/ws[pid[i]] for i in eachindex(val)]
+    return sums
 end
 
 """
@@ -998,9 +1043,10 @@ function localdispersion(dataobject; patchsize=[500.0, :pc],
     cu    = center_unit === nothing ? range_unit : center_unit
     comps = Symbol.(collect(components))
     info  = dataobject.info
+    vunit = _unit_name(:velocity, vunit)
     # patch size as a scalar in code length units (accept [value,:unit] or a plain code-unit scalar)
     plen = (patchsize isa Tuple || patchsize isa AbstractVector) && length(patchsize) == 2 ?
-           Float64(patchsize[1]) / (patchsize[2] === :standard ? 1.0 : getunit(info, Symbol(patchsize[2]))) :
+           Float64(patchsize[1]) / getunit(info, :length, Symbol(patchsize[2])) :
            Float64(patchsize)
     plen > 0 || throw(ArgumentError("patchsize must be > 0"))
 
@@ -1011,21 +1057,23 @@ function localdispersion(dataobject; patchsize=[500.0, :pc],
     cs = Float64.(getvar(dataobject, :cs, vunit))
     # per-cell μ only when it is actually needed, so a fixed μ costs no extra pass
     muc = _mu_is_auto(mu) ? Float64.(getvar(dataobject, :mu)) : Float64[]
-    w  = _weights(dataobject, weight, length(xc))
+    weights = _weights(dataobject, weight, length(xc))
     skip = check_mask(dataobject, mask, false)
     sel  = skip ? trues(length(xc)) : collect(Bool.(mask))
-    keep = sel .& (w .> 0) .& isfinite.(cs) .& (cs .> 0)
+    keep = sel .& (weights .> 0) .& isfinite.(cs) .& (cs .> 0)
     for v in vs; keep .&= isfinite.(v); end
     n_cell = count(keep)
     n_cell == 0 && throw(ArgumentError("localdispersion: no cells pass the selection"))
     vs = [v[keep] for v in vs]; xc = xc[keep]; yc = yc[keep]
-    Tc = Tc[keep]; cs = cs[keep]; w = w[keep]
+    Tc = Tc[keep]; cs = cs[keep]; w = weights[keep]
     isempty(muc) || (muc = muc[keep])
     W = sum(w); n_eff = W^2 / sum(w .^ 2)
 
-    # patch id on the (x,y) grid; 100003 is a prime stride to avoid id collisions between rows
-    pid = floor.(Int, xc ./ plen) .* 100003 .+ floor.(Int, yc ./ plen)
-    res = [_patch_residual(v, w, pid) for v in vs]                 # de-streamed residual per component
+    # patches on the (x,y) grid; 100003 is a prime stride to avoid id collisions between rows
+    patch, npatches = _numbered(floor.(Int, xc ./ plen) .* 100003 .+ floor.(Int, yc ./ plen))
+    in_patches(q) = _patch_sums(q, w, patch, npatches)
+    accW = in_patches(ones(length(w)))
+    res  = [v .- (in_patches(v) ./ accW)[patch] for v in vs]       # de-streamed residual per component
     σ2  = [sum(w .* r .^ 2) / W for r in res]                      # mass-weighted residual variances
     σcomp = sqrt.(max.(σ2, 0.0))
     ncomp = length(comps)
@@ -1039,29 +1087,17 @@ function localdispersion(dataobject; patchsize=[500.0, :pc],
     mach = csw > 0 ? σ1d / csw : NaN
 
     # per-patch dispersions → region-to-region percentile spread (error bars)
-    acc3 = Dict{Int,Float64}(); accz = Dict{Int,Float64}(); accip = Dict{Int,Float64}()
-    accT = Dict{Int,Float64}(); acccs = Dict{Int,Float64}(); accW = Dict{Int,Float64}(); accN = Dict{Int,Int}()
-    accmu = Dict{Int,Float64}()
-    @inbounds for i in eachindex(pid)
-        k = pid[i]; wi = w[i]
-        ri2 = 0.0; for kk in 1:ncomp; ri2 += res[kk][i]^2; end
-        acc3[k]  = get(acc3, k, 0.0)  + wi*ri2
-        accz[k]  = get(accz, k, 0.0)  + wi*res[end][i]^2
-        ip2 = 0.0; for kk in 1:ncomp-1; ip2 += res[kk][i]^2; end
-        accip[k] = get(accip, k, 0.0) + wi*ip2
-        accT[k]  = get(accT, k, 0.0)  + wi*Tc[i]
-        acccs[k] = get(acccs, k, 0.0) + wi*cs[i]
-        isempty(muc) || (accmu[k] = get(accmu, k, 0.0) + wi*muc[i])
-        accW[k]  = get(accW, k, 0.0)  + wi
-        accN[k]  = get(accN, k, 0)    + 1
-    end
+    cells  = zeros(Int, npatches); foreach(p -> cells[p] += 1, patch)
+    acc_v2 = [in_patches(r .^ 2) for r in res]
+    accT, acccs = in_patches(Tc), in_patches(cs)
+    accmu  = isempty(muc) ? muc : in_patches(muc)
     pσ = Float64[]; pM = Float64[]; pA = Float64[]; pw = Float64[]
-    for k in keys(accW)
-        accN[k] >= min_cells_per_patch || continue
+    for k in 1:npatches
+        cells[k] >= min_cells_per_patch || continue
         Wk = accW[k]
-        s1d = sqrt(max(acc3[k]/Wk/ncomp, 0.0))
-        szk = sqrt(max(accz[k]/Wk, 0.0))
-        sipk = ncomp >= 2 ? sqrt(max(accip[k]/Wk/(ncomp-1), 0.0)) : NaN
+        s1d = sqrt(max(sum(a[k] for a in acc_v2)/Wk/ncomp, 0.0))
+        szk = sqrt(max(acc_v2[end][k]/Wk, 0.0))
+        sipk = ncomp >= 2 ? sqrt(max(sum(a[k] for a in acc_v2[1:end-1])/Wk/(ncomp-1), 0.0)) : NaN
         Tk = accT[k]/Wk; csk = acccs[k]/Wk
         muk = isempty(muc) ? muw : accmu[k]/Wk
         sthk = thermal ? _thermal_sigma(info, [Tk], muk, vunit)[1] : 0.0
@@ -1218,9 +1254,10 @@ function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=no
         weight_unit::Symbol=:standard)
     _check_binning_not_empty(dataobject, "profile3d")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
-    xbsz = _resolve_binsize(xbinsize, dataobject.info, xunit, xscale)
-    ybsz = _resolve_binsize(ybinsize, dataobject.info, yunit, yscale)
-    zbsz = _resolve_binsize(zbinsize, dataobject.info, zunit, zscale)
+    weight_unit = _weight_unit(weight, weight_unit)
+    xbsz = _resolve_binsize(xbinsize, dataobject.info, xvar, xunit, xscale)
+    ybsz = _resolve_binsize(ybinsize, dataobject.info, yvar, yunit, yscale)
+    zbsz = _resolve_binsize(zbinsize, dataobject.info, zvar, zunit, zscale)
     nb = nbins isa Tuple ? (nbins[1], nbins[2], nbins[3]) : (nbins, nbins, nbins)
     x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
     y = Float64.(getvar(dataobject, yvar, yunit, center=center, center_unit=cu))

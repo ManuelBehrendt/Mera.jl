@@ -191,6 +191,25 @@ end
         @test occursin("coolrate", err) && occursin("GFM_CoolingRate", err)
     end
 
+    @testset "gas particles use the adiabatic index of their run" begin
+        info = _zoom_info(); sc = info.scale
+        rho, u = [1.0, 2.0, 5.0], [3.0, 0.5, 7.0]
+        gas = _zoom_particles(info; x=fill(0.5,3), y=fill(0.5,3), z=fill(0.5,3),
+                              rho=rho, mass=rho, u=u, coolrate=fill(-1e-23, 3))
+        # p/(ρu), c_s²/u for a monatomic, a diatomic and an isothermal gas (:u is then c_s²);
+        # an object without an index (0, as in old Mera files) counts as monatomic
+        for (γ, p_ρu, cs2_u) in ((5/3, 2/3, 10/9), (1.4, 0.4, 0.56), (1.0, 1.0, 1.0), (0.0, 2/3, 10/9))
+            info.gamma = γ
+            @test getvar(gas, :p) ≈ p_ρu .* rho .* u                    rtol=1e-14
+            @test getvar(gas, :cs) ≈ sqrt.(cs2_u .* u)                  rtol=1e-14
+            @test getvar(gas, :T, :K) ≈ p_ρu .* u .* sc.K               rtol=1e-14   # μ of the object
+            @test getvar(gas, :l_cool, :cm) ≈
+                  sqrt.(cs2_u .* u) .* sc.cm_s .* getvar(gas, :t_cool, :s)  rtol=1e-12
+            # the thermal energy m·u; an isothermal gas has none
+            γ == 1 ? (@test_throws "γ = 1.0" getvar(gas, :etherm)) : (@test getvar(gas, :etherm, :erg) ≈ rho .* u .* sc.erg rtol=1e-14)
+        end
+    end
+
     # ==========================================================================
     # bulk_velocity + vcenter= — `center=` fixes the origin, `vcenter=` the frame
     # ==========================================================================
@@ -349,6 +368,16 @@ end
         @test_throws ErrorException getvar(p, :lz; vcenter=[1.0, 2.0])          # not 3 components
         @test_throws ErrorException getvar(p, :lz; vcenter=[NaN, 0.0, 0.0])     # non-finite
 
+        @test_throws ":bulk is not known. Give :auto" getvar(p, :lz; vcenter=:bulk)
+
+        # a frame that differs from place to place, with a mask: first the frame, then the selection
+        flow(x, y, z) = (y, -x, 2z)
+        still = getvar(p, :vx, :km_s; vcenter=flow)
+        @test still ≈ (getvar(p, :vx) .- getvar(p, :y)) .* info.scale.km_s
+        sel = isodd.(1:length(p.data))
+        @test getvar(p, :vx, :km_s; vcenter=flow, mask=sel) == still[sel]
+        @test getvar(p, :vz, :km_s; vcenter=flow, vunit=:km_s) ≈ getvar(p, :vz, :km_s) .- 2 .* getvar(p, :z)
+
         # an object with no velocity columns must say so, not quietly do nothing
         novel = _zoom_particles(info; x=[0.5,0.6], y=[0.5,0.5], z=[0.5,0.5], mass=[1.0,1.0])
         @test_throws ErrorException getvar(novel, :mass; vcenter=[1.,0.,0.])
@@ -363,6 +392,7 @@ end
         Mera.reset_hints()
         out = capture_stdout() do; getvar(p, :lz; center=cen); end
         @test occursin("[Mera] Hint:", out) && occursin("BOX frame", out)
+        @test occursin("restframe(data; vcenter=:auto)", out)      # what works before a projection, which has no vcenter
         @test !occursin("BOX frame", capture_stdout() do; getvar(p, :lz; center=cen); end)
 
         # ONE message per session, naming only fields the caller wrote. Keying the hint per
@@ -575,9 +605,11 @@ end
             @test getvar(p, ascii; center=cen) == getvar(p, greek; center=cen)
         end
 
-        # a multi-var request comes back keyed by the CANONICAL name, not the alias
-        d = getvar(p, [:vtheta_sphere, :vphi_sphere]; center=cen)
-        @test sort(collect(keys(d))) == sort([:vθ_sphere, :vϕ_sphere])
+        # a call for several quantities gives each value under the name asked for and under the Greek one
+        d = getvar(p, [:vtheta_sphere, :vphi_sphere, :mass]; center=cen)
+        @test Set(keys(d)) == Set([:vtheta_sphere, :vphi_sphere, :vθ_sphere, :vϕ_sphere, :mass])
+        @test d[:vtheta_sphere] == d[:vθ_sphere] == getvar(p, :vθ_sphere; center=cen)
+        @test d[:vphi_sphere] == d[:vϕ_sphere] == getvar(p, :vϕ_sphere; center=cen)
 
         # and a genuinely unknown name says what is valid instead of naming a missing key
         err = try; getvar(p, :v_theta_sphere; center=cen); "no error"
@@ -1177,6 +1209,11 @@ end
                                     show_progress=false).maps[:sd])
             @test sd([:stars]) / sd([:all]) ≈ 24 / 63
             @test sd([:dm]) / sd([:all]) ≈ 7 / 63
+            # every way to name the quantity takes the choice
+            stars = (parttypes=[:stars], res=4, verbose=false, show_progress=false)
+            maps = [projection(p, :sd; stars...), projection(p, :sd, :standard; stars...), projection(p, [:sd]; stars...),
+                    projection(p, [:sd], :standard; stars...), projection(p, [:sd], [:standard]; stars...)]
+            @test all(m -> m.maps[:sd] == maps[1].maps[:sd], maps) && sum(maps[1].maps[:sd]) == sd([:stars])
         finally
             delete!(Mera._FAMILY_CODES, "FAMTOY")
         end

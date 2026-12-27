@@ -130,3 +130,33 @@ using Random
         end
     end
 end
+
+# What was loaded from a part of the box stays a part of the box when a cuboid is cut out of it. The cut
+# used to claim the whole box, and its picture showed an empty frame around the data. A sphere, a cylinder
+# and a shell keep their own limits: their picture has the centre in the middle, also at an edge.
+@testset "a cuboid keeps the limits of the data it was cut from (data-free)" begin
+    info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+    limits = (; xrange=[0.2, 0.7], yrange=[0.3, 0.9], zrange=[0.1, 0.6])
+    middle = [0.5, 0.5, 0.5]
+    for read in (gethydro, getparticles)                             # test 63 has gravity and RT data
+        data = read(info; limits..., verbose=false, show_progress=false)
+        cut(shape; kw...) = subregion(data, shape; verbose=false, kw...).ranges
+        shell(shape; kw...) = shellregion(data, shape; verbose=false, center=middle, kw...).ranges
+        @test cut(:cuboid; zrange=[0.2, 0.4]) ≈ [0.2, 0.7, 0.3, 0.9, 0.2, 0.4]
+        @test cut(:cuboid; xrange=[0.5, 1.0]) ≈ [0.5, 0.7, 0.3, 0.9, 0.1, 0.6]
+        @test cut(:sphere; radius=0.2, center=middle) ≈ [0.3, 0.7, 0.3, 0.7, 0.3, 0.7]
+        @test cut(:cylinder; radius=0.2, height=0.1, center=middle) ≈ [0.3, 0.7, 0.3, 0.7, 0.4, 0.6]
+        @test shell(:sphere; radius=[0.1, 0.4]) ≈ [0.1, 0.9, 0.1, 0.9, 0.1, 0.9]
+        @test shell(:cylinder; radius=[0.1, 0.2], height=0.1) ≈ [0.3, 0.7, 0.3, 0.7, 0.4, 0.6]
+        @test cut(:sphere; radius=0.1, center=middle, inverse=true) == data.ranges
+    end
+    # the picture of a slab is the same from the data and from the cut
+    gas  = gethydro(info; limits..., verbose=false, show_progress=false)
+    slab = subregion(gas, :cuboid; zrange=[0.2, 0.4], verbose=false)
+    picture(data; kw...) = projection(data, :sd; verbose=false, show_progress=false, kw...)
+    @test picture(slab).maps[:sd] ≈ picture(gas; zrange=[0.2, 0.4]).maps[:sd]
+    @test picture(slab).extent == picture(gas).extent
+    # a slice without thickness, and a region outside of the data
+    @test Mera._ranges_within([0.2, 0.7, 0.3, 0.9, 0.1, 0.6], [0., 1., 0., 1., 0.3, 0.3]) == [0.2, 0.7, 0.3, 0.9, 0.3, 0.3]
+    @test Mera._ranges_within([0.2, 0.7, 0.3, 0.9, 0.1, 0.6], [0., 1., 0., 1., 0.6, 0.8]) == [0., 1., 0., 1., 0.6, 0.8]
+end

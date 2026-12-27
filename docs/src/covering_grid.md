@@ -48,8 +48,8 @@ println("AMR cells loaded: ", length(gas.data))
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T14:12:56.326
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:53:30.327
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -76,7 +76,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -84,12 +84,13 @@ clumps:           true
 clump-variables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 -------------------------------------------------------
 namelist-file:    false
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       false
 compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-08-31T14:12:58.736
+[Mera]: Get hydro data: 2026-12-26T14:53:31.754
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -101,17 +102,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 ( 7.26 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (17.83 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 4879946 cells, 7 variables
 Creating Table from 4879946 cells with max 4 threads...
-  Threading: 4 threads for 11 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 11 columns...
-✓ Table created in 6.857 seconds
+✓ Table created in 0.442 seconds
 Memory used for data table :409.54250621795654 MB
 -------------------------------------------------------
 AMR levels      : lmin 6 … lmax 10
@@ -212,7 +208,7 @@ built. `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box), a
 keeps all six bounds so you always know where the cut sits in 3-D.
 
 ```julia
-sl = slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5, lmax=min(gas.lmax,9))
+sl = slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5, lmax=min(gas.lmax,9), pos_unit=:kpc)
 
 println(sl)
 println("slice axis  : ", sl.slice_axis)
@@ -223,10 +219,10 @@ println("n_H extrema : ", extrema(filter(!isnan, sl[:rho])))
 ```
 CoveringGridResult [slice(z)]  level 9  dims (512, 512)
   vars: [:rho]
-  cellsize 0.09375 [standard]  extent [0.0, 48.0, 0.0, 48.0, 24.0, 24.09] [standard]
+  cellsize 0.09375 [kpc]  extent [0.0, 48.0, 0.0, 48.0, 24.0, 24.09] [kpc]
 CoveringGridResult [slice(z)]  level 9  dims (512, 512)
   vars: [:rho]
-  cellsize 0.09375 [standard]  extent [0.0, 48.0, 0.0, 48.0, 24.0, 24.09] [standard]
+  cellsize 0.09375 [kpc]  extent [0.0, 48.0, 0.0, 48.0, 24.0, 24.09] [kpc]
 slice axis  : z
 slice dims  : (512, 512)  (2-D)
 n_H extrema : (-0.008446982515435507, 9010.145363667258)
@@ -241,10 +237,11 @@ blocks, NaN (outside the data) is left blank.
 using CairoMakie
 
 m = sl[:rho]
+e = sl.extent                          # xmin, xmax, ymin, ymax, zmin, zmax in kpc
 fig = Figure(size=(560, 480))
-ax  = Axis(fig[1,1]; title="mid-plane slice  n_H [cm^-3]", aspect=DataAspect())
-hidedecorations!(ax)
-hm = heatmap!(ax, log10.(ifelse.(m .> 0, m, NaN))'; colormap=:inferno)
+ax  = Axis(fig[1,1]; title="mid-plane slice  n_H [cm^-3]", aspect=DataAspect(),
+           xlabel="x [kpc]", ylabel="y [kpc]")
+hm = heatmap!(ax, e[1:2], e[3:4], log10.(ifelse.(m .> 0, m, NaN)); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log10 n_H")
 fig
 ```

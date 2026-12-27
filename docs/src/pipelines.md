@@ -78,7 +78,7 @@ zoom = withargs(args; xrange=[-4., 4.], yrange=[-4., 4.])
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ```
@@ -206,10 +206,10 @@ loadall(path, 300; components=(:hydro,), lmax=9)      # keywords work inline too
 
 ```
 loadall: output 300 (RAMSES output), components: hydro, particles
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.54 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.03 ms/it)
 ✓ File processing complete! Combining results...
 ┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera src/read_data/RAMSES/getparticles.jl:246
+└ @ Mera src/read_data/RAMSES/getparticles.jl:234
 ```
 
 ```
@@ -302,7 +302,7 @@ length(hydro.data)
 
 ```
 loadall: output 300 (RAMSES output), components: hydro
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.46 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 2.31 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -374,7 +374,7 @@ anything else `projection` accepts:
 ```
 
 ```
-[Mera]: 2026-09-09T17:33:44.255
+[Mera]: 2026-12-26T14:13:29.879
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]
@@ -386,8 +386,8 @@ Effective resolution: 512^2
 Map size: 256 x 256
 Pixel size: 93.75 [pc]
 Simulation min.: 93.75 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (T, sd)
 Processing mode: Variable-based parallel (2 threads)
 ```
@@ -417,7 +417,7 @@ size(sd)
 ```
 
 ```
-[Mera]: 2026-09-09T17:33:58.540
+[Mera]: 2026-12-26T14:13:40.076
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]

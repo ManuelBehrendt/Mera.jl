@@ -7,12 +7,6 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  Environment Diagnostics
 # ══════════════════════════════════════════════════════════════════════════════
-"""
-    log_env()
-
-Prints Julia version, OS, CPU threads, timestamp, hostname, working directory,
-and project dependencies for reproducibility.
-"""
 # Best-effort shell probe. Anything here is optional colour for the log, so a missing
 # command or an unusual platform must never take the benchmark down with it.
 function _probe(cmd)
@@ -45,13 +39,12 @@ function filesystem_info(path::AbstractString)
         end
     elseif Sys.isapple()
         # macOS stat -f %T gives the file type, not the filesystem, so read the
-        # mount table instead: "/dev/disk3s5 on / (apfs, local, journaled)"
-        dev = _probe(pipeline(`df -P $p`, `tail -1`))
-        if !isempty(dev)
-            fields = split(dev)
-            length(fields) >= 6 && (mount = fields[end])
-            line = _probe(pipeline(`mount`, `grep -F " on $(mount) "`))
-            m = match(r"\(([^,)]+)", line)
+        # mount table instead: "/dev/disk3s5 on / (apfs, local, journaled)".
+        # The mount point is what follows the used percentage, and may contain blanks.
+        row = match(r"\d+%\s+(\S.*)$", _probe(pipeline(`df -P $p`, `tail -1`)))
+        if row !== nothing
+            mount = row.captures[1]
+            m = match(r"\(([^,()]+)[^()]*\)$", _probe(pipeline(`mount`, `grep -F " on $(mount) "`)))
             m !== nothing && (fstype = m.captures[1])
         end
     end
@@ -84,6 +77,12 @@ function allocated_cpus()
     return Sys.CPU_THREADS
 end
 
+"""
+    log_env()
+
+Prints Julia version, OS, CPU threads, timestamp, hostname, working directory,
+and project dependencies for reproducibility.
+"""
 function log_env(path::AbstractString="")
     println("═"^80, "\nBENCHMARK ENVIRONMENT\n", "═"^80)
     println("Timestamp       : ", Dates.format(now(), "yyyy-mm-dd HH:MM:SS"))
@@ -126,11 +125,6 @@ end
 # ══════════════════════════════════════════════════════════════════════════════
 #  Statistics Helpers
 # ══════════════════════════════════════════════════════════════════════════════
-"""
-    mean_ci(data; α=0.05) → (μ, ci)
-
-Returns sample mean μ and two-sided (1–α) confidence interval half-width.
-"""
 # Standard-normal quantile (probit) via Acklam's rational approximation (|err| < 1.2e-9) — avoids a
 # Distributions.jl dependency just for a confidence-interval critical value.
 function _norm_invcdf(p::Real)
@@ -156,6 +150,11 @@ end
 
 # mean + half-width of a (normal-approximation) two-sided CI. The per-thread sample sizes here are
 # large (files × runs), so the z critical value is an excellent stand-in for Student-t.
+"""
+    mean_ci(data; α=0.05) → (μ, ci)
+
+Returns sample mean μ and two-sided (1–α) confidence interval half-width.
+"""
 function mean_ci(data; α=0.05)
     n, μ, σ = length(data), mean(data), std(data)
     n > 1 ? (μ, _norm_invcdf(1 - α/2) * σ / √n) : (μ, NaN)
@@ -369,7 +368,7 @@ function run_benchmark(folder; runs=1, nfiles::Int=64,
     total_start = time()
     logenv && log_env(string(folder))
 
-    files = joinpath.(folder, filter(f->isfile(joinpath(folder,f)), readdir(folder)))
+    files = _output_files(string(folder))                      # with those of the IO groups
     isempty(files) && error("No files in $folder")
 
     # Never sweep past what this job may use: on a shared node the extra threads are

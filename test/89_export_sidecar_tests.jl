@@ -75,6 +75,44 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
     end
 
+    @testset "Greek names" begin
+        g = projection(gas, [:σ, :vϕ_cylinder], :km_s; center=[:bc], verbose=false, show_progress=false)
+        exportdata(g, f("greek.npz"); vars=[:σ, :vϕ_cylinder], verbose=false)
+        @test _read_npy(_read_zip(f("greek.npz"))["σ.npy"]) == g.maps[:σ]
+        # bit 11 of the flags, without which other programs do not read the name as UTF-8
+        bytes = read(f("greek.npz"))
+        flag(name, before) = (i = findfirst(codeunits(name), bytes)[1] - before; Int(bytes[i]) + 256 * Int(bytes[i+1]))
+        @test flag("σ.npy", 24) == 0x0800 && flag("x.npy", 24) == 0           # 24 bytes before the name
+        # FITS holds ASCII only
+        exportdata(g, f("greek.fits"); vars=[:σ, :vϕ_cylinder], length_unit=:μm, verbose=false)
+        FITS(f("greek.fits")) do ff
+            @test read(ff["sigma"]) == g.maps[:σ] && isequal(read(ff["vphi_cylinder"]), g.maps[:vϕ_cylinder])
+            @test read_header(ff["sigma"])["CUNIT1"] == "um"
+        end
+        exportdata(g, f("code.fits"); vars=:σ, verbose=false)                  # code units have no FITS name
+        FITS(ff -> (@test !haskey(read_header(ff["sigma"]), "CUNIT1")), f("code.fits"))
+    end
+
+    @testset "the file says in which unit a sum is" begin
+        unit_of(file, name) = _H5.h5open(h -> (a = _H5.attributes(h[name]); haskey(a, "unit") ? read(a["unit"]) : nothing), f(file))
+        exportdata(profile(gas, :r_sphere; unit=:Msol, xunit=:kpc, nbins=8, cumulative=:forward), f("mass.h5"); verbose=false)
+        @test unit_of("mass.h5", "sum") == unit_of("mass.h5", "cumsum") == "Msol" && unit_of("mass.h5", "x") == "kpc"
+        exportdata(profile(gas, :r_sphere, :rho; unit=:nH, weight_unit=:Msol, nbins=8), f("both.h5"); verbose=false)
+        @test unit_of("both.h5", "sum") == "Msol" && unit_of("both.h5", "mean") == "nH"
+        exportdata(phase(gas, :rho, :T; nbins=(4, 4), weight_unit=:Msol), f("phase.h5"); verbose=false)
+        @test unit_of("phase.h5", "H") == "Msol"
+        exportdata(phase(gas, :rho, :T; nbins=(4, 4), weight=:none), f("count.h5"); verbose=false)
+        @test unit_of("count.h5", "H") === nothing                          # a number of cells
+        # a length unit of your own, and one that does not exist
+        add_unit(:twokpc, 2.0 * gas.info.scale.kpc)
+        exportdata(p, f("own.h5"); length_unit=:twokpc, verbose=false)
+        exportdata(p, f("kpc.h5"); length_unit=:kpc, verbose=false)
+        x(file) = _H5.h5open(h -> read(h["x"]), f(file))
+        @test x("own.h5") ≈ 2 .* x("kpc.h5")
+        delete_unit(:twokpc)
+        @test_throws "twokpc" exportdata(p, f("own.h5"); length_unit=:twokpc, verbose=false)
+    end
+
     @testset "JLD2: plain arrays" begin
         exportdata(p, f("m.jld2"); verbose=false)
         d = JLD2.load(f("m.jld2"))
@@ -163,6 +201,23 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         end
         exportdata(3.5, f("value.json"); verbose=false)
         @test _J.read(read(f("value.json"), String))["data"]["value"] == [3.5]
+        # matrices that know no coordinates get the indices of their entries
+        exportdata((a=[1 2; 3 4], b=[5 6; 7 8]), f("matrices.csv"); verbose=false)
+        @test readlines(f("matrices.csv")) == ["i,j,a,b", "1,1,1,5", "2,1,3,7", "1,2,2,6", "2,2,4,8"]
+        @test_throws "c do not fit a table with 3 rows" exportdata((a=1:3, b=1:3, c=1:7), f("x.csv"); verbose=false)
+    end
+
+    @testset "numbers with gaps or of type Any" begin
+        t = Mera.IndexedTables.table((output=[1, 2], mass=[1.5, missing], n=Any[1, 2.5], name=["a", "b"]))
+        exportdata(t, f("gaps.csv"); verbose=false)
+        @test readlines(f("gaps.csv")) == ["output,mass,n", "1,1.5,1.0", "2,NaN,2.5"]
+        exportdata((m=[missing, 2], n=Any[1, 2], none=Any[], x=[[1, 2], [3]]), f("gaps.npz"); verbose=false)
+        z = _read_zip(f("gaps.npz"))
+        @test isequal(_read_npy(z["m.npy"]), [NaN, 2.0]) && _read_npy(z["n.npy"]) == [1, 2]
+        @test isempty(_read_npy(z["none.npy"])) && !haskey(z, "x.npy")
+        exportdata(Any[1, 2.5], f("any.npy"); verbose=false)
+        @test _read_npy(read(f("any.npy"))) == [1.0, 2.5]
+        @test_throws "cannot export a Vector{String}" exportdata(["a"], f("x.npy"); verbose=false)
     end
 
     @testset "compress: the same values in every format, and the sidecar says how" begin
@@ -342,6 +397,11 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         @test basename.(getfield.(recs, :file)) == ["a.h5", "b.csv"]
         @test length(sidecaroverview(rd; recursive=true, verbose=false)) == 3
         @test getfield.(sidecaroverview(rd; verify=true, verbose=false), :status) == [:unchanged, :missing]
+        write(joinpath(rd, "c.txt.meta.json"), "{ cut off")
+        @test_logs (:warn, r"Skipping c.txt.meta.json") match_mode=:any sidecaroverview(rd; verbose=false) == recs
+        mv = MeraMovie([rand(4, 3), rand(4, 3)], [4, 7], [0.0, 1.0], [0.0, 1.0, 0.0, 1.0], :sd, :Msol_pc2, :Myr)
+        movie = savemovie(mv, joinpath(rd, "sub", "m.gif"); source=gas.info)
+        @test occursin("2 frames of sd [Msol_pc2], outputs 4..7", sprint(show, MIME"text/plain"(), readsidecar(movie)))
         table = sprint(io -> Mera._print_overview(io, recs, rd))
         @test occursin("2 sidecars", table) && occursin("projection", table)
         @test sprint(io -> Mera._print_overview(io, SidecarRecord[], rd)) == "No sidecars in $rd\n"
@@ -551,12 +611,25 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
     @testset "savedata and loaddata: a Mera file of synthetic data" begin
         s   = synthetic_clumps(; lmax=4)
         dir = joinpath(mktempdir(), "new", "mera_files")             # does not exist yet
-        savedata(s.gas, :write; path=dir, verbose=false)
+        savedata(s.gas, :write; path=dir, note="run A", verbose=false)
         fn = joinpath(dir, "output_00001.jld2")
         @test isfile(fn) && isfile(fn * ".meta.json")                # the folder was made
         @test _sidecar_json(fn)["source"]["complete"] == false      # read from no files
         savedata(s.particles, :append; path=dir, verbose=false)
         @test Set(string.(keys(_sidecar_json(fn)["result"]["contents"]))) == Set(["hydro", "particles"])
+        @test _sidecar_json(fn)["note"] == "run A"                   # an append without a note keeps it
+
+        # the converter keeps the note too, and a new note takes its place
+        converted = redirect_stdout(devnull) do
+            batch_convert_mera(dir, dir, 1, 1; show_confirmation=false, requested_threads=1,
+                               safety_margin=1.0, skip_existing=false)
+        end
+        @test converted["success"] == 1 && readsidecar(fn).status === :unchanged
+        @test _sidecar_json(fn)["note"] == "run A"
+        savedata(s.gas, :write; path=dir, verbose=false)
+        @test !haskey(_sidecar_json(fn), "note")                     # a new file starts without a note
+        savedata(s.particles, :append; path=dir, note="run B", verbose=false)
+        @test _sidecar_json(fn)["note"] == "run B"
 
         gas2  = loaddata(1, dir, :hydro; verbose=false)
         part2 = loaddata(1, dir, :particles; verbose=false)
@@ -568,6 +641,27 @@ _sidecar_json(file) = _J.read(read(Mera._sidecar_file(file), String))
         untouched = joinpath(mktempdir(), "untouched")
         savedata(s.gas; path=untouched, verbose=false)               # no fmode: nothing is written
         @test !isdir(untouched)
+    end
+
+    @testset "savedata says what it does with the file" begin
+        s   = synthetic_clumps(; lmax=4)
+        dir = mktempdir()
+        name = "output_00001.jld2"
+        message(data, fmode...) = capture_stdout(() -> savedata(data, fmode...; path=dir, sidecar=false))
+        unwritten = "Nothing is written."
+
+        verbose(nothing)                                            # the default: messages are on
+        out = message(s.gas)
+        @test occursin("Not existing file: $name", out) && occursin(unwritten, out)
+        out = message(s.gas, :write)
+        @test occursin("Create file: $name", out) && !occursin(unwritten, out)
+        @test occursin("Directory: $(abspath(dir))\n", out)          # the folder of the file, not of the simulation
+        @test occursin("Append to file: $name", message(s.particles, :append))
+        out = message(s.gas)                                        # the file is there now, and stays as it is
+        @test occursin("Existing file: $name", out) && occursin(unwritten, out)
+        @test length(loaddata(1, dir, :particles; verbose=false).data) == length(s.particles.data)
+        @test occursin("Replace file: $name", message(s.gas, :write))
+        @test_throws "Unknown fmode: :add" savedata(s.gas, :add; path=dir, verbose=false)
     end
 
     @testset "profile and phase carry info" begin

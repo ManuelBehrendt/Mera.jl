@@ -59,6 +59,21 @@
 
 nthreads = Threads.nthreads()
 
+@testset "a list worked off by several tasks (data-free)" begin
+    for n in (1, 2, 5)
+        running, most, done = Threads.Atomic{Int}(0), Threads.Atomic{Int}(0), zeros(Int, 30)
+        Mera._each_in_tasks(1:30, n) do i
+            Threads.atomic_max!(most, Threads.atomic_add!(running, 1) + 1)
+            sleep(0.001)
+            done[i] += 1
+            Threads.atomic_sub!(running, 1)
+        end
+        @test all(==(1), done) && most[] == n                  # every entry once, never more than n at a time
+    end
+    # an error stops the call: the maps are half filled then
+    @test_throws CompositeException Mera._each_in_tasks(i -> i == 3 && error("stop"), 1:5, 2)
+end
+
 if !DATA_AVAILABLE
     @warn "Skipping parallel execution tests - simulation data not available"
     @test_skip "Simulation data not available"
@@ -134,34 +149,26 @@ else
     end
 
     # ========================================================================
-    # Parallel hydro projection: cell-by-cell map equality
+    # Parallel hydro projection: the same maps, bit for bit
     # ========================================================================
-    # Strengthened from `size` + `sum` to per-pixel `isapprox`:
-    # a race in projection's parallel column-extraction could produce
-    # locally-different pixels that the sum check would hide.
+    # Along a box axis each variable is projected by one task, so the order in which its cells are added
+    # up does not depend on the number of threads. `max_threads` is the most tasks a call may use.
     @testset "Parallel hydro projection" begin
-        info = getinfo(100, "$SIMULATION_PATH/spiral_clumps", verbose=false)
-        gas  = gethydro(info, max_threads=nthreads, verbose=false, show_progress=false)
-
-        proj_serial = projection(gas, :sd,
-                                 lmax=info.levelmin + 2,
-                                 max_threads=1,
-                                 verbose=false, show_progress=false)
-
-        proj_parallel = projection(gas, :sd,
-                                   lmax=info.levelmin + 2,
-                                   max_threads=nthreads,
-                                   verbose=false, show_progress=false)
-
-        @test proj_serial   isa Mera.HydroMapsType
-        @test proj_parallel isa Mera.HydroMapsType
-
-        sd_ser = proj_serial.maps[:sd]
-        sd_par = proj_parallel.maps[:sd]
-        @test size(sd_ser) == size(sd_par)
-        # Per-pixel equality; rtol=1e-10 absorbs the tiny FP drift from
-        # different reduction orderings across threads.
-        @test isapprox(sd_ser, sd_par, rtol=1e-10)
+        for (output, sim) in ((100, "spiral_clumps"), (1, "spiral_ugrid"))        # AMR and one level only
+            gas = gethydro(getinfo(output, "$SIMULATION_PATH/$sim", verbose=false); verbose=false, show_progress=false)
+            maps(n; kw...) = projection(gas, [:sd, :mass, :T, :σ, :vx, :ekin]; res=128, center=[:bc], max_threads=n,
+                                        show_progress=false, kw...)
+            for mode in (:standard, :sum)
+                one, two, all_ = maps(1; mode, verbose=false), maps(2; mode, verbose=false), maps(nthreads; mode, verbose=false)
+                @test all(v -> isequal(one.maps[v], two.maps[v]) && isequal(one.maps[v], all_.maps[v]), keys(one.maps))
+            end
+            said(n) = mktemp() do path, io
+                redirect_stdout(() -> maps(n; verbose=true, verbose_threads=true), io); close(io)
+                read(path, String)
+            end
+            @test occursin("Variable-based parallel (2 threads)", said(2)) && occursin("with 2 thread(s)", said(2))
+            @test occursin("Sequential (single thread)", said(1))
+        end
     end
 
     # ========================================================================

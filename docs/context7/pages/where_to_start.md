@@ -41,14 +41,15 @@ raises a question.
 | a total mass, or any total | `msum` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a centre or a bulk velocity | `center_of_mass`, `bulk_velocity` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a derived quantity: temperature, sound speed, Mach | `getvar(obj, :T, :K)` | [Basic Calculations](04_multi_Basic_Calculations.md) |
-| to see every quantity available | `getvar()`, `list_fields(obj)`, `list_units()` | [Derived Fields](derived_fields.md), [Units & Constants](units_and_constants.md) |
+| to see every quantity available | `getvar()`, `list_fields(obj)`, `viewfields(info.scale)` | [Derived Fields](derived_fields.md), [Units & Constants](units_and_constants.md) |
 | mean, median, spread, weighted or masked | `wstat` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a quantity of my own, usable everywhere | `add_field` | [Derived Fields & add_field](derived_fields.md) |
 | to check that my run resolves the Jeans length | `getvar(gas, :jeansnumber_iso)` | [How Quantities Are Computed](computation_reference.md#Jeans-and-collapse) |
 | a centre or a radius in a periodic box | `center_of_mass(...; periodic=true)`, `getvar(gas, :r_sphere_periodic)` | [Periodic Boxes](periodic_boxes.md) |
 
 **Say the unit.** `getvar(gas, :T)` gives code units, which mean something different in the next
-simulation. `getvar(gas, :T, :K)` is a statement about physics.
+simulation. `getvar(gas, :T, :K)` is a statement about physics. To work in SI or cgs throughout,
+write `:SI` or `:cgs` instead: each quantity then comes in its own unit of that system.
 
 ## Choosing what to look at
 

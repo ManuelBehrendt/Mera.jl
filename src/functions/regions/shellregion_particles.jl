@@ -8,7 +8,7 @@ function shellregioncylinder(dataobject::PartDataType;
                             direction::Symbol=:z,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -26,7 +26,7 @@ function shellregioncylinder(dataobject::PartDataType;
     scale = dataobject.scale
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift = prep_cylindrical_shellranges(dataobject.info, center, radius_in, radius_out, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift = prep_cylindrical_shellranges(dataobject.info, center, radius_in, radius_out, height, range_unit, verbose; periodic)
 
     if inverse == false
         sub_data = _subset_table(dataobject.data,
@@ -78,7 +78,7 @@ function shellregionsphere(dataobject::PartDataType;
                             range_unit::Symbol=:standard,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -97,7 +97,7 @@ function shellregionsphere(dataobject::PartDataType;
     scale = dataobject.scale
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift = prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift = prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose; periodic)
 
 
     if inverse == false

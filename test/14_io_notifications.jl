@@ -16,35 +16,14 @@
 #     * Mera.simple_base64encode extended (RFC 4648 test vectors)
 #     * Progress trackers (create / update without Zulip)
 #     * optimize_image_for_zulip (non-existent / small file)
-#     * Zulip messaging stack (when ~/zulip.txt credentials present):
-#         - notifyme: basic / positional / dry-run / start_time / timing_details
-#         - capture_output: Cmd / Function / String
-#         - exception_context + include_stacktrace
-#         - image_path / attachment_folder / attachments  (missing-path warnings)
-#         - attachments / attachment_folder with REAL files
-#         - max_file_size rejection
-#         - max_attachments limit
-#         - send_results: folder / file-list / invalid source
-#         - timed_notify: success / failure
-#         - safe_execute: success / failure
-#         - complete_progress! after update_progress!
-#     * Email notifications (when ~/email.txt present):
-#         - Email is a SIDE EFFECT of notifyme: if ~/email.txt exists,
-#           every notifyme call ALSO pipes the message through the
-#           system `mail` command (notifications.jl:313-319).  There is
-#           no separate email function or opt-out kwarg.  The
-#           EMAIL_AVAILABLE block below tests that notifyme returns
-#           cleanly when email config is present.  WARNING: with
-#           ~/email.txt present, running this test suite WILL send real
-#           emails -- the test framework cannot suppress that.
+#     * Messages: notifyme, send_results, timed_notify, safe_execute and the progress
+#       tracker send to a small server inside this process, which answers like Zulip
+#       and keeps what it gets. Mails go to a list. NOTHING LEAVES THE COMPUTER.
+#     * The configuration: ~/.mera.toml, the older files, environment variables
 #
-# notifyme() full kwarg surface (from src/functions/notifications.jl:231)
-# -----------------------------------------------------------------------
-# Documented in docs/zulip_notification_tutorial.md.  Kwargs:
-#   msg, zulip_channel, zulip_topic, image_path, attachments,
-#   attachment_folder, max_attachments (default 10), max_file_size
-#   (default 25 MB), capture_output, start_time, include_timing,
-#   timing_details, exception_context, include_stacktrace.
+#   PART C (only with MERA_TEST_NOTIFICATIONS=true)
+#     * One real message with an attachment to the Zulip organisation and the mail
+#       address of your own ~/.mera.toml, to check that your setup works.
 #
 # What is INTENTIONALLY NOT here
 # ------------------------------
@@ -58,14 +37,11 @@
 # ----------------------------
 #   :spiral_clumps  (spiral_clumps/output_00100)
 #       Used by PART A only (printtime, bell, checkoutputs context).
-# Required configuration files
-# ----------------------------
-#   ~/zulip.txt  (optional, gates the Zulip Messaging block)
 #
 # If DATA_AVAILABLE is false, PART A is skipped; PART B always runs.
-# If ZULIP_AVAILABLE is false, the Zulip-specific block is skipped.
 
 using Dates
+using Sockets
 using HTTP      # loads MeraHTTPExt, which sends the Zulip messages
 
 @testset "I/O and Notifications" begin
@@ -304,412 +280,261 @@ end
 end
 
 # ----------------------------------------------------------------------------
-# B.5  Zulip messaging stack (requires ~/zulip.txt credentials)
+# B.5  Messages: what arrives at the server
 # ----------------------------------------------------------------------------
-ZULIP_AVAILABLE = isfile(joinpath(homedir(), "zulip.txt"))
+# A small server on this computer takes the messages in place of Zulip, answers as Zulip does and
+# keeps every request: its path, the login in its header and its body. So the tests see what would
+# arrive, and run everywhere.
 
-# Mera sends to Zulip through the extension MeraHTTPExt, loaded by `using HTTP` at the top
+# The value of one field of the form that a request carries
+function form_field(request, name)
+    m = match(Regex("name=\"$name\"[^\\r]*\\r\\n(?:[^\\r\\n]+\\r\\n)*\\r\\n(.*?)\\r\\n--", "s"), request.body)
+    return m === nothing ? nothing : String(m[1])
+end
+
+function read_request(socket)
+    path = split(readline(socket))[2]
+    headers = Dict{String,String}()
+    while (line = readline(socket)) != ""
+        name, value = split(line, ':'; limit=2)
+        headers[lowercase(name)] = strip(value)
+    end
+    body = UInt8[]
+    if haskey(headers, "content-length")
+        append!(body, read(socket, parse(Int, headers["content-length"])))
+    else                                                       # in pieces, each after its length
+        while (n = parse(Int, readline(socket), base=16)) > 0
+            append!(body, read(socket, n))
+            readline(socket)
+        end
+        readline(socket)
+    end
+    return (path=path, login=get(headers, "authorization", ""), body=String(body))
+end
+
+# The answer of Zulip to a request: the HTTP status and the JSON
+function zulip_answer(request)
+    endswith(request.path, "user_uploads") || return 200, """{"id": 42, "msg": "", "result": "success"}"""
+    name = match(r"filename=\"([^\"]*)\"", request.body)[1]
+    return 200, """{"filename": "$name", "msg": "", "result": "success", "uri": "/user_uploads/1/ab/$name", "url": "/user_uploads/1/ab/$name"}"""
+end
+
+# Run `f` with a configuration that points to such a server and nowhere else. Returns the requests,
+# the mails and what was printed. `channel` is the one of the configuration.
+function sent_by(f; answer=zulip_answer, channel="")
+    requests, mails = [], String[]
+    server = listen(ip"127.0.0.1", 0)
+    @async while isopen(server)
+        socket = try accept(server) catch; break end
+        try
+            request = read_request(socket)
+            push!(requests, request)
+            status, json = answer(request)
+            write(socket, "HTTP/1.1 $status X\r\nContent-Type: application/json\r\n" *
+                          "Content-Length: $(sizeof(json))\r\nConnection: close\r\n\r\n$json")
+        finally
+            close(socket)
+        end
+    end
+    sender = Mera._MAIL_SENDER[]
+    Mera._MAIL_SENDER[] = (address, text) -> push!(mails, text)
+    printed = try
+        withenv("MERA_CONFIG" => nothing, "MERA_EMAIL_TO" => "someone@example.org",
+                "MERA_ZULIP_BOT_EMAIL" => "bot@example.org", "MERA_ZULIP_API_KEY" => "key",
+                "MERA_ZULIP_SERVER" => "http://127.0.0.1:$(getsockname(server)[2])/",
+                "MERA_ZULIP_CHANNEL" => channel, "MERA_ZULIP_DRY_RUN" => nothing) do
+            mera_config(reload=true, home=mktempdir())         # a home folder without any files
+            capture_stdout(f)
+        end
+    finally
+        close(server)
+        Mera._MAIL_SENDER[] = sender
+        Mera._CONFIG_CACHE[] = nothing                         # the next call reads the one of the user again
+    end
+    return requests, mails, printed
+end
+
+save_image(file) = Mera.FileIO.save(file, rand(Mera.Colors.RGB{Mera.Colors.N0f8}, 4, 4))
+
 @test Mera._zulip_available()
 
-if ZULIP_AVAILABLE
-    # Testing strategy for the Zulip block
-    # ------------------------------------
-    # Every call below sends a REAL message to the Zulip server.  End-to-
-    # end verification (did the message arrive in the right channel?
-    # with the right body?) would require inbox access, which the test
-    # framework doesn't have.  We therefore assert only that:
-    #   * notifyme/send_results/timed_notify/safe_execute return
-    #     `nothing` (i.e. no exception leaked from the HTTP layer)
-    #   * The wrapper functions (timed_notify, safe_execute) return the
-    #     closure's value when it succeeds, and propagate the exception
-    #     when it fails.
-    # All messages are prefixed "[TEST] " so they can be filtered/deleted
-    # from the Zulip server after a CI run.
-    @testset "Zulip messaging" begin
-        test_channel = "Coding"
-        test_topic   = "CI Notification Tests $(Dates.format(now(), "yyyy-mm-dd HH:MM"))"
-
-        # ---- basic + positional dispatch -------------------------------
-        @testset "Basic notifyme()" begin
-            @test notifyme(msg="[TEST] Basic notification",
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme positional String dispatch" begin
-            @test notifyme("[TEST] Positional string dispatch") === nothing
-        end
-
-        # ---- timing ----------------------------------------------------
-        @testset "notifyme with start_time + include_timing" begin
-            t0 = time()
-            sleep(0.1)
-            @test notifyme(msg="[TEST] Timed notification",
-                           start_time=t0, include_timing=true,
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme with timing_details (GC / version metrics)" begin
-            @test notifyme(msg="[TEST] Detailed timing",
-                           start_time=time(),
-                           include_timing=true, timing_details=true,
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        # ---- capture_output: Cmd / Function / String -------------------
-        @testset "notifyme capture_output Cmd" begin
-            @test notifyme(msg="[TEST] Captured Cmd output",
-                           capture_output=`echo "Hello from Mera tests"`,
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme capture_output Function" begin
-            @test notifyme(msg="[TEST] Captured Function output",
-                           capture_output=() -> println("Function output captured"),
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme capture_output String" begin
-            @test notifyme(msg="[TEST] Captured String command",
-                           capture_output="echo 'String command test'",
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        # ---- exception reporting ---------------------------------------
-        @testset "notifyme exception_context + include_stacktrace" begin
-            err = try
-                error("Test exception for notification")
-            catch e
-                e
-            end
-            @test notifyme(msg="[TEST] Exception report",
-                           exception_context=err,
-                           include_stacktrace=true,
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        # ---- attachments: MISSING paths (warning paths) ----------------
-        @testset "notifyme missing image_path warning" begin
-            @test notifyme(msg="[TEST] Missing image",
-                           image_path="/nonexistent/image.png",
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme missing attachment_folder warning" begin
-            @test notifyme(msg="[TEST] Missing folder",
-                           attachment_folder="/nonexistent/folder/",
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        @testset "notifyme missing attachments warning" begin
-            @test notifyme(msg="[TEST] Missing attachments",
-                           attachments=["/nonexistent/file1.png",
-                                        "/nonexistent/file2.csv"],
-                           zulip_channel=test_channel,
-                           zulip_topic=test_topic) === nothing
-        end
-
-        # ---- attachments: REAL files (happy path, documented but
-        # previously untested) ------------------------------------------
-        @testset "notifyme attachments with REAL files" begin
-            mktempdir() do dir
-                f1 = joinpath(dir, "summary.txt")
-                f2 = joinpath(dir, "log.csv")
-                write(f1, "Mera test attachment 1")
-                write(f2, "col1,col2\n1,2\n3,4\n")
-                @test notifyme(msg="[TEST] Real attachments",
-                               attachments=[f1, f2],
-                               zulip_channel=test_channel,
-                               zulip_topic=test_topic) === nothing
-            end
-        end
-
-        @testset "notifyme attachment_folder with REAL folder" begin
-            mktempdir() do dir
-                for i in 1:3
-                    write(joinpath(dir, "file_$i.txt"), "content $i")
-                end
-                @test notifyme(msg="[TEST] Real folder attachments",
-                               attachment_folder=dir,
-                               zulip_channel=test_channel,
-                               zulip_topic=test_topic) === nothing
-            end
-        end
-
-        # ---- attachment policy: max_file_size + max_attachments --------
-        @testset "notifyme max_file_size kwarg accepted (smoke)" begin
-            # API-acceptance smoke test only: asserts notifyme returns
-            # cleanly when given a file larger than max_file_size.  The
-            # actual rejection-vs-silent-include behaviour cannot be
-            # verified without inbox access or mocking the HTTP layer.
-            # A bug that silently IGNORED max_file_size and uploaded the
-            # oversized file would still pass this test.
-            mktempdir() do dir
-                fbig = joinpath(dir, "big.dat")
-                write(fbig, repeat("x", 200))
-                @test notifyme(msg="[TEST] Oversized file (max_file_size smoke)",
-                               attachments=[fbig],
-                               max_file_size=100,
-                               zulip_channel=test_channel,
-                               zulip_topic=test_topic) === nothing
-            end
-        end
-
-        @testset "notifyme max_attachments kwarg accepted (smoke)" begin
-            # Same smoke-test scope as above: API acceptance only, no
-            # delivery verification.  A bug that silently ignored
-            # max_attachments and uploaded all 5 files would still pass.
-            mktempdir() do dir
-                for i in 1:5
-                    write(joinpath(dir, "f_$i.txt"), "x")
-                end
-                @test notifyme(msg="[TEST] Limited attachments (max_attachments smoke)",
-                               attachment_folder=dir,
-                               max_attachments=2,
-                               zulip_channel=test_channel,
-                               zulip_topic=test_topic) === nothing
-            end
-        end
-
-        # ---- dry-run mode ----------------------------------------------
-        @testset "Zulip dry-run mode" begin
-            # MERA_ZULIP_DRY_RUN=true must succeed locally WITHOUT
-            # actually contacting Zulip.  Restore env var on exit.
-            old = get(ENV, "MERA_ZULIP_DRY_RUN", nothing)
-            ENV["MERA_ZULIP_DRY_RUN"] = "true"
-            try
-                @test notifyme(msg="[TEST] Dry-run (should NOT be sent)",
-                               zulip_channel="Coding",
-                               zulip_topic="dry-run") === nothing
-            finally
-                if old === nothing
-                    delete!(ENV, "MERA_ZULIP_DRY_RUN")
-                else
-                    ENV["MERA_ZULIP_DRY_RUN"] = old
-                end
-            end
-        end
+@testset "notifyme: the message that arrives" begin
+    requests, mails, printed = sent_by() do
+        @test notifyme(msg="run finished", zulip_channel="Coding", zulip_topic="Runs") === nothing
+        @test notifyme("positional") === nothing
     end
+    @test length(requests) == 2 && isempty(printed)
+    message = requests[1]
+    @test message.path == "/api/v1/messages"                   # the slash at the end of the server is dropped
+    @test message.login == "Basic " * Mera.simple_base64encode("bot@example.org:key")
+    @test form_field.(Ref(message), ["type", "to", "topic", "content"]) == ["stream", "Coding", "Runs", "run finished"]
+    @test form_field.(Ref(requests[2]), ["to", "topic", "content"]) == ["alerts", "MERA Notification", "positional"]
+    @test mails == ["run finished", "positional"]              # every message also goes out as a mail
 
-    # send_results: dispatches on String (raw message) + source (folder /
-    # file list / invalid).
-    @testset "send_results()" begin
-        ch    = "Coding"
-        topic = "CI send_results $(Dates.format(now(), "yyyy-mm-dd HH:MM"))"
+    # what the options add to the text
+    text(; kwargs...) = form_field(sent_by(() -> notifyme(msg="done"; kwargs...))[1][1], "content")
+    @test text() == "done"
+    @test occursin(r"Execution Time:\*\* 7\d\d\d\.\d+ seconds \(2h \d+m", text(start_time=time() - 7300))
+    @test occursin("Julia version: $VERSION", text(start_time=time(), timing_details=true))
+    hello = Sys.iswindows() ? `cmd /c echo Hello from Mera` : `echo Hello from Mera`
+    @test occursin("Hello from Mera", text(capture_output=hello))
+    @test occursin("a String command", text(capture_output="echo 'a String command'"))
+    @test occursin("Function result: 42", text(capture_output=() -> (println("printed line"); 42)))
+    @test occursin("printed line", text(capture_output=() -> println("printed line")))
+    @test occursin("Unsupported capture_output", text(capture_output=1))
+    @test occursin("Failed to capture output", text(capture_output=`no_such_command_here`))
+    failure = try error("a made-up error") catch e; e end
+    report = text(exception_context=failure)
+    @test occursin("a made-up error", report) && occursin("ErrorException", report) && occursin("Stack Trace", report)
+    @test !occursin("Stack Trace", text(exception_context=failure, include_stacktrace=false))
+end
 
-        @testset "send_results with folder" begin
-            mktempdir() do dir
-                write(joinpath(dir, "data.txt"), "test data")
-                @test send_results("[TEST] Folder results", dir,
-                                   zulip_channel=ch,
-                                   zulip_topic=topic) === nothing
-            end
+@testset "notifyme: attachments" begin
+    dir = mktempdir()
+    write(joinpath(dir, "summary.txt"), "first file"); write(joinpath(dir, "log.csv"), "a,b\n1,2")
+    files = joinpath.(dir, ["summary.txt", "log.csv"])
+    requests, = sent_by(() -> notifyme(msg="two files", attachments=files, zulip_channel="Coding"))
+    @test [r.path for r in requests] == ["/api/v1/messages"; fill("/api/v1/user_uploads", 2); "/api/v1/messages"]
+    @test occursin("first file", requests[2].body) && occursin("a,b\n1,2", requests[3].body)
+    @test form_field(requests[4], "to") == "Coding"
+    @test occursin("[summary.txt](/user_uploads/1/ab/summary.txt)", form_field(requests[4], "content"))
+    @test occursin("[log.csv](/user_uploads/1/ab/log.csv)", form_field(requests[4], "content"))
+
+    # servers before Zulip 9 name the address `uri` only, and before Zulip 10 there is no file name
+    old_server(request) = endswith(request.path, "user_uploads") ?
+        (200, """{"msg": "", "result": "success", "uri": "/user_uploads/1/cd/x"}""") : zulip_answer(request)
+    requests, _, printed = sent_by(() -> notifyme(msg="old server", attachments=files[1:1]); answer=old_server)
+    @test occursin("[summary.txt](/user_uploads/1/cd/x)", form_field(requests[end], "content")) && isempty(printed)
+
+    # a folder gives its images, at most `max_attachments` of them, the newest first
+    images = mktempdir()
+    for i in 1:4; save_image(joinpath(images, "map_$i.png")); end
+    write(joinpath(images, "notes.txt"), "no image")
+    requests, = sent_by(() -> notifyme(msg="maps", attachment_folder=images, max_attachments=3))
+    @test count(r -> endswith(r.path, "user_uploads"), requests) == 3
+    @test !any(r -> occursin("notes.txt", r.body), requests)
+    requests, = sent_by(() -> notifyme(msg="one map", image_path=joinpath(images, "map_1.png")))
+    @test occursin(read(joinpath(images, "map_1.png"), String), requests[2].body)
+
+    # a file above `max_file_size` stays here, and the message says so
+    requests, _, printed = sent_by(() -> notifyme(msg="too large", attachments=files[1:1], max_file_size=5))
+    @test length(requests) == 2 && occursin("File too large: summary.txt", form_field(requests[2], "content"))
+    @test occursin("Skipping large file", printed)
+
+    # files that are not there are named in the message, without their folder
+    requests, = sent_by(() -> notifyme(msg="nothing to attach", image_path="/no/such/image.png",
+                                       attachments=["/no/such/table.csv"], attachment_folder="/no/such/folder"))
+    @test length(requests) == 1
+    @test occursin("image.png", form_field(requests[1], "content")) && occursin("table.csv", form_field(requests[1], "content"))
+end
+
+@testset "a message that Zulip refuses" begin
+    # one line with the words of Zulip; neither the key nor a page of details of the connection
+    refuse(request) = 400, """{"code": "STREAM_DOES_NOT_EXIST", "msg": "Channel 'alerts' does not exist", "result": "error"}"""
+    requests, mails, printed = sent_by(() -> @test(notifyme("hello") === nothing); answer=refuse)
+    @test strip(printed) == "Warning: the message did not reach Zulip: Channel 'alerts' does not exist (HTTP status 400)"
+    @test mails == ["hello"]
+    file = joinpath(mktempdir(), "a.txt"); write(file, "x")
+    requests, _, printed = sent_by(() -> notifyme("hello", attachments=[file]); answer=refuse)
+    @test count("does not exist (HTTP status 400)", printed) == 3
+    # an answer that is no JSON, and no answer at all
+    printed = sent_by(() -> notifyme("hello"); answer=request -> (502, "<html>"))[3]
+    @test strip(printed) == "Warning: the message did not reach Zulip: HTTP status 502"
+    printed = sent_by() do
+        withenv("MERA_ZULIP_SERVER" => "http://127.0.0.1:1") do
+            mera_config(reload=true, home=mktempdir()); notifyme("hello")
         end
+    end[3]
+    @test startswith(printed, "Warning: the message did not reach Zulip: ") && length(split(strip(printed), '\n')) == 1
+end
 
-        @testset "send_results with file list" begin
-            @test send_results("[TEST] File list results",
-                               ["/nonexistent/a.png"],
-                               zulip_channel=ch,
-                               zulip_topic=topic) === nothing
-        end
-
-        @testset "send_results invalid source type" begin
-            @test_throws ErrorException send_results("test", 42)
-        end
+@testset "helpers: send_results, timed_notify, safe_execute, progress" begin
+    dir = mktempdir(); save_image(joinpath(dir, "plot.png"))
+    function use_helpers(; kwargs...)
+        send_results("folder", dir; kwargs...)
+        send_results("list", [joinpath(dir, "plot.png")]; kwargs...)
+        @test timed_notify(() -> 6 * 7, "task"; kwargs...) == 42
+        @test_throws "made-up" timed_notify(() -> error("made-up"), "failing task"; kwargs...)
+        @test safe_execute(() -> 4, "computation"; kwargs...) == 4
+        @test_throws "made-up" safe_execute(() -> error("made-up"), "failing computation"; kwargs...)
+        tracker = create_progress_tracker(10; task_name="loop", time_interval=0, kwargs...)
+        update_progress!(tracker, 5, "half done")
+        complete_progress!(tracker, "all done")
+        @test tracker[:total] == 10 && tracker[:current] == 5
+        notifyme("plain"; kwargs...)
     end
+    messages(requests) = filter(r -> endswith(r.path, "messages"), requests)
+    channels(requests) = unique(form_field.(messages(requests), "to"))
 
-    # timed_notify: wraps a closure; reports completion time and
-    # propagates any exception the closure raises.
-    @testset "timed_notify()" begin
-        ch    = "Coding"
-        topic = "CI timed_notify $(Dates.format(now(), "yyyy-mm-dd HH:MM"))"
+    requests, = sent_by(use_helpers)
+    @test channels(requests) == ["results", "timing", "errors", "progress", "alerts"]     # each function has its own
+    contents = form_field.(messages(requests), "content")
+    @test any(occursin("**task** completed", c) for c in contents)
+    @test any(occursin("**failing task** failed", c) && occursin("made-up", c) for c in contents)
+    @test count(occursin("**Exception in:** failing computation", c) for c in contents) == 1
+    @test count(==("errors"), form_field.(messages(requests), "to")) == 1                 # a success sends nothing
+    @test any(occursin("half done", c) && occursin("5/10 (50.0%)", c) for c in contents)
+    @test any(occursin("all done", c) && occursin("COMPLETED", c) for c in contents)
 
-        @testset "Successful timed task" begin
-            result = redirect_stdout(devnull) do
-                timed_notify("[TEST] Quick computation",
-                             () -> sum(1:100),
-                             zulip_channel=ch, zulip_topic=topic)
-            end
-            @test result == 5050
-        end
+    # `channel` of the configuration takes them all, and a channel in the call wins
+    @test channels(sent_by(use_helpers; channel="Runs")[1]) == ["Runs"]
+    @test channels(sent_by(() -> use_helpers(zulip_channel="Coding"); channel="Runs")[1]) == ["Coding"]
+    @test_throws ErrorException send_results("wrong source", 42)
+end
 
-        @testset "Failed timed task propagates exception" begin
-            @test_throws Exception redirect_stdout(devnull) do
-                timed_notify("[TEST] Failing task",
-                             () -> error("Intentional test failure"),
-                             zulip_channel=ch, zulip_topic=topic)
-            end
-        end
+@testset "dry run" begin
+    requests, mails, printed = sent_by() do
+        withenv(() -> notifyme(msg="not sent", zulip_channel="Coding", zulip_topic="Runs"), "MERA_ZULIP_DRY_RUN" => "true")
     end
-
-    # safe_execute: catches exceptions and notifies, then re-throws.
-    @testset "safe_execute()" begin
-        @testset "Successful execution" begin
-            result = redirect_stdout(devnull) do
-                safe_execute("Test computation", () -> 2 + 2,
-                             zulip_channel="Coding")
-            end
-            @test result == 4
-        end
-
-        @testset "Failed execution propagates exception" begin
-            @test_throws Exception redirect_stdout(devnull) do
-                safe_execute("Failing computation",
-                             () -> error("Intentional failure"),
-                             zulip_channel="Coding")
-            end
-        end
-    end
-
-    # complete_progress! sends a final notification using a populated
-    # tracker.  Must not corrupt the existing tracker fields.
-    @testset "Progress tracker with Zulip (complete_progress!)" begin
-        ch    = "Coding"
-        topic = "CI progress $(Dates.format(now(), "yyyy-mm-dd HH:MM"))"
-
-        tracker = create_progress_tracker(10;
-                                          task_name="[TEST] Progress tracking",
-                                          time_interval=0,
-                                          progress_interval=0,
-                                          zulip_channel=ch,
-                                          zulip_topic=topic)
-        update_progress!(tracker, 5, "Half done")
-        @test tracker[:current] == 5
-
-        complete_progress!(tracker, "All done!")
-        @test tracker[:total]   == 10
-        @test tracker[:current] == 5   # complete_progress! does not modify :current
-        @test haskey(tracker, :start_time)
-    end
-
-else
-    @testset "Zulip messaging skipped (no ~/zulip.txt)" begin
-        @test_skip "Zulip credentials not available (~/zulip.txt)"
-    end
+    @test isempty(requests) && occursin("[Zulip dry-run]", printed) && occursin("channel='Coding' topic='Runs'", printed)
+    @test mails == ["not sent"]                                # the dry run is for Zulip only
 end
 
 # ----------------------------------------------------------------------------
-# B.6  Email notifications  (requires ~/email.txt + system `mail` command)
+# B.6  The configuration: ~/.mera.toml, the older files, environment variables
 # ----------------------------------------------------------------------------
-# Email is a SIDE EFFECT of notifyme().  When ~/email.txt exists, every
-# notifyme call ALSO pipes the message through `mail -s "MERA" <addr>`
-# (see notifications.jl:313-319).  There is NO opt-out kwarg, NO
-# separate email function, and NO dry-run mode for the email path.
-#
-# Testing strategy AND its known weakness
-# ----------------------------------------
-# We cannot verify the email actually arrived (no inbox access from the
-# test process).  We can only verify that notifyme() returns cleanly
-# when ~/email.txt is present, i.e. the `mail` subprocess didn't throw
-# at the Julia layer.
-#
-# CRUCIAL: `mail` typically exits 0 whenever the message is HANDED OFF
-# to the local MTA, even if the MTA then queues the message locally
-# and drops it (no SMTP relay configured).  On macOS this is the
-# default Postfix state.  So this assertion is a WEAK contract -- "the
-# subprocess didn't error", NOT "an email was delivered".
-#
-# If you ran the suite, ~/email.txt was present, and no email arrived
-# in your inbox, the likely cause is:
-#   * macOS: Postfix is unconfigured -> message dropped locally.
-#     Check `mailq` and `sudo log show --predicate 'process ==
-#     "postfix"' --last 5m`.
-#   * Linux: no MTA installed at all, or `sendmail` is not in PATH.
-#
-# A proper end-to-end email test would require modifying notifyme() to
-# use an SMTP library with a checkable response, OR adding a dry-run
-# env var (analogous to MERA_ZULIP_DRY_RUN) so the test can verify the
-# CONSTRUCTION of the email without depending on local MTA state.
-#
-# IMPORTANT: with ~/email.txt present, this block triggers ONE mail
-# subprocess per test run.  No way to suppress it without modifying
-# notifyme().  Remove ~/email.txt before running the suite to skip.
-EMAIL_AVAILABLE = isfile(joinpath(homedir(), "email.txt"))
+@testset "mera_config: the sources and their order" begin
+    home = mktempdir(); toml = joinpath(home, ".mera.toml"); old = joinpath(home, "zulip.txt")
+    unset = [name => nothing for (name, _, _) in Mera._ENV_KEYS]
+    config() = withenv(() -> mera_config(reload=true, home=home), "MERA_CONFIG" => nothing, unset...)
+    write_private(file, text) = (write(file, text); chmod(file, 0o600))
+    try
+        @test isempty(config())
+        write_private(old, "old-bot@example.org\nold-secret\nhttps://old.example.org/\n")
+        write_private(joinpath(home, "email.txt"), "someone@example.org\n")
+        @test config()["zulip"] == Dict("bot_email" => "old-bot@example.org", "api_key" => "old-secret", "server" => "https://old.example.org/")
+        @test config()["email"]["to"] == "someone@example.org"
 
-if EMAIL_AVAILABLE
-    @info "Email config present (~/email.txt) — running notification " *
-          "tests will trigger a real `mail` subprocess.  See " *
-          "14_io_notifications.jl header for opt-out instructions."
+        # the TOML wins, and an old file with other values is reported by the names of its keys
+        write_private(toml, """
+            [zulip]
+            bot_email = "new-bot@example.org"
+            api_key   = "new-secret"
+            server    = "https://old.example.org"
+            """)
+        told = @test_logs (:warn, r"zulip\.txt holds other values for api_key, bot_email, which have no effect") match_mode=:any config()
+        @test told["zulip"]["bot_email"] == "new-bot@example.org" && told["email"]["to"] == "someone@example.org"
+        logs, _ = Test.collect_test_logs(config)
+        @test length(logs) == 1 && !any(occursin("secret", string(l.message)) for l in logs)
+        write_private(old, "new-bot@example.org\nnew-secret\nhttps://old.example.org/\n")    # the same values
+        @test_logs config()
 
-    # Pre-flight: is the local MTA actually delivering mail?
-    #
-    # Two failure modes we detect:
-    #   1. MTA process is dead:   `mailq` throws or prints "mail system
-    #      is down"  ->  `mail` will fail to queue.
-    #   2. MTA queue is backed up: many entries in the queue means
-    #      Postfix is accepting messages but cannot deliver them
-    #      (typically: no SMTP relay configured to forward to the
-    #      remote domain).  notifyme() returns nothing, but no email
-    #      ever leaves the machine.
-    #
-    # On macOS the default state is "MTA up, relay unconfigured" --
-    # exactly mode 2.  The check below counts queue lines starting with
-    # a hex queue ID; > 5 stuck messages strongly suggests broken
-    # delivery and we surface that as @test_broken.
-    @testset "MTA operational pre-flight" begin
-        mta_status = try
-            read(pipeline(`mailq`; stderr=devnull), String)
-        catch
-            "mailq-failed"
+        # an environment variable wins over both
+        @test withenv(() -> mera_config(reload=true, home=home), "MERA_CONFIG" => nothing, unset..., "MERA_ZULIP_API_KEY" => "from-env")["zulip"]["api_key"] == "from-env"
+
+        # a file with a key that others can read
+        if !Sys.iswindows()
+            chmod(old, 0o644)
+            @test_logs (:warn, r"readable by other users.*chmod 600 .*zulip\.txt"s) config()
+            chmod(old, 0o600); chmod(toml, 0o644)
+            @test_logs (:warn, r"readable by other users.*chmod 600 .*\.mera\.toml"s) config()
         end
-        mta_down = occursin(r"mail system is down|connection refused|mailq-failed"i,
-                            mta_status)
-
-        # Count queue entries: each starts with a 12+-char hex ID at line start.
-        queue_count = length(collect(eachmatch(r"^[0-9A-F]{12,}"m, mta_status)))
-        relay_broken = !mta_down && queue_count > 5
-
-        if mta_down
-            @info "Local MTA is DOWN (`mailq` reports unavailable). " *
-                  "Emails are dropped.  On macOS: " *
-                  "`sudo postfix start` and configure an outgoing relay."
-            @test_broken !mta_down
-        elseif relay_broken
-            @info "Local MTA is UP but has $(queue_count) STUCK messages " *
-                  "in the queue.  Postfix is accepting mail but cannot " *
-                  "relay it -- no SMTP relay is configured. " *
-                  "Run `mailq` to inspect, `sudo postsuper -d ALL` to " *
-                  "clear, and configure /etc/postfix/main.cf with a " *
-                  "relayhost (e.g. Gmail SMTP + App Password) before " *
-                  "expecting delivery."
-            @test_broken !relay_broken
-        else
-            @test !mta_down && !relay_broken
-        end
+    finally
+        Mera._CONFIG_CACHE[] = nothing
     end
-
-    @testset "Email notification (side effect of notifyme)" begin
-        # Use the Zulip dry-run env var so this call does NOT also fire
-        # off a Zulip message -- we want to test the email path in
-        # isolation.  Email itself has no dry-run, so a real email is
-        # still sent.
-        old = get(ENV, "MERA_ZULIP_DRY_RUN", nothing)
-        ENV["MERA_ZULIP_DRY_RUN"] = "true"
-        try
-            @test notifyme(msg="[TEST] Email-only notification " *
-                               "$(Dates.format(now(), "yyyy-mm-dd HH:MM"))",
-                           zulip_channel="Coding",
-                           zulip_topic="email-test") === nothing
-        finally
-            if old === nothing
-                delete!(ENV, "MERA_ZULIP_DRY_RUN")
-            else
-                ENV["MERA_ZULIP_DRY_RUN"] = old
-            end
-        end
-    end
-else
-    @testset "Email notification skipped (no ~/email.txt)" begin
-        @test_skip "Email config not available (~/email.txt)"
-    end
+    template = sprint(mera_config_example)
+    @test Mera.TOML.parse(template)["zulip"]["server"] == "https://zulip.example.com"
+    @test !haskey(Mera.TOML.parse(template)["zulip"], "channel")                            # left out: one channel per function
 end
 
 @testset "MeraHTTPExt: the read timeout under HTTP 1 and 2 (data-free)" begin
@@ -729,26 +554,57 @@ end
     @test Mera._redact_home(joinpath(homedir(), "runs", "a.png")) == joinpath("~", "runs", "a.png")
     @test Mera._redact_home("no path here") == "no path here"
 
-    # the email goes out after capture_output has run, with the whole message and no home folder
-    sent = String[]
-    old_sender = Mera._MAIL_SENDER[]
-    Mera._MAIL_SENDER[] = (address, text) -> push!(sent, text)
-    cfg = joinpath(mktempdir(), "mera.toml"); write(cfg, "")      # no Zulip credentials
-    try
-        withenv("MERA_CONFIG" => cfg, "MERA_EMAIL_TO" => "someone@example.org",
-                "MERA_ZULIP_DRY_RUN" => "true") do
-            notifyme(msg="run finished", capture_output=() -> println("captured line"),
-                     image_path=joinpath(homedir(), "no_such_dir", "missing.png"),
-                     include_timing=true, timing_details=true)
-        end
-    finally
-        Mera._MAIL_SENDER[] = old_sender
+    # the mail goes out after capture_output has run, with the whole message and no home folder
+    dry_run(f) = sent_by(() -> withenv(f, "MERA_ZULIP_DRY_RUN" => "true"))[2]
+    mail, = dry_run() do
+        notifyme(msg="run finished", capture_output=() -> println("captured line"),
+                 image_path=joinpath(homedir(), "no_such_dir", "missing.png"),
+                 include_timing=true, timing_details=true)
     end
-    @test length(sent) == 1
-    @test occursin("run finished", sent[1])
-    @test occursin("captured line", sent[1])
-    @test occursin("missing.png", sent[1]) && !occursin("no_such_dir", sent[1])
-    @test isempty(homedir()) || !occursin(homedir(), sent[1])
+    @test occursin("run finished", mail) && occursin("captured line", mail)
+    @test occursin("missing.png", mail) && !occursin("no_such_dir", mail)
+    @test isempty(homedir()) || !occursin(homedir(), mail)
+
+    # timed_notify and safe_execute take the code as a block or as the second argument. A report about
+    # an error names the types of the arguments and does not print the data behind them.
+    table = collect(1:1000)
+    mails = dry_run() do
+        @test timed_notify(() -> 6 * 7, "Block") == timed_notify("Argument", () -> 6 * 7) == 42
+        @test safe_execute(() -> 6 * 7, "Block") == safe_execute("Argument", () -> 6 * 7) == 42
+        @test_throws MethodError safe_execute("Wrong call") do
+            msum(table)
+        end
+    end
+    @test length(mails) == 3 && occursin("Block", mails[1]) && occursin("Argument", mails[2])
+    @test occursin("no method matching msum(::Vector{Int64})", mails[3]) && !occursin("999", mails[3])
+
+    # a folder gives its images, or the files that `file_pattern` names; a folder that is not there is an error
+    dir = mktempdir()
+    foreach(f -> write(joinpath(dir, f), "x"), ["a.png", "b.JPG", "table.csv", "notes.txt"])
+    @test sort(basename.(Mera._files_in_folder(dir, Mera._IMAGE_FILES))) == ["a.png", "b.JPG"]
+    mails = dry_run() do
+        send_results("Images", dir)
+        send_results("Tables", dir; file_pattern=r"\.csv$")
+        send_results("Many", dir; file_pattern=r".", max_files=3)
+        @test_throws "is not a folder" send_results("Nowhere", joinpath(dir, "plots"))
+    end
+    @test occursin("Found 2 image files", mails[1]) && occursin("Found 1 files", mails[2])
+    @test occursin("Found 4 files in folder, attaching newest 3", mails[3])
+end
+
+# ============================================================================
+# PART C -- a real message, on request only
+# ============================================================================
+# MERA_TEST_NOTIFICATIONS=true sends one message with one attachment to the Zulip organisation and
+# the mail address of your ~/.mera.toml. A mail that the computer accepts may still not arrive, see
+# `mailq`.
+if get(ENV, "MERA_TEST_NOTIFICATIONS", "false") == "true"
+    @testset "a real message to your own configuration" begin
+        file = joinpath(mktempdir(), "mera_test.txt"); write(file, "Test of the notifications of Mera.")
+        printed = capture_stdout(() -> notifyme(msg="[TEST] Mera can reach you.", attachments=[file]))
+        println(printed)
+        @test !occursin("Warning", printed)
+    end
 end
 
 end  # @testset "I/O and Notifications"

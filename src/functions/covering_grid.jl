@@ -70,7 +70,7 @@ function covering_grid_memory(obj, vars=:rho; lmax::Int=_cg_default_lmax(obj),
                               center=[0.,0.,0.], xrange=[missing,missing], yrange=[missing,missing],
                               zrange=[missing,missing], range_unit::Symbol=:standard, verbose::Bool=true)
     info = obj isa InfoType ? obj : obj.info
-    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     _, dims = _grid_dims(ranges, lmax)
     nvars = vars isa Symbol ? 1 : length(vars)
     ncells = prod(dims)
@@ -141,9 +141,18 @@ function _cg_paint!(grids::Vector{<:Array{Float64}}, wsum::Array{Float64}, cxs, 
     return nothing
 end
 
+# The values of each quantity. Radii and cylindrical or spherical components are measured from `center`;
+# without one that is the box corner, which getvar points out.
+function _grid_values(obj, vars, units, center, range_unit::Symbol)
+    origin = center_in_standardnotation(obj.info, _as_center(center), range_unit)
+    all(iszero, origin) && (origin = _CORNER)
+    return [Float64.(getvar(obj, v, u, center=origin)) for (v, u) in zip(vars, units)]
+end
+
 # shared core: build the (3-D) uniform grids over `ranges` at level `L` for `vars`/`units`
 function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int, ranges::Vector{Float64},
-                        pos_unit::Symbol, max_bytes::Real, slice_axis, verbose::Bool, pflags=(false, false, false))
+                        pos_unit::Symbol, max_bytes::Real, slice_axis, verbose::Bool, pflags=(false, false, false);
+                        center, range_unit::Symbol)
     g0, dims = _grid_dims(ranges, L)
     nv = length(vars)
     peak = prod(dims) * sizeof(Float64) * (nv + 1)
@@ -155,14 +164,15 @@ function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int
     end
     cxs = select(obj.data, :cx); cys = select(obj.data, :cy); czs = select(obj.data, :cz)
     lvls = in(:level, propertynames(obj.data.columns)) ? select(obj.data, :level) : fill(obj.lmax, length(cxs))
-    vmats = [Float64.(getvar(obj, v, u)) for (v, u) in zip(vars, units)]
+    vmats = _grid_values(obj, vars, units, center, range_unit)
     grids = [zeros(Float64, dims) for _ in 1:nv]
     wsum = zeros(Float64, dims)
     _cg_paint!(grids, wsum, cxs, cys, czs, lvls, vmats, L, g0, dims, pflags)
     @inbounds for vi in 1:nv, idx in eachindex(wsum)
         grids[vi][idx] = wsum[idx] > 0 ? grids[vi][idx]/wsum[idx] : NaN   # uncovered output cells → NaN
     end
-    boxcm = obj.boxlen * (pos_unit === :standard ? 1.0 : getfield(obj.scale, pos_unit))
+    in_unit, pos_unit = getunit(obj.info, :length, pos_unit; uname=true)
+    boxcm = obj.boxlen * in_unit
     extent = [ranges[1], ranges[2], ranges[3], ranges[4], ranges[5], ranges[6]] .* boxcm
     cellsize = boxcm / 2.0^L
     gdict = Dict{Symbol,Array{Float64}}(); udict = Dict{Symbol,Symbol}()
@@ -185,7 +195,7 @@ _axis_dim(ax::Symbol) = ax === :x ? 1 : ax === :y ? 2 : 3
 # about which cell a point belongs to. Sampled at cell centres, not integrated.
 function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int,
                                   ranges::Vector{Float64}, pos_unit::Symbol, max_bytes::Real,
-                                  slice_axis, verbose::Bool)
+                                  slice_axis, verbose::Bool; center, range_unit::Symbol)
     in(:volume, propertynames(obj.data.columns)) || throw(ArgumentError(
         "covering_grid (particles): needs a :volume column to know how far each cell reaches " *
         "(AREPO/GADGET gas has one; star/DM particles do not). Use `projection` for point particles."))
@@ -206,7 +216,7 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
     end
     tree  = KDTree(pts)
     reff  = (sqrt(3)/2) .* (Float64.(select(obj.data, :volume)) .^ (1/3))
-    vmats = [Float64.(getvar(obj, v, u)) for (v, u) in zip(vars, units)]
+    vmats = _grid_values(obj, vars, units, center, range_unit)
 
     nx, ny, nz = dims; gx0, gy0, gz0 = g0
     N = 2.0^L
@@ -232,7 +242,8 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
         end
     end
 
-    boxcm = bl * (pos_unit === :standard ? 1.0 : getfield(obj.scale, pos_unit))
+    in_unit, pos_unit = getunit(obj.info, :length, pos_unit; uname=true)
+    boxcm = bl * in_unit
     extent = [ranges[1], ranges[2], ranges[3], ranges[4], ranges[5], ranges[6]] .* boxcm
     cellsize = boxcm / 2.0^L
     gdict = Dict{Symbol,Array{Float64}}(); udict = Dict{Symbol,Symbol}()
@@ -273,6 +284,9 @@ an `ArgumentError`; use [`projection`](@ref) for those. Clumps raise a `MethodEr
 A uniform grid is dense and can be far larger than the AMR data — call [`covering_grid_memory`](@ref)
 first; this errors rather than allocate past `max_bytes`.
 
+`center`, in `range_unit`, is what the ranges count from, and the origin of quantities that are measured
+from a point or an axis, such as `:r_sphere` or `:vr_cylinder`.
+
 Pass `periodic=true` to let the window continue around a box face instead of being cut at it, which
 is what you want for a structure sitting on a boundary. A run that wraps in some directions only
 takes `(x=true, y=true, z=false)`; `getinfo` reports which (`info.boundaries`). Without it the
@@ -292,14 +306,14 @@ function covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}, units::Ab
                        lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing],
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, periodic=false, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
+    units = _one_unit_each(vars, units, "covering_grid")
     pflags = _periodic_flags(periodic)
     # a window that reaches past a face keeps its full width only if it is not clamped
     ranges, ranges_raw = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange),
-                                    collect(zrange), collect(center); unclamped=true)
+                                    collect(zrange), _as_center(center); unclamped=true)
     any(pflags) && (ranges = ranges_raw)
     return _covering_core(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges, pos_unit,
-                          max_bytes, nothing, verbose, pflags)
+                          max_bytes, nothing, verbose, pflags; center=center, range_unit=range_unit)
 end
 
 covering_grid(obj::PartDataType, var::Symbol, unit::Symbol=:standard; kwargs...) =
@@ -310,10 +324,10 @@ function covering_grid(obj::PartDataType, vars::AbstractVector{Symbol}, units::A
                        lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing],
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
-    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    units = _one_unit_each(vars, units, "covering_grid")
+    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     return _covering_core_particles(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges,
-                                    pos_unit, max_bytes, nothing, verbose)
+                                    pos_unit, max_bytes, nothing, verbose; center=center, range_unit=range_unit)
 end
 
 # Off-axis view keywords. If a `slice(...)` call carries ANY of these it is a cutting plane along an
@@ -334,29 +348,27 @@ A single, **non-integrated cutting plane** through AMR cell data (`HydroDataType
 center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard,
 verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled
 to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the
-integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). Returns a
+integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). `center` is what the
+ranges count from, and the origin of quantities such as `:r_sphere` or `:vr_cylinder`. Returns a
 `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
 **Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword —
 `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`,
 or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an
-arbitrary orientation (the same view keywords as [`projection`](@ref)), but as a **nearest-cell
-sample**, not an integral — resolution-dependent and not mass-conserving. Returns a `NamedTuple` with
-`.map`, `.extent` and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel
-diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that
-won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and
-`.depth` (how far along the line of sight that cell sat). There is no cell count: a slice is a
-nearest-cell painter, exactly one cell owns each pixel, so a count would read 1 everywhere.
-Empty (NaN) pixels are expected where the plane carries no
-cell; pass `xrange`/`yrange` to fill the frame, or use [`projection`](@ref) for a conserved map. One
-variable at a time.
+arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in
+which its point on the plane lies. That is a **point sample**, not an integral, so it depends on the
+resolution and conserves no mass. Without a `center` the plane goes through the middle of the loaded
+data, which is the box centre when the whole box is loaded. Returns a `NamedTuple` with `.map`,
+`.extent` (measured from `center`) and the camera basis (`.los`, `.up`, `.cam_right`), plus three
+per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell
+that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and
+`.depth` (how far the centre of that cell lies from the plane). There is no cell count: exactly one
+cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
 
-**Empty (NaN) pixels are expected** in off-axis mode, for two distinct reasons. (1) Without
-`xrange`/`yrange` the frame is the axis-aligned bounding box of the rotated view, and the
-plane∩box *polygon* cannot fill that rectangle — the corners and border are NaN. Pass a window
-inside the box (`xrange=…, yrange=…`) and the frame fills (0 % empty on a uniform grid).
-(2) At fine `pxsize` over coarse AMR cells, nearest-cell sampling leaves sub-percent pixel-scale
-gaps at refinement boundaries. For a gap-free, mass-conserving map use [`projection`](@ref).
+**Empty (NaN) pixels are expected** in off-axis mode. Without `xrange`/`yrange` the frame is the
+axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle —
+the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame
+fills. For a mass-conserving map use [`projection`](@ref).
 
 `offaxis_slice` is an alias of this function for the off-axis mode; `slice` is the name the
 documentation uses.
@@ -387,17 +399,17 @@ function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, un
                lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing], yrange=[missing,missing],
                zrange=[missing,missing], range_unit::Symbol=:standard, max_bytes::Real=4e9,
                pos_unit::Symbol=:standard, verbose::Bool=true)
-    length(units) == length(vars) || throw(ArgumentError("units length must match vars"))
+    units = _one_unit_each(vars, units, "slice")
     slice_axis in (:x, :y, :z) || throw(ArgumentError("slice_axis must be :x, :y or :z"))
-    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), collect(center))
+    ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     # collapse the slice axis to one level-L cell at slice_pos (normalized fraction of the box)
     p = slice_unit === :standard ? Float64(slice_pos) :
-        Float64(slice_pos) / (obj.boxlen * getfield(obj.scale, slice_unit))
+        Float64(slice_pos) / (obj.boxlen * getunit(obj.info, :length, slice_unit))
     p = clamp(p, 0.0, 1.0 - 2.0^(-lmax))
     d = _axis_dim(slice_axis); lo = 2d - 1
     icell = floor(Int, p * 2.0^lmax)                       # global level-L index of the slab
     ranges[lo]   = icell / 2.0^lmax
     ranges[lo+1] = (icell + 1) / 2.0^lmax
     return _covering_core(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges, pos_unit,
-                          max_bytes, slice_axis, verbose)
+                          max_bytes, slice_axis, verbose; center=center, range_unit=range_unit)
 end

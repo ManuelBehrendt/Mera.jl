@@ -35,7 +35,7 @@
 #       - :cs        == sqrt(γ·P/ρ)
 #       - :mach      == |v| / cs
 #       - :ekin      == 0.5 · m · v²
-#       - :etherm    == P · V
+#       - :etherm    == P · V / (γ - 1)
 #       - :volume    == cellsize³
 #       - :entropy_index == P / ρ^γ
 #       - :T         ∝ P / ρ  (proportionality with uniform constant)
@@ -213,11 +213,11 @@
             @test isapprox(ekin, 0.5 .* mass .* v_sq, rtol=RTOL_PHYSICS)
         end
 
-        @testset "Thermal Energy: Etherm == P·V" begin
+        @testset "Thermal Energy: Etherm == P·V/(γ-1)" begin
             etherm  = getvar(hydro, :etherm)
             p       = getvar(hydro, :p)
             vol     = getvar(hydro, :volume)
-            @test isapprox(etherm, p .* vol, rtol=RTOL_PHYSICS)
+            @test isapprox(etherm, p .* vol ./ (hydro.info.gamma - 1), rtol=RTOL_PHYSICS)
         end
 
         @testset "Volume: V == cellsize³" begin

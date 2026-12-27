@@ -70,7 +70,7 @@ cd(mktempdir())
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 4 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ## Export a map
@@ -142,8 +142,8 @@ exportdata: sd → fig3_sd.npy  (+ fig3_sd.npy.meta.json)
 exportdata: T, sd → fig3_maps.npz  (+ fig3_maps.npz.meta.json)
 exportdata: T, sd → fig3_maps.csv  (+ fig3_maps.csv.meta.json)
 x,y,T,sd
-0.049896049896082234,0.049896049896082234,459791.19681345526,0.0006336270014472903
-0.1496881496882467,0.049896049896082234,459791.19681345526,0.0006336270014472903
+0.049896049896082234,0.049896049896082234,459791.19681345543,0.0006336270014472905
+0.1496881496882467,0.049896049896082234,459791.19681345543,0.0006336270014472905
 ```
 
 ## Reading it in Python
@@ -227,6 +227,7 @@ exportdata: x, y, z, rho, T → core_cells.h5  (+ core_cells.h5.meta.json)
 ```
 
 `units` can also name only some quantities, `units=(rho=:nH, T=:K)`; the others are in code units.
+`units=:SI` or `units=:cgs` writes every quantity in its unit of that system.
 A quantity that needs a centre, such as `:r_sphere`, is computed with `getvar` and its `center`
 and exported as a NamedTuple, as above.
 
@@ -251,9 +252,9 @@ end
 exportdata: T, sd → fig3_maps_compressed.h5  (+ fig3_maps_compressed.h5.meta.json)
 exportdata: T, sd → fig3_maps.csv.gz  (+ fig3_maps.csv.gz.meta.json)
 fig3_maps.h5                3625.3 KB
-fig3_maps_compressed.h5     2696.6 KB
-fig3_maps.csv              17156.6 KB
-fig3_maps.csv.gz            5815.4 KB
+fig3_maps_compressed.h5     2696.3 KB
+fig3_maps.csv              17155.5 KB
+fig3_maps.csv.gz            5813.5 KB
 ```
 
 ## FITS

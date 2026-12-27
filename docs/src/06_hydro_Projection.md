@@ -134,8 +134,8 @@ gas = gethydro(info, smallr=1e-11, lmax=12);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-12-26T11:26:53.157
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T15:17:28.088
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -176,7 +176,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T11:26:54.200
+[Mera]: Get hydro data: 2026-12-26T15:17:29.574
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -188,12 +188,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (18.03 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:39 (19.11 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 18966620 cells, 7 variables
 Creating Table from 18966620 cells with max 4 threads...
-✓ Table created in 1.329 seconds
+✓ Table created in 0.965 seconds
 Memory used for data table :1.5544367535039783 GB
 -------------------------------------------------------
 ```
@@ -326,7 +326,7 @@ proj_x = projection(gas, :sd, :Msol_pc2, direction=:x, zrange=[0.45,0.55], verbo
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:34.575
+[Mera]: 2026-12-26T15:18:11.536
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -362,7 +362,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:38.534
+[Mera]: 2026-12-26T15:18:14.889
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -393,7 +393,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:40.236
+[Mera]: 2026-12-26T15:18:16.344
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -420,7 +420,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:40.934
+[Mera]: 2026-12-26T15:18:17.014
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -451,7 +451,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:42.402
+[Mera]: 2026-12-26T15:18:18.302
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -493,7 +493,7 @@ proj1_x = projection(gas, [:sd],                # Single variable in array
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:43.222
+[Mera]: 2026-12-26T15:18:19.081
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -528,7 +528,7 @@ proj1_z = projection(gas, [:sd, :vx],           # Surface density + x-velocity
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:43.736
+[Mera]: 2026-12-26T15:18:19.556
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -562,7 +562,7 @@ proj1_z = projection(gas, [:sd, :vx], [:Msol_pc2, :km_s],  # Required positional
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:44.516
+[Mera]: 2026-12-26T15:18:20.172
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -596,7 +596,7 @@ projvel_z = projection(gas, [:vx, :vy, :vz],    # Velocity components
 ```
 
 ```
-[Mera]: 2026-12-26T11:27:45.067
+[Mera]: 2026-12-26T15:18:20.671
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -839,7 +839,7 @@ cmap2 = ColorMap(reverse(ColorSchemes.romaO.colors))  # Diverging colormap
 ```
 
 ```
-ColorMap "cm_8875344879699870350"
+ColorMap "cm_6916164541188937107"
 ```
 
 ```julia
@@ -876,7 +876,7 @@ cb = colorbar(im,
 ![](06_hydro_Projection_files/06_hydro_Projection_51_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x1647947f0>
+PyObject <matplotlib.colorbar.Colorbar object at 0x15aa90850>
 ```
 
 ```julia
@@ -911,7 +911,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 ![](06_hydro_Projection_files/06_hydro_Projection_53_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x164d65f90>
+PyObject <matplotlib.colorbar.Colorbar object at 0x168065ff0>
 ```
 
 ### Where the map's axes are measured from: `data_center`
@@ -921,9 +921,11 @@ axes are measured *relative to*, it sets the origin of `cextent`, so it controls
 on the axes and the reference point for cylindrical and spherical quantities such as
 `:vr_cylinder` or `:σr_cylinder`.
 
-They are usually the same point, and `data_center=[:boxcenter]` is the common choice. Set
-them differently when you want a map centred on one structure but measured from another, for
-example projecting a satellite while keeping radii relative to the host's centre:
+They are usually the same point, so `data_center` takes the value of `center` when it is left out.
+Set them differently when you want a map centred on one structure but measured from another, for
+example projecting a satellite while keeping radii relative to the host's centre. Without
+`data_center_unit` the numbers are fractions of the box, as for `center`. Up to Mera 1.12 they were
+code units there.
 
 ```julia
 projection(gas, :sd, :Msol_pc2;
@@ -965,7 +967,7 @@ proj_z = projection(gas, [:v, :σ, :σx, :σy, :σz],  # Velocity magnitude and 
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:09.501
+[Mera]: 2026-12-26T15:18:41.971
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1100,7 +1102,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:13.827
+[Mera]: 2026-12-26T15:18:46.012
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1244,6 +1246,7 @@ proj_explore = projection(gas, [:v, :σ], :km_s, lmax=6)
 # For publication: increase resolution selectively
 proj_final = projection(gas, [:v, :σ], :km_s,
                        xrange=[-5,5], yrange=[-5,5],  # Focus on core
+                       center=[:bc], range_unit=:kpc,
                        lmax=10)                       # High resolution
 ```
 
@@ -1285,7 +1288,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:24.786
+[Mera]: 2026-12-26T15:18:55.368
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1381,7 +1384,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:31.519
+[Mera]: 2026-12-26T15:19:01.204
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1468,7 +1471,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:37.550
+[Mera]: 2026-12-26T15:19:06.133
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1492,11 +1495,11 @@ Processing mode: Variable-based parallel (4 threads)
    Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
    Processing levels 6 to 12
    🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4
-✅ Variable-based parallel processing completed in 0.702s
+✅ Variable-based parallel processing completed in 0.61s
    ⚡ No combining phase needed - direct variable assignment eliminates overhead!
    📊 Performance Metrics:
       ├─ Total operations: 241402330 (18569410 cells × 13 vars)
-      ├─ Processing rate: 343923915 cells/second
+      ├─ Processing rate: 395923885 cells/second
       ├─ Threads utilized: 4 / 4 available
       └─ Memory benefit: Direct allocation (no intermediate combining buffers)
 ```
@@ -1580,7 +1583,7 @@ proj_x = projection(gas, :cs, :km_s,           # X-direction sound speed
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:42.997
+[Mera]: 2026-12-26T15:19:10.851
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1595,7 +1598,7 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)
-[Mera]: 2026-12-26T11:28:43.877
+[Mera]: 2026-12-26T15:19:11.536
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1648,7 +1651,7 @@ sf_mask = (getvar(gas, :rho, :nH) .> 100) .&
           (getvar(gas, :Temperature, :K) .< 1000)
 
 sf_proj = projection(gas, :sd, :Msol_pc2, mask=sf_mask,
-                    zrange=[-0.5, 0.5], center=[:boxcenter])
+                    zrange=[-0.5, 0.5], center=[:boxcenter], range_unit=:kpc)
 ```
 
 ##### Pressure Support Analysis
@@ -1666,7 +1669,7 @@ turbulent_proj = projection(gas, :σ, :km_s)
 # Radial velocity profiles for rotation curves
 rotation_proj = projection(gas, [:vr_cylinder, :vϕ_cylinder], [:km_s, :km_s],
                           zrange=[-1, 1],  # Thin disk
-                          data_center=[:boxcenter])
+                          center=[:boxcenter], range_unit=:kpc)
 ```
 
 ## Selective Data Analysis
@@ -1704,7 +1707,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:45.903
+[Mera]: 2026-12-26T15:19:13.304
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1720,7 +1723,7 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-[Mera]: 2026-12-26T11:28:46.775
+[Mera]: 2026-12-26T15:19:14.157
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1769,7 +1772,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:49.558
+[Mera]: 2026-12-26T15:19:16.673
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1797,7 +1800,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:50.490
+[Mera]: 2026-12-26T15:19:17.547
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1832,7 +1835,7 @@ proj_y = projection(gas, [:sd, :v], [:Msol_pc2, :km_s],
 ```
 
 ```
-[Mera]: 2026-12-26T11:28:52.296
+[Mera]: 2026-12-26T15:19:19.064
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]

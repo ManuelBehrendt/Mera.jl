@@ -96,61 +96,36 @@ function infodata(output::Int;
     fpath    = checkpath(path, filename)
 
 
-    # get root-list with datatypes
-    #filename = fpath * "L1_Zlib_0019.jld2"
-    f = jldopen(fpath)
-    froot = f.root_group
-    fkeys = keys(froot.written_links)
-    close(f)
-
     # check if request exists
-    if datatype == :nothing
-        find_dt_flag = true
-        if "hydro" in fkeys && find_dt_flag
-            dtype = "hydro"
-            find_dt_flag = false
-        end
-
-        if "particles" in fkeys && find_dt_flag
-            dtype = "particles"
-            find_dt_flag = false
-        end
-
-        if "clumps" in fkeys && find_dt_flag
-            dtype = "clumps"
-            find_dt_flag = false
-        end
-
-        if "gravity" in fkeys && find_dt_flag
-            dtype = "gravity"
-            find_dt_flag = false
-        end
-
-        if "rt" in fkeys && find_dt_flag
-            dtype = "rt"
-            find_dt_flag = false
-        end
-
-        if find_dt_flag
-            error("No datatype found...")
-        end
-    else
-        if string(datatype) in fkeys
-            dtype = string(datatype)
-        else
-            error("Datatype $datatype does not exist...")
-        end
-    end
+    entries = _merafile_entries(fpath)
+    stored  = filter(in(entries), ["hydro", "particles", "clumps", "gravity", "rt", "sinks"])
+    isempty(stored) && error("[Mera]: $fpath holds no data of a simulation")
+    dtype = datatype == :nothing ? first(stored) : string(datatype)
+    dtype in entries || error("[Mera]: $fpath holds no $dtype data, only: ", join(stored, ", "))
     if verbose println("Use datatype: ", dtype) end
     inflink = string(dtype) * "/info"
     
     # the structs of an older file are upgraded to the current ones
-    dataobject = JLD2.load(fpath, inflink; typemap=_file_typemap)
+    dataobject = _read_merafile(f -> JLD2.load(f, inflink; typemap=_file_typemap), fpath)
 
-    # update constants and scales
-    dataobject.constants = Mera.createconstants()
-    dataobject.scale = Mera.createscales(dataobject)
+    _renew_scales!(dataobject)
 
     printsimoverview(dataobject, verbose) # print overview on screen
     return dataobject
 end
+
+# Call `read(file)` for a Mera file. When the file is cut off or damaged, JLD2 stops with an error that
+# does not name it, which does not help in a loop over many outputs.
+function _read_merafile(read, file::AbstractString)
+    isfile(file) || error("[Mera]: there is no file $file")
+    try
+        return read(file)
+    catch err
+        err isa Union{InterruptException,OutOfMemoryError} && rethrow()
+        reason = first(eachsplit(sprint(showerror, err), '\n'))
+        error("[Mera]: cannot read $file, it may be cut off or damaged ($reason)")
+    end
+end
+
+# The names of what a Mera file holds: its data types, and "convertstat" when `convertdata` wrote it.
+_merafile_entries(file::AbstractString) = _read_merafile(f -> jldopen(keys, f), file)

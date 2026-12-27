@@ -10,15 +10,17 @@ to get it fixed for the next person.
 Mera builds the filename from the output number and the path, so this message shows you
 exactly what it looked for. Two things to check:
 
-**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`.
-Use [`checkoutputs`](@ref) to list what is actually there:
+**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`. The end
+of the message names the outputs that are there, and [`checkoutputs`](@ref) lists them:
 
 ```julia
 checkoutputs("/path/to/simulation")
 ```
 
+Without a number, `getinfo(path)` reads output 1, or the only one of a folder with a single output.
+
 **Is the path the parent folder?** It should contain the `output_XXXXX` directories, not be
-one of them.
+one of them. The message says so when it is.
 
 **Are you pointing at non-RAMSES data?** Code detection falls back to RAMSES when it
 recognises nothing, so a PLUTO/Athena++/FLASH/GADGET folder that isn't detected produces this
@@ -37,6 +39,41 @@ If that works, detection failed rather than the file being missing, please
 since detection is meant to handle it. See [Multi-code support](multicode.md) for what each
 reader looks for.
 
+## "3 of the 12 files needed here are missing"
+
+RAMSES writes one file of each kind per CPU. Mera reads the files that can hold data of your region,
+and stops when one of them is not there. Either the run was still writing this output, or you have a
+copy of only a part of it.
+
+A part is enough for a region. Copy the files that the message names, here `hydro_00300.out00002` to
+`hydro_00300.out00004`, and call again. A larger region needs more files. For cells the `amr_` files
+must be there as well.
+
+## "cannot read output_00300.jld2, it may be cut off or damaged"
+
+The Mera file is not complete: a copy stopped, the disk was full, or Julia ended while it wrote the
+file. Copy it again, or write it again with [`savedata`](@ref) or [`convertdata`](@ref). If a sidecar
+lies next to the file, `readsidecar("output_00300.jld2").status` tells you whether the file is still
+the one that was written.
+
+## "output_00300.jld2 could not be written"
+
+Mera stops when a file does not fit on the disk, and it leaves no incomplete file behind. An older file of
+the same name stays until the new one is complete, so for a moment both need room. Make room, or write to
+another disk.
+
+Up to version 1.12.1 a full disk could go unnoticed: [`savedata`](@ref), [`convertdata`](@ref),
+[`savemap`](@ref), [`exportdata`](@ref) and [`export_vtk`](@ref) could leave a file with missing parts and
+no error. A compressed Mera file cannot be read then, but a file written with `compress=false` and a saved
+map give zeros for the missing parts. On macOS and Linux such a file takes less room on the disk than its
+length says, so this lists the ones in a folder:
+
+```julia
+filter(f -> stat(f).blocks * 512 < filesize(f), readdir("mera_files"; join=true))
+```
+
+On a disk that compresses its files, complete files show up in the list as well.
+
 ## The tutorials point at a folder I don't have
 
 Every tutorial builds its paths from one variable, so you do not have to edit the cells:
@@ -45,14 +82,15 @@ Every tutorial builds its paths from one variable, so you do not have to edit th
 ENV["MERA_EXAMPLES"] = "/path/to/your/simulations"   # before `using Mera`
 ```
 
-If you have no simulation output at all, several pages run on synthetic data with nothing
-downloaded: see [Clump Finding](clumpfind_synthetic.md), [Statistics](statistics.md) and
+If you have no simulation output at all, `download_testdata()` fetches fifteen small RAMSES runs.
+[The Test Simulations](test_simulations.md) shows each of them. The larger samples linked from
+[Cosmological Runs](09_multi_Cosmology.md) and [Magnetic Fields](magnetic_fields.md) can be
+downloaded as well.
+
+Several pages need no file at all, they run on synthetic data: see
+[Clump Finding](clumpfind_synthetic.md), [Statistics](statistics.md) and
 [Uniform Grid](covering_grid.md). `synthetic_clumps()` builds real Mera objects in memory, so
 everything downstream works exactly as on a real snapshot.
-
-For a public snapshot to follow along with, the RAMSES samples linked from
-[Cosmological Runs](09_multi_Cosmology.md) and [Magnetic Fields](magnetic_fields.md) are
-freely downloadable.
 
 ## `UndefVarError: Figure not defined` (or `heatmap`, `Axis`, `plot`)
 
@@ -93,22 +131,36 @@ Older scripts that used the capitalized names, or an `import Mera: Sphere, ...` 
 lowercase call instead. There is no deprecated alias, because keeping the old name exported
 would bring the clash back.
 
-## `FieldError: type ScalesType003 has no field ...`
+## `UndefVarError: timeseries not defined` (or `Dendrogram`, `phase`)
 
-A unit name that doesn't exist. The message lists the valid ones. See
-[`getunit`](@ref) for how units are resolved, and `viewfields(info.scale)` for the full list
-of a given simulation.
-
-## `KeyError: key :something not found`
-
-A quantity name `getvar` doesn't know. Call [`getvar`](@ref) with no arguments to print
-everything available for your data type:
+Another loaded package exports the same name, and Julia then binds it to neither. Makie exports a
+`timeseries` and a `Dendrogram`, Images exports a `phase`. Write `Mera.timeseries(...)`, or say once
+which one you mean:
 
 ```julia
-getvar()          # lists every quantity, grouped by data type
+using Mera, CairoMakie
+using Mera: timeseries
 ```
 
-## `TypeError: in keyword argument weighting, expected Vector, got Symbol`
+In Julia 1.13 this also happens to a name that worked before the other package was loaded, for
+example when you run an earlier cell of a notebook again.
+
+## ":kpcc is not a known unit"
+
+A unit name that does not exist. The message suggests similar ones. `viewfields(info.scale)` lists
+all units of a simulation, and [Units & Constants](units_and_constants.md) explains the names.
+
+## ":something is not a column of this object and no rule computes it"
+
+A quantity that Mera does not know, or one that your data type does not have. These two calls list
+what there is:
+
+```julia
+getvar()            # every quantity, grouped by data type
+list_fields(gas)    # those of the object `gas`
+```
+
+## `TypeError: in keyword argument weighting, expected Vector, got a value of type Symbol`
 
 Hydro, gravity and RT projections take the weighting as an **array**; only particle
 projections take a bare symbol:
@@ -140,8 +192,9 @@ resolving.
 
 The two backends split the work differently, so check which one you are on:
 
-- **Cell projection (hydro/gravity) parallelises over variables**, not pixels. One variable
-  stays flat however many threads you give it; ask for several in one call to get the benefit.
+- **Cell projection (hydro/gravity) along a box axis parallelises over variables**, not pixels. One
+  variable stays flat however many threads you give it; ask for several in one call to get the
+  benefit. A tilted view divides the cells instead, so there one variable gets faster too.
 - **Particle projection parallelises inside a single map**, so one variable does speed up. But
   only `:voronoi` is compute-bound and scales well, `:mass`, `:volume` and `:sph` are limited
   by memory bandwidth and typically gain 2 to 4×, not 8×.
@@ -194,8 +247,9 @@ gas = gethydro(info, xrange=[-10,10], yrange=[-10,10],
 ## My `.jld2` file won't open in Python
 
 It isn't meant to. [`savedata`](@ref) stores the Julia object and compresses with LZ4, so
-`h5py` can open the container but cannot reconstruct the table. To hand data to Python, use
-[`export_vtk`](@ref), write the columns out yourself, or call Mera from Python via JuliaCall.
+`h5py` can open the container but cannot reconstruct the table. To hand data to Python, write it
+with [`exportdata`](@ref) as HDF5, NumPy, CSV or FITS, see [Exporting data](exporting_data.md), or
+call Mera from Python via JuliaCall.
 
 ## The first call is slow
 

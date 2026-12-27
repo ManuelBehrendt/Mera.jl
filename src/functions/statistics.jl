@@ -17,16 +17,18 @@ function _weighted_pdf(values::AbstractVector{<:Real}, weights::AbstractVector{<
         throw(ArgumentError("values and weights must have equal length"))
     keep = isfinite.(values) .& isfinite.(weights) .& (weights .> 0)
     logbins && (keep = keep .& (values .> 0))
-    ax = logbins ? log10.(float.(values[keep])) : float.(values[keep])
+    x  = float.(values[keep])
     ww = float.(weights[keep])
-    isempty(ax) && error(logbins ?
+    isempty(x) && error(logbins ?
         "pdf: no positive values to log-bin — use logbins=false for signed quantities " *
         "(e.g. the potential :epot, velocities)." :
         "pdf: no finite, positively-weighted samples.")
-    lo, hi = valrange === nothing ? extrema(ax) :
-             (logbins ? (log10(float(valrange[1])), log10(float(valrange[2]))) :
-                        (float(valrange[1]), float(valrange[2])))
-    hi > lo || error("pdf: degenerate value range ($lo, $hi).")
+    # the range by the rules of `profile`: a lower end of 0 or below becomes the smallest value on a log
+    # axis, and data with one value everywhere get a range around it
+    axis = logbins ? log10 : identity
+    edges = _bin_edges(x, valrange, logbins ? :log : :linear, bins; verbose=false)
+    lo, hi = axis(first(edges)), axis(last(edges))
+    ax = axis.(x)
     Δ = (hi - lo) / bins
     counts = zeros(Float64, bins)
     @inbounds for i in eachindex(ax)
@@ -61,27 +63,29 @@ end
         valrange=nothing, unit=:standard, mask=[false]) -> NamedTuple
 
 Probability distribution function of a [`getvar`](@ref) `quantity` over the cells/particles
-of `dataobject` — works on **hydro, particle, gravity, and RT** data (any quantity/weight
+of `dataobject`. It works on **hydro, particle, gravity, and RT** data (any quantity/weight
 `getvar` supports; for signed fields like the potential `:epot` use `logbins=false`). The
-classic use is the **density PDF** — the log-normal (with a power-law high-density tail)
+classic use is the **density PDF**, the log-normal (with a power-law high-density tail)
 signature of supersonic turbulence and star formation. To take the PDF of a projected 2D
 map (the column-density / N-PDF), pass a [`projection`](@ref) result instead (see below).
 
 Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
 
 # Keywords
-- `weight` — `:mass` (default), `:volume`, or `:cells`/`:count` (number-weighted).
-- `norm` — how `pdf` is normalised:
-    * `:density` (default) — a probability **density** on the binning axis (`log10(quantity)`
+- `weight`: `:mass` (default), `:volume`, or `:cells`/`:count` (number-weighted).
+- `norm`: how `pdf` is normalised:
+    * `:density` (default): a probability **density** on the binning axis (`log10(quantity)`
       when `logbins`, so *per dex*); unit area, `sum(pdf .* diff(logbins ? log10.(edges) :
       edges)) == 1`. The bin-width-independent proper PDF.
-    * `:probability` — per-bin probability mass, `sum(pdf) == 1`.
-    * `:peak` — shape only, scaled so `maximum(pdf) == 1`.
-    * `:count` (`:none`) — raw weighted counts, `sum(pdf) ==` total weight.
-- `logbins` — log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
-- `bins` — number of bins; `valrange` — `(min, max)` of the quantity (default: data range).
-- `unit` — unit of `quantity`; `mask` — restrict to selected cells/particles.
-- `verbose` — accepted as in the other Mera functions; `pdf` prints nothing.
+    * `:probability`: per-bin probability mass, `sum(pdf) == 1`.
+    * `:peak`: shape only, scaled so `maximum(pdf) == 1`.
+    * `:count` (`:none`): raw weighted counts, `sum(pdf) ==` total weight.
+- `logbins`: log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
+- `bins`: number of bins; `valrange`: `(min, max)` of the quantity (default: data range). With
+  `logbins`, a `min` of 0 or below means the smallest positive value.
+- `unit`: unit of `quantity`, e.g. `:nH` for `:rho`, or `:SI` or `:cgs` for its unit in that system;
+  `mask`: restrict to selected cells/particles.
+- `verbose`: accepted as in the other Mera functions; `pdf` prints nothing.
 
 ```julia
 P  = pdf(gas, :rho)                          # mass-weighted density PDF (area = 1)
@@ -91,14 +95,14 @@ Pk = pdf(gas, :rho; norm=:peak)              # peak = 1 (compare shapes)
 # plot: lines(log10.(P.centers), P.pdf)
 ```
 
-!!! warning "`sum(P.pdf)` is not 1 — and should not be"
+!!! warning "`sum(P.pdf)` is not 1, and should not be"
     With the default `norm=:density` the result is a probability **density in log₁₀ space**,
     not per-bin probability mass. `sum(P.pdf)` is `1/Δlog₁₀` (e.g. `10.64` for 60 bins over
-    ~5.6 dex) — it is `sum(P.pdf) * Δlog₁₀` that equals `1.000000`:
+    ~5.6 dex). It is `sum(P.pdf) * Δlog₁₀` that equals `1.000000`:
     ```julia
     P = pdf(gas, :rho)
     dlog10 = diff(log10.(P.edges))
-    sum(P.pdf)              # 10.6376  — NOT 1, this is a density
+    sum(P.pdf)              # 10.6376, NOT 1: this is a density
     sum(P.pdf .* dlog10)    # 1.000000
     ```
     Use `norm=:probability` if you want bins that sum to 1. The density form is the one to
@@ -110,6 +114,7 @@ Pk = pdf(gas, :rho; norm=:peak)              # peak = 1 (compare shapes)
 function pdf(dataobject, quantity::Symbol; weight::Symbol=:mass, norm::Symbol=:density,
              logbins::Bool=true, bins::Int=60, valrange=nothing, unit::Symbol=:standard,
              mask::MaskType=[false], verbose::Bool=true)    # verbose: nothing to print, accepted as elsewhere
+    unit = _unit_name(quantity, unit)
     x = getvar(dataobject, quantity, unit, mask=mask)
     w = (weight === :cells || weight === :count) ? ones(Float64, length(x)) :
         Float64.(getvar(dataobject, weight, mask=mask))

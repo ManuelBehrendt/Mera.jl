@@ -100,14 +100,15 @@ projection(gas, :sd, :Msol_pc2; inclination=60, azimuth=30,
            center=[:bc], fov=15, fov_unit=:kpc, split=true)
 ```
 
-Every quantity comes in the unit you name. The same calls work on particles and clumps.
+Every quantity comes in the unit you name, or all of them in SI or cgs units with `:SI` and `:cgs`. The
+same calls work on particles and clumps.
 
 > **Need a feature for your research?** If your project needs an analysis method, a RAMSES variant
 > or a reader for another code that Mera does not have yet, write to
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.12.1+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.13.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -341,7 +342,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   what exists and what each field needs, which also drives selective I/O
 - **`setcomposition!`**: set the hydrogen mass fraction and the mean molecular weight, the two
   numbers behind `:nH` and `:T`
-- **133 unit scale factors and 41 constants**, with `add_unit`, `list_units` and `getunit`
+- **More than 150 units and 41 constants**; `:SI` and `:cgs` give every quantity in its unit of that
+  system. `add_unit` defines a unit of your own, `getunit` gives the factor
 
 ### Cosmological runs
 - **`cosmic_time` / `lookback_time` / `age_of_universe` / `formation_redshift`**: ages and
@@ -436,12 +438,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.2 | 8 threads
+Mera v1.13.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.1+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.0+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -610,15 +612,15 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured on 2026-10-20: the full suite covers **88.7%**, meaning 17 161 of 19 355 lines across 109
-source files, while the CI tests alone cover **33%**. With the tutorial notebooks run on top, the
-total is **89.8%**. The data-free tier that CI runs is about 2 170 tests in four to seven minutes; with
-the simulation data present the same tier takes roughly 11 minutes, because a few of its files
-opportunistically read every dataset they can find.
+Measured on 2026-12-27: the full suite covers **94.6%**, meaning 18 021 of 19 051 lines across 124
+source files, while the CI tests alone cover **68.2%**. The tutorial notebooks add about one percentage
+point to the full suite. The data-free tier that CI runs is about 6 500 tests in six minutes on a laptop, 7 to
+16 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
-a hosted runner can hold. The readers, projections, region selection and mera-file round trips are
-therefore exercised only in the second number.
+a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that
+the tests write themselves, so only the second number shows the readers, projections and regions at
+work on real simulations.
 
 The gap is closing. The public test simulations are published as release assets, and on every
 push `.github/workflows/fixtures.yml` downloads them and runs the physics oracles, the RAMSES

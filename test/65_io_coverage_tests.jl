@@ -92,8 +92,8 @@ end
                 end
                 @test chars isa Dict && isempty(chars)
             end
-            # Nonexistent path -> cd() throws, caught -> empty dict
-            chars = @test_logs (:warn, r"Error analyzing") match_mode=:any begin
+            # a folder that does not exist: the message names what was looked for
+            chars = @test_logs (:warn, r"Info file not found.*no_such_dir_65") match_mode=:any begin
                 get_simulation_characteristics(joinpath(tempdir(), "no_such_dir_65"), 1)
             end
             @test isempty(chars)

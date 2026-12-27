@@ -407,23 +407,20 @@ export
     complete_progress!,
     safe_execute,
     optimize_image_for_zulip,
-# adaptive I/O optimization
+# I/O settings without effect, deprecated since 1.13, to be removed in Mera 2
     get_simulation_characteristics,
     configure_adaptive_io,
     benchmark_buffer_sizes,
     smart_io_setup,
-# user-friendly I/O configuration
     optimize_mera_io,
     configure_mera_io,
     show_mera_config,
     reset_mera_io,
     benchmark_mera_io,
     mera_io_status,
-# automatic I/O optimization (transparent)
     ensure_optimal_io!,
     reset_auto_optimization!,
     show_auto_optimization_status,
-# enhanced I/O functions
     show_mera_cache_stats,
     clear_mera_cache!,
     # export to ParaView
@@ -531,7 +528,7 @@ include("functions/checks.jl")
 include("functions/prepranges.jl")
 
 include("read_data/RAMSES/prepvariablelist.jl")
-include("read_data/RAMSES/hilbert3d.jl")
+include("read_data/RAMSES/reader_files.jl")      # which files hold the data of a region
 
 
 # Data reader
@@ -572,6 +569,7 @@ include("read_data/register_readers.jl")     # register all built-in frontends (
 
 # Mera files
 # new: JLD2 format
+include("functions/data/write_files.jl")
 include("functions/data/data_save.jl")
 include("functions/data/data_load.jl")
 include("functions/data/data_view.jl")
@@ -806,6 +804,8 @@ function __init__()
     # be re-registered with a different convention via add_unit(:Zsun, 1/0.0134). Registered
     # before the quiet switch below: a quiet session needs the unit as much as any other.
     haskey(USER_UNITS, :Zsun) || add_unit(:Zsun, 1 / MERA_ZSUN_GFM)
+    # no load message while Julia only compiles a package or an extension that uses Mera
+    ccall(:jl_generating_output, Cint, ()) == 1 && return nothing
     # MERA_QUIET=1 silences the load message entirely — for scripts, pipelines, and anyone who
     # has Mera as a dependency and does not want another package's banner in their session.
     lowercase(get(ENV, "MERA_QUIET", "false")) in ("1", "true", "yes") && return nothing

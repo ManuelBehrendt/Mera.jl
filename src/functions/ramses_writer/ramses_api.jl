@@ -55,8 +55,9 @@ See also [`compareramses`](@ref) to check a conversion, and [`writeramses`](@ref
 an output from Mera data instead of from RAMSES files.
 """
 function repartition(output::Integer, path::AbstractString, ncpu::Integer;
-                     outpath::AbstractString, kwargs...)
-    return RamsesWriter.repartition(_ramses_output_dir(output, path), ncpu; outpath=outpath, kwargs...)
+                     outpath::AbstractString, verbose::Bool=true, kwargs...)
+    return RamsesWriter.repartition(_ramses_output_dir(output, path), ncpu; outpath=outpath,
+                                    verbose=checkverbose(verbose), kwargs...)
 end
 repartition(info::InfoType, ncpu::Integer; kwargs...) =
     repartition(info.output, info.path, ncpu; kwargs...)

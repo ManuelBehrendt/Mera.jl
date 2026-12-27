@@ -24,14 +24,13 @@ are part of Mera (source: [`src/functions/synthetic_clumps.jl`](https://github.c
 
 ## Get the data
 
-The generator is deterministic, so you can either **regenerate** the identical field
-locally or **download** the prebuilt dataset (≈1.8 MB, LZ4-compressed Mera/JLD2). Both need
-only `using Mera`.
+The generator is deterministic: it builds the identical field every time, in a few seconds and
+with `using Mera` alone.
 
 ```julia
 using Mera
 
-# Regenerate the identical field locally (deterministic, no download):
+# Build the field:
 F = synthetic_clumps()
 gas, particles, truth = F.gas, F.particles, F.truth
 
@@ -48,21 +47,23 @@ println("ground-truth clumps : ", length(truth))
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 gas cells      : 51514
 particles      : 2438
 ground-truth clumps : 8
 ```
 
+To keep the field on disk (1.8 MB), save it once and load it later:
+
 ```julia
-# Option B — download the prebuilt dataset once (cached in `dir`), then load it:
-D = load_synthetic_clumps(tempdir(); download=true)
+dir = tempdir()
+save_synthetic_clumps(dir)
+D = load_synthetic_clumps(dir)
 gas, particles, truth = D.gas, D.particles, D.truth
 ```
 
-The stored `gas` / `particles` are ordinary Mera data objects: every Mera verb
-(`getvar`, `projection`, `clumpfind`, …) works on them unchanged. Write the file yourself
-with `save_synthetic_clumps(dir)`.
+The `gas` and `particles` are ordinary Mera data objects: every Mera verb
+(`getvar`, `projection`, `clumpfind`, …) works on them unchanged.
 
 ## The field
 
@@ -309,15 +310,16 @@ the G1+G2 "peanut" near the centre.
 using CairoMakie
 
 sd = projection(gas, :sd, :Msol_pc2; direction=:z)
+e  = getextent(sd, :kpc)               # xmin, xmax, ymin, ymax of the map
 fig = Figure(size=(520, 460))
-ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect())
-hidedecorations!(ax)
-heatmap!(ax, log10.(sd.maps[:sd]'); colormap=:inferno)
+ax = Axis(fig[1,1]; title="Synthetic clump field (Sigma)", aspect=DataAspect(),
+          xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax, e[1:2], e[3:4], log10.(sd.maps[:sd]); colormap=:inferno)
 fig
 ```
 
 ```
-[Mera]: 2026-08-31T14:12:37.235
+[Mera]: 2026-12-26T21:18:48.740
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 1000.0 [pc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [pc] :: 1000.0 [pc]
@@ -334,7 +336,7 @@ Variables: 1 (sd)
 Processing mode: Sequential (single thread)
 ```
 
-![](clumpfind_synthetic_files/clumpfind_synthetic_20_7.png)
+![](clumpfind_synthetic_files/clumpfind_synthetic_20_3.png)
 
 ## When to use which finder
 

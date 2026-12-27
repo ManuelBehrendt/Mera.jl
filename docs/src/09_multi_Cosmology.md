@@ -71,8 +71,8 @@ info = getinfo(80, "$MERA_EXAMPLES/RAMSES/yt_cosmo");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-10T10:08:43.319
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:05:39.746
 Code: RAMSES
 output [80] summary:
 mtime: 2012-08-13T16:51:06
@@ -96,10 +96,10 @@ hydro-variables:  6  --> (:rho, :vx, :vy, :vz, :p, :var6)
 γ: 1.4
 -------------------------------------------------------
 gravity:       true
-gravity-variables: (:epot, :ax, :ay, :az)
+gravity-variables: (:ax, :ay, :az)
 -------------------------------------------------------
 particles:     true  (no particle header file)
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 clumps:           false
@@ -190,24 +190,24 @@ ages  = getvar(particles, :age, :Gyr)
 ```
 
 ```
-[Mera]: Get particle data: 2026-09-10T10:08:47.944
-Using threaded processing with 8 threads
+[Mera]: Get particle data: 2026-12-26T14:05:42.390
+Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
-Using var(s)=(1, 2, 3, 4, 5) = (:vx, :vy, :vz, :mass, :birth)
+Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :var6)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
-Processing 16 CPU files using 8 threads
+Processing 16 CPU files using 4 threads
 Mode: Threaded processing
-Combining results from 8 thread(s)...
+Combining results from 4 thread(s)...
 Found 1.090895e+06 particles
-Memory used for data table :74.9068775177002 MB
+Memory used for data table :83.22983074188232 MB
 -------------------------------------------------------
 ```
 
 ```
-(n_stars = 31990, age_min = 5.0186259167604e-15, age_max = 11.225102965242586)
+(n_stars = 31990, age_min = 5.0186259167604e-15, age_max = 11.22510296524259)
 ```
 
 ```julia
@@ -264,7 +264,7 @@ delta = getvar(gas, :overdensity)
 ```
 
 ```
-[Mera]: Get hydro data: 2026-09-10T10:08:59.467
+[Mera]: Get hydro data: 2026-12-26T14:05:51.478
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6) = (:rho, :vx, :vy, :vz, :p, :var6)
 domain:
@@ -274,19 +274,14 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 📊 Processing Configuration:
    Total CPU files available: 16
    Files to be processed: 16
-   Compute threads: 8
-   GC threads: 8
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 (70.20 ms/it)
+   Compute threads: 4
+   GC threads: 4
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 (70.46 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1749455 cells, 6 variables
-Creating Table from 1749455 cells with max 8 threads...
-  Threading: 8 threads for 10 columns
-  Max threads requested: 8
-  Available threads: 8
-  Using parallel processing with 8 threads
-  Creating IndexedTable with 10 columns...
-✓ Table created in 0.661 seconds
+Creating Table from 1749455 cells with max 4 threads...
+✓ Table created in 0.28 seconds
 Memory used for data table :133.47387886047363 MB
 -------------------------------------------------------
 ```
@@ -384,7 +379,7 @@ age of the universe now : 13.724 Gyr
   z = 2.0   cosmic time 3.344  Gyr  lookback 10.38 Gyr
   z = 6.0   cosmic time 0.952  Gyr  lookback 12.772 Gyr
 critical density    : 1.0539999999999999e-29 g/cm^3
-mean matter density : 3.821e-30 g/cm^3
+mean matter density : 3.8209999999999995e-30 g/cm^3
 ```
 
 ### When each star formed

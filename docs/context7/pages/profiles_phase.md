@@ -39,7 +39,8 @@ A profile is configurable along a few **independent** axes: mix and match freely
 | custom | `custom` | `statistic = f(yview, wview)` (or `f(yview)`) |
 
 **Weighting**: `weight = :mass` · `:volume` (grid only) · `:none` (equal cells) · any field. (Should
-be non-negative.)
+be non-negative.) `sum`, `cumsum` and `density` are in code units; `weight_unit=:Msol` gives the mass
+per bin in solar masses, and without a `yvar` `unit=:Msol` does the same.
 **Binning**: `nbins` + `xrange` + `scale=:linear`/`:log`/**`:equal`** (quantile-spaced *adaptive*
 bins, ~equal count per bin, robust for sparse outer radii / noisy data), or explicit `edges=[…]`.
 `:log` is **base 10**, not natural log: the edges are `10 .^ range(log10(lo), log10(hi), …)`, so a
@@ -96,7 +97,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `mean_ci`, `median_ci`, `median_se`, `ci_level`, `ci_method`, `nboot` | `nbins×2` / `nbins` | `bootstrap=N` |
 | `custom` | `nbins` | `statistic=f` |
 | `fields[:name]`, `yvars` | per field | vector `yvar` (each field nests the per-bin stats above) |
-| `weight`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
+| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
 
 ### Choosing the tool
 
@@ -163,9 +164,9 @@ ld.sigma_total, ld.mach, ld.anisotropy, ld.sigma_total_q   # scalars + (16,50,84
 
 `profile(m::DataMapsType, var; xvar=:r, …)` bins the pixels of a [`projection`](@ref) result: a
 surface-brightness Σ(R), a column-weighted `vlos(R)` (`weight=:sd`), a σlos(R), or any map vs any map.
-It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **object centre**
-(the map's `cextent`/pivot), so the profile is correctly centred for asymmetric FOVs and off-axis
-views; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
+It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **`center` of the
+map** (where its `cextent` is zero), so the profile is centred for asymmetric FOVs and off-axis views
+too; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
 *(Worked examples, including off-axis: the tutorial's "More features" section.)*
 
 These are box-axis / camera-independent reductions; for line-of-sight distributions (per-pixel

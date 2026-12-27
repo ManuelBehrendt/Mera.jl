@@ -143,6 +143,104 @@ using Random
         end
     end
 
+    @testset "several quantities in one call: each comes in its own unit" begin
+        # A quantity that is made from another one of the same call (the volume from the cell size)
+        # must not start from numbers that were already converted. Both orders are tried.
+        candidates = (:pc, :km_s, :Msol, :erg, :Myr, :K, :g_cm3, :pc3, :Ba, :cm_s2, :erg_g_K, :km2_s2)
+        for d in (_hydro(200), _grav(200), _part(200))
+            works(v, u) = try getvar(d, v, u; center=[:bc]) isa AbstractVector catch; false end
+            names = unique(vcat([f.name for f in list_fields(d) if f.available], collect(propertynames(d.data.columns))))
+            filter!(v -> works(v, :standard), names)
+            unit(v) = (k = findfirst(u -> works(v, u), candidates); k === nothing ? :standard : candidates[k])
+            for order in (names, reverse(names))
+                all = getvar(d, order, unit.(order); center=[:bc])
+                @test [v for v in order if !isequal(all[v], getvar(d, v, unit(v); center=[:bc]))] == Symbol[]
+            end
+        end
+        g = _hydro(200); two = getvar(g, [:cellsize, :volume], [:pc, :pc3])
+        @test two[:volume] ≈ two[:cellsize] .^ 3
+        # one unit for each quantity, or one for all: a list of another length is an error
+        for units in ([:km_s], [:km_s, :km_s], fill(:km_s, 4))
+            @test_throws ArgumentError getvar(g, [:vx, :vy, :vz], units)
+            @test_throws ArgumentError getvar(g, [:vx, :vy, :vz]; units=units)
+        end
+        code = getvar(g, [:vx, :vy, :vz])
+        @test code == getvar(g, [:vx, :vy, :vz]; units=[:standard]) == getvar(g, [:vx, :vy, :vz], Symbol[])
+        @test getvar(g, [:vx, :vy]; unit=:km_s) == getvar(g, [:vx, :vy], :km_s) == getvar(g, [:vx, :vy]; units=[:km_s, :km_s])
+    end
+
+    @testset "the same calls for every kind of data" begin
+        g, d, p = _hydro(200), _grav(200), _part(200)
+        for data in (g, d, p)
+            x, y, z = getpositions(data, :kpc; center=[:bc], direction=:x)
+            @test (z, y, x) == Tuple(getvar(data, [:x, :y, :z], :kpc; center=[:bc])[k] for k in (:x, :y, :z))
+            @test getpositions(data) == getpositions(data; unit=:standard)
+            @test getvar(data, [:x, :y]; units=[:pc, :kpc])[:y] == getvar(data, :y; unit=:kpc)
+            # the extent of a part of the box about a centre, in the same order as the positions
+            part = deepcopy(data); part.ranges = [0.2, 0.6, 0.1, 0.55, 0.4, 0.7]; kpc = part.boxlen * part.scale.kpc
+            extent(; kw...) = getextent(part, :kpc; center=[0.5, 0.4, 0.3] .* kpc, center_unit=:kpc, kw...)
+            x, y, z = extent()
+            @test all(x .≈ (-0.3, 0.1) .* kpc) && all(y .≈ (-0.3, 0.15) .* kpc) && all(z .≈ (0.1, 0.4) .* kpc)
+            @test extent(direction=:x) == (z, y, x) && extent(direction=:y) == (z, x, y)
+        end
+        @test getvelocities(p, :km_s)[3] == getvar(p, :vz, :km_s)
+        @test_throws "gravity" getvelocities(d)
+        @test getmass(g) == getvar(g, :mass) && getmass(p) == getvar(p, :mass)
+
+        # the gas as partner of gravity: second, first or by keyword, in every form
+        cells = select(d.data, (:level, :cx, :cy, :cz)); n = length(cells)
+        gas = construct_datatype(IndexedTables.table((level=d.data.columns.level, cx=d.data.columns.cx, cy=d.data.columns.cy,
+            cz=d.data.columns.cz, rho=1 .+ rand(rng, n), vx=randn(rng, n), vy=randn(rng, n), vz=randn(rng, n), p=ones(n));
+            pkey=[:level, :cx, :cy, :cz]), g)
+        e = getvar(d, gas, :gravitational_energy, :erg)
+        @test e == getvar(gas, d, :gravitational_energy, :erg) == getvar(d, :gravitational_energy, :erg; hydro_data=gas)
+        @test e == getvar(d, gas, :gravitational_energy; unit=:erg) == getvar(d, gas, [:gravitational_energy], [:erg])
+        @test e == getvar(d, gas, [:x, :gravitational_energy]; units=[:kpc, :erg])[:gravitational_energy]
+        m = rand(rng, n) .< 0.3
+        @test e[m] == getvar(d, gas, [:ax, :gravitational_energy], [:cm_s2, :erg]; mask=m)[:gravitational_energy]
+        @test getvar(gas, :rho, :nH)[m] == getvar(d, gas, :rho, :nH; mask=m)          # a field of the gas alone
+        # the gas must have the same cells, not only as many of them
+        @test_throws "gravity/hydro mismatch: gravity has" getvar(d, filterdata(gas, Above(:vx, 0.); verbose=false), :rho)
+        moved = construct_datatype(IndexedTables.table(merge(IndexedTables.columns(gas.data), (cx=d.data.columns.cx .+ 1,));
+                                                       pkey=[:level, :cx, :cy, :cz]), gas)
+        @test_throws "not the same cells" getvar(d, moved, :gravitational_energy)
+        # a table in place of the one of the object
+        @test getvar(g, :rho; filtered_db=filter(r -> r.vx > 0, g.data)) == getvar(g, :rho)[getvar(g, :vx) .> 0]
+    end
+
+    @testset "total mass, centre of mass and mean velocity" begin
+        g, p = _hydro(300), _part(300)
+        m, x, y, z = (getvar(p, v) for v in (:mass, :x, :y, :z)); mean_of(q, sel=trues(300)) = sum((q .* m)[sel]) / sum(m[sel])
+        whole = (mean_of(x), mean_of(y), mean_of(z))
+        @test all(center_of_mass(p) .≈ whole) && all(com(p, :kpc) .≈ whole .* p.scale.kpc)
+        # any number of objects, also of one kind: three thirds have the centre of mass of the whole
+        thirds = [filterdata(p, InRange(:x, lo, lo + 1/3); verbose=false) for lo in (0, 1/3, 2/3)]
+        @test sum(length(t.data) for t in thirds) == 300
+        for objects in ([p], thirds, reverse(thirds))
+            @test all(center_of_mass(objects) .≈ whole) && all(com(objects, :pc) .≈ whole .* p.scale.pc)
+        end
+        both = center_of_mass([g, thirds...])
+        @test both[1] ≈ (msum(g) * center_of_mass(g)[1] + msum(p) * whole[1]) / (msum(g) + msum(p))
+        # one mask for each object
+        sel = rand(rng, 300) .< 0.4
+        @test all(center_of_mass([p]; mask=[sel]) .≈ (mean_of(x, sel), mean_of(y, sel), mean_of(z, sel)))
+        @test all(center_of_mass([p, p]; mask=[sel, .!sel]) .≈ whole) && all(center_of_mass([p, p]; mask=[[false], sel]) .≈
+              (whole .* msum(p) .+ center_of_mass(p; mask=sel) .* msum(p; mask=sel)) ./ (msum(p) + msum(p; mask=sel)))
+        @test_throws "3 objects but 2 masks" center_of_mass(thirds; mask=[[false], [false]])
+        @test_throws "empty" center_of_mass(PartDataType[])
+
+        v = getvar(g, :vx); volume = getvar(g, :volume)
+        @test bulk_velocity(g; weighting=:volume)[1] ≈ sum(v .* volume) / sum(volume)
+        @test bulk_velocity(g, :km_s; weighting=:no)[1] ≈ sum(v) / 300 * g.scale.km_s
+        @test average_velocity(g; mask=v .> 0)[1] ≈ sum((v .* getvar(g, :mass))[v .> 0]) / msum(g; mask=v .> 0)
+        @test_throws "not recognised" bulk_velocity(g; weighting=:masss)
+        @test_throws ":volume" bulk_velocity(p; weighting=:volume)                    # points have no volume
+        # a unit of another kind gave numbers without meaning
+        for call in (() -> msum(g, :km_s), () -> center_of_mass(g, :Msol), () -> center_of_mass([g, p], :Msol), () -> bulk_velocity(g, :kpc))
+            @test_throws "wrong dimension" call()
+        end
+    end
+
     @testset "edge masks: all-true, single row, and a mask selecting nothing" begin
         g = _hydro(200)
         all_true = trues(200)

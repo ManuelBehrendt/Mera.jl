@@ -35,6 +35,12 @@ function _sfr_star_mask(p::PartDataType)
           "times — e.g. getparticles(info; families=[4]) on a run with star formation.")
 end
 
+# Do these particles say when they formed? `:aform` is a scale factor in cosmological runs only.
+function _has_formation_times(p::PartDataType)
+    cols = propertynames(p.data.columns)
+    return :birth in cols || (:aform in cols && iscosmological(p.info))
+end
+
 # Physical cosmic formation time [Myr], for the star-history binning.
 function _sfr_formation_time_Myr(p::PartDataType)
     cols = propertynames(p.data.columns)
@@ -56,12 +62,24 @@ function _sfr_mass_field(p::PartDataType, mass::Symbol)
     return :mass
 end
 
+# Resolve `t_sn_delay=:auto` to the age, in Myr, at which the stars of the run lose the mass `eta_sn`.
+# RAMSES takes it from a star particle at once, when the star is `t_sne` old (10 Myr if the namelist does
+# not say), or at its birth in a run with mass loading (`f_w` > 0). Read from the namelist, not from
+# `part_info`: mera files of older versions ignored `t_sne` there.
+function _sfr_sn_delay(info::InfoType, t_sn_delay)
+    t_sn_delay isa Real && return Float64(t_sn_delay)
+    t_sn_delay === :auto || throw(ArgumentError("sfr: t_sn_delay must be a time in Myr or :auto (got :$t_sn_delay)"))
+    namelist = isdefined(info, :namelist_content) ? info.namelist_content : Dict()
+    something(_namelist_float(namelist, "f_w"), 0.0) > 0 && return 0.0
+    return something(_namelist_float(namelist, "t_sne"), 10.0)
+end
+
 # Resolve `eta_sn=:auto` to the value the run itself recorded. RAMSES writes `eta_sn` in
-# &PHYSICS_PARAMS and `getinfo` parses it into `info.part_info.eta_sn`, so the correction can use
+# &FEEDBACK_PARAMS and `getinfo` parses it into `info.part_info.eta_sn`, so the correction can use
 # the run's own feedback fraction instead of asking the user to look it up. Only meaningful when
 # integrating the current `:mass`: an initial-mass column is already the birth mass. Says so on
 # screen, because it changes the numbers.
-function _sfr_resolve_eta(p::PartDataType, eta_sn, mfield::Symbol, t_sn_delay::Real, fname::String)
+function _sfr_resolve_eta(p::PartDataType, eta_sn, mfield::Symbol, delay::Real, fname::String)
     eta_sn === :auto || return eta_sn
     mfield === :mass || return 0.0                       # initial-mass column: nothing to reconstruct
     eta = 0.0
@@ -70,27 +88,30 @@ function _sfr_resolve_eta(p::PartDataType, eta_sn, mfield::Symbol, t_sn_delay::R
     end
     (0.0 < eta < 1.0) || return 0.0                      # not recorded (or nonsense): stay a no-op
     @info "$fname: using eta_sn=$eta from the run's namelist to rebuild birth masses from the " *
-          "current :mass. Stars older than $t_sn_delay Myr are scaled by 1/(1-eta_sn), which " *
-          "RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it." maxlog=1
+          "current :mass. " * (delay > 0 ? "Stars older than $delay Myr" : "All stars formed in the run") *
+          " are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or " *
+          "eta_sn=<value> to set it." maxlog=1
     return eta
 end
 
 # Reconstruct the INITIAL stellar mass from the current mass when no initial-mass column is stored:
-# a star older than `t_sn_delay` (the SN onset) has already shed a fraction `eta_sn` of its birth mass,
-# so m_birth = m_current / (1 - eta_sn). Younger stars have not yet had SNe → unchanged. Applied only
-# when integrating the *current* `:mass` (an initial-mass column is already the birth mass — leaving it
-# untouched, with a warning, avoids a double correction). `eta_sn ≤ 0` is a no-op (backward compatible).
-function _sn_correct_mass!(p::PartDataType, massv::AbstractVector, mfield::Symbol,
-                           eta_sn::Real, t_sn_delay::Real, time_unit::Symbol)
+# a star that reached the age `delay` [Myr] during the run has shed a fraction `eta_sn` of its birth mass,
+# so m_birth = m_current / (1 - eta_sn). Younger stars have not yet had SNe → unchanged, and neither have
+# stars of the initial conditions that were older from the start. Applied only when integrating the
+# *current* `:mass` (an initial-mass column is already the birth mass — leaving it untouched, with a
+# warning, avoids a double correction). `eta_sn ≤ 0` is a no-op (backward compatible).
+function _sn_correct_mass!(p::PartDataType, massv::AbstractVector, mfield::Symbol, eta_sn::Real, delay::Real)
     eta_sn > 0.0 || return massv
     0.0 < eta_sn < 1.0 || error("sfr: eta_sn must be in (0,1) (got $eta_sn)")
     if mfield !== :mass
         @warn "sfr: eta_sn ignored — an initial-mass field ($mfield) is already the birth mass" maxlog=1
         return massv
     end
-    age = getvar(p, :age, time_unit)                       # age since formation, cosmology-correct
+    age = getvar(p, :age, :Myr)                            # age since formation, cosmology-correct
+    oldest = (iscosmological(p.info) ? Inf : gettime(p.info, :Myr)) + delay
     f = 1.0 / (1.0 - eta_sn)
-    return [ age[i] > t_sn_delay ? massv[i]*f : massv[i] for i in eachindex(massv) ]
+    lost(a) = (a > delay || delay == 0) && a < oldest
+    return [ lost(age[i]) ? massv[i]*f : massv[i] for i in eachindex(massv) ]
 end
 
 # Pure, data-free binning kernel: histogram formation times [Myr] weighted by mass [M⊙] into
@@ -98,7 +119,8 @@ end
 # `tform`/`massv` are already restricted to star particles. Testable without simulation data.
 function _sfr_history(tform::AbstractVector, massv::AbstractVector, t0::Real, t1::Real,
                       tbinsize::Real, mode::Symbol, closed::Symbol)
-    t1 > t0 || return Float64[], Float64[]                      # nothing to bin (e.g. DM-only) → empty SFH
+    # nothing to bin (e.g. DM-only) → empty SFH; stars that all formed at once still fill one bin
+    t1 > t0 || (t1 == t0 && t0 in tform) || return Float64[], Float64[]
     # The bin count must ROUND UP, or the youngest stars are dropped: a plain `t0:tbinsize:t1`
     # stops at or before t1, so a span that is not a whole number of bins loses its remainder.
     # With 50 Myr bins on this 444 Myr history that silently discarded 11.6 % of the stellar
@@ -107,8 +129,11 @@ function _sfr_history(tform::AbstractVector, massv::AbstractVector, t0::Real, t1
     # has to promise.
     nb    = max(1, ceil(Int, (Float64(t1) - Float64(t0)) / Float64(tbinsize)))
     edges = range(Float64(t0); step=Float64(tbinsize), length=nb + 1)
-    length(edges) < 2 && return Float64[], Float64[]
-    h = StatsBase.fit(StatsBase.Histogram, collect(Float64, tform),
+    # Both ends belong to the range, as in NumPy and R. A bin contains only one of its two edges, so
+    # stars at t1 were lost whenever the last bin ended there. That is not one star: all stars of a
+    # time step share one birth time.
+    inside(t) = t0 <= t <= t1 ? clamp(t, nextfloat(first(edges)), prevfloat(last(edges))) : t
+    h = StatsBase.fit(StatsBase.Histogram, inside.(collect(Float64, tform)),
                       StatsBase.weights(collect(Float64, massv)), edges; closed=closed)
     h = StatsBase.normalize(h; mode=mode)
     t = collect(h.edges[1])[1:end-1]
@@ -118,7 +143,7 @@ end
 
 """
     sfr(p::PartDataType; tbinsize=10.0, trange=[missing, missing], mass=:auto, mask=[false],
-        mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=5.0) -> (t_Myr, sfr)
+        mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto) -> (t_Myr, sfr)
 
 Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr`
 is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
@@ -127,28 +152,31 @@ Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (
 have `birth == 0`); the sign/scale of the stored birth time varies between runs, so a `birth > 0`
 test is *not* reliable. The **formation-time axis is physical** and RAMSES-version aware:
 
-* **non-cosmological** runs — the proper birth time `getvar(:birth, :Myr)` (formation time in the
-  run's own time coordinate; it may be negative — the origin is arbitrary and does not affect the
+* **non-cosmological** runs: the proper birth time `getvar(:birth, :Myr)` (formation time in the
+  run's own time coordinate; it may be negative, the origin is arbitrary and does not affect the
   SFH shape).
-* **cosmological** runs — `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical
+* **cosmological** runs: `:birth` is a *super-conformal* time (≤ 0 at a = 1), **not** a physical
   time, so `sfr` bins the physical `getvar(:formation_time, :Myr)` (cosmic time of formation, from
   the Friedmann table) instead.
 
-* `tbinsize` — bin width in Myr.
-* `trange` — `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar
-  formation time, so the bins span exactly the star-formation history.
-* `mass` — mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column
+* `tbinsize`: bin width in Myr.
+* `trange`: `[t0, t1]` in Myr; each entry defaults to `missing` ⇒ the earliest / latest stellar
+  formation time, so the bins span exactly the star-formation history. Stars at both ends count.
+* `mass`: mass field to integrate; `:auto` (default) prefers a stored **initial-mass** column
   (`:minit`, `:mass_init`, …) and falls back to current `:mass`. SFR should use the *initial*
   stellar mass; current mass underestimates it by post-formation mass loss.
-* `mask` — a Bool vector over the particles (length == number of particles) to subselect.
-* `mode` — `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
-* `eta_sn`, `t_sn_delay` — **SN mass-loss correction** for runs that store only the *current* mass:
-  a star older than `t_sn_delay` Myr (SN onset, default 5) has shed a fraction `eta_sn` of its birth
-  mass, so its mass is rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto`
-  takes the fraction the run itself recorded (`info.part_info.eta_sn`, from RAMSES `&PHYSICS_PARAMS`)
-  and says on screen that it did, because it changes the numbers. `eta_sn=0` switches it off, a number
-  sets it by hand. Ignored (with a warning) when an initial-mass field is used, which is already the
-  birth mass, and a no-op when the run records no `eta_sn`.
+* `mask`: a Bool vector over the particles (length == number of particles) to subselect.
+* `mode`: `:none` (M⊙/yr) or `:probability` (normalised SFH fraction).
+* `closed`: which edge belongs to a bin, `:left` or `:right`.
+* `eta_sn`, `t_sn_delay`: **SN mass-loss correction** for runs that store only the *current* mass:
+  a star older than `t_sn_delay` Myr has shed a fraction `eta_sn` of its birth mass, so its mass is
+  rescaled by `1/(1-eta_sn)` to recover the initial mass. The default `:auto` takes both from the
+  namelist of the run: the fraction `eta_sn`, and the age `t_sne` at which RAMSES lets a star explode
+  (10 Myr if not given; with mass loading, `f_w` > 0, a star loses the mass at its birth, which is a
+  delay of 0). It says so on screen, because it changes the numbers. `eta_sn=0` switches it off, a
+  number sets it by hand. Stars of the initial conditions that were older than the delay from the
+  start keep their mass. Ignored (with a warning) when an initial-mass field is used, which is already
+  the birth mass, and a no-op when the run records no `eta_sn`.
 
 ```julia
 t, s = sfr(parts; tbinsize=50.0)            # SFR [M⊙/yr] vs t [Myr]
@@ -161,11 +189,12 @@ See also [`sfr_snapshot`](@ref) for the current SFR from a single snapshot.
 """
 function sfr(p::PartDataType; tbinsize::Real=10.0, trange=[missing, missing], mass::Symbol=:auto,
              mask=[false], mode::Symbol=:none, closed::Symbol=:left,
-             eta_sn::Union{Real,Symbol}=:auto, t_sn_delay::Real=5.0)
+             eta_sn::Union{Real,Symbol}=:auto, t_sn_delay::Union{Real,Symbol}=:auto)
     mfield = _sfr_mass_field(p, mass)
-    eta    = _sfr_resolve_eta(p, eta_sn, mfield, t_sn_delay, "sfr")
+    delay  = _sfr_sn_delay(p.info, t_sn_delay)
+    eta    = _sfr_resolve_eta(p, eta_sn, mfield, delay, "sfr")
     massv  = getvar(p, mfield, :Msol)                     # initial (preferred) or current mass [M⊙]
-    massv  = _sn_correct_mass!(p, massv, mfield, eta, t_sn_delay, :Myr)  # reconstruct birth mass
+    massv  = _sn_correct_mass!(p, massv, mfield, eta, delay)  # reconstruct birth mass
     isstar = _sfr_star_mask(p)                            # :birth != 0 (RAMSES) or :aform > 0 (AREPO)
     tform  = _sfr_formation_time_Myr(p)                   # physical cosmic formation time [Myr]
     if length(mask) > 1
@@ -181,7 +210,7 @@ end
 
 """
     sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit=:Myr, mass=:auto,
-                 mask=[false], eta_sn=:auto, t_sn_delay=5.0) -> NamedTuple
+                 mask=[false], eta_sn=:auto, t_sn_delay=:auto) -> NamedTuple
 
 Star-formation rate from a **single snapshot**, from the star particles (`birth ≠ 0`;
 cosmological birth times are converted to ages via `stellar_age`). Two complementary measures:
@@ -197,10 +226,10 @@ by post-formation mass loss). Returns
 `(; windows, time_unit, sfr, sfr_mean, n_stars, stellar_mass_Msol, oldest_age, mass_field, eta_sn)`
 where `sfr` is the per-window vector aligned to `windows`. With no star particles every rate is `0.0`.
 
-`eta_sn`, `t_sn_delay` work exactly as in [`sfr`](@ref): when only the current `:mass` is stored, the
-default `:auto` rebuilds birth masses with the fraction the run recorded, and the returned `eta_sn`
-says which value was applied (`0.0` when nothing was). The shortest window is usually younger than
-`t_sn_delay`, so it is unaffected; the 100 Myr window and the lifetime mean move the most.
+`eta_sn`, `t_sn_delay` (in Myr, whatever `time_unit` is) work exactly as in [`sfr`](@ref): when only the
+current `:mass` is stored, the default `:auto` rebuilds birth masses with the settings the run
+recorded, and the returned `eta_sn` says which value was applied (`0.0` when nothing was). Windows
+shorter than `t_sn_delay` are unaffected; the 100 Myr window and the lifetime mean move the most.
 
 ```julia
 s = sfr_snapshot(parts)            # default 5/10/100 Myr windows + mean (auto initial-mass)
@@ -232,19 +261,21 @@ See also [`sfr`](@ref) for the full star-formation history SFR(t).
 """
 function sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit::Symbol=:Myr,
                       mass::Symbol=:auto, mask=[false],
-                      eta_sn::Union{Real,Symbol}=:auto, t_sn_delay::Real=5.0)
+                      eta_sn::Union{Real,Symbol}=:auto, t_sn_delay::Union{Real,Symbol}=:auto)
+    time_unit = _unit_name(:time, time_unit)
     mfield = _sfr_mass_field(p, mass)
-    eta   = _sfr_resolve_eta(p, eta_sn, mfield, t_sn_delay, "sfr_snapshot")
+    delay = _sfr_sn_delay(p.info, t_sn_delay)
+    eta   = _sfr_resolve_eta(p, eta_sn, mfield, delay, "sfr_snapshot")
     age  = getvar(p, :age, time_unit)                    # age since formation (cosmological-correct)
     massv = getvar(p, mfield, :Msol)                     # initial (preferred) or current mass [M⊙]
-    massv = _sn_correct_mass!(p, massv, mfield, eta, t_sn_delay, time_unit)  # birth-mass reconstruction
+    massv = _sn_correct_mass!(p, massv, mfield, eta, delay)  # birth-mass reconstruction
     star = _sfr_star_mask(p)                             # :birth != 0 (RAMSES) or :aform > 0 (AREPO)
     if length(mask) > 1
         length(mask) == length(age) ||
             error("sfr_snapshot: mask length $(length(mask)) ≠ number of particles $(length(age))")
         star = star .& mask
     end
-    yr_per_unit = Float64(getfield(p.scale, :yr) / getfield(p.scale, time_unit))   # window·this → yr
+    yr_per_unit = getunit(p.info, :yr) / getunit(p.info, time_unit)   # window·this → yr
     ws = windows isa Real ? [Float64(windows)] : Float64.(collect(windows))
     sfrw = [sum(massv[star .& (age .>= 0.0) .& (age .<= w)]) / (w * yr_per_unit) for w in ws]
     Mstar  = sum(massv[star])
@@ -271,8 +302,8 @@ Use a `mask` (e.g. dense star-forming gas `getvar(gas,:rho,:nH) .> 27`) to measu
 the gas actually forming stars. Works on any grid data with `:mass` and `:freefall_time`.
 
 ```julia
-_, s = sfr_snapshot(stars).sfr[2], 0   # or any SFR estimate in M⊙/yr
-d = depletion_time(gas, 1.5; mask = getvar(gas,:rho,:nH) .> 27)
+sfr = sfr_snapshot(stars; windows=10.0).sfr[1]                  # M⊙/yr, from the stars of the last 10 Myr
+d = depletion_time(gas, sfr; mask = getvar(gas,:rho,:nH) .> 27)
 d.t_depl_Gyr, d.eps_ff
 ```
 """

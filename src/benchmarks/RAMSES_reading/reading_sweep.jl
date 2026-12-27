@@ -65,11 +65,9 @@ function reading_sweep(output::Int, path::AbstractString;
                        max_threads::Int=0,
                        verbose::Bool=true,
                        kwargs...)
-    # Named explicitly rather than left to kwargs: forwarded to the reader it would
-    # override the per-level thread count and make every point of the sweep identical,
-    # silently, which is the one failure a sweep must not have.
-    haskey(kwargs, :max_threads) && error(
-        "pass the ceiling as max_threads=..., it must not reach the reader as a keyword.")
+    verbose = checkverbose(verbose)
+    # max_threads is a keyword of its own rather than part of kwargs: forwarded to the
+    # reader it would override the thread count of each point and make them all the same.
     budget = max_threads > 0 ? min(max_threads, Threads.nthreads()) :
                                min(Threads.nthreads(), allocated_cpus())
     ladder = threads === nothing ?

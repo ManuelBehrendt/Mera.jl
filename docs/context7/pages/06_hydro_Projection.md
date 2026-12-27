@@ -484,9 +484,11 @@ axes are measured *relative to*, it sets the origin of `cextent`, so it controls
 on the axes and the reference point for cylindrical and spherical quantities such as
 `:vr_cylinder` or `:σr_cylinder`.
 
-They are usually the same point, and `data_center=[:boxcenter]` is the common choice. Set
-them differently when you want a map centred on one structure but measured from another, for
-example projecting a satellite while keeping radii relative to the host's centre:
+They are usually the same point, so `data_center` takes the value of `center` when it is left out.
+Set them differently when you want a map centred on one structure but measured from another, for
+example projecting a satellite while keeping radii relative to the host's centre. Without
+`data_center_unit` the numbers are fractions of the box, as for `center`. Up to Mera 1.12 they were
+code units there.
 
 ```julia
 projection(gas, :sd, :Msol_pc2;
@@ -679,6 +681,7 @@ proj_explore = projection(gas, [:v, :σ], :km_s, lmax=6)
 # For publication: increase resolution selectively
 proj_final = projection(gas, [:v, :σ], :km_s,
                        xrange=[-5,5], yrange=[-5,5],  # Focus on core
+                       center=[:bc], range_unit=:kpc,
                        lmax=10)                       # High resolution
 ```
 
@@ -966,7 +969,7 @@ sf_mask = (getvar(gas, :rho, :nH) .> 100) .&
           (getvar(gas, :Temperature, :K) .< 1000)
 
 sf_proj = projection(gas, :sd, :Msol_pc2, mask=sf_mask,
-                    zrange=[-0.5, 0.5], center=[:boxcenter])
+                    zrange=[-0.5, 0.5], center=[:boxcenter], range_unit=:kpc)
 ```
 
 ##### Pressure Support Analysis
@@ -984,7 +987,7 @@ turbulent_proj = projection(gas, :σ, :km_s)
 # Radial velocity profiles for rotation curves
 rotation_proj = projection(gas, [:vr_cylinder, :vϕ_cylinder], [:km_s, :km_s],
                           zrange=[-1, 1],  # Thin disk
-                          data_center=[:boxcenter])
+                          center=[:boxcenter], range_unit=:kpc)
 ```
 
 ## Selective Data Analysis

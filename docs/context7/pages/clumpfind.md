@@ -157,9 +157,9 @@ b1 = catb[1]
 @show b1.e_grav
 ```
 
-Each clump gains `e_kin` (COM-frame kinetic), `e_therm` (thermal, gas), `e_grav` (binding energy),
+Each clump gains `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_grav` (binding energy),
 `alpha_vir`, and `bound`. The potential is chosen with `egrav`: `:approx` (⅗·GM²/R, fast but biased)
-by default, `:direct` (exact pairwise sum up to `direct_max` members), or `:tree` (Barnes to Hut octree,
+by default, `:direct` (exact pairwise sum up to `direct_max` members), or `:tree` (Barnes-Hut octree,
 `O(N log N)`, accurate at any N). `softening` (in `pos_unit`) softens the kernel as `1/√(r²+ε²)`.
 
 `iterative_unbinding=true` adds SUBFIND-style unbinding: members with positive total energy in the
@@ -259,8 +259,8 @@ catalog reports a per-component mass/count breakdown per clump:
 ```julia
 cat = clumpfind([
     (obj=gas,   field=:rho,  threshold=1e2, threshold_unit=:nH, name=:gas),
-    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o -> getvar(o,:birth) .> 0),
-    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o -> getvar(o,:birth) .<= 0),
+    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o -> getvar(o,:birth) .!= 0),
+    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o -> getvar(o,:birth) .== 0),
 ]; linking_length=0.5)
 
 cat[1].mass                  # total mass of the largest structure
@@ -309,11 +309,12 @@ m, Ngt = clump_massfunction(cat; cumulative=true)
 using CairoMakie
 
 bg  = projection(gas, :sd, :Msol_pc2; center=[:bc])
+e   = getextent(bg, :kpc)              # xmin, xmax, ymin, ymax of the map, in kpc like c.com below
 fig = Figure(size=(950, 420))
 
-ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect())
-hidedecorations!(ax1)
-heatmap!(ax1, log10.(bg.maps[:sd]'); colormap=:inferno)
+ax1 = Axis(fig[1,1]; title="Clumps over surface density", aspect=DataAspect(),
+           xlabel="x [kpc]", ylabel="y [kpc]")
+heatmap!(ax1, e[1:2], e[3:4], log10.(bg.maps[:sd]); colormap=:inferno)
 coms = [c.com for c in cat]
 scatter!(ax1, [c[1] for c in coms], [c[2] for c in coms];
          color=:cyan, markersize=6, strokewidth=0.5, strokecolor=:black)
@@ -516,7 +517,8 @@ hierarchy from the surrounding driver:
   `min_sep` are found (near-duplicate/plateau peaks merged, stronger kept), then every member is assigned
   to its **nearest peak**, splitting merged overlapping clumps post-hoc.
 - **Self-boundedness** (the [`Bound`](@ref) validator). Per clump, an energy budget (kinetic + thermal
-  [+ magnetic] vs. gravitational) is built. The potential uses `egrav=:tree` (Barnes to Hut tree gravity;
+  [+ magnetic] vs. gravitational) is built. The thermal part is ``\tfrac32\,p\,V``, the energy of the
+  thermal motion, for every adiabatic index (up to Mera 1.12 it was ``p\,V``). The potential uses `egrav=:tree` (Barnes-Hut tree gravity;
   Barnes & Hut 1986), `:direct` (exact O(N²) below `direct_max`), or `:approx` (`3GM²/5R`). With
   `iterative=true` it performs **SUBFIND-style iterative unbinding**, repeatedly stripping positive-energy
   members until only the self-bound core remains (Springel et al. 2001), keeping clumps with

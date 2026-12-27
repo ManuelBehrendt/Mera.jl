@@ -26,6 +26,14 @@
 
 using Statistics
 
+# list_fields says of every field whether getvar can compute it, and names the fields of this run
+function _rt_listed(d, expected...)
+    works(v) = try getvar(d, v; center=[:bc]) isa AbstractVector catch; false end
+    listed = list_fields(d)
+    @test [f.name for f in listed if f.available != works(f.name)] == Symbol[]
+    @test issubset(expected, [f.name for f in listed if f.available])
+end
+
 @testset "RT API surface (data-free)" begin
     @test isdefined(Mera, :getrt)
     @test isdefined(Mera, :RtDataType)
@@ -63,6 +71,13 @@ end
     @test getvar(g, :reducedflux1) ≈ [0.5, 1.0]
     @test_throws ErrorException getvar(g, :reducedflux2)              # group 2 has no flux columns
     @test_throws ErrorException getvar(g, :photon_energy_density3)
+    _rt_listed(g, :rad_energy_density, :rad_temperature, :photon_energy_density2, :reducedflux1)
+    # data built in memory has no RT descriptor: μ is the constant of the scales, and fields that need
+    # the ionization say so
+    @test getvar(g, :mu) ≈ fill(info.scale.T / info.scale.T_mu, 2)
+    @test getvar(g, :T_rt) ≈ getvar(g, :T, :K)
+    @test_throws "ionization fractions" getvar(g, :xHII)
+    @test_throws "ionization fractions" getvar(g, :n_e)
 end
 
 @testset "RT species layout / H2 detection (data-free)" begin
@@ -107,6 +122,7 @@ end
         @test all(0.0 .<= x .<= 1.0) && maximum(x) > 0.9          # ionised near the sources
         @test all(0.0 .<= getvar(gas, :xHeIII) .<= 1.0)
         @test all(getvar(gas, :mu) .> 0.4)                         # μ ≥ 0.5 for pure ionised H, about
+        _rt_listed(gas, :xHI, :xHII, :xHeIII, :n_e, :recomb_rate, :T_rt, :bmag)
     else
         @test_skip "ramses_rt_dirac not available"
     end
@@ -361,6 +377,44 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test_throws ErrorException getvar(g4, :xHeIII)
         end
 
+        @testset "molecular hydrogen, helium $he (synthetic)" for he in (false, true)
+            # with H2 chemistry (an even nIons) RAMSES-RT stores xHI and xHII, the rest is molecular
+            g = deepcopy(gas); n = length(g.data); par = g.info.descriptor.rt
+            ions = [Symbol(:ion_, k) for k in 1:(he ? 4 : 2)]
+            g.info.variable_list = vcat(g.info.variable_list[1:par[:iIons]-1], ions)
+            par[:nIons] = length(ions); par[:X_fraction] = 0.76; par[:Y_fraction] = 0.24
+            xHI = collect(range(0.0, 1.0; length=n)); xHII = (1 .- xHI) ./ 4; xH2 = (1 .- xHI .- xHII) ./ 2
+            stored = he ? (xHI, xHII, fill(0.3, n), fill(0.1, n)) : (xHI, xHII)
+            cols = Mera.IndexedTables.columns(gas.data)
+            gascols = NamedTuple{(:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p)}(cols)
+            g.data = Mera.IndexedTables.table(merge(gascols, NamedTuple{Tuple(ions)}(stored)))
+
+            nH = getvar(g, :rho) .* g.info.unit_d .* 0.76 ./ g.info.constants.mH
+            nHe = nH .* 0.24 ./ (4 * 0.76)
+            @test getvar(g, :xHI) ≈ xHI && getvar(g, :xHII) ≈ xHII && getvar(g, :xH2) ≈ xH2
+            @test getvar(g, :n_HI) ≈ nH .* xHI && getvar(g, :n_H2) ≈ nH .* xH2
+            @test getvar(g, :n_e) ≈ nH .* xHII .+ (he ? 0.5 : 0.0) .* nHe
+            # particles per nucleon: a molecule counts once for two hydrogen atoms
+            mu = 1 ./ (0.76 .* (xHI .+ 2 .* xHII .+ xH2) .+ 0.06 .* (he ? 1.5 : 1.0))
+            @test getvar(g, :mu) ≈ mu
+            @test getvar(g, :T, :K) ≈ getvar(g, :p) ./ getvar(g, :rho) .* g.info.scale.T_mu .* mu
+            odd = isodd.(1:n)
+            @test getvar(g, [:xH2, :mu]; mask=odd)[:mu] ≈ mu[odd] && getvar(g, :n_H2; mask=odd) ≈ (nH .* xH2)[odd]
+            _rt_listed(g, :xHI, :xH2, :n_H2, :mu)
+        end
+        @test_throws "no H2 chemistry" getvar(gas, :xH2)
+
+        @testset "list_fields names the fields of this run" begin
+            _rt_listed(rt, :Np_total, :Np1_cgs, :Fmag1, :reducedflux1, :Gamma_HI, :photoheating_HI1, :rad_temperature)
+            _rt_listed(gas, :xHI, :xHII, :n_HI, :n_e, :em_recomb, :recomb_rate, :mu)
+            @test !(:xH2 in [f.name for f in list_fields(gas)])            # no H2 chemistry in this run
+            # what a field lacks is named: the ionization fractions were not loaded
+            some = gethydro(info, [:rho, :p], verbose=false, show_progress=false)
+            _rt_listed(some, :T, :cs, :mass)
+            entry = only(f for f in list_fields(some) if f.name === :n_HII)
+            @test !entry.available && entry.missing == [info.variable_list[info.descriptor.rt[:iIons]]]
+        end
+
         @testset "RT getvar guards & edge cases" begin
             ng = info.descriptor.rt[:nGroups]
             # out-of-range photon group → clear domain error (not a low-level KeyError)
@@ -490,6 +544,15 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
             @test getvar(rt, :x,  center=[:bc]) != getvar(rt, :x)
             # generic hydro variable via the hydro_data fallback, aligned to RT cells
             @test getvar(rt, :T_rt, hydro_data=gas) ≈ getvar(gas, :T_rt)
+            odd = isodd.(1:length(rt.data))
+            for v in (:T_rt, :photoionizations, :ionization_balance)
+                @test getvar(rt, v, hydro_data=gas, mask=odd) ≈ getvar(rt, v, hydro_data=gas)[odd]
+            end
+            # the gas must have the same cells, not only as many of them
+            slab(o, x) = subregion(o, :cuboid; xrange=[x, x + 0.25], verbose=false)
+            @test_throws "RT/hydro mismatch: RT has" getvar(rt, :T_rt, hydro_data=slab(gas, 0.0))
+            @test length(slab(rt, 0.0).data) == length(slab(gas, 0.5).data)
+            @test_throws "not the same cells" getvar(slab(rt, 0.0), :photoionizations, hydro_data=slab(gas, 0.5))
             # :sd / :mass on RT must give a clear "no mass" error
             @test_throws ErrorException projection(rt, :sd,   verbose=false, show_progress=false)
             @test_throws ErrorException projection(rt, :mass, verbose=false, show_progress=false)

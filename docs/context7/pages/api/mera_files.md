@@ -47,16 +47,15 @@ environment, so the sidecars record exactly the packages that ran.
 To write a plain-text or binary export instead of Mera's own format, see
 [Export/Import data](../examples/ExportImportData.md).
 
-## I/O tuning
+## I/O settings (deprecated)
 
-Reading large outputs is usually I/O bound, so Mera exposes its buffer and cache settings.
-Most users never need these, [`optimize_mera_io`](@ref) picks settings for a given simulation
-and is the one entry point worth knowing.
+**These functions are deprecated since Mera 1.13 and will be removed in Mera 2.** They recommend a buffer
+size for the files of an output and keep it in environment variables. Mera's readers do not use them, so
+they never changed how fast data loads. What does: a smaller region or level range, only the variables you
+need, more threads (`max_threads`, see [Multi-Threading](../multi-threading/multi-threading_intro.md)) and
+[Mera files](../07_multi_Mera_Files.md).
 
-### Automatic tuning
-
-These let Mera choose and re-choose settings as it sees a simulation, rather than fixing them
-once.
+### The recommendation for one output
 
 ### Measurement & cache
 

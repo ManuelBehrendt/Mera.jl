@@ -246,6 +246,20 @@ else
     @info "31_cosmology_tests: real cosmological dataset not present — data block skipped (synthetic core still ran)."
 end
 
+# The overdensity compares with the mean density of the gas, which needs omega_b. A run that records
+# none gave Inf in every cell.
+@testset "the overdensity needs the baryon density of the run" begin
+    gas = gethydro(getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false), verbose=false, show_progress=false)
+    info = gas.info
+    info.aexp = 0.5; info.H0 = 70.0; info.omega_m = 0.3; info.omega_l = 0.7; info.omega_b = 0.0
+    @test_throws "Set the run's value first" getvar(gas, :overdensity)
+    @test_throws "records omega_b = 0" getvar(gas, :delta)
+    @test :omega_b in Mera._missing_for(:hydro, :delta, [:rho], info)
+    info.omega_b = 0.048
+    @test getvar(gas, :overdensity) ≈ getvar(gas, :rho, :g_cm3) ./ mean_baryon_density(info) .- 1
+    @test isempty(Mera._missing_for(:hydro, :delta, [:rho], info))
+end
+
 # ----------------------------------------------------------------------------
 # Non-cosmological guards: the cosmology-only getvar variables must reject an
 # idealised (non-cosmological) run, and the classic :age path must still work.

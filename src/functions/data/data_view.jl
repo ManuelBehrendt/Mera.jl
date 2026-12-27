@@ -60,22 +60,13 @@ function viewdata(output::Int;
     end
 
     if showfull
-        f = jldopen(fpath, "r"; )
-            JLD2.printtoc(f)
-        close(f)
+        _read_merafile(f -> jldopen(JLD2.printtoc, f), fpath)
         println()
         println()
     end
 
 
-    # get root-list with datatypes
-    #filename = fpath * "L1_Zlib_0019.jld2"
-    f = jldopen(fpath)
-    froot = f.root_group
-    fkeys = keys(froot.written_links)
-    close(f)
-
-
+    fkeys = _merafile_entries(fpath)
 
     # get information/versions-list of each datatype
     ikeys = Dict() # information keys

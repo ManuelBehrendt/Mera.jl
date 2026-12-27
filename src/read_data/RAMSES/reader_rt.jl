@@ -17,15 +17,6 @@ function getrtdata(dataobject::InfoType,
     kind = Float64 # Data type for all floating point arrays
     xmin, xmax, ymin, ymax, zmin, zmax = ranges # Extract spatial bounds from input
 
-    # Arrays for Hilbert space-filling curve calculation (used for spatial filtering)
-    idom = zeros(Int32, 8)  # Domain indices in x-direction
-    jdom = zeros(Int32, 8)  # Domain indices in y-direction  
-    kdom = zeros(Int32, 8)  # Domain indices in z-direction
-    bounding_min = zeros(Float64, 8)  # Minimum Hilbert keys for each domain
-    bounding_max = zeros(Float64, 8)  # Maximum Hilbert keys for each domain
-    cpu_min = zeros(Int32, 8)  # First CPU containing each domain
-    cpu_max = zeros(Int32, 8)  # Last CPU containing each domain
-
     # Extract simulation metadata
     path = dataobject.path
     overview = dataobject.grid_info
@@ -49,100 +40,15 @@ function getrtdata(dataobject::InfoType,
     end
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 2: HILBERT SPACE-FILLING CURVE CALCULATION FOR SPATIAL FILTERING
+    # SECTION 2: FILE SELECTION
     # ═══════════════════════════════════════════════════════════════════════════════
-    
-    # Determine maximum spatial extent to calculate appropriate refinement level
-    dmax = maximum([xmax-xmin, ymax-ymin, zmax-zmin])
 
-    # Find the refinement level where cell size becomes smaller than spatial range
-    ilevel = 1 
-    for il=1:lmax
-        ilevel = il
-        dx = 0.5^ilevel  # Cell size at this level
-        if dx < dmax break end  # Stop when cells are smaller than range
-    end
-
-    # Calculate Hilbert curve parameters for spatial domain decomposition
-    bit_length = ilevel - 1
-    maxdom = 2^bit_length
-
-    # Convert spatial coordinates to integer domain indices for Hilbert calculation
-    if bit_length > 0
-        imin = floor(Int32, xmin * maxdom)
-        imax = imin + 1
-        jmin = floor(Int32, ymin * maxdom)
-        jmax = jmin + 1
-        kmin = floor(Int32, zmin * maxdom)
-        kmax = kmin + 1
-    else
-        # Handle case where spatial range covers entire domain
-        imin = imax = jmin = jmax = kmin = kmax = 0
-    end
-
-    # Calculate Hilbert key scaling factor
-    dkey = (2^(dataobject.grid_info.nlevelmax+1)/maxdom)^dataobject.ndim
-
-    # Determine number of domains to check (8 for 3D spatial filtering, 1 for full domain)
-    ndom = bit_length > 0 ? 8 : 1
-
-    # Set up 8 corner domains for 3D spatial filtering using Hilbert space-filling curve
-    idom = [imin, imax, imin, imax, imin, imax, imin, imax]
-    jdom = [jmin, jmin, jmax, jmax, jmin, jmin, jmax, jmax]
-    kdom = [kmin, kmin, kmin, kmin, kmax, kmax, kmax, kmax]
-
-    # Calculate Hilbert keys for each domain corner to determine spatial bounds
-    order_min = 0.0e0
-    for i=1:ndom
-        if bit_length > 0
-            # Calculate 3D Hilbert space-filling curve index for spatial ordering
-            order_min = hilbert3d(idom[i], jdom[i], kdom[i], bit_length, 1)
-        else
-            order_min = 0.0e0
-        end
-        bounding_min[i] = order_min * dkey
-        bounding_max[i] = (order_min + 1.0) * dkey
-    end
+    # Only the files that can hold cells of the region are read
+    cpu_list = _files_in_region(dataobject, ranges; lmax)
+    ncpu_read = length(cpu_list)
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 3: CPU FILE SELECTION BASED ON SPATIAL FILTERING
-    # ═══════════════════════════════════════════════════════════════════════════════
-    
-    # Determine which CPU files contain data in the requested spatial range
-    for impi=1:dataobject.ncpu
-        for i=1:ndom
-            # Check if CPU domain overlaps with spatial range using Hilbert keys
-            if (dataobject.grid_info.bound_key[impi] <= bounding_min[i] &&
-                dataobject.grid_info.bound_key[impi+1] > bounding_min[i])
-                cpu_min[i] = impi
-            end
-            if (dataobject.grid_info.bound_key[impi] < bounding_max[i] &&
-                dataobject.grid_info.bound_key[impi+1] >= bounding_max[i])
-                cpu_max[i] = impi
-            end
-        end
-    end
-
-    # Build list of CPU files that need to be read (only those containing relevant data)
-    # ordering='bisection' has no Hilbert walls to select files by: read every file
-    if any(isnan, dataobject.grid_info.bound_key)
-        cpu_min .= 1; cpu_max .= dataobject.ncpu
-    end
-    cpu_read = copy(dataobject.grid_info.cpu_read)
-    cpu_list = zeros(Int32, dataobject.ncpu)
-    ncpu_read = Int32(0)
-    for i=1:ndom
-        for j=(cpu_min[i]):(cpu_max[i])
-            if cpu_read[j] == false  # Only add each CPU once
-                ncpu_read += 1
-                cpu_list[ncpu_read] = j
-                cpu_read[j] = true
-            end
-        end
-    end
-
-    # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 4: DISPLAY PROCESSING CONFIGURATION
+    # SECTION 3: DISPLAY PROCESSING CONFIGURATION
     # ═══════════════════════════════════════════════════════════════════════════════
     
     if verbose 
@@ -172,7 +78,7 @@ function getrtdata(dataobject::InfoType,
     end
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 5: GRID HIERARCHY SETUP FOR AMR DATA STRUCTURE
+    # SECTION 4: GRID HIERARCHY SETUP FOR AMR DATA STRUCTURE
     # ═══════════════════════════════════════════════════════════════════════════════
     
     # Create grid hierarchy for adaptive mesh refinement (AMR) levels
@@ -197,9 +103,11 @@ function getrtdata(dataobject::InfoType,
 
     # Create file path structure for AMR and hydro data files
     fnames = createpath(dataobject.output, path)
+    _require_files(fnames.amr, cpu_list)
+    _require_files(fnames.rt, cpu_list)
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 6: MULTITHREADING SETUP AND PROGRESS TRACKING
+    # SECTION 5: MULTITHREADING SETUP AND PROGRESS TRACKING
     # ═══════════════════════════════════════════════════════════════════════════════
     
     # Configure multithreading: divide CPU files into chunks for parallel processing
@@ -224,7 +132,7 @@ function getrtdata(dataobject::InfoType,
     end
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 7: MAIN MULTITHREADED FILE PROCESSING LOOP
+    # SECTION 6: MAIN MULTITHREADED FILE PROCESSING LOOP
     # ═══════════════════════════════════════════════════════════════════════════════
     
     @threads for chunk_idx in 1:length(chunks)
@@ -236,14 +144,13 @@ function getrtdata(dataobject::InfoType,
 
         # Process each CPU file in this thread's chunk
         for (local_k, icpu) in enumerate(chunk)
-            global_k = (chunk_idx - 1) * chunk_size + local_k  # Global file index
             
             # Thread-local geometry array (each thread needs its own copy)
             xc = zeros(kind, 8, 3)
             
             try
                 # ═══════════════════════════════════════════════════════════════
-                # SUBSECTION 7A: READ AMR STRUCTURE DATA
+                # SUBSECTION 6A: READ AMR STRUCTURE DATA
                 # ═══════════════════════════════════════════════════════════════
                 
                 # Open AMR file containing grid structure information
@@ -274,7 +181,7 @@ function getrtdata(dataobject::InfoType,
                 skiplines(f_amr, any(isnan, dataobject.grid_info.bound_key) ? 10 : 6)
 
                 # ═══════════════════════════════════════════════════════════════
-                # SUBSECTION 7B: OPEN HYDRO DATA FILE
+                # SUBSECTION 6B: OPEN HYDRO DATA FILE
                 # ═══════════════════════════════════════════════════════════════
                 
                 # Open corresponding hydro file containing physical variables
@@ -290,7 +197,7 @@ function getrtdata(dataobject::InfoType,
                 ncells_before = ncells(mine)
 
                 # ═══════════════════════════════════════════════════════════════
-                # SUBSECTION 7C: LOOP OVER AMR REFINEMENT LEVELS
+                # SUBSECTION 6C: LOOP OVER AMR REFINEMENT LEVELS
                 # ═══════════════════════════════════════════════════════════════
 
                 for fast in (READ_OWN_BLOCKS[], false)
@@ -316,7 +223,7 @@ function getrtdata(dataobject::InfoType,
                         # Convert AMR grid data to cell-based data with spatial filtering
                         if ngrida > 0
                             collect_cells!(mine, ilevel, lmax, xg, xc, son, xbound,
-                                           nx_full, grid[ilevel], vara, global_k, read_cpu)
+                                           nx_full, grid[ilevel], vara, icpu, read_cpu)
                         end
                     end # End loop over AMR levels
                     complete && break
@@ -345,7 +252,7 @@ function getrtdata(dataobject::InfoType,
                     current = Threads.atomic_add!(progress_counter, 1)
                     _progress_update!(progress_bar, current)
                 end
-                println("Error processing file $icpu: $e")
+                println("Error processing file $icpu: $(sprint(showerror, e))")
                 rethrow(e)
             end
             
@@ -361,7 +268,7 @@ function getrtdata(dataobject::InfoType,
     end # End multithreaded loop over chunks
 
     # ═══════════════════════════════════════════════════════════════════════════════
-    # SECTION 8: COMBINE RESULTS FROM ALL THREADS
+    # SECTION 7: COMBINE RESULTS FROM ALL THREADS
     # ═══════════════════════════════════════════════════════════════════════════════
     
     if show_progress && progress_bar !== nothing

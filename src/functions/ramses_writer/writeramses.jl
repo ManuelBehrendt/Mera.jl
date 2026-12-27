@@ -12,10 +12,16 @@ const _RW = RamsesWriter
 
 "Namelist group from Mera's `namelist_content` as `key => [values…]`."
 function _nml_group(info, group)
-    g = get(info.namelist_content, group, nothing)
-    g === nothing && return Dict{String,Vector{String}}()
-    # keys can carry blanks (`"nboundary "`) and values a trailing comment, as Mera stores them
-    return Dict{String,Vector{String}}(lowercase(strip(string(k))) => _RW.nml_values(string(v)) for (k, v) in g)
+    out = Dict{String,Vector{String}}()
+    for (name, g) in info.namelist_content
+        # mera files of older versions keep a group name as the namelist spells it, often in lower case
+        uppercase(strip(string(name))) == group || continue
+        # keys can carry blanks (`"nboundary "`) and values a trailing comment, as Mera stores them
+        for (k, v) in g
+            out[lowercase(strip(string(k)))] = _RW.nml_values(string(v))
+        end
+    end
+    return out
 end
 
 """
@@ -73,8 +79,9 @@ end
 
 "The original RAMSES output directory of a Mera object, if it still exists."
 function _original_dir(info)
-    d = joinpath(info.path, "output_" * lpad(info.output, 5, '0'))
-    return isfile(joinpath(d, "amr_" * lpad(info.output, 5, '0') * ".out00001")) ? d : nothing
+    n = lpad(info.output, 5, '0')
+    d = joinpath(info.path, "output_" * n)
+    return isfile(joinpath(_RW.global_dir(d), "amr_" * n * ".out00001")) ? d : nothing     # rank 1: also in IO groups
 end
 
 """
@@ -106,7 +113,6 @@ function amr_header_of(info)
                             :ifout => info.output + 1), :approximate
 end
 
-"Leaf cells of a Mera table in the converter's absolute cell coordinates."
 # RAMSES names of the hydro variables, in file order. Taken from the descriptor when the output has
 # one; otherwise from Mera's layout (older MHD outputs have no descriptor, and Mera places the B
 # faces from nvarh), so the writer knows which slot is the pressure and which are the faces.
@@ -120,6 +126,7 @@ function _hydro_names(info)
     return [get(_RAMSES_HYDRO_NAME, v, String(v)) for v in info.variable_list]
 end
 
+"Leaf cells of a Mera table in the converter's absolute cell coordinates."
 function _leafcells(obj, names::Vector{String}, valcols::Vector{Symbol}, cmin; like=nothing)
     c = columns(obj.data)
     n = length(c.cx)
@@ -137,12 +144,6 @@ end
 # The value columns as Float64 vectors: Mera's own where they are Float64 already, a copy otherwise.
 _floatcolumns(c, valcols) = Vector{Float64}[(x = getproperty(c, v); x isa Vector{Float64} ? x : Vector{Float64}(x))
                                           for v in valcols]
-
-"Mera column of each RAMSES particle field (descriptor name); other fields keep their descriptor name."
-const _PARTCOL = Dict("position_x" => :x, "position_y" => :y, "position_z" => :z, "velocity_x" => :vx,
-    "velocity_y" => :vy, "velocity_z" => :vz, "mass" => :mass, "identity" => :id, "levelp" => :level,
-    "family" => :family, "tag" => :tag, "birth_time" => :birth, "metallicity" => :metals, "partp" => :partp)
-_partcol(name::AbstractString) = get(_PARTCOL, name, Symbol(name))
 
 "Number of records in a Fortran file (a particle file: 8 header records, then one per field)."
 function _nrecords(path)
@@ -168,7 +169,7 @@ function _particle_layout(info, pc)
     end
     names = ["position_x", "position_y", "position_z", "velocity_x", "velocity_y", "velocity_z",
              "mass", "identity", "levelp"]
-    types = [fill('d', 7); 'i'; 'i']
+    types = [fill('d', 7); eltype(pc.id) == Int64 ? 'q' : 'i'; 'i']        # 'q': RAMSES built with LONGINT
     extra = info.particles_variable_list[5:end]            # :birth, then :metals, :var7, ...
     d = _original_dir(info)
     # the birth time is in the files when the run had stars, even before the first one formed
@@ -227,7 +228,7 @@ the simulation and can be written as a restartable RAMSES output: full box,
 all levels and variables, no clamping, a closed octree covering the box
 exactly, gravity/RT on the same cells, every particle and sink.
 """
-function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothing, sinks=nothing)
+function restart_completeness(gas::HydroDataType; gravity=nothing, rt=nothing, particles=nothing, sinks=nothing)
     info = gas.info
     rep = Pair{String,String}[]
     ok = true
@@ -278,7 +279,7 @@ function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothin
                       "legacy format: the files hold $nfile fields, the Mera data gives $(length(names))")
             end
             # partp of gas tracers is a memory index the writer recomputes; tracers attached to
-            # stars or other particles (family < 0) need the stored host identity, which Mera lacks
+            # stars or other particles (family < 0) need the stored identity of their host
             need = [_partcol(nm) for nm in names if nm != "partp"]
             if "partp" in names && !hasproperty(pc, :partp)
                 hosted = count(f -> f < 0, pc.family)
@@ -290,11 +291,7 @@ function restart_completeness(gas; gravity=nothing, rt=nothing, particles=nothin
             missing_ = [v for v in need if !hasproperty(pc, v) && !(v === :level && _uniform(info))]
             check("particle fields", isempty(missing_), isempty(missing_) ? "all $(length(need))" : "missing $missing_")
             np = length(pc.x)
-            pi = info.part_info
-            expected = pi.Npart > 0 ? pi.Npart :
-                       sum((getfield(pi, f) for f in (:Ndm, :Nstars, :Ncloud, :Ndebris, :Nother, :Nundefined,
-                            :other_tracer1, :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer));
-                           init=0)
+            expected = _particles_listed(info)
             if expected == 0 && np > 0
                 # older outputs have no header_*.txt; the count cannot be checked, the region can
                 check("particle count", true, "$np particles (not checkable: the output has no header_*.txt)")
@@ -396,6 +393,7 @@ original output), which the restart namelist names.
 function writeramses(ncpu::Integer; hydro, gravity=nothing, rt=nothing, particles=nothing, sinks=nothing,
                      outpath::AbstractString, overwrite::Bool=false, verbose::Bool=true, force::Bool=false,
                      iogroupsize::Integer=0, ordering::Symbol=:auto)
+    verbose = checkverbose(verbose)
     info = hydro.info
     ok, rep = restart_completeness(hydro; gravity, rt, particles, sinks)
     if !ok
@@ -461,8 +459,8 @@ function writeramses(ncpu::Integer; hydro, gravity=nothing, rt=nothing, particle
         names, types, legacy_particles = _particle_layout(info, pc)
         cols = AbstractVector[]
         for nm in names
-            if nm == "partp" && !hasproperty(pc, :partp)
-                push!(cols, zeros(Int32, length(pc.x)))      # gas tracers: filled per rank by the writer
+            if nm == "partp"        # the writer fills in the cells of gas tracers: never in the caller's data
+                push!(cols, hasproperty(pc, :partp) ? Int32.(pc.partp) : zeros(Int32, length(pc.x)))
             else
                 col = _partcol(nm)
                 push!(cols, col === :level && !hasproperty(pc, :level) && _uniform(info) ?
@@ -521,26 +519,29 @@ stored values of its refined cells (see `getgravity(...; parents=true)`).
 Old files load fine without this; the upgrade makes them self-contained,
 e.g. for writing a RAMSES restart after the simulation is deleted.
 
+`datatypes` names the data types to bring up to date; the others stay in the
+file as they are. The new file takes the place of the old one only when all
+of it was read and written: if a data type cannot be read, the function stops
+with an error and the old file stays.
+
 Returns the data types that were upgraded, as a `Vector{Symbol}`.
 """
 function upgrade_merafile(output::Integer, path::AbstractString;
                           datatypes=[:hydro, :gravity, :particles, :rt, :clumps, :sinks],
                           simulation=nothing, parents::Bool=true, verbose::Bool=true)
-    # load everything first: the same file is written again below
-    objs = Pair{Symbol,Any}[]
-    for dt in datatypes
-        obj = try
-            loaddata(output, path, dt; verbose=false)
-        catch
-            continue                      # this data type is not in the file
-        end
-        push!(objs, dt => obj)
-    end
-    isempty(objs) && error("[Mera]: no data found in $path for output $output")
+    verbose = checkverbose(verbose)
+    file = joinpath(path, "output_" * lpad(output, 5, '0') * ".jld2")
+    entries = isfile(file) ? Symbol.(_merafile_entries(file)) : Symbol[]
+    stored = filter(in((:hydro, :gravity, :particles, :rt, :clumps, :sinks)), entries)
+    upgraded = filter(in(stored), collect(Symbol, datatypes))
+    isempty(upgraded) && error("[Mera]: no data found in $path for output $output")
+    # load everything first, also what is not upgraded: the new file replaces the old one
+    objs = [dt => loaddata(Int(output), String(path), dt; verbose=false) for dt in stored]
     for (dt, obj) in objs
+        dt in upgraded || continue
         info = obj.info
+        simulation === nothing || (info.path = simulation)
         if isempty(info.grid_info.amr_header)
-            simulation === nothing || (info.path = simulation)
             h, src = amr_header_of(info)
             src == :approximate && error("[Mera]: original simulation not found at $(info.path); pass simulation=…")
             info.grid_info.amr_header = h
@@ -550,21 +551,26 @@ function upgrade_merafile(output::Integer, path::AbstractString;
             _attach_gravity_parents!(obj; verbose)
         end
     end
-    # write to a temporary directory, then replace the file: an interrupted upgrade never
-    # leaves a half-written mera file behind
-    tmp = mktempdir()
-    upgraded = Symbol[]
-    for (i, (dt, obj)) in enumerate(objs)
-        savedata(obj, tmp, i == 1 ? :write : :append; verbose=false)
-        push!(upgraded, dt)
+    _write_and_replace(file) do new
+        ctype, contents = check_compression(nothing, true), OrderedDict{String,Any}()
+        for (i, (dt, obj)) in enumerate(objs)
+            comments = _stored_comments(file, dt)
+            savedata(obj, dirname(new), i == 1 ? :write : :append; comments=comments, sidecar=false, verbose=false)
+            contents[string(dt)] = _sidecar_entry(obj, ctype, comments)
+        end
+        if :convertstat in entries                            # the statistics of `convertdata`
+            stat = _read_convertstat(file)
+            haskey(stat, "unreadable") || _write_jld2(new, ("convertstat" => stat,); mode="a+")
+        end
+        checksidecar(true) &&
+            _merafile_sidecar(new, contents, last(first(objs)); note=_kept_from_sidecar(file).note)
     end
-    fname = "output_" * lpad(output, 5, '0') * ".jld2"
-    isfile(joinpath(tmp, fname)) || error("[Mera]: upgraded file was not written")
-    mv(joinpath(tmp, fname), joinpath(path, fname); force=true)
-    # the new sidecar describes the upgraded file; an old one would carry the old SHA-256
-    sc = _sidecar_file(fname)
-    isfile(joinpath(tmp, sc)) && mv(joinpath(tmp, sc), joinpath(path, sc); force=true)
-    rm(tmp; recursive=true)
     verbose && println("[Mera]: upgraded $(upgraded) in ", path)
     return upgraded
+end
+
+# The comments that were saved with a data type of a mera file.
+_stored_comments(file, datatype) = jldopen(file) do f
+    key = "$datatype/information/comments"
+    return haskey(f, key) ? f[key] : nothing
 end

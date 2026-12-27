@@ -189,7 +189,8 @@ lines!(ax, nts, Float64.(nts), linestyle=:dash, color=:gray)   # ideal
 fig
 ```
 
-The dashed line is ideal scaling; the gap to it is the serial fraction.
+The dashed line is ideal scaling. The gap to it comes from the parts that run on one thread, from
+threads that finish before the others and, on a laptop, from cores of different speed.
 
 **Which path you are on decides what to do.** For an axis-aligned projection, ask for the
 quantities you need in one call rather than looping: one call for four variables threads four
@@ -199,10 +200,10 @@ ways, four calls of one variable each thread one way and walk the data four time
 proj = projection(gas, [:sd, :T, :vx, :vy])    # threads over the four variables
 ```
 
-For off-axis or `:exact` work a single quantity already uses the threads: the sweep above
-reaches 3.64x at 8 threads on one variable, which the axis-aligned path cannot do at any
-thread count. Nothing extra is needed there. Throttle individual calls (`max_threads=4`) when you run several analyses at once or
-share the machine.
+For off-axis or `:exact` work a single quantity already uses all threads, as the sweep above
+shows, which the axis-aligned path cannot do at any thread count. Nothing extra is needed there.
+Throttle individual calls (`max_threads=4`) when you run several analyses at once or share the
+machine.
 The examples throughout these docs use at most 8 threads, treat that as a sensible laptop
 ceiling, not a recommendation to buy more cores.
 

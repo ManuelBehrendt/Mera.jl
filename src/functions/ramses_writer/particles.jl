@@ -41,25 +41,26 @@ struct PartFile
 end
 
 function open_part_file(path)
-    d = open(io -> Mmap.mmap(io), path)
+    d = _mapfile(path)
     p = 1
-    rec(p) = (d[p+4:p+3+_i32(d, p)], _skip(d, p))
-    _, p = rec(p)                                          # ncpu
-    _, p = rec(p)                                          # ndim
-    npart = Int(_i32(d, p + 4)); p = _skip(d, p)
-    seed, p = rec(p)
-    nstar = _i32(d, p + 4); p = _skip(d, p)
-    mstar = _f64(d, p + 4); p = _skip(d, p)
-    mlost = _f64(d, p + 4); p = _skip(d, p)
-    nsink = _i32(d, p + 4); p = _skip(d, p)
+    function next()                                        # the bytes of the next record
+        bytes, p = _record(d, p, path)
+        return bytes
+    end
+    next(); next()                                         # ncpu, ndim
+    npart = Int(_i32(d, first(next())))
+    nseed = length(next()) ÷ 4
+    nstar = _i32(d, first(next()))
+    mstar = _f64(d, first(next()))
+    mlost = _f64(d, first(next()))
+    nsink = _i32(d, first(next()))
     offs, sizes = Int[], Int[]
     while p <= length(d)
-        n = Int(_i32(d, p))
-        push!(offs, p + 4)
-        push!(sizes, npart > 0 ? n ÷ npart : 0)
-        p += n + 8
+        field = next()
+        push!(offs, first(field))
+        push!(sizes, npart > 0 ? length(field) ÷ npart : 0)
     end
-    return PartFile(d, npart, length(seed) ÷ 4, nstar, mstar, mlost, nsink, offs, sizes)
+    return PartFile(d, npart, nseed, nstar, mstar, mlost, nsink, offs, sizes)
 end
 
 "Position of particle `i` of an old file (user units)."

@@ -56,7 +56,7 @@ end
     #
     # 2. REGRESSION-LOCK tests (recompute the SAME formula Mera uses):
     #      - cs = √(γ P/ρ), :T = p/ρ, mach = |v|/cs, λ_J, M_J,
-    #        N_J, entropy variants, ekin = ½mv², etherm = PV,
+    #        N_J, entropy variants, ekin = ½mv², etherm = PV/(γ-1),
     #        virial α, cellsize / volume / mass formulas, h, |h|,
     #        L, |L|, escape speed, position formulas, mach
     #        coordinate variants, unit-conversion `f(:unit) ≈
@@ -403,13 +403,13 @@ end
     # ========================================================================
     # Thermal Energy Tests
     # ========================================================================
-    @testset "Thermal Energy: E_therm = P × V" begin
+    @testset "Thermal Energy: E_therm = P × V / (γ - 1)" begin
         etherm = getvar(hydro, :etherm)
         p = getvar(hydro, :p)
         volume = getvar(hydro, :volume)
 
         @test all(etherm .>= 0)
-        @test isapprox(etherm, p .* volume, rtol=RTOL_PHYSICS)
+        @test isapprox(etherm, p .* volume ./ (hydro.info.gamma - 1), rtol=RTOL_PHYSICS)
     end
 
     # ========================================================================

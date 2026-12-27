@@ -1154,7 +1154,7 @@ end
         # density is uniform, so the enclosed mass has a closed form: ρ·(4/3)πR³
         ρ = 1.0; exact = ρ * (4/3) * π * R^3
         mb = sum(getvar(b, :mass))
-        ms = sum(getvar(sp, :mass) .* fr)
+        ms = sum(getvar(sp, :mass))
         @test abs(ms - exact) < abs(mb - exact)                    # split is closer to the truth
         @test isapprox(ms, exact; rtol=0.05)
 

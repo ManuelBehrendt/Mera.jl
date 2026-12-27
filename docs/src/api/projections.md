@@ -55,7 +55,8 @@ RT fields carry no cell mass, so two things differ from hydro:
   mass comes from a hydro object with `:sd`.
 
 The ionization state (`:xHII`, `:em_recomb`, ...) is a hydro quantity and is projected on the
-hydro object, e.g. `projection(gas, :em_recomb; mode=:sum)` for a mock recombination map.
+hydro object, e.g. `projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3])` for a mock
+recombination map. The default weight of a hydro object is the mass, so name the volume here.
 
 ### Gravity (combined form)
 
@@ -91,7 +92,7 @@ These are the **grid** (hydro / gravity / RT) keywords. The particle projection 
 | `angmom_radius` | restrict the `:faceon`/`:edgeon`/`:angmom` orientation sum to a sphere; on grid **and** particle data |
 | `binning`, `nmax` | how a rotated cell is deposited: `:ngp`, `:cic`, `:overlap` (default), `:exact` |
 | `center`, `range_unit` | which part of the box to project, and in what units |
-| `data_center`, `data_center_unit` | origin the map axes and cylindrical/spherical quantities are measured from |
+| `data_center`, `data_center_unit` | origin the map axes and cylindrical/spherical quantities are measured from, `center` if left out. Without a unit the numbers are fractions of the box, as for `center` (code units up to Mera 1.12) |
 | `xrange`, `yrange`, `zrange` | restrict the projected volume |
 | `max_threads` | cap the threads used |
 | `myargs` | pass a bundle instead of repeating keywords: see [Bundling Arguments](../bundled_arguments.md) |

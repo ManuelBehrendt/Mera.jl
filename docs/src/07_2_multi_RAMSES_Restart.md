@@ -148,7 +148,7 @@ println("dm_gas: ncpu = ", getinfo(4, DMGAS, verbose=false).ncpu, ", particles: 
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 8 threads
 sedov:  ncpu = 4, levels 4 to 7, 10000 grids max per rank
 dm_gas: ncpu = 4, particles: 30000
 ```
@@ -483,11 +483,11 @@ rep = repartition(6, SEDOV, 3; outpath=joinpath(WORK, "sedov_3cpu"));
 [5/5] particles, clump tables and text files
 RAMSES output repartitioned: ncpu 4 → 3
   from : /path/to/ramses-testruns/sedov3d_amr_lb_ncpu4/output_00006
-  to   : /tmp/jl_1hgMh1/sedov_3cpu/output_00006
+  to   : /tmp/jl_IaedaP/sedov_3cpu/output_00006
   own grids per rank      : min 335, max 338
   grids in memory per rank: min 592, max 673  (own + ghost + boundary)
   restart namelist needs  : ngridmax ≥ 674
-  14 files written in 0.9 s
+  14 files written in 0.6 s
 ```
 
 The report's last line goes into the restart namelist: `ngridmax` (and `npartmax`) per rank. Fewer

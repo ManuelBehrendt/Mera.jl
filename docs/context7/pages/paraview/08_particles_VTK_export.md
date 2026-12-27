@@ -112,7 +112,7 @@ readdir("output_part01")
 export_vtk(
     particles,                      # loaded data
     "output_part03/0600_galaxy";    # prefix for outputfiles; creates folder output_part03 (if not existing)
-    scalars=[:age],                 # load age data in Myra
+    scalars=[:age],                 # load age data in Myr
     scalars_unit=[:Myr],
     scalars_log10=true,             # apply log10 on the scalars
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
@@ -138,7 +138,7 @@ export_vtk(
     particles,                      # loaded data
     "output_part04/0600_galaxy";    # prefix for outputfiles; creates folder output_part04 (if not existing)
     scalars=[:age],                 # load age data in Myr
-    scalars_unit=[:Msun],
+    scalars_unit=[:Myr],
     scalars_log10=true,             # apply log10 on the scalars
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
 
@@ -167,7 +167,7 @@ readdir("output_part04")
 export_vtk(
     particles,                      # loaded data
     "output_part05/0600_galaxy";    # prefix for outputfiles; creates folder output05 (if not existing)
-    scalars=[:id, :age],            # load density data in cm^-3
+    scalars=[:id, :age],            # load the identity and the age of the particles
     scalars_unit=[:standard, :Myr],
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
 

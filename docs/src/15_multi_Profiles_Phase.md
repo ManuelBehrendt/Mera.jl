@@ -127,7 +127,7 @@ end;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 gas cells = 590311   stars = 413589   dark matter = 39611
 ```
 

@@ -236,11 +236,12 @@ _stellar_age_seconds(info::InfoType, birth::Real) = _stellar_age_seconds(info, [
 
 # seconds → requested time unit, using the CGS constants on `info`.
 function _time_unit_factor(info::InfoType, unit::Symbol)
+    unit = _unit_name(:time, unit)
     (unit === :s || unit === :standard) && return 1.0
     unit === :yr  && return 1.0 / info.constants.yr
     unit === :Myr && return 1.0 / info.constants.Myr
     unit === :Gyr && return 1.0 / info.constants.Gyr
-    error("stellar_age: unsupported time unit :$unit (use :Gyr, :Myr, :yr, :s).")
+    error("stellar_age: unsupported time unit :$unit (use :Gyr, :Myr, :yr, :s, :SI, :cgs).")
 end
 
 # Physical age(s) in SECONDS for stars whose formation time is given as the SCALE FACTOR
@@ -264,18 +265,15 @@ Stellar age(s) for data whose formation time is stored as the **scale factor** `
 (AREPO / IllustrisTNG `GFM_StellarFormationTime`, exposed by Mera as `:aform`), rather than as
 the RAMSES super-conformal `:birth` used by [`stellar_age`](@ref).
 
-Wind particles — which TNG marks with `a_form < 0` — return `NaN`, as does any non-finite entry.
+Wind particles, which TNG marks with `a_form < 0`, return `NaN`, as does any non-finite entry, and
+`getvar(stars, :age)` gives the same values. Select the real stars with `getvar(stars, :aform) .> 0`
+before a mean age or a star-formation history.
 
-!!! warning "`getvar(:age)` shows 0, not NaN, for wind particles"
-    `getvar` ends with a global NaN→0 sweep (it exists for `r = 0` singularities), so
-    `getvar(stars, :age)` reports **0** for wind particles rather than `NaN`, which reads as
-    "formed just now". Select real stars on the raw column — `getvar(stars, :aform) .> 0` — before
-    building ages or a star-formation history. Calling `age_from_aform` directly preserves the `NaN`.
 `unit` accepts `:Gyr` (default), `:Myr`, `:yr`, `:s`.
 
 ```julia
-stars = getparticles(info; families=[4])
-ages  = age_from_aform(info, getvar(stars, :aform))          # [Gyr]
+age_from_aform(info, [0.5, 0.9])                             # [Gyr], for formation at a = 0.5 and 0.9
+age_from_aform(info, getvar(stars, :aform))                  # star particles of an AREPO or TNG run
 ```
 """
 age_from_aform(info::InfoType, aform; unit::Symbol=:Gyr) =
@@ -371,6 +369,12 @@ function critical_density(info::InfoType; unit::Symbol=:g_cm3, z::Real=redshift(
     a      = 1.0 / (1.0 + z)
     Hz     = H0_cgs * _Efunc(a, info.omega_m, info.omega_l, info.omega_k)
     rho    = 3.0 * Hz^2 / (8.0 * pi * info.constants.G)
+    return _density_in(info, rho, unit)
+end
+
+# A density in g/cm³ in another unit
+function _density_in(info::InfoType, rho::Real, unit::Symbol)
+    unit = _unit_name(:rho, unit)
     return unit === :g_cm3 ? rho : rho / getunit(info, :g_cm3) * getunit(info, unit)
 end
 
@@ -391,7 +395,7 @@ function _rho_crit0_times_1pz3(info::InfoType, z::Real, unit::Symbol)
     H0_cgs = info.H0 * 1.0e5 / info.constants.Mpc
     rho_c0 = 3.0 * H0_cgs^2 / (8.0 * pi * info.constants.G)
     rho    = rho_c0 * (1.0 + z)^3
-    return unit === :g_cm3 ? rho : rho / getunit(info, :g_cm3) * getunit(info, unit)
+    return _density_in(info, rho, unit)
 end
 
 """

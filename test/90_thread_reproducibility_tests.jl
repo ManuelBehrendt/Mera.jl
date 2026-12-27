@@ -20,6 +20,17 @@ function _roundoff_equal(a, b; rtol)
     return all(isapprox.(a[fa], b[fa]; rtol=rtol, atol=0.0) .| (a[fa] .== b[fa]))
 end
 
+@testset "each thread gets a chunk of similar work" begin
+    # (work of cell i, number of cells, number of chunks)
+    for (work, n, chunks) in ((i -> 1.0, 1000, 8), (i -> i <= 10 ? 1000.0 : 1.0, 10_000, 4),
+                              (i -> Float64(i), 200_000, 8), (i -> 0.0, 5, 3), (i -> 1.0, 2, 8), (i -> 1.0, 0, 2))
+        bounds = Mera._work_bounds(work, n, chunks)
+        @test length(bounds) == chunks + 1 && issorted(bounds) && (bounds[1], bounds[end]) == (1, n + 1)
+        share = [sum(work, bounds[t]:bounds[t+1]-1; init=0.0) for t in 1:chunks]
+        @test maximum(share) <= 1.01 * sum(share) / chunks + maximum(work, 1:n; init=0.0)
+    end
+end
+
 @testset "thread reproducibility" begin
     if _NT < 2
         @test_skip "needs more than one thread (started with $(Threads.nthreads()))"

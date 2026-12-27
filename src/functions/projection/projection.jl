@@ -58,8 +58,8 @@ function projection()
     println("  position_angle= (image roll),  binning=:cic|:ngp|:overlap|:exact")
     println("    (:overlap/:exact integrate a cell's footprint; point particles have none,")
     println("     so on particle data they fall back to :cic)")
-    println("  thickness=, offset= (particles): project a SLAB of finite depth instead of the")
-    println("     full column, and move it along the line of sight")
+    println("  thickness=, offset= (particles): project a SLAB of finite depth about center=")
+    println("     instead of the full column, and move it along the line of sight")
     println()
     println("  line-of-sight tools (same view kwargs):")
     println("    :vlos  / :σlos                -> along the line of sight (what a spectrum measures)")
@@ -141,6 +141,47 @@ const _SIGMA_TO_V = SortedDict(
     :σϕ_sphere   => [:vϕ_sphere,   :vϕ_sphere2] )
 
 const _SIGMA_NAMES = collect(keys(_SIGMA_TO_V))
+
+# The factor and the name of the unit that was asked for one map, as in `getvar`. The values come from a
+# getvar call without a unit, so a field of the user arrives in the unit that it was registered with.
+function _map_unit(dataobject, v::Symbol, vars, units)
+    factor, unit_name = getunit(dataobject, v, vars, units, uname=true)
+    own = _own_factor(dataobject, v, unit_name)
+    own === nothing || return own, unit_name
+    field = _user_field(dataobject, v)
+    field === nothing && return factor, unit_name
+    unit_name === :standard && return 1., (field.unit isa Symbol ? field.unit : :standard)
+    return factor / _unit_factor(dataobject.info, field.unit), unit_name
+end
+
+# The point from which a tilted view measures its cuts and its `cextent`, as fractions of the box:
+# `center`, or the middle of the ranges when the call names no centre. The camera turns about that middle,
+# while the default of `center` is the box corner, where a slab would be empty.
+_cut_center(info, center, range_unit::Symbol, ranges) = isequal(center, [0., 0., 0.]) ?
+    [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 : center_in_standardnotation(info, center, range_unit)
+
+# The point that the axes of a tilted map count from: `data_center` where it is given, else `center`.
+_axes_origin(data_center, resolved, cut_center) = isequal(data_center, [missing, missing, missing]) ? cut_center : resolved
+
+# The edges of a tilted map, measured from `origin` instead of the `pivot` in the middle of the frame. The
+# two are one point when a window or `fov` is given about `center`. Both are fractions of the box.
+function _centred_extent(extent, origin, pivot, boxlen, cam_right, cam_up)
+    away = (origin .- pivot) .* boxlen
+    x, y = sum(away .* cam_right), sum(away .* cam_up)
+    return extent .- [x, x, y, y]
+end
+
+# Maps that need no data: the distance of each pixel centre from the origin of the map axes, and its
+# angle about that origin, counted from the first map axis towards the second (0 to 2π).
+const _PIXEL_MAPS = (:r_cylinder, :r_sphere, :ϕ)
+
+function _pixel_map(v::Symbol, dataobject, vars, units, extent_center, pixsize::Real, npixels::NTuple{2,Int})
+    a = [extent_center[1] + (i - 0.5) * pixsize for i in 1:npixels[1]]
+    b = [extent_center[3] + (j - 0.5) * pixsize for j in 1:npixels[2]]
+    v === :ϕ && return [mod2pi(atan(y, x)) for x in a, y in b], :radian
+    factor, unit_name = _map_unit(dataobject, v, vars, units)
+    return [hypot(x, y) * factor for x in a, y in b], unit_name
+end
 
 # Camera-frame kinematics. These are NOT getvar fields and never can be: the component depends on
 # where the camera is, so there is nothing to store per cell. They are built in the off-axis
@@ -306,24 +347,24 @@ end
 # wrong-but-plausible figure can never be produced silently (a real risk for a science tool).
 # `up`, `position_angle` (roll), `angle_unit` and `binning` are modifiers and are always allowed.
 function _check_view_specifiers(los, direction, inclination, azimuth, theta, phi, axis)
+    if (direction === :faceon || direction === :edgeon) && axis !== nothing
+        throw(ArgumentError("`axis` is not used with `direction=:$direction`: these presets " *
+            "already use the object's angular momentum L. Use `inclination`/`azimuth` together " *
+            "with `axis` for a general tilt, or drop `axis`."))
+    end
     given = String[]
     (los !== nothing)                                            && push!(given, "los")
-    (inclination !== nothing || azimuth !== nothing)             && push!(given, "inclination/azimuth")
+    any(!isnothing, (inclination, azimuth, axis))                && push!(given, "inclination/azimuth/axis")
     (theta !== nothing || phi !== nothing)                       && push!(given, "theta/phi")
     (direction isa Symbol && direction in (:x,:y,:faceon,:edgeon)) && push!(given, "direction=:$direction")
     length(given) > 1 && throw(ArgumentError(
-        "ambiguous off-axis view — $(length(given)) line-of-sight specifiers given: " *
+        "ambiguous off-axis view: $(length(given)) line-of-sight specifiers given: " *
         join(given, ", ") * ".\nGive exactly ONE of:\n" *
         "  los=[1, 0, 0.5]                            explicit viewing direction (any length)\n" *
         "  inclination=60, azimuth=30, axis=:angmom   tilt off a reference axis (degrees)\n" *
         "  theta=60, phi=30                           spherical angles about the box axes\n" *
         "                                             (note: azimuth = phi + 90 when axis=:z)\n" *
         "  direction=:faceon   (or :edgeon)           presets using the object's angular momentum"))
-    if (direction === :faceon || direction === :edgeon) && axis !== nothing
-        throw(ArgumentError("`axis` is not used with `direction=:$direction` — these presets " *
-            "already use the object's angular momentum L. Use `inclination`/`azimuth` together " *
-            "with `axis` for a general tilt, or drop `axis`."))
-    end
     return nothing
 end
 
@@ -332,7 +373,7 @@ end
                   direction=:z, angle_unit=:deg, up=nothing, L=nothing) -> (los_vec, up_hint)
 
 Resolve a user-facing view specification into a `(los_vec, up_hint)` pair. Give **exactly one**
-of the alternatives below (a second one raises an error — no silent precedence). All angles are
+of the alternatives below (a second one raises an error, none is silently preferred). All angles are
 in `angle_unit` (**`:deg`** by default, or `:rad`):
 
 1. explicit `los` 3-vector,
@@ -340,6 +381,7 @@ in `angle_unit` (**`:deg`** by default, or `:rad`):
    (0 ⇒ looking straight down the axis, 90° ⇒ perpendicular to it) and rotate around the axis
    by `azimuth`. `axis` defaults to the box `:z`; use `:x`/`:y`/`:z`, a 3-vector, or `:angmom` (alias `:L`)
    (the object's angular momentum `L`, for disks). The reference axis is kept pointing "up".
+   `axis` alone looks down that axis, as with `inclination=0`.
 3. spherical angles `(theta, phi)` about the box axes (`los=[sinθcosφ, sinθsinφ, cosθ]`).
    **Deprecated in 1.8, removed in 2.0.** Use `inclination`/`azimuth`, see the note below,
 4. preset `direction`: `:x`/`:y`/`:z`, `:faceon` (look along `L`), `:edgeon` (⟂ `L`, up = `L̂`).
@@ -378,7 +420,7 @@ function resolve_los(; los=nothing, theta=nothing, phi=nothing,
     end
 
     # (2) inclination / azimuth about a reference axis (object-agnostic, user-oriented)
-    if inclination !== nothing || azimuth !== nothing
+    if inclination !== nothing || azimuth !== nothing || axis !== nothing
         f  = _angle_factor(angle_unit)
         i  = (inclination === nothing ? 0.0 : float(inclination)) * f
         az = (azimuth     === nothing ? 0.0 : float(azimuth))     * f
@@ -448,14 +490,9 @@ end
 
 # True when the requested view is not an axis-aligned preset (i.e. needs the off-axis path).
 # A bare `position_angle` (image roll) also routes through the off-axis path.
-function is_offaxis(; los=nothing, theta=nothing, phi=nothing,
-                      inclination=nothing, azimuth=nothing, position_angle=nothing, direction=:z)
-    los !== nothing && return true
-    (theta !== nothing || phi !== nothing) && return true
-    (inclination !== nothing || azimuth !== nothing) && return true
-    position_angle !== nothing && return true
-    return !(direction in (:x, :y, :z))
-end
+is_offaxis(; los=nothing, theta=nothing, phi=nothing, inclination=nothing, azimuth=nothing, axis=nothing,
+           position_angle=nothing, direction=:z) =
+    any(!isnothing, (los, theta, phi, inclination, azimuth, axis, position_angle)) || !(direction in (:x, :y, :z))
 
 
 
@@ -475,7 +512,7 @@ end
 function _pixsize_code(info, boxlen, res, pxsize)
     (pxsize === nothing || pxsize[1] === missing) && return boxlen / res
     un = (length(pxsize) > 1 && pxsize[2] !== missing && pxsize[2] !== :standard) ?
-         getunit(info, pxsize[2]) : 1.0
+         getunit(info, :length, pxsize[2]) : 1.0
     return float(pxsize[1]) / un
 end
 
@@ -518,7 +555,7 @@ function _offaxis_frame(x_cam, y_cam, sel, csize_all, cr, uc, pixsize, win)
 end
 
 # Resolve the off-axis spatial sub-box the SAME way `projection` does (via `prepranges`), so the
-# cubes/slices/components frame the IDENTICAL region as `projection` for matching xrange/yrange/
+# out-of-tree modules under dev/ frame the IDENTICAL region as `projection` for matching xrange/yrange/
 # zrange/center/range_unit. These are WORLD-space spatial bounds relative to `center` (box-fraction
 # aware, box-clamped) — exactly like the axis-aligned path and a `subregion`'s ranges, NOT a rotated
 # camera-plane window. Returns the box-centre `pivot` (standard code-fraction units for
@@ -529,7 +566,7 @@ end
 # would drop in-box corner cells and lose mass.
 function _offaxis_view(info, boxlen, xrange, yrange, zrange, center, range_unit, dataranges)
     ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange),
-                        collect(zrange), collect(center); dataranges=dataranges)
+                        collect(zrange), _as_center(center); dataranges=dataranges)
     pivot = [(ranges[1]+ranges[2])/2, (ranges[3]+ranges[4])/2, (ranges[5]+ranges[6])/2]
     full  = (ranges[1]==0.0 && ranges[2]==1.0, ranges[3]==0.0 && ranges[4]==1.0,
              ranges[5]==0.0 && ranges[6]==1.0)
@@ -587,26 +624,33 @@ why empty (NaN) pixels are expected.
 
 It takes the view keywords of [`slice`](@ref): `los`, `up`, `inclination`, `azimuth`, `axis`,
 `position_angle`, `direction`, `angle_unit` (`:deg` by default) and the deprecated `theta`/`phi`;
-the frame keywords `center` (the box centre by default), `range_unit`, `xrange`, `yrange`, `res`
-and `pxsize`; and `mask` and `verbose`.
+the frame keywords `center`, `range_unit`, `xrange`, `yrange`, `res` and `pxsize`; and `mask` and
+`verbose`. Without a `center` the plane goes through the middle of the loaded data, which is the box
+centre when the whole box is loaded.
 """
 function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
         los=nothing, theta=nothing, phi=nothing, inclination=nothing, azimuth=nothing,
         position_angle=nothing, axis=nothing, direction=:z, angle_unit::Symbol=:deg, up=nothing,
-        center=[:bc], range_unit::Symbol=:standard, res::Int=256, pxsize=nothing,
+        center=nothing, range_unit::Symbol=:standard, res::Int=256, pxsize=nothing,
         xrange=[missing,missing], yrange=[missing,missing], offset=nothing, offset_unit=nothing,
         mask=[false], verbose::Bool=true)
     info = dataobject.info; boxlen = dataobject.boxlen
+    range_unit = _unit_name(:length, range_unit)                    # the result says it
+    ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), [missing, missing],
+                        _as_center(something(center, :bc)); dataranges=dataobject.ranges)
+    # all coordinates below are measured from the point that the plane goes through
+    origin = center === nothing ? [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 :
+                                  _center_code(dataobject, center, range_unit) ./ boxlen
+    center = something(center, [:bc])
     Lvec = (direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L) ?
         angmom(dataobject; center=center, range_unit=range_unit) : nothing
     losv, uph = resolve_los(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
                             axis=axis, direction=direction, angle_unit=angle_unit, up=up, L=Lvec)
     roll = position_angle === nothing ? 0.0 : float(position_angle) * _angle_factor(angle_unit)
     cr, uc, w = build_camera_basis(losv, uph; roll=roll)
-    pivot, half, full = _offaxis_view(info, boxlen, xrange, yrange, [missing,missing], center, range_unit, dataobject.ranges)
-    px = getvar(dataobject,:x,center=pivot,center_unit=:standard)
-    py = getvar(dataobject,:y,center=pivot,center_unit=:standard)
-    pz = getvar(dataobject,:z,center=pivot,center_unit=:standard)
+    px = getvar(dataobject, :x, center=origin, center_unit=:standard)
+    py = getvar(dataobject, :y, center=origin, center_unit=:standard)
+    pz = getvar(dataobject, :z, center=origin, center_unit=:standard)
     xcam = px.*cr[1] .+ py.*cr[2] .+ pz.*cr[3]
     ycam = px.*uc[1] .+ py.*uc[2] .+ pz.*uc[3]
     zcam = px.*w[1]  .+ py.*w[2]  .+ pz.*w[3]
@@ -618,106 +662,108 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
     # up to 0.5·csize·√3 at a corner-on tilt). Omitting this factor drops cells the plane really
     # crosses on tilted views and leaves scattered interior holes.
     # `offset` slides the plane along the line of sight, which is what makes a cutting plane
-    # TRAVEL through the object. Without it the plane is pinned at the pivot: the orientation was
-    # fully parameterised but the position was not, so a sweep was impossible off-axis while the
-    # axis-aligned path had `slice_pos` all along.
+    # TRAVEL through the object. The axis-aligned path has `slice_pos` for it.
     zoff = if offset === nothing
         0.0
     else
         ou  = offset_unit === nothing ? range_unit : offset_unit
-        cuw = ou === :standard ? 1.0/boxlen : getunit(info, ou)   # as _fov_selection converts fov
+        cuw = ou === :standard ? 1.0/boxlen : getunit(info, :length, ou)   # as _fov_selection converts fov
         float(offset) / cuw
     end
     sel = sel .& (abs.(zcam .- zoff) .<= 0.5 .* csize .* (abs(w[1]) + abs(w[2]) + abs(w[3])))
     xc = Float64.(xcam[sel]); yc = Float64.(ycam[sel]); zc = Float64.(abs.(zcam[sel] .- zoff))
     cs = Float64.(csize[sel]); vv = Float64.(vals[sel])
-    pcx = Float64.(px[sel]); pcy = Float64.(py[sel]); pcz = Float64.(pz[sel])   # cell world coords (about pivot)
+    pcx = Float64.(px[sel]); pcy = Float64.(py[sel]); pcz = Float64.(pz[sel])   # cell centres along the box axes
     pixsize = _pixsize_code(info, boxlen, res, pxsize)
-    # nearest-cell plane painter (NOT a conservative footprint deposit): unlike the cube/projection
+    rx,ry,rz = cr[1],cr[2],cr[3]; ux,uy,uz = uc[1],uc[2],uc[3]
+    shadow_x = abs(rx) + abs(ry) + abs(rz); shadow_y = abs(ux) + abs(uy) + abs(uz)   # of a cube with edge 1
+    # point sample on the plane (NOT a conservative footprint deposit): unlike the cube/projection
     # paths it deliberately uses a TIGHT frame — a requested xrange/yrange becomes the exact
-    # camera-plane window (symmetric about the box pivot) so every pixel inside it is sampled with no
-    # fold-rim; without a window it auto-fits the painted cells. An empty selection (mask / plane
-    # misses every cell) spans the box instead of crashing on min/max of an empty view.
-    if !(full[1] && full[2])
-        x0,x1,y0,y1 = -half[1], half[1], -half[2], half[2]
+    # camera-plane window so every pixel inside it is sampled with no fold-rim; without a window it
+    # auto-fits the painted cells. An empty selection (mask / plane misses every cell) spans the box
+    # instead of crashing on min/max of an empty view.
+    window = _slice_window(dataobject, xrange, yrange, center, range_unit, origin, ranges, cr, uc)
+    if window !== nothing
+        x0, x1, y0, y1 = window
     elseif isempty(xc)
         hb = boxlen/2; x0,x1,y0,y1 = -hb, hb, -hb, hb
     else
-        pad = pixsize; x0=minimum(xc)-pad; x1=maximum(xc)+pad; y0=minimum(yc)-pad; y1=maximum(yc)+pad
+        x0, x1 = minimum(xc .- shadow_x/2 .* cs), maximum(xc .+ shadow_x/2 .* cs)
+        y0, y1 = minimum(yc .- shadow_y/2 .* cs), maximum(yc .+ shadow_y/2 .* cs)
     end
     nx=max(1,round(Int,(x1-x0)/pixsize)); ny=max(1,round(Int,(y1-y0)/pixsize))
     x1=x0+nx*pixsize; y1=y0+ny*pixsize
     invpx=nx/(x1-x0); invpy=ny/(y1-y0)
-    # depth-buffer paint: nearest-to-plane cell wins per pixel. Each cell is scanned over its
-    # axis-aligned camera-plane bounding box (its projected shadow), but a pixel is only painted if
-    # its sightline actually pierces the cube — the pixel's world point on the slice plane,
-    # X·r̂ + Y·û (about the pivot), must lie inside the cell's axis-aligned cube |·| ≤ h on all three
-    # world axes. This deposits the TRUE plane∩cell cross-section (a rotated quadrilateral for a
-    # tilted view), not the oversized projected rectangle — so cells keep their real shape and large
-    # border cells no longer bleed a low-value frame outward.
-    rx,ry,rz = cr[1],cr[2],cr[3]; ux,uy,uz = uc[1],uc[2],uc[3]
+    # Each cell is scanned over its axis-aligned camera-plane bounding box (its projected shadow), but
+    # it only paints a pixel that it holds — the pixel's world point on the slice plane, X·r̂ + Y·û
+    # (about the origin), must lie inside the cell's axis-aligned cube |·| ≤ h on all three world
+    # axes. This paints the TRUE plane∩cell cross-section (a rotated quadrilateral for a tilted view),
+    # not the oversized projected rectangle — so cells keep their real shape and large border cells
+    # no longer bleed a low-value frame outward.
     # The pixel's world point lies ON THE PLANE, which `offset` moves along the line of sight:
     # X*r + Y*u + offset*w. Without this term the piercing test below still describes the plane
-    # through the pivot, so an offset selects cells and then pierces none of them.
+    # through the origin, so an offset selects cells and then pierces none of them.
     ox, oy, oz = zoff*w[1], zoff*w[2], zoff*w[3]
     pxstep = (x1-x0)/nx; pystep = (y1-y0)/ny
-    tol = 0.5*pixsize                 # half-pixel slack: adjacent cells overlap by ≤1px so the
-                                      # true cross-sections tile with no sub-pixel seam at level
-                                      # boundaries, without re-introducing the oversized footprint.
+    # Half a pixel of slack leaves no seam where rounding puts a point outside of every cell. The cell
+    # that holds the point always wins over a neighbour within the slack; when the plane runs along the
+    # faces of cells and two of them hold the point, the one with its centre closer to the plane does.
+    tol = 0.5*pixsize; rounding = 1e-9*pixsize
+    gap = fill(Inf, nx, ny)           # how far the point lies outside of the cell that painted it
     zbuf = fill(Inf, nx, ny); vbuf = fill(NaN, nx, ny)
-    # Per-pixel diagnostics. A slice is a nearest-cell painter, so "how many cells fed this
-    # pixel" is not a question it can answer: cells tile space, exactly one owns the plane point,
-    # and the count would read 1 everywhere it painted. What a slice CAN say is which pixels it
+    # Per-pixel diagnostics. "How many cells fed this pixel" is not a question a slice can answer:
+    # cells tile space, exactly one owns the plane point, and the count would read 1 everywhere it
+    # painted. What a slice CAN say is which pixels it
     # reached at all, and how big the cell that won was, which is the effective resolution there.
     # Comparing `cellsize` with `pixsize` tells you whether the grid is over- or under-sampled.
     csbuf = fill(NaN, nx, ny)
     @inbounds for i in eachindex(xc)
-        ht = 0.5*cs[i] + tol; zi = zc[i]; pX=pcx[i]; pY=pcy[i]; pZ=pcz[i]
-        radx = ht*(abs(rx)+abs(ry)+abs(rz)); rady = ht*(abs(ux)+abs(uy)+abs(uz))
+        half = 0.5*cs[i]; ht = half + tol; zi = zc[i]; pX=pcx[i]; pY=pcy[i]; pZ=pcz[i]
+        radx = ht*shadow_x; rady = ht*shadow_y
         ix0=clamp(floor(Int,(xc[i]-radx-x0)*invpx)+1,1,nx); ix1=clamp(floor(Int,(xc[i]+radx-x0)*invpx)+1,1,nx)
         iy0=clamp(floor(Int,(yc[i]-rady-y0)*invpy)+1,1,ny); iy1=clamp(floor(Int,(yc[i]+rady-y0)*invpy)+1,1,ny)
         for ix in ix0:ix1
             X = x0 + (ix-0.5)*pxstep
             for iy in iy0:iy1
                 Y = y0 + (iy-0.5)*pystep
-                (abs(X*rx + Y*ux + ox - pX) <= ht && abs(X*ry + Y*uy + oy - pY) <= ht &&
-                 abs(X*rz + Y*uz + oz - pZ) <= ht) || continue
-                if zi < zbuf[ix,iy]; zbuf[ix,iy]=zi; vbuf[ix,iy]=vv[i]; csbuf[ix,iy]=cs[i]; end
+                outside = max(abs(X*rx + Y*ux + ox - pX), abs(X*ry + Y*uy + oy - pY),
+                              abs(X*rz + Y*uz + oz - pZ)) - half
+                outside <= tol || continue
+                outside < rounding && (outside = 0.0)
+                if (outside, zi) < (gap[ix,iy], zbuf[ix,iy])
+                    gap[ix,iy] = outside; zbuf[ix,iy] = zi; vbuf[ix,iy] = vv[i]; csbuf[ix,iy] = cs[i]
+                end
             end
         end
     end
     return (map = vbuf, x = collect(range(x0,x1,length=nx+1)), y = collect(range(y0,y1,length=ny+1)),
             extent = [x0,x1,y0,y1], los = collect(w), up = collect(uc), cam_right = collect(cr),
-            center = _center_code(dataobject, center, range_unit), pixsize = pixsize,
+            center = origin .* boxlen, pixsize = pixsize,
             range_unit = range_unit, scale = dataobject.scale,
             # which pixels the plane actually reached, and the size of the cell that won each one
             coverage = .!isnan.(vbuf), cellsize = csbuf, depth = zbuf)
 end
 
+# The frame of a cutting plane that has a window: `(x0, x1, y0, y1)` in the image, measured from
+# `origin` [code units]. It keeps the size that was asked for where it reaches out of the box, up to two
+# box lengths, and its middle is that of the window. `nothing` without a window in the whole box.
+function _slice_window(dataobject, xrange, yrange, center, range_unit::Symbol, origin, ranges, cam_right, cam_up)
+    all(ismissing, xrange) && all(ismissing, yrange) && ranges[1:4] == [0., 1., 0., 1.] && return nothing
+    _, asked = prepranges(dataobject.info, range_unit, false, collect(xrange), collect(yrange),
+                          [missing, missing], _as_center(center); dataranges=dataobject.ranges, unclamped=true)
+    half(k) = min((asked[2k] - asked[2k-1]) / 2, 1) * dataobject.boxlen
+    away = [(asked[1] + asked[2]) / 2 - origin[1], (asked[3] + asked[4]) / 2 - origin[2], 0.0] .* dataobject.boxlen
+    x, y = sum(away .* cam_right), sum(away .* cam_up)
+    return x - half(1), x + half(1), y - half(2), y + half(2)
+end
 
-
-# crop a frame's maps to the central `nt×nt` pixels (nt = fixed FOV pixel count) so every angle gets
-"""
-    _fov_selection(dataobject, fov, fov_unit, aperture, center) -> (src, win, fov_code)
-
-Internal. Turn a camera-plane field of view into a ROTATION-INVARIANT selection, the same way
-[`rotation_sequence`](@ref) does: a cubic `xrange`/`yrange`/`zrange` window is a world-space box,
-so its projected outline — and the auto-fitted frame around it — changes with viewing angle, and
-its faces show up as straight edges across the image. A **sphere** projects to the same disc at
-every orientation, so the frame is fixed.
-
-`aperture=:circle` selects a sphere of radius `fov` (the frame's corners are empty);
-`aperture=:square` selects radius `√2·fov`, which encloses the ±`fov` square at any angle, and the
-caller crops to that square for a full rectangular frame.
-"""
 # The world window handed to the inner projection. It exists to place the frame pivot, not to
 # select: the sphere has already selected.
 #
-# With `split=true` it has to be PADDED. The region algebra leaves the object's recorded `ranges`
-# spanning the whole box, so the inner call sees a genuine tighter crop and re-clips on bare cell
-# centres. That throws away exactly the rim cells whose fractions `split` was computed for, and
-# the map came out about one percent light. One coarse cell of margin is enough, and it does not
-# enlarge the image, which is auto-fitted to the cells that survive.
+# With `split=true` it has to be PADDED: a cell that the sphere cuts may have its centre outside of it,
+# and a map that ends at the sphere loses what such a cell brings, about one percent of the mass. One
+# coarse cell of margin is enough, and it does not enlarge a tilted image, which is auto-fitted to the
+# cells that survive.
 function _fov_window(dataobject, rsel, cuw, split::Bool)
     split || return [-rsel, rsel]
     pad = (dataobject.boxlen / 2^dataobject.lmin) * cuw
@@ -730,18 +776,38 @@ end
 # `split=true` uses the region algebra instead, which attaches a per-cell `:fraction` column;
 # `getvar(:mass)` and `getvar(:volume)` multiply by it, so a cell half inside the sphere carries
 # half its mass into the map and the rim stops being a half-cell staircase.
-_fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing) =
-    obj === nothing ? nothing :
-    split ? subregion(obj, sphere(rsel; center=center, range_unit=fov_unit); split=true,
-                      refine=refine, refine_to=refine_to, verbose=false) :
-            subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit,
-                      verbose=false)
+#
+# Either way the `ranges` of the result are the window about `center`, whole also where it reaches out of
+# the box or of the loaded data: a window that ended there would no longer have `center` in its middle.
+function _fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_to=nothing)
+    obj === nothing && return nothing
+    split || return subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
+    src = subregion(obj, sphere(rsel; center=center, range_unit=fov_unit); split=true,
+                    refine=refine, refine_to=refine_to, verbose=false)
+    cuw = fov_unit === :standard ? 1.0/obj.boxlen : getunit(obj.info, :length, fov_unit)
+    src.ranges = first(prepranges(obj.info, _as_center(center), last(_fov_window(obj, rsel, cuw, true)), 0.,
+                                  fov_unit, false))
+    return src
+end
 
+"""
+    _fov_selection(dataobject, fov, fov_unit, aperture, center) -> (src, win, fov_code, radius)
+
+Internal. Turn a camera-plane field of view into a ROTATION-INVARIANT selection, the same way
+[`rotation_sequence`](@ref) does: a cubic `xrange`/`yrange`/`zrange` window is a world-space box,
+so its projected outline, and the auto-fitted frame around it, changes with viewing angle, and
+its faces show up as straight edges across the image. A **sphere** projects to the same disc at
+every orientation, so the frame is fixed.
+
+`aperture=:circle` selects a sphere of radius `fov` (the frame's corners are empty);
+`aperture=:square` selects radius `√2·fov`, which encloses the ±`fov` square at any angle, and the
+caller crops to that square for a full rectangular frame.
+"""
 function _fov_selection(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center,
                         split::Bool=false; refine::Int=0, refine_to=nothing)
     aperture in (:circle, :square) ||
         throw(ArgumentError("aperture must be :circle or :square, got :$aperture"))
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
 
     # `fov=[wx, wy]` asks for a RECTANGULAR frame: two half-widths in the camera plane. An edge-on
     # disc is a thin strip in a square frame, so most of the pixels are empty sky; independent
@@ -874,8 +940,9 @@ end
 _fov_companion(obj, rsel, fov_unit, center, split::Bool=false; refine::Int=0, refine_to=nothing) =
     _fov_sphere(obj, rsel, fov_unit, center, split; refine=refine, refine_to=refine_to)
 
-# an IDENTICAL square window — used by aperture=:square to turn the larger √2·FOV sphere projection
-# into a full rectangular frame with no circular aperture.
+# Crop a frame's maps to the central `nt×nt` pixels (nt = fixed FOV pixel count), so every angle gets an
+# IDENTICAL square window: aperture=:square turns the larger √2·FOV sphere projection into a full
+# rectangular frame with no circular aperture.
 function _rotseq_crop_square!(m, fov_code)
     A = first(values(m.maps)); nx, ny = size(A); px = m.pixsize
     # one half-width crops to a centred square, two crop to a centred rectangle
@@ -899,31 +966,39 @@ function _rotseq_crop_square!(m, fov_code)
     return m
 end
 
-# Rotation-invariant source and window for an orbit: a SPHERE around `center` projects to the same
-# disc at every angle, so every frame shares one camera FOV and the object does not appear to zoom.
-# `aperture=:square` selects the larger sphere that encloses the ±FOV square at any angle, so the
-# frame can be cropped to a full rectangle afterwards. Returns the subregion, the camera window in
-# `fov_unit` and the FOV radius in code units. Shared by `rotation_sequence` and `volumeorbit`.
-function _rotseq_source(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center)
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
-    # auto FOV: the MASS-ENCLOSED 99% radius, so the frame fits the object itself and is not blown
-    # out by the few sparse outermost cells / a diffuse halo.
-    if fov === nothing
-        r  = getvar(dataobject, :r_sphere, center=center)
-        mw = try getvar(dataobject, :mass) catch; nothing end
-        fov_code = if mw === nothing || isempty(r)
-            isempty(r) ? 0.0 : maximum(r)
-        else
-            o = sortperm(r); cum = cumsum(mw[o]); r[o][searchsortedfirst(cum, 0.99*cum[end])]
-        end
-    else
-        fov_code = float(fov) / cuw
-    end
+# What a turning sequence draws: a SPHERE around `center`. It projects to the same disc at every angle,
+# so every frame shares one field of view and the object does not appear to zoom. `aperture=:square`
+# takes the larger sphere that encloses the ±FOV square at any angle, and its frames are cropped to
+# that square afterwards.
+#
+# `fov=nothing` takes the radius that encloses 99 % of the mass, so the frame fits the object and not
+# the few sparse cells far out; without a mass, the largest radius. The sphere stays inside the box, so
+# data cover the whole frame.
+#
+# A `mask` has one entry per row of the object, and the sphere has fewer rows, so it is applied first.
+#
+# Returns the sphere `src`, its window `win` in `fov_unit`, the field of view `fov_code` and the
+# half-width `half` at which the frame is held (it keeps room for the cells on the edge), both in code
+# units, and the `mask` that is left for the drawing. Shared by `rotation_sequence` and `volumeorbit`.
+function _orbit_source(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center, mask)
+    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
+    fov_code = fov === nothing ? _mass_radius(dataobject, center, fov_unit) : float(fov) / cuw
     fov_code = min(fov_code, (aperture === :square ? 0.49/sqrt(2) : 0.49) * dataobject.boxlen)
-    rfov = fov_code * cuw
-    rsel = aperture === :square ? rfov * sqrt(2) : rfov
-    src  = subregion(dataobject, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
-    return src, [-rsel, rsel], fov_code
+    rsel = fov_code * cuw * (aperture === :square ? sqrt(2) : 1.0)
+    base, mask = _fov_premask(dataobject, mask)
+    src = subregion(base, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
+    half = rsel / cuw + _fov_margin(dataobject, src, base !== dataobject, rsel, fov_unit, center)
+    return (; src, win=[-rsel, rsel], fov_code, half, mask)
+end
+
+# Radius about `center` that encloses 99 % of the mass, or every cell when there is no mass [code units]
+function _mass_radius(dataobject, center, center_unit::Symbol)
+    r = getvar(dataobject, :r_sphere; center=center, center_unit=center_unit)
+    isempty(r) && return 0.0
+    m = try getvar(dataobject, :mass) catch; nothing end
+    m === nothing && return maximum(r)
+    order = sortperm(r); enclosed = cumsum(m[order])
+    return r[order][searchsortedfirst(enclosed, 0.99 * enclosed[end])]
 end
 
 """
@@ -969,43 +1044,9 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         throw(ArgumentError("sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
     aperture in (:circle, :square) ||
         throw(ArgumentError("aperture must be :circle or :square, got :$aperture"))
-    # window-unit per code unit (xrange with range_unit=:standard is a box FRACTION = code/boxlen;
-    # a physical range_unit converts via getunit). We work in code units, then convert to fov_unit.
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
-    # auto FOV (fov=nothing): the MASS-ENCLOSED 99% radius, so the frame fits the galaxy itself and
-    # is not blown out by the few sparse outermost cells / a diffuse halo (the old `maximum(r)` did,
-    # leaving the galaxy tiny). Falls back to the max radius if there is no mass field.
-    if fov === nothing
-        r  = getvar(dataobject, :r_sphere, center=center)
-        mw = try getvar(dataobject, :mass) catch; nothing end
-        fov_code = if mw === nothing || isempty(r)
-            isempty(r) ? 0.0 : maximum(r)
-        else
-            o = sortperm(r); cum = cumsum(mw[o]); r[o][searchsortedfirst(cum, 0.99*cum[end])]
-        end
-    else
-        fov_code = float(fov) / cuw                               # user fov given in fov_unit → code
-    end
-    # cap so the SELECTION sphere stays inside the box (for :square that sphere has radius √2·fov, so
-    # its cap is tighter) → the framed window is always fully covered by data.
-    fov_code = min(fov_code, (aperture === :square ? 0.49/sqrt(2) : 0.49) * dataobject.boxlen)
-    rfov = fov_code * cuw                                         # FOV radius back in fov_unit
-    # TRUE shared FOV needs a ROTATION-INVARIANT selection — a cubic x/y/z window's rotated
-    # camera-plane bounding box (and the auto-fit frame, pixel scale, empty corners) changes with
-    # angle, so the object visibly "zooms"/jitters. A SPHERE projects to the same disc at every
-    # orientation, so every frame shares one camera FOV.
-    #   aperture=:circle (default) — sphere of radius FOV → a CIRCULAR aperture (corners empty).
-    #   aperture=:square           — sphere of radius √2·FOV (encloses the ±FOV square at any angle),
-    #                                then crop to that square → a FULL RECTANGULAR frame, no circular
-    #                                aperture and no data dropped inside it.
-    rsel = aperture === :square ? rfov * sqrt(2) : rfov
-    win  = [-rsel, rsel]
-    # A `mask` is one entry per row of the object passed in, and the sphere has fewer rows. Apply it
-    # first and cut the sphere from what is left, as `projection(...; fov)` does; handing the mask
-    # on unchanged stopped every frame with a length mismatch.
-    base, inner_mask = _fov_premask(dataobject, get(kwargs, :mask, [false]))
-    src = subregion(base, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
-    margin = _fov_margin(dataobject, src, base !== dataobject, rsel, fov_unit, center)
+    # one sphere and one frame for every angle
+    src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
+                                                         get(kwargs, :mask, [false]))
     # Two ways to use the threads. By default each frame's `projection` multithreads internally and
     # the frames run one after another. With `parallel_frames=true` the FRAMES run concurrently
     # (`Threads.@threads`) and each projection is single-threaded — this fills all cores when there
@@ -1032,10 +1073,9 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         # does not fill the sphere (stars, a mask) gives the same frame at every angle. Only the
         # hydro/RT and particle engines take it; other data types frame as before.
         m = src isa Union{HydroDataType, RtDataType} ?
-                projection(src, [var]; units=[unit], common...,
-                           _fov_half=rsel / cuw + margin) :
+                projection(src, [var]; units=[unit], common..., _fov_half=half) :
             src isa PartDataType ?
-                create_projection(src, [var]; units=[unit], common..., _fov_half=rsel / cuw) :
+                create_projection(src, [var]; units=[unit], common..., _fov_half=half) :
                 projection(src, var, unit; common...)
         aperture === :square && _rotseq_crop_square!(m, fov_code)
         maps[k] = m
@@ -1057,8 +1097,9 @@ pixel by pixel. A typical case is a star map and a gas map made with the same `f
 is a little larger, because it keeps room for the cells on the edge of the sphere.
 
 ```julia
-gas   = projection(hydro, :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-stars = projection(part,  :sd, :Msol_pc2; inclination=60, fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
+gas   = projection(hydro, :sd, :Msol_pc2; view...)
+stars = projection(part,  :sd, :Msol_pc2; view...)
 s = matchframe(stars, gas)
 size(s.maps[:sd]) == size(gas.maps[:sd])     # true
 ratio = s.maps[:sd] ./ gas.maps[:sd]
@@ -1067,7 +1108,8 @@ ratio = s.maps[:sd] ./ gas.maps[:sd]
 Nothing is resampled: each pixel keeps its value, and the frame of `ref` is filled around it.
 This needs the same pixel size and pixel edges that line up, which holds for maps from the same
 snapshot with the same `pxsize`, `center` and view. Off-axis maps must also share one camera
-(`los`, `up` and `center`). Otherwise an `ArgumentError` says which condition fails.
+(`los`, `up` and `center`) and need `fov`, because without it the frame is fitted to the data of each
+map. Otherwise an `ArgumentError` says which condition fails.
 
 # Keywords
 - `fill::Real = 0.0`: the value of the pixels of `ref` that `m` does not cover. `0.0` is what a
@@ -1090,11 +1132,14 @@ function matchframe(m::DataMapsType, ref::DataMapsType; fill::Real=0.0)
          isapprox(m.center, ref.center; atol=tol)) || throw(ArgumentError(
             "matchframe: the two maps look from different cameras (los, up or center differ)."))
     end
-    # where the first pixel of `ref` sits on the grid of `m`, in pixels: must be a whole number
-    di = (ref.extent[1] - m.extent[1]) / px; dj = (ref.extent[3] - m.extent[3]) / px
+    # where the first pixel of `ref` sits on the grid of `m`, in pixels: must be a whole number. Maps along
+    # a box axis are compared from the box corner, tilted ones from their common `center`.
+    mine, theirs = isempty(m.los) ? (m.extent, ref.extent) : (m.cextent, ref.cextent)
+    di = (theirs[1] - mine[1]) / px; dj = (theirs[3] - mine[3]) / px
     (abs(di - round(di)) < 1e-6 && abs(dj - round(dj)) < 1e-6) || throw(ArgumentError(
         "matchframe: the pixel grids are offset by a fraction of a pixel, so no pixel of one " *
-        "map matches a pixel of the other. Use the same center and pxsize for both."))
+        "map matches a pixel of the other. Use the same center and pxsize for both, and in a " *
+        "tilted view `fov`: without it the frame is fitted to the data of each map."))
     di = round(Int, di); dj = round(Int, dj)
     nx = round(Int, (ref.extent[2] - ref.extent[1]) / px)
     ny = round(Int, (ref.extent[4] - ref.extent[3]) / px)
@@ -1114,7 +1159,7 @@ function matchframe(m::DataMapsType, ref::DataMapsType; fill::Real=0.0)
     lost && @warn "matchframe: the first map holds data outside the frame of the second; " *
                   "those pixels were dropped. Swap the arguments to keep them."
     out.extent  = copy(ref.extent)
-    out.cextent = m.cextent .+ (ref.extent .- m.extent)
+    out.cextent = m.cextent .+ (theirs .- mine)
     out.ratio   = ref.ratio
     return out
 end
@@ -1154,8 +1199,9 @@ Returns the file name written, as a `String`.
 function savemap(p::DataMapsType, filename::AbstractString; sidecar::Bool=true,
                  anonymize::Bool=false, note::AbstractString="", include_script::Bool=false,
                  verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
-    JLD2.jldsave(fn; meramap = p)
+    _write_jld2(fn, ("meramap" => p,))
     if checksidecar(sidecar)
         result = merge(OrderedDict{String,Any}("format" => "jld2",
                            "layout" => "the Mera map object ($(nameof(typeof(p)))): reload with loadmap"),
@@ -1174,6 +1220,7 @@ extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-tri
 units, geometry, camera basis, and `info` — ready to plot, re-project, or carry [`provenance`](@ref).
 """
 function loadmap(filename::AbstractString; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
     p = JLD2.load(fn, "meramap")
     p isa DataMapsType ||
@@ -1189,14 +1236,14 @@ end
 # A unit must have the dimension of its quantity, in every mode: a mass-weighted mean of :rho is a
 # density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
 # give numbers without meaning and no warning. Same rule and same message as getvar
-# (`_check_unit_dimension`); quantities outside its table, :standard and USER_UNITS pass as before.
-# Units pair with vars by position, a var without a unit is in :standard (as in `getunit`).
-function _check_projection_units(vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
-    for (i, v) in enumerate(vars)
-        u = length(units) >= i ? units[i] : :standard
-        u === :standard || _check_unit_dimension(_canon_var(v), u)
+# (`_check_unit_dimension`); quantities outside its table, fields of the user, :standard and USER_UNITS pass.
+# Returns one unit for each quantity.
+function _check_projection_units(dataobject, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
+    units = _one_unit_each(vars, units, "projection")
+    for (v, u) in zip(vars, units)
+        u === :standard || _user_field(dataobject, v) !== nothing || _check_unit_dimension(_canon_var(v), u)
     end
-    return nothing
+    return units
 end
 
 

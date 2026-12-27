@@ -50,12 +50,6 @@ projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s], max_threads=3)   # one t
 Measure on your own data and storage rather than assuming, reading is usually I/O bound and
 saturates when the storage does.
 
-## I/O tuning
-
-Buffer sizes and caching interact with thread count on a networked or slow filesystem; these
-are documented with the rest of the I/O controls in the
-[Mera-Files API](mera_files.md#I/O-tuning).
-
 ## Related
 
 - [Multi-Threading](../multi-threading/multi-threading_intro.md): the guide, including what

@@ -1,53 +1,5 @@
-# Column names for the RT data table: base position/metadata columns followed by
-# the selected RT variable names (e.g. :Np1, :Fx1, :Fy1, :Fz1, ...).
-function preptablenames_rt(rtnames::Array{Symbol,1}, nvar_list::Array{Int,1}, read_cpu::Bool, isamr::Bool)
-    if read_cpu
-        names_constr = isamr ? [:level, :cpu, :cx, :cy, :cz] : [:cpu, :cx, :cy, :cz]
-    else
-        names_constr = isamr ? [:level, :cx, :cy, :cz] : [:cx, :cy, :cz]
-    end
-    for i in nvar_list
-        push!(names_constr, rtnames[i])
-    end
-    return names_constr
-end
-
-
-function getrt(dataobject::InfoType, var::Symbol;
-               lmax::Real=dataobject.levelmax,
-               xrange::Array{<:Any,1}=[missing, missing],
-               yrange::Array{<:Any,1}=[missing, missing],
-               zrange::Array{<:Any,1}=[missing, missing],
-               center::CenterType=[0., 0., 0.],
-               range_unit::Symbol=:standard,
-               print_filenames::Bool=false,
-               verbose::Bool=true,
-               show_progress::Bool=true,
-               myargs::ArgumentsType=ArgumentsType(),
-               max_threads::Int=Threads.nthreads())
-    return getrt(dataobject, vars=[var], lmax=lmax,
-                 xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                 range_unit=range_unit, print_filenames=print_filenames,
-                 verbose=verbose, show_progress=show_progress, myargs=myargs, max_threads=max_threads)
-end
-
-function getrt(dataobject::InfoType, vars::Array{Symbol,1};
-               lmax::Real=dataobject.levelmax,
-               xrange::Array{<:Any,1}=[missing, missing],
-               yrange::Array{<:Any,1}=[missing, missing],
-               zrange::Array{<:Any,1}=[missing, missing],
-               center::CenterType=[0., 0., 0.],
-               range_unit::Symbol=:standard,
-               print_filenames::Bool=false,
-               verbose::Bool=true,
-               show_progress::Bool=true,
-               myargs::ArgumentsType=ArgumentsType(),
-               max_threads::Int=Threads.nthreads())
-    return getrt(dataobject, vars=vars, lmax=lmax,
-                 xrange=xrange, yrange=yrange, zrange=zrange, center=center,
-                 range_unit=range_unit, print_filenames=print_filenames,
-                 verbose=verbose, show_progress=show_progress, myargs=myargs, max_threads=max_threads)
-end
+getrt(dataobject::InfoType, var::Symbol; kwargs...) = getrt(dataobject; vars=[var], kwargs...)
+getrt(dataobject::InfoType, vars::Array{Symbol,1}; kwargs...) = getrt(dataobject; vars=vars, kwargs...)
 
 """
 Read RAMSES radiative-transfer (RT) leaf-cells into an `RtDataType`.
@@ -110,17 +62,14 @@ function getrt(dataobject::InfoType;
     checklevelmax(dataobject, lmax)
     isamr = checkuniformgrid(dataobject, lmax)
 
-    nvar_list, nvar_i_list, nvar_corr, read_cpu, used_descriptors = prepvariablelist(dataobject, :rt, vars, lmax, verbose)
+    names = dataobject.rt_variable_list
+    nvar_list, nvar_corr, read_cpu = prepvariablelist(names, :rt, vars, isamr, verbose)
     ranges = prepranges(dataobject, range_unit, verbose, xrange, yrange, zrange, center)
-
-    ensure_optimal_io!(dataobject, verbose=false)
 
     cells = getrtdata(dataobject, length(nvar_list), nvar_corr, lmax, ranges, print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
 
-    names_constr = preptablenames_rt(dataobject.rt_variable_list, nvar_list, read_cpu, isamr)
-
-    data = cells_table(cells, nvar_corr, nvar_i_list, read_cpu, isamr; names=names_constr, max_threads=max_threads)
-    GC.gc()
+    data = cells_table(cells, nvar_corr, nvar_list, read_cpu, isamr;
+                       names=column_names(names, nvar_list, read_cpu, isamr), max_threads=max_threads)
 
     printtablememory(data, verbose)
 
@@ -132,7 +81,7 @@ function getrt(dataobject::InfoType;
     rtdata.boxlen = dataobject.boxlen
     rtdata.ranges = ranges
     rtdata.selected_rtvars = read_cpu ? [-1, nvar_list...] : nvar_list
-    rtdata.used_descriptors = used_descriptors
+    rtdata.used_descriptors = Dict()
     rtdata.scale  = dataobject.scale
     return rtdata
 end

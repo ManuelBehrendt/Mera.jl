@@ -161,7 +161,7 @@ function angmom(dataobject; center=[:bc], range_unit::Symbol=:standard, radius=n
         r, u = radius isa AbstractVector ? (radius[1], Symbol(radius[2])) : (radius, rdefault)
         info  = dataobject.info
         cfrac = collect(float.(center_in_standardnotation(info, collect(Any, center), range_unit)))
-        rfrac = u === :standard ? float(r) : float(r) / getunit(info, u) / dataobject.boxlen
+        rfrac = u === :standard ? float(r) : float(r) / getunit(info, :length, u) / dataobject.boxlen
         src = subregion(src, :sphere, radius=rfrac, center=cfrac,
                         range_unit=:standard, verbose=false)
         length(src.data) > 0 || throw(ArgumentError(
@@ -194,9 +194,10 @@ end
 
 function _galaxy_frame(dataobject; center=:com, aperture=nothing,
                        range_unit::Symbol=:standard, edge::Bool=false)
-    cen = center isa Symbol ?
+    # :com and :densest are found in the data, anything else names a place as every `center` does
+    cen = center isa Symbol && !(center in (:bc, :boxcenter)) ?
           center_of(dataobject; method=center, unit=range_unit) :
-          collect(Float64, center)
+          prepboxcenter(dataobject.info, range_unit, center)
 
     region = dataobject
     if aperture !== nothing
@@ -234,7 +235,7 @@ Return a [`GalaxyFrame`](@ref) oriented **face-on**: the line of sight is the ob
 angular-momentum (spin) axis, so a [`projection`](@ref) with `los=fr.los` sees the disk
 from above.
 
-- `center` — `:com` (default), `:densest`, or an explicit `[x,y,z]` in `range_unit`.
+- `center`: `:com` (default), `:densest`, `[:bc]` for the box centre, or `[x,y,z]` in `range_unit`.
 - `aperture` — optional sphere radius (in `range_unit`) around the centre; measure the
   spin only from gas inside it, to isolate the disk from the halo/outskirts.
 

@@ -65,8 +65,8 @@ info = getinfo(2, "$MERA_EXAMPLES/RAMSES-PUBLIC/sinks3d");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:25:24.302
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:56:49.950
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T17:10:54.345
@@ -97,8 +97,9 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&STELLAR_PARAMS", "&AMR_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&UNITS_PARAMS", "&RUN_PARAMS", "&HYDRO_PARAMS", "! Run:  mpirun -np 8 <build>/bin/ramses3d sinks3d.nml > run.log 2>&1", "&SINK_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "! Run:  mpirun -np 8 <build>/bin/ramses3d sinks3d.nml > run.log 2>&1", "&REFINE_PARAMS", "&STELLAR_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&SINK_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&UNITS_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
+boundaries:       periodic in x, y, z
 timer-file:       true
 compilation-file: true
 makefile:         true
@@ -132,7 +133,7 @@ sinks = getsinks(info);
 ```
 
 ```
-[Mera]: Get sink data: 2026-08-31T13:25:29.124
+[Mera]: Get sink data: 2026-12-26T13:56:52.629
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 250.0 [pc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [pc] :: 250.0 [pc]
@@ -151,7 +152,7 @@ usedmemory(sinks);
 ```
 
 ```
-Memory used: 38.777 KB
+Memory used: 40.387 KB
 ```
 
 ## Understanding Data Types
@@ -284,7 +285,7 @@ println("radius from box centre [kpc] : ", getvar(sinks, :r_sphere, :kpc, center
 ```
 [Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame). On a halo streaming at ~200 km/s this shifted |J| by 34 %.
+             `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
 speed [km/s]        : [5.828300775182075e-16]
 kinetic energy      : [1.7871735606756528e-22]
@@ -309,7 +310,7 @@ sinks_small.data
 ```
 
 ```
-[Mera]: Get sink data: 2026-08-31T13:25:31.983
+[Mera]: Get sink data: 2026-12-26T13:56:54.493
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 250.0 [pc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [pc] :: 250.0 [pc]
@@ -338,7 +339,7 @@ println("sinks inside the region: ", length(sinks_region.data))
 ```
 
 ```
-[Mera]: Get sink data: 2026-08-31T13:25:32.476
+[Mera]: Get sink data: 2026-12-26T13:56:54.853
 center: [0.5, 0.5, 0.5] ==> [125.0 [pc] :: 125.0 [pc] :: 125.0 [pc]]
 domain:
 xmin::xmax: 0.1 :: 0.9  	==> 25.0 [pc] :: 225.0 [pc]
@@ -419,6 +420,9 @@ println("groups in file  : ", collect(keys(viewdata(2, store, verbose=false))))
 ```
 
 ```
+[Mera] Hint: output_00002.jld2.meta.json records where output_00002.jld2 came from.
+             readsidecar("output_00002.jld2") shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera's messages)
 rows            : 1
 masses identical: true
 units preserved : true
@@ -436,7 +440,7 @@ println("groups written : ", collect(keys(viewdata(2, store2, verbose=false))))
 ```
 
 ```
-groups written : Any["convertstat", "particles", "FileSize", "gravity", "sinks", "hydro"]
+groups written : Any["FileSize", "hydro", "sinks", "particles", "convertstat", "gravity"]
 ```
 
 ## A note on empty catalogues

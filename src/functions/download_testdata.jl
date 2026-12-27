@@ -138,6 +138,7 @@ See also: [`getinfo`](@ref), [`synthetic_clumps`](@ref) for a data-free alternat
 """
 function download_testdata(names; dir::AbstractString=_testdata_default_dir(),
                            force::Bool=false, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     syms = names isa Union{AbstractString,Symbol} ? [Symbol(names)] : Symbol.(collect(names))
     verbose && println("Test simulations -> $dir")
     paths = [_testdata_fetch_one(s, dir, force, verbose) for s in syms]

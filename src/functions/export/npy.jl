@@ -35,7 +35,7 @@ function _npy_bytes(A::AbstractArray)
     return take!(io)
 end
 
-_write_npy(file::AbstractString, A::AbstractArray) = (write(file, _npy_bytes(A)); file)
+_write_npy(file::AbstractString, A::AbstractArray) = _write_file(io -> write(io, _npy_bytes(A)), file)
 
 # CRC-32 as the zip format needs it (polynomial 0xEDB88320).
 const _CRC32_TABLE = let t = Vector{UInt32}(undef, 256)
@@ -58,17 +58,19 @@ function _crc32(data::AbstractVector{UInt8})
 end
 
 # A zip archive of `name.npy` entries, stored (method 0) or deflated (method 8), dated 1980-01-01.
+# Bit 11 of the flags says that a name is UTF-8: without it Python reads `σ.npy` as `╧â.npy`.
 function _write_npz(file::AbstractString, arrays; compress::Bool=false)
     method = UInt16(compress ? 8 : 0)
     entries = [(codeunits(string(name, ".npy")), _npy_bytes(A)) for (name, A) in arrays]
+    flags = [UInt16(isascii(name) ? 0 : 0x0800) for (name, _) in arrays]
     sum(length(d) for (_, d) in entries; init=0) < typemax(UInt32) ||
         throw(ArgumentError("the arrays are larger than 4 GB, which .npz needs zip64 for; use .h5"))
     dosdate = UInt16(0x21)
-    open(file, "w") do io
+    _write_file(file) do io
         offsets = UInt32[]
         crcs = UInt32[]
         packed = UInt32[]                          # bytes of each entry in the archive
-        for (name, data) in entries
+        for ((name, data), flag) in zip(entries, flags)
             push!(offsets, UInt32(position(io)))
             crc = _crc32(data)
             push!(crcs, crc)
@@ -76,14 +78,14 @@ function _write_npz(file::AbstractString, arrays; compress::Bool=false)
             body = compress ? transcode(DeflateCompressor, data) : data
             length(body) < typemax(UInt32) || throw(ArgumentError("an array is larger than 4 GB; use .h5"))
             push!(packed, UInt32(length(body)))
-            write(io, htol(0x04034b50), htol(UInt16(20)), htol(UInt16(0)), htol(method),
+            write(io, htol(0x04034b50), htol(UInt16(20)), htol(flag), htol(method),
                   htol(UInt16(0)), htol(dosdate), htol(crc), htol(packed[end]), htol(n),
                   htol(UInt16(length(name))), htol(UInt16(0)), name, body)
         end
         cd_start = UInt32(position(io))
         for (k, (name, data)) in enumerate(entries)
             n = UInt32(length(data))
-            write(io, htol(0x02014b50), htol(UInt16(20)), htol(UInt16(20)), htol(UInt16(0)),
+            write(io, htol(0x02014b50), htol(UInt16(20)), htol(UInt16(20)), htol(flags[k]),
                   htol(method), htol(UInt16(0)), htol(dosdate), htol(crcs[k]), htol(packed[k]), htol(n),
                   htol(UInt16(length(name))), htol(UInt16(0)), htol(UInt16(0)), htol(UInt16(0)),
                   htol(UInt16(0)), htol(UInt32(0)), htol(offsets[k]), name)

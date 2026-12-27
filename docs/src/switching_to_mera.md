@@ -37,7 +37,7 @@ control RAM at load time (level cap, spatial window), not through deferred evalu
 | loop over snapshots | `timeseries(path, d -> …)`, reads each output, returns a table |
 | find structures | `clumpfind(gas, …)`, FoF/watershed on loaded data, scored in [Clump Finding](clumpfind_synthetic.md) |
 | animations | `getmovie(path, :rho)` / `savemovie(…)` |
-| unit handling | a `scale` factor table: multiply, or pass the unit symbol (`:g_cm3`, `:km_s`, `:Msol_pc2`) |
+| unit handling | a `scale` factor table: multiply, or pass the unit symbol (`:g_cm3`, `:km_s`, `:Msol_pc2`). `:SI` and `:cgs` give every quantity in its unit of that system |
 | saving processed data | `savedata`/`loaddata`, LZ4-compressed JLD2, the fast Mera-native round-trip. Julia-side only: it stores the Mera object, so h5py cannot reconstruct the table, use `export_vtk`, write columns out yourself, or call Mera from Python via JuliaCall |
 
 ### Why a table of columns, and how to get plain arrays back
@@ -115,7 +115,7 @@ info = infodata(390, AVALON, verbose=false);                   # metadata only �
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 `info` already knows everything about the snapshot (levels, box size, which files exist,
@@ -226,7 +226,7 @@ round-trip ok: true  (4060.3 MB on disk)
   [Julia for Simulation Analysis](julia_for_simulation_analysis.md).
 - **Units are explicit, not attached.** Quantities are plain arrays; units enter as scale
   factors or unit symbols. This keeps everything zero-overhead but means *you* choose the unit
-  at each call.
+  at each call. For one system throughout, set `u = :SI` or `u = :cgs` once and pass `u`.
 - **Getting results back to Python takes a step.** `savedata` writes a Julia-side format that
   h5py cannot rebuild. Use [`exportdata`](@ref) for HDF5, NumPy, FITS or CSV, or call Mera from
   Python, as in the next section.

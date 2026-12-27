@@ -50,7 +50,7 @@ Plot it with [`amrplot`](@ref).
 info = getinfo(300, "/path/to/simulation")
 ov = amroverview(info)
 ov.table                                  # cells per level
-sum(select(ov.table, :cells))             # leaf cells of the whole output
+sum(ov.table.columns.cells)               # leaf cells of the whole output
 
 # how many cells would lmax = 10 give?
 filter(r -> r.level == 10, ov.table)
@@ -84,7 +84,7 @@ function amroverview(info::InfoType; max_threads::Int=Threads.nthreads(), verbos
             numbl = zeros(Int32, ncpu, nlev)
             numbound = zeros(Int32, nb, nlev)
             while (icpu = Threads.atomic_add!(next, 1)) <= ncpu
-                _amr_header_counts!(numbl, numbound, getproc2string(amr, Int32(icpu)), nb)
+                _amr_header_counts!(numbl, numbound, getproc2string(amr, icpu), nb)
                 for l in 1:nlev
                     own = Int(numbl[icpu, l])
                     held = sum(Int, view(numbl, :, l))
@@ -121,6 +121,35 @@ function _amr_header_counts!(numbl, numbound, path::AbstractString, nb::Integer)
         close(f)
     end
     return nothing
+end
+
+# The cells that a read down to a level gives, for every level of a RAMSES output. RAMSES writes the number
+# of grids of the whole run per level into the header of every file, so the first file is enough. A grid has
+# 8 cells: such a read takes the leaf cells of the coarser levels and all cells of the last one, also the
+# refined ones. `nothing` for other codes, and when the header cannot be read.
+function _cells_upto(info)
+    isdefined(info, :simcode) && info.simcode == "RAMSES" && info.ndim == 3 || return nothing
+    grids = try
+        _grids_per_level(info.fnames.amr * "out00001", Int(info.grid_info.nlevelmax))
+    catch
+        return nothing
+    end
+    leaves = 8 .* grids[1:end-1] .- grids[2:end]
+    return cumsum([0; leaves]) .+ 8 .* grids
+end
+
+# The first row of the record numbtot(10, nlevelmax), which follows the own and copied grids (see
+# _amr_header_counts!). RAMSES can be built to count with 8 bytes; the length of the record tells.
+function _grids_per_level(path::AbstractString, nlevelmax::Int)
+    f = FortranFile(path)
+    try
+        skiplines(f, 22)
+        bytes = read(f.io, Int32)
+        T = bytes == 40nlevelmax ? Int32 : bytes == 80nlevelmax ? Int64 : error("unexpected amr header in $path")
+        return Int.(read!(f.io, Matrix{T}(undef, 10, nlevelmax))[1, :])
+    finally
+        close(f)
+    end
 end
 
 # One row per level, from levelmin to the finest level that has grids.

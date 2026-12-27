@@ -15,7 +15,8 @@ from the code and nobody reviews it, so where the two differ, this page and the 
     Each derived quantity is computed in **code units** and then multiplied by a single
     `selected_unit` scale factor (`info.scale.<unit>`) when you request a unit, e.g.
     `getvar(gas, :T, :K)`. The formulas below are written in the natural variables (ρ, p, …);
-    the unit conversion is the final multiply.
+    the unit conversion is the final multiply. `:SI` and `:cgs` stand for the unit of each quantity
+    in that system: `getvar(gas, :p, :SI)` is the same as `getvar(gas, :p, :Pa)`.
 
 ## Which data to load
 
@@ -50,7 +51,7 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 | Temperature | `:T` | ``T = (p/\rho)\cdot\texttt{scale.T\_mu}\cdot\mu`` (constant ``\mu = 1/X \approx 1.32``; on an RT run ``\mu`` per cell) |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma\, p/\rho}`` |
 | Kinetic energy | `:ekin` | ``E_\mathrm{kin} = \tfrac12\, m\, v^2`` |
-| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V`` |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V/(\gamma-1)`` |
 
 - **Temperature** `:T` ``= (p/\rho)\cdot s_K``. The `:K` unit scale already folds in a **constant
   mean molecular weight**: ``s_K = \tfrac{m_H}{k_B}\big(\tfrac{\mathrm{unit}_l}{\mathrm{unit}_t}\big)^2\,\mu``
@@ -70,9 +71,12 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 - **Sound speed** `:cs` is adiabatic, with ``\gamma`` taken from `info.gamma` (typically 5/3).
 - **Kinetic energy** `:ekin` is *bulk* motion only, with ``v^2 = v_x^2+v_y^2+v_z^2``; it does
   **not** include thermal/random energy (that is `:etherm`).
-- **Thermal energy** `:etherm` is ``p\,V`` over the cell volume ``V`` (equivalently
-  ``E_\mathrm{therm} = \tfrac{p}{\gamma-1}V`` up to the EOS constant, in the RAMSES convention
-  ``p=(\gamma-1)\rho e``).
+- **Thermal energy** `:etherm` is the internal energy of an ideal gas in the cell, with the
+  ``\gamma`` of the run. For ``\gamma = 5/3`` this is ``\tfrac32\,p\,V``. An isothermal run
+  (``\gamma = 1``) has no thermal energy of its own, so `:etherm` is an error there.
+  **Up to Mera 1.12 `:etherm` was ``p\,V``**, which is 1.5 times too small for ``\gamma = 5/3`` and
+  2.5 times for ``\gamma = 1.4``. [`clumpfind`](@ref) counts the thermal motion as
+  ``\tfrac32\,p\,V`` for every ``\gamma``, the thermal term of the virial theorem.
 
 !!! note "The adiabatic index γ is a single global value"
     ``\gamma`` is read **once** from the RAMSES output header (the `gamma` of the `&hydro_params`
@@ -108,8 +112,9 @@ specific internal energy `:u`. Requesting these without `:u` raises an `Argument
     [GADGET](gadget_reader.md) and [AREPO](arepo_reader.md).
 
 These codes store gas as particles rather than AMR cells, so the thermodynamics is computed
-from ``u`` instead of ``p/\rho``, with ``\gamma = 5/3``. The formulas differ from the hydro
-table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
+from ``u`` instead of ``p/\rho``, with ``\gamma`` taken from `info.gamma` (typically 5/3). The
+formulas differ from the hydro table above, in particular ``\mu`` is **not** the constant 1.32 used
+for RAMSES:
 
 | Quantity | Symbol | Formula |
 |---|---|---|
@@ -117,6 +122,10 @@ table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
 | Pressure | `:p` | ``p = (\gamma-1)\,\rho\,u`` |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma(\gamma-1)\,u}`` |
 | Volume | `:volume` | ``V = m/\rho`` (stored per particle by the reader) |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = m\,u`` |
+
+An isothermal run (``\gamma = 1``) keeps the square of its sound speed in ``u``. There
+``p = \rho\,u``, ``c_s = \sqrt{u}`` and ``T = u\,\mu\,m_H/k_B``, and `:etherm` is an error.
 
 ``X_H = 0.76``. The electron abundance ``n_e`` comes from the `:ne` column when the snapshot
 carries one; without it Mera falls back to neutral primordial gas, ``\mu = 4/(1+3X_H) \approx
@@ -143,7 +152,7 @@ quantities measured about another, and **they default differently**, for histori
 | Default `center` | Functions |
 |---|---|
 | **box corner**, `[0., 0., 0.]` | `getvar`, `projection`, the classic symbol `subregion`/`shellregion`, `covering_grid` |
-| **box centre**, `[:bc]` | the value-type regions (`Sphere`, `Cuboid`, `Cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
+| **box centre**, `[:bc]` | the region values (`sphere`, `cuboid`, `cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
 
 The rule of thumb: **pass `center` explicitly whenever a quantity's name contains a geometry**,
 and pass the same origin you gave the region.
@@ -174,6 +183,11 @@ Positions ``x,y,z`` are **relative to `center`** (pass `center=[:bc]` for the bo
 [The two `center` arguments](#The-two-center-arguments) above for why the default is the corner).
 Components that divide by a radius are set to **0** where that radius is zero (on axis / at the
 centre), rather than returning `NaN`.
+
+Cylindrical and spherical quantities are measured about the **z axis** through `center`. With
+`direction=:x` or `:y`, `getvar` takes another axis of the box: for `:x` the formulas below read
+``y, z, x`` in place of ``x, y, z``, for `:y` they read ``z, x, y``, so a rotation keeps its sense. In a
+`projection`, `direction` only sets the view, and `:vϕ_cylinder` stays a rotation about z.
 
 | Quantity | Formula |
 |---|---|
@@ -577,6 +591,10 @@ with ``n_\mathrm{He} = n_H\,Y/(4X)`` (the He term in ``n_e`` enters only when He
 neutral and contributes no electrons). `:xH2`/`:n_H2` require an H₂-chemistry run (even
 ``n_\mathrm{Ions}``) and error otherwise.
 
+The number densities are in cm⁻³ and `:T_rt` is in K, whatever the units of the run. They need no
+unit, and `getvar` and `projection` accept only the name of the unit they are in: `:cm_3` or `:nH`
+for a density, `:K` for `:T_rt`.
+
 ### Recombination
 
 | Quantity | Formula |
@@ -584,8 +602,10 @@ neutral and contributes no electrons). `:xH2`/`:n_H2` require an H₂-chemistry 
 | Emissivity proxy `:em_recomb` | ``\propto n_e\,n_\mathrm{HII} \approx (n_H\,x_\mathrm{HII})^2``  ``[\mathrm{cm}^{-6}]`` |
 | Case-B rate `:recomb_rate` | ``\alpha_B(T)\,n_e\,n_\mathrm{HII}``, with ``\alpha_B(T) = 2.59\times10^{-13}\,(T/10^4\,\mathrm{K})^{-0.7}\ \mathrm{cm^3\,s^{-1}}`` |
 
-`:em_recomb` projected with `mode=:sum` is a mock recombination-line (e.g. Hα) emission map of an
-HII region. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
+`projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3])` is a mock recombination-line
+(e.g. Hα) emission map of an HII region, ``\sum n_\mathrm{HII}^2\,V`` per pixel; divided by the pixel
+area it is the emission measure. Name the volume weight: the default weight is the mass, which counts
+the density once more. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
 the ``\alpha_B`` power law) and pairs with the RT photoionization rate for ionization-balance checks.
 
 ### Photon fields and radiation rates
@@ -656,8 +676,8 @@ per-particle volume from the density instead:
 V = m/\rho .
 ```
 
-It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells, so
-mask those out before using it as a projection weight.
+It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells. In a
+projection with `weighting=:volume` these particles do not count.
 
 ## Aggregate statistics
 
@@ -688,7 +708,8 @@ M_\mathrm{total} = \sum_i m_i .
     `bulk_velocity`, `wstat`, and `projection` (which weights by mass). It does **not** apply to
     cuts made any other way, the loaders' `xrange/yrange/zrange`, the classic symbol
     `subregion`/`shellregion`, or `covering_grid` attach no `:fraction`, so there `mᵢ` is the whole
-    cell. Particles and clumps are points and have no fraction by construction.
+    cell. Particles and clumps are points and have no fraction by construction; the gas cells of a
+    moving mesh, which are read as particles with a `:volume`, get one with `split=true`.
 
     The one assumption: ``f_i \rho_i V_i`` treats the density as uniform within the cell, which is
     exactly the piecewise-constant data model of the AMR grid.
@@ -794,10 +815,12 @@ Conceptual guide and worked examples: [Profiles & Phase Diagrams](profiles_phase
 |---|---|
 | Surface density `:sd` | ``\Sigma = (\textstyle\sum m)/A_\mathrm{pix}`` (column mass / pixel area) |
 | Column mass `:mass` (**grid data**) | ``\textstyle\sum m`` |
+| Density `:rho` of **particles** that store none | ``(\textstyle\sum m)/(A_\mathrm{pix}\,L)``, where ``L`` is the depth of the region along the line of sight: the box, or what `zrange`, `thickness` or `fov` leave of it. In a tilted view ``L`` is the path through the middle of the region |
 | Column mass `:mass` (**particles**) | a mass-weighted **mean** particle mass by default; ``\textstyle\sum m`` only with `mode=:sum` |
 | Weighted-mean map, `mode=:standard` (default) | ``\langle q\rangle = \big(\textstyle\sum q\,w\big)\big/\big(\textstyle\sum w\big)`` |
 | Column sum, `mode=:sum` | grid data: ``\textstyle\sum q\,w`` (a plain ``\textstyle\sum q`` only for `:ekin`, `:etherm`, `:volume`); particles: ``\textstyle\sum q`` |
 | Velocity dispersion, **box frame** ``\;`` `:σx :σy :σz :σ :σr_cylinder :σϕ_cylinder :σr_sphere :σθ_sphere :σϕ_sphere` | ``\sigma = \sqrt{\max\!\big(\langle v^2\rangle - \langle v\rangle^2,\;0\big)}`` |
+| Radius and angle `:r_cylinder`, `:r_sphere`, `:ϕ` (along a box axis) | distance and angle of the **pixel centre** from `data_center`, or from `center` without one; no data are needed |
 | Velocity dispersion, **camera frame** ``\;`` `:σlos` `:σcamx` `:σcamy` (off-axis only) | the same formula, on ``v\cdot\hat{w}``, ``v\cdot\hat{r}``, ``v\cdot\hat{u}`` |
 
 The dispersion maps are built from two deposited maps, ``\langle v\rangle`` and ``\langle v^2\rangle``,

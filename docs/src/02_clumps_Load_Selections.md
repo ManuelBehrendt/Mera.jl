@@ -30,7 +30,7 @@ This section provides a comprehensive reference of Mera.jl functions for selecti
 # Load all variables (default behavior)
 clumps = getclumps(info)
 
-# Select specific variables by name
+# Select specific variables by their names in the file header, in any order
 clumps = getclumps(info, vars=[:index, :lev, :parent, :ncell])  # Core properties
 clumps = getclumps(info, vars=[:peak_x, :peak_y, :peak_z])      # Position data
 clumps = getclumps(info, vars=[:mass_cl, :rho_av, :relevance])  # Physical properties
@@ -73,10 +73,10 @@ clumps = getclumps(info, xrange=[-16., 16.],         # Relative to center in kpc
                          center=[24., 24., 24.],
                          range_unit=:kpc)
 
-# Box center shortcuts
-clumps = getclumps(info, center=[:boxcenter])       # All dimensions centered
-clumps = getclumps(info, center=[:bc])              # Short form
-clumps = getclumps(info, center=[:bc, 24., :bc])    # Mixed: center x,z; fixed y
+# The box center has a short form, for all axes or for single ones.
+# A center only has an effect together with a range.
+clumps = getclumps(info, zrange=[-2., 2.], center=[:bc], range_unit=:kpc)
+clumps = getclumps(info, zrange=[-2., 2.], center=[:bc, :bc, 20.], range_unit=:kpc)
 ```
 
 ### Performance Optimization
@@ -120,8 +120,8 @@ info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T13:26:06.420
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T13:57:40.184
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -148,7 +148,7 @@ particles:     true
 - Npart:    5.091500e+05
 - Nstars:   5.066030e+05
 - Ndm:      2.547000e+03
-particle-variables: 5  --> (:vx, :vy, :vz, :mass, :birth)
+particle-variables: 6  --> (:vx, :vy, :vz, :mass, :birth, :metals)
 -------------------------------------------------------
 rt:            false
 -------------------------------------------------------
@@ -156,6 +156,7 @@ clumps:           true
 clump-variables: (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 -------------------------------------------------------
 namelist-file:    false
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       false
 compilation-file: true
 makefile:         true
@@ -197,7 +198,7 @@ clumps = getclumps(info);
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:08.808
+[Mera]: Get clump data: 2026-12-26T13:57:42.281
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -231,20 +232,20 @@ Columns:
 12  relevance  Float64
 ```
 
-**Important Note:** Column names should be preserved as they are used by internal functions. Future updates will support descriptor file variable names for enhanced flexibility.
+**Important Note:** Keep the column names of the file. Functions such as `getvar` and `subregion` look for them.
 
 ### Selecting Multiple Variables
 
 Mera provides multiple ways to select specific clump properties. You can use keyword arguments or positional arguments with flexible syntax.
 
-**Subset Selection:** Load fewer than the default columns found in clump file headers. The order must be consistent with the header structure:
+**Subset Selection:** Name only the columns you need, in any order. Mera looks the names up in the header of the clump files, and the table keeps the order of the file:
 
 ```julia
 clumps = getclumps(info, vars=[ :index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z]);
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:10.356
+[Mera]: Get clump data: 2026-12-26T13:57:43.863
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -262,7 +263,7 @@ clumps = getclumps(info, [ :index, :lev, :parent, :ncell, :peak_x, :peak_y, :pea
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:10.544
+[Mera]: Get clump data: 2026-12-26T13:57:44.073
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -307,14 +308,14 @@ index   lev  parent  ncell   peak_x   peak_y   peak_z
 2147.0  0.0  2147.0  1535.0  25.1953  9.93604  23.9897
 ```
 
-**Extended Selection:** Load more than the default columns from clump file headers. The order must still be consistent with the header structure:
+**Columns that the header does not name:** This run writes the velocity of each clump behind the columns of the header. To read such columns, give all names of the header in their order and then your own names for the rest:
 
 ```julia
 clumps = getclumps(info, vars=[  :index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance, :vx, :vy, :vz]);
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:10.748
+[Mera]: Get clump data: 2026-12-26T13:57:44.317
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -383,7 +384,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.203
+[Mera]: Get clump data: 2026-12-26T13:57:44.817
 domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
@@ -423,7 +424,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.575
+[Mera]: Get clump data: 2026-12-26T13:57:45.289
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
@@ -456,7 +457,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.637
+[Mera]: Get clump data: 2026-12-26T13:57:45.376
 domain:
 xmin::xmax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 ymin::ymax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
@@ -481,7 +482,7 @@ kpc	= 1.0000000000006481
 pc	= 1000.0000000006482
 mpc	= 1.0000000000006482e6
 ly	= 3261.5637769461323
-Au	= 2.0626480623310105e23
+Au	= 2.0626480623310104e8
 km	= 3.0856775812820004e16
 m	= 3.085677581282e19
 cm	= 3.085677581282e21
@@ -492,7 +493,7 @@ kpc3	= 1.0000000000019444
 pc3	= 1.0000000000019448e9
 mpc3	= 1.0000000000019446e18
 ly3	= 3.469585750743794e10
-Au3	= 8.775571306099254e69
+Au3	= 8.775571306099254e24
 km3	= 2.9379989454983075e49
 m3	= 2.9379989454983063e58
 cm3	= 2.9379989454983065e64
@@ -624,7 +625,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.725
+[Mera]: Get clump data: 2026-12-26T13:57:45.485
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
@@ -663,7 +664,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.805
+[Mera]: Get clump data: 2026-12-26T13:57:45.583
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
@@ -685,7 +686,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:11.955
+[Mera]: Get clump data: 2026-12-26T13:57:45.643
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
@@ -709,7 +710,7 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-08-31T13:26:12.038
+[Mera]: Get clump data: 2026-12-26T13:57:45.752
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]

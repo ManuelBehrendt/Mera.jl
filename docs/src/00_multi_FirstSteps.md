@@ -39,11 +39,11 @@ pkgversion(Mera)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ```
-v"1.11.3"
+v"1.12.1"
 ```
 
 ```julia
@@ -55,7 +55,7 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10"); # output=300 in given path
 ```
 
 ```
-[Mera]: 2026-12-25T19:38:09.510
+[Mera]: 2026-12-26T14:28:31.016
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -86,7 +86,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -108,7 +108,7 @@ The `getinfo()` function is your entry point to any RAMSES simulation analysis. 
 # Load specific output number
 info = getinfo(300, "path/to/simulation")
 
-# Load latest available output (default)
+# Without a number: output 1, or the only one in the folder
 info = getinfo("path/to/simulation")
 
 # Load with additional options
@@ -203,7 +203,7 @@ rt	= false
 clumps	= false
 sinks	= false
 namelist	= true
-namelist_content ==> dictionary: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist_content ==> dictionary: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 boundaries	= nonperiodic
 headerfile	= true
 makefile	= true
@@ -435,6 +435,14 @@ fig
 That map came out in M⊙/pc², not code units, because `projection` was given `:Msol_pc2`. Mera
 stores everything in RAMSES code units and converts on request.
 
+You can also choose a system of units instead of single names. With `:SI` or `:cgs` every quantity comes in its own
+unit of that system:
+
+```julia
+getvar(gas, [:rho, :vx, :T], :SI)      # kg/m³, m/s and K
+projection(gas, :sd, :cgs)             # g/cm²
+```
+
 The full list of scaling factors, the physical constants, and how to inspect every field an
 object carries, is a reference rather than a tutorial, so it lives on its own page:
 **[Units, Scaling and Physical Constants](units_and_constants.md)**.
@@ -632,7 +640,7 @@ This section provides a comprehensive reference of essential Mera.jl functions f
 # Load simulation metadata
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                    # Specific output
-info = getinfo("/path/to/sim")                         # Latest output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
 
 # Get simulation time
 time_myr = gettime(info, :Myr)                         # In Megayears

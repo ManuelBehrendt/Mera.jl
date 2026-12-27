@@ -31,7 +31,7 @@ This section provides a comprehensive reference of key Mera.jl functions for par
 # Load simulation metadata with particle information
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                   # Specific output
-info = getinfo("/path/to/sim")                        # Latest output
+info = getinfo("/path/to/sim")                        # Output 1, or the only one in the folder
 
 # Load particle data - basic usage
 particles = getparticles(info)                                   # Load all variables, all levels
@@ -55,13 +55,15 @@ propertynames(particles)                              # List all available field
 ```julia
 # Access particle information
 info.part_info                                        # Particle file information
-info.descriptor.particles                             # Current particle variable names (future)
+info.particles_variable_list                          # Names of the variables you can load
+info.descriptor.particles                             # The fields of the files, as RAMSES names them
 propertynames(info.part_info)                        # All particle info properties
 
-# Access predefined variables (always available)
-# RAMSES 2018+: :vx, :vy, :vz, :mass, :family, :tag, :birth, :metals
-# RAMSES 2017-: :vx, :vy, :vz, :mass, :birth, :var6, :var7
-# Default: :level, :x, :y, :z, :id, :family, :tag, :cpu/:varn1
+# Names of the variables
+# RAMSES 2018+: :vx, :vy, :vz, :mass, :family, :tag, :birth, :metals (runs with metals)
+# RAMSES 2017-: :vx, :vy, :vz, :mass, :birth, :metals (runs with metals)
+# In every table: :level, :x, :y, :z, :id (2018+ also :family, :tag)
+# On request: :cpu or :varn1, the number of the file
 ```
 
 ### IndexedTables Operations
@@ -139,8 +141,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-12-24T12:53:57.950
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:30:49.637
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -171,7 +173,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -198,18 +200,20 @@ The output above provides a comprehensive overview of the loaded particle data p
 **RAMSES 2018 and later:**
 - Basic properties: `:vx`, `:vy`, `:vz`, `:mass`
 - Particle info: `:family`, `:tag`, `:birth`
-- Additional data: `:metals`, `:var9`, etc.
+- Only in some runs: `:metals`, and fields that a compile option or a patch adds. They keep the name
+  RAMSES gives them, e.g. `:potential`
 
 **RAMSES 2017 and earlier:**
 - Basic properties: `:vx`, `:vy`, `:vz`, `:mass`, `:birth`
-- Additional data: `:var6`, `:var7`, etc.
+- Only in some runs: `:metals`, and further fields without a name, `:var7`, `:var8`, etc.
 
-**Default loaded variables:**
+**In every table:**
 - Position data: `:level`, `:x`, `:y`, `:z`
-- Identification: `:id`, `:family`, `:tag`
-- CPU assignment: `:cpu` or `:varn1`
+- Identification: `:id`, and for RAMSES 2018 and later `:family`, `:tag`
 
-**Future Feature**: Variable names from the particle descriptor will be usable by setting `info.descriptor.useparticles = true`
+**On request:** `:cpu` or `:varn1`, the number of the file a particle comes from
+
+The names come from `part_file_descriptor.txt`, the list of fields that RAMSES writes next to the particle files. `info.particles_variable_list` shows all names that you can load.
 
 Let's examine the current particle information structure:
 
@@ -269,7 +273,7 @@ particles = getparticles(info);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-24T12:54:02.778
+[Mera]: Get particle data: 2026-12-26T14:30:51.814
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -709,7 +713,7 @@ println("particles in the region: ", length(subset.data))
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-24T12:54:13.573
+[Mera]: Get particle data: 2026-12-26T14:30:57.574
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4) = (:vx, :vy, :vz, :mass)

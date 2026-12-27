@@ -61,9 +61,7 @@ end
 function _exportset(m::DataMapsType; length_unit::Symbol=:standard)
     names = collect(keys(m.maps))
     isempty(names) && throw(ArgumentError("the projection holds no maps"))
-    hasproperty(m.info.scale, length_unit) || length_unit === :standard ||
-        throw(ArgumentError("unknown length unit :$length_unit"))
-    f = _lenfac(m.info.scale, length_unit)
+    f, length_unit = getunit(m.info, :length, length_unit; uname=true)
     arrays = OrderedDict{String,AbstractArray}(string(k) => m.maps[k] for k in names)
     units = OrderedDict{String,String}(string(k) => string(m.maps_unit[k])
                                        for k in names if haskey(m.maps_unit, k))
@@ -105,19 +103,28 @@ function _exportset(nt::NamedTuple; kwargs...)
     has(k) = haskey(nt, k)
     units = OrderedDict{String,String}()
     unit_of(k) = has(k) && getfield(nt, k) isa Symbol ? string(getfield(nt, k)) : nothing
+    summed_in = unit_of(:weight_unit)
+    summed_in in ("count", "unknown") && (summed_in = nothing)
     if has(:H) && has(:xedges) && has(:yedges)
         kind, coords = "phase", ["xedges", "yedges"]
         (u = unit_of(:xunit)) === nothing || (units["xedges"] = u)
         (u = unit_of(:yunit)) === nothing || (units["yedges"] = u)
         (u = unit_of(:cunit)) === nothing || haskey(arrays, "mean") && (units["mean"] = u)
+        summed_in === nothing || (units["H"] = summed_in)
     elseif has(:x) && has(:edges) && has(:count)
         kind, coords = "profile", ["x", "edges"]
         if (u = unit_of(:xunit)) !== nothing
             units["x"] = u; units["edges"] = u
         end
-        if (u = unit_of(:unit)) !== nothing && get(nt, :yvar, nothing) !== nothing
+        for k in ("sum", "cumsum")
+            summed_in === nothing || !haskey(arrays, k) || (units[k] = summed_in)
+        end
+        if has(:unit) && get(nt, :yvar, nothing) !== nothing
             for k in keys(arrays)
-                last(split(k, '.')) in _PROFILE_STATS && (units[k] = u)
+                parts = split(k, '.')                        # "mean", or "fields.rho.mean" for several fields
+                last(parts) in _PROFILE_STATS || continue
+                # several fields have one unit for all, or one for each
+                units[k] = string(nt.unit isa Symbol ? nt.unit : nt.unit[findfirst(==(Symbol(parts[2])), nt.yvar)])
             end
         end
         # the quantile levels describe the `quantiles` columns; they are not per-bin data
@@ -136,13 +143,24 @@ function _exportset(nt::NamedTuple; kwargs...)
     return _ExportSet(kind, arrays, units, attrs, coords, nothing, "", info)
 end
 
+# Numbers that Julia holds with a wider element type, as `Any` or with `missing` among them: the same
+# numbers in a type that files know, NaN for `missing`. `nothing` for an array of anything else.
+function _plain_numbers(A::AbstractArray)
+    eltype(A) <: Real && isconcretetype(eltype(A)) && return A
+    all(v -> v isa Union{Real,Missing}, A) || return nothing
+    isempty(A) && return similar(A, Float64)
+    numbers = coalesce.(A, NaN)
+    return convert(Array{mapreduce(typeof, promote_type, numbers)}, numbers)
+end
+_plain_numbers(x) = nothing
+
 function _flatten_export!(arrays, attrs, nt::NamedTuple, prefix::String)
     for (k, v) in pairs(nt)
         name = prefix * string(k)
         if v isa InfoType
             continue                                   # recorded as the source, in the sidecar
-        elseif v isa AbstractArray{<:Real}
-            arrays[name] = v
+        elseif (numbers = _plain_numbers(v)) !== nothing
+            arrays[name] = numbers
         elseif v isa NamedTuple
             _flatten_export!(arrays, attrs, v, name * ".")
         elseif v isa Union{Real,Symbol,AbstractString,Nothing,Missing} ||
@@ -160,7 +178,8 @@ function _exportset(t::IndexedTables.IndexedTable; kwargs...)
     attrs = OrderedDict{String,Any}()
     skipped = String[]
     for (k, v) in pairs(IndexedTables.columns(t))
-        eltype(v) <: Real ? (arrays[string(k)] = collect(v)) : push!(skipped, string(k))
+        numbers = _plain_numbers(v)
+        numbers === nothing ? push!(skipped, string(k)) : (arrays[string(k)] = collect(numbers))
     end
     isempty(skipped) || (attrs["skipped_columns"] = skipped)
     coords = [c for c in ("output", "time") if haskey(arrays, c)]
@@ -176,9 +195,12 @@ function _exportset(mv::MeraMovie; kwargs...)
     return _ExportSet("movie", arrays, units, attrs, ["outputs", "times"], nothing, "", nothing)
 end
 
-_exportset(A::AbstractArray{<:Real}; kwargs...) =
-    _ExportSet("array", OrderedDict{String,AbstractArray}("data" => A), OrderedDict{String,String}(),
-               OrderedDict{String,Any}(), String[], nothing, "", nothing)
+function _exportset(A::AbstractArray; kwargs...)
+    numbers = _plain_numbers(A)
+    numbers === nothing && _cannot_export(A)
+    return _ExportSet("array", OrderedDict{String,AbstractArray}("data" => numbers), OrderedDict{String,String}(),
+                      OrderedDict{String,Any}(), String[], nothing, "", nothing)
+end
 
 _exportset(x::Real; kwargs...) =
     _ExportSet("value", OrderedDict{String,AbstractArray}("value" => [x]), OrderedDict{String,String}(),
@@ -209,19 +231,20 @@ function _exportset_rows(data::DataSetType, vars, units)
                       attrs, String[], nothing, "", data.info)
 end
 
-# `units` as one unit per name, in the order of `names`; what is not given is in code units
+# The unit of each name, in the order of `names`. `units` is one for all, a list, or a unit by name; what is
+# not given is in code units.
 function _export_unit_names(names, units)
-    units === nothing && return fill(:standard, length(names))
-    units isa Union{Symbol,AbstractString} && length(names) == 1 && return [Symbol(units)]
     if units isa Union{NamedTuple,AbstractDict}
         given = Dict(Symbol(k) => Symbol(v) for (k, v) in pairs(units))
         odd = setdiff(keys(given), names)
         isempty(odd) || throw(ArgumentError("units names $(join(odd, ", ")), which is not written; written are $(join(names, ", "))"))
-        return [get(given, n, :standard) for n in names]
+        units = [get(given, n, :standard) for n in names]
+    elseif units isa Union{Nothing,Symbol,AbstractString}
+        units = fill(Symbol(something(units, :standard)), length(names))
     end
     (units isa AbstractVector || units isa Tuple) && length(units) == length(names) ||
         throw(ArgumentError("give one unit for each of $(join(names, ", "))"))
-    return Symbol.(collect(units))
+    return Symbol[_unit_name(n, Symbol(u)) for (n, u) in zip(names, units)]
 end
 
 # `units` for arrays that do not know theirs: a label, nothing is converted
@@ -243,7 +266,8 @@ function _label_units(s::_ExportSet, vars, units)
     return s
 end
 
-_exportset(x; kwargs...) = throw(ArgumentError(
+_exportset(x; kwargs...) = _cannot_export(x)
+_cannot_export(x) = throw(ArgumentError(
     "exportdata cannot export a $(typeof(x)). It takes a projection, a profile, phase or pdf, " *
     "a timeseries table, a movie, an array, a number, a NamedTuple of arrays, or a data object with `vars`."))
 
@@ -305,7 +329,8 @@ const _EXPORT_LAYOUT = Dict(
     :json => "a matrix is a list of rows: data[name][i][j] is A[i+1, j+1] in Julia. " *
              "NaN and Inf are written as null.",
     :fits => "one image HDU per array; FITS axis 1 is the first Julia index (x). Map HDUs carry " *
-             "a linear WCS (CRVAL, CDELT) in the length unit.")
+             "a linear WCS (CRVAL, CDELT) in the length unit. FITS names are ASCII: Greek letters are " *
+             "spelled out, σ is sigma and vϕ is vphi.")
 
 # ---- writers ------------------------------------------------------------------------
 
@@ -318,17 +343,14 @@ const _COMPRESSION = Dict(
 
 function _export_jld2(file, s::_ExportSet, compress::Bool=false)
     filters = compress ? [JLD2.Shuffle(), JLD2.Deflate(; level=_DEFLATE_LEVEL)] : false
-    JLD2.jldopen(file, "w"; compress=filters) do f
-        for (k, A) in _export_arrays(s)
-            f[k] = collect(A)
-        end
-        f["mera_metadata"] = JSON3.write(_jsonsafe(_export_meta(s)))
-    end
-    return file
+    entries = OrderedDict{String,Any}(string(k) => collect(A) for (k, A) in _export_arrays(s))
+    entries["mera_metadata"] = JSON3.write(_jsonsafe(_export_meta(s)))
+    return _write_jld2(file, entries; compress=filters)
 end
 
 function _export_hdf5(file, s::_ExportSet, compress::Bool=false)
     units = _export_units(s)
+    _need_room(file, sum(sizeof, values(_export_arrays(s)); init=2^20))
     HDF5.h5open(file, "w") do f
         for (k, A) in _export_arrays(s)
             B = collect(A)
@@ -362,7 +384,7 @@ function _export_gzip(f, file)
     try
         f(tmp)
         open(tmp) do io
-            open(file, "w") do out
+            _write_file(file) do out
                 gz = GzipCompressorStream(out)
                 write(gz, io)
                 write(gz, TranscodingStreams.TOKEN_END)
@@ -404,7 +426,7 @@ _csvcell(x) = string(x)
 _csvname(s::AbstractString) = occursin(r"[,\"\n]", s) ? "\"" * replace(s, "\"" => "\"\"") * "\"" : s
 
 function _csv_write(file, names::Vector{String}, cols::Vector, nrows::Int)
-    open(file, "w") do io
+    _write_file(file) do io
         println(io, join(_csvname.(names), ','))
         for r in 1:nrows
             for (c, col) in enumerate(cols)
@@ -535,9 +557,9 @@ file holds plain arrays; the sidecar holds the provenance, the units and the env
   `:fits`; `:auto` takes it from the extension.
 - `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The
   coordinates (pixel centres, bin edges) are always kept. For loaded data: the quantities to write.
-- `units = nothing`: for loaded data, the unit of each of `vars`, as a list in the same order or by
-  name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples,
-  which do not know their units, the label to write; nothing is converted.
+- `units = nothing`: for loaded data, the units of `vars`: one for all, such as `:SI`, a list in the
+  same order, or by name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays
+  and NamedTuples, which do not know their units, the label to write; nothing is converted.
 - `source = nothing`: the data object or `InfoType` the result was computed from. Needed for
   arrays, numbers and timeseries tables, which do not carry it; a map, profile, phase or pdf
   carries it already.

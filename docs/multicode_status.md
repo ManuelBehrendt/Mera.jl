@@ -5,7 +5,8 @@ tutorial. It says which readers exist, which functions they support, what is ver
 what is not, so you can tell what you can rely on before you build on it.
 
 It is deliberately not part of the documentation site. The user-facing page is
-`docs/src/other_codes.md`, which says only that the frontends exist and where to get them.
+`docs/src/other_codes.md`, which says only that the frontends exist and where to get them. The
+branch has its own documentation at https://manuelbehrendt.github.io/Mera.jl/multicode/.
 
 ```
 pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode
@@ -26,6 +27,7 @@ signature, so the code-specific entry points below are rarely called directly.
 | **Chombo / PLUTO-AMR** (HDF5) | yes | yes | - | - | - | - | - | - |
 | **Athena++** (`.athdf`) | yes | yes | - | - | - | - | - | - |
 | **FLASH** (PARAMESH HDF5) | yes | yes | - | - | - | - | - | - |
+| **AMReX / Quokka** (plotfiles) | yes | yes | yes | - | - | - | - | - |
 | **GADGET family** (GADGET, AREPO, SWIFT, GIZMO) | yes | see below | yes | - | - | - | yes | yes |
 
 **Note on the GADGET family.** Gas is particle data there, not a grid, so it loads with
@@ -78,14 +80,21 @@ snapshot it arrives as an ordinary field.
 
 ## API that exists only here
 
-21 exported names beyond `master` (285 against 280):
+**Per-code entry points**, normally reached through `getinfo`, `gethydro` and `getparticles`:
 
-**Per-code entry points**, normally reached through `getinfo`:
-`getinfo_pluto`, `gethydro_pluto`, `getparticles_pluto`,
-`getinfo_chombo`, `gethydro_chombo`,
-`getinfo_athena`, `gethydro_athena`,
-`getinfo_flash`, `gethydro_flash`,
-`getinfo_gadget`, `getparticles_gadget`, `getgroups_gadget`, `getlogs_gadget`.
+| code | functions |
+|---|---|
+| PLUTO | `getinfo_pluto`, `gethydro_pluto`, `getparticles_pluto` |
+| Chombo | `getinfo_chombo`, `gethydro_chombo` |
+| Athena++ | `getinfo_athena`, `gethydro_athena` |
+| FLASH | `getinfo_flash`, `gethydro_flash` |
+| AMReX | `getinfo_amrex`, `gethydro_amrex`, `getparticles_amrex` |
+| Quokka | `getinfo_quokka`, `gethydro_quokka`, `getparticles_quokka` |
+| GADGET family | `getinfo_gadget`, `getparticles_gadget`, `getgroups_gadget`, `getlogs_gadget` |
+
+**AMReX plotfiles.** `amrex_project` and `amrex_foreach_box` work on a file box by box without loading
+it as a whole. The other `amrex_*` functions, `read_amrex_header`, `read_quokka_metadata`,
+`quokka_varmap` and `quokka_particle_units` show what a plotfile holds and where its units come from.
 
 **Halo catalogues** (GADGET family): `getgroups`, `groupinfo`, `groupfields`, and `contamination`
 for low-resolution particle contamination in a zoom region.
@@ -97,27 +106,31 @@ the ordinary API reference.
 
 ## What the tests actually prove
 
-Nine test files, all wired into `test/runtests.jl` on the branch.
+These test files exist only on the branch, and `test/runtests.jl` runs all of them. **Synthetic**
+means that the test writes a tiny file in the format of the code and knows every value in it. Such
+tests need no data. **Real data** needs files on disk and is skipped without them, so a green run on
+GitHub does not mean that these parts passed.
 
-| file | tier | what it covers |
+| file | synthetic | real data |
 |---|---|---|
-| `59_multicode_contract_tests.jl` | data-free | the cell-convention contract every reader must satisfy |
-| `74_zoom_kinematics_tests.jl` | data-free | `:cellsize = volume^(1/3)`, unit-aware, on particle-gas |
-| `72_gadget_logs_tests.jl` | data-free | log parsers (`sfr.txt` and friends), 27 testsets |
-| `66_chombo_reader_tests.jl` | data-free | `getinfo` and code auto-detection |
-| `52_pluto_reader_tests.jl` | data-backed | the PLUTO reader, 11 testsets |
-| `57_athena_reader_tests.jl` | data-backed | exact MeshBlock to cell mapping |
-| `58_flash_reader_tests.jl` | data-backed | leaf-only load, exact block to cell mapping |
-| `60_gadget_reader_tests.jl` | data-backed | PartType groups to `PartDataType`, MassTable fallback, 25 testsets |
-| `73_arepo_realdata_validation.jl` | data-backed | AREPO against real data, 18 testsets |
-
-**Data-free** means it runs anywhere, including CI, because the test builds its own input.
-**Data-backed** needs a fixture on disk and is skipped without one, so a green CI run does not mean
-these passed. Run the full suite locally with the fixtures present before trusting a reader.
+| `59_multicode_contract_tests.jl` | every reader keeps the same conventions: cell centres, sizes, levels, units | |
+| `52_pluto_reader_tests.jl` | the format parsers | a PLUTO Sedov run, two Chombo samples of yt (ORION2) |
+| `66_chombo_reader_tests.jl` | leaf cells of an AMR file, the variables of ORION2 | |
+| `57_athena_reader_tests.jl` | which cell of a MeshBlock goes where | yt samples |
+| `58_flash_reader_tests.jl` | leaf blocks only, which cell of a block goes where | yt samples |
+| `60_gadget_reader_tests.jl` | particle types, masses, group catalogues | yt samples, a GADGET-4 run, IllustrisTNG |
+| `83_amrex_reader_tests.jl` | the container, a box that is no cube, leaf cells, units, particles | |
+| `72_gadget_logs_tests.jl` | the log files (`sfr.txt` and others) | |
+| `74_zoom_kinematics_tests.jl` | `:cellsize = volume^(1/3)`, zoom helpers, units | |
+| `93_citation_codes_tests.jl` | the papers of every code | |
+| `73_arepo_realdata_validation.jl` | | an AREPO zoom run and its logs |
+| `94_agora_realdata_validation.jl` | | one halo run with RAMSES, AREPO, GADGET-3 and GIZMO (AGORA) |
+| `95_sedov_codecompare_realdata.jl`, `96_sedov_function_matrix_realdata.jl` | | one explosion run with FLASH, RAMSES, Athena++, gPLUTO and Quokka |
+| `97_quokka_radiation_realdata.jl` | | radiation of a Quokka run |
 
 The contract test is the one to read first if you are adding a code. It pins the conventions a
-reader must honour (cell centres, sizes, level semantics, units) independently of any file format,
-so a new reader can be checked against it before there is any data to load.
+reader must honour independently of any file format, so a new reader can be checked against it
+before there is any data to load.
 
 ## Known gaps
 
@@ -126,24 +139,20 @@ so a new reader can be checked against it before there is any data to load.
   `getgravity`/`getrt`.
 - **Projection of GADGET-family gas** goes through the particle path, since the gas is particles.
   Weighting by `:volume` needs a volume field, which not every snapshot carries.
-- **CI covers the data-free tier only.** Four of the nine files are data-free; the five
-  data-backed ones are verified on the maintainer's machine.
+- **Only the synthetic tests run on GitHub.** The parts with real data run on the maintainer's
+  machine.
+- **Limits of a format are on its own page.** For example, PLUTO and Athena++ need a cubic Cartesian
+  box with a power of two of cells per side, AMReX checkpoints are not read, and most formats store no
+  physical units.
 
-## Branch currency
+## Is the branch up to date?
 
-**This branch is behind `master`.** As of 2026-09-09:
+`version` in the branch's `Project.toml` names the release of `master` that it contains, for example
+`1.12.1+multicode`. Commits of `master` that are not merged yet:
 
-| | |
-|---|---|
-| last merge from master | 2026-08-31 (`772bbf5f3`) |
-| master commits not yet here | **118** |
-| commits unique to multicode | 19 |
-
-Those 118 include changes that touch code paths this branch depends on, among them the
-star-formation defaults (`eta_sn=:auto`, and the bin count that no longer drops the youngest stars)
-and the RT-aware thermal term in the dispersions. Both reach AREPO through the shared analysis
-layer, so the numbers here will move at the next merge. Merge and run the full suite before
-trusting a result from this branch.
+```
+git fetch && git log --oneline origin/multicode..origin/master
+```
 
 ## Working on this branch
 

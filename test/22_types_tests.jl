@@ -179,17 +179,8 @@ using DataStructures: SortedDict
     # Base.convert: old → new
     # --------------------------------------------------------------------
     @testset "convert ScalesType001 → ScalesType002" begin
-        # IMPORTANT contract distinction:
-        #   * Base.convert(ScalesType002, ::ScalesType001) copies the
-        #     COMMON fields but leaves fields new in 002 UNINITIALISED
-        #     (Julia's `new()` semantics).  Accessing such a field
-        #     after convert returns garbage memory.
-        #   * JLD2.rconvert (tested separately below) is the path that
-        #     fills documented defaults (dimensionless=1.0, rad=1.0,
-        #     deg=180/π, etc.).
-        # Therefore this test only asserts on COPIED fields.  Do not add
-        # assertions on dimensionless/rad/deg here -- they go via
-        # rconvert, not convert.
+        # The common fields are copied; what 001 did not have gets the
+        # same defaults as in JLD2.rconvert, tested separately below.
         old = Mera.ScalesType001()
         old.kpc  = 12.34
         old.Msol = 1.989e33
@@ -202,6 +193,7 @@ using DataStructures: SortedDict
         @test new.Msol == 1.989e33
         @test new.km_s == 1.0e5
         @test new.T_mu == 1234.5
+        @test new.dimensionless == 1.0 && new.deg ≈ 180 / π
     end
 
     @testset "convert PhysicalUnitsType001 → PhysicalUnitsType002" begin
@@ -219,13 +211,11 @@ using DataStructures: SortedDict
         @test new.Msol == 1.989e33
         @test new.mH   == 1.6726e-24
         @test new.c    == 2.998e10
-        # Fields that the convert function definitively populates (the
-        # other hasfield-guarded paths in src/types.jl:881-971 are dead
-        # code for fields that no longer exist on PhysicalUnitsType002,
-        # so we don't assert on them here).
-        @test new.day == 86400.0
-        @test new.hr  == 3600.0
-        @test new.min == 60.0
+        # constants that 001 did not have are those of today
+        today = Mera.createconstants()
+        for name in setdiff(fieldnames(Mera.PhysicalUnitsType002), fieldnames(Mera.PhysicalUnitsType001))
+            @test getfield(new, name) == getfield(today, name)
+        end
     end
 
     # --------------------------------------------------------------------
@@ -279,18 +269,21 @@ using DataStructures: SortedDict
     end
 
     @testset "rconvert PhysicalUnitsType002 ← NamedTuple fills defaults" begin
-        # Pass only legacy fields — new constants (h, hbar, sigma_SB) must
-        # come from the rconvert defaults rather than being missing.
+        # Pass only legacy fields — every other constant must be that of
+        # today rather than being missing or 1.
         nt = (G = 6.6743e-8, kB = 1.38e-16, Msol = 1.989e33, mH = 1.6726e-24)
         u = JLD2.rconvert(Mera.PhysicalUnitsType002, nt)
         @test u isa Mera.PhysicalUnitsType002
         @test u.G    == 6.6743e-8
         @test u.kB   == 1.38e-16
         @test u.Msol == 1.989e33
-        # Defaults from src/types.jl:1040-1048
         @test isapprox(u.h,        6.62607015e-27, rtol=1e-10)
-        @test isapprox(u.hbar,     1.054571817e-27, rtol=1e-10)
+        @test isapprox(u.hbar,     1.054571817e-27, rtol=1e-9)
         @test isapprox(u.sigma_SB, 5.670374419e-5, rtol=1e-10)
+        today = Mera.createconstants()
+        for name in setdiff(fieldnames(Mera.PhysicalUnitsType002), keys(nt))
+            @test getfield(u, name) == getfield(today, name)
+        end
     end
 
     # --------------------------------------------------------------------

@@ -30,6 +30,28 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
         end
     end
 
+    # Only the scales of a file know the composition of the gas. Up to 1.12.1 loaddata replaced it by the
+    # default, so :nH and :T of a run with another one changed on the way through a file.
+    @testset "the composition of the gas is kept" begin
+        factors(info) = (info.scale.nH, info.scale.NH_cm2, info.scale.K, info.scale.T_mu)
+        gas, dir = deepcopy(direct.hydro), mktempdir()
+        for composition in ((X_frac=0.711, mu=0.614), (X_frac=0.76, mu=0.6), (X_frac=1.0, mu=1.0), (X_frac=0.76, mu=1/0.76))
+            setcomposition!(gas; composition...)
+            savedata(gas, dir; fmode=:write, verbose=false)
+            loaded = loaddata(2, dir, :hydro; verbose=false)
+            @test all(factors(loaded.info) .≈ factors(gas.info)) && loaded.scale === loaded.info.scale
+            @test all(factors(infodata(2, dir, :hydro; verbose=false)) .≈ factors(gas.info))
+        end
+
+        # a file of Mera 1.7, and one without :T (Mera 1.1), have the default composition
+        @test factors(infodata(2; path=olddir, verbose=false)) == factors(info)
+        older = deepcopy(info); older.scale.T = older.scale.K = 1.0
+        @test factors(Mera._renew_scales!(older)) == factors(info)
+        # unless it is a run with radiative transfer that states its own
+        older.rt = true; older.descriptor.rt = Dict(:X_fraction => 1.0)
+        @test Mera._renew_scales!(older).scale.nH ≈ info.scale.nH / 0.76
+    end
+
     @testset "viewdata" begin
         overview = viewdata(2, path=olddir, verbose=false)
         for dt in ("hydro", "particles")
@@ -69,5 +91,32 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
         @test !haskey(overview["hydro"], "compression")
         @test overview["hydro"]["memory"] == (1.0, "KB")
         @test overview["hydro"]["versions"]["merafile_version"] == 1.0
+    end
+
+    # JLD2 stops at such a file with an error that does not name it, which is no help in a loop
+    @testset "a damaged file is named in the error" begin
+        dir = mktempdir(); file = joinpath(dir, "output_00002.jld2")
+        # on Windows one path can hold both separators
+        slashes(text) = replace(text, '\\' => '/')
+        says(text) = message -> occursin(slashes(text), slashes(message))
+        savedata(direct.hydro, dir; fmode=:write, verbose=false)
+        whole = read(file)
+        readers = (() -> loaddata(2, dir, :hydro; verbose=false), () -> infodata(2, dir; verbose=false),
+                   () -> viewdata(2, dir; verbose=false), () -> loadall(dir, 2; verbose=false),
+                   () -> upgrade_merafile(2, dir; verbose=false))
+        for (content, reason) in ((whole[1:end÷2], "EOFError"), (UInt8[], "EOFError"),
+                                  (vcat(whole[1:end÷2], zeros(UInt8, length(whole) - length(whole) ÷ 2)), "Invalid"))
+            write(file, content)
+            for read in readers
+                message = redirect_stderr(devnull) do                       # JLD2 warns about an empty file
+                    try read(); "" catch err sprint(showerror, err) end
+                end
+                @test message |> says("cannot read $file, it may be cut off or damaged ($reason")
+            end
+        end
+        write(file, whole)
+        @test readers[1]().data == direct.hydro.data
+        @test_throws says("$file holds no gravity data, only: hydro") loaddata(2, dir, :gravity; verbose=false)
+        @test_throws says("there is no file $(joinpath(dir, "output_00003.jld2"))") infodata(3, dir; verbose=false)
     end
 end

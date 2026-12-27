@@ -78,11 +78,12 @@ end
                 priority = 1,
                 note = "Test-only reader.",
                 info = (out, path; verbose=true) -> (:dummy_info, out, path),
-                hydro = (info; kwargs...) -> :dummy_hydro)
+                hydro = (info; kwargs...) -> :dummy_hydro,
+                physics = info -> nothing)
 
             # capability derivation
             dummy = _registry_stub_info("DUMMY")
-            @test capabilities(dummy) == [:info, :hydro]
+            @test capabilities(dummy) == [:info, :hydro, :physics]
 
             # routing: gethydro on the DUMMY simcode reaches the registered closure
             @test gethydro(dummy) === :dummy_hydro
@@ -90,6 +91,8 @@ end
             err = try; getparticles(dummy); nothing; catch e; e; end
             @test err isa ErrorException
             @test occursin("Dummy (test)", err.msg) && occursin("Test-only reader.", err.msg)
+            # only functions that exist are named: there is no getphysics
+            @test occursin("Available: getinfo, gethydro.", err.msg)
 
             # detection hook wins before the built-in chain; getinfo routes through it
             @test Mera.detect_simcode("/no/such/place/$marker") === :dummycode
@@ -106,6 +109,44 @@ end
         @test Mera._reader_by_simcode("DUMMY") === nothing
         # an empty directory still detects as RAMSES (built-in chain unchanged)
         @test Mera.detect_simcode(mktempdir()) === :ramses
+    end
+
+    @testset "getinfo without an output number, and one that is not there" begin
+        # a reader for another code: the only output of the folder, else output 1
+        marker = "__mera_number_dummy__"
+        try
+            for (outputs, expected) in ((path -> [7], 7), (path -> [3, 7], 1), (path -> Int[], 1), (nothing, 1))
+                Mera.register_reader!(:numbers; simcodes=["NUMBERS"], detect=p -> occursin(marker, p), priority=1,
+                                      info=(o, path; verbose=true) -> (o, path), outputs=outputs)
+                @test getinfo(marker) == (expected, marker)
+                @test getinfo(path=marker) == (expected, marker)
+                @test getinfo(marker; output=3) == getinfo(3, marker) == (3, marker)
+            end
+        finally
+            Mera.unregister_reader!(:numbers)
+        end
+
+        # RAMSES: the example that comes with Mera holds output 2 only
+        example = joinpath(pkgdir(Mera), "assets", "mini_ramses")
+        @test getinfo(example; verbose=false).output == 2
+        message(args...) = try getinfo(args...; verbose=false); "" catch e; sprint(showerror, e) end
+        @test occursin("output_00005", message(5, example)) && endswith(message(5, example), "The folder holds output(s) 2.")
+        inside = joinpath(example, "output_00002")
+        for path in (inside, inside * "/", joinpath(inside, ""))
+            @test endswith(message(2, path), "getinfo(2, $(repr(example))).") && endswith(message(path), "getinfo(2, $(repr(example))).")
+        end
+        @test endswith(message(mktempdir()), "The folder holds no complete RAMSES output.")
+        @test endswith(message(5, joinpath(example, "none")), "info_00005.txt !")
+        # with outputs 1 and 2 in the folder, output 1 is read; with many, the message counts them
+        two = mktempdir()
+        symlink(inside, joinpath(two, "output_00002"))
+        cp(inside, joinpath(two, "output_00001"))
+        mv(joinpath(two, "output_00001", "info_00002.txt"), joinpath(two, "output_00001", "info_00001.txt"))
+        @test Mera._default_output(:ramses, two) == 1
+        for i in 11:30
+            mkpath(joinpath(two, "output_000$i")); touch(joinpath(two, "output_000$i", "info_000$i.txt"))
+        end
+        @test endswith(message(5, two), "The folder holds 22 outputs, 1 to 30.")
     end
 
     @testset "convertdata works for a registered reader without RAMSES folders" begin
@@ -125,6 +166,36 @@ end
             @test getvar(back, :rho) == getvar(gas, :rho)
         finally
             Mera.unregister_reader!(:onefile)
+        end
+    end
+
+    # The global switches verbose() and showprogress() are applied before a reader is called, so
+    # that every reader follows them, also one that does not ask for them itself.
+    @testset "verbose(false) and showprogress(false) reach a registered reader" begin
+        marker = "__mera_quiet_dummy__"
+        gas = synthetic_clumps(; lmax=4).gas
+        gas.info.simcode = "TALKS"
+        got = Dict{Symbol,Any}()
+        modes = (Mera.verbose_mode, Mera.showprogress_mode)
+        try
+            Mera.register_reader!(:talks; simcodes=["TALKS"], name="Talks", detect=p -> occursin(marker, p),
+                priority=1, select_vars=true,
+                info=(o, path; verbose=true) -> (got[:info] = verbose; gas.info),
+                hydro=(info; verbose=true, show_progress=true, kwargs...) -> (got[:hydro] = (verbose, show_progress); gas),
+                particles=(info; verbose=true, show_progress=true, kwargs...) -> (got[:particles] = (verbose, show_progress); :parts))
+            load() = (info = getinfo(1, marker); gethydro(info); getparticles(info))
+            verbose(nothing); showprogress(nothing)
+            @test occursin("composition", capture_stdout(load))
+            @test got == Dict(:info => true, :hydro => (true, true), :particles => (true, true))
+            quiet = ArgumentsType(verbose=false, show_progress=false)
+            gethydro(gas.info; myargs=quiet)
+            @test got[:hydro] == (false, false)
+            verbose(false); showprogress(false)
+            @test isempty(capture_stdout(load))
+            @test got == Dict(:info => false, :hydro => (false, false), :particles => (false, false))
+        finally
+            verbose(modes[1]); showprogress(modes[2])
+            Mera.unregister_reader!(:talks)
         end
     end
 
@@ -205,6 +276,10 @@ end
         @test occursin("RAMSES", m) && occursin("`:pluto`", m)
         # one header + one separator + one row per registered reader
         @test count(==('\n'), m) == 2 + length(Mera._READERS)
+        # a column is headed by a function only if Mera has it, the others by the capability
+        getters = [Symbol(g.match) for g in eachmatch(r"(?<=`)get\w+(?=` \|)", first(split(m, '\n')))]
+        @test :gethydro in getters && all(g -> isdefined(Mera, g), getters)
+        @test occursin("`:physics`", m)
     end
 
     @testset "an external reader runs the whole analysis (docs: Adding a Reader)" begin

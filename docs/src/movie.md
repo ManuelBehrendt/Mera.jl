@@ -53,8 +53,8 @@ println("output numbers  : ", m.outputs)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
-temp output dir : /tmp/jl_0IIWDH
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+temp output dir : /tmp/jl_qyr1R7
 getmovie: 36 frame(s) of :sd from "/path/to/simulations/RAMSES/timeseries_sedov3d"
   [1/36] output 00001
   [2/36] output 00002
@@ -261,8 +261,8 @@ println("wrote GIF       : ", gif, "  (", filesize(gif), " bytes)")
 [Mera] Hint: density.gif.meta.json records where density.gif came from.
              readsidecar("density.gif") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
-savemovie: wrote 36 frames → /tmp/jl_0IIWDH/density.gif
-wrote GIF       : /tmp/jl_0IIWDH/density.gif  (466105 bytes)
+savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density.gif
+wrote GIF       : /tmp/jl_qyr1R7/density.gif  (466105 bytes)
 ```
 
 ## Saving: colormap, scaling, steady brightness
@@ -316,8 +316,8 @@ println("wrote          : ", gif2, "  (", filesize(gif2), " bytes)")
   frame 34: t=1.988e-15 Myr
   frame 35: t=2.055e-15 Myr
   frame 36: t=2.115e-15 Myr
-savemovie: wrote 36 frames → /tmp/jl_0IIWDH/density_gray.gif
-wrote          : /tmp/jl_0IIWDH/density_gray.gif  (437733 bytes)
+savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_gray.gif
+wrote          : /tmp/jl_qyr1R7/density_gray.gif  (437733 bytes)
 ```
 
 - **`colorrange=:global`** (default) computes a single range over *all* frames, so the movie
@@ -399,7 +399,7 @@ println("custom tags    : ", basename(gif4))
   frame 34: output 00034 | t=1.988e-15 Myr
   frame 35: output 00035 | t=2.055e-15 Myr
   frame 36: output 00036 | t=2.115e-15 Myr
-savemovie: wrote 36 frames → /tmp/jl_0IIWDH/density_tagged.gif
+savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_tagged.gif
 two-line tags  : density_tagged.gif
   frame 1: frame 1/36
   frame 2: frame 2/36
@@ -437,7 +437,7 @@ two-line tags  : density_tagged.gif
   frame 34: frame 34/36
   frame 35: frame 35/36
   frame 36: frame 36/36
-savemovie: wrote 36 frames → /tmp/jl_0IIWDH/density_custom.gif
+savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_custom.gif
 custom tags    : density_custom.gif
 ```
 
@@ -458,8 +458,8 @@ println("reloaded frames: ", length(m2.frames), "  (identical: ", length(m2.fram
 ```
 
 ```
-Saved MeraMovie (36 frames) → /tmp/jl_0IIWDH/density.jld2
-Loaded MeraMovie (36 frames) ← /tmp/jl_0IIWDH/density.jld2
+Saved MeraMovie (36 frames) → /tmp/jl_qyr1R7/density.jld2
+Loaded MeraMovie (36 frames) ← /tmp/jl_qyr1R7/density.jld2
 reloaded frames: 36  (identical: true)
 ```
 
@@ -505,8 +505,8 @@ println("assembled      : ", out_gif, "  (", filesize(out_gif), " bytes)")
 ```
 
 ```
-moviefromframes: 36 image(s) from /tmp/jl_0IIWDH/frames → /tmp/jl_0IIWDH/from_frames.gif
-assembled      : /tmp/jl_0IIWDH/from_frames.gif  (1059995 bytes)
+moviefromframes: 36 image(s) from /tmp/jl_qyr1R7/frames → /tmp/jl_qyr1R7/from_frames.gif
+assembled      : /tmp/jl_qyr1R7/from_frames.gif  (1059995 bytes)
 ```
 
 …or feed the PNGs to `ffmpeg` for an MP4:

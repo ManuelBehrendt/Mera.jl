@@ -26,7 +26,7 @@ coordinate axes and supports both cell-based and point-based selection modes.
   region touches a face: without it the part outside the box is dropped, not wrapped, so a
   sphere on a face returns a hemisphere. `getinfo` reports whether the run is periodic
   (`info.boundaries`). Cylinders wrap in their two radial axes, never along their height.
-- `verbose::Bool=verbose_mode`: Print progress information
+- `verbose::Bool=true`: Print progress information
 
 # Selection Modes
 - **Cell-based (`cell=true`)**: Includes cells that intersect the shell boundary
@@ -53,8 +53,6 @@ disk_shell = shellregioncylinder(rt,
 - `subregioncylinder`: Solid cylinders
 - `subregion`: Unified interface for all geometries
 """
-
-
 function shellregioncylinder(dataobject::RtDataType;
                             radius::Array{<:Real,1}=[0.,0.],
                             height::Real=0.,
@@ -64,7 +62,7 @@ function shellregioncylinder(dataobject::RtDataType;
                             cell::Bool=true,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     cflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -84,7 +82,7 @@ function shellregioncylinder(dataobject::RtDataType;
     isamr = checkuniformgrid(dataobject, lmax)
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift = prep_cylindrical_shellranges(dataobject.info, center, radius_in, radius_out, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift, height_shift = prep_cylindrical_shellranges(dataobject.info, center, radius_in, radius_out, height, range_unit, verbose; periodic)
 
 
     if inverse == false
@@ -159,7 +157,7 @@ selection modes for precise boundary handling in AMR simulations.
   region touches a face: without it the part outside the box is dropped, not wrapped, so a
   sphere on a face returns a hemisphere. `getinfo` reports whether the run is periodic
   (`info.boundaries`). Cylinders wrap in their two radial axes, never along their height.
-- `verbose::Bool=verbose_mode`: Print progress information
+- `verbose::Bool=true`: Print progress information
 
 # Selection Modes
 - **Cell-based (`cell=true`)**: Includes cells that intersect the shell boundary
@@ -190,7 +188,6 @@ inverse_shell = shellregionsphere(rt,
 - `subregionsphere`: Solid spheres
 - `subregion`: Unified interface for all geometries
 """
-
 function shellregionsphere(dataobject::RtDataType;
                             radius::Array{<:Real,1}=[0.,0.],
                             center::CenterType=[0.,0.,0.],
@@ -198,7 +195,7 @@ function shellregionsphere(dataobject::RtDataType;
                             cell::Bool=true,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -219,7 +216,7 @@ function shellregionsphere(dataobject::RtDataType;
     isamr = checkuniformgrid(dataobject, lmax)
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift = prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_in_shift, radius_out_shift = prep_spherical_shellranges(dataobject.info, center, radius_in, radius_out, range_unit, verbose; periodic)
 
 
     if inverse == false

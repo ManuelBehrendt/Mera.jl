@@ -81,9 +81,8 @@ r = readsidecar("fig3_maps.h5")
 
 The line *written* names the Mera build that wrote the file, and the `environment` part of the
 sidecar stores how Mera was installed: the registered release, a branch from GitHub, or a local
-checkout, and whether the code is exactly the registered release. It says "not a registered
-release" here because this page is built from a development checkout of Mera;
-[Which build ran](provenance.md#Which-build-ran) explains the cases.
+checkout, and whether the code is exactly the registered release. For a checkout the line says
+"not a registered release"; [Which build ran](provenance.md#Which-build-ran) explains the cases.
 
 The sidecar is plain JSON, with these parts:
 

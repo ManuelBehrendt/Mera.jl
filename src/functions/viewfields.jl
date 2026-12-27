@@ -37,7 +37,7 @@ function viewfields(object::InfoType)
             printstyled(i, " ==> subfields: ", propertynames(object.descriptor), "\n", bold=true, color=:normal)
             println()
         elseif i == :namelist_content
-            printstyled(i, " ==> dictionary: ", tuple(keys(object.namelist_content)...), "\n", bold=true, color=:normal)
+            printstyled(i, " ==> dictionary: ", tuple(sort!(collect(keys(object.namelist_content)))...), "\n", bold=true, color=:normal)
             println()
         elseif i == :files_content
             printstyled(i, " ==> subfields: ", propertynames(object.files_content), "\n", bold=true, color=:normal)
@@ -81,8 +81,7 @@ function viewfields(object::ScalesType003)
     printstyled("[Mera]: Fields to scale from user/code units to selected units\n", bold=true, color=:normal)
     printstyled("=======================================================================\n", bold=true, color=:normal)
     for i=list_field
-        #fname = fieldname(field, i)
-        println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+        println(i, "\t= ", getproperty(object, i))
     end
     println()
     return
@@ -282,7 +281,7 @@ Pretty-print the RAMSES namelist content stored in `object`.
 
 For an `InfoType`, the namelist is read from the simulation's `namelist.txt`
 and stored in `object.namelist_content`.  Each namelist block header and its
-parameters are printed to stdout.
+parameters are printed to stdout, in alphabetical order.
 
 # Examples
 ```julia
@@ -293,37 +292,18 @@ namelist(info.namelist_content)  # equivalent, passing the Dict directly
 
 Prints the namelist and returns `nothing`.
 """
-function namelist(object::InfoType)
-    println()
-    printstyled("[Mera]: Namelist file content\n", bold=true, color=:normal)
-    printstyled("=================================\n", bold=true, color=:normal)
-    keylist_header = keys(object.namelist_content)
-    for i in keylist_header
-        println(i)
-        icontent = object.namelist_content[i]
-        keylist_parameters = keys(icontent)
-        for j in keylist_parameters
-            println(j, "  \t=", icontent[j] )
-        end
-    println()
-    end
-
-    return
-end
+namelist(object::InfoType) = namelist(object.namelist_content)
 
 function namelist(object::Dict{Any,Any})
     println()
     printstyled("[Mera]: Namelist file content\n", bold=true, color=:normal)
     printstyled("=================================\n", bold=true, color=:normal)
-    keylist_header = keys(object)
-    for i in keylist_header
-        println(i)
-        icontent = object[i]
-        keylist_parameters = keys(icontent)
-        for j in keylist_parameters
-            println(j, "  \t=", icontent[j] )
+    for group in sort!(collect(keys(object)))
+        println(group)
+        for (key, value) in sort!(collect(object[group]); by=first)
+            println(key, "  \t=", value)
         end
-    println()
+        println()
     end
     println()
     return

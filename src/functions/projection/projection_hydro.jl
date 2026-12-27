@@ -1,60 +1,16 @@
 # =============================================================================
-# AMR Hydro Projection Engine
+# Projection of cells (gas and radiation) onto a map
 # =============================================================================
-# 
-# High-performance projection system for Adaptive Mesh Refinement (AMR) 
-# hydrodynamic simulation data. Features variable-based parallelization,
-# thread-safe processing, and optimized memory management.
+# Along a box axis, every cell is spread over the pixels it covers, by the area they share
+# (map_amr_cells_to_grid!), one level after the other. Along any other line of sight:
+# projection_offaxis, further below.
 #
-# Key Features:
-# - Variable-based parallel processing (one thread per variable)
-# - Direct memory allocation (no memory pools for optimal performance)
-# - Conservative mass-preserving projections
-# - Multi-level AMR coordinate handling
-# - Thread-safe design with no shared mutable state
+# :sd and :mass add up over the cells of a pixel, and so do :ekin, :etherm and :volume with mode=:sum
+# (_adds_up). Every other quantity is a weighted mean, by default weighted by the mass.
 #
-# Performance: Eliminates combining overhead through direct grid assignment
+# Threads: a map along a box axis divides the work by variable, so one variable uses one thread; a map
+# along any other direction divides it by cell.
 # =============================================================================
-
-# Type definitions for standalone usage
-if !@isdefined(MaskType)
-    const MaskType = Union{Array{Bool,1},BitArray{1}}
-end
-
-if !@isdefined(ArgumentsType)
-    Base.@kwdef mutable struct ArgumentsType
-        pxsize::Union{Array{<:Any,1}, Missing}   = missing
-        res::Union{Real, Missing}               = missing
-        lmax::Union{Real, Missing}              = missing
-        xrange::Union{Array{<:Any,1}, Missing}  = missing
-        yrange::Union{Array{<:Any,1}, Missing}  = missing
-        zrange::Union{Array{<:Any,1}, Missing}  = missing
-        radius::Union{Array{<:Real,1}, Missing} = missing
-        height::Union{Real, Missing}            = missing
-        direction::Union{Symbol, Missing}       = missing
-        plane::Union{Symbol, Missing}           = missing
-        plane_ranges::Union{Array{<:Any,1}, Missing}  = missing
-        thickness::Union{Real, Missing}         = missing
-        position::Union{Real, Missing}          = missing
-        los::Union{Array{<:Real,1}, Missing}    = missing
-        up::Union{Array{<:Real,1}, Missing}     = missing
-        theta::Union{Real, Missing}             = missing
-        phi::Union{Real, Missing}               = missing
-        angle_unit::Union{Symbol, Missing}      = missing
-        binning::Union{Symbol, Missing}         = missing
-        inclination::Union{Real, Missing}    = missing
-        azimuth::Union{Real, Missing}        = missing
-        position_angle::Union{Real, Missing} = missing
-        axis::Union{Symbol, Array{<:Real,1}, Missing} = missing
-        center::Union{Array{<:Any,1}, Missing}  = missing
-        range_unit::Union{Symbol, Missing}      = missing
-        data_center::Union{Array{<:Any,1}, Missing} = missing
-        data_center_unit::Union{Symbol, Missing} = missing
-        verbose::Union{Bool, Missing}           = missing
-        show_progress::Union{Bool, Missing}     = missing
-        verbose_threads::Union{Bool, Missing}   = missing
-    end
-end
 
 
 function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol;
@@ -437,7 +393,8 @@ be projected.
   `:vlos` and `:σlos`.
 - `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard`
   means code units. They can also be given as the keywords `unit` and `units`. A single `unit`
-  applies to every quantity, so give one per quantity when they differ. A unit must have the
+  applies to every quantity, so give one per quantity when they differ, or `:SI` or `:cgs`, which
+  stand for the unit of each quantity in that system (kg/m² for `:sd`). A unit must have the
   dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`,
   a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as
   [`getvar`](@ref), before any work.
@@ -461,8 +418,8 @@ Region:
   you draw, or cut with a region such as [`cuboid`](@ref). Along the line of sight whole cells are
   taken.
 - `center = [0, 0, 0]`: the centre of the map, in `range_unit`; `[:bc]` is the box centre.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `mask`: a `Bool` vector with one entry per cell, e.g. from [`getmask`](@ref); only cells marked
   `true` are projected.
 
@@ -470,7 +427,8 @@ View (give one of these ways; without any, the axis-aligned view runs):
 - `direction::Symbol = :z`: `:x`, `:y`, `:z`, or `:faceon`/`:edgeon` for a disc, oriented by its
   angular momentum.
 - `inclination`, `azimuth`, `axis`: tilt the view away from a reference `axis` (`:z` by default,
-  `:angmom` for the object's own spin, or a vector) and turn it about that axis.
+  `:angmom` for the object's own spin, or a vector) and turn it about that axis. `axis` alone looks
+  down that axis.
   `position_angle` rolls the finished image. `angle_unit = :deg` (or `:rad`).
 - `los`, `up`: the line of sight as a vector, and optionally the up direction of the image.
 - `theta`, `phi`: spherical angles of the line of sight; deprecated since 1.8, removed in 2.0.
@@ -481,7 +439,8 @@ Off-axis frame:
 - `fov`, `fov_unit = :standard`, `aperture = :circle`: a frame of half-width `fov` fixed in the
   camera plane, the same at every angle; `aperture=:square` fills the rectangle, and
   `fov=[wx, wy]` makes it rectangular.
-- `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight.
+- `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight,
+  about `center` (without one, about the middle of the box or of the ranges).
 - `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or
   the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
 - `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels;
@@ -493,7 +452,8 @@ Averaging:
 - `mode::Symbol = :standard`: `:standard` gives the weighted mean, `:sum` the weighted sum per
   pixel. `:sd` and `:mass` are not affected.
 - `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and
-  spherical quantities, when it should differ from `center`.
+  spherical quantities, when it should differ from `center`. Without a unit the numbers are
+  fractions of the box, as for `center`.
 - `gravity_data`: a gravity object, as an alternative to passing `grav` as an argument.
 
 Output and performance:
@@ -616,7 +576,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if !(myargs.verbose_threads === missing) && isequal(verbose_threads, false) verbose_threads = myargs.verbose_threads end
 
     # A unit of the wrong dimension and empty data fail here, before any work.
-    _check_projection_units(vars, units)
+    units = _check_projection_units(dataobject, vars, units)
     _check_projection_not_empty(dataobject, "cells")
 
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the
@@ -624,9 +584,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # image height (at i=60 a +/-22 kpc window came out +/-55 kpc), and the window's own faces
     # appear as straight edges across the map. Say so once — nothing is wrong with the result.
     if fov === nothing
-        _offaxis = los !== nothing || theta !== nothing || phi !== nothing ||
-                   inclination !== nothing || azimuth !== nothing ||
-                   (direction === :faceon || direction === :edgeon)
+        _offaxis = is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
+                              axis=axis, direction=direction)
         _windowed = !(xrange[1] === missing && xrange[2] === missing) ||
                     !(yrange[1] === missing && yrange[2] === missing)
         _deep     =   zrange[1] === missing && zrange[2] === missing
@@ -663,7 +622,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                               refine=refine, refine_to=refine_to)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = _rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
-                                                     getunit(dataobject.info, fov_unit)) +
+                                                     getunit(dataobject.info, :length, fov_unit)) +
                    _fov_margin(dataobject, src, premasked !== dataobject, _rsel, fov_unit, center)
         m = projection(src, vars; units=units, lmax=lmax, res=res, pxsize=pxsize, mask=inner_mask,
                        direction=direction, los=los, up=up, theta=theta, phi=phi,
@@ -700,6 +659,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     end
 
     # Validate and normalize input parameters
+    mode in (:standard, :sum) || throw(ArgumentError(
+        "projection: mode must be :standard (weighted mean) or :sum (weighted sum per pixel), got :$mode"))
     verbose = Mera.checkverbose(verbose)
     show_progress = Mera.checkprogress(show_progress)
     
@@ -724,7 +685,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         if length(pxsize) != 1
             if !(pxsize[2] === missing) 
                 if pxsize[2] != :standard 
-                    px_unit = getunit(dataobject.info, pxsize[2])
+                    px_unit = getunit(dataobject.info, :length, pxsize[2])
                 end
             end
         end
@@ -740,7 +701,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         if length(weighting) != 1
             if !(weighting[2] === missing) 
                 if weighting[2] != :standard 
-                    weight_scale = getunit(dataobject.info, weighting[2])
+                    weight_scale = getunit(dataobject.info, _unit_name(weighting[1], weighting[2]))
                 end
             end
         end
@@ -775,14 +736,16 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # path below is left completely unchanged and runs whenever no off-axis
     # specifier is given (los/up/theta/phi or direction=:faceon/:edgeon).
     # ------------------------------------------------------------------
-    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, position_angle=position_angle, direction=direction)
+    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
         # `depth` is a camera-space cut, so it only has a meaning on the off-axis path. On a box-axis
         # view the line of sight IS a box axis and `zrange` already does this, exactly.
         return projection_offaxis(dataobject, selected_vars, units, lmax_projected, res,
                                   weighting, weight_scale, mode, ranges, center, range_unit,
                                   mask, los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, nmax, direction,
                                   boxlen, lmin, simlmax, isamr, scale, verbose, max_threads,
-                                  gravity_data, depth, depth_unit, angmom_radius, split, _fov_half)
+                                  gravity_data, depth, depth_unit, angmom_radius, split, _fov_half;
+                                  data_centerm=data_centerm,
+                                  axes_origin=_axes_origin(data_center, data_centerm, _cut_center(dataobject.info, center, range_unit, ranges)))
     end
 
     # Camera-frame kinematics have no meaning without a camera: :vlos/:σlos are along the line
@@ -815,7 +778,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         println()
     end
 
-    x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, length1_center, length2_center, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
+    x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
     pixsize = dataobject.boxlen / res # in code units
     if verbose
@@ -840,19 +803,15 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     maps_mode = SortedDict( )
     if notonly_ranglecheck_vars
 
-        data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, center, range_unit, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
+        data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
-        # Initialize final grids with simple allocation (no memory pool needed)
-        final_grids = Dict{Symbol, Matrix{Float64}}()
-        final_weights = Dict{Symbol, Matrix{Float64}}()
-        
+        # one pair of grids for each variable: Σ value·weight and Σ weight
+        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
+        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
         for var in keys(data_dict)
-            # Direct allocation - variable-based parallelization eliminates combining overhead
-            final_grids[var] = zeros(Float64, length1, length2)
-            final_weights[var] = zeros(Float64, length1, length2)
             imaps[var] = zeros(Float64, length1, length2)
         end
-        
+
         # The picture is the range rounded outwards to whole pixels (prep_maps), and the cells are
         # laid on exactly those pixels. Using the range as given would stretch the grid.
         grid_extent::NTuple{4,Float64} = (extent[1], extent[2], extent[3], extent[4])
@@ -870,269 +829,45 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # The table is sorted by level (its primary key), so the cells of a level are one range.
         levels_sorted = issorted(leveldata)
+        level_rows = [_level_rows(leveldata, level, levels_sorted) for level in lmin:simlmax]
         weights_scaled = weight_scale == 1 ? weightval : weightval .* weight_scale
 
-        # =======================================================================
-        # VARIABLE-BASED PARALLEL PROCESSING DECISION
-        # =======================================================================
-        
-        # Count actual user-requested variables (not processed data_dict variables)
-        num_variables = length(keys(data_dict))
-        total_cells = length(xval)
-        
-        # ===============================================================
-        # THREADING STRATEGY DECISION
-        # ===============================================================
-        # Variable-based parallelization decision criteria:
-        # - Need ≥2 variables to justify thread overhead
-        # - Sufficient cells per variable for meaningful speedup  
-        # - Multi-level AMR data for parallel processing benefit
-        # - Threading environment properly configured
-        
-        min_variables_for_parallel = 2    # Minimum variables for parallel benefit
-        min_cells_per_variable = 50_000   # Cells threshold per variable for efficiency
-        
-        # Automatic threading strategy selection
-        use_parallel = (num_variables >= min_variables_for_parallel) && 
-                      (total_cells >= min_cells_per_variable) && 
-                      (simlmax - lmin > 1) && 
-                      (max_threads > 1) && 
-                      (Threads.nthreads() > 1)
-        
-        # ===============================================================
-        # THREADING DIAGNOSTICS AND USER FEEDBACK
-        # ===============================================================
-        # Always show basic thread information when verbose=true
+        function deposit!(var, k)                       # the cells of the k-th level, for one variable
+            rows = level_rows[k]
+            isempty(rows) && return nothing
+            weights = _adds_up(var, mode) ? _UnitWeights(length(rows)) : view(weights_scaled, rows)
+            map_amr_cells_to_grid!(final_grids[var], final_weights[var], view(xval, rows), view(yval, rows),
+                                   view(data_dict[var], rows), weights,
+                                   lmin + k - 1, grid_extent, grid_resolution, boxlen, data_extent)
+        end
+
+        # Each task fills the grids of its own variables, so nothing has to be combined afterwards. For a
+        # single variable or few cells there is nothing to gain.
+        variables = collect(keys(data_dict))
+        n_tasks = n_coords < 50_000 ? 1 : clamp(max_threads, 1, length(variables))
         if verbose
             println("Available threads: $(Threads.nthreads())")
             println("Requested max_threads: $max_threads")
-            println("Variables: $num_variables ($(join(keys(data_dict), ", ")))")
-            if use_parallel
-                effective_threads = min(max_threads, Threads.nthreads(), num_variables)
-                println("Processing mode: Variable-based parallel ($effective_threads threads)")
-            else
-                println("Processing mode: Sequential (single thread)")
+            println("Variables: $(length(variables)) ($(join(variables, ", ")))")
+            println("Processing mode: ", n_tasks > 1 ? "Variable-based parallel ($n_tasks threads)" :
+                                                       "Sequential (single thread)")
+        end
+        start = time()
+        if n_tasks > 1
+            _each_in_tasks(variables, n_tasks) do var
+                foreach(k -> deposit!(var, k), eachindex(level_rows))
+            end
+        else
+            for k in _progress_loop(eachindex(level_rows), show_progress), var in variables
+                deposit!(var, k)
             end
         end
-        
-        # Detailed threading diagnostics (verbose_threads=true only)
-        if use_parallel && verbose && verbose_threads
-            effective_threads = min(max_threads, Threads.nthreads(), num_variables)
-            println("🚀 Variable-based parallel processing with $effective_threads threads")
-            println("   ├─ Variables: $num_variables across AMR levels $lmin to $simlmax")
-            println("   ├─ Total cells: $total_cells")
-            println("   ├─ Cells per variable: $(div(total_cells, num_variables))")
-        elseif verbose && verbose_threads && !use_parallel
-            # Explain why sequential processing was chosen
-            if num_variables < min_variables_for_parallel
-                println("ℹ️  Sequential: Insufficient variables ($num_variables < $min_variables_for_parallel)")
-            elseif total_cells < min_cells_per_variable
-                println("ℹ️  Sequential: Insufficient cells ($total_cells < $min_cells_per_variable)")
-            elseif (simlmax - lmin <= 1)
-                println("ℹ️  Sequential: Single AMR level detected (no multi-level benefit)")
-            elseif (max_threads <= 1) || (Threads.nthreads() <= 1)
-                println("ℹ️  Sequential: Threading disabled or unavailable")
-                println("ℹ️  Sequential processing: insufficient threads available")
-            end
+        if verbose && verbose_threads
+            why = n_tasks > 1 ? "" : length(variables) == 1 ? ": one variable, and the work is divided by variable" :
+                  max_threads <= 1 ? "" : ": too few cells to gain from threads"
+            println("   $n_coords cells on levels $lmin to $simlmax, each used for every variable")
+            println("   laid on the map in $(round(time() - start; digits=3)) s with $n_tasks thread(s)$why")
         end
-        
-        if use_parallel
-            # VARIABLE-BASED PARALLEL PATH: One thread per variable - eliminates combining overhead!
-            try
-                if verbose && verbose_threads
-                    println("🚀 Using variable-based parallel processing")
-                    println("   Variables: $(length(keys(data_dict))) ($(join(keys(data_dict), ", ")))")
-                    println("   Processing levels $lmin to $simlmax")
-                end
-                
-                # ===============================================================
-                # VARIABLE-BASED PARALLEL PROCESSING IMPLEMENTATION
-                # ===============================================================
-                # Core innovation: Each thread processes one complete variable across
-                # all AMR levels, eliminating the need for data combining that causes
-                # the 98s overhead in traditional chunked parallelization approaches.
-                
-                # Track timing for performance analysis
-                parallel_start_time = time()
-                
-                # Set up variable-based thread allocation
-                variables_list = collect(keys(data_dict))
-                n_variables = length(variables_list)
-                effective_threads = min(max_threads, Threads.nthreads(), n_variables)
-                
-                if verbose && verbose_threads
-                    println("   🧵 Thread allocation: $(join([string(variables_list[i]) * "→T$i" for i in 1:min(n_variables, effective_threads)], ", "))")
-                end
-                
-                # Initialize final grids (allocated once, no combining overhead!)
-                # Each variable gets its own grid that only one thread writes to
-                for var in variables_list
-                    final_grids[var] = zeros(Float64, length1, length2)
-                    final_weights[var] = zeros(Float64, length1, length2)
-                end
-                
-                # =============================================================== 
-                # PARALLEL VARIABLE PROCESSING - NO COMBINING REQUIRED!
-                # ===============================================================
-                # Each thread processes one variable completely across all AMR levels.
-                # No shared mutable state = no locks = no combining overhead = optimal performance.
-                Threads.@threads for var_idx in 1:n_variables
-                    var = variables_list[var_idx]
-                    thread_id = Threads.threadid()
-                    
-                    # Direct access to final grids (thread-safe: one thread per variable)
-                    var_grid = final_grids[var]      # Thread writes directly to final result
-                    var_weights = final_weights[var] # No intermediate buffers needed
-                    
-                    # Process all levels for this variable
-                    for level = lmin:simlmax
-                        rows = _level_rows(leveldata, level, levels_sorted)
-                        
-                        if !isempty(rows)
-                            # Views of this level's cells, no copies
-                            x_level = view(xval, rows)
-                            y_level = view(yval, rows)
-                            values_level = view(data_dict[var], rows)
-                            weights_level = view(weights_scaled, rows)
-                            
-                            # NOTE: a geometric-centre-correction hook into Main was removed here. It called
-                            # Main.get_center_correction / Main.initialize_geometric_correction — functions that
-                            # exist nowhere in this package. Dead by default, but any user or notebook global
-                            # of that name silently shifted every projected cell, with failures swallowed into a
-                            # verbose-only message. A debug scaffold does not belong in the production path.
-                            
-                            # Project this level directly to variable's final grid.
-                            #
-                            # Branching rule (see test/06_projections.jl "Projection
-                            # Mass Conservation" testset for the contract):
-                            #
-                            #  * :sd and :mass are EXTENSIVE and ALWAYS use unity
-                            #    weights -- their imaps assignment is unconditional
-                            #    (no mode dependence), so the per-pixel accumulator
-                            #    must be Σ(mass · fraction), not Σ(mass² · fraction).
-                            #
-                            #  * :ekin, :etherm (extensive per-cell totals) use
-                            #    unity weights only when mode == :sum.  In
-                            #    mode=:standard they keep mass weighting so the
-                            #    output is a meaningful mass-weighted average
-                            #    per pixel.
-                            #
-                            #  * All other variables use mass weighting (intensive
-                            #    quantities -> mass-weighted average).
-                            extensive_sum_var = (mode == :sum) &&
-                                                (var == :ekin || var == :etherm ||
-                                                 var == :volume)
-                            if var == :sd || var == :mass || extensive_sum_var
-                                unity_weights = _UnitWeights(length(rows))
-                                map_amr_cells_to_grid!(var_grid, var_weights,
-                                                     x_level, y_level, values_level, unity_weights,
-                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
-                            else
-                                # Other variables: use mass weighting
-                                map_amr_cells_to_grid!(var_grid, var_weights,
-                                                     x_level, y_level, values_level, weights_level,
-                                                     level, grid_extent, (length1, length2), boxlen, data_extent)
-                            end
-                        end
-                    end
-                end
-                
-                # ===============================================================
-                # PARALLEL PROCESSING PERFORMANCE ANALYSIS
-                # ===============================================================
-                parallel_processing_time = time() - parallel_start_time
-                
-                if verbose && verbose_threads
-                    println("✅ Variable-based parallel processing completed in $(round(parallel_processing_time, digits=3))s")
-                    println("   ⚡ No combining phase needed - direct variable assignment eliminates overhead!")
-                    
-                    # Calculate comprehensive performance metrics
-                    total_cells = length(xval)
-                    total_operations = total_cells * n_variables  # Each cell processed for each variable
-                    cells_per_second = total_operations / parallel_processing_time
-                    # A real efficiency number needs a single-thread run to compare against, which
-                    # this call does not have. The line that used to sit here computed
-                    # (t * k) / t / k * 100, exactly 100.0 whatever happened, so it printed a
-                    # constant as if it were a measurement. See the benchmarks for real scaling.
-                    
-                    println("   📊 Performance Metrics:")
-                    println("      ├─ Total operations: $total_operations ($(total_cells) cells × $n_variables vars)")
-                    println("      ├─ Processing rate: $(round(Int, cells_per_second)) cells/second")
-                    println("      ├─ Threads utilized: $effective_threads / $(Threads.nthreads()) available")
-                    println("      └─ Memory benefit: Direct allocation (no intermediate combining buffers)")
-                end
-                
-            catch ex
-                if verbose
-                    println("⚠️  Variable-based parallel processing failed, falling back to sequential")
-                    if verbose_threads
-                        println("   Error details: $ex")
-                        println("   This fallback ensures robust operation in all environments")
-                    end
-                end
-                use_parallel = false  # Graceful fallback to sequential processing
-            end
-        end
-        
-        # ===============================================================
-        # SEQUENTIAL PROCESSING FALLBACK
-        # =============================================================== 
-        # Traditional level-by-level processing used when parallel processing
-        # is not beneficial or not available. Maintains compatibility and
-        # provides reliable processing for all scenarios.
-        if !use_parallel
-            # SEQUENTIAL PATH: Original level-by-level processing with progress bar
-            for level in _progress_loop(lmin:simlmax, show_progress)
-                rows = _level_rows(leveldata, level, levels_sorted)
-
-                # Only process if there are cells at this level
-                if !isempty(rows)
-                    # Views of this level's cells, no copies.
-                    # Note: all arrays (xval, yval, leveldata, weightval, data_dict) 
-                    # are already consistently masked in prep_data
-                    x_level = view(xval, rows)
-                    y_level = view(yval, rows)
-                    weights_level = view(weights_scaled, rows)
-                    
-                    # NOTE: a geometric-centre-correction hook into Main was removed here. It called
-                    # Main.get_center_correction / Main.initialize_geometric_correction — functions that
-                    # exist nowhere in this package. Dead by default, but any user or notebook global
-                    # of that name silently shifted every projected cell, with failures swallowed into a
-                    # verbose-only message. A debug scaffold does not belong in the production path.
-                    
-                    # Process each variable for this level
-                    for var in keys(data_dict)
-                        values_level = view(data_dict[var], rows)
-
-                        # Branching rule -- MUST match the threaded path above:
-                        #
-                        #  * :sd and :mass are EXTENSIVE and always use unity
-                        #    weights (imaps assignment is mode-independent).
-                        #  * :ekin, :etherm in mode=:sum also use unity weights
-                        #    for mass conservation; in mode=:standard they keep
-                        #    mass weighting to yield mass-weighted averages.
-                        #  * All other variables use mass weighting.
-                        #
-                        # See test/06_projections.jl "Projection Mass
-                        # Conservation" testset for the conservation contract.
-                        extensive_sum_var = (mode == :sum) &&
-                                            (var == :ekin || var == :etherm ||
-                                             var == :volume)
-                        if var == :sd || var == :mass || extensive_sum_var
-                            unity_weights = _UnitWeights(length(rows))
-                            map_amr_cells_to_grid!(final_grids[var], final_weights[var],
-                                                 x_level, y_level, values_level, unity_weights,
-                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
-                        else
-                            # Other variables: use mass weighting for proper averaging
-                            map_amr_cells_to_grid!(final_grids[var], final_weights[var],
-                                                 x_level, y_level, values_level, weights_level,
-                                                 level, grid_extent, grid_resolution, boxlen, data_extent)
-                        end
-                    end
-                end
-            end #for level
-        end # parallel vs sequential processing
 
         # Finalize the maps by dividing by weights where appropriate
         pixel_area = (boxlen/res)^2  # Physical area of each pixel in code units
@@ -1162,7 +897,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # velocity dispersion maps
         for ivar in selected_vars
             if in(ivar, σcheck)
-                selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, ivar, selected_vars, units)
                 selected_v = σ_to_v[ivar]
 
                 # A dispersion is a width, so it is built from the weighted MEANS <v> and <v^2>
@@ -1191,15 +926,15 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                 maps_mode[ivar] = :standard
                 
                 # assign units 
-                selected_unit, unit_name= getunit(dataobject, selected_v[1], selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, selected_v[1], selected_vars, units)
                 maps_unit[selected_v[1]]  = unit_name
                 imaps[selected_v[1]] = imaps[selected_v[1]] .* selected_unit
                 maps_weight[selected_v[1]] = weighting
                 maps_mode[selected_v[1]] = mode
                 
-                selected_unit, unit_name= getunit(dataobject, selected_v[2], selected_vars, units, uname=true)
+                selected_unit, unit_name= _map_unit(dataobject, selected_v[2], selected_vars, units)
                 maps_unit[selected_v[2]]  = unit_name
-                imaps[selected_v[2]] = imaps[selected_v[2]] .* selected_unit^2
+                imaps[selected_v[2]] = imaps[selected_v[2]] .* selected_unit
                 maps_weight[selected_v[2]] = weighting
                 maps_mode[selected_v[2]] = mode
                 
@@ -1210,7 +945,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # finish projected data and revise weighting
         for ivar in keys(data_dict)
-            selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
+            selected_unit, unit_name= _map_unit(dataobject, ivar, selected_vars, units)
 
             if ivar == :sd
                 maps_weight[ivar] = :nothing
@@ -1236,56 +971,10 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
 
 
-        # create radius map
-    for ivar in selected_vars
-        if in(ivar, rcheck)
-            selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
-            # Direct allocation for radius map (no memory pool needed)
-            map_R = zeros(Float64, length1, length2)
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen / res
-                    y = j * dataobject.boxlen / res
-                    radius = sqrt((x-length1_center)^2 + (y-length2_center)^2)
-                    map_R[i,j] = radius * selected_unit
-                end
-            end
-            maps_mode[ivar] = :nothing
-            maps_weight[ivar] = :nothing
-            imaps[ivar] = map_R
-            maps_unit[ivar] = unit_name
-        end
-    end
-
-
-    # create ϕ-angle map
-    for ivar in selected_vars
-        if in(ivar, anglecheck)
-            # Direct allocation for angle map (no memory pool needed)
-            map_ϕ = zeros(Float64, length1, length2)
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen /res - length1_center
-                    y = j * dataobject.boxlen / res - length2_center
-                    if x > 0. && y >= 0.
-                        map_ϕ[i,j] = atan(y / x)
-                    elseif x > 0. && y < 0.
-                        map_ϕ[i,j] = atan(y / x) + 2. * pi
-                    elseif x < 0.
-                        map_ϕ[i,j] = atan(y / x) + pi
-                    elseif x==0 && y > 0
-                        map_ϕ[i,j] = pi/2.
-                    elseif x==0 && y < 0
-                        map_ϕ[i,j] = 3. * pi/2.
-                    end
-                end
-            end
-
-            maps_mode[ivar] = :nothing
-            maps_weight[ivar] = :nothing
-            imaps[ivar] = map_ϕ
-            maps_unit[ivar] = :radian
-        end
+    for ivar in intersect(selected_vars, _PIXEL_MAPS)
+        imaps[ivar], maps_unit[ivar] = _pixel_map(ivar, dataobject, selected_vars, units, extent_center,
+                                                  pixsize, (length1, length2))
+        maps_weight[ivar] = :nothing; maps_mode[ivar] = :nothing
     end
 
 
@@ -1328,7 +1017,7 @@ _angmom_vector(dataobject, center, range_unit, angmom_radius; kwargs...) =
     angmom(dataobject; center=center, range_unit=range_unit, radius=angmom_radius, kwargs...)
 
 function _depth_window(depth, depth_unit::Symbol, info, boxlen)
-    cuw = depth_unit === :standard ? 1.0 / boxlen : getunit(info, depth_unit)
+    cuw = depth_unit === :standard ? 1.0 / boxlen : getunit(info, :length, depth_unit)
     if depth isa Real
         depth > 0 || throw(ArgumentError("depth must be positive when given as a half-width, got $depth"))
         h = float(depth) / cuw
@@ -1348,7 +1037,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
                             max_threads=Threads.nthreads(),
                             gravity_data::Union{GravDataType,Nothing}=nothing,
                             depth=nothing, depth_unit::Symbol=:standard,
-                            angmom_radius=nothing, split::Bool=false, fov_half=nothing)
+                            angmom_radius=nothing, split::Bool=false, fov_half=nothing; data_centerm, axes_origin)
 
     rcheck     = [:r_cylinder, :r_sphere]
     anglecheck = [:ϕ]
@@ -1445,8 +1134,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         # therefore the box centre when no window was given. The window the user asked for is about
         # `center`, so shift it by however far `center` lies along the line of sight from the pivot.
         # Without this a slab "about center" silently cuts through the box centre instead.
-        ctr_code = _center_code(dataobject, center, range_unit)
-        off = sum((ctr_code .- pivot .* boxlen) .* cam_w)
+        off = sum((_cut_center(dataobject.info, center, range_unit, ranges) .- pivot) .* cam_w) * boxlen
         if split
             # weight each cell by the fraction of its volume inside the slab, so the cut does not
             # step by half a cell at each face. Cells with no overlap fall out of `sel` as before.
@@ -1517,8 +1205,8 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     # getvar(gravity, hydro, …) just like the axis path (prep_data).
     xc = Float64.(x_cam[sel]); yc = Float64.(y_cam[sel])
     wfull = gravity_data !== nothing ?
-        getvar(gravity_data, dataobject, weighting[1], center=center, center_unit=range_unit) :
-        getvar(dataobject, weighting[1])
+        getvar(gravity_data, dataobject, weighting[1], center=data_centerm) :
+        getvar(dataobject, weighting[1], center=data_centerm)
     wfull = wfull .* weight_scale
     wsel  = Float64.(wfull[sel])
     # `split=true` scales every cell by the fraction of it inside the depth slab. Scaling the
@@ -1603,11 +1291,11 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         ivar in σcheck && continue
 
         if ivar === :sd || ivar === :mass
-            vals = getvar(dataobject, :mass, center=center, center_unit=range_unit)   # mass is hydro-only
+            vals = getvar(dataobject, :mass)                                          # mass is hydro-only
         elseif gravity_data !== nothing
-            vals = getvar(gravity_data, dataobject, ivar, center=center, center_unit=range_unit)
+            vals = getvar(gravity_data, dataobject, ivar, center=data_centerm)
         else
-            vals = getvar(dataobject, ivar, center=center, center_unit=range_unit)
+            vals = getvar(dataobject, ivar, center=data_centerm)
         end
         vsel = Float64.(vals[sel])
 
@@ -1673,7 +1361,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
             end
         end
 
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
+        selected_unit, unit_name = _map_unit(dataobject, ivar, selected_vars, units)
         imaps[ivar]       = m .* selected_unit
         maps_unit[ivar]   = unit_name
         # :ncell is carried through the pipeline like any variable so units and metadata are set
@@ -1694,7 +1382,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     for ivar in σ_want
         c1, c2 = _SIGMA_TO_V[ivar]
         (haskey(σ_raw, c1) && haskey(σ_raw, c2)) || continue
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
+        selected_unit, unit_name = _map_unit(dataobject, ivar, selected_vars, units)
         imaps[ivar]       = sqrt.(max.(σ_raw[c2] .- σ_raw[c1] .^ 2, 0.0)) .* selected_unit
         maps_unit[ivar]   = unit_name
         maps_weight[ivar] = weighting
@@ -1704,14 +1392,14 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
-    # extent is already pivot-centred, so the centred extent equals extent.
     # Camera metadata: los = viewing direction (cam_w), up, cam_right. `center` stores the user's
     # resolved centre (fractional, all 3 components) for faithful provenance — not the FOV pivot,
     # whose LOS component defaults to the box centre when no zrange is given. The image itself is
-    # built about `pivot`, so this changes only the recorded metadata, not the map.
-    center_frac = collect(float.(center_in_standardnotation(dataobject.info, collect(Any, _as_center(center)), range_unit)))
+    # built about `pivot`, and so is `extent`; `cextent` is measured from it or from `data_center`.
+    center_frac = _cut_center(dataobject.info, center, range_unit, ranges)
+    cextent = _centred_extent(extent, axes_origin, pivot, boxlen, cam_right, cam_up)
     return AMRMapsType(imaps, maps_unit, SortedDict(), maps_weight, maps_mode,
-                       lmax_projected, lmin, simlmax, ranges, extent, copy(extent), ratio,
+                       lmax_projected, lmin, simlmax, ranges, extent, cextent, ratio,
                        res, pixsize, boxlen, _smallr, _smallc, dataobject.scale, dataobject.info,
                        collect(cam_w), collect(cam_up), collect(cam_right), center_frac)
 end
@@ -1811,10 +1499,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[3:4] = [extent[3]-rl2, extent[4]-rl2] * boxlen / res
         extent = extent .* boxlen ./ res
 
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[2] * boxlen - extent[3]
-
     elseif direction == :y
         x_coord = :cx
         y_coord = :cz
@@ -1834,10 +1518,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[3:4] = [extent[3]-rl3, extent[4]-rl3] * boxlen / res
         extent = extent .* boxlen ./ res
 
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
-
      elseif direction == :x
         x_coord = :cy
         y_coord = :cz
@@ -1856,10 +1536,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
         extent_center[1:2] = [extent[1]-rl2, extent[2]-rl2] * boxlen / res
         extent_center[3:4] = [extent[3]-rl3, extent[4]-rl3] * boxlen / res
         extent = extent .* boxlen ./ res
-
-        # for radius and ϕ-angle map
-        length1_center = data_centerm[2] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
     end
 
     # prepare maps
@@ -1868,7 +1544,7 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
     #map = zeros(Float64, length1, length2, length(selected_vars)  ) # 2d map vor each variable
     #map_weight = zeros(Float64, length1 , length2, length(selected_vars) );
 
-    return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, length1_center, length2_center, rangez
+    return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez
 end
 
 
@@ -1928,7 +1604,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
         
         # Apply z-range masking with improved thin range handling. Cell c of level l covers
         # [c-1, c]/2^l, so the cells that reach into [lo, hi] are floor(lo*2^l)+1 to ceil(hi*2^l),
-        # the same rule as for the picture axes (prep_level_range).
+        # the same rule as for the picture axes.
         if rangez[1] != rangez[2]
             # Normal range case: rangez[1] != rangez[2]
             if rangez[1] != 0.
@@ -1984,7 +1660,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if gravity_data !== nothing
                 weightval = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
             else
-                weightval = getvar(dataobject, weighting)
+                weightval = getvar(dataobject, weighting, center=center, center_unit=range_unit)
             end
             if isamr
                 leveldata = select(dataobject.data, :level)
@@ -2000,7 +1676,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if gravity_data !== nothing
                 weightval_full = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
             else
-                weightval_full = getvar(dataobject, weighting)
+                weightval_full = getvar(dataobject, weighting, center=center, center_unit=range_unit)
             end
             weightval = weightval_full[final_mask]
             if isamr
@@ -2049,48 +1725,6 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
         return data_dict, xval, yval, leveldata, weightval, imaps
 end
 
-
-
-function prep_level_range(direction, level, ranges, lmin)
-
-    if direction == :z
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[1] * 2^level)  + 1
-        rl2 = ceil(Int,  ranges[2] * 2^level)  
-        rl3 = floor(Int, ranges[3] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[4] * 2^level) 
-
-
-    elseif direction == :y
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[1] * 2^level)  + 1
-        rl2 = ceil(Int,  ranges[2] * 2^level) 
-        rl3 = floor(Int, ranges[5] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[6] * 2^level) 
-
-
-    elseif direction == :x
-        # rebin data on the current level grid
-        rl1 = floor(Int, ranges[3] * 2^level) + 1
-        rl2 = ceil(Int,  ranges[4] * 2^level) 
-        rl3 = floor(Int, ranges[5] * 2^level)  + 1
-        rl4 = ceil(Int,  ranges[6] * 2^level) 
-
-
-    end
-
-    # range of current level grid
-    new_level_range1 = range(rl1, stop=rl2, length=(rl2-rl1)+1  )
-    new_level_range2 = range(rl3, stop=rl4, length=(rl4-rl3)+1  )
-
-    # length of current level grid
-    length_level1=length( new_level_range1 )+1
-    length_level2=length( new_level_range2 )+1
-
-    return new_level_range1, new_level_range2, length_level1, length_level2
-end
-
-
 function check_mask(dataobject, mask, verbose)
     skipmask=true
     rows = length(dataobject.data)
@@ -2111,6 +1745,23 @@ end
 # ===============================================================
 # CORE AMR CELL-TO-GRID MAPPING FUNCTION
 # ===============================================================
+
+# Call f for every entry of the list with several tasks; each task takes the next entry that is left.
+function _each_in_tasks(f, list, n_tasks::Integer)
+    next = Threads.Atomic{Int}(1)
+    @sync for _ in 1:n_tasks
+        Threads.@spawn while (i = Threads.atomic_add!(next, 1)) <= length(list)
+            f(list[i])
+        end
+    end
+    return nothing
+end
+
+# Quantities that add up over the cells of a pixel, so each cell counts with a weight of one: the mass (also
+# as a surface density) always, energies and volume where a sum is asked for. With mode=:standard these are a
+# weighted mean like everything else. (The contract: "Projection Mass Conservation" in test/06_projections.jl.)
+_adds_up(var::Symbol, mode::Symbol) =
+    var === :sd || var === :mass || (mode === :sum && var in (:ekin, :etherm, :volume))
 
 # The rows of one level: a range where the table is sorted by level, else the matching rows.
 _level_rows(leveldata, level, sorted::Bool) = sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
@@ -2385,6 +2036,29 @@ function block_sum_reduce(fine::AbstractMatrix{Float64}, s::Int)
 end
 
 
+# Where to cut 1:n into contiguous chunks of similar work, one per thread: chunk t is
+# bounds[t]:bounds[t+1]-1. Equal numbers of cells are not equal work, because a coarse cell covers
+# many more pixels than a fine one. `cost(i)` is the work of cell i in any unit; at most 2^16 cells,
+# evenly spaced, are asked. The cuts depend on the data only, so the same call with the same number
+# of threads gives the same map to the last bit.
+function _work_bounds(cost, n::Int, nchunks::Int)
+    step   = max(1, cld(n, 2^16))
+    total  = sum(cost(i) for i in 1:step:n; init=0.0)
+    bounds = fill(n + 1, nchunks + 1)
+    bounds[1] = 1
+    done, t = 0.0, 2
+    for i in 1:step:n
+        c = cost(i)
+        while t <= nchunks && done + c / 2 >= total * (t - 1) / nchunks
+            bounds[t] = i
+            t += 1
+        end
+        done += c
+    end
+    return bounds
+end
+
+
 # =====================================================================================
 #  Off-axis accurate deposit  (binning=:overlap — cell-footprint supersampling)
 # -------------------------------------------------------------------------------------
@@ -2396,8 +2070,8 @@ end
 #  many pixels it spans — while a finest-level cell (n=1) reduces to the plain CIC deposit.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
-#  Parallel: cells are split into contiguous chunks, each accumulated into a thread-local
-#  grid (no shared writes), then summed.  Cost ≈ Σ nᵢ³, bounded by `nmax`; raise `nmax`
+#  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
+#  thread-local grid (no shared writes), then summed.  Cost ≈ Σ nᵢ³, bounded by `nmax`; raise `nmax`
 #  for more accuracy on very coarse cells, lower it for speed.
 # =====================================================================================
 """
@@ -2409,7 +2083,7 @@ sub-point rotated into the camera frame and CIC-deposited with weight `1/ns³`; 
 coarser than the cap deposit each sub-cube as a footprint-sized top-hat, so the camera
 plane tiles without holes at any viewing angle. Converges to the `:exact` kernel.
 Per-cell contributions sum to exactly 1 — the kernel is weight-conserving by construction.
-Threaded over contiguous cell chunks into per-thread grids (summed at the end).
+Threaded over contiguous cell chunks of similar work into per-thread grids (summed at the end).
 Internal; see the "Off-axis Projection: How It Works Internally" docs page.
 """
 function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
@@ -2437,9 +2111,15 @@ function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matr
     wbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     cbufs = count_grid === nothing ? nothing : [zeros(Float64, nx, ny) for _ in 1:nthreads]
 
-    # contiguous cell chunks, one per thread (no shared writes)
-    bounds = [floor(Int, (t-1)*n/nthreads) + 1 for t in 1:nthreads+1]
-    bounds[end] = n + 1
+    # The work of a cell is its number of sub-points, and in a capped cell each of them covers the
+    # pixels of its own footprint.
+    wide = (abs(rx) + abs(ry) + abs(rz)) * inv_px / nmax
+    high = (abs(ux) + abs(uy) + abs(uz)) * inv_py / nmax
+    bounds = _work_bounds(n, nthreads) do i
+        s  = cellsize[i]
+        ns = max(ceil(Int, s * inv_px), 1)
+        ns > nmax ? nmax^3 * (s * wide + 1) * (s * high + 1) : Float64(ns)^3
+    end
 
     @sync for t in 1:nthreads
         Threads.@spawn begin
@@ -2753,8 +2433,14 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
     gbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     wbufs = [zeros(Float64, nx, ny) for _ in 1:nthreads]
     cbufs = count_grid === nothing ? nothing : [zeros(Float64, nx, ny) for _ in 1:nthreads]
-    bounds = [floor(Int, (t-1)*n/nthreads) + 1 for t in 1:nthreads+1]
-    bounds[end] = n + 1
+    # The work of a cell is the number of pixels under its footprint, and little for a cell smaller
+    # than a pixel.
+    wide = (abs(a[1]) + abs(a[2]) + abs(a[3])) * inv_px
+    high = (abs(b[1]) + abs(b[2]) + abs(b[3])) * inv_py
+    bounds = _work_bounds(n, nthreads) do i
+        x = cellsize[i] * wide; y = cellsize[i] * high
+        x <= 1 && y <= 1 ? 0.25 : (x + 1) * (y + 1)
+    end
 
     cwabs = (abs(c[1]), abs(c[2]), abs(c[3]))
     cthr = 1e-9   # |ŵ·êk| below this ⇒ axis k is a "wall" (cardinal line of sight)
@@ -2883,142 +2569,33 @@ end
 end
 
 
-# ===============================================================
-# PROJECTION_HYDRO.JL IMPLEMENTATION SUMMARY
-# ===============================================================
-
-"""
-# AMR Hydro Projection System - Complete Implementation Guide
-
-This file implements a comprehensive system for projecting 3D RAMSES AMR simulation data 
-onto 2D grids with proper geometric handling and mass conservation.
-
-## Core Architecture
-
-### 1. Main Entry Point: `projection()`
-- **Purpose**: Primary interface for creating 2D projections from 3D AMR data
-- **Input**: HydroDataType containing RAMSES simulation data with AMR structure
-- **Output**: Maps with projected quantities, units, and metadata
-- **Key Features**: Multi-variable support, adaptive algorithm selection, comprehensive error handling
-
-### 2. Coordinate System Handling
-- **Critical Issue**: RAMSES uses 1-based grid indices, not normalized coordinates
-- **Solution**: Transform via `(grid_index - 0.5) * cell_size` to get physical coordinates
-- **Impact**: Eliminates projection gaps and ensures proper cell center alignment
-- **Validation**: Tested with user data showing coordinates in range [1, 826] x [1, 788]
-
-### 3. AMR Mapping Functions
-One function lays the cells of a level on the pixels:
-
-#### `map_amr_cells_to_grid!()`
-- **Algorithm**: each cell is spread over the pixels it covers, by overlap area
-- **Features**: what a map edge or a subregion cuts off is folded onto the pixels inside, so the
-  cell keeps its full weight
-
-### 4. Variable Processing Pipeline
-- **Multi-Variable Support**: Processes multiple physical quantities simultaneously
-- **Weighting Schemes**: Mass-weighted averages for intensive quantities, direct summation for extensive
-- **Extensive Quantities**: `:sd` (surface density) and `:mass` (total mass)
-  ALWAYS use unity weights and direct accumulation (`Σ value · overlap_fraction`)
-  for exact mass conservation -- their `imaps` assignment is mode-independent.
-  `:ekin`, `:etherm`, and `:volume` (per-cell extensive totals) use unity
-  weights only when `mode == :sum`, giving exact energy/volume conservation
-  `Σ pixel = Σ_cells var`; in `mode == :standard` they keep mass weighting
-  so the output is a mass-weighted average per pixel.  All other variables
-  use mass-weighted averaging in both modes.  Both per-AMR-level call sites
-  (threaded and sequential) must keep this branching rule in lockstep --
-  see the in-line comment blocks at the
-  `if var == :sd || var == :mass || extensive_sum_var` branches.
-- **Special Handling**: Surface density, velocity dispersion, mass conservation
-- **Unit Management**: Automatic unit scaling and conversion
-
-### 5. Performance Optimizations
-
-#### Threading Architecture
-- **Variable-Based Parallelization**: each thread processes one complete variable, so the work
-  splits across the variables you ask for, not across cells. Asking for several quantities in one
-  call is therefore what gains from threads; a single-variable call does not.
-- **Zero Combining Overhead**: no chunk-merging phase, because threads write to separate outputs
-- **Automatic Selection**: parallel or sequential is chosen from the data characteristics
-
-#### Memory Management
-- **Direct Allocation**: Thread-safe memory patterns without complex pool management  
-- **Minimal Overhead**: ~2x base projection size for parallel processing vs traditional 5-10x
-- **Cache Optimization**: Thread-local access patterns for optimal CPU cache utilization
-
-#### Algorithmic Optimizations
-- **Type Annotations**: Explicit Float64/Int typing for optimal performance
-- **Loop Optimization**: @inbounds macros, cache-friendly access patterns  
-- **Adaptive Algorithms**: Automatic selection based on dataset characteristics
-
-## Key Technical Innovations
-
-### Variable-Based Threading (Performance Breakthrough)
-- **Problem Solved**: Traditional chunked parallelization required expensive data combining (98s overhead for 45s processing)
-- **Solution**: Each thread processes one variable completely across all AMR levels  
-- **Result**: Zero combining overhead, linear scalability, production-ready performance
-
-### Coordinate Transformation
-- **RAMSES Standard**: Grid indices are 1-based integers
-- **Physical Conversion**: `physical_coord = (grid_index - 0.5) * cell_size`
-- **Cell Centers**: Properly aligned at half-integer grid positions
-- **Boundary Handling**: Conservative overlap calculation prevents gaps
-
-### Geometric Mapping
-- **Cell Boundaries**: `cell_center ± half_cell_size`
-- **Overlap Calculation**: Precise geometric intersection of cell and pixel boundaries
-- **Area Weighting**: Contributions proportional to overlap area fraction
-- **Mass Conservation**: Exact for surface density, weighted average for intensive quantities
-
-This implementation provides a robust, high-performance foundation for RAMSES AMR 
-data analysis with breakthrough parallel processing performance, proper coordinate 
-handling, and geometric precision suitable for production scientific computing.
-"""
-
 """
     show_threading_info()
 
-Display information about Julia threading configuration and recommendations.
+Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
 
 Returns `nothing`.
 """
 function show_threading_info()
-    println("🧵 JULIA THREADING INFORMATION")
-    println("="^35)
-    println("Available threads: $(Threads.nthreads())")
-    println("CPU cores: $(Sys.CPU_THREADS)")
-    
-    if Threads.nthreads() == 1
-        println("\n⚠️  WARNING: Running with single thread!")
-        println("To enable multi-threading, restart Julia with:")
-        println("  julia -t auto    # Use all available cores")
-        println("  julia -t 4       # Use 4 threads")
-        println("Or set environment variable:")
-        println("  export JULIA_NUM_THREADS=auto")
-    else
-        println("✅ Multi-threading enabled")
-        
-        if Threads.nthreads() < Sys.CPU_THREADS
-            println("💡 Consider using more threads for better performance:")
-            println("  Available cores: $(Sys.CPU_THREADS)")
-            println("  Current threads: $(Threads.nthreads())")
-        end
+    n, cores = Threads.nthreads(), Sys.CPU_THREADS
+    println("Julia threads: $n (this computer has $cores CPU cores)")
+    if n < cores
+        println()
+        println("The number of threads is fixed when Julia starts:")
+        println("  julia -t 4                      four threads")
+        println("  julia -t auto                   one for every core")
+        println("  export JULIA_NUM_THREADS=4      for every later start, also of notebook kernels")
     end
-    
-    println("\n🚀 PERFORMANCE RECOMMENDATIONS")
-    println("="^32)
-    println("Variable-based parallel processing:")
-    println("  • 2+ variables: Automatic variable-based parallelization")
-    println("  • Single variable: Optimized sequential processing")
-    println("  • Threading scales linearly with variable count")
-    
-    println("\nOptimal thread counts:")
-    println("  • Small projections: 2-4 threads")
-    println("  • Medium projections: 4-8 threads") 
-    println("  • Large projections: 8+ threads (up to variable count)")
-    
-    println("\nMemory efficiency:")
-    println("  • Variable-based approach: Direct allocation, minimal overhead")
-    println("  • No memory pools or combining phases required")
-    println("  • Memory scales linearly with output grid size")
+    println()
+    println("What Mera divides among the threads:")
+    println("  reading RAMSES files                  the files")
+    println("  projection along a box axis           the variables, so ask for them in one call;")
+    println("                                        a single variable uses one thread")
+    println("  projection in any other direction     the cells, also for a single variable")
+    println("  projection of particles               the particles or the pixels")
+    println("  volumerender, clumpfind               the cells, the clumps")
+    println()
+    println("max_threads=N limits a single call. Reading gains until the disk is busy, and every")
+    println("thread needs its own buffers: measure with run_reading_benchmark.")
+    return nothing
 end

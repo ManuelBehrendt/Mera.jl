@@ -678,9 +678,8 @@ end
     # ========================================================================
     # The `manu_sim_sf_L14` snapshot is a RAMSES output WITHOUT a
     # part_file_descriptor.txt — i.e. the legacy pre-family/tag particle
-    # format. This exercises the `pversion == 0` branches in
-    # src/read_data/RAMSES/reader_particles.jl (lines 145-149, 506-507,
-    # 512-513, ~560-585) that no other dataset in DATASETS hits.
+    # format, which no other dataset in DATASETS has. Small hand-made files
+    # of both formats are read in 105_reader_particles_tests.jl.
     @testset "getparticles() legacy format (pversion == 0)" begin
         ds_sf = DATASETS[:manu_sf]
         if !isdir(ds_sf.path)

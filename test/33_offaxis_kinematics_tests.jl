@@ -152,9 +152,11 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         quiet = capture_stdout() do; Mera.resolve_los(inclination=60, azimuth=120); end
         @test isempty(strip(quiet))
         # verbose(false) silences it
-        Mera.reset_hints(); Mera.verbose(false)
+        Mera.reset_hints()
+        mode = Mera.verbose_mode
+        Mera.verbose(false)
         off = capture_stdout() do; Mera.resolve_los(theta=5, phi=5); end
-        Mera.verbose(true)
+        Mera.verbose(mode)
         @test isempty(strip(off))
         # and the result itself is unchanged by any of this
         Mera.reset_hints()
@@ -178,6 +180,11 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test_throws ArgumentError Mera.resolve_los(inclination=30, theta=20)
         @test_throws ArgumentError Mera.resolve_los(los=[1.0,0,0], direction=:faceon, L=[0.0,0,1])
         @test_throws ArgumentError Mera.resolve_los(theta=10, direction=:x)
+        @test_throws ArgumentError Mera.resolve_los(axis=[0.0,1,0], direction=:x)
+        @test_throws ArgumentError Mera.resolve_los(axis=[0.0,1,0], los=[1.0,0,0])
+        # axis alone looks down that axis; before, it was ignored and the view was +z
+        @test Mera.resolve_los(axis=[0.0,3,0]) == Mera.resolve_los(axis=[0.0,3,0], inclination=0)
+        @test Mera.resolve_los(axis=:angmom, L=[2.0,0,0])[1] ≈ [1.0,0,0]
         # axis is meaningless with the faceon/edgeon presets -> error
         @test_throws ArgumentError Mera.resolve_los(direction=:faceon, axis=:x, L=[0.0,0,1])
         # exactly one specifier is accepted
@@ -232,6 +239,7 @@ isortho(r, u, w) = isapprox(dot(r, u), 0; atol=1e-12) &&
         @test Mera.is_offaxis(phi=0.3)
         @test Mera.is_offaxis(inclination=20)
         @test Mera.is_offaxis(position_angle=15)
+        @test Mera.is_offaxis(axis=:angmom)
     end
 end
 

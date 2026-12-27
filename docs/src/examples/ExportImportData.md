@@ -10,21 +10,21 @@
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `ExportImportData.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/examples/ExportImportData.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-This notebook presents several ways to export your data.
 
-Used libraries in this tutorial:
-- DelimitedFiles, Serialization (comes with Julia)
-- IndexedTables, FileIO, CSVFiles, JLD, JLD2, CodecZlib, HDF5, Numpy, FITS, Matlap, GZip (needs to be installed)
+This page writes Mera data to files with other Julia packages, as text and in binary form, and reads
+it back.
+
+!!! tip "One call for the common formats"
+    Mera's own [`exportdata`](@ref) writes HDF5, CSV, NumPy, JSON and FITS files, with the units and a
+    record of where the data came from: see [Exporting data](../exporting_data.md). Use the packages
+    on this page when you want to build the file yourself.
+
+Used packages:
+- DelimitedFiles, Serialization: come with Julia
+- IndexedTables, CodecZlib: come with Mera
+- FileIO, CSVFiles, JLD: install them with `Pkg.add`
 
 ## Load The Data
-
-```julia
-import Pkg; Pkg.activate("../."); Pkg.build("Mera")
-```
-
-```
-  Activating project at `/path/to/project`
-```
 
 ```julia
 using Mera
@@ -38,7 +38,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ```julia
@@ -47,12 +47,15 @@ Mera v1.8.0
 MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14", verbose=false)
-hydro = gethydro(info, :rho, smallr=1e-5, lmax=10)
+hydro = gethydro(info, :rho, smallr=1e-5, lmax=8)
 particles = getparticles(info, :mass);
+
+# All files of this page go to a fresh folder, and the page works inside it.
+cd(mktempdir())
 ```
 
 ```
-[Mera]: Get hydro data: 2026-08-06T10:36:44.702
+[Mera]: Get hydro data: 2026-12-26T16:06:38.554
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1,) = (:rho,)
 domain:
@@ -64,20 +67,15 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:24 (11.79 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 ( 7.95 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
-Final data size: 4879946 cells, 1 variables
-Creating Table from 4879946 cells with max 4 threads...
-  Threading: 4 threads for 5 columns
-  Max threads requested: 4
-  Available threads: 4
-  Using parallel processing with 4 threads
-  Creating IndexedTable with 5 columns...
-✓ Table created in 0.979 seconds
-Memory used for data table :186.1557970046997 MB
+Final data size: 849332 cells, 1 variables
+Creating Table from 849332 cells with max 4 threads...
+✓ Table created in 0.103 seconds
+Memory used for data table :32.40007495880127 MB
 -------------------------------------------------------
-[Mera]: Get particle data: 2026-08-06T10:37:14.140
+[Mera]: Get particle data: 2026-12-26T16:06:55.626
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
 Using var(s)=(4,) = (:mass,)
@@ -99,7 +97,7 @@ println("Particles: ", length(particles.data))
 ```
 
 ```
-Cells: 4879946
+Cells: 849332
 Particles: 508939
 ```
 
@@ -129,7 +127,7 @@ viewheader (generic function with 1 method)
 # Choose the relevant units
 # The function getvar returns a dictionary containing a 1d-array for each quantity
 hvals = getvar(hydro, [:x,:y,:z,:cellsize,:rho], [:kpc,:kpc,:kpc,:kpc,:g_cm3], center=[:boxcenter]);
-pvals = getvar(hydro, [:x,:y,:z,:mass], [:kpc,:kpc,:kpc,:Msol], center=[:boxcenter]);
+pvals = getvar(particles, [:x,:y,:z,:mass], [:kpc,:kpc,:kpc,:Msol], center=[:boxcenter]);
 ```
 
 ```julia
@@ -151,10 +149,10 @@ pvals
 
 ```
 Dict{Any, Any} with 4 entries:
-  :y    => [-23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.…
-  :z    => [-23.625, -22.875, -22.125, -21.375, -20.625, -19.875, -19.125, -18.…
-  :mass => [4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217…
-  :x    => [-23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.…
+  :y    => [-1.61146, -1.62178, 4.75372, -1.24878, -7.76153, 4.20839, -19.4014,…
+  :z    => [0.571021, -2.41557, 0.819119, 7.56815, -0.24087, 6.96603, -0.499869…
+  :mass => [11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 1135…
+  :x    => [-23.9954, -23.8909, -23.7618, -23.7286, -23.6874, -23.685, -23.6717…
 ```
 
 ## ASCII: DelimitedFiles Library
@@ -219,10 +217,10 @@ viewheader("simulation_particles.dat", 5)
 
 ```
 x/kpc	y/kpc	z/kpc	mass/Msol
--23.625000000015312	-23.625000000015312	-23.625000000015312	4217.583427040147
--23.625000000015312	-23.625000000015312	-22.875000000014825	4217.583427040147
--23.625000000015312	-23.625000000015312	-22.12500000001434	4217.583427040147
--23.625000000015312	-23.625000000015312	-21.375000000013856	4217.583427040147
+-23.99537052722593	-1.6114560809257696	0.5710214849797175	11357.466103037832
+-23.890934094787724	-1.6217803782716511	-2.4155721048718055	11357.466103037832
+-23.76178902277973	4.753723953408543	0.8191190992572908	11357.466103037832
+-23.728634361690048	-1.2487757321941146	7.568145104292731	11357.466103037832
 ```
 
 ## ASCII: Save IndexedTables Database into a CSV-File with FileIO
@@ -231,9 +229,9 @@ x/kpc	y/kpc	z/kpc	mass/Msol
 using FileIO
 ```
 
-See for documentation https://github.com/JuliaIO/FileIO.jl/tree/master/docs
+Documentation: https://juliaio.github.io/FileIO.jl/stable/
 
-The simulation data is stored in a IndexedTables database:
+Mera keeps the simulation data in a table of the package IndexedTables:
 
 ```julia
 particles.data
@@ -270,11 +268,11 @@ level  x           y        z        id      mass
 ```
 
 ```julia
-FileIO.save("database_partilces.csv", particles.data)
+FileIO.save("database_particles.csv", particles.data)
 ```
 
 ```julia
-viewheader("database_partilces.csv", 5)
+viewheader("database_particles.csv", 5)
 ```
 
 ```
@@ -291,14 +289,14 @@ Export selected variables from the datatable:
 using Mera.IndexedTables
 ```
 
-See for documentation https://juliacomputing.github.io/JuliaDB.jl/latest/
+Documentation: https://github.com/JuliaData/IndexedTables.jl
 
 ```julia
-FileIO.save("database_partilces.csv", select(particles.data, (:x,:y,:mass)) )
+FileIO.save("database_particles.csv", select(particles.data, (:x,:y,:mass)) )
 ```
 
 ```julia
-viewheader("database_partilces.csv", 5)
+viewheader("database_particles.csv", 5)
 ```
 
 ```
@@ -310,7 +308,9 @@ viewheader("database_partilces.csv", 5)
 ```
 
 ## Binary: Save Multiple Data into a JLD File
-See for documentation: https://github.com/JuliaIO/JLD.jl
+Documentation: https://github.com/JuliaIO/JLD.jl
+
+Its successor JLD2 comes with Mera. [`savedata`](@ref) writes JLD2 files.
 
 ```julia
 using JLD
@@ -362,10 +362,10 @@ particledata = read(file, "particles")
 
 ```
 Dict{Any, Any} with 4 entries:
-  :y    => [-23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.…
-  :z    => [-23.625, -22.875, -22.125, -21.375, -20.625, -19.875, -19.125, -18.…
-  :mass => [4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217.58, 4217…
-  :x    => [-23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.625, -23.…
+  :y    => [-1.61146, -1.62178, 4.75372, -1.24878, -7.76153, 4.20839, -19.4014,…
+  :z    => [0.571021, -2.41557, 0.819119, 7.56815, -0.24087, 6.96603, -0.499869…
+  :mass => [11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 11357.5, 1135…
+  :x    => [-23.9954, -23.8909, -23.7618, -23.7286, -23.6874, -23.685, -23.6717…
 ```
 
 Compare stored with original data:
@@ -386,13 +386,21 @@ particledata == pvals
 true
 ```
 
+```julia
+close(file)
+```
+
 ## Binary: Compress Data into a gz-File
 
 ```julia
-using CodecZlib, Serialization
+using Mera.CodecZlib, Serialization
 ```
 
-See for documentation: https://github.com/JuliaIO/CodecZlib.jl
+Documentation: https://github.com/JuliaIO/CodecZlib.jl
+
+!!! note "Not for long-term storage"
+    `serialize` stores the data as Julia holds it in memory. Only the same Julia version is sure to
+    read such a file again. For files to keep, take HDF5 or JLD2.
 
 ```julia
 fo= GzipCompressorStream( open("sample-data.jls.gz", "w") ); serialize(fo, hvals); close(fo)
@@ -426,33 +434,33 @@ varsarray = [hvals[:x] hvals[:y] hvals[:z] hvals[:cellsize] hvals[:rho]]
 ```
 
 ```
-4879946×5 Matrix{Float64}:
- -23.625   -23.625    -23.625      0.75      6.76838e-28
- -23.625   -23.625    -22.875      0.75      6.76838e-28
- -23.625   -23.625    -22.125      0.75      6.76838e-28
- -23.625   -23.625    -21.375      0.75      6.76838e-28
- -23.625   -23.625    -20.625      0.75      6.76838e-28
- -23.625   -23.625    -19.875      0.75      6.76838e-28
- -23.625   -23.625    -19.125      0.75      6.76838e-28
- -23.625   -23.625    -18.375      0.75      6.76838e-28
- -23.625   -23.625    -17.625      0.75      6.76838e-28
- -23.625   -23.625    -16.875      0.75      6.76838e-28
- -23.625   -23.625    -16.125      0.75      6.76838e-28
- -23.625   -23.625    -15.375      0.75      6.76838e-28
- -23.625   -23.625    -14.625      0.75      6.76838e-28
+849332×5 Matrix{Float64}:
+ -23.625   -23.625    -23.625    0.75    6.76838e-28
+ -23.625   -23.625    -22.875    0.75    6.76838e-28
+ -23.625   -23.625    -22.125    0.75    6.76838e-28
+ -23.625   -23.625    -21.375    0.75    6.76838e-28
+ -23.625   -23.625    -20.625    0.75    6.76838e-28
+ -23.625   -23.625    -19.875    0.75    6.76838e-28
+ -23.625   -23.625    -19.125    0.75    6.76838e-28
+ -23.625   -23.625    -18.375    0.75    6.76838e-28
+ -23.625   -23.625    -17.625    0.75    6.76838e-28
+ -23.625   -23.625    -16.875    0.75    6.76838e-28
+ -23.625   -23.625    -16.125    0.75    6.76838e-28
+ -23.625   -23.625    -15.375    0.75    6.76838e-28
+ -23.625   -23.625    -14.625    0.75    6.76838e-28
    ⋮
-  14.6953    1.94531   -0.0703125  0.046875  3.59298e-26
-  14.6953    1.94531   -0.0234375  0.046875  3.80161e-26
-  14.6953    1.94531    0.0234375  0.046875  4.29495e-26
-  14.6953    1.94531    0.0703125  0.046875  3.96562e-26
-  14.6953    1.99219   -0.164063   0.046875  2.49252e-26
-  14.6953    1.99219   -0.117188   0.046875  2.58237e-26
-  14.6953    1.99219   -0.0703125  0.046875  2.71999e-26
-  14.6953    1.99219   -0.0234375  0.046875  2.79827e-26
-  14.6953    2.03906   -0.164063   0.046875  2.39398e-26
-  14.6953    2.03906   -0.117188   0.046875  2.44115e-26
-  14.6953    2.03906   -0.0703125  0.046875  2.57262e-26
-  14.6953    2.03906   -0.0234375  0.046875  2.61481e-26
+  16.0313    3.84375    0.09375  0.1875  7.42296e-27
+  16.0313    3.84375    0.28125  0.1875  7.36427e-27
+  16.0313    3.84375    0.46875  0.1875  7.3881e-27
+  16.0313    3.84375    0.65625  0.1875  7.38911e-27
+  16.0313    4.03125   -0.65625  0.1875  8.43709e-27
+  16.0313    4.03125   -0.46875  0.1875  8.07774e-27
+  16.0313    4.03125   -0.28125  0.1875  7.64466e-27
+  16.0313    4.03125   -0.09375  0.1875  7.51972e-27
+  16.0313    4.03125    0.09375  0.1875  7.37844e-27
+  16.0313    4.03125    0.28125  0.1875  7.34329e-27
+  16.0313    4.03125    0.46875  0.1875  7.37793e-27
+  16.0313    4.03125    0.65625  0.1875  7.38445e-27
 ```
 
 ```julia
@@ -466,33 +474,33 @@ hydrodata2 = deserialize( GzipDecompressorStream( open("sample-data2.jls.gz", "r
 ```
 
 ```
-4879946×5 Matrix{Float64}:
- -23.625   -23.625    -23.625      0.75      6.76838e-28
- -23.625   -23.625    -22.875      0.75      6.76838e-28
- -23.625   -23.625    -22.125      0.75      6.76838e-28
- -23.625   -23.625    -21.375      0.75      6.76838e-28
- -23.625   -23.625    -20.625      0.75      6.76838e-28
- -23.625   -23.625    -19.875      0.75      6.76838e-28
- -23.625   -23.625    -19.125      0.75      6.76838e-28
- -23.625   -23.625    -18.375      0.75      6.76838e-28
- -23.625   -23.625    -17.625      0.75      6.76838e-28
- -23.625   -23.625    -16.875      0.75      6.76838e-28
- -23.625   -23.625    -16.125      0.75      6.76838e-28
- -23.625   -23.625    -15.375      0.75      6.76838e-28
- -23.625   -23.625    -14.625      0.75      6.76838e-28
+849332×5 Matrix{Float64}:
+ -23.625   -23.625    -23.625    0.75    6.76838e-28
+ -23.625   -23.625    -22.875    0.75    6.76838e-28
+ -23.625   -23.625    -22.125    0.75    6.76838e-28
+ -23.625   -23.625    -21.375    0.75    6.76838e-28
+ -23.625   -23.625    -20.625    0.75    6.76838e-28
+ -23.625   -23.625    -19.875    0.75    6.76838e-28
+ -23.625   -23.625    -19.125    0.75    6.76838e-28
+ -23.625   -23.625    -18.375    0.75    6.76838e-28
+ -23.625   -23.625    -17.625    0.75    6.76838e-28
+ -23.625   -23.625    -16.875    0.75    6.76838e-28
+ -23.625   -23.625    -16.125    0.75    6.76838e-28
+ -23.625   -23.625    -15.375    0.75    6.76838e-28
+ -23.625   -23.625    -14.625    0.75    6.76838e-28
    ⋮
-  14.6953    1.94531   -0.0703125  0.046875  3.59298e-26
-  14.6953    1.94531   -0.0234375  0.046875  3.80161e-26
-  14.6953    1.94531    0.0234375  0.046875  4.29495e-26
-  14.6953    1.94531    0.0703125  0.046875  3.96562e-26
-  14.6953    1.99219   -0.164063   0.046875  2.49252e-26
-  14.6953    1.99219   -0.117188   0.046875  2.58237e-26
-  14.6953    1.99219   -0.0703125  0.046875  2.71999e-26
-  14.6953    1.99219   -0.0234375  0.046875  2.79827e-26
-  14.6953    2.03906   -0.164063   0.046875  2.39398e-26
-  14.6953    2.03906   -0.117188   0.046875  2.44115e-26
-  14.6953    2.03906   -0.0703125  0.046875  2.57262e-26
-  14.6953    2.03906   -0.0234375  0.046875  2.61481e-26
+  16.0313    3.84375    0.09375  0.1875  7.42296e-27
+  16.0313    3.84375    0.28125  0.1875  7.36427e-27
+  16.0313    3.84375    0.46875  0.1875  7.3881e-27
+  16.0313    3.84375    0.65625  0.1875  7.38911e-27
+  16.0313    4.03125   -0.65625  0.1875  8.43709e-27
+  16.0313    4.03125   -0.46875  0.1875  8.07774e-27
+  16.0313    4.03125   -0.28125  0.1875  7.64466e-27
+  16.0313    4.03125   -0.09375  0.1875  7.51972e-27
+  16.0313    4.03125    0.09375  0.1875  7.37844e-27
+  16.0313    4.03125    0.28125  0.1875  7.34329e-27
+  16.0313    4.03125    0.46875  0.1875  7.37793e-27
+  16.0313    4.03125    0.65625  0.1875  7.38445e-27
 ```
 
 Compare original with loaded data:
@@ -517,36 +525,39 @@ hydrodata3 = deserialize( GzipDecompressorStream( open("sample-data3.jls.gz", "r
 ```
 
 ```
-4879947×5 Matrix{Any}:
-    "x/kpc"     "y/kpc"     "z/kpc"    "cellsize/kpc"   "rho/g_cm3"
- -23.625     -23.625     -23.625      0.75             6.76838e-28
- -23.625     -23.625     -22.875      0.75             6.76838e-28
- -23.625     -23.625     -22.125      0.75             6.76838e-28
- -23.625     -23.625     -21.375      0.75             6.76838e-28
- -23.625     -23.625     -20.625      0.75             6.76838e-28
- -23.625     -23.625     -19.875      0.75             6.76838e-28
- -23.625     -23.625     -19.125      0.75             6.76838e-28
- -23.625     -23.625     -18.375      0.75             6.76838e-28
- -23.625     -23.625     -17.625      0.75             6.76838e-28
- -23.625     -23.625     -16.875      0.75             6.76838e-28
- -23.625     -23.625     -16.125      0.75             6.76838e-28
- -23.625     -23.625     -15.375      0.75             6.76838e-28
+849333×5 Matrix{Any}:
+    "x/kpc"     "y/kpc"     "z/kpc"   "cellsize/kpc"   "rho/g_cm3"
+ -23.625     -23.625     -23.625     0.75             6.76838e-28
+ -23.625     -23.625     -22.875     0.75             6.76838e-28
+ -23.625     -23.625     -22.125     0.75             6.76838e-28
+ -23.625     -23.625     -21.375     0.75             6.76838e-28
+ -23.625     -23.625     -20.625     0.75             6.76838e-28
+ -23.625     -23.625     -19.875     0.75             6.76838e-28
+ -23.625     -23.625     -19.125     0.75             6.76838e-28
+ -23.625     -23.625     -18.375     0.75             6.76838e-28
+ -23.625     -23.625     -17.625     0.75             6.76838e-28
+ -23.625     -23.625     -16.875     0.75             6.76838e-28
+ -23.625     -23.625     -16.125     0.75             6.76838e-28
+ -23.625     -23.625     -15.375     0.75             6.76838e-28
    ⋮
-  14.6953      1.94531    -0.0703125  0.046875         3.59298e-26
-  14.6953      1.94531    -0.0234375  0.046875         3.80161e-26
-  14.6953      1.94531     0.0234375  0.046875         4.29495e-26
-  14.6953      1.94531     0.0703125  0.046875         3.96562e-26
-  14.6953      1.99219    -0.164063   0.046875         2.49252e-26
-  14.6953      1.99219    -0.117188   0.046875         2.58237e-26
-  14.6953      1.99219    -0.0703125  0.046875         2.71999e-26
-  14.6953      1.99219    -0.0234375  0.046875         2.79827e-26
-  14.6953      2.03906    -0.164063   0.046875         2.39398e-26
-  14.6953      2.03906    -0.117188   0.046875         2.44115e-26
-  14.6953      2.03906    -0.0703125  0.046875         2.57262e-26
-  14.6953      2.03906    -0.0234375  0.046875         2.61481e-26
+  16.0313      3.84375     0.09375   0.1875           7.42296e-27
+  16.0313      3.84375     0.28125   0.1875           7.36427e-27
+  16.0313      3.84375     0.46875   0.1875           7.3881e-27
+  16.0313      3.84375     0.65625   0.1875           7.38911e-27
+  16.0313      4.03125    -0.65625   0.1875           8.43709e-27
+  16.0313      4.03125    -0.46875   0.1875           8.07774e-27
+  16.0313      4.03125    -0.28125   0.1875           7.64466e-27
+  16.0313      4.03125    -0.09375   0.1875           7.51972e-27
+  16.0313      4.03125     0.09375   0.1875           7.37844e-27
+  16.0313      4.03125     0.28125   0.1875           7.34329e-27
+  16.0313      4.03125     0.46875   0.1875           7.37793e-27
+  16.0313      4.03125     0.65625   0.1875           7.38445e-27
 ```
 
 ## Other File Formats
+`exportdata` writes HDF5, NumPy and JLD2 files without another package, and FITS files after
+`using FITSIO`.
+
 - JLD2 https://github.com/JuliaIO/JLD2.jl
 - HDF5 https://github.com/JuliaIO/HDF5.jl
 - Numpy https://github.com/fhs/NPZ.jl

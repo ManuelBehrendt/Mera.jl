@@ -281,6 +281,26 @@
                 fo = overviewplot(gas); @test occursin("Figure", string(typeof(fo)))
                 po = getparticles(info, verbose=false, show_progress=false)
                 fp = overviewplot(po); @test occursin("Figure", string(typeof(fp)))
+                # isothermal gas fills one row of the phase diagram, not the whole axis with rounding noise
+                ext = Base.get_extension(Mera, :MeraMakieExt)
+                x = 10.0 .^ range(-2, 2, length=1000); T = (x .* 0.7 ./ 3) ./ x
+                _, _, H = ext._ov_hist2d(x, T, nothing, 60; log=(true, true))
+                @test length(unique(T)) > 1 && sum(H) == 1000 && count(>(0), sum(H; dims=1)) == 1
+                # a clump is drawn where its mass lies on the map, in the unit of the catalog and from any side
+                dense = getvar(gas, :rho, :nH) .>= thr
+                one = (clumps=[(com=center_of_mass(gas, :pc; mask=dense),)],)
+                for view in ((;), (los=[1, 0, 0],), (inclination=60, azimuth=40), (inclination=30, center=[0.45, 0.5, 0.55]))
+                    m = projection(gas, :mass; mode=:sum, res=128, mask=dense, view..., verbose=false, show_progress=false)
+                    w = m.maps[:mass]; ex = getextent(m, :pc)
+                    px, py = (ex[2] - ex[1]) / size(w, 1), (ex[4] - ex[3]) / size(w, 2)
+                    x = sum(w .* (ex[1] .+ px .* ((1:size(w, 1)) .- 0.5))) / sum(w)
+                    y = sum(w .* (ex[3] .+ py .* ((1:size(w, 2)) .- 0.5))') / sum(w)
+                    cx, cy = ext._clump_places(one, m, :pc)
+                    @test only(cx) ≈ x atol=px
+                    @test only(cy) ≈ y atol=py
+                end
+                top = projection(gas, :sd; res=64, verbose=false, show_progress=false)
+                @test clumpplot(cat; background=top) isa CairoMakie.Figure
             end
             # empty catalog refuses to plot with a clear message
             empty = clumpfind(gas, :rho; threshold=1e30, threshold_unit=:nH, linking_length=0.5)

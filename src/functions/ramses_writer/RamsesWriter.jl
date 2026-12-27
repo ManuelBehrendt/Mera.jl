@@ -7,6 +7,7 @@ module RamsesWriter
 
 using Printf
 using Mmap
+using ..Mera: _write_file
 
 include("fortran_io.jl")
 include("hilbert.jl")

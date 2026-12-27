@@ -23,7 +23,7 @@ function subregioncuboid(dataobject::PartDataType;
     range_unit::Symbol=:standard,
     inverse::Bool=false,
     periodic=false,
-    verbose::Bool=verbose_mode)
+    verbose::Bool=true)
 
     printtime("", verbose)
     bflags = _periodic_flags(periodic)
@@ -32,7 +32,7 @@ function subregioncuboid(dataobject::PartDataType;
 
     # convert given ranges and print overview on screen
     ranges, ranges_raw = prepranges(dataobject.info, range_unit, verbose,
-                                    xrange, yrange, zrange, center; unclamped=true)
+                                    xrange, yrange, zrange, center; periodic, unclamped=true)
 
     xmin, xmax, ymin, ymax, zmin, zmax = any(bflags) ? ranges_raw : ranges
 
@@ -64,7 +64,7 @@ function subregioncuboid(dataobject::PartDataType;
        partdata.lmin = dataobject.lmin
        partdata.lmax = dataobject.lmax
        partdata.boxlen = dataobject.boxlen
-       partdata.ranges = ranges
+       partdata.ranges = _ranges_within(dataobject.ranges, ranges)
        partdata.selected_partvars = dataobject.selected_partvars
        partdata.used_descriptors  = dataobject.used_descriptors
        partdata.scale = dataobject.scale
@@ -87,7 +87,7 @@ function subregioncylinder(dataobject::PartDataType;
                             direction::Symbol=:z,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -103,7 +103,7 @@ function subregioncylinder(dataobject::PartDataType;
     scale = dataobject.scale
 
     # convert given ranges and print overview on screen
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift, height_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
 
 
@@ -146,7 +146,7 @@ function subregionsphere(dataobject::PartDataType;
                             range_unit::Symbol=:standard,
                             inverse::Bool=false,
                             periodic=false,
-                            verbose::Bool=verbose_mode)
+                            verbose::Bool=true)
     pflags = _periodic_flags(periodic)
 
     printtime("", verbose)
@@ -163,7 +163,7 @@ function subregionsphere(dataobject::PartDataType;
 
     # convert given ranges and print overview on screen
     height = 0.
-    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose)
+    ranges, cx_shift, cy_shift, cz_shift, radius_shift = prepranges(dataobject.info, center, radius, height, range_unit, verbose; periodic)
 
     # columnwise (see `_subset_table`); same `sqrt` arithmetic as the row-wise form it replaced.
     # This is the `fov=` path: _fov_selection selects a sphere before projecting.

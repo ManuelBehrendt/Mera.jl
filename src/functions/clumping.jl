@@ -72,6 +72,7 @@ function clumping(dataobject::DataSetType;
                   max_bins::Real=5e7,
                   mask::MaskType=[false],
                   verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     weight in (:volume, :mass, :none) || throw(ArgumentError(
         "clumping: weight=:$weight is not supported; use :volume (default), :mass or :none."))
@@ -97,8 +98,8 @@ function clumping(dataobject::DataSetType;
     end
 
     # ---- fixed grid -------------------------------------------------------------------
-    L = Float64(grid) * (grid_unit === :standard ? 1.0 :
-                         1.0 / getfield(dataobject.scale, grid_unit))     # code length
+    in_unit, grid_unit = getunit(dataobject.info, :length, grid_unit; uname=true)
+    L = Float64(grid) / in_unit                                          # code length
     L > 0 || throw(ArgumentError("clumping: grid must be a positive length, got $grid."))
 
     x = getvar(dataobject, :x, mask=mask)
@@ -111,7 +112,7 @@ function clumping(dataobject::DataSetType;
     cs = try; getvar(dataobject, :cellsize, mask=mask); catch; Float64[]; end
     if !isempty(cs) && L < median(cs)
         @warn "clumping: grid = $grid $grid_unit is BELOW the median cell size " *
-              "($(round(median(cs) * (grid_unit === :standard ? 1.0 : getfield(dataobject.scale, grid_unit)), sigdigits=4)) $grid_unit). " *
+              "($(round(median(cs) * in_unit, sigdigits=4)) $grid_unit). " *
               "Cells larger than a bin are deposited whole into one bin, so this resolves the " *
               "deposition rather than the gas. Use a grid at or above the cell scale."
     end
@@ -131,7 +132,7 @@ function clumping(dataobject::DataSetType;
         "clumping: grid = $grid $grid_unit over this selection needs $(nx)x$(ny)x$(nz) = " *
         "$(round(nbins, sigdigits=3)) bins, above max_bins = $(round(Float64(max_bins), sigdigits=3)). " *
         "That is $(round(nbins * 8 / 2^30, sigdigits=3)) GiB. Use a larger grid (check the " *
-        "unit — grid_unit=:standard means box fractions, not kpc), or raise max_bins."))
+        "unit: grid_unit=:standard means code length, not kpc), or raise max_bins."))
     M  = zeros(Float64, nx, ny, nz)
     @inbounds for i in eachindex(m)
         ix = clamp(floor(Int, (x[i] - x0) / L) + 1, 1, nx)

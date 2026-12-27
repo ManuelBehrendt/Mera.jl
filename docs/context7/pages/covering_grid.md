@@ -72,7 +72,7 @@ built. `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box), a
 keeps all six bounds so you always know where the cut sits in 3-D.
 
 ```julia
-sl = slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5, lmax=min(gas.lmax,9))
+sl = slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5, lmax=min(gas.lmax,9), pos_unit=:kpc)
 
 ```
 
@@ -85,10 +85,11 @@ blocks, NaN (outside the data) is left blank.
 using CairoMakie
 
 m = sl[:rho]
+e = sl.extent                          # xmin, xmax, ymin, ymax, zmin, zmax in kpc
 fig = Figure(size=(560, 480))
-ax  = Axis(fig[1,1]; title="mid-plane slice  n_H [cm^-3]", aspect=DataAspect())
-hidedecorations!(ax)
-hm = heatmap!(ax, log10.(ifelse.(m .> 0, m, NaN))'; colormap=:inferno)
+ax  = Axis(fig[1,1]; title="mid-plane slice  n_H [cm^-3]", aspect=DataAspect(),
+           xlabel="x [kpc]", ylabel="y [kpc]")
+hm = heatmap!(ax, e[1:2], e[3:4], log10.(ifelse.(m .> 0, m, NaN)); colormap=:inferno)
 Colorbar(fig[1,2], hm, label="log10 n_H")
 fig
 ```

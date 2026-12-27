@@ -293,12 +293,12 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
     # Particles smear over a footprint, so two threads can hit the same pixel — give each its own
     # accumulator and reduce afterwards. The reduction runs in a FIXED chunk order, so the result
     # is reproducible run to run for a given thread count (it differs from the serial sum only by
-    # floating-point association, ~1e-16 relative).
-    bnds  = [((t-1)*np) ÷ nt for t in 1:nt+1]
-    parts = [zeros(Float64, n1, n2) for _ in 1:nt]
+    # floating-point association, ~1e-16 relative). The work of a particle grows with the number of
+    # pixels under its kernel, so the chunks hold similar work instead of similar numbers.
+    bounds = _work_bounds(p -> (4 * Float64(hs[p]) / d1 + 1) * (4 * Float64(hs[p]) / d2 + 1), np, nt)
+    parts  = [zeros(Float64, n1, n2) for _ in 1:nt]
     Threads.@threads for t in 1:nt
-        lo = bnds[t] + 1; hi = bnds[t+1]
-        lo <= hi && _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, lo:hi, n1, n2, lo1, d1, lo2, d2, tab)
+        _sph_deposit_chunk!(parts[t], xs, ys, ws, hs, bounds[t]:bounds[t+1]-1, n1, n2, lo1, d1, lo2, d2, tab)
     end
     grid = parts[1]
     @inbounds for t in 2:nt
@@ -366,9 +366,14 @@ end
 #
 # Where they do NOT fill it (a halo cutout from a larger run), the space between the cells is
 # empty, and an unlimited nearest generator would paint it: ~6x the mass on a TNG cutout. There
-# the limit is √3/2·V^(1/3), the centre-to-corner distance of a cube of the cell's volume; see the
-# measurements at the :voronoi branch of `projection`. Cells without a volume (stars and dark
-# matter of a moving-mesh file) keep NaN and never count.
+# the limit is √3/2·V^(1/3), the centre-to-corner distance of a cube of the cell's volume. It is NOT
+# the radius of a sphere of that volume, (3V/4π)^(1/3) = 0.620·V^(1/3): a cell is not a sphere, and
+# that limit cuts its corners. Measured on a space-filling box (ArepoBullet) and on a cutout (TNGHalo):
+#   reach / V^(1/3)    ArepoBullet holes, Σm     TNGHalo Σm
+#     0.620 (sphere)     3.3 %, 0.733              0.802
+#     0.866 (√3/2)       0.0 %, 0.993              1.039   (both best)
+#     no limit           0.0 %, 1.018              1.057
+# Cells without a volume (stars and dark matter of a moving-mesh file) keep NaN and never count.
 function _voronoi_reach(V::AbstractVector, filled::Bool, boxlen::Real)
     anywhere = sqrt(3) * Float64(boxlen)
     return filled ? [_valid_length(v) ? anywhere : NaN for v in V] :
@@ -486,9 +491,8 @@ end
     return true
 end
 
-# Convert `parttypes` (e.g. [:stars], [:dm]) into a boolean particle selection that is folded into the
-# tested `mask=` path of projection (histogram weights are multiplied by the :mask column, zeroing
-# excluded particles — works for both the axis-aligned and the off-axis routines). Family-aware:
+# Convert `parttypes` (e.g. [:stars], [:dm]) into a boolean particle selection that is combined with the
+# `mask` of the call, for views along a box axis and off-axis. Family-aware:
 # the star and DM :family values come from `_family_codes`; legacy outputs fall back to :birth (≠0 ⇒ star,
 # ==0 ⇒ DM). Returns `nothing` for [:all] or [:stars,:dm] (no filtering). Errors loudly on an
 # unsupported request rather than silently projecting all particles.
@@ -522,13 +526,15 @@ Project particles onto a map, along a box axis or along any line of sight.
 The keywords of the grid method above apply, for the map grid, the region, the view, `fov` and
 the output, with these differences:
 
-- `binning::Symbol = :cic`: point particles are deposited by `:cic` or `:ngp`; `:overlap` and
-  `:exact` fall back to `:cic`.
+- `binning::Symbol = :cic`: in an off-axis view a particle is shared among the four nearest pixels
+  (`:cic`) or counted in one (`:ngp`); `:overlap` and `:exact` fall back to `:cic`. In a view
+  along a box axis each particle counts in the pixel it lies in.
 - `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own
   size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all
   other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
   once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its
-  position. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
+  position and weight the mean with that column; `:volume` needs particles that have one. For
+  gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
   kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of
   sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless
   particles with a `:subfind_hsml` column.
@@ -541,12 +547,18 @@ the output, with these differences:
 - `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`,
   `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
 - `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
-- `mode::Symbol = :standard`: the mass-weighted mean per pixel; `:sum` gives the total, so
-  `projection(part, :mass, :Msol; mode=:sum)` is a mass map.
+- `mode::Symbol = :standard`: the weighted mean per pixel; `:sum` adds up the particles, so
+  `projection(part, :mass, :Msol; mode=:sum)` is a mass map (not with `:voronoi`).
+- `:rho` of particles that carry no density is `:sd` divided by the depth of the region, which `zrange`,
+  `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region.
+  Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with
+  `thickness` has the same depth everywhere.
 - `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the
   orientation of `:faceon`/`:edgeon`.
-- `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth along the
-  line of sight, moved by `offset`; particles have no `depth`, `split`, `refine` or `nmax`.
+- `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about
+  `center` (without one, about the middle of the box or of the ranges), moved along the line of
+  sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no
+  `depth`, `split`, `refine` or `nmax`.
 - `ref_time = info.time`: the time from which stellar ages are counted, in code units.
 
 # Returns
@@ -650,7 +662,7 @@ end
 
 function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             units::Array{Symbol,1};
-                            #parttypes::Array{Symbol,1}=[:stars],
+                            parttypes::Array{Symbol,1}=[:all],
                             lmax::Real=dataobject.lmax,
                             res::Union{Real, Missing}=missing,
                             pxsize::Array{<:Any,1}=[missing, missing],
@@ -694,7 +706,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1},
                             myargs::ArgumentsType=ArgumentsType() )
 
     return   create_projection(   dataobject, vars, units=units,
-                                #parttypes=parttypes,
+                                parttypes=parttypes,
                                 lmax=lmax,
                                 res=res,
                                 pxsize=pxsize,
@@ -1042,6 +1054,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     if !(myargs.azimuth === missing) && isequal(azimuth, nothing) azimuth = myargs.azimuth end
     if !(myargs.position_angle === missing) && isequal(position_angle, nothing) position_angle = myargs.position_angle end
     if !(myargs.axis === missing) && isequal(axis, nothing) axis = myargs.axis end
+    if !(myargs.thickness === missing) && isequal(thickness, nothing) thickness = myargs.thickness end
     if !(myargs.xrange === missing) && isequal(xrange, [missing, missing]) xrange = myargs.xrange end
     if !(myargs.yrange === missing) && isequal(yrange, [missing, missing]) yrange = myargs.yrange end
     if !(myargs.zrange === missing) && isequal(zrange, [missing, missing]) zrange = myargs.zrange end
@@ -1056,7 +1069,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     show_progress = Mera.checkprogress(show_progress)
 
     # A unit of the wrong dimension and empty data fail here, before any work.
-    _check_projection_units(vars, units)
+    units = _check_projection_units(dataobject, vars, units)
     _check_projection_not_empty(dataobject, "particles")
 
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
@@ -1069,7 +1082,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         src, win, fov_code, rsel = _fov_selection(premasked, fov, fov_unit, aperture, center)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
-                                                    getunit(dataobject.info, fov_unit))
+                                                    getunit(dataobject.info, :length, fov_unit))
         m = create_projection(src, vars; parttypes=parttypes, units=units, lmax=lmax, res=res,
                               pxsize=pxsize, mask=inner_mask, direction=direction, los=los, up=up,
                               theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
@@ -1099,7 +1112,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         if length(pxsize) != 1
             if !(pxsize[2] === missing) 
                 if pxsize[2] != :standard 
-                    px_unit = getunit(dataobject.info, pxsize[2])
+                    px_unit = getunit(dataobject.info, :length, pxsize[2])
                 end
             end
         end
@@ -1108,50 +1121,12 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         res = boxlen/px_scale
     end
     res = ceil(Int, res) # be sure to have Integer
-    
-    
-    sd_names = [:sd, :Σ, :surfacedensity]
-    density_names = [:density, :rho, :ρ]
 
-    # checks to use maps instead of projections
-    rcheck = [:r_cylinder, :r_sphere]
-    anglecheck = [:ϕ]
-    ranglecheck = [rcheck..., anglecheck...]
-
-    # for velocity dispersion add necessary velocity components
-    # ========================================================
-    σcheck = [:σx, :σy, :σz, :σ, :σr_cylinder, :σϕ_cylinder,
-              :σr_sphere, :σθ_sphere, :σϕ_sphere]
-    rσanglecheck = [rcheck...,σcheck...,anglecheck...]
-
-    σ_to_v = SortedDict(  :σx => [:vx, :vx2],
-                          :σy => [:vy, :vy2],
-                          :σz => [:vz, :vz2],
-                          :σ  => [:v,  :v2],
-                          :σr_cylinder => [:vr_cylinder, :vr_cylinder2],
-                          :σϕ_cylinder => [:vϕ_cylinder, :vϕ_cylinder2],
-                          :σr_sphere   => [:vr_sphere,   :vr_sphere2],
-                          :σθ_sphere   => [:vθ_sphere,   :vθ_sphere2],
-                          :σϕ_sphere   => [:vϕ_sphere,   :vϕ_sphere2] )
-
-    # the velocity components a requested dispersion needs; with mode=:sum their mass-weighted
-    # means are kept apart in σ_mean, because the component maps themselves are sums
-    σ_deps_aa = Set{Symbol}(v for s in selected_vars if s in σcheck for v in σ_to_v[s])
-    σ_mean = Dict{Symbol,Matrix{Float64}}()
-
-    for i in σcheck
-        idx = findall(x->x==i, selected_vars) #[1]
-        if length(idx) >= 1
-            selected_v = σ_to_v[i]
-            for j in selected_v
-                jdx = findall(x->x==j, selected_vars)
-                if length(jdx) == 0
-                    append!(selected_vars, [j])
-                end
-            end
-        end
+    # a dispersion is made from the maps of its velocity and of that velocity squared
+    for σ in intersect(vars, _SIGMA_NAMES), v in _SIGMA_TO_V[σ]
+        v in selected_vars || push!(selected_vars, v)
     end
-    # ========================================================
+
     # A hydro cell has a volume, so :mass is an extensive map there and the pixels sum to the total
     # mass. A particle has none, so :mass falls through to the generic branch and returns the
     # mass-weighted mean PARTICLE mass in the pixel. Summing that map gives a number that means
@@ -1183,16 +1158,14 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     mode in (:standard, :sum) || throw(ArgumentError(
         "projection (particles): mode must be :standard (weighted mean) or :sum (per-pixel " *
         "total), got :$mode"))
-    if weighting == :mass
-        use_sd_map = Mera.checkformaps(selected_vars, ranglecheck)
-        # only add :sd if there are also other variables than in ranglecheck
-        if !in(:sd, selected_vars) && use_sd_map
-            append!(selected_vars, [:sd])
-        end
-
-        if !in(:mass, colnames(dataobject.data))
+    (weighting === :voronoi && mode === :sum) && throw(ArgumentError(
+        "projection (particles): mode=:sum adds up particles, and weighting=:voronoi samples cells " *
+        "along each line of sight instead. Use weighting=:sph or :mass."))
+    if weighting === :mass
+        :mass in colnames(dataobject.data) ||
             error("""[Mera]: For mass weighting variable "mass" is necessary.""")
-        end
+        # :sd comes along, unless only maps of the pixel's own place are asked for
+        !(:sd in selected_vars) && checkformaps(selected_vars, collect(_PIXEL_MAPS)) && push!(selected_vars, :sd)
     end
 
 
@@ -1201,13 +1174,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
 
     data_centerm = Mera.prepdatacenter(dataobject.info, center, range_unit, data_center, data_center_unit)
 
-    # Off-axis branch (arbitrary line of sight). The axis-aligned histogram path below
-    # is left unchanged; it runs whenever no off-axis specifier is given.
-
-    # parttypes (stars/dm) → boolean selection, combined with any user mask and routed through the
-    # tested :mask machinery (axis-aligned) or the `sel` clip (off-axis). Previously `parttypes` was
-    # accepted but never read, so projection(part, :sd, parttypes=[:stars]) silently returned the
-    # all-particle map. Done here (before the off-axis dispatch) so both paths honour it.
+    # `parttypes` (stars or dark matter) becomes a mask, combined with the one the user gave
     ptsel = _parttype_select(dataobject, parttypes)
     if ptsel !== nothing
         if length(mask) > 1
@@ -1218,13 +1185,15 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         end
     end
 
-    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, position_angle=position_angle, direction=direction)
+    slab = _particle_slab(dataobject.info, thickness, thickness_unit, offset, offset_unit, range_unit)
+    cut_center = _cut_center(dataobject.info, center, range_unit, ranges)
+    if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
         return projection_offaxis_particles(dataobject, selected_vars, units, res, weighting,
                                             ranges, data_centerm, range_unit, mask,
                                             los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,
                                             boxlen, dataobject.lmin, lmax, scale, ref_time, verbose, nlos, max_threads;
-                                            thickness=thickness, thickness_unit=thickness_unit,
-                                            offset=offset, offset_unit=offset_unit,
+                                            slab=slab, cut_center=cut_center,
+                                            axes_origin=_axes_origin(data_center, data_centerm, cut_center),
                                             angmom_radius=angmom_radius, mode=mode,
                                             fov_half=_fov_half, sph_alpha=sph_alpha, sph_kernel=sph_kernel,
                                             sph_scale=sph_scale, sph_neighbours=sph_neighbours,
@@ -1251,19 +1220,197 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         "axis-aligned path. Give a view (los=, inclination=, azimuth=, or direction=:faceon/:edgeon) " *
         "to get it."))
 
-    xmin, xmax, ymin, ymax, zmin, zmax = ranges
+    return _particle_maps_along_axis(dataobject, selected_vars, units, res, lmax, direction,
+                                     ranges, data_centerm, mask;
+                                     slab=slab, cut_center=cut_center, weighting=weighting, mode=mode, nlos=nlos,
+                                     sph_alpha=sph_alpha, sph_scale=sph_scale, sph_neighbours=sph_neighbours,
+                                     sph_kernel=sph_kernel, sph_kernel_note=sph_kernel_note,
+                                     ref_time=ref_time, max_threads=max_threads,
+                                     verbose=verbose, show_progress=show_progress)
+end
 
+# The slab along the line of sight that `thickness` and `offset` describe: how far its middle lies from
+# `center`, and its depth, in code units. A cutting plane through POINT particles catches nothing: a
+# particle has no extent, so a plane is empty by construction. The useful analogue is a projection of a
+# slab, which `offset` moves the same way as it moves the plane of `slice`.
+function _particle_slab(info, thickness, thickness_unit, offset, offset_unit, range_unit::Symbol)
+    if thickness === nothing
+        offset === nothing || throw(ArgumentError(
+            "projection: `offset` moves the slab that `thickness` cuts out of the particles, so it needs `thickness` too."))
+        return (offset=0.0, depth=Inf)
+    end
+    thickness > 0 || throw(ArgumentError(
+        "projection: `thickness` must be positive; a slab without a depth through point particles is " *
+        "empty by construction. Got $thickness"))
+    code(length, unit) = (unit = something(unit, range_unit); unit === :standard ? length * info.boxlen : length / getunit(info, :length, unit))
+    return (offset=float(code(something(offset, 0.0), offset_unit)), depth=float(code(thickness, thickness_unit)))
+end
 
-    # rebin data on the maximum used grid
-    r1 = floor(Int, ranges[1] * res) + 1
-    r2 = ceil(Int, ranges[2] * res)  + 1
-    r3 = floor(Int, ranges[3] * res) + 1
-    r4 = ceil(Int, ranges[4] * res)  + 1
-    r5 = floor(Int, ranges[5] * res) + 1
-    r6 = ceil(Int, ranges[6] * res)  + 1
+# The quantities that a particle map treats in their own way
+const _SURFACE_DENSITY = (:sd, :Σ, :surfacedensity)
+const _DENSITY         = (:density, :rho, :ρ)
 
-    
-    pixsize = dataobject.boxlen / res # in code units
+# One view of particles: how they reach its pixels, and how their values are read. Views along a box
+# axis and off-axis views fill it in their own way and share everything that follows.
+struct _ParticleView{D,C,Q,S,A}
+    deposit::D          # a weight per particle -> its sum in each pixel
+    cells::C            # a quantity per particle -> (∫ρ dl, ∫ρq dl) through the moving-mesh cells
+    quantity::Q         # the name of a quantity -> its value per particle
+    column::S           # the name of a stored column -> its value per particle
+    divide::A           # two sums per pixel -> their ratio, the mean
+    names               # the stored columns
+    weighting::Symbol
+    mode::Symbol
+    area::Float64       # of a pixel, in code units
+    depth::Float64      # of the region along the line of sight, in code units
+    sums::Dict{Symbol,Matrix{Float64}}      # the mass and the volume in each pixel, once per view
+end
+
+_ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, area, depth) =
+    _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, area, depth,
+                  Dict{Symbol,Matrix{Float64}}())
+
+_deposited(view, name) = get!(() -> view.deposit(_weights(view, name)), view.sums, name)
+
+# The masses or the volumes. Stars and dark matter in a file of a moving mesh have no volume (NaN) and
+# do not count in a mean over the volume. Of a cell that a region cuts only the part inside counts.
+function _weights(view, name)
+    w = view.column(name)
+    name === :volume && (w = ifelse.(isnan.(w), 0.0, w))
+    return :fraction in view.names ? w .* view.column(:fraction) : w
+end
+
+# The word for `maps_mode`
+_map_mode(view) = view.weighting === :mass ? :mass_weighted : view.weighting === :volume ? :volume_weighted : view.weighting
+
+# One map in code units, and the word for `maps_mode`: the mass per area, the mass per volume, the sum
+# of a quantity, or its weighted mean.
+#
+# A particle has no volume. Its density is the mass in the pixel over the pixel area and the depth of the
+# region. Gas that stores a density and is spread over its own size gives the mean of that density instead.
+function _particle_map(view::_ParticleView, v::Symbol)
+    smooth = view.weighting === :sph || view.weighting === :voronoi
+    if v in _SURFACE_DENSITY
+        view.weighting === :voronoi && return first(view.cells(nothing)), :voronoi
+        return _deposited(view, :mass) ./ view.area, _map_mode(view)
+    elseif v in _DENSITY && !(smooth && :rho in view.names)
+        return _deposited(view, :mass) ./ (view.area * view.depth), _map_mode(view)
+    elseif view.mode === :sum
+        return view.deposit(view.quantity(v)), :sum
+    end
+    return _particle_mean(view, v, view.quantity(v)), _map_mode(view)
+end
+
+# The mean of the values `q` in each pixel, weighted with the mass or the volume of the particles
+function _particle_mean(view::_ParticleView, v::Symbol, q)
+    if view.weighting === :voronoi
+        Σ, Σq = view.cells(q)
+        return Σq ./ Σ
+    end
+    weight = view.weighting === :volume ? :volume : :mass
+    weight in view.names || throw(ArgumentError(
+        "projection (particles): weighting=:$(view.weighting) on '$v' needs a :$weight column" *
+        (weight === :volume ? " (e.g. AREPO/GADGET gas); use weighting=:mass for particles without one." : ".")))
+    w = _weights(view, weight)
+    return view.divide(view.deposit(ifelse.(w .== 0, 0.0, q .* w)), _deposited(view, weight))
+end
+
+# The mean velocity along a camera axis, or its spread; `u` is that velocity of every particle
+function _camera_map(view::_ParticleView, v::Symbol, u)
+    mean = _particle_mean(view, v, u)
+    v in (:vlos, :vcamx, :vcamy) && return mean, _map_mode(view)
+    view.weighting === :voronoi && throw(ArgumentError(
+        "projection (particles): :$v is not available with weighting=:voronoi; " *
+        "use weighting=:sph or :mass for velocity dispersions."))
+    return _spread(mean, _particle_mean(view, v, u .^ 2)), _map_mode(view)
+end
+
+# Clamped at zero: round-off can leave -1e-19 in a pixel with a single particle, and its root is NaN
+_spread(mean, mean_of_squares) = sqrt.(max.(mean_of_squares .- mean .^ 2, 0.0))
+
+# All maps of one view, with their units and the words for `maps_mode`. With `keep_going` a quantity
+# that these particles do not have gives NaN and a warning, so that the other maps of the call are not
+# lost. A name that Mera does not know is a mistake in the call and stops it.
+function _particle_maps(view::_ParticleView, dataobject, selected_vars, units, npixels::NTuple{2,Int};
+                        camera_velocity=nothing, keep_going::Bool=false, verbose::Bool=false, show_progress::Bool=false)
+    maps = SortedDict(); maps_unit = SortedDict(); maps_mode = SortedDict()
+    means = Dict{Symbol,Matrix{Float64}}()                      # in code units, for the dispersions
+    failed = Symbol[]
+    function store!(v, m, how)
+        factor, unit_name = _map_unit(dataobject, v, selected_vars, units)
+        maps[v] = m .* factor; maps_unit[v] = unit_name; maps_mode[v] = how
+    end
+    function attempt(make, v, what)
+        keep_going || return make()
+        try
+            make()
+        catch e
+            (e isa InterruptException || !_is_quantity(dataobject, v)) && rethrow()
+            push!(failed, v)
+            # the message, not only its type: a refusal is mostly a mistake with a known fix
+            println("[Mera][projection_particles] Warning: Failed to $what '$v'. Inserting NaN map.\n  ",
+                    first(split(sprint(showerror, e), "\n")))
+            maps[v] = fill(NaN, npixels); maps_unit[v] = :unknown; maps_mode[v] = :failed
+        end
+    end
+
+    dispersions  = intersect(selected_vars, _SIGMA_NAMES)
+    needed_means = Set(v for σ in dispersions for v in _SIGMA_TO_V[σ])
+    for v in _progress_loop(selected_vars, show_progress)
+        (v in _SIGMA_NAMES || v in _PIXEL_MAPS || v === :npart) && continue
+        attempt(v, "project variable") do
+            m, how = v in _CAM_KINEMATICS ? _camera_map(view, v, camera_velocity(v)) : _particle_map(view, v)
+            v in needed_means && (means[v] = how === :sum ? _particle_mean(view, v, view.quantity(v)) : m)
+            store!(v, m, how)
+        end
+    end
+    # A dispersion is a width, so it is made from the weighted MEANS of v and v², also with mode=:sum
+    for σ in dispersions
+        attempt(σ, "compute velocity dispersion") do
+            v, v2 = _SIGMA_TO_V[σ]
+            haskey(means, v) && haskey(means, v2) ||
+                error("Missing velocity component maps for dispersion calculation.")
+            store!(σ, _spread(means[v], means[v2]), _map_mode(view))
+        end
+    end
+    (isempty(failed) || !verbose) ||
+        println("[Mera][projection_particles] Summary: $(length(failed)) variable(s) failed during projection: $failed")
+    return maps, maps_unit, maps_mode
+end
+
+# ∫ρ dl and ∫ρq dl through the moving-mesh cells for every pixel, where `q` is a quantity per particle
+# (`nothing`: only the first). `a` and `b` are the positions in the image, `z` those along the line of
+# sight, which runs from `from` to `to`; `box` as in `_voronoi_los`.
+#
+# The step along the line follows the STRUCTURE it crosses, not the pixel. A step of one pixel walks
+# straight over whole cells wherever cells are smaller than a pixel, and how often it does depends on
+# how the line runs through the mesh: the total changed by about 8 % with the viewing angle. Half the
+# median cell size samples every cell the line passes through.
+function _voronoi_columns(q, dataobject, a, b, z, column, names, edges_a, edges_b, from::Real, to::Real;
+                          pixsize::Real, box=nothing, nlos, max_threads::Int, verbose::Bool)
+    :volume in names || throw(ArgumentError(
+        "projection (particles): weighting=:voronoi needs a :volume column (AREPO/GADGET gas): it gives " *
+        "each point to the cell of the nearest generator, and particles without a volume own no cell. " *
+        "Use weighting=:mass or :sph."))
+    owner = _valid_length.(column(:volume))                 # stars and dark matter have no volume
+    V, ρ  = column(:volume)[owner], column(:rho)[owner]
+    :fraction in names && (ρ = ρ .* column(:fraction)[owner])                   # of a cut cell the part inside
+    reach = _voronoi_reach(V, _cells_fill_region(dataobject), dataobject.boxlen)
+    n = nlos === nothing ? clamp(round(Int, (to - from) / min(pixsize, 0.5 * median(V)^(1/3))), 1, 4096) : max(1, nlos)
+    verbose && println("Voronoi LOS samples (nlos): ", n, nlos === nothing ? "" : " (set by keyword)")
+    return _voronoi_los(a[owner], b[owner], z[owner], ρ, q === nothing ? ρ : q[owner], reach,
+                        edges_a, edges_b, from, to, n; max_threads=max_threads, box=box)
+end
+
+# Particle maps along a box axis. Each particle counts in the pixel it lies in, or its kernel spreads
+# it over several.
+function _particle_maps_along_axis(dataobject::PartDataType, selected_vars::Vector{Symbol}, units, res::Int,
+                                   lmax::Real, direction::Symbol, ranges, data_centerm, mask;
+                                   slab, cut_center, weighting::Symbol, mode::Symbol, nlos,
+                                   sph_alpha::Real, sph_scale::Real, sph_neighbours::Int, sph_kernel::SPHKernel, sph_kernel_note::AbstractString,
+                                   ref_time::Real, max_threads::Int, verbose::Bool, show_progress::Bool)
+    boxlen  = dataobject.boxlen
+    pixsize = boxlen / res                                                  # in code units
     if verbose
         println("Effective resolution: $res^2")
         px_val, px_unit = humanize(pixsize, dataobject.scale, 3, "length")
@@ -1273,505 +1420,92 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
             pxmin_val, pxmin_unit = humanize(pxmin[1], dataobject.scale, 3, "length")
             println("Simulation min.: $pxmin_val [$pxmin_unit]$(pxmin[2])")
         end
-        weighting == :sph && _print_sph_setup(dataobject.data, sph_kernel, sph_kernel_note, pixsize;
-                                              α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
+        weighting === :sph && _print_sph_setup(dataobject.data, sph_kernel, sph_kernel_note, pixsize;
+                                               α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
 
+    # The image axes a and b, and the line of sight l. The window is the range rounded outwards to
+    # whole pixels, and the bins are exactly these pixels.
+    a, b, l = direction === :z ? (1, 2, 3) : direction === :y ? (1, 3, 2) : (2, 3, 1)
+    first_edge(k) = floor(Int, ranges[2k-1] * res)
+    last_edge(k)  = ceil(Int, ranges[2k] * res)
+    edges(k) = range(first_edge(k), stop=last_edge(k), length=last_edge(k) - first_edge(k) + 1) ./ res .* boxlen
+    edges_a, edges_b = edges(a), edges(b)
+    npixels = (length(edges_a) - 1, length(edges_b) - 1)
+    extent  = [first_edge(a), last_edge(a), first_edge(b), last_edge(b)] .* boxlen ./ res
+    extent_center = extent .- data_centerm[[a, a, b, b]] .* boxlen
+    # along the line of sight: the range, and the slab of `thickness` in it
+    middle = cut_center[l] * boxlen + slab.offset
+    from = max(ranges[2l-1] * boxlen, middle - slab.depth / 2)
+    to   = min(ranges[2l] * boxlen, middle + slab.depth / 2)
 
-
-
-    var_a = :x
-    var_b = :y
-    rl = data_centerm .* dataobject.boxlen
-
-    # Bin edges are the pixel edges r-1 … r-1 of the window, the same interval `extent` reports,
-    # one full pixel per bin. Starting at r1 instead left the first row and column unbinned.
-    if direction == :z
-        # range on maximum used grid
-        newrange1 = range(r1-1, stop=r2-1, length=(r2-r1)+1) ./ res .* dataobject.boxlen
-        newrange2 = range(r3-1, stop=r4-1, length=(r4-r3)+1) ./ res .* dataobject.boxlen
-
-        var_a = :x
-        var_b = :y
-        extent=[r1-1,r2-1,r3-1,r4-1] .* dataobject.boxlen ./ res
-        ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-        extent_center= [extent[1]-rl[1], extent[2]-rl[1], extent[3]-rl[2], extent[4]-rl[2]]
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[2] * boxlen - extent[3]
-
-
-    elseif direction == :y
-        # range on maximum used grid
-        newrange1 = range(r1-1, stop=r2-1, length=(r2-r1)+1) ./ res .* dataobject.boxlen
-        newrange2 = range(r5-1, stop=r6-1, length=(r6-r5)+1) ./ res .* dataobject.boxlen
-
-        var_a = :x
-        var_b = :z
-        extent=[r1-1,r2-1,r5-1,r6-1] .* dataobject.boxlen ./ res
-        ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-        extent_center= [extent[1]-rl[1], extent[2]-rl[1], extent[3]-rl[3], extent[4]-rl[3]]
-        length1_center = data_centerm[1] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
-
-    elseif direction == :x
-        # range on maximum used grid
-        newrange1 = range(r3-1, stop=r4-1, length=(r4-r3)+1) ./ res .* dataobject.boxlen
-        newrange2 = range(r5-1, stop=r6-1, length=(r6-r5)+1) ./ res .* dataobject.boxlen
-        var_a = :y
-        var_b = :z
-        extent=[r3-1,r4-1,r5-1,r6-1] .* dataobject.boxlen ./ res
-        ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-        extent_center= [extent[1]-rl[2], extent[2]-rl[2], extent[3]-rl[3], extent[4]-rl[3]]
-        length1_center = data_centerm[2] * boxlen - extent[1]
-        length2_center = data_centerm[3] * boxlen - extent[3]
-    end
-
-
-    length1=length( newrange1) - 1
-    length2=length( newrange2) - 1
-    map = zeros(Float64, length1, length2, length(selected_vars)  )
-    map_weight = zeros(Float64, length1 , length2   );
-
-    rows = length(dataobject.data)
-    mera_mask_inserted = false
+    # the particles inside these limits and the mask
+    position = (:x, :y, :z)
+    all_columns = IndexedTables.columns(dataobject.data)
+    inside(k, low, high) = low .<= getproperty(all_columns, position[k]) .<= high
+    keep = inside(a, ranges[2a-1] * boxlen, ranges[2a] * boxlen) .&
+           inside(b, ranges[2b-1] * boxlen, ranges[2b] * boxlen) .& inside(l, from, to)
     if length(mask) > 1
-        if length(mask) !== rows
-            error("[Mera] ",now()," : array-mask length: $(length(mask)) does not match with data-table length: $(rows)")
-        else
-            if in(:mask, colnames(dataobject.data))
-                if verbose
-                    println(":mask provided by datatable")
-                    println()
-                end
-            else
-                Nafter = IndexedTables.ncols(dataobject.data)
-                dataobject.data = IndexedTables.insertcolsafter(dataobject.data, Nafter, :mask => mask)
-                if verbose
-                    println(":mask provided by function")
-                    println()
-                end
-                mera_mask_inserted = true
-            end
-        end
+        length(mask) == length(keep) || error("[Mera] ", now(), " : array-mask length: $(length(mask)) does not match with data-table length: $(length(keep))")
+        keep .&= collect(Bool, mask)
+        verbose && println(":mask provided by function\n")
+    end
+    particles = _subset_table(dataobject.data, keep)
+    names     = propertynames(particles.columns)
+    column(name) = select(particles, name)
+    quantity(v)  = getvar(dataobject, v, filtered_db=particles, center=data_centerm, ref_time=ref_time)
+
+    pa, pb = column(position[a]), column(position[b])
+    smoothing = weighting === :sph ?
+        _sph_smoothing_lengths(names, column, pixsize; α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours) : nothing
+    deposit(w) = weighting === :sph ?
+        _sph_deposit(pa, pb, w, smoothing, edges_a, edges_b; max_threads=max_threads, kernel=sph_kernel) :
+        _hist2d(pa, pb, w, edges_a, edges_b, :left; max_threads=max_threads).weights
+    cells(q) = _voronoi_columns(q, dataobject, pa, pb, column(position[l]), column, names, edges_a, edges_b, from, to;
+                                pixsize=pixsize, nlos=nlos, max_threads=max_threads, verbose=verbose)
+    divide(sums, weights) = sums ./ weights                                 # NaN in a pixel without particles
+
+    view = _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, pixsize^2, to - from)
+    maps, maps_unit, maps_mode = _particle_maps(
+        view, dataobject, selected_vars, units, npixels; verbose=verbose, show_progress=show_progress,
+        keep_going=!(lowercase(get(ENV, "MERA_PROJECTION_STRICT", "false")) in ("1", "true", "yes")))
+    for v in intersect(selected_vars, _PIXEL_MAPS)
+        maps[v], maps_unit[v] = _pixel_map(v, dataobject, selected_vars, units, extent_center, pixsize, npixels)
+        maps_mode[v] = :nothing
     end
 
-
-
-    # Columnwise, not row-wise: a row-wise `filter` rebuilds a NamedTuple per particle and cost
-    # ~80 allocations each on a 12-column gas table (see `_subset_table`).
-    _cols = IndexedTables.columns(dataobject.data)
-    _bl   = dataobject.boxlen
-    _keep = (_cols.x .>= (xmin * _bl)) .& (_cols.x .<= (xmax * _bl)) .&
-            (_cols.y .>= (ymin * _bl)) .& (_cols.y .<= (ymax * _bl)) .&
-            (_cols.z .>= (zmin * _bl)) .& (_cols.z .<= (zmax * _bl))
-    filtered_data = _subset_table(dataobject.data, _keep)
-
-
-    closed=:left
-
-    maps = SortedDict( )
-    maps_mode = SortedDict( )
-    maps_unit = SortedDict( )
-    # Enable strict failure mode if requested via environment variable.
-    strict_projection = lowercase(get(ENV, "MERA_PROJECTION_STRICT", "false")) in ["1","true","yes"]
-    failed_projection_vars = Symbol[]
-    for i_var in _progress_loop(selected_vars, show_progress)
-        if !in(i_var, rσanglecheck)  # exclude velocity dispersion symbols and radius/angle maps
-            try
-                if weighting == :mass
-                    if in(i_var, sd_names)
-                        if length(mask) == 1
-                            global h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            global h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ (dataobject.info.boxlen / res )^2 .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ (dataobject.info.boxlen / res )^2
-                        end
-                        maps_unit[Symbol( string(i_var)  )] = unit_name
-                        maps_mode[Symbol( string(i_var)  )] = :mass_weighted
-                    elseif in(i_var, density_names)
-                        if length(mask) == 1
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ ( (dataobject.info.boxlen / res )^3 * res) .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ ( (dataobject.info.boxlen / res )^3 * res)
-                        end
-                        maps_unit[Symbol( string(i_var)  )] = unit_name
-                        maps_mode[Symbol( string(i_var)  )] = :mass_weighted
-                    elseif mode === :sum
-                        # per-pixel TOTAL of the quantity itself, not a weighted mean. A particle
-                        # has no volume, so for :mass this is the mass in the pixel and the map
-                        # sums to the mass of everything projected.
-                        qv = getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time)
-                        wv = length(mask) == 1 ? qv : qv .* select(filtered_data, :mask)
-                        h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), wv, newrange1, newrange2, closed; max_threads=max_threads)
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        maps[Symbol(i_var)] = selected_unit != 1. ? h.weights .* selected_unit : h.weights
-                        # a dispersion needs the mass-weighted MEAN of its components, not the sum
-                        if i_var in σ_deps_aa
-                            mw = length(mask) == 1 ? select(filtered_data, :mass) : select(filtered_data, :mass) .* select(filtered_data, :mask)
-                            hq = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), qv .* mw, newrange1, newrange2, closed; max_threads=max_threads)
-                            hm = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), mw, newrange1, newrange2, closed; max_threads=max_threads)
-                            μ = hq.weights ./ hm.weights      # the same division as mode=:standard
-                            σ_mean[Symbol(i_var)] = selected_unit != 1. ? μ .* selected_unit : μ
-                        end
-                        maps_unit[Symbol( string(i_var) )] = unit_name
-                        maps_mode[Symbol( string(i_var) )] = :sum
-                    else
-                        if length(mask) == 1
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time) .* select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                            h_mass = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time) .* select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                            h_mass = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ h_mass.weights .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ h_mass.weights
-                        end
-                        maps_unit[Symbol( string(i_var) )] = unit_name
-                        maps_mode[Symbol( string(i_var) )] = :mass_weighted
-                    end
-                elseif weighting == :volume
-                    if in(i_var, sd_names)
-                        if length(mask) == 1
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ (dataobject.info.boxlen / res )^2 .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ (dataobject.info.boxlen / res )^2
-                        end
-                        maps_unit[Symbol( string(i_var)  )] = unit_name
-                        maps_mode[Symbol( string(i_var)  )] = :volume_weighted
-                    elseif in(i_var, density_names)
-                        if length(mask) == 1
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :mass) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ ( (dataobject.info.boxlen / res )^3 * res) .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ ( (dataobject.info.boxlen / res )^3 * res)
-                        end
-                        maps_unit[Symbol( string(i_var)  )] = unit_name
-                        maps_mode[Symbol( string(i_var)  )] = :volume_weighted
-                    else
-                        # volume-weighted mean of an intensive quantity: Σ(q·V) / Σ(V).
-                        # Mirrors the mass-weighted branch (with :volume as the weight); needs a
-                        # :volume column, e.g. AREPO/GADGET gas cells. (The previous code deposited
-                        # Σq and divided by a volume constant — neither a mean nor conserved.)
-                        in(:volume, propertynames(filtered_data.columns)) || throw(ArgumentError(
-                            "projection (particles): weighting=:volume on '$(i_var)' needs a :volume column " *
-                            "(e.g. AREPO/GADGET gas); use weighting=:mass for particles without one."))
-                        if length(mask) == 1
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time) .* select(filtered_data, :volume), newrange1, newrange2, closed; max_threads=max_threads)
-                            h_vol = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :volume), newrange1, newrange2, closed; max_threads=max_threads)
-                        else
-                            h = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time) .* select(filtered_data, :volume) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                            h_vol = _hist2d(select(filtered_data, var_a), select(filtered_data, var_b), select(filtered_data, :volume) .* select(filtered_data, :mask), newrange1, newrange2, closed; max_threads=max_threads)
-                        end
-                        selected_unit, unit_name= getunit(dataobject, i_var, selected_vars, units, uname=true)
-                        if selected_unit != 1.
-                            maps[Symbol(i_var)] = h.weights ./ h_vol.weights .* selected_unit
-                        else
-                            maps[Symbol(i_var)] = h.weights ./ h_vol.weights
-                        end
-                        maps_unit[Symbol( string(i_var)  )] = unit_name
-                        maps_mode[Symbol( string(i_var)  )] = :volume_weighted
-                    end
-                elseif weighting == :sph
-                    # SPH-kernel deposition: smear each point over an M4 kernel instead of
-                    # depositing it. h comes from :volume for gas cells (resolving each Voronoi
-                    # cell's footprint) or from :subfind_hsml for collisionless particles —
-                    # see `_sph_smoothing_lengths` at the top of this file, including the moiré
-                    # caveat for lattice-born boundary particles. Mass-conserving either way.
-                    hs = _sph_smoothing_lengths(propertynames(filtered_data.columns),
-                                                s -> select(filtered_data, s), pixsize; α=sph_alpha,
-                                                scale=sph_scale, neighbours=sph_neighbours)
-                    xa = select(filtered_data, var_a); xb = select(filtered_data, var_b)
-                    mw = length(mask) == 1 ? select(filtered_data, :mass) :
-                                             select(filtered_data, :mass) .* select(filtered_data, :mask)
-                    selected_unit, unit_name = getunit(dataobject, i_var, selected_vars, units, uname=true)
-                    if in(i_var, sd_names)
-                        grid = _sph_deposit(xa, xb, mw, hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)      # Σmass per pixel (smoothed)
-                        sd = grid ./ pixsize^2                                          # → surface density [code]
-                        maps[Symbol(i_var)] = selected_unit != 1. ? sd .* selected_unit : sd
-                    else
-                        q   = getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time)
-                        num = _sph_deposit(xa, xb, q .* mw, hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)   # Σ(q·m·W)
-                        den = _sph_deposit(xa, xb, mw,      hs, newrange1, newrange2; max_threads=max_threads, kernel=sph_kernel)   # Σ(m·W)
-                        m   = num ./ den                                               # mass-weighted ⟨q⟩
-                        maps[Symbol(i_var)] = selected_unit != 1. ? m .* selected_unit : m
-                    end
-                    maps_unit[Symbol(string(i_var))] = unit_name
-                    maps_mode[Symbol(string(i_var))] = :sph
-                elseif weighting == :voronoi
-                    # Voronoi (nearest-generator) deposition: sample each pixel's line of sight through
-                    # the nearest mesh-generating point (its Voronoi cell). Sharp, cell-respecting; the
-                    # genuine moving-mesh field rather than an SPH blob. Axis-aligned; needs :rho.
-                    in(:volume, propertynames(filtered_data.columns)) || throw(ArgumentError(
-                        "projection (particles): weighting=:voronoi needs :rho/:volume columns (AREPO/GADGET gas)."))
-                    # Off-axis :voronoi IS supported — `is_offaxis` routes those calls to
-                    # projection_offaxis_particles long before this branch, so this only fires on a
-                    # `direction` that is not an axis at all. The old message claimed "no off-axis
-                    # yet", which was untrue and sent people to a workaround they did not need.
-                    direction in (:x, :y, :z) || throw(ArgumentError(
-                        "projection (particles): direction=:$direction is not an axis — use :x, :y or :z, " *
-                        "or give a line of sight (los=/inclination=/azimuth=) for an off-axis view."))
-                    lo, hi = direction == :z ? (zmin, zmax) : direction == :y ? (ymin, ymax) : (xmin, xmax)
-                    lo *= dataobject.boxlen; hi *= dataobject.boxlen
-                    pa = select(filtered_data, var_a); pb = select(filtered_data, var_b)
-                    plos = select(filtered_data, direction); dens = select(filtered_data, :rho)
-                    # How far a cell may legitimately reach from its generator. Cells that fill
-                    # their region reach anywhere (see `_voronoi_reach`); for the others, NOT the
-                    # equal-volume sphere radius (3V/4π)^(1/3) = 0.620·V^(1/3): a Voronoi cell is not
-                    # a sphere, and capping there discards the cell's own CORNERS. √3/2·V^(1/3) is the
-                    # centre-to-corner distance of a cube of the same volume — the furthest a point
-                    # inside a cube-like cell can be from its generator. Measured over a reach sweep
-                    # on both a space-filling box (ArepoBullet) and a cutout (TNGHalo), this is the
-                    # value that simultaneously removes the holes and best conserves mass:
-                    #   reach ×V^(1/3)   ArepoBullet holes / Σm     TNGHalo Σm
-                    #     0.620 (r_eff)      3.3 %   / 0.733          0.802
-                    #     0.866 (√3/2)       0.0 %   / 0.993          1.039   ← both best
-                    #     ∞     (no cap)     0.0 %   / 1.018          1.057
-                    Vc   = select(filtered_data, :volume)
-                    reff = _voronoi_reach(Vc, _cells_fill_region(dataobject), dataobject.boxlen)
-                    isstd = in(i_var, sd_names)
-                    vals = isstd ? dens : getvar(dataobject, i_var, filtered_db=filtered_data, center=data_centerm, direction=direction, ref_time=ref_time)
-                    if length(mask) != 1                                          # honour the particle mask
-                        mk = select(filtered_data, :mask) .> 0
-                        pa = pa[mk]; pb = pb[mk]; plos = plos[mk]; dens = dens[mk]; reff = reff[mk]; isstd || (vals = vals[mk])
-                        Vc = Vc[mk]
-                    end
-                    # Step along the ray at the scale of the STRUCTURE it crosses, not the pixel — the
-                    # same rule the off-axis path uses. Stepping at `pixsize` walks straight over whole
-                    # cells whenever cells are smaller than a pixel, and how often it does depends on
-                    # how the ray happens to line up with the mesh; on the off-axis path that showed up
-                    # as an ~8 % variation of the total with viewing angle. Half the median cell size
-                    # samples every cell the ray passes through.
-                    nlos_used = nlos === nothing ?
-                        clamp(round(Int, (hi - lo) / min(pixsize, 0.5 * median(Vc) ^ (1/3))), 1, 4096) :
-                        max(1, nlos)
-                    verbose && println("Voronoi LOS samples (nlos): ", nlos_used,
-                                       nlos === nothing ? "" : " (set by keyword)")
-                    colρ, colρv = _voronoi_los(pa, pb, plos, dens, vals, reff, newrange1, newrange2, lo, hi, nlos_used;
-                                               max_threads=max_threads)
-                    selected_unit, unit_name = getunit(dataobject, i_var, selected_vars, units, uname=true)
-                    m = isstd ? colρ : (colρv ./ colρ)                           # sd = ∫ρ dl ; intensive = ∫ρv dl / ∫ρ dl
-                    maps[Symbol(i_var)] = selected_unit != 1. ? m .* selected_unit : m
-                    maps_unit[Symbol(string(i_var))] = unit_name
-                    maps_mode[Symbol(string(i_var))] = :voronoi
-                else
-                    # particle projection supports weighting=:mass, :volume, :sph or :voronoi. The
-                    # former code had an `elseif mode == :sum` branch here, but particle projection has
-                    # no `mode` kwarg, so `mode` was undefined: any other weighting threw
-                    # UndefVarError(:mode), swallowed by the try/catch into a silent NaN map. Fail clearly.
-                    throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :mass (default), :volume, :sph, or :voronoi."))
-                end
-            catch e
-                push!(failed_projection_vars, i_var)
-                if strict_projection
-                    rethrow(e)
-                else
-                    # Include the MESSAGE, not just the type. A refusal here is usually a caller
-                    # mistake with a specific fix ("weighting=:sph needs :subfind_hsml"), and
-                    # printing only `ArgumentError` threw that guidance away.
-                    println("[Mera][projection_particles] Warning: Failed to project variable " *
-                            "'$(i_var)'. Inserting NaN map.\n  " *
-                            first(split(sprint(showerror, e), "\n")))
-                    # create placeholder NaN map
-                    if !haskey(maps, Symbol(i_var))
-                        maps[Symbol(i_var)] = fill(NaN, length1, length2)
-                    end
-                    maps_unit[Symbol( string(i_var)  )] = :unknown
-                    maps_mode[Symbol( string(i_var)  )] = :failed
-                end
-            end
-        end
-    end # for selected_vars
-    if !isempty(failed_projection_vars) && !strict_projection && verbose
-        println("[Mera][projection_particles] Summary: $(length(failed_projection_vars)) variable(s) failed during projection: $(failed_projection_vars)")
-    end
-
-
-
-    # create velocity dispersion maps, after all other maps are created
-    counter = 0
-    for ivar in selected_vars
-        counter = counter + 1
-
-        if in(ivar, σcheck)
-                try
-                    selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
-                    selected_v = σ_to_v[ivar]
-                    # Ensure dependencies exist
-                    if !(haskey(maps, selected_v[1]) && haskey(maps, selected_v[2]))
-                        throw(ErrorException("Missing velocity component maps for dispersion calculation."))
-                    end
-                    iv  = get(σ_mean, selected_v[1], maps[selected_v[1]])
-                    iv_unit = maps_unit[Symbol( string(selected_v[1])  )]
-                    iv2 = get(σ_mean, selected_v[2], maps[selected_v[2]])
-                    iv2_unit = maps_unit[Symbol( string(selected_v[2])  )]
-                    if iv_unit == iv2_unit
-                        diff_iv = iv2 .- iv .^2
-                        diff_iv[ diff_iv .< 0. ] .= 0.
-                        if iv_unit == unit_name
-                            maps[Symbol(ivar)] = sqrt.( diff_iv )
-                        elseif iv_unit == :standard
-                            maps[Symbol(ivar)] = sqrt.( diff_iv )  .* selected_unit
-                        elseif iv_unit == :km_s
-                            maps[Symbol(ivar)] = sqrt.( diff_iv )  ./ dataobject.info.scale.km_s
-                        end
-                    else
-                        if iv_unit == :km_s && unit_name == :standard
-                            iv = iv ./ dataobject.info.scale.km_s
-                        elseif iv_unit == :standard && unit_name == :km_s
-                            iv = iv .* dataobject.info.scale.km_s
-                        end
-                        if iv2_unit == :km_s && unit_name == :standard
-                            iv2 = iv2 ./ dataobject.info.scale.km_s.^2
-                        elseif iv2_unit == :standard && unit_name == :km_s
-                            iv2 = iv2 .* dataobject.info.scale.km_s.^2
-                        end
-                        diff_iv = iv2 .- iv .^2
-                        diff_iv[ diff_iv .< 0. ] .= 0.
-                        maps[Symbol(ivar)] = sqrt.( diff_iv )
-                    end
-                    maps_unit[Symbol( string(ivar)  )] = unit_name
-                catch e
-                    push!(failed_projection_vars, ivar)
-                    if strict_projection
-                        rethrow(e)
-                    else
-                        println("[Mera][projection_particles] Warning: Failed to compute velocity " *
-                                "dispersion '$(ivar)'. Inserting NaN map.\n  " *
-                                first(split(sprint(showerror, e), "\n")))
-                        maps[Symbol(ivar)] = fill(NaN, length1, length2)
-                        maps_unit[Symbol( string(ivar)  )] = :unknown
-                        maps_mode[Symbol( string(ivar)  )] = :failed
-                    end
-                end
-        end
-    end
-
-
-
-    # create radius map
-    for ivar in selected_vars
-        if in(ivar, rcheck)
-            selected_unit, unit_name= getunit(dataobject, ivar, selected_vars, units, uname=true)
-            map_R = zeros(Float64, length1, length2 );
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen / res
-
-                    y = j * dataobject.boxlen / res
-                    radius = sqrt( ((x-length1_center)  )^2 + ( (y-length2_center) )^2)
-                    map_R[i,j] = radius * selected_unit
-                end
-            end
-
-            maps[Symbol(ivar)] = map_R
-            maps_unit[Symbol( string(ivar)  )] = unit_name
-        end
-    end
-
-
-    # create ϕ-angle map
-    for ivar in selected_vars
-        if in(ivar, anglecheck)
-            map_ϕ = zeros(Float64, length1, length2 );
-            for i = 1:(length1)
-                for j = 1:(length2)
-                    x = i * dataobject.boxlen / res  - length1_center
-                    y = j * dataobject.boxlen / res  - length2_center
-                    if x > 0. && y >= 0.
-                        map_ϕ[i,j] = atan(y / x)
-                    elseif x > 0. && y < 0.
-                        map_ϕ[i,j] = atan(y / x) + 2. * pi
-                    elseif x < 0.
-                        map_ϕ[i,j] = atan(y / x) + pi
-                    elseif x==0 && y > 0
-                        map_ϕ[i,j] = pi/2.
-                    elseif x==0 && y < 0
-                        map_ϕ[i,j] = 3. * pi/2.
-                    end
-                end
-            end
-
-            maps[Symbol(ivar)] = map_ϕ
-            maps_unit[Symbol( string(ivar)  )] = :radian
-        end
-    end
-
-
-    if mera_mask_inserted # delete column :mask
-        dataobject.data = select(dataobject.data, Not(:mask))
-    end
-
-    maps_lmax = SortedDict( )
-    return PartMapsType(maps, maps_unit, maps_lmax, maps_mode, lmax, dataobject.lmin, lmax, ref_time, ranges, extent, extent_center, ratio, res, pixsize, boxlen, dataobject.scale, dataobject.info)
-
-
+    ratio = (extent[2] - extent[1]) / (extent[4] - extent[3])
+    return PartMapsType(maps, maps_unit, SortedDict(), maps_mode, lmax, dataobject.lmin, lmax, ref_time, ranges,
+                        extent, extent_center, ratio, res, pixsize, boxlen, dataobject.scale, dataobject.info)
 end
 
 
 # =====================================================================================
-#  Off-axis particle projection engine (Phase A — particle path)
+#  Off-axis particle projection: any line of sight
 # -------------------------------------------------------------------------------------
-#  Particles are points (no cell footprint), so the rotated positions are deposited with
-#  the fast CIC/NGP kernel; `binning=:overlap` (a cell-footprint mode) falls back to :cic.
-#  Mirrors the axis particle weighting semantics:
-#    weighting=:mass   → :sd/density = Σmass/(area|vol); other vars = mass-weighted average
-#    weighting=:volume → :sd = Σmass/area; density/other = Σ(...)/(pixel volume)
-#  Reuses the A1 camera basis + A2 deposit; conservative for the extensive (mass) maps.
+#  Particles are points (no cell footprint), so the rotated positions are deposited with the fast
+#  CIC/NGP kernel; `binning=:overlap` and `:exact` (cell footprints) fall back to :cic. What a map
+#  holds is decided by the same function as for a view along a box axis (`_particle_map`).
 # =====================================================================================
 function projection_offaxis_particles(dataobject, selected_vars, units, res, weighting,
                                        ranges, data_centerm, range_unit, mask,
                                        los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,
                                        boxlen, lmin, lmax, scale, ref_time, verbose, nlos=nothing, max_threads=Threads.nthreads();
-                                       thickness=nothing, thickness_unit=nothing,
-                                       offset=nothing, offset_unit=nothing,
-                                       angmom_radius=nothing, mode::Symbol=:standard,
+                                       slab, cut_center, axes_origin, angmom_radius=nothing, mode::Symbol=:standard,
                                        fov_half=nothing, sph_alpha::Real=2.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
                                        sph_scale::Real=1.0, sph_neighbours::Int=32,
                                        sph_kernel_note::AbstractString="")
 
-    sd_names      = [:sd, :Σ, :surfacedensity]
-    density_names = [:density, :rho, :ρ]
-    rcheck = [:r_cylinder, :r_sphere]; anglecheck = [:ϕ]
-    σcheck = _SIGMA_NAMES
     # Radius and angle maps stay axis-only: they describe the pixel's own geometry, and an
     # off-axis pixel is a slanted column with no single radius. Dispersions are different: each
     # is built from two ordinary getvar fields that project like any other scalar.
     for v in selected_vars
-        if v in rcheck || v in anglecheck
+        v in _PIXEL_MAPS &&
             error("projection: off-axis particle projection does not support the map-only " *
                   "variable :$v: it is a property of the pixel's own geometry, and an off-axis " *
                   "pixel is a slanted column with no single value. Use direction=:x/:y/:z.")
-        end
     end
-    σ_want = [v for v in selected_vars if v in σcheck]
-    σ_deps = isempty(σ_want) ? Symbol[] : unique(vcat((_SIGMA_TO_V[v] for v in σ_want)...))
-    σ_raw  = Dict{Symbol,Matrix{Float64}}()
     # Points have no footprint, so the two footprint kernels have nothing to integrate over and
     # fall back to :cic. That is the right physics, but it used to happen silently: a caller asking
     # for :exact got :cic and was told nothing, while the tutorial listed all four as if they
@@ -1824,22 +1558,9 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         length(mask) == npart || error("[Mera]: mask length $(length(mask)) ≠ particle count $npart")
         sel = collect(Bool.(mask))
     end
-    # A cutting plane through POINT particles catches nothing: a particle has no extent, so a
-    # zero-thickness plane is empty by construction. The useful analogue is a projection of a
-    # SLAB: `thickness` sets its depth along the line of sight and `offset` moves it, the same
-    # way `offset` moves the plane in offaxis_slice.
-    if thickness !== nothing || offset !== nothing
-        cu(u) = u === :standard ? 1.0/boxlen : getunit(dataobject.info, u)
-        zoff = offset === nothing ? 0.0 :
-               float(offset) / cu(offset_unit === nothing ? range_unit : offset_unit)
-        if thickness !== nothing
-            float(thickness) > 0 ||
-                error("projection: `thickness` must be positive; a zero-thickness slab through " *
-                      "point particles is empty by construction. Got $thickness")
-            half = 0.5 * float(thickness) / cu(thickness_unit === nothing ? range_unit : thickness_unit)
-            sel = sel .& (abs.(z_cam .- zoff) .<= half)
-        end
-    end
+    # `z_cam` is measured from the pivot, the middle of the ranges, and the slab from `center`
+    middle = sum((cut_center .- pivot) .* cam_w) * boxlen + slab.offset
+    isfinite(slab.depth) && (sel = sel .& (abs.(z_cam .- middle) .<= slab.depth / 2))
     # subregion clip on WORLD coords (px,py,pz about the sub-box-centre pivot), NOT the rotated camera
     # coords: clipping a rotated coord (x_cam/y_cam/z_cam) against an axis-aligned half-extent drops
     # in-box corner particles and silently loses mass (the same bug fixed on the hydro path). Skip an
@@ -1881,256 +1602,88 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
     grid_extent = (x0, x1, y0, y1); grid_resolution = (nx, ny)
     extent = [x0, x1, y0, y1]
 
-    xc = Float64.(x_cam[sel]); yc = Float64.(y_cam[sel])
-    massv = Float64.(getvar(dataobject, :mass)[sel])
-    ones_w = ones(Float64, length(xc))
-
-    # Line-of-sight velocity for off-axis kinematics :vlos / :σlos (code units).
-    # Negated for the same reason as in the hydro path: cam_w points toward the observer, while
-    # observational work counts a positive radial velocity as RECEDING. See projection_hydro.jl.
-    # The two in-plane components come from the same construction, along image x (cam_right) and
-    # image y (cam_up). They carry no observational sign convention, so they are not negated.
-    camvel = Dict{Symbol,Vector{Float64}}()
-    if any(v -> v in selected_vars, _CAM_KINEMATICS)
-        vx = getvar(dataobject, :vx); vy = getvar(dataobject, :vy); vz = getvar(dataobject, :vz)
-        proj(a) = Float64.((vx .* a[1] .+ vy .* a[2] .+ vz .* a[3])[sel])
-        ((:vlos  in selected_vars) || (:σlos  in selected_vars)) && (camvel[:los]  = -proj(cam_w))
-        ((:vcamx in selected_vars) || (:σcamx in selected_vars)) && (camvel[:camx] =  proj(cam_right))
-        ((:vcamy in selected_vars) || (:σcamy in selected_vars)) && (camvel[:camy] =  proj(cam_up))
-    end
-    cam_axis_of = Dict(:vlos => :los, :σlos => :los, :vcamx => :camx,
-                       :σcamx => :camx, :vcamy => :camy, :σcamy => :camy)
-    req_unit(iv) = (k = findfirst(==(iv), selected_vars);
-                    (k !== nothing && length(units) >= k) ? units[k] : :standard)
+    float64(x) = convert(Vector{Float64}, x)            # no copy of what is one already
+    xc, yc = float64(x_cam[sel]), float64(y_cam[sel])
 
     if verbose
         println("Off-axis LOS = ", round.(cam_w, digits=4), "  (binning=:", bin,
                 ", weighting=:", weighting, ")")
         println("Effective resolution: $(res)^2  →  map size: $nx x $ny")
-        weighting == :sph && _print_sph_setup(dataobject.data, _sph_kernel(sph_kernel), sph_kernel_note, pixsize;
-                                              α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
+        weighting === :sph && _print_sph_setup(dataobject.data, _sph_kernel(sph_kernel), sph_kernel_note, pixsize;
+                                               α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours)
         println()
     end
 
-    pixel_area    = pixsize^2
-    pixel_vol_fac = (boxlen / res)^3 * res          # mirrors the axis density normalisation
-    maps = SortedDict(); maps_unit = SortedDict(); maps_mode = SortedDict()
+    names  = propertynames(dataobject.data.columns)
+    stored = Dict{Symbol,Vector{Float64}}()
+    column(name) = get!(() -> float64(select(dataobject.data, name)[sel]), stored, name)
+    quantity(v)  = float64(getvar(dataobject, v, center=data_centerm, ref_time=ref_time)[sel])
 
-    # `:npart` counts how many particles fed each pixel, filled by the SAME deposit as the value.
-    # For points this is the number that matters most: a pixel holding one star has no spread, so
-    # its sigma is exactly zero, and its "mean" is that one star (Chapter on stars).
-    npart_map = (:npart in selected_vars) ? zeros(Float64, nx, ny) : nothing
-    npart_filled = Ref(false)      # `deposit` runs once per variable; the count is wanted once
-    deposit(vals, wts) = begin
-        g = zeros(Float64, nx, ny); w = zeros(Float64, nx, ny)
-        cg = (npart_map !== nothing && !npart_filled[]) ? npart_map : nothing
-        deposit_rotated_cells_to_grid!(g, w, xc, yc, vals, wts, grid_extent, grid_resolution;
-                                       binning=bin, count_grid=cg)
-        cg === nothing || (npart_filled[] = true)
-        return g, w
+    # The kernel and the nearest generator are ROTATION-INVARIANT, which is why the samplers of the
+    # box-axis view work unchanged on the camera-frame coordinates: the kernel is spherically
+    # symmetric (its projection is the same on any plane), and a rotation preserves distances. So
+    # there is no separate off-axis algorithm, only rotated inputs.
+    edges_x, edges_y = range(x0, x1, length=nx+1), range(y0, y1, length=ny+1)
+    smoothing = weighting === :sph ?
+        _sph_smoothing_lengths(names, column, pixsize; α=sph_alpha, scale=sph_scale, neighbours=sph_neighbours) : nothing
+    each = ones(Float64, length(xc))
+    function deposit_points(w; count_grid=nothing)
+        sums, counts = zeros(Float64, nx, ny), zeros(Float64, nx, ny)
+        deposit_rotated_cells_to_grid!(sums, counts, xc, yc, w, each, grid_extent, grid_resolution;
+                                       binning=bin, count_grid=count_grid)
+        return sums
+    end
+    deposit(w) = weighting === :sph ?
+        _sph_deposit(xc, yc, w, smoothing, edges_x, edges_y; max_threads=max_threads, kernel=sph_kernel) :
+        deposit_points(w)
+
+    function cells(q)
+        # Cells that fill their region reach anywhere, so the samples have to stay inside the loaded
+        # region (see `_voronoi_los`): the requested ranges cut to the data's, about the same pivot
+        # as the positions.
+        box = nothing
+        if _cells_fill_region(dataobject)
+            lower = [max(ranges[2d-1], dr[2d-1]) for d in 1:3]
+            upper = [min(ranges[2d],   dr[2d])   for d in 1:3]
+            box = (Tuple(((lower .+ upper) ./ 2 .- pivot) .* boxlen), Tuple((upper .- lower) ./ 2 .* boxlen),
+                   Tuple(Float64.(cam_right)), Tuple(Float64.(cam_up)), Tuple(Float64.(cam_w)))
+        end
+        zc = float64(z_cam[sel])
+        return _voronoi_columns(q, dataobject, xc, yc, zc, column, names, edges_x, edges_y,
+                                minimum(zc) - pixsize, maximum(zc) + pixsize; pixsize=pixsize, box=box,
+                                nlos=nlos, max_threads=max_threads, verbose=verbose)
     end
 
-    # ── footprint kernels off-axis ──────────────────────────────────────────────────────────
-    # Both are ROTATION-INVARIANT, which is why the axis-aligned samplers work unchanged on the
-    # camera-frame coordinates: the M4 kernel is spherically symmetric (its projection is the same
-    # on any plane), and a nearest-neighbour query is unaffected by rotation because a rotation
-    # preserves distances. So there is no separate off-axis algorithm — only the rotated inputs.
-    e1 = range(x0, x1, length = nx + 1)
-    e2 = range(y0, y1, length = ny + 1)
-    if weighting === :sph || weighting === :voronoi
-        cols = propertynames(dataobject.data.columns)
-        # :voronoi genuinely needs the cell volume — it is a nearest-GENERATOR rule with a reach
-        # cap of (√3/2)·V^(1/3), which has no meaning for a particle that owns no cell. :sph only
-        # needs a smoothing length, and collisionless particles can supply one via :subfind_hsml.
-        if weighting === :voronoi
-            :volume in cols || throw(ArgumentError(
-                "projection (particles): weighting=:voronoi needs a :volume column " *
-                "(AREPO/GADGET gas) — it assigns each pixel to the nearest cell GENERATOR, " *
-                "which is undefined for particles that own no cell. Use :mass or, with a " *
-                ":subfind_hsml column, :sph."))
-        end
-        Vc = :volume in cols ? Float64.(getvar(dataobject, :volume)[sel]) : Float64[]
-        if weighting === :sph
-            hs = _sph_smoothing_lengths(cols,
-                     s -> Float64.(getvar(dataobject, s)[sel]), pixsize; α=sph_alpha,
-                     scale=sph_scale, neighbours=sph_neighbours)
-            for ivar in selected_vars
-                # camera-frame velocities (:vlos, :σlos, :vcamx, …) are not getvar fields; they
-                # come from `camvel` above. Kernel-weighted by mass, like any intensive field,
-                # and the dispersion from the second moment.
-                if ivar in _CAM_KINEMATICS
-                    usym   = req_unit(ivar)
-                    vscale = usym === :standard ? 1.0 : getunit(dataobject.info, usym)
-                    q   = camvel[cam_axis_of[ivar]]
-                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
-                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
-                    m = if ivar === :vlos || ivar === :vcamx || ivar === :vcamy
-                        num ./ den
-                    else
-                        num2 = _sph_deposit(xc, yc, q .^ 2 .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
-                        sqrt.(max.(num2 ./ den .- (num ./ den) .^ 2, 0.0))
-                    end
-                    maps[ivar] = m .* vscale; maps_unit[ivar] = usym; maps_mode[ivar] = :sph
-                    continue
-                end
-                su, un = getunit(dataobject, ivar, selected_vars, units, uname=true)
-                if ivar in sd_names
-                    m = _sph_deposit(xc, yc, massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel) ./ pixel_area
-                else
-                    q   = Float64.(getvar(dataobject, ivar, center=data_centerm, ref_time=ref_time)[sel])
-                    num = _sph_deposit(xc, yc, q .* massv, hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
-                    den = _sph_deposit(xc, yc, massv,      hs, e1, e2; max_threads=max_threads, kernel=sph_kernel)
-                    m   = num ./ den
-                end
-                maps[ivar] = su != 1. ? m .* su : m
-                maps_unit[ivar] = un; maps_mode[ivar] = :sph
-            end
-        else
-            zc   = Float64.(z_cam[sel])
-            dens = Float64.(getvar(dataobject, :rho)[sel])
-            filled = _cells_fill_region(dataobject)
-            reff = _voronoi_reach(Vc, filled, boxlen)   # as on the axis path
-            # with unlimited reach, keep the samples inside the loaded region (see `_voronoi_los`):
-            # the requested ranges cut to the data's, about the same pivot as the positions
-            vbox = nothing
-            if filled
-                dr = dataobject.ranges
-                blo = [max(ranges[2d-1], dr[2d-1]) for d in 1:3]
-                bhi = [min(ranges[2d],   dr[2d])   for d in 1:3]
-                vbox = (Tuple(((blo .+ bhi) ./ 2 .- pivot) .* boxlen), Tuple((bhi .- blo) ./ 2 .* boxlen),
-                        Tuple(Float64.(cam_right)), Tuple(Float64.(cam_up)), Tuple(Float64.(cam_w)))
-            end
-            lo   = minimum(zc) - pixsize; hi = maximum(zc) + pixsize
-            # Step along the ray at the scale of the STRUCTURE it crosses, not the pixel. With
-            # dl = pixsize the ray steps over whole cells whenever the cells are smaller than a
-            # pixel, and how often it does depends on how the ray aligns with the mesh — which
-            # made the total vary by ~8 % with viewing angle. Half the median cell size keeps the
-            # integral sampling every cell it passes through.
-            dl_cell = 0.5 * median(Vc) ^ (1/3)
-            nlos_used = nlos === nothing ?
-                clamp(round(Int, (hi - lo) / min(pixsize, dl_cell)), 1, 4096) : max(1, nlos)
-            verbose && println("Voronoi LOS samples (nlos): ", nlos_used,
-                               nlos === nothing ? "" : " (set by keyword)")
-            for ivar in selected_vars
-                if ivar in _CAM_KINEMATICS                 # column-weighted mean velocity only
-                    ivar in (:vlos, :vcamx, :vcamy) || throw(ArgumentError(
-                        "projection (particles): :$ivar is not available with weighting=:voronoi; " *
-                        "use weighting=:sph or :mass for velocity dispersions."))
-                    usym   = req_unit(ivar)
-                    vscale = usym === :standard ? 1.0 : getunit(dataobject.info, usym)
-                    colρ, colρv = _voronoi_los(xc, yc, zc, dens, camvel[cam_axis_of[ivar]], reff, e1, e2,
-                                               lo, hi, nlos_used; max_threads=max_threads, box=vbox)
-                    maps[ivar] = (colρv ./ colρ) .* vscale
-                    maps_unit[ivar] = usym; maps_mode[ivar] = :voronoi
-                    continue
-                end
-                su, un = getunit(dataobject, ivar, selected_vars, units, uname=true)
-                isstd = ivar in sd_names
-                vals  = isstd ? dens :
-                        Float64.(getvar(dataobject, ivar, center=data_centerm, ref_time=ref_time)[sel])
-                colρ, colρv = _voronoi_los(xc, yc, zc, dens, vals, reff, e1, e2, lo, hi, nlos_used;
-                                           max_threads=max_threads, box=vbox)
-                m = isstd ? colρ : (colρv ./ colρ)
-                maps[ivar] = su != 1. ? m .* su : m
-                maps_unit[ivar] = un; maps_mode[ivar] = :voronoi
-            end
-        end
-        if npart_map !== nothing
-            maps[:npart] = npart_map
-            maps_unit[:npart] = :standard
-            maps_mode[:npart] = :sum
-        end
-        ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-        return PartMapsType(maps, maps_unit, SortedDict(), maps_mode, lmax, lmin, lmax, ref_time,
-                            ranges, extent, copy(extent), ratio, res, pixsize, boxlen, scale,
-                            dataobject.info,
-                            collect(cam_w), collect(cam_up), collect(cam_right), collect(float.(pivot)))
+    # The velocity along a camera axis, in code units. The one along the line of sight is negated for
+    # the same reason as in the hydro path: cam_w points toward the observer, while observational work
+    # counts a positive radial velocity as RECEDING. The two in the image plane carry no such sign.
+    function camera_velocity(v)
+        n = v in (:vlos, :σlos) ? -cam_w : v in (:vcamx, :σcamx) ? cam_right : cam_up
+        return n[1] .* column(:vx) .+ n[2] .* column(:vy) .+ n[3] .* column(:vz)
     end
 
-    for ivar in selected_vars
-        # ---- off-axis line-of-sight kinematics (mass-weighted), stars/particles ----
-        if ivar in _CAM_KINEMATICS
-            usym   = req_unit(ivar)
-            vscale = usym === :standard ? 1.0 : getunit(dataobject.info, usym)
-            vcomp  = camvel[cam_axis_of[ivar]]
-            g1, w1 = deposit(vcomp, massv)
-            if ivar === :vlos || ivar === :vcamx || ivar === :vcamy
-                m = _moments_mean(g1, w1) .* vscale
-            else
-                g2, _ = deposit(vcomp .^ 2, massv)
-                m = _moments_dispersion(g1, g2, w1) .* vscale
-            end
-            maps[ivar] = m; maps_unit[ivar] = usym; maps_mode[ivar] = :mass_weighted
-            continue
-        end
+    # The depth of the region is the path through its middle. The box of the ranges, the sphere of `fov`
+    # and the slab of `thickness` each limit it.
+    path_in_box = minimum((ranges[2k] - ranges[2k-1]) * boxlen / abs(cam_w[k]) for k in 1:3)
+    depth = min(path_in_box, 2 * something(fov_half, Inf), slab.depth)
+    # a pixel without particles holds 0 in a point map and NaN in a map of kernels or cells
+    divide = weighting === :sph ? ((sums, weights) -> sums ./ weights) : _moments_mean
+    view = _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, pixsize^2, depth)
+    maps, maps_unit, maps_mode = _particle_maps(view, dataobject, selected_vars, units, (nx, ny);
+                                                camera_velocity=camera_velocity)
 
-        # a dispersion is assembled after the loop from its two component maps
-        ivar in σcheck && continue
-
-        if ivar in sd_names
-            g, _ = deposit(ones_w, massv)            # Σ mass per pixel
-            m = g ./ pixel_area
-            mmode = weighting === :volume ? :volume_weighted : :mass_weighted
-        elseif ivar in density_names
-            g, _ = deposit(ones_w, massv)
-            m = g ./ pixel_vol_fac
-            mmode = weighting === :volume ? :volume_weighted : :mass_weighted
-        else
-            vals = Float64.(getvar(dataobject, ivar, center=data_centerm, ref_time=ref_time)[sel])
-            if weighting === :volume
-                g, _ = deposit(vals, ones_w)         # Σ value
-                m = g ./ pixel_vol_fac
-                mmode = :volume_weighted
-            elseif mode === :sum
-                # the per-pixel TOTAL of the quantity itself. A particle carries no volume, so
-                # only a sum over the particles in the pixel is meaningful: for :mass this is the
-                # mass in the pixel, and the map sums to the mass of everything projected.
-                g, _ = deposit(vals, ones_w)         # Σ value
-                m = g
-                mmode = :sum
-                # a dispersion still needs the mass-weighted mean of its components
-                if ivar in σ_deps
-                    gμ, wμ = deposit(vals, massv)
-                    μ = zeros(Float64, nx, ny)
-                    nzμ = wμ .> 0
-                    μ[nzμ] = gμ[nzμ] ./ wμ[nzμ]
-                    σ_raw[ivar] = μ
-                end
-            else
-                g, w = deposit(vals, massv)          # Σ value·mass  /  Σ mass
-                m = zeros(Float64, nx, ny)
-                nz = w .> 0
-                m[nz] = g[nz] ./ w[nz]
-                mmode = :mass_weighted
-            end
-        end
-        # raw (code-unit) component mean, for the dispersions assembled below
-        ivar in σ_deps && !haskey(σ_raw, ivar) && (σ_raw[ivar] = copy(m))
-
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
-        maps[ivar]      = selected_unit != 1.0 ? m .* selected_unit : m
-        maps_unit[ivar] = unit_name
-        maps_mode[ivar] = mmode
-    end
-
-    # ---- velocity dispersions in the BOX frame (see the hydro path for the reasoning) --------
-    for ivar in σ_want
-        c1, c2 = _SIGMA_TO_V[ivar]
-        (haskey(σ_raw, c1) && haskey(σ_raw, c2)) || continue
-        selected_unit, unit_name = getunit(dataobject, ivar, selected_vars, units, uname=true)
-        maps[ivar]      = sqrt.(max.(σ_raw[c2] .- σ_raw[c1] .^ 2, 0.0)) .* selected_unit
-        maps_unit[ivar] = unit_name
-        maps_mode[ivar] = :mass_weighted
+    # `:npart` counts how many particles fed each pixel, with the same stencil as the values. For
+    # points this is the number that matters most: a pixel holding one star has no spread, so its
+    # sigma is exactly zero, and its "mean" is that one star (Chapter on stars).
+    if :npart in selected_vars
+        maps[:npart] = zeros(Float64, nx, ny); maps_unit[:npart] = :standard; maps_mode[:npart] = :sum
+        deposit_points(each; count_grid=maps[:npart])
     end
 
     ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-    if npart_map !== nothing
-        maps[:npart] = npart_map
-        maps_unit[:npart] = :standard
-        maps_mode[:npart] = :sum
-    end
+    cextent = _centred_extent(extent, axes_origin, pivot, boxlen, cam_right, cam_up)
     return PartMapsType(maps, maps_unit, SortedDict(), maps_mode, lmax, lmin, lmax, ref_time,
-                        ranges, extent, copy(extent), ratio, res, pixsize, boxlen, scale,
+                        ranges, extent, cextent, ratio, res, pixsize, boxlen, scale,
                         dataobject.info,
-                        collect(cam_w), collect(cam_up), collect(cam_right), collect(float.(pivot)))
+                        collect(cam_w), collect(cam_up), collect(cam_right), collect(float.(cut_center)))
 end

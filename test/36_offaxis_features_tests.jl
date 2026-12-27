@@ -22,7 +22,7 @@ maps_mode_of(m, v) = m.maps_mode[v]
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (10.,1.), :linear, 5)   # reversed (count path)
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (5.,5.),  :linear, 5)   # lo == hi (count path)
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (1.,Inf), :linear, 5)   # non-finite explicit range
-    @test_throws ArgumentError Mera._resolve_binsize(-1.0, nothing, :standard, :linear)  # negative binsize
+    @test_throws ArgumentError Mera._resolve_binsize(-1.0, nothing, :r, :standard, :linear)  # negative binsize
     # non-finite DATA is dropped (not a crash) on the auto-range path
     e = Mera._bin_edges([1.0, NaN, 3.0, Inf], nothing, :linear, 4)
     @test length(e) == 5 && first(e) ≈ 1.0 && last(e) ≈ 3.0
@@ -120,6 +120,34 @@ end
         # :none weighting = equal cells (the count-weighted mean)
         pn = profile(gas, :r_cylinder, :T; weight=:none, nbins=10, center=[:bc], range_unit=:kpc, xunit=:kpc)
         @test all(isfinite, pn.mean[pn.count .> 0])
+    end
+
+    @testset "profile: the unit of the summed weight" begin
+        kw = (center=[:bc], xunit=:kpc, nbins=10, geometry=:spherical, cumulative=:forward)
+        Msol = gas.info.scale.Msol
+        code = profile(gas, :r_sphere; kw...)
+        @test code.weight_unit === :standard
+        # without a yvar the sum is the result, so `unit` is its unit, as weight_unit always is
+        for p in (profile(gas, :r_sphere; unit=:Msol, kw...), profile(gas, :r_sphere; weight_unit=:Msol, kw...))
+            @test p.weight_unit === :Msol
+            @test p.sum ≈ code.sum .* Msol && p.cumsum ≈ code.cumsum .* Msol && p.density ≈ code.density .* Msol
+        end
+        # with a yvar, `unit` belongs to it and leaves the sum alone
+        t = profile(gas, :r_sphere, :T; unit=:K, kw...)
+        @test t.weight_unit === :standard && t.sum ≈ code.sum
+        t2 = profile(gas, :r_sphere, [:T]; unit=:K, weight_unit=:Msol, kw...)
+        @test t2.weight_unit === :Msol && t2.sum ≈ code.sum .* Msol
+        @test t2.fields.T.mean ≈ t.mean nans=true
+        @test profile(gas, :r_sphere; weight=:none, unit=:Msol, kw...).weight_unit === :count
+        @test profile(gas, :r_sphere; weight=getvar(gas, :mass), kw...).weight_unit === :unknown
+        # no unit of a mass, meant for the axis: the sum stays as it is, and Mera says so once
+        Mera.reset_hints()
+        said = mktemp() do path, io
+            p = redirect_stdout(() -> profile(gas, :rho; unit=:nH, nbins=10), io); flush(io)
+            @test p.unit === p.weight_unit === :standard && p.sum == profile(gas, :rho; nbins=10).sum
+            read(path, String)
+        end
+        @test occursin("xunit=:nH", said)
     end
 
     @testset "profile from a projected 2D map" begin
@@ -459,7 +487,7 @@ end
             p = profile(gas, :r_cylinder; binsize=0.5, xrange=(0,20), rk...)
             @test all(isapprox.(diff(p.edges)[1:end-1], 0.5; atol=1e-9))            # uniform width
             @test isapprox(p.edges[1], 0.0; atol=1e-9) && isapprox(p.edges[end], 20.0; atol=1e-9)
-            pl = profile(gas, :rho; scale=:log, binsize=0.25, unit=:nH)
+            pl = profile(gas, :rho; scale=:log, binsize=0.25, xunit=:nH)
             @test all(isapprox.(diff(log10.(pl.edges))[1:end-1], 0.25; atol=1e-9))   # dex step
             @test_throws ArgumentError profile(gas, :r_cylinder; scale=:equal, binsize=0.5, rk...)
             pt = profile(gas, :r_cylinder; binsize=(500,:pc), xrange=(0,20), rk...)
@@ -602,6 +630,17 @@ end
         # info form loads + projects; off-axis (needs angular momentum → velocities) works via full read
         me = project(info, :sd, :Msol_pc2; direction=:edgeon, verbose=false)
         @test me isa Mera.AMRMapsType && haskey(me.maps, :sd)
+        # `axis` alone: the view down the spin axis, for project, projection, slice and volumerender
+        view = (axis=:angmom, center=[:bc], res=64, verbose=false)
+        face = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=[:bc], res=64, verbose=false, show_progress=false)
+        @test projection(gas, :sd, :Msol_pc2; view..., show_progress=false).maps[:sd] ≈ face.maps[:sd]
+        @test project(info, :sd, :Msol_pc2; view...).maps[:sd] ≈ face.maps[:sd]
+        @test slice(gas, :rho; view...).los ≈ face.los
+        @test volumerender(gas, :rho; axis=:angmom, center=[:bc], res=32, verbose=false).los ≈ face.los
+        # the weighting needs its own variable; pxsize sets the pixels
+        w = (weighting=[:T, missing], center=[:bc], verbose=false)
+        @test project(info, :rho, :nH; w..., res=64).maps[:rho] == projection(gas, :rho, :nH; w..., res=64, show_progress=false).maps[:rho]
+        @test project(info, :sd; pxsize=[2., :kpc], verbose=false).pixsize * info.scale.kpc ≤ 2
         # path+output one-call form, with the smart capped auto-resolution (= min(2^lmax, 1024))
         mp = project(dc.path, dc.output, :sd, :Msol_pc2; direction=:z, verbose=false)
         @test size(mp.maps[:sd]) == (min(2^info.levelmax, 1024), min(2^info.levelmax, 1024))
@@ -1118,7 +1157,7 @@ end
         # gas mass in the margin is outside the star frame: cutting it off warns
         @test_logs (:warn, r"dropped") matchframe(g, s)
         @test_logs matchframe(s, g)
-        shifted = deepcopy(s); shifted.extent .+= s.pixsize / 2
+        shifted = deepcopy(s); shifted.extent .+= s.pixsize / 2; shifted.cextent .+= s.pixsize / 2
         @test_throws ArgumentError matchframe(shifted, g)        # half a pixel apart
         coarse = projection(fpart, :sd, :Msol_pc2; kw..., pxsize=[0.4, :kpc])
         @test_throws ArgumentError matchframe(coarse, g)          # other pixel size

@@ -119,8 +119,8 @@ particles = getparticles(info);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-27T05:16:54.083
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:04:54.583
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -151,7 +151,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -159,17 +159,17 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get particle data: 2026-09-27T05:16:57.952
-Using threaded processing with 8 threads
+[Mera]: Get particle data: 2026-12-26T14:04:56.270
+Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Processing 640 CPU files using 8 threads
+Processing 640 CPU files using 4 threads
 Mode: Threaded processing
-Combining results from 8 thread(s)...
+Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -223,6 +223,7 @@ further possibilities: :rho, :density, :ρ
 :mass, :cellsize, :freefall_time
 :ncell  (how many cells fed each pixel, off-axis)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :t, :Temp, :Temperature with p/rho
 ==================[particles]:==================
         all the non derived  vars:
@@ -294,7 +295,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:07.390
+[Mera]: 2026-12-26T14:05:00.232
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -315,7 +316,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:08.171
+[Mera]: 2026-12-26T14:05:01.077
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -334,7 +335,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:08.306
+[Mera]: 2026-12-26T14:05:01.100
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -355,7 +356,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:08.965
+[Mera]: 2026-12-26T14:05:01.859
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -382,7 +383,7 @@ proj1_x = projection(particles, [:sd], units=[:Msol_pc2], lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:09.114
+[Mera]: 2026-12-26T14:05:02.051
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -407,7 +408,7 @@ proj1_z = projection(particles, [:sd, :vx], units=[:Msol_pc2, :km_s], lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:09.169
+[Mera]: 2026-12-26T14:05:02.079
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -432,7 +433,7 @@ proj1_z = projection(particles, [:sd, :vx], [:Msol_pc2, :km_s], lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:09.972
+[Mera]: 2026-12-26T14:05:02.248
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -456,7 +457,7 @@ projvel_z = projection(particles, [:vx, :vy, :vz], :km_s, lmax=9,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:10.026
+[Mera]: 2026-12-26T14:05:02.309
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -633,7 +634,7 @@ println("map total / msum = ",
 ```
 
 ```
-map total / msum = 0.999999999999999
+map total / msum = 0.9999999999999992
 ```
 
 ## Plot Maps with PyPlot
@@ -659,7 +660,7 @@ cmap2 = ColorMap(reverse(ColorSchemes.roma.colors))
 ```
 
 ```
-ColorMap "cm_9039267583110145682"
+ColorMap "cm_16018399001497903098"
 ```
 
 ```julia
@@ -760,7 +761,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :σz, :ekin],
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:20.889
+[Mera]: 2026-12-26T14:05:20.276
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -828,7 +829,7 @@ usedmemory(proj_z);
 ```
 
 ```
-Memory used: 4.918 MB
+Memory used: 4.981 MB
 ```
 
 ```julia
@@ -882,7 +883,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :ϕ, :r_cylinder, :vr_cylin
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:23.340
+[Mera]: 2026-12-26T14:05:23.520
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -899,7 +900,7 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   => [14.0758 14.0427 … 14.1201 14.1534; 14.0427 14.0096 … 14.087…
+  :r_cylinder   => [14.12 14.0869 … 14.12 14.1532; 14.0869 14.0537 … 14.0869 14…
   :sd           => [0.0 0.0 … 0.0 0.0; 0.0 0.0 … 0.0 0.0; … ; 0.0 0.0 … 0.0 0.0…
   :v            => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :v2           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
@@ -916,7 +917,7 @@ DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
   :σx           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σy           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σϕ_cylinder  => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
-  :ϕ            => [3.92699 3.92463 … 2.35306 2.35073; 3.92935 3.92699 … 2.3507…
+  :ϕ            => [3.92699 3.92464 … 2.35619 2.35385; 3.92934 3.92699 … 2.3538…
 ```
 
 ```julia
@@ -1016,7 +1017,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:25.603
+[Mera]: 2026-12-26T14:05:26.078
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1037,25 +1038,25 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 19 entries:
-  :sd           => [3.6988e-5 6.11725e-5 … 2.84523e-5 4.26785e-6; 0.000146885 8…
-  :v            => [215.727 217.893 … 213.689 211.398; 211.909 214.371 … 215.29…
-  :v2           => [10.8327 11.0472 … 10.6218 10.3945; 10.4511 10.6909 … 10.782…
-  :vr_cylinder  => [-4.97035 9.83744 … 0.326624 -5.23378; -8.36334 3.71396 … 7.…
-  :vr_cylinder2 => [0.0231364 0.0346302 … 0.0196151 0.0344127; 0.0339309 0.0312…
-  :vx           => [2.38824 2.13472 … -2.30736 -2.28246; 2.4166 2.28742 … -2.49…
-  :vx2          => [5.71099 4.56492 … 5.33794 5.23511; 5.844 5.24859 … 6.2532 6…
-  :vy           => [-2.25778 -2.54366 … -2.29652 -2.26901; -2.14059 -2.32778 … …
-  :vy2          => [5.12035 6.48209 … 5.28291 5.15929; 4.60593 5.44099 … 4.5285…
-  :vz           => [-0.032174 0.00624848 … -0.0229633 0.00636579; -0.0269481 -0…
-  :vz2          => [0.00140393 0.000219812 … 0.000962049 0.000127987; 0.0011519…
-  :vϕ_cylinder  => [215.479 217.553 … 213.481 211.046; 211.546 214.042 … 214.91…
-  :vϕ_cylinder2 => [10.8082 11.0124 … 10.6012 10.36; 10.416 10.6583 … 10.7443 1…
-  :σ            => [6.62266 5.19183 … 3.45808 2.9201; 5.96424 4.11213 … 3.61926…
-  :σr_cylinder  => [8.64782 7.22072 … 9.17826 10.9812; 8.71558 10.9816 … 10.005…
-  :σx           => [5.59831 5.83217 … 7.77318 10.4683; 4.16244 8.36784 … 6.5268…
-  :σy           => [9.89835 7.14297 … 6.19364 6.84324; 10.118 9.82426 … 9.42142…
-  :σz           => [1.25926 0.88166 … 1.36727 0.613275; 1.35303 2.02241 … 1.188…
-  :σϕ_cylinder  => [6.7421 5.02267 … 3.52611 2.97303; 6.19423 4.23835 … 3.69795…
+  :sd           => [0.0 0.0 … 0.0 0.0; 0.0 5.83272e-5 … 3.41428e-5 4.26785e-6; …
+  :v            => [NaN NaN … NaN NaN; NaN 213.881 … 213.534 211.398; … ; NaN 2…
+  :v2           => [NaN NaN … NaN NaN; NaN 10.6476 … 10.6063 10.3945; … ; NaN 1…
+  :vr_cylinder  => [NaN NaN … NaN NaN; NaN -6.42026 … 1.19703 -5.23378; … ; NaN…
+  :vr_cylinder2 => [NaN NaN … NaN NaN; NaN 0.0244198 … 0.0177116 0.0344127; … ;…
+  :vx           => [NaN NaN … NaN NaN; NaN 2.39373 … -2.31397 -2.28246; … ; NaN…
+  :vx2          => [NaN NaN … NaN NaN; NaN 5.73515 … 5.36678 5.23511; … ; NaN 5…
+  :vy           => [NaN NaN … NaN NaN; NaN -2.21121 … -2.28701 -2.26901; … ; Na…
+  :vy2          => [NaN NaN … NaN NaN; NaN 4.91121 … 5.23855 5.15929; … ; NaN 5…
+  :vz           => [NaN NaN … NaN NaN; NaN -0.030155 … -0.0233001 0.00636579; ……
+  :vz2          => [NaN NaN … NaN NaN; NaN 0.0011944 … 0.00101321 0.000127987; …
+  :vϕ_cylinder  => [NaN NaN … NaN NaN; NaN 213.619 … 213.344 211.046; … ; NaN 2…
+  :vϕ_cylinder2 => [NaN NaN … NaN NaN; NaN 10.6219 … 10.5876 10.36; … ; NaN 10.…
+  :σ            => [NaN NaN … NaN NaN; NaN 6.39293 … 3.44106 2.9201; … ; NaN 1.…
+  :σr_cylinder  => [NaN NaN … NaN NaN; NaN 7.98676 … 8.6446 10.9812; … ; NaN 12…
+  :σx           => [NaN NaN … NaN NaN; NaN 4.73201 … 7.27665 10.4683; … ; NaN 6…
+  :σy           => [NaN NaN … NaN NaN; NaN 9.67567 … 5.90661 6.84324; … ; NaN 6…
+  :σz           => [NaN NaN … NaN NaN; NaN 1.10718 … 1.42212 0.613275; … ; NaN …
+  :σϕ_cylinder  => [NaN NaN … NaN NaN; NaN 6.52183 … 3.50055 2.97303; … ; NaN 1…
 ```
 
 ```julia
@@ -1153,7 +1154,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:27.084
+[Mera]: 2026-12-26T14:05:27.816
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1179,7 +1180,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:27.282
+[Mera]: 2026-12-26T14:05:28.059
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1311,7 +1312,7 @@ proj_x = projection(particles, :age, :Myr, mask=mask,
 ```
 
 ```
-[Mera]: 2026-09-27T05:17:29.912
+[Mera]: 2026-12-26T14:05:31.090
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1320,7 +1321,7 @@ Effective resolution: 256^2
 Pixel size: 187.5 [pc]
 Simulation min.: 46.875 [pc]
 :mask provided by function
-[Mera]: 2026-09-27T05:17:30.521
+[Mera]: 2026-12-26T14:05:31.759
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]

@@ -19,8 +19,9 @@
 Result of [`quicklook`](@ref). Fields: `info`, `levelmin`, `levelmax`, `lmax_used`
 (level actually read, `nothing` for a header-only call), `ncells` (cells read),
 `sampled` (true ⇒ coarse/partial ⇒ estimates are approximate), `maps` (a `NamedTuple`
-of surface-density projections: gas `x, y, z`, face-on `stars`/`dm` when particles are present,
-plus a face-on magnetic-field map `bmag` (μG) on an MHD run, or `nothing`), `phase` (the ρ–T
+of surface-density projections: gas `x, y, z`, and with particles `stars` and `dm` face-on and
+`stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the
+ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T
 histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot
 budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary`
 (a `NamedTuple` of facts + estimates).
@@ -59,15 +60,9 @@ const _QL_CMAP = Dict(:z => :viridis, :x => :viridis, :y => :viridis,
                       :dm => :cividis, :dm_x => :cividis, :dm_y => :cividis, :phase => :roma,
                       :bmag => :plasma, :xHII => :cividis)
 
-# choose the level to read so the predicted leaf-cell count stays within `budget`;
-# full resolution if it already fits, else the coarse levels (levelmin .. levelmin+2).
-# Estimate the leaf-cell count from the hydro files on disk.
-#
-# RAMSES puts no leaf-cell total in the info file. `ngrid_current` looks like one but is not: it
-# reads 21305 on a 640-CPU MW run and 25604 on a small spiral run whose true size is ~100x smaller,
-# so it carries almost no signal about how big a read will be. The bytes on disk do: 2.87 GB of
-# hydro versus 0.04 GB for those same two runs. Dividing by nvarh*8 lands within a small factor of
-# the leaf count, which is all a budget decision needs. Costs one stat per CPU file, no read.
+# Estimate the leaf-cell count from the hydro files on disk, for outputs without a RAMSES header
+# (see _cells_by_level): the bytes divided by nvarh*8 lie within a small factor of it. Costs one
+# stat per file, no read.
 function _quicklook_cells_ondisk(info)
     dir = dirname(info.fnames.hydro)
     stem = basename(info.fnames.hydro)                      # e.g. "hydro_00300."
@@ -112,13 +107,6 @@ function _display_units(info)
             density=(D..., sc.nH > 0 ? f(D[1]) / sc.nH : 1.0), sigma=S, bfield=B)
 end
 
-# Where the structure of a periodic box lies, for `periodic_recenter`. The weight of a cell is how far
-# its density is from the typical (median) value, times its volume, so a blast, a halo or a sink's
-# surroundings count and the uniform background does not. Along each periodic axis the position is
-# the circular mean of the cells (a blast split over the box corners averages to the corner, not to
-# the middle). The maps move only when that point is well defined (the cells agree on it: mean
-# resultant length ≥ 0.5) and more than an eighth of the box away from the middle on some axis.
-# Returns the centre in code length (the box middle on axes that stay), or `nothing`.
 # what the run's namelist says about the boundaries; readers of other codes do not set it, or
 # leave a blank symbol
 function _boundaries(info)
@@ -126,6 +114,13 @@ function _boundaries(info)
     return b in (:periodic, :nonperiodic, :mixed) ? b : :unknown
 end
 
+# Where the structure of a periodic box lies, for `periodic_recenter`. The weight of a cell is how far
+# its density is from the typical (median) value, times its volume, so a blast, a halo or a sink's
+# surroundings count and the uniform background does not. Along each periodic axis the position is
+# the circular mean of the cells (a blast split over the box corners averages to the corner, not to
+# the middle). The maps move only when that point is well defined (the cells agree on it: mean
+# resultant length ≥ 0.5) and more than an eighth of the box away from the middle on some axis.
+# Returns the centre in code length (the box middle on axes that stay), or `nothing`.
 function _quicklook_shift(gas, info)
     _boundaries(info) === :unknown && return nothing      # no namelist: periodicity is not known
     ax = periodic_axes(info.namelist_content)
@@ -164,25 +159,34 @@ function _qnum(x)
     return isinteger(v) && abs(v) >= 1 ? string(Int(v)) : string(v)
 end
 
-function _quicklook_level(info, budget::Int)
-    est = _quicklook_cells_ondisk(info)
-    if est === nothing                                       # no hydro files to measure
-        return info.levelmax, false
-    end
-    est <= budget && return info.levelmax, false             # whole output fits → read it exactly
-    # Cell counts roughly octuple per level, so drop levels until the estimate fits, and take the
-    # finest one that does.
-    for l in (info.levelmax - 1):-1:info.levelmin
-        est * 8.0^(l - info.levelmax) <= budget && return l, true
-    end
-    return info.levelmin, true
+# The cells that a read down to each level from levelmin to levelmax gives: counted in the header of a
+# RAMSES output, else estimated from the size of the files, with an eighth for each level left out and
+# never fewer than the base grid. `nothing` when there are no files to measure.
+function _cells_by_level(info)
+    levels  = info.levelmin:info.levelmax
+    counted = _cells_upto(info)
+    counted === nothing || return [counted[min(l, end)] for l in levels]
+    all_levels = _quicklook_cells_ondisk(info)
+    all_levels === nothing && return nothing
+    base = 2.0^(info.ndim * info.levelmin)
+    return [round(Int, max(base, all_levels / 2.0^(info.ndim * (info.levelmax - l)))) for l in levels]
 end
 
-# star / dark-matter selection masks for a particle object. The NEW RAMSES particle format carries a
-# `family` column — the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other) — so cloud,
-# debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
-# has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
-# The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
+# All leaf cells of the output, `nothing` where no header counts them.
+function _cells_in_output(info)
+    cells = _cells_upto(info)
+    return cells === nothing ? nothing : last(cells)
+end
+
+# The level to read, so that the number of cells stays within `budget`, and whether that leaves out
+# finer levels: everything if it fits, else the finest level that does.
+function _quicklook_level(info, budget::Int)
+    cells = _cells_by_level(info)
+    (cells === nothing || last(cells) <= budget) && return info.levelmax, false
+    fits = something(findlast(<=(budget), cells), 1)
+    return info.levelmin + fits - 1, true
+end
+
 # the particles that are gas: those with a valid size of their own (:hsml or :volume)
 function _particle_gas_mask(p)
     t = getfield(p, :data); cols = propertynames(t.columns)
@@ -193,28 +197,36 @@ function _particle_gas_mask(p)
     return mask
 end
 
+# star / dark-matter selection masks for a particle object. The NEW RAMSES particle format carries a
+# `family` column, the canonical type (1=DM, 2=star, 3=cloud/sink, 4=debris, 5=other), so cloud,
+# debris, sinks and tracers are not misbucketed; use it when present. The LEGACY format (pversion=0)
+# has no family column, so fall back to the birth convention (birth≠0 ⇒ star, birth==0 ⇒ DM).
+# The star and dark-matter `family` values per code come from `_family_codes` (reader_interface.jl).
+# A run that never formed stars may store no birth times either: then all particles are dark matter.
 function _star_dm_masks(p)
-    cols = propertynames(getfield(p, :data).columns)
+    t = getfield(p, :data); cols = propertynames(t.columns)
     if :family in cols
-        fam = getvar(p, :family)
+        fam = select(t, :family)
         fc = _family_codes(p.info)
         return (in(fc.stars).(fam), in(fc.dm).(fam))   # RAMSES tracers are family ≤ 0 (see _tracer_count)
+    elseif !(:birth in cols)
+        return (falses(length(t)), trues(length(t)))
     else
-        b = getvar(p, :birth)
+        b = select(t, :birth)
         return (b .!= 0.0, b .== 0.0)
     end
 end
 
-# global snapshot budget — gas mass (from hydro) plus, when a particle object `p` is given, the
-# stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime
-# mean). Particle masses/SFR are exact (all particles read); gas mass follows the hydro read.
-# `pscale` (= 1/subsample-fraction) scales the extensive particle quantities up to whole-snapshot
-# estimates when the particles were read as a subsample (pscale = 1 ⇒ exact, full read).
 # tracer particles: RAMSES families 0 (gas tracers) to -5; they carry no mass of their own. Other
 # formats use the family column differently (GADGET: the PartType, 0 = gas), so only RAMSES counts.
 _tracer_count(p) = (p.info.simcode == "RAMSES" && :family in propertynames(getfield(p, :data).columns)) ?
                    count(<=(0), getvar(p, :family)) : 0
 
+# global snapshot budget: gas mass (from hydro) plus, when a particle object `p` is given, the
+# stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime
+# mean). Particle masses/SFR are exact (all particles read); gas mass follows the hydro read.
+# `pscale` (= 1/subsample-fraction) scales the extensive particle quantities up to whole-snapshot
+# estimates when the particles were read as a subsample (pscale = 1 ⇒ exact, full read).
 function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
     base = (gas_mass_Msol=gas_mass_Msol, stellar_mass_Msol=nothing, dm_mass_Msol=nothing,
             n_stars=0, n_dm=0, n_tracers=0, sfr10=nothing, sfr100=nothing, sfr_mean=nothing,
@@ -222,12 +234,8 @@ function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
     p === nothing && return base
     star, dm = _star_dm_masks(p)
     m = getvar(p, :mass, :Msol)
-    # sfr_snapshot rebuilds birth masses from RAMSES's :birth column and an eta_sn from the run's
-    # namelist. Neither exists outside RAMSES, and asking for them turned quicklook into an error
-    # on every particle-based code. Masses and counts work everywhere, so report those and leave
-    # the star-formation rate empty when it cannot be computed.
-    cols = propertynames(getfield(p, :data).columns)
-    sm = (:birth in cols) ? sfr_snapshot(p; windows=[10.0, 100.0]) : nothing
+    # masses and counts work for every code, the star formation rate needs the formation times
+    sm = _has_formation_times(p) ? sfr_snapshot(p; windows=[10.0, 100.0]) : nothing
     return (gas_mass_Msol=gas_mass_Msol,
             stellar_mass_Msol=sum(m[star])*pscale, dm_mass_Msol=sum(m[dm])*pscale,
             n_stars=round(Int, count(star)*pscale), n_dm=round(Int, count(dm)*pscale),
@@ -239,7 +247,7 @@ function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
 end
 
 """
-    quicklook(output; path=".", budget=2_000_000, read=true, res=256, lmax=nothing,
+    quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
               particle_subsample=1.0, datatypes=[:hydro,:stars,:dm], directions=[:z,:x,:y],
               verbose=true) -> QuickLookResult
 
@@ -264,8 +272,10 @@ and progress is printed as it goes. `budget` and `lmax` reduce the cells taken f
 not the number of files opened; only a spatial range does that, by skipping the CPU domains that
 fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
 
-* `budget` — cell-count cap; if the full output is predicted larger, only coarse levels are read and
-  the result is flagged `sampled=true` (estimates labelled APPROXIMATE). `lmax` overrides the choice.
+* `budget` — the most cells to read. If the full output has more, only the levels that stay within it
+  are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled
+  APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes
+  it is estimated from the size of the files. `lmax` overrides the choice.
 * `read=false` — header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
 * `res` — pixel size of the quick map.
 * `datatypes` — which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are
@@ -280,10 +290,11 @@ fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
   and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
 * sinks — when the output has a sink catalogue, the dashboard gives their number and mass and the
   plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
-* `particle_subsample` — for **very large particle runs**, read only ~this fraction of the particle
-  CPU files (e.g. `0.1`); RAMSES balances ~equal particles per CPU, so this reads ~that fraction of
-  particles (skipping whole files → cuts I/O & memory). The particle census, masses and SFR are then
-  scaled up by 1/fraction and flagged approximate. (Gas is bounded separately by `budget`/`lmax`.)
+* `particle_subsample`: for very large runs, read only this fraction of the particle files, e.g. `0.1`
+  for every tenth one. That saves time and memory. The numbers of particles, their masses and the SFR
+  are then scaled up and marked as estimates. Each file holds one part of the box, so the estimate is
+  rough: in a run with few files, or with all its stars in one galaxy, it can be off by a large factor.
+  (Gas is bounded separately by `budget`/`lmax`.)
 
 When a particle file is present, the budget includes the stellar and dark-matter mass and the current
 star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@ref)); these are exact
@@ -303,11 +314,12 @@ you have not seen before.
 `X_frac` and `mu` set the gas composition used for `:nH` and temperatures, as in
 [`setcomposition!`](@ref); by default the run's own values are kept.
 """
-function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
+function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
                    read::Bool=true, res::Int=256, lmax=nothing, particle_subsample::Real=1.0,
                    datatypes::Vector{Symbol}=[:hydro, :stars, :dm],
                    directions::Vector{Symbol}=[:z, :x, :y], verbose::Bool=true,
                    X_frac::Union{Real,Nothing}=nothing, mu::Union{Real,Nothing}=nothing, kwargs...)
+    verbose = checkverbose(verbose)
     t0 = time()
     # Extra keywords reach getinfo. A format that does not record its unit constants (PLUTO,
     # AMReX) takes them as keywords, and without this quicklook could only ever report that
@@ -317,8 +329,8 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     # the dashboard reported nH and T from the defaults while the rest of the session used something
     # else. Take the composition here too.
     if X_frac !== nothing || mu !== nothing
-        xf = X_frac === nothing ? 0.76 : X_frac
-        setcomposition!(info; X_frac=xf, mu = mu === nothing ? 1/xf : mu)
+        X = something(X_frac, _hydrogen_fraction(info))
+        setcomposition!(info; X_frac=X, mu=something(mu, 1/X))
     end
     sc = info.scale
     du = _display_units(info)
@@ -331,8 +343,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     finest_pc = has_grid ? info.boxlen / 2.0^info.levelmax * sc.pc : nothing
     # particle census — header-only (no data read), available even when read=false. The total is the
     # sum of the per-family counts (Nstars/Ndm/Nsinks): `part_info.Npart` is not reliably populated
-    # in all formats, but the family counts are. (There is no reliable header-only TOTAL cell count —
-    # `grid_info.ngrid_current` is not the leaf-cell total — so cells are reported from the read.)
+    # in all formats, but the family counts are.
     pf = info.part_info; hp = info.particles
     nstars = hp ? pf.Nstars : 0; ndm = hp ? pf.Ndm : 0; nsinks = hp ? pf.Nsinks : 0
     # physical time: for a cosmological run info.time is CONFORMAL time (negative, not an age), so use
@@ -342,6 +353,7 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     facts = (output=output, simcode=info.simcode, units=du, box_kpc=info.boxlen*sc.kpc,
              levelmin=info.levelmin, levelmax=info.levelmax, finest_cell_pc=finest_pc,
              ncpu=info.ncpu, ndim=info.ndim, nvarh=info.nvarh, has_grid=has_grid,
+             ncells_total=_cells_in_output(info),
              time_Myr=time_Myr, redshift=z,
              box_comoving_Mpc = cosmo ? info.boxlen * sc.Mpc / info.aexp : nothing,
              npart = nstars + ndm + nsinks, nstars = nstars, ndm = ndm, nsinks = nsinks)
@@ -424,9 +436,8 @@ function quicklook(output::Int; path::String=".", budget::Int=2_000_000,
     end
 
     # --- particles (read once, when wanted & present): budget + face-on stellar / dark-matter Σ maps.
-    # For very large particle runs, `particle_subsample < 1` reads only ~that fraction of CPU files
-    # (skipping whole files → cuts I/O & memory); extensive quantities are then scaled up by 1/fraction
-    # and flagged approximate (RAMSES balances ~equal particles per CPU, so the estimate is unbiased).
+    # For very large particle runs, `particle_subsample < 1` reads only that fraction of the files, which
+    # saves time and memory; numbers, masses and rates are then scaled up and marked as estimates.
     parts = nothing
     gas_in_particles = want.hydro && !info.hydro       # GADGET, AREPO: the gas is a particle type
     if info.particles && (want.stars || want.dm || gas_in_particles)
@@ -576,6 +587,7 @@ function _quicklook_print(s, t0)
             (grid ? "      levels $(s.levelmin)–$(s.levelmax)  (finest $(show(s.finest_cell_pc, Lc)))" : ""))
     grid && println("│ grid       : ndim $(s.ndim) · ncpu $(s.ncpu) · nvarh $(s.nvarh)" *
                     (g(:boundaries) in (:periodic, :nonperiodic, :mixed) ? " · $(s.boundaries) box" : ""))
+    g(:ncells_total) !== nothing && println("│ cells      : $(s.ncells_total) in all levels")
     g(:map_center_code) !== nothing &&
         println("│ maps       : shifted across the periodic box to centre the structure")
     println("│ time       : $(show(s.time_Myr, Tu))" *
@@ -635,10 +647,10 @@ end
     quicklookplot(q::QuickLookResult; kwargs...) -> Makie.Figure
 
 Render a [`QuickLookResult`](@ref) as a multi-panel dashboard that adapts to what was read: gas
-surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), face-on stellar and
-dark-matter surface density when particles are present, the ρ–T phase diagram, and a text census
-(cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; colormaps are the
-colorblind-safe viridis/inferno. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the
+surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), stellar and
+dark-matter surface density along the same axes when particles are present, the ρ–T phase diagram,
+and a text census (cells, particles, masses, SFR, ranges). Panels fill a tight 3-column grid; every
+panel has a colormap that is safe for colour-blind readers. Needs a Makie backend loaded (`using CairoMakie` or `GLMakie`); the
 figure is returned, so save it with `Makie.save("ql.png", fig)`.
 
 ```julia

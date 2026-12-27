@@ -42,7 +42,7 @@ function _composition_notice(info, verbose::Bool)
     verbose || return nothing
     try
         mu = info.scale.K / info.scale.T_mu
-        X  = info.scale.nH / (info.unit_d / info.constants.mH)
+        X  = _hydrogen_fraction(info)
         dX  = isapprox(X, 0.76;    rtol=1e-6)
         dmu = isapprox(mu, 1/0.76; rtol=1e-6)
         dX && dmu && return println("[Mera]: composition not recorded by this format; using X = 0.76, " *
@@ -182,13 +182,21 @@ _reader_by_simcode(simcode::AbstractString) =
 _detect_hooks() = sort!([r for r in values(_READERS) if r.detect !== nothing],
                         by=r -> r.priority)
 
-# Consistent unsupported-capability error.
 # Whether a frontend function declares the keyword `k`, so a RAMSES-named keyword can be handed
 # on where the reader supports it and refused where it does not.
 _accepts_kw(f, k::Symbol) = any(m -> k in Base.kwarg_decl(m), methods(f))
 
+# The public function behind a capability, "gethydro" for :hydro. What only the records and overviews
+# ask a reader for (:physics, :outputs, ...) has none and goes by its symbol.
+function _capability_name(cap::Symbol)
+    getter = Symbol("get", cap)
+    return isdefined(@__MODULE__, getter) ? string(getter) : ":$cap"
+end
+
+# Consistent unsupported-capability error.
 function _capability_error(rdr::SimReader, cap::Symbol, fname::String)
-    have = join(sort(string.("get", collect(keys(rdr.funcs)))), ", ")
+    names = [_capability_name(c) for c in _READER_CAPABILITIES if haskey(rdr.funcs, c)]
+    have = join(filter(startswith("get"), names), ", ")
     msg = "[Mera]: $fname is not available for $(rdr.name) data (simcode " *
           join("\"" .* rdr.simcodes .* "\"", "/") * "). Available: $have."
     isempty(rdr.note) || (msg *= " " * rdr.note)
@@ -246,7 +254,7 @@ function capability_matrix()
     io = IOBuffer()
     print(io, "| Code (`getinfo` key) | simcode |")
     for c in _READER_CAPABILITIES
-        print(io, " `get$(c)` |")
+        print(io, " `$(_capability_name(c))` |")
     end
     print(io, "\n|---|---|", repeat("---|", length(_READER_CAPABILITIES)), "\n")
     for r in readers

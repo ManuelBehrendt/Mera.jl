@@ -15,18 +15,24 @@ const _LOADALL_GETTERS = (hydro     = gethydro,
                           sinks     = getsinks,
                           rt        = getrt)
 
-_loadall_available(info) = (hydro     = info.hydro,
-                            gravity   = info.gravity,
-                            particles = info.particles,
-                            clumps    = info.clumps,
-                            sinks     = info.sinks,
-                            rt        = info.rt)
+_loadall_available(info::InfoType) = (hydro     = info.hydro,
+                                      gravity   = info.gravity,
+                                      particles = info.particles,
+                                      clumps    = info.clumps,
+                                      sinks     = info.sinks,
+                                      rt        = info.rt)
+
+# A Mera file may hold less than the simulation has.
+function _loadall_available(merafile::AbstractString)
+    stored = _merafile_entries(merafile)
+    return NamedTuple(c => string(c) in stored for c in keys(_LOADALL_GETTERS))
+end
 
 # A converted snapshot is `output_NNNNN.jld2` in the folder; a RAMSES one is a directory.
 # Detecting it here means the same call works on either, which is the point: a script should
 # not change shape because you converted the data.
-_is_merafile(path, output) =
-    isfile(joinpath(string(path), "output_" * lpad(output, 5, '0') * ".jld2"))
+_merafile_path(path, output) = joinpath(string(path), "output_" * lpad(output, 5, '0') * ".jld2")
+_is_merafile(path, output) = isfile(_merafile_path(path, output))
 
 """
     loadall(path, output; components, myargs, verbose, kwargs...) -> NamedTuple
@@ -49,13 +55,13 @@ d.info.levelmax
 
 # Keywords
 - `components`: which to read, as symbols, e.g. `(:hydro, :particles)`. Defaults to every
-  component the snapshot actually has, so a run without gravity simply returns fewer fields
-  rather than failing.
+  component the snapshot, or the Mera file, actually has, so a run without gravity simply returns
+  fewer fields rather than failing.
 - `myargs`: an [`ArgumentsType`](@ref) bundle, applied to every component. This is the point
   of pairing the two: set `lmax`, `xrange` and `center` once and every read honours them.
-- `verbose`: passed through; defaults to Mera's global setting.
-- any further keyword is forwarded to each getter, so `lmax=10` or `xrange=[-10,10]` work
-  directly without a bundle.
+- `verbose::Bool = true`: print what is read.
+- any further keyword goes to every getter that knows it, so `lmax=10` or `xrange=[-10,10]` work
+  directly without a bundle. A keyword that none of them knows is an error.
 
 # Examples
 ```julia
@@ -79,12 +85,13 @@ See also: [`@loadall`](@ref), [`getinfo`](@ref), [`ArgumentsType`](@ref).
 function loadall(path::AbstractString, output::Int;
                  components=nothing,
                  myargs::ArgumentsType=ArgumentsType(),
-                 verbose::Bool=verbose_mode === nothing ? true : verbose_mode,
+                 verbose::Bool=true,
                  kwargs...)
+    verbose = checkverbose(verbose)
     merafile = _is_merafile(path, output)
     info  = merafile ? infodata(output, string(path), verbose=false) :
                        getinfo(output, string(path), verbose=false)
-    avail = _loadall_available(info)
+    avail = _loadall_available(merafile ? _merafile_path(path, output) : info)
 
     wanted = components === nothing ?
              Tuple(k for k in keys(_LOADALL_GETTERS) if getfield(avail, k)) :
@@ -93,6 +100,15 @@ function loadall(path::AbstractString, output::Int;
     unknown = filter(c -> !(c in keys(_LOADALL_GETTERS)), wanted)
     isempty(unknown) || error("loadall: unknown component(s) $(join(unknown, ", ")). " *
                               "Known: $(join(keys(_LOADALL_GETTERS), ", ")).")
+
+    # The keywords of the method that is really called: the short forms of the readers take any
+    # keyword and hand it on, so asking them names none. Not every reader takes all of them:
+    # a sink catalogue has no levels, for example.
+    reader(c) = merafile ? which(loaddata, Tuple{Int, String, Symbol}) : which(_LOADALL_GETTERS[c], Tuple{InfoType})
+    accepted  = Dict(c => Base.kwarg_decl(reader(c)) for c in wanted)
+    lost = [k for k in keys(kwargs) if !any(c -> k in accepted[c], wanted) && k !== :lmax]
+    isempty(lost) || error("loadall: no component takes the keyword(s) $(join(lost, ", ")).")
+    given(c) = [k => v for (k, v) in ((:myargs => myargs), kwargs...) if k in accepted[c]]
 
     if verbose
         println("loadall: output $output (", merafile ? "MERA file" : "RAMSES output",
@@ -106,9 +122,6 @@ function loadall(path::AbstractString, output::Int;
 
         # A MERA file is read back with loaddata, not the RAMSES readers.
         if merafile
-            # myargs must be forwarded too: without it the bundle is silently ignored and
-            # you get the whole snapshot back while the call still looks like it worked.
-            accepted_ld = Base.kwarg_decl(first(methods(loaddata)))
             # loaddata has no level cap: a MERA file stores the levels it was written with.
             # Saying so is the difference between a surprising cell count and a known one.
             asked_lmax = !ismissing(myargs.lmax) || haskey(kwargs, :lmax)
@@ -117,32 +130,16 @@ function loadall(path::AbstractString, output::Int;
                                 "level is returned; the RAMSES path would have capped it. " *
                                 "Convert with the cap applied if you want a coarser file.",
                                 maxlog=1)
-            kw_ld = Any[]
-            :myargs in accepted_ld && push!(kw_ld, :myargs => myargs)
-            for (k, v) in kwargs
-                k in accepted_ld && push!(kw_ld, k => v)
-            end
             return try
-                loaddata(output, string(path), c; verbose=false, kw_ld...)
+                loaddata(output, string(path), c; verbose=false, given(c)...)
             catch e
                 @warn "loadall: reading $c from the MERA file failed" exception=e
                 nothing
             end
         end
 
-        g = _LOADALL_GETTERS[c]
-        # Not every getter takes the same keywords: getsinks has no myargs, and a sink
-        # catalogue has no spatial selection to apply anyway. Forward only what the method
-        # actually accepts, rather than assuming they are uniform.
-        accepted = Base.kwarg_decl(first(methods(g)))
-        kw = Any[]
-        :myargs in accepted && push!(kw, :myargs => myargs)
-        for (k, v) in kwargs
-            (k in accepted || :kwargs in accepted) && push!(kw, k => v)
-        end
-        :verbose in accepted && push!(kw, :verbose => false)
         try
-            g(info; kw...)
+            _LOADALL_GETTERS[c](info; verbose=false, given(c)...)
         catch e
             # never silent: a component that fails is reported even with verbose=false,
             # because a quiet `nothing` looks identical to a component that is absent

@@ -86,9 +86,8 @@ local copy of the registry is older than the version.
 mi = mera_install()
 ```
 
-This page is built from a checkout of the repository, so it says `:checkout`; on a normal
-installation it says `:registry`. Every [sidecar](export_sidecars.md) stores this record next to the
-file it describes.
+This page runs with the registered release, so it says `:registry`; a git checkout says `:checkout`.
+Every [sidecar](export_sidecars.md) stores this record next to the file it describes.
 
 ## What it records
 

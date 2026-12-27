@@ -1,31 +1,28 @@
-# Adaptive I/O Optimization for RAMSES Simulations
-# Automatically detects simulation characteristics and optimizes buffer sizes
-# Created: 2025-07-30
+# Recommended buffer sizes for the files of a RAMSES output, in environment variables and on the screen.
 
 """
-    get_simulation_characteristics(simulation_path::String, output_num::Int)
+    get_simulation_characteristics(simulation_path::String, output_num::Int) -> Dict
 
-Analyze simulation folder to determine optimal I/O settings.
-Returns a dictionary with simulation characteristics and recommended settings.
+Deprecated, without effect on how fast Mera loads data. Count the files of an output and read its size
+from the info file: number of files per kind, average size of the hydro files, `ncpu`, `ndim`,
+`levelmin` and `levelmax`. The `Dict` is empty when there is no such output.
+
+$(_IO_SETTINGS_NOTE)
 """
 function get_simulation_characteristics(simulation_path::String, output_num::Int)
+    _io_settings_deprecated(:get_simulation_characteristics)
     characteristics = Dict{String, Any}()
     
     try
-        # Navigate to simulation directory
-        original_dir = pwd()
-        cd(simulation_path)
-        
-        # Get basic info
-        info_file = "output_$(lpad(output_num, 5, '0'))/info_$(lpad(output_num, 5, '0')).txt"
+        number = lpad(output_num, 5, '0')
+        output_dir = joinpath(simulation_path, "output_$number")
+        info_file = joinpath(output_dir, "info_$number.txt")
         if !isfile(info_file)
             @warn "Info file not found: $info_file"
-            cd(original_dir)
             return characteristics
         end
         
         # Count different file types
-        output_dir = "output_$(lpad(output_num, 5, '0'))"
         if isdir(output_dir)
             files = readdir(output_dir)
             
@@ -82,9 +79,7 @@ function get_simulation_characteristics(simulation_path::String, output_num::Int
         if levelmax_match !== nothing
             characteristics["levelmax"] = parse(Int, levelmax_match.captures[1])
         end
-        
-        cd(original_dir)
-        
+
     catch e
         @warn "Error analyzing simulation characteristics: $e"
     end
@@ -176,14 +171,19 @@ function recommend_buffer_size(characteristics::Dict)
 end
 
 """
-    configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true)
+    configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true) -> Bool
 
-Automatically configure I/O settings based on simulation characteristics.
+Deprecated, without effect on how fast Mera loads data. Recommend a buffer size for the files of an
+output and store it in environment variables.
 
-Returns `true` when the settings were applied, `false` when the simulation could not be analysed
+$(_IO_SETTINGS_NOTE)
+
+Returns `true` when the settings were stored, `false` when the simulation could not be analysed
 and the defaults are kept.
 """
 function configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true)
+    _io_settings_deprecated(:configure_adaptive_io)
+    verbose = checkverbose(verbose)
     if verbose
         println("🔍 Analyzing simulation characteristics...")
     end
@@ -233,8 +233,8 @@ function configure_adaptive_io(simulation_path::String, output_num::Int; verbose
     ENV["MERA_CACHE_ENABLED"] = "true"
     
     if verbose
-        println("✅ I/O settings applied!")
-        println("💡 These settings will persist for this Julia session")
+        println("✅ Settings stored in environment variables. Mera's readers do not use them.")
+        println("💡 They hold for this Julia session")
         println("   To make permanent, add to your shell profile:")
         println("   export MERA_BUFFER_SIZE=$(recommendation["buffer_size"])")
         println("   export MERA_LARGE_BUFFERS=true")
@@ -248,13 +248,21 @@ end
     benchmark_buffer_sizes(simulation_path::String, output_num::Int; 
                           test_sizes=[32768, 65536, 131072, 262144], verbose=true)
 
-Benchmark different buffer sizes to find the optimal setting for this specific simulation.
+Deprecated, without effect on how fast Mera loads data. Load the levels up to 6 of an output once for
+each buffer size and time it.
+
+$(_IO_SETTINGS_NOTE)
+
+The times differ only by chance, or because the first load reads the files from the disc and the later
+ones find them in memory.
 
 Returns a `Dict` with `"optimal_buffer"`, `"optimal_time"` and `"all_results"`, or `nothing`
 when no buffer size could be timed.
 """
 function benchmark_buffer_sizes(simulation_path::String, output_num::Int; 
                                test_sizes=[32768, 65536, 131072, 262144], verbose=true)
+    _io_settings_deprecated(:benchmark_buffer_sizes)
+    verbose = checkverbose(verbose)
     
     if verbose
         println("🧪 BUFFER SIZE BENCHMARK")
@@ -266,7 +274,6 @@ function benchmark_buffer_sizes(simulation_path::String, output_num::Int;
     end
     
     results = []
-    original_dir = pwd()
     
     for buffer_size in test_sizes
         if verbose
@@ -282,11 +289,9 @@ function benchmark_buffer_sizes(simulation_path::String, output_num::Int;
                 empty!(MERA_INFO_CACHE)
             end
             
-            cd(simulation_path)
-            
             # Quick benchmark test
             total_time = @elapsed begin
-                info = getinfo(output_num, verbose=false)
+                info = getinfo(output_num, simulation_path, verbose=false)
                 # Test with limited resolution for speed
                 hydro = gethydro(info, lmax=6, verbose=false)
             end
@@ -302,8 +307,6 @@ function benchmark_buffer_sizes(simulation_path::String, output_num::Int;
                 println("FAILED ($e)")
             end
             push!(results, (buffer_size, Inf))
-        finally
-            cd(original_dir)
         end
     end
     
@@ -351,14 +354,18 @@ function benchmark_buffer_sizes(simulation_path::String, output_num::Int;
 end
 
 """
-    smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true)
+    smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true) -> Bool
 
-Intelligent I/O setup that combines analysis and optional benchmarking.
+Deprecated, without effect on how fast Mera loads data. [`configure_adaptive_io`](@ref), and with
+`benchmark=true` [`benchmark_buffer_sizes`](@ref) after it.
 
-Returns `true` when the automatic analysis worked and the settings were applied, `false`
-otherwise.
+$(_IO_SETTINGS_NOTE)
+
+Returns `true` when the analysis worked and the settings were stored, `false` otherwise.
 """
 function smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true)
+    _io_settings_deprecated(:smart_io_setup)
+    verbose = checkverbose(verbose)
     if verbose
         println("🚀 SMART I/O OPTIMIZATION SETUP")
         println("="^50)
@@ -388,7 +395,7 @@ function smart_io_setup(simulation_path::String, output_num::Int; benchmark=fals
     
     if verbose
         println("\n🎉 Smart I/O setup complete!")
-        println("Your RAMSES file operations are now optimized for this simulation.")
+        println("The settings are a recommendation. Mera's readers do not use them.")
     end
     
     return true

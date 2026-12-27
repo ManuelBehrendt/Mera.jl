@@ -30,15 +30,16 @@ A plane, not a column: values *at* a depth rather than integrated through it.
 | I want | Use |
 |---|---|
 | a plane along a box axis | `slice(gas, :rho; slice_axis=:z, slice_pos=0.5)`, see [Covering grid](covering_grid.md) |
-| a tilted plane | `slice(gas, :rho; inclination=…)`, the same view keywords as `projection` |
+| a tilted plane | `slice(gas, :rho; inclination=…, center=…)`, the same view keywords as `projection`; the plane goes through `center` |
 | the plane to travel through the object | `offset`/`offset_unit`, which slides it along the line of sight |
 | the same for particles | you want `thickness`, not a plane, see below |
 
 **Particles have no cutting plane, and that is not an omission.** A particle is a point, so a
 zero-thickness plane through a particle cloud is empty by construction. The useful analogue is a
 projection of finite depth: `projection(part, :sd; thickness=2, thickness_unit=:kpc)` integrates a
-slab instead of the whole column, and `offset` moves the slab. Asking for zero thickness is
-refused rather than returning an empty map.
+slab instead of the whole column, in every view. The slab lies about `center`, or in the middle of
+the box when the call names no centre, and `offset` moves it along the line of sight. Asking for
+zero thickness is refused rather than returning an empty map.
 
 ## A movie
 

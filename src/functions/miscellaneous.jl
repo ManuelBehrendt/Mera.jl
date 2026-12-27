@@ -269,7 +269,7 @@ State the gas composition of a run, and rebuild the unit table from it.
 
 Two quantities depend on composition, and most simulation outputs do not record it:
 
-- `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH`
+- `X_frac`, the hydrogen **mass fraction**, converts a mass density to `:nH` and a surface density to `:NH_cm2`
 - `mu`, the mean molecular weight, converts pressure over density to a temperature in `:K`
 
 The defaults are the RAMSES convention, X = 0.76 with `mu = 1/X`, and they are what every
@@ -296,6 +296,9 @@ function setcomposition!(dataobject::InfoType; X_frac::Real=0.76, mu::Real=1/X_f
     return dataobject
 end
 
+# The hydrogen mass fraction that the scales of a run are made with.
+_hydrogen_fraction(info::InfoType) = info.scale.nH * info.constants.mH / info.unit_d
+
 # A loaded object carries its OWN copy of the scale table, taken when it was read. Setting the
 # composition on the info afterwards therefore left the data untouched, and getvar kept returning
 # the old numbers with nothing to indicate why. This method updates both, so it works whether you
@@ -306,10 +309,20 @@ function setcomposition!(dataobject::DataSetType; X_frac::Real=0.76, mu::Real=1/
     return dataobject
 end
 
-# Old serialized constants (PhysicalUnitsType001, from pre-002 mera-files): convert and
-# delegate. The former dedicated implementation here read fields the type never had
-# (eV, Lsol, k_B, ...), so ANY call threw - ~200 dead lines replaced by the existing
-# convert path (types.jl Base.convert PhysicalUnitsType001 -> 002).
+# A Mera file holds the constants and the scales of the version that wrote it. This replaces them with
+# those of today and keeps the composition of the gas, which only the stored scales know. A file of
+# Mera 1.1 or older has no `:T` (read as 1), and its composition was always the default.
+function _renew_scales!(info::InfoType)
+    old = info.scale
+    X_frac, mu = _hydrogen_fraction(info), old.T / old.T_mu
+    createconstants!(info)
+    default = old.T == 1 || (X_frac ≈ 0.76 && mu ≈ 1 / 0.76)
+    !default && 0 < X_frac <= 1 && 0 < mu < Inf && return setcomposition!(info; X_frac, mu)
+    createscales!(info)
+    return _rt_composition!(info)
+end
+
+# The constants of an old Mera file: those it does not hold are the ones of today.
 function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m::Float64, constants::PhysicalUnitsType001;
                       X_frac::Real=0.76, mu::Real=1/X_frac)
     return createscales(unit_l, unit_d, unit_t, unit_m, convert(PhysicalUnitsType002, constants); X_frac=X_frac, mu=mu)
@@ -424,7 +437,8 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     scale.erg_cm3_K     = unit_d                                                 # [erg/(cm³·K)] entropy density
     # 1 erg/cm^3 = 1e-7 J / 1e-6 m^3 = 1e-1 J/m^3. The old 1e1 had the sign of the exponent wrong.
     scale.J_m3_K        = scale.erg_cm3_K * 1e-1                                 # [J/(m³·K)] SI entropy density
-    scale.kB_per_particle = constants.k_B                                        # [erg/K per particle] Boltzmann constant
+    # :entropy_per_particle is in erg/K already, so this divides by the Boltzmann constant
+    scale.kB_per_particle = 1 / constants.k_B                                    # [k_B per particle]
     
     # Angular momentum units
     scale_g_cm2_s       = unit_m * (unit_l^2 / unit_t)   # cgs angular momentum, shared below
@@ -481,8 +495,8 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     scale.microJy   = scale.Jy * 1e6                                             # [μJy] Micro-Jansky
     
     # Column density (corrected)
-    scale.atoms_cm2 = unit_d * unit_l / mH                                      # [atoms/cm²] Column density
-    scale.NH_cm2    = scale.atoms_cm2                                            # [H/cm²] Hydrogen column density
+    scale.atoms_cm2 = unit_d * unit_l / mH                                      # [m_H/cm²] all the mass, counted in hydrogen masses
+    scale.NH_cm2    = X_frac * scale.atoms_cm2                                   # [H/cm²] Hydrogen column density, as :nH
     scale.g_cm2     = unit_d * unit_l                                            # [g/cm²] Surface density
 
     # Gravitational and acceleration unit scales
@@ -540,10 +554,9 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     scale.ϕ                            = scale.rad                              # [rad] Azimuthal angle → angle unit
 
     # Gravity quantity names. These were declared in ScalesType00x but never assigned, so
-    # they held whatever memory was there — subnormals around 1e-314 that differed between
-    # processes. Nothing inside Mera reads them, but `getunit` resolves a unit by
-    # `getfield(scale, unit)`, so an unknown unit raises FieldError while these returned
-    # garbage SILENTLY, defeating exactly the check that catches typos. Each is assigned to
+    # they held whatever memory was there: subnormals around 1e-314 that differed between
+    # processes. Nothing inside Mera reads them, but `getunit` finds a unit by its name, so an
+    # unknown one is an error while these returned garbage without a word. Each is assigned to
     # the unit its own declaration in types.jl specifies.
     scale.ax                           = scale.cm_s2                            # [cm/s²] x-acceleration → acceleration unit
     scale.ay                           = scale.cm_s2                            # [cm/s²] y-acceleration → acceleration unit
@@ -722,8 +735,9 @@ end
 
 
 """
-    getunit(dataobject, quantity::Symbol, vars, units; uname=false) -> Real
     getunit(info::InfoType, unit::Symbol; uname=false) -> Real
+    getunit(info::InfoType, quantity::Symbol, unit::Symbol; uname=false) -> Real
+    getunit(dataobject, quantity::Symbol, vars, units; uname=false) -> Real
 
 Return the numerical factor that converts `quantity` from Mera's internal **code units** into the
 requested unit, or `1.0` when `:standard` (code units) is asked for.
@@ -737,8 +751,16 @@ getunit(info, :Msol)                       # grams-per-code-mass -> Msol factor
 rho_cgs = getvar(gas, :rho) .* getunit(info, :g_cm3)   # equivalent to getvar(gas, :rho, :g_cm3)
 ```
 
-With `uname=true` the unit's name is returned alongside the factor, which is what the plotting
-helpers use to label axes.
+`:SI` and `:cgs` have a unit for every quantity, so they need its name. Any quantity of
+[`getvar`](@ref) and [`projection`](@ref) will do, and `:length`, `:time` or `:velocity`:
+
+```julia
+getunit(info, :rho, :SI)                   # the factor of :kg_m3
+getunit(info, :length, :cgs)               # the factor of :cm
+```
+
+With `uname=true` the unit's name is returned alongside the factor, for a label:
+`getunit(info, :rho, :SI; uname=true)` ends with `:kg_m3`.
 
 Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers —
 this function is how you avoid it.
@@ -746,44 +768,40 @@ this function is how you avoid it.
 See also [`createscales`](@ref), [`createconstants`](@ref), [`getvar`](@ref).
 """
 function getunit(dataobject, quantity::Symbol, vars::Array{Symbol,1}, units::Array{Symbol,1}; uname::Bool=false)
-    idx = findall(x->x==quantity, vars)
-    if length(idx) >= 1
-        idx = idx[1]
-        if  length(units) >= idx
-            unit = units[idx]
-        else
-            unit = :standard
-        end
-    else
-        unit = :standard
-    end
-
-    if unit == :standard
-        if uname == false
-            return 1.
-        else
-            return 1., unit
-        end
-    else
-        factor = _resolve_unit(dataobject.info.scale, unit)
-        _check_unit_factor(factor, unit)
-        return uname == false ? factor : (factor, unit)
-    end
-
+    idx = findfirst(==(quantity), vars)
+    unit = idx === nothing || idx > length(units) ? :standard : _unit_name(quantity, units[idx])
+    return getunit(dataobject.info, unit; uname)
 end
 
-function getunit(dataobject::InfoType, unit::Symbol; uname::Bool=false)
-    if unit == :standard
-        if uname == false
-            return 1.
-        else
-            return 1., unit
-        end
-    else
-        factor = _resolve_unit(dataobject.scale, unit)
-        _check_unit_factor(factor, unit)
-        return uname == false ? factor : (factor, unit)
+# One unit for each quantity, with the names of the units in place of :SI and :cgs. Without any, all are
+# in code units. A list of another length is an error: it used to leave the rest in code units without a word.
+function _one_unit_each(quantities, units, what::AbstractString)
+    length(units) == length(quantities) && return Symbol[_unit_name(q, u) for (q, u) in zip(quantities, units)]
+    isempty(units) || units == [:standard] || throw(ArgumentError(
+        "$what: $(length(quantities)) quantities but $(length(units)) unit(s). Give one unit for each, " *
+        "`:standard` for code units, or a single symbol for all of them."))
+    return fill(:standard, length(quantities))
+end
+
+function getunit(info::InfoType, unit::Symbol; uname::Bool=false)
+    factor = unit === :standard ? 1.0 : _resolve_unit(info.scale, unit)
+    _check_unit_factor(factor, unit)
+    return uname ? (factor, unit) : factor
+end
+
+# The factor for a quantity, the one that `getvar` applies. It differs from the factor of the unit alone for
+# the squared velocities, which take the unit of a velocity, and for what Mera computes in a physical unit.
+function getunit(info::InfoType, quantity::Symbol, unit::Symbol; uname::Bool=false)
+    unit = _unit_name(quantity, unit)
+    _check_unit_dimension(quantity, unit)
+    factor = getunit(info, unit)
+    physical = _physical_units(quantity)
+    if physical !== nothing && !haskey(USER_UNITS, unit)
+        factor = get(physical, unit, factor)
+    elseif quantity in _SQUARED_VELOCITIES && get(_unit_dims(), unit, nothing) != _unit_dims()[:erg_g]
+        factor = factor^2
     end
+    return uname ? (factor, unit) : factor
 end
 
 # ------------------------------------------------------------------------------------
@@ -798,19 +816,20 @@ end
 # once nominal, then with unit_l, unit_d and unit_t each doubled — and read off how every field
 # responds. A field scaling as 2^n in unit_l carries length^n. Exponents are stored DOUBLED so
 # the half-integer ones (Gauss ~ L^-1/2) stay exact integers. This cannot be mistagged, and a
-# unit added to `createscales` later is classified with no further work.
+# unit added to `createscales` later is classified with no further work. The mass unit is d·l³ in
+# all four, as in every run: with a mass of its own, an energy (:erg) had the kind of a temperature.
 #
 # A quantity's dimension is given by naming a CANONICAL UNIT for it rather than writing
 # exponents by hand — `:volume => :cm3` is checkable at a glance in a way that `(6,0,0)` is not.
 #
 # IT FAILS OPEN. A quantity that is not in the table, or a unit outside the scale struct, is
 # allowed through exactly as before. Only a pair where BOTH sides are known and DISAGREE is
-# rejected, so growing the table can never break a call that works today.
+# rejected.
 #
-# IT IS APPLIED AT THE CALLERS, never inside `getunit`: at the `getvar` boundary (see
-# get_data_userfields, which profile, phase and the reductions go through) and at the start of
-# `projection` (see _check_projection_units). getunit stays permissive, because it is also asked
-# for unit factors that belong to no quantity (pixel sizes, ranges, weights).
+# IT IS APPLIED where a quantity meets its unit: in `getunit(info, quantity, unit)`, at the
+# `getvar` boundary (see get_data_userfields, which profile, phase and the reductions go through)
+# and at the start of `projection` (see _check_projection_units). `getunit(info, unit)` knows of no
+# quantity, so it stays permissive.
 #
 # A projected map keeps the dimension of its quantity in every mode: the default is a weighted
 # mean (a mean density is a density), and mode=:sum of :mass is a mass. An earlier note here said
@@ -828,14 +847,14 @@ function _unit_dims()
     cached = _UNIT_DIMS_CACHE[]
     cached === nothing || return cached
     c = createconstants()
-    mk(l, d, t) = createscales(l, d, t, 1e40, c)
+    mk(l, d, t) = createscales(l, d, t, d * l^3, c)
     L, D, T = c.kpc, 1e-24, 1e15
     s0, sL, sD, sT = mk(L,D,T), mk(2L,D,T), mk(L,2D,T), mk(L,D,2T)
     out = Dict{Symbol,NTuple{3,Int}}()
     for f in propertynames(s0)
-        a = getfield(s0, f)
+        a = getproperty(s0, f)
         (isfinite(a) && a != 0) || continue
-        e(s) = round(Int, 2 * log(getfield(s, f) / a) / log(2.0))
+        e(s) = round(Int, 2 * log(getproperty(s, f) / a) / log(2.0))
         out[f] = (e(sL), e(sD), e(sT))
     end
     _UNIT_DIMS_CACHE[] = out
@@ -843,45 +862,162 @@ function _unit_dims()
 end
 
 """
-Canonical unit per quantity — the quantity's dimension is that unit's dimension.
+The unit of a quantity in cgs. Its dimension is that of the quantity, and `:cgs` and `:SI` stand for this
+unit and its partner in `_SI_PARTNER`.
 
-Deliberately partial: these are the quantities where a wrong unit has actually caused trouble.
-Anything absent is unchecked, exactly as before.
+Deliberately partial. Anything absent is unchecked, and has no unit under `:cgs` and `:SI`.
 """
-const _QTY_REF_UNIT = Dict{Symbol,Symbol}(
-    :volume => :cm3,        :cellsize => :cm,
-    :mass   => :g,          :rho      => :g_cm3,
-    :T => :K, :Temp => :K, :Temperature => :K,
-    :cs => :cm_s, :sound_speed => :cm_s,
-    :vx => :cm_s, :vy => :cm_s, :vz => :cm_s, :v => :cm_s,
-    :vr_sphere => :cm_s, :vθ_sphere => :cm_s, :vϕ_sphere => :cm_s,
-    :vr_cylinder => :cm_s, :vϕ_cylinder => :cm_s,
-    :x => :cm, :y => :cm, :z => :cm,
-    :r_sphere => :cm, :r_cylinder => :cm,
-    :r_sphere_periodic => :cm, :r_cylinder_periodic => :cm,
-    :jeanslength => :cm, :jeanslength_iso => :cm, :jeanslength_ad => :cm, :l_cool => :cm,
-    :t_cool => :s, :age => :s, :freefall_time => :s,
-    :p => :Ba, :pressure => :Ba,
-    :sd => :g_cm2, :surfacedensity => :g_cm2,
-)
+const _QTY_REF_UNIT = Dict{Symbol,Symbol}(quantity => unit for (unit, quantities) in (
+    :cm    => (:x, :y, :z, :cellsize, :r_sphere, :r_cylinder, :r_sphere_periodic, :r_cylinder_periodic,
+               :jeanslength, :jeanslength_iso, :jeanslength_ad, :l_cool, :peak_x, :peak_y, :peak_z),
+    :cm3   => (:volume,),
+    :g     => (:mass, :jeansmass, :mass_cl, :msink, :mbh, :dmfsink, :del_mass),
+    :g_cm3 => (:rho, Symbol("rho-"), Symbol("rho+"), :rho_av, :rho_gas),
+    :g_cm2 => (:sd, :surfacedensity),
+    :K     => (:T, :Temp, :Temperature),
+    :s     => (:age, :formation_time, :freefall_time, :t_cool),
+    :cm_s  => (:vx, :vy, :vz, :v, :vr_sphere, :vθ_sphere, :vϕ_sphere, :vr_cylinder, :vϕ_cylinder,
+               :cs, :sound_speed, :v_alfven, :σ_thermal, :sigma_thermal, :σ, :σx, :σy, :σz,
+               :σr_sphere, :σθ_sphere, :σϕ_sphere, :σr_cylinder, :σϕ_cylinder,
+               :vlos, :vcamx, :vcamy, :σlos, :σcamx, :σcamy, :vx_gas, :vy_gas, :vz_gas),
+    :cm_s2 => (:ax, :ay, :az, :a_magnitude, :a_magnitude_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere,
+               :ar_cylinder, :aϕ_cylinder),
+    :Ba    => (:p, :pressure, :pmag),
+    :Gauss => (:bx, :by, :bz, :bmag, :bx_left, :bx_right, :by_left, :by_right, :bz_left, :bz_right,
+               :br_sphere, :bθ_sphere, :bϕ_sphere, :br_cylinder, :bϕ_cylinder, :b_magnitude_cylinder),
+    :erg   => (:ekin, :etherm, :e_magnetic, :gravitational_energy, :total_binding_energy),
+    :erg_g => (:epot, :specific_gravitational_energy),
+    :dyne  => (:Fg, :Fx, :Fy, :Fz, :Fr_sphere, :Fθ_sphere, :Fϕ_sphere, :Fr_cylinder, :Fϕ_cylinder,
+               :F_magnitude_cylinder),
+    :erg_g_K         => (:entropy_specific,),
+    :erg_cm3_K       => (:entropy_density,),
+    :erg_K           => (:entropy_total,),
+    :cm2_s   => (:h, :hx, :hy, :hz),
+    :g_cm2_s => (:l, :lx, :ly, :lz, :lr_cylinder, :lϕ_cylinder, :lr_sphere, :lθ_sphere, :lϕ_sphere),
+) for quantity in quantities)
 
-# Ratios with no physical unit: a unit with a dimension (`:Msol`, `:kpc`) is a mistake here.
-# Dimensionless units, and user units such as `:Zsun`, are not in the table and pass.
-const _QTY_DIMENSIONLESS = Set([:metallicity])
+# Kinds of units, for a length, time or velocity that is no quantity of the data, such as the size of a region
+const _KIND_REF_UNIT = Dict(:length => :cm, :time => :s, :velocity => :cm_s)
+
+# Scripts give the angular momenta the unit of a velocity, `getvar(gas, :hz, :km_s)`, for code length times
+# km/s, so every unit passes here.
+_takes_any_unit(quantity::Symbol) = get(_QTY_REF_UNIT, quantity, nothing) in (:cm2_s, :g_cm2_s)
+
+# Ratios, counts and angles, and `:reducedflux<g>`: a unit with a dimension (`:Msol`, `:kpc`) is a mistake here.
+# Dimensionless units (`:deg`), and user units such as `:Zsun`, pass.
+const _QTY_DIMENSIONLESS = Set([
+    :metallicity, :metals, :mu, :xHI, :xHII, :xH2, :xHeII, :xHeIII, :overdensity, :delta, :beta, :entropy_index,
+    :mach, :machx, :machy, :machz, :mach_r_sphere, :mach_theta_sphere, :mach_phi_sphere, :mach_r_cylinder,
+    :mach_phi_cylinder, :mach_alfven, :mach_fast, :mach_slow,
+    :jeansnumber, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove, :virial_parameter_local,
+    :zform, :formation_redshift, :ϕ, :level, :cx, :cy, :cz])
+
+# Pure numbers too, but a unit passes: calls with one unit for several quantities have them in the list, such as
+# `projection(gas, [:vlos, :ncell], :km_s)`.
+const _QTY_COUNTS = Set([:ncell, :npart, :id, :family, :tag, :cpu, :fraction, :index, :halo, :lev, :parent, :relevance])
+
+_is_dimensionless(quantity::Symbol) = quantity in _QTY_DIMENSIONLESS || startswith(String(quantity), "reducedflux")
+
+# The squared velocities, the mean-square half of a dispersion
+const _SQUARED_VELOCITIES = Set([:v2, :vx2, :vy2, :vz2, :vr_cylinder2, :vϕ_cylinder2, :vr_sphere2, :vθ_sphere2, :vϕ_sphere2])
+
+# Quantities that Mera computes in a physical unit, whatever the units of the run: this unit first, then the
+# others that a call may name, each with its factor. `<g>` stands for the number of a photon group.
+const _QTY_PHYSICAL = Dict{Symbol,OrderedDict{Symbol,Float64}}(Symbol(quantity) => OrderedDict{Symbol,Float64}(units...) for
+    (units, quantities) in (
+        ((:K => 1, :T => 1),                          (:T_rt, :rad_temperature)),
+        ((:cm_3 => 1, :nH => 1, :m_3 => 1e6),         (:n_HI, :n_HII, :n_H2, :n_e, "Np<g>_cgs")),
+        ((:erg_cm3 => 1, :u_grav => 1, :Ba => 1, :J_m3 => 0.1, :Pa => 0.1),
+                                                      (:rad_energy_density, "photon_energy_density<g>")),
+        ((:erg_s => 1, :W => 1e-7),                   (:photoheating_HI, "photoheating_HI<g>")),
+        ((:s_1 => 1,),                                (:Gamma_HI, "Gamma_HI<g>")),
+        ((:cm_2_s_1 => 1, :m_2_s_1 => 1e4),           ("Fmag<g>_cgs",)),
+        ((:cm_3_s_1 => 1, :m_3_s_1 => 1e6),           (:recomb_rate, :photoionizations, :ionization_balance)),
+        ((:cm_6 => 1, :m_6 => 1e12),                  (:em_recomb,)),
+        ((:erg_K => 1, :J_K => 1e-7, :kB_per_particle => 1 / createconstants().k_B), (:entropy_per_particle,)),
+    ) for quantity in quantities)
+
+_physical_units(quantity::Symbol) = get(_QTY_PHYSICAL, quantity) do
+    get(_QTY_PHYSICAL, Symbol(replace(String(quantity), r"\d+" => "<g>")), nothing)
+end
+
+# The code units of the radiative transfer
+_is_rt_code_quantity(quantity::Symbol) = occursin(r"^(Np|Fx|Fy|Fz|Fmag)(\d+|_total)$", String(quantity))
+
+# ------------------------------------------------------------------------------------
+# :SI and :cgs
+#
+# Both stand for one unit for each quantity: `getvar(gas, :rho, :SI)` is `getvar(gas, :rho, :kg_m3)`. They
+# are replaced by the name of this unit where a call begins, so that maps, tables and labels hold the name.
+
+# The unit of a quantity in cgs, `:standard` for a pure number and `nothing` where Mera does not know it
+function _cgs_unit(quantity::Symbol)
+    physical = _physical_units(quantity)
+    physical === nothing || return first(keys(physical))
+    (_is_dimensionless(quantity) || quantity in _QTY_COUNTS) && return :standard
+    quantity in _SQUARED_VELOCITIES && return :cm2_s2
+    return get(_QTY_REF_UNIT, quantity, get(_KIND_REF_UNIT, quantity, nothing))
+end
+
+# The SI unit for each of them. Those that are missing here, such as :K and :s, are the same in both systems.
+const _SI_PARTNER = Dict(
+    :cm => :m, :cm3 => :m3, :g => :kg, :g_cm3 => :kg_m3, :g_cm2 => :kg_m2, :cm_s => :m_s, :cm_s2 => :m_s2,
+    :Ba => :Pa, :Gauss => :Tesla, :dyne => :N, :erg => :J, :erg_g => :J_kg, :erg_s => :W, :erg_cm3 => :J_m3,
+    :erg_K => :J_K, :erg_g_K => :J_kg_K, :erg_cm3_K => :J_m3_K, :cm2_s => :m2_s, :g_cm2_s => :kg_m2_s,
+    :cm2_s2 => :m2_s2, :cm_3 => :m_3, :cm_6 => :m_6, :cm_2_s_1 => :m_2_s_1, :cm_3_s_1 => :m_3_s_1)
+
+_is_system(unit::Symbol) = (unit === :SI || unit === :cgs) && !haskey(USER_UNITS, unit)
+
+# The name of the unit that a call means for this quantity: that of the system for :SI and :cgs, every other
+# name as it is.
+function _unit_name(quantity::Symbol, unit::Symbol)
+    _is_system(unit) || return unit
+    quantity = _canon_var(quantity)
+    quantity === :entropy_index && throw(ArgumentError(
+        "getunit: :entropy_index is p/ρ^γ in code units. Its unit depends on γ, so there is none for :$unit."))
+    cgs = _cgs_unit(quantity)
+    if cgs === nothing
+        example = unit === :SI ? :kg_m3 : :g_cm3
+        _is_rt_code_quantity(quantity) && _check_unit_dimension(quantity, example)       # says what to ask for
+        throw(ArgumentError(
+            "getunit: Mera does not know what :$quantity measures, so there is no unit for :$unit.\n" *
+            "  Name the unit, for example :$example, or use :standard for code units."))
+    end
+    return unit === :cgs ? cgs : get(_SI_PARTNER, cgs, cgs)
+end
 
 function _check_unit_dimension(quantity::Union{Nothing,Symbol}, unit::Symbol)
-    quantity === nothing && return nothing
-    if quantity in _QTY_DIMENSIONLESS
-        du = get(_unit_dims(), unit, nothing)
-        (du === nothing || du == (0, 0, 0)) && return nothing
-        throw(ArgumentError(
-            "getunit: :$quantity is a ratio and has no physical unit, so :$unit does not apply.\n" *
-            "  Use :standard (the mass fraction) or :Zsun (in solar units)."))
-    end
-    ref = get(_QTY_REF_UNIT, quantity, nothing)
-    ref === nothing && return nothing                     # quantity untagged -> allow
+    (quantity === nothing || haskey(USER_UNITS, unit)) && return nothing     # a unit of the user fits everywhere
     dims = _unit_dims()
-    du = get(dims, unit, nothing);  du === nothing && return nothing
+    du = get(dims, unit, nothing)
+    du === nothing && return nothing                      # :standard, or no unit at all: getunit decides
+
+    physical = _physical_units(quantity)
+    if physical !== nothing
+        haskey(physical, unit) && return nothing
+        own = collect(keys(physical))
+        throw(ArgumentError(
+            "getunit: :$quantity is in $(_unit_label(own[1])) already, so :$unit does not apply.\n" *
+            "  Leave the unit out, or give :$(join(own, ", :", " or :"))."))
+    elseif _is_dimensionless(quantity)
+        du == (0, 0, 0) && return nothing
+        throw(ArgumentError(
+            "getunit: :$quantity is a ratio or a count and has no physical unit, so :$unit does not apply.\n" *
+            "  Use :standard" * (quantity in (:metallicity, :metals) ? " (the mass fraction) or :Zsun (in solar units)." : ".") *
+            (quantity in (:cx, :cy, :cz) ? " The position is :$(String(quantity)[2:end])." : "")))
+    elseif _is_rt_code_quantity(quantity)
+        throw(ArgumentError(
+            "getunit: :$quantity is in the code units of the radiative transfer, for which there is no unit symbol.\n" *
+            "  :Np1_cgs is the photon density of group 1 in cm⁻³, :Fmag1_cgs its flux in cm⁻² s⁻¹."))
+    elseif quantity in _SQUARED_VELOCITIES
+        du in (dims[:cm_s], dims[:erg_g]) && return nothing
+        throw(ArgumentError(
+            "getunit: :$unit has the wrong dimension for :$quantity, a squared velocity.\n" *
+            "  Give the unit of a velocity (:km_s, the result is in km²/s²), a squared one (:km2_s2, the same) or :standard."))
+    end
+
+    ref = get(_QTY_REF_UNIT, quantity, get(_KIND_REF_UNIT, quantity, nothing))
+    (ref === nothing || _takes_any_unit(quantity)) && return nothing
     dq = get(dims, ref,  nothing);  dq === nothing && return nothing
     du == dq && return nothing
     ok = sort!([string(k) for (k, v) in dims if v == dq])
@@ -889,33 +1025,29 @@ function _check_unit_dimension(quantity::Union{Nothing,Symbol}, unit::Symbol)
         "getunit: :$unit has the wrong dimension for :$quantity.\n" *
         "  :$quantity is measured in the same units as :$ref; :$unit is not one of those.\n" *
         "  Valid here: " * join(":" .* first(ok, 10), ", ") *
-        (length(ok) > 10 ? ", … (" * string(length(ok)) * " in total)" : "") * ", :standard.\n" *
+        (length(ok) > 10 ? ", … (" * string(length(ok)) * " in total)" : "") * ", :standard, :SI, :cgs.\n" *
         "  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³."))
 end
 
 """
     _resolve_unit(scale, unit) -> Float64
 
-Look up `unit`'s conversion factor, raising a USEFUL error when it is not a unit at all.
-
-This was a bare `getfield(scale, unit)`, so a typo surfaced as
-`FieldError: type ScalesType003 has no field :pc_e3` — the symbol and nothing else. `getvar`'s
-FIELD namespace has said "did you mean…" since the ASCII-alias work; the UNIT namespace should
-behave the same way, and did not.
+The factor of a unit. A name that is no unit is an error that suggests similar ones, as `getvar` does for
+the names of quantities.
 """
 function _resolve_unit(scale, unit::Symbol)
     haskey(USER_UNITS, unit) && return USER_UNITS[unit]
     known = propertynames(scale)
-    unit in known && return getfield(scale, unit)
-    su = String(unit)
-    near = sort!([k for k in known if _editdist(su, String(k)) <= 3],
-                 by = k -> _editdist(su, String(k)))
+    unit in known && return getproperty(scale, unit)
+    _is_system(unit) && throw(ArgumentError(
+        "getunit: :$unit has a unit for every quantity, so it needs the name of one: getunit(info, :rho, :$unit)."))
+    su = lowercase(String(unit))
+    distance(k) = _editdist(su, lowercase(String(k)))
+    near = sort!([k for k in (:SI, :cgs, known...) if distance(k) <= 3], by=distance)
     msg = "getunit: :$unit is not a known unit."
     isempty(near) || (msg *= "\n  Did you mean: " * join(":" .* string.(first(near, 6)), ", ") * "?")
-    msg *= "\n  Note the naming: :pc3 is pc\u00b3 (a volume) while :pc_3 is pc\u207b\u00b3 (an " *
-           "inverse volume), and :Msol_pc3 is M\u2609 per pc\u00b3 — the underscore is a negative " *
-           "exponent on a bare unit and \"per\" in a compound one."
-    msg *= "\n  `propertynames(info.scale)` lists every unit; custom ones go in `USER_UNITS`."
+    msg *= "\n  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³." *
+           "\n  viewfields(info.scale) lists every unit, add_unit defines one of your own."
     throw(ArgumentError(msg))
 end
 
@@ -924,11 +1056,9 @@ end
 
 Reject a conversion factor that cannot be real.
 
-A unit is resolved with `getfield(scale, unit)`, so an unknown name raises `FieldError`
-immediately — but a field that exists and was never assigned returns whatever memory held,
-typically a subnormal near 1e-314, and does so SILENTLY. That is the dangerous case: results
-come out as plausible-looking numbers rather than an error, and they differ between processes.
-This turns that back into a loud failure.
+An unknown name is an error already (`_resolve_unit`), but a field that exists and was never assigned
+returns whatever the memory held, typically a subnormal near 1e-314, without a word. That is the
+dangerous case: the results are plausible numbers that differ between processes. Here it is an error.
 """
 @inline function _check_unit_factor(factor, unit::Symbol)
     if !isfinite(factor) || (factor != 0 && abs(factor) < 1e-300)
@@ -945,109 +1075,23 @@ end
 
 
 """
-### Create a New DataSetType from a Filtered Data Table
+    construct_datatype(table, data) -> same type as data
 
+A copy of the data object `data` that holds `table`, for example a filtered `data.data`. Everything else,
+such as `info`, the ranges and the scales, is shared with `data`.
+
+# Examples
 ```julia
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::HydroDataType)
-return HydroDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::PartDataType)
-return PartDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::ClumpDataType)
-return ClumpDataType
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::GravDataType)
-return GravDataType
-```
-
-### Example
-```julia
-# read simulation information
-julia> info = getinfo(420)
 julia> gas = gethydro(info)
 
-# filter and create a new` data table
-julia> density = 3. /gas.scale.Msol_pc3
-julia> filtered_db = @filter gas.data :rho >= density
+julia> density = 3. / gas.scale.Msol_pc3                  # a threshold in code units
 
-# construct a new HydroDataType
-# (comparable to the object "gas" but only with filtered data)
-julia> gas_new = construct_datatype(filtered_db, gas)
+julia> table = @filter gas.data :rho >= density
+
+julia> gas_dense = construct_datatype(table, gas)        # like `gas`, with the dense cells only
 ```
+
+See also [`filterdata`](@ref), which selects in any unit and returns such an object at once.
 """
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::HydroDataType)
-    hydrodata = HydroDataType()
-    hydrodata.data = data
-    hydrodata.info = dataobject.info
-    hydrodata.lmin = dataobject.lmin
-    hydrodata.lmax = dataobject.lmax
-    hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = dataobject.ranges
-    hydrodata.selected_hydrovars = dataobject.selected_hydrovars
-    hydrodata.used_descriptors = dataobject.used_descriptors
-    hydrodata.smallr = dataobject.smallr
-    hydrodata.smallc = dataobject.smallc
-    hydrodata.scale = dataobject.scale
-    return hydrodata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::PartDataType)
-    partdata = PartDataType()
-    partdata.data = data
-    partdata.info = dataobject.info
-    partdata.lmin = dataobject.lmin
-    partdata.lmax = dataobject.lmax
-    partdata.boxlen = dataobject.boxlen
-    partdata.ranges = dataobject.ranges
-    partdata.selected_partvars = dataobject.selected_partvars
-    partdata.used_descriptors = dataobject.used_descriptors
-    partdata.scale = dataobject.scale
-    return partdata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::GravDataType)
-    gravitydata = GravDataType()
-    gravitydata.data = data
-    gravitydata.info = dataobject.info
-    gravitydata.lmin = dataobject.lmin
-    gravitydata.lmax = dataobject.lmax
-    gravitydata.boxlen = dataobject.boxlen
-    gravitydata.ranges = dataobject.ranges
-    gravitydata.selected_gravvars = dataobject.selected_gravvars
-    gravitydata.used_descriptors = dataobject.used_descriptors
-    gravitydata.scale = dataobject.scale
-    return gravitydata
-end
-
-# RT was the one data kind without a constructor here, which surfaced when the masked getvar
-# paths stopped using `deepcopy` — `deepcopy` needs no per-type method, so nothing had ever
-# required one.
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::RtDataType)
-    rtdata = RtDataType()
-    rtdata.data = data
-    rtdata.info = dataobject.info
-    rtdata.lmin = dataobject.lmin
-    rtdata.lmax = dataobject.lmax
-    rtdata.boxlen = dataobject.boxlen
-    rtdata.ranges = dataobject.ranges
-    rtdata.selected_rtvars = dataobject.selected_rtvars
-    rtdata.used_descriptors = dataobject.used_descriptors
-    rtdata.scale = dataobject.scale
-    return rtdata
-end
-
-function construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::ClumpDataType)
-    clumpdata = ClumpDataType()
-    clumpdata.data = data
-    clumpdata.info = dataobject.info
-    clumpdata.boxlen = dataobject.boxlen
-    clumpdata.ranges = dataobject.ranges
-    clumpdata.selected_clumpvars = dataobject.selected_clumpvars
-    clumpdata.used_descriptors = dataobject.used_descriptors
-    clumpdata.scale = dataobject.scale
-    return clumpdata
-
-end
-
-
+construct_datatype(data::IndexedTables.AbstractIndexedTable, dataobject::DataSetType) =
+    _copy_with_data(dataobject, data)

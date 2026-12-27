@@ -314,7 +314,7 @@
     @testset "Column Density Scale Formulas" begin
         @test isapprox(scale.g_cm2, unit_d * unit_l, rtol=1e-15)
         @test isapprox(scale.atoms_cm2, unit_d * unit_l / constants.mH, rtol=1e-15)
-        @test isapprox(scale.NH_cm2, scale.atoms_cm2, rtol=1e-15)
+        @test isapprox(scale.NH_cm2, scale.nH * unit_l, rtol=1e-12)      # number density times length
     end
 
     @testset "Cooling Rate Scale Formulas" begin

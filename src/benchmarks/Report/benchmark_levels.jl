@@ -21,7 +21,8 @@ Every level runs in its own Julia process, so peak memory is measured cleanly ra
 than inherited from the previous level. A level that fails does not stop the sweep.
 
 # Keywords
-- `levels`: which levels to measure. Defaults to `6:levelmax`.
+- `levels`: which levels to measure. By default all from 6, or from `levelmin` if that is higher,
+  to `levelmax`.
 - `runs`: repeats per measurement inside each level.
 - `components`: passed through; defaults to every component the snapshot has.
 - `max_threads`: thread ceiling; defaults to the job's allocation.
@@ -52,7 +53,8 @@ function benchmark_levels(path::AbstractString, output::Int;
                           outdir::AbstractString=joinpath(homedir(), "mera_levels"),
                           stages=[:storage, :sweep, :reading, :conversion])
     info = getinfo(output, string(path), verbose=false)
-    lvls = levels === nothing ? collect(6:info.levelmax) : collect(Int.(levels))
+    lvls = levels === nothing ? collect(min(max(6, info.levelmin), info.levelmax):info.levelmax) :
+                                collect(Int.(levels))
     mkpath(outdir)
 
     println("="^70)

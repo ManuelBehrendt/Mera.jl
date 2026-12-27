@@ -63,6 +63,7 @@ MERA organizes simulation data through a sophisticated type system that enables 
 - Standard astronomical units (Msol, kpc, Myr, km/s, etc.)
 - Automatic scaling using `info.scale` conversion factors
 - User-specified through function parameters
+- `:SI` or `:cgs` for the unit of each quantity in that system: `msum(gas, :SI)` is in kg
 
 **Conversion Hierarchy:**
 ```julia
@@ -192,9 +193,9 @@ methods(msum)
 ```julia
 # 2 methods for generic function "msum" from Mera:
  [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:63
+     @ src/functions/basic_calc.jl:66
  [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:67
+     @ src/functions/basic_calc.jl:70
 ```
 
 ## Center-Of-Mass
@@ -227,13 +228,13 @@ methods(center_of_mass)
 ```julia
 # 4 methods for generic function "center_of_mass" from Mera:
  [1] center_of_mass(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:242
+     @ src/functions/basic_calc.jl:277
  [2] center_of_mass(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:246
- [3] center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:124
- [4] center_of_mass(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:128
+     @ src/functions/basic_calc.jl:281
+ [3] center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
+     @ src/functions/basic_calc.jl:185
+ [4] center_of_mass(dataobject::ContainMassDataSetType; unit, mask, periodic)
+     @ src/functions/basic_calc.jl:189
 ```
 
 ```julia
@@ -245,13 +246,13 @@ methods(com)
 ```julia
 # 4 methods for generic function "com" from Mera:
  [1] com(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:274
+     @ src/functions/basic_calc.jl:291
  [2] com(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:278
- [3] com(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:157
- [4] com(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:161
+     @ src/functions/basic_calc.jl:295
+ [3] com(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
+     @ src/functions/basic_calc.jl:210
+ [4] com(dataobject::ContainMassDataSetType; unit, mask, periodic)
+     @ src/functions/basic_calc.jl:214
 ```
 
 ## Bulk Velocity
@@ -271,9 +272,9 @@ methods(bulk_velocity)
 ```julia
 # 2 methods for generic function "bulk_velocity" from Mera:
  [1] bulk_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:420
+     @ src/functions/basic_calc.jl:448
  [2] bulk_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:425
+     @ src/functions/basic_calc.jl:453
 ```
 
 ```julia
@@ -285,9 +286,9 @@ methods(average_velocity)
 ```julia
 # 2 methods for generic function "average_velocity" from Mera:
  [1] average_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:452
+     @ src/functions/basic_calc.jl:468
  [2] average_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:456
+     @ src/functions/basic_calc.jl:472
 ```
 
 ## Mass Weighted Average
@@ -302,7 +303,7 @@ methods( average_mweighted )
 ```julia
 # 1 method for generic function "average_mweighted" from Mera:
  [1] average_mweighted(dataobject::ContainMassDataSetType, var::Symbol; mask)
-     @ src/functions/basic_calc.jl:316
+     @ src/functions/basic_calc.jl:333
 ```
 
 <a id="Statistics"></a>
@@ -358,9 +359,9 @@ methods(msum)
 ```julia
 # 2 methods for generic function "msum" from Mera:
  [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:63
+     @ src/functions/basic_calc.jl:66
  [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:67
+     @ src/functions/basic_calc.jl:70
 ```
 
 ### Get Multiple Quantities

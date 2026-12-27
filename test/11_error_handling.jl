@@ -24,29 +24,6 @@
 #   * Successful-call sanity (`@test_nowarn getvar(:rho)`) -- a non-
 #     erroring call is the baseline for everything else.
 #
-# Latent-gap pattern
-# ------------------
-# A handful of testsets lock in CURRENT behaviour where Mera silently
-# accepts an invalid input rather than throwing.  These have "(latent
-# gap)" in the testset name and use
-#
-#     outcome = try ...; :silent_pass; catch; :errored; end
-#     @test outcome in (:silent_pass, :errored)
-#
-# so they pass today.  If a future change adds validation, the outcome
-# narrows to `:errored` -- the test will still pass, but the latent
-# gap comment in the testset is then stale and the assertion should
-# be tightened to `@test_throws Exception ...`.  Currently three such
-# testsets exist:
-#
-#   * "subregion: unknown shape returns nothing"
-#     subregion(hydro, :wibble, ...) returns nothing instead of throwing.
-#   * "Projection: unsupported mode (latent gap)"
-#     projection(hydro, :rho, mode=:bogus_mode_xyz, ...) silently
-#     succeeds; mode= is not validated.
-#   * "subregion: malformed 4-element center (latent gap)"
-#     center=[a,b,c,d] silently uses only the first three elements.
-#
 # Required simulation datasets
 # ----------------------------
 #   :spiral_clumps  (spiral_clumps/output_00100)
@@ -159,21 +136,12 @@
                 verbose=false, show_progress=false)
         end
 
-        @testset "Projection: unsupported mode (latent gap)" begin
-            # mode=:standard and mode=:sum are documented; anything else
-            # is currently SILENTLY accepted (Mera doesn't validate the
-            # kwarg).  This is a latent gap -- an explicit error would
-            # be friendlier.  Test locks in current behaviour: any
-            # future change that adds validation would cause this test
-            # to fail, prompting an update to convert it to @test_throws.
-            outcome = try
-                projection(hydro, :rho, mode=:bogus_mode_xyz,
-                           verbose=false, show_progress=false)
-                :silent_pass
-            catch
-                :errored
+        @testset "Projection: unsupported mode" begin
+            # a typo such as mode=:Sum used to give the weighted mean without a word
+            for view in ((;), (los=[1, 1, 1],))
+                @test_throws "mode must be :standard" projection(hydro, :rho; mode=:Sum, view...,
+                                                                 verbose=false, show_progress=false)
             end
-            @test outcome in (:silent_pass, :errored)
         end
 
         @testset "Projection: unsupported weighting" begin
@@ -196,14 +164,9 @@
     # ========================================================================
     @testset "Region API Misuse" begin
 
-        @testset "subregion: unknown shape returns nothing" begin
-            # Mera currently silently returns `nothing` for unknown
-            # shapes (see src/functions/regions/subregion.jl).  That's
-            # not ideal but it is the current behaviour -- assert it
-            # explicitly so any future change that throws is also caught.
-            result = subregion(hydro, :wibble,
-                xrange=[0.4, 0.6], range_unit=:standard, verbose=false)
-            @test result === nothing
+        @testset "an unknown shape is named" begin
+            @test_throws "unknown shape :wibble" subregion(hydro, :wibble, xrange=[0.4, 0.6], verbose=false)
+            @test_throws "unknown shape :cuboid" shellregion(hydro, :cuboid, radius=[0.1, 0.2], verbose=false)
         end
 
         @testset "subregion :sphere: missing radius" begin
@@ -216,23 +179,10 @@
                 center=[:boxcenter], range_unit=:standard, verbose=false)
         end
 
-        @testset "subregion: malformed 4-element center (latent gap)" begin
-            # center should be a 3-vector or [:boxcenter] symbol; a
-            # 4-element numeric array is malformed.  Mera currently
-            # silently accepts it and uses the first three elements.
-            # An explicit length check would be friendlier; this test
-            # locks in current behaviour so future validation surfaces
-            # as a test failure prompting an update to @test_throws.
-            outcome = try
-                subregion(hydro, :cuboid,
-                    xrange=[0.4, 0.6], yrange=[0.4, 0.6], zrange=[0.4, 0.6],
-                    center=[0.5, 0.5, 0.5, 0.5],
-                    range_unit=:standard, verbose=false)
-                :silent_pass
-            catch
-                :errored
-            end
-            @test outcome in (:silent_pass, :errored)
+        @testset "subregion: a center with four numbers" begin
+            @test_throws "center must be" subregion(hydro, :cuboid,
+                xrange=[0.4, 0.6], yrange=[0.4, 0.6], zrange=[0.4, 0.6],
+                center=[0.5, 0.5, 0.5, 0.5], verbose=false)
         end
     end
 

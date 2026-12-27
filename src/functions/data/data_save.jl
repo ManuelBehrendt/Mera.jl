@@ -103,6 +103,10 @@ table together with the simulation information and the options it was loaded wit
   - `:write`: create the file, or replace an existing one.
   - `:append`: add a further data type to an existing file. A data type that is already in the
     file is not replaced; that raises an error.
+
+  When the data do not fit on the disk, the call stops with an error and leaves no incomplete file.
+  An older file is replaced only when the new one is complete, and a file you append to stays as
+  it was.
 - `path::String = "./"`: the folder to write to. It is created if it does not exist.
 
 # Keywords
@@ -116,7 +120,8 @@ table together with the simulation information and the options it was loaded wit
   data types in the file, their provenance and the environment; an append adds to it. The global
   switch [`sidecar`](@ref) overrides this keyword.
 - `anonymize::Bool = false`: in the sidecar, keep only the last two parts of the simulation path.
-- `note::String = ""`: a free text stored in the sidecar.
+- `note::String = ""`: a free text stored in the sidecar. An append without a note keeps the one
+  that is there.
 - `include_script::Bool = false`: also store the full text of the running script (or the code
   cells of the notebook) in the sidecar. Its name and SHA-256 are always recorded, when Julia
   knows the script.
@@ -157,13 +162,16 @@ function savedata( dataobject::DataSetType;
         icpu= dataobject.info.output
         filename = outputname(fname, icpu) * ".jld2"
         fpath    = checkpath(path, filename)
-        fexist, wdata, jld2mode = check_file_mode(fmode, datatype, path, filename, verbose)
+        wdata, jld2mode = check_file_mode(fmode, fpath, verbose)
+        fmode === :append && isfile(fpath) && string(datatype) in _merafile_entries(fpath) &&
+            error("[Mera]: $filename already holds $datatype data, and an append does not replace them. " *
+                  "Write its data types again, the first one with fmode=:write.")
         ctype = check_compression(compress, wdata)
         column_names = propertynames(dataobject.data.columns)
 
 
     if verbose
-        println("Directory: ", dataobject.info.path )
+        println("Simulation: ", dataobject.info.path)
         println("-----------------------------------")
         println("merafile_version: ", merafile_version, "  -  Simulation code: ", dataobject.info.simcode)
                 println("-----------------------------------")
@@ -173,60 +181,33 @@ function savedata( dataobject::DataSetType;
         end
                 println("-----------------------------------")
         println("I/O mode: ", fmode, "  -  Compression: ", ctype)
+        wdata || println("Nothing is written. Give fmode=:write or fmode=:append to save the data.")
                 println("-----------------------------------")
     end
 
 
     if wdata
         mkpath(path)    # a new folder is made, as exportdata does; convertdata writes through here
-        jldopen(fpath, jld2mode; compress = ctype) do f
-            #mygroup = JLD2.Group(f, string(datatype))
-            dt = string(datatype)
-
-            #myinfgroup = JLD2.Group(mygroup, "information")
-            df = "/information/"
-
-            f[dt * df * "compression"] = ctype
-            f[dt * df * "comments"] = comments
-
-            f[dt * df * "versions/merafile_version"] = merafile_version
-            f[dt * df * "versions/JLD2compatible_versions"] = JLD2.COMPATIBLE_VERSIONS
-            pkg = Pkg.dependencies()
-            check_pkg = ["Mera","JLD2", "CodecZlib", "CodecBzip2", "CodecLz4"]
-            for i  in keys(pkg)
-                ipgk = pkg[i]
-                if ipgk.name in check_pkg
-
-                    if ipgk.is_tracking_repo
-                        f[dt * df * "versions/" * ipgk.name] = [ipgk.version, ipgk.git_source]
-                    else
-                        f[dt * df * "versions/" * ipgk.name] = [ipgk.version]
-                    end
-
-                    if verbose
-                        if ipgk.is_tracking_repo
-                            println(ipgk.name, "  ", ipgk.version, "   ", ipgk.git_source)
-                        else
-                            println(ipgk.name, "  ", ipgk.version)
-                        end
-                    end
-                end
-            end
-
-
-
-            f[dt * df * "storage"] = storageoverview(dataobject.info, verbose=false)
-            f[dt * df * "memory"] = usedmemory(dataobject, false)
-
-
-            #mydatagroup = JLD2.Group(mygroup, "data")
-            f[dt * "/data"] = dataobject
-            f[dt * "/info"] = dataobject.info
+        dt, df = string(datatype), string(datatype, "/information/")
+        entries = OrderedDict{String,Any}(
+            df * "compression" => ctype,
+            df * "comments" => comments,
+            df * "versions/merafile_version" => merafile_version,
+            df * "versions/JLD2compatible_versions" => JLD2.COMPATIBLE_VERSIONS)
+        for package in values(Pkg.dependencies())
+            package.name in ("Mera", "JLD2", "CodecZlib", "CodecBzip2", "CodecLz4") || continue
+            version = package.is_tracking_repo ? [package.version, package.git_source] : [package.version]
+            entries[df * "versions/" * package.name] = version
+            verbose && println(package.name, "  ", join(version, "   "))
         end
+        entries[df * "storage"] = storageoverview(dataobject.info, verbose=false)
+        entries[df * "memory"]  = usedmemory(dataobject, false)
+        entries[dt * "/data"]   = dataobject
+        entries[dt * "/info"]   = dataobject.info
+        _write_jld2(fpath, entries; mode=jld2mode, compress=ctype)
         checksidecar(sidecar) &&
-            _savedata_sidecar(fpath, dataobject, datatype, column_names, ctype, comments,
-                              jld2mode == "w"; anonymize=anonymize, note=note,
-                              include_script=include_script)
+            _savedata_sidecar(fpath, dataobject, datatype, ctype, comments, jld2mode == "w";
+                              anonymize=anonymize, note=note, include_script=include_script)
     end
 
 
@@ -272,36 +253,24 @@ function outputname(fname::String, icpu::Int)
 end
 
 
-function check_file_mode(fmode::Any, datatype::Symbol, fullpath::String, fname::String, verbose::Bool)
-    if verbose println() end
+# What `fmode` does with the file `fpath`: is it written, and how does JLD2 open it?
+function check_file_mode(fmode, fpath::AbstractString, verbose::Bool)
+    fmode in (nothing, :write, :append) ||
+        error("Unknown fmode: $(repr(fmode)). Use :write or :append.")
 
-    jld2mode = ""
-    if fmode in [nothing]
-        wdata = false
-    else
-        wdata = true
-        if fmode == :write
-            jld2mode = "w"
-        elseif fmode == :append
-            jld2mode = "a+"
+    if verbose
+        action = if isfile(fpath)
+            fmode === :write ? "Replace file: " : fmode === :append ? "Append to file: " : "Existing file: "
         else
-            error("Unknown fmode...")
+            fmode === nothing ? "Not existing file: " : "Create file: "
         end
+        println()
+        println(action, basename(fpath))
+        println("Directory: ", dirname(abspath(fpath)))
     end
 
-
-    if !isfile(fullpath) && wdata && verbose
-        println("Create file: ", fname)
-        fexist = false
-    elseif !wdata && !isfile(fullpath) && verbose
-        println("Not existing file: ", fname)
-        fexist = false
-    else
-        if verbose println("Existing file: ", fname) end
-        fexist = true
-    end
-
-    return fexist, wdata, jld2mode
+    jld2mode = fmode === :write ? "w" : fmode === :append ? "a+" : ""
+    return fmode !== nothing, jld2mode
 end
 
 
@@ -319,7 +288,7 @@ function check_compression(compress, wdata)
     elseif compress isa LZ4FrameCompressor
         return Lz4Filter()                       # legacy CodecLz4 LZ4 compressor → JLD2 0.6 LZ4 filter
     elseif compress isa ZlibCompressor || compress isa Bzip2Compressor
-        @warn "This Mera build (JLD2 0.6) supports LZ4 compression only — using LZ4 instead of $(typeof(compress))." maxlog=1
+        @warn "This Mera build (JLD2 0.6) supports LZ4 compression only and uses LZ4 instead of $(typeof(compress))." maxlog=1
         return Lz4Filter()
     else
         return compress                          # any other JLD2-accepted filter, passed through
@@ -377,24 +346,31 @@ function check_datasource(dataobject::DataSetType)
 end
 
 
-# The sidecar of a Mera file lists every data type in it. An append adds this one to the list
-# read from the existing sidecar; a fresh write starts the list again.
-function _savedata_sidecar(fpath, dataobject, datatype, column_names, ctype, comments, fresh::Bool;
-                           anonymize::Bool=false, note::AbstractString="", include_script::Bool=false)
-    prior = fresh ? OrderedDict{String,Any}() : get(_read_sidecar_result(fpath), "contents", Dict())
-    contents = OrderedDict{String,Any}(string(k) => v for (k, v) in prior)
+# The sidecar of a Mera file lists every data type in it. An append adds this one to the list of the
+# existing sidecar and keeps its note, unless it brings a new one; a fresh write starts again.
+function _savedata_sidecar(fpath, dataobject, datatype, ctype, comments, fresh::Bool;
+                           note::AbstractString="", kwargs...)
+    kept = fresh ? (contents=OrderedDict{String,Any}(), note="") : _kept_from_sidecar(fpath)
+    kept.contents[string(datatype)] = _sidecar_entry(dataobject, ctype, comments)
+    return _merafile_sidecar(fpath, kept.contents, dataobject; note=isempty(note) ? kept.note : note, kwargs...)
+end
+
+# What the sidecar of a Mera file says about one of its data types.
+function _sidecar_entry(dataobject::DataSetType, ctype, comments=nothing)
     field(f) = hasproperty(dataobject, f) ? getproperty(dataobject, f) : nothing
-    contents[string(datatype)] = OrderedDict{String,Any}(
-        "columns"     => string.(column_names),
+    return OrderedDict{String,Any}(
+        "columns"     => string.(collect(colnames(dataobject.data))),
         "rows"        => length(dataobject.data),
         "lmin"        => field(:lmin),
         "lmax"        => field(:lmax),
         "ranges"      => field(:ranges),
         "compression" => string(ctype),
         "comments"    => comments === nothing ? nothing : string(comments))
-    result = OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
-                                     "layout" => "a Mera file: reload with loaddata",
-                                     "contents" => contents)
-    return _write_sidecar(fpath, result, dataobject; anonymize=anonymize, note=note,
-                          include_script=include_script)
 end
+
+# The sidecar of a finished Mera file with the data types `contents` (name => _sidecar_entry). Its
+# checksum covers the whole file, so it is written after the last change of the file.
+_merafile_sidecar(fpath, contents, source; more=(), kwargs...) =
+    _write_sidecar(fpath, OrderedDict{String,Any}("format" => "jld2", "kind" => "mera_file",
+                                                  "layout" => "a Mera file: reload with loaddata",
+                                                  "contents" => contents, more...), source; kwargs...)

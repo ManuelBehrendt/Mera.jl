@@ -22,8 +22,8 @@ Position:
 - `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is rarely meant
   for a shell; give `[:bc]` for the box centre, a point `[x, y, z]`, or mix them, e.g.
   `[:bc, :bc, 12.0]`. Mera reminds you once per shape when the corner is used.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `periodic = false`: wrap the shell around the faces of a periodic box, `true` for all axes or
   per axis as `(x=true, y=true, z=false)`.
 
@@ -64,7 +64,11 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
 
     # take values from myargs if given
     if !(myargs.direction === missing) && isequal(direction, :z) direction = myargs.direction end
-    if !(myargs.radius === missing) && isequal(radius, [0.,0.]) radius = myargs.radius end
+    if !(myargs.radius === missing) && isequal(radius, [0.,0.])
+        myargs.radius isa AbstractVector || throw(ArgumentError("shellregion: a shell needs radius=[inner, outer], but " *
+                                                                "the bundle holds $(myargs.radius)."))
+        radius = myargs.radius
+    end
     if !(myargs.height === missing) && isequal(height, 0.) height = myargs.height end
     if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
@@ -75,6 +79,8 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
         _region_value_type_hint(shape; radius=radius, height=height, center=center,
                                 range_unit=range_unit, shell=true)
 
+    shape in (:cylinder, :disc, :sphere) || throw(ArgumentError(
+        "shellregion: unknown shape :$shape. Use :cylinder or :sphere."))
     # subregion = wrapper over all subregion shell functions
     if shape == :cylinder || shape == :disc
         # `direction` is not yet implemented for cylindrical shells (radial test always on x,y, height

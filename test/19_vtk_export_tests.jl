@@ -57,7 +57,29 @@
 #
 # If DATA_AVAILABLE is false the whole file is skipped via @test_skip.
 
+using Random
+
 @testset "VTK Export Tests" begin
+
+    # a box of 10 code units or 20 kpc for the data-free tests
+    info = Mera.InfoType()
+    info.output = 1; info.boxlen = 10.0; info.time = 0.0; info.simcode = "RAMSES"
+    info.levelmin = 3; info.levelmax = 5; info.gamma = 5/3
+    info.constants = Mera.createconstants()
+    info.unit_l = 2 * info.constants.kpc; info.unit_d = 1e-24; info.unit_t = 1e15
+    info.unit_m = info.unit_d * info.unit_l^3; info.unit_v = info.unit_l / info.unit_t
+    info.scale = Mera.createscales(info)
+
+    # the numbers of an array in a .vtu file: raw after "<AppendedData ...>_", each with its length in front
+    function numbers(file, name)
+        raw   = read(file)
+        mark  = first(findfirst(codeunits("<AppendedData"), raw))
+        start = findnext(==(UInt8('_')), raw, mark) + 1
+        tag   = match(Regex("<DataArray [^>]*Name=\"$name\"[^>]*>"), String(raw[1:mark-1])).match
+        p     = start + parse(Int, match(r"offset=\"(\d+)\"", tag).captures[1])
+        bytes = only(reinterpret(UInt64, raw[p:p+7]))
+        return collect(reinterpret(Float64, raw[p+8:p+7+bytes]))
+    end
 
     # data-free unit test of the safe-log10 helper shared by both exporters (the HIGH bug was an
     # unsafe log10. broadcast producing NaN/-Inf that were then silently zeroed):
@@ -68,6 +90,86 @@
         @test out[2] == -30.0                    # log10(0) → sentinel, NOT -Inf
         @test out[3] ≈ log10(5.0)                # negative → log10(abs)
         @test out[4] ≈ 2.0                       # log10(100)
+        @test isnan(only(Mera._safe_log10_vtk([NaN], "test")))    # a missing value stays one
+    end
+
+    @testset "particles are written as they are (data-free)" begin
+        n = 300; rng = MersenneTwister(1)
+        part = Mera.PartDataType()
+        part.data = Mera.IndexedTables.table(1:n, fill(1, n), (10 * rand(rng, n) for _ in 1:3)..., (randn(rng, n) for _ in 1:3)...,
+            1 .+ rand(rng, n), -rand(rng, n); names=[:id, :level, :x, :y, :z, :vx, :vy, :vz, :mass, :birth], pkey=[:id])
+        part.info = info; part.lmin = 1; part.lmax = 1; part.boxlen = 10.0; part.ranges = [0., 1., 0., 1., 0., 1.]
+        part.selected_partvars = [:id, :level, :x, :y, :z, :vx, :vy, :vz, :mass, :birth]
+        part.used_descriptors = Dict(); part.scale = info.scale
+        folder = mktempdir()
+        write(name; kw...) = export_vtk(part, joinpath(folder, name); verbose=false, kw...)
+        values3(units...) = vec(stack([getvar(part, v, u) for (v, u) in units]; dims=1))
+        write("all"; scalars=[:mass, :age], scalars_unit=[:Msol, :Myr], vector=[:vx, :vy, :vz], vector_name="v", positions_unit=:kpc)
+        file = joinpath(folder, "all.vtu")
+        @test numbers(file, "Points") == values3((:x, :kpc), (:y, :kpc), (:z, :kpc))
+        @test numbers(file, "v") == values3((:vx, :km_s), (:vy, :km_s), (:vz, :km_s))
+        @test numbers(file, "mass") == getvar(part, :mass, :Msol) && numbers(file, "age") == getvar(part, :age, :Myr)
+        write("log"; scalars_log10=true, max_particles=100)
+        @test numbers(joinpath(folder, "log.vtu"), "mass") ≈ log10.(getvar(part, :mass, :Msol)[1:100])
+        # a wrong request is an error and leaves no file behind
+        @test_throws "nosuch" write("wrong"; scalars=[:mass, :nosuch], scalars_unit=[:Msol, :standard])
+        @test_throws "2 quantities but 1 unit" write("wrong"; scalars=[:mass, :age])
+        @test_throws "no particles" write("wrong"; max_particles=0)
+        @test !any(startswith("wrong"), readdir(folder))
+    end
+
+    @testset "cells finer than lmax are averaged over their volume (data-free)" begin
+        # level 3 in one half of the box; level 4 in the other, and one in eight of these refined to 5
+        fine(x, y, z) = isodd(x) && isodd(y) && isodd(z)
+        cells = [(l, x, y, z) for l in 3:5 for x in 1:2^l for y in 1:2^l for z in 1:2^l if
+                 l == 3 ? x <= 4 : l == 4 ? x > 8 && !fine(x, y, z) : x > 16 && fine(cld(x, 2), cld(y, 2), cld(z, 2))]
+        n = length(cells); column(i) = Int32[c[i] for c in cells]
+        gas = Mera.HydroDataType()
+        gas.data = Mera.IndexedTables.table(column(1), column(2), column(3), column(4), 10.0 .^ (1:n) .^ 0.1,
+            sin.(1:n), cos.(1:n), sin.(2:n+1), ones(n);
+            names=[:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p], pkey=[:level, :cx, :cy, :cz])
+        gas.info = info; gas.lmin = 3; gas.lmax = 5; gas.boxlen = 10.0; gas.ranges = [0., 1., 0., 1., 0., 1.]
+        gas.selected_hydrovars = [1, 2, 3, 4, 5]; gas.used_descriptors = Dict(); gas.smallr = 0.0; gas.smallc = 0.0
+        gas.scale = info.scale
+
+        # where the cells of a file lie: the mean of the eight corners, as an index at `level`
+        function places(file, level)
+            corners = reshape(numbers(file, "Points"), 3, 8, :)
+            return [CartesianIndex(Tuple(floor.(Int, sum(corners[:, :, i]; dims=2) ./ 8 ./ (10 / 2^level)) .+ 1)) for i in axes(corners, 3)]
+        end
+        folder = mktempdir()
+        write(name; kw...) = export_vtk(gas, joinpath(folder, name); scalars=[:rho], scalars_unit=[:standard],
+                                        vector=[:vx, :vy, :vz], vector_unit=:standard, compress=false, verbose=false, kw...)
+
+        for lmax in (3, 4)
+            files, vectors, vtm, _ = write("mean$lmax"; lmax=lmax)
+            @test basename.(files) == ["mean$(lmax)_L$l.vtu" for l in 3:lmax]
+            @test all(f -> occursin(basename(f), read(vtm, String)), files)
+            # every cell holds what the covering grid of that level holds
+            grid = covering_grid(gas, [:rho, :vx, :vy, :vz]; lmax=lmax, verbose=false)
+            at = places(files[end], lmax)
+            @test allunique(at) && numbers(files[end], "rho") ≈ grid[:rho][at]
+            @test numbers(vectors[end], "velocity") ≈ vec(stack([grid[v][at] for v in (:vx, :vy, :vz)]; dims=1))
+            # and the mass is that of the gas
+            @test sum(sum(numbers(f, "rho")) * (10 / 2^l)^3 for (l, f) in zip(3:lmax, files)) ≈ msum(gas)
+            # the logarithm is taken of the mean
+            logs = first(write("log$lmax"; lmax=lmax, scalars_log10=true))
+            @test numbers(logs[end], "rho") ≈ log10.(numbers(files[end], "rho"))
+        end
+        # nothing is averaged: every cell as it is
+        plain = first(write("plain"))
+        @test sum(length(numbers(f, "rho")) for f in plain) == n
+        @test vcat((numbers(f, "rho") for f in plain)...) == getvar(gas, :rho)
+        @test length(numbers(last(first(write("off"; lmax=4, interpolate_higher_levels=false))), "rho")) == count(==(4), column(1))
+        # a selection that has only finer cells than lmax
+        half = subregion(gas, :cuboid; xrange=[0.5, 1.], verbose=false)
+        coarse = export_vtk(half, joinpath(folder, "half"); lmax=3, compress=false, verbose=false)[1]
+        @test only(coarse) |> basename == "half_L3.vtu" && length(numbers(only(coarse), "rho")) == 256
+        # max_cells keeps the coarse cells that hold the most fine ones
+        few = first(write("few"; lmax=4, max_cells=5))
+        at = places(few[end], 4)
+        @test length(at) == 5 && all(c -> fine(Tuple(c)...), at)
+        @test_throws "No levels in [6,7]" write("none"; lmin=6, lmax=7)
     end
 
     if !DATA_AVAILABLE

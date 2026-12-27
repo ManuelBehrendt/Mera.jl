@@ -31,8 +31,8 @@ Mera.PrecompileTools.@compile_workload begin
     end
 end
 
-# choose a finite, possibly-log color/axis treatment without hard-failing on NaNs/≤0
-_poscolor(z) = (v = filter(x -> isfinite(x) && x > 0, vec(z)); isempty(v) ? (nothing) : (minimum(v), maximum(v)))
+# the edges of the pixels of a map with the extent (xmin, xmax, ymin, ymax)
+_pixel_edges(ex, z) = range(ex[1], ex[2], length=Base.size(z, 1) + 1), range(ex[3], ex[4], length=Base.size(z, 2) + 1)
 
 # log10 heatmap that never throws on an all-NaN / all-non-positive field: maps positive values to
 # log10 and supplies an explicit finite colorrange when nothing is finite (Makie's automatic
@@ -59,6 +59,20 @@ function _loghm!(ax, xs, ys, A; colormap)
     Makie.heatmap!(ax, xs, ys, L; colormap, colorrange=cr)
 end
 
+# A map of a card, and whether it shows log10 of the values. A quantity with negative values (a
+# velocity, a potential) is drawn as it is, with two colours that meet at zero if both signs occur.
+function _draw_map!(ax, extent, z; colormap)
+    xs, ys = _pixel_edges(extent, z)
+    lo, hi = extrema(filter(isfinite, vec(z)); init=(Inf, -Inf))
+    lo >= 0 && hi > 0 && return _loghm!(ax, xs, ys, z; colormap), true
+    if lo < 0 < hi
+        hi = max(-lo, hi); lo = -hi; colormap = :vik
+    elseif lo >= hi                                            # one value, or none at all
+        lo, hi = isfinite(lo) ? (lo - 0.5, lo + 0.5) : (0.0, 1.0)
+    end
+    return Makie.heatmap!(ax, xs, ys, z; colormap, colorrange=(lo, hi)), false
+end
+
 # a unit for an axis label: Mera's :standard is the code unit, so say that
 _ulabel(u) = Mera._unit_label(u)
 
@@ -72,14 +86,10 @@ end
 function _draw_card!(pos, c::Mera.ReportResultCard)
     m = c.meta
     if c.kind === :map
-        z = c.data.z; ex = c.data.extent                             # extent in kpc, or code units (card_compute)
-        lu = get(m, :length_unit, "kpc")
+        lu = get(m, :length_unit, "kpc")                             # of the extent (card_compute)
         ax = Makie.Axis(pos[1, 1]; title=Mera._card_title(c), xlabel="x [$lu]", ylabel="y [$lu]", aspect=Makie.DataAspect())
-        xs = range(ex[1], ex[2], length=size(z, 1)); ys = range(ex[3], ex[4], length=size(z, 2))
-        pr = _poscolor(z); cmap = Mera._seq_cmap(m.var)
-        hm = pr === nothing ? Makie.heatmap!(ax, xs, ys, z; colormap=cmap) :
-             _loghm!(ax, xs, ys, z; colormap=cmap)
-        Makie.Colorbar(pos[1, 2], hm; label=pr === nothing ? Mera._var_label(m.var) : "log₁₀ " * Mera._axis_label(m.var, m.unit))
+        hm, islog = _draw_map!(ax, c.data.extent, c.data.z; colormap=Mera._seq_cmap(m.var))
+        Makie.Colorbar(pos[1, 2], hm; label=(islog ? "log₁₀ " : "") * Mera._axis_label(m.var, m.unit))
         return ax
     elseif c.kind === :phase
         xe = c.data.xedges; ye = c.data.yedges; H = c.data.H
@@ -87,11 +97,9 @@ function _draw_card!(pos, c::Mera.ReportResultCard)
         ax = Makie.Axis(pos[1, 1]; title=Mera._card_title(c), xlabel=Mera._axis_label(m.xvar, m.xunit),
                         ylabel=Mera._axis_label(m.yvar, m.yunit),
                         xscale = logx ? log10 : identity, yscale = logy ? log10 : identity)
-        xc = logx ? sqrt.(xe[1:end-1] .* xe[2:end]) : (xe[1:end-1] .+ xe[2:end]) ./ 2  # bin centres
-        yc = logy ? sqrt.(ye[1:end-1] .* ye[2:end]) : (ye[1:end-1] .+ ye[2:end]) ./ 2
         # roma (Crameri): many hues to tell the gas phases apart, perceptually uniform, colorblind-safe
         tot = sum(x -> isfinite(x) ? x : 0.0, H)                    # shares of the total weight
-        hm = _loghm!(ax, xc, yc, tot > 0 ? H ./ tot : H; colormap=:roma)
+        hm = _loghm!(ax, xe, ye, tot > 0 ? H ./ tot : H; colormap=:roma)
         w = get(m, :weight, :none)
         Makie.Colorbar(pos[1, 2], hm; label=w === :none ? "log₁₀ count fraction" : "log₁₀ $(w) fraction")
         return ax
@@ -132,7 +140,7 @@ _drawable(r::Mera.QuickReport) =
     [c for c in r.cards if !(c.func in (:skipped, :error)) && c.kind !== :scalar]
 
 # render(report, :plot; ncols=2, size=…) → Figure
-function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing, kwargs...)
+function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing)
     cards = _drawable(r)
     isempty(cards) && error("render(report, :plot): no drawable cards (only scalars / skipped / errored).")
     nrows = cld(length(cards), ncols)
@@ -148,7 +156,7 @@ function Mera._plot_report(r::Mera.QuickReport; ncols::Int=2, size=nothing, kwar
 end
 
 # per-card PNGs for render(report, :file; mode=:dir)
-function Mera._save_card_pngs(r::Mera.QuickReport, dir::AbstractString; kwargs...)
+function Mera._save_card_pngs(r::Mera.QuickReport, dir::AbstractString)
     files = String[]
     for c in _drawable(r)
         fig = Makie.Figure(; size=(560, 460))
@@ -224,8 +232,7 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
         mp = proj.maps[mapkey]; ex = proj.extent .* lenfac
         ax = Makie.Axis(fig[r, c][1, 1]; title=title, xlabel="$hx [$lenunit]", ylabel="$vx [$lenunit]",
                         aspect=Makie.DataAspect(), AX...)
-        xs = range(ex[1], ex[2], length=Base.size(mp, 1)); ys = range(ex[3], ex[4], length=Base.size(mp, 2))
-        hm = _loghm!(ax, xs, ys, mp; colormap=cmapof(key))
+        hm = _loghm!(ax, _pixel_edges(ex, mp)..., mp; colormap=cmapof(key))
         sp = get(s, :sink_pos_code, nothing)                          # sinks, as open circles
         if sp !== nothing && !isempty(sp.x)
             o = get(s, :map_center_code, nothing)                     # maps rolled in a periodic box:
@@ -247,9 +254,8 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
                          xlabelsize=11, ylabelsize=11, xticklabelsize=9, yticklabelsize=9,
                          xgridvisible=true, ygridvisible=true,
                          xgridcolor=(:gray, 0.12), ygridcolor=(:gray, 0.12))
-        xc = sqrt.(ph.xedges[1:end-1] .* ph.xedges[2:end]); yc = sqrt.(ph.yedges[1:end-1] .* ph.yedges[2:end])
         tot = sum(x -> isfinite(x) ? x : 0.0, ph.H)                 # show the share of the gas mass
-        hm2 = _loghm!(ax2, xc, yc, tot > 0 ? ph.H ./ tot : ph.H; colormap=cmapof(:phase))
+        hm2 = _loghm!(ax2, ph.xedges, ph.yedges, tot > 0 ? ph.H ./ tot : ph.H; colormap=cmapof(:phase))
         cb(fig[r, c][1, 2], hm2; label="log₁₀ mass fraction")
     end
 
@@ -343,11 +349,20 @@ if isdefined(Mera, :FluxMapType)
 end
 
 # ---- clumpplot: catalog overlay (COM markers sized by mass) ------------------------------
+# Where the clumps lie on a map, in the unit `pu` of the catalog. An off-axis map has axes of its own,
+# with the middle of its box ranges at zero; any other map is taken as a view along z.
+function _clump_places(cat, proj, pu)
+    com = [collect(Float64, c.com) for c in cat.clumps]
+    (proj === nothing || isempty(proj.los)) && return getindex.(com, 1), getindex.(com, 2)
+    middle = [proj.ranges[i] + proj.ranges[i+1] for i in (1, 3, 5)] ./ 2 .* proj.boxlen .* getunit(proj.info, pu)
+    along(axis) = [sum((p .- middle) .* axis) for p in com]
+    return along(proj.cam_right), along(proj.up)
+end
+
 function Mera._plot_clumps(cat::Mera.ClumpCatalog; background=nothing, sizeby::Symbol=:mass,
                            colormap=:viridis, max_markersize::Real=28, size=(640, 560))
     m = cat.meta; pu = get(m, :pos_unit, :kpc)
-    cx = [Float64(c.com[1]) for c in cat.clumps]                 # COM in the projection plane
-    cy = [Float64(c.com[2]) for c in cat.clumps]
+    cx, cy = _clump_places(cat, background, pu)
     mass = [Float64(c.mass) for c in cat.clumps]
     szval = sizeby === :radius ? [Float64(c.radius) for c in cat.clumps] :
             sizeby === :n_members ? [Float64(c.n_members) for c in cat.clumps] : mass
@@ -355,12 +370,9 @@ function Mera._plot_clumps(cat::Mera.ClumpCatalog; background=nothing, sizeby::S
     fig = Makie.Figure(; size=size, fontsize=13)
     ax = Makie.Axis(fig[1, 1]; title="ClumpCatalog — $(cat.nclumps) clumps", xlabel="x [$(pu)]",
                     ylabel="y [$(pu)]", aspect=Makie.DataAspect())
-    if background !== nothing && hasproperty(background, :maps)    # overlay on a projection (e.g. Σ)
-        bk = first(keys(background.maps)); bg = background.maps[bk]; ex = background.extent .* 1.0
-        xs = range(ex[1], ex[2], length=Base.size(bg, 1)); ys = range(ex[3], ex[4], length=Base.size(bg, 2))
-        Makie.heatmap!(ax, xs, ys, map(v -> (isfinite(v) && v > 0) ? log10(v) : NaN, bg);
-                       colormap=:binary, colorrange=_poscolor(bg) === nothing ? (0, 1) :
-                       (log10(_poscolor(bg)[1]), log10(_poscolor(bg)[2])))
+    if background !== nothing                                    # overlay on a projection (e.g. Σ)
+        bg = first(values(background.maps))
+        _loghm!(ax, _pixel_edges(getextent(background, pu), bg)..., bg; colormap=:binary)
     end
     sc = Makie.scatter!(ax, cx, cy; markersize=ms, color=log10.(mass), colormap=colormap,
                         strokewidth=0.5, strokecolor=:black)
@@ -444,27 +456,30 @@ function Mera.gridoverlay!(ax, go; color=(:white, 0.3), linewidth::Real=0.4)
 end
 
 # ── overviewplot: one-figure visual statistics overview (AMR cells / particles) ──────────────
-# weighted 1-D histogram of the finite entries of `x` into `nb` equal bins (weights `w`, or counts)
-function _ov_hist1d(x, w, nb)
-    m = isfinite.(x); xs = x[m]; ws = w === nothing ? ones(length(xs)) : w[m]
-    isempty(xs) && return Float64[], Float64[]
-    lo, hi = extrema(xs); hi == lo && (hi = lo + 1)
-    edges = range(lo, hi; length=nb + 1); h = zeros(nb)
-    @inbounds for k in eachindex(xs)
-        b = clamp(searchsortedlast(edges, xs[k]), 1, nb); h[b] += ws[k]
-    end
-    return collect((edges[1:end-1] .+ edges[2:end]) ./ 2), h
+# which values of `x` can be drawn on an axis, linear or logarithmic
+_ov_usable(x, log) = log ? isfinite.(x) .& (x .> 0) : isfinite.(x)
+# the bin edges for the values `x`, and the bin of each value. The edges of a logarithmic axis are
+# returned as log10, like the values on the axis. Same edges as in `profile` and `phase`, so data with
+# one value up to rounding (isothermal gas) fill one bin.
+function _ov_bins(x, nb, log)
+    edges::Vector{Float64} = Mera._bin_edges(x, nothing, log ? :log : :linear, nb; verbose=false)
+    return (log ? log10.(edges) : edges), [clamp(searchsortedlast(edges, v), 1, nb) for v in x]
 end
-# weighted 2-D histogram (x,y already in the desired axis space, e.g. log10)
-function _ov_hist2d(x, y, w, nb)
-    m = isfinite.(x) .& isfinite.(y); xs = x[m]; ys = y[m]; ws = w === nothing ? ones(length(xs)) : w[m]
-    isempty(xs) && return Float64[], Float64[], zeros(nb, nb)
-    xlo, xhi = extrema(xs); ylo, yhi = extrema(ys); xhi == xlo && (xhi = xlo + 1); yhi == ylo && (yhi = ylo + 1)
-    xe = range(xlo, xhi; length=nb + 1); ye = range(ylo, yhi; length=nb + 1); H = zeros(nb, nb)
-    @inbounds for k in eachindex(xs)
-        i = clamp(searchsortedlast(xe, xs[k]), 1, nb); j = clamp(searchsortedlast(ye, ys[k]), 1, nb); H[i, j] += ws[k]
-    end
-    return collect((xe[1:end-1] .+ xe[2:end]) ./ 2), collect((ye[1:end-1] .+ ye[2:end]) ./ 2), H
+_ov_mid(edges) = (edges[1:end-1] .+ edges[2:end]) ./ 2
+# weighted 1-D histogram of `x` in `nb` bins (weights `w`, or counts): the bin centres and the sums
+function _ov_hist1d(x, w, nb; log=false)
+    use = findall(_ov_usable(x, log)); isempty(use) && return Float64[], Float64[]
+    edges, bin = _ov_bins(x[use], nb, log); h = zeros(nb)
+    for (k, b) in zip(use, bin); h[b] += w === nothing ? 1.0 : w[k]; end
+    return _ov_mid(edges), h
+end
+# the same in two dimensions, `log` says which of the axes are logarithmic
+function _ov_hist2d(x, y, w, nb; log=(false, false))
+    use = findall(_ov_usable(x, log[1]) .& _ov_usable(y, log[2])); H = zeros(nb, nb)
+    isempty(use) && return Float64[], Float64[], H
+    (xe, i), (ye, j) = _ov_bins(x[use], nb, log[1]), _ov_bins(y[use], nb, log[2])
+    for (k, a, b) in zip(use, i, j); H[a, b] += w === nothing ? 1.0 : w[k]; end
+    return _ov_mid(xe), _ov_mid(ye), H
 end
 _ov_loghm(H) = map(v -> v > 0 ? log10(v) : NaN, H)   # log10 with empty bins → NaN (transparent)
 
@@ -485,15 +500,15 @@ function Mera._plot_overview(gas::Mera.HydroDataType; size=(960, 720))
     fig = Makie.Figure(; size=size, fontsize=13)
     Makie.Label(fig[0, 1:2], "Mera overview - hydro: $(n) cells, levels $(lmin)-$(lmax), " *
                 "Mtot = $(round(sum(mass), sigdigits=4)) Msol"; fontsize=16, font=:bold)
-    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10)
+    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
-    a2 = Makie.Axis(fig[1,2]; title="mass per level", xlabel="level", ylabel="M [M⊙]", yscale=log10)
+    a2 = Makie.Axis(fig[1,2]; title="mass per level", xlabel="level", ylabel="M [M⊙]", yscale=log10, xticks=levs)
     Makie.barplot!(a2, levs[pop], max.(mpl[pop], eps()); color=:darkorange)
     a3 = Makie.Axis(fig[2,1]; title="density PDF (mass-weighted)", xlabel="log₁₀ nH [cm⁻³]", ylabel="M [M⊙]")
-    c, h = _ov_hist1d(log10.(nH), mass, 50); !isempty(c) && Makie.stairs!(a3, c, h; step=:center, color=:black)
+    c, h = _ov_hist1d(nH, mass, 50; log=true); !isempty(c) && Makie.stairs!(a3, c, h; step=:center, color=:black)
     if T !== nothing
         a4 = Makie.Axis(fig[2,2][1,1]; title="ρ–T phase (mass-weighted)", xlabel="log₁₀ nH [cm⁻³]", ylabel="log₁₀ T [K]")
-        xc, yc, H = _ov_hist2d(log10.(nH), log10.(T), mass, 60)
+        xc, yc, H = _ov_hist2d(nH, T, mass, 60; log=(true, true))
         hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:inferno)
         Makie.Colorbar(fig[2,2][1,2], hm; label="log₁₀ M [M⊙]", width=10)
     else
@@ -514,7 +529,7 @@ function Mera._plot_overview(p::Mera.PartDataType; size=(960, 720))
                     xticks=(Float64.(fams), string.(fams)))
     Makie.barplot!(a1, Float64.(fams), max.(counts, 1); color=:teal)
     a2 = Makie.Axis(fig[1,2]; title="mass distribution", xlabel="log₁₀ m [M⊙]", ylabel="N", yscale=log10)
-    c, h = _ov_hist1d(log10.(m[m .> 0]), nothing, 50); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
+    c, h = _ov_hist1d(m, nothing, 50; log=true); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
     a3 = Makie.Axis(fig[2,1][1,1]; title="projected density (x–y)", xlabel="x [kpc]", ylabel="y [kpc]", aspect=Makie.DataAspect())
     xc, yc, H = _ov_hist2d(x, y, nothing, 80); hm = Makie.heatmap!(a3, xc, yc, _ov_loghm(H); colormap=:viridis)
     Makie.Colorbar(fig[2,1][1,2], hm; label="log₁₀ N", width=10)
@@ -537,14 +552,14 @@ function Mera._plot_overview(grav::Mera.GravDataType; size=(960, 720))
     epot = Mera.getvar(grav, :epot)            # gravitational potential (code; negative = bound)
     fig = Makie.Figure(; size=size, fontsize=13)
     Makie.Label(fig[0, 1:2], "Mera overview - gravity: $(n) cells, levels $(lmin)-$(lmax)"; fontsize=16, font=:bold)
-    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10)
+    a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
     a2 = Makie.Axis(fig[1,2]; title="acceleration |a| (code)", xlabel="log10 |a|", ylabel="N", yscale=log10)
-    c, h = _ov_hist1d(log10.(amag[amag .> 0]), nothing, 50); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
+    c, h = _ov_hist1d(amag, nothing, 50; log=true); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
     a3 = Makie.Axis(fig[2,1]; title="potential epot (code)", xlabel="epot", ylabel="N", yscale=log10)
     c2, h2 = _ov_hist1d(epot, nothing, 50); !isempty(c2) && Makie.stairs!(a3, c2, max.(h2, 0.5); step=:center, color=:black)
     a4 = Makie.Axis(fig[2,2][1,1]; title="|a| - potential", xlabel="log10 |a| (code)", ylabel="epot (code)")
-    xc, yc, H = _ov_hist2d(log10.(amag), epot, nothing, 60); hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:viridis)
+    xc, yc, H = _ov_hist2d(amag, epot, nothing, 60; log=(true, false)); hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:viridis)
     Makie.Colorbar(fig[2,2][1,2], hm; label="log10 N", width=10)
     return fig
 end
@@ -790,7 +805,7 @@ function Mera._plot_amr(ov::NamedTuple; unit::Symbol=:standard, size=(1500, 480)
     col(k) = collect(Mera.IndexedTables.select(t, k))
     lv     = col(:level)
     pos(v) = [x > 0 ? Float64(x) : NaN for x in v]          # log axes cannot show zero
-    scale  = unit === :standard ? 1.0 : getproperty(ov.info.scale, unit)
+    scale, unit = getunit(ov.info, :length, unit; uname=true)
     ulabel = unit === :standard ? "code units" : string(unit)
     sizes  = [Mera.Printf.@sprintf("%.3g", c * scale) for c in col(:cellsize)]
 

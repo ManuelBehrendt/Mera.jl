@@ -14,33 +14,39 @@ round-trip via [`loadreport`](@ref)), `:file` (a `.jld2` + `_summary.txt` bundle
 Keywords per backend: `io` (default `stdout`) for `:ascii`; `filename` (default
 `"quickreport.jld2"`) for `:jld2`; for `:file`, `prefix` (default `"quickreport"`) and `mode`,
 which is `:bundle` (writes `<prefix>.jld2` and `<prefix>_summary.txt`) or `:dir` (a folder
-`<prefix>` with `report.jld2` and `summary.txt`). `verbose=true` prints where it was written.
+`<prefix>` with `report.jld2` and `summary.txt`); for `:plot`, `ncols` (default 2, the cards side by
+side) and `size` (of the figure in pixels). `verbose=true` prints where a file was written.
 
 Returns, per backend: the report for `:ascii`; the file name for `:jld2`; for `:file` the named
-tuple `(jld2, summary)` of the written files; for `:plot` the figure.
+tuple `(jld2, summary)` of the written files, or the folder with `mode=:dir`, which also holds one
+picture per card and needs a Makie backend; for `:plot` the figure.
 """
 render(r::QuickReport, backend::Symbol; kwargs...) = render(r, Val(backend); kwargs...)
 
 render(r::QuickReport, ::Val{:ascii}; io::IO=stdout, verbose::Bool=true) = (_render_ascii(r, io); r)
 
+_save_report(file, r::QuickReport) = _write_jld2(file, ("merareport_version" => 1, "report" => r))
+
 function render(r::QuickReport, ::Val{:jld2}; filename::String="quickreport.jld2", verbose::Bool=true)
-    JLD2.jldsave(filename; merareport_version=1, report=r)
+    verbose = checkverbose(verbose)
+    _save_report(filename, r)
     verbose && println("report saved → $filename")
     return filename
 end
 
 function render(r::QuickReport, ::Val{:file}; prefix::String="quickreport", mode::Symbol=:bundle,
                 verbose::Bool=true)
+    verbose = checkverbose(verbose)
     if mode === :bundle
         jld = "$(prefix).jld2"; txt = "$(prefix)_summary.txt"
-        JLD2.jldsave(jld; merareport_version=1, report=r)
+        _save_report(jld, r)
         open(txt, "w") do io; _render_ascii(r, io); end
         verbose && println("report bundle → $jld  +  $txt")
         return (jld2=jld, summary=txt)
     elseif mode === :dir
         mkpath(prefix)
         jld = joinpath(prefix, "report.jld2"); txt = joinpath(prefix, "summary.txt")
-        JLD2.jldsave(jld; merareport_version=1, report=r)
+        _save_report(jld, r)
         open(txt, "w") do io; _render_ascii(r, io); end
         pngs = _save_card_pngs(r, prefix)         # per-card PNGs (needs a Makie backend)
         verbose && println("report dir → $prefix/ (report.jld2 + summary.txt + $(length(pngs)) PNGs)")
@@ -56,7 +62,7 @@ end
 render(r::QuickReport, ::Val{:plot}; kwargs...) = _plot_report(r; kwargs...)
 _plot_report(r; kwargs...) =
     error("render(report, :plot) needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
-_save_card_pngs(r, dir; kwargs...) =
+_save_card_pngs(r, dir) =
     error("render(report, :file; mode=:dir) (per-card PNGs) needs a Makie backend — `using CairoMakie`.")
 
 render(r::QuickReport, ::Val{B}; kwargs...) where {B} =
@@ -68,7 +74,8 @@ Reload a [`QuickReport`] written with [`render`](@ref)`(report, :jld2)` (or `:fi
 loadreport(filename::String) = JLD2.load(filename, "report")
 
 # ---- the ASCII dashboard ---------------------------------------------------------------
-_nf(x) = x === nothing ? "—" : (x isa Real ? string(round(Float64(x), sigdigits=4)) : string(x))
+_nf(x) = x === nothing ? "—" : x isa Integer ? string(x) :
+         x isa Real ? string(round(Float64(x), sigdigits=4)) : x isa Tuple ? _rng(x) : string(x)
 _rng(t) = "$(_nf(t[1])) … $(_nf(t[2]))"
 
 function _render_ascii(r::QuickReport, io::IO)
@@ -90,16 +97,21 @@ function _render_ascii(r::QuickReport, io::IO)
     println(io, "└─ total $(_human_time(r.cost.total_s)) ───────────────────────────────────────────────────────")
 end
 
-# Mera unit names read as symbols: :Msol_pc2 → "M⊙/pc²", :g_cm3 → "g/cm³", :nH → "cm⁻³", :km_s → "km/s"
-const _UNIT_WORDS = Dict("Msol" => "M⊙", "Msun" => "M⊙", "muG" => "μG", "Gauss" => "G", "Au" => "AU")
+# Mera unit names read as symbols: :Msol_pc2 → "M⊙/pc²", :g_cm3 → "g/cm³", :nH → "cm⁻³", :km_s → "km/s".
+# A number of its own is a negative exponent: :cm_3 → "cm⁻³", :m_2_s_1 → "m⁻² s⁻¹".
+const _UNIT_WORDS = Dict("Msol" => "M⊙", "Msun" => "M⊙", "muG" => "μG", "Gauss" => "G", "Tesla" => "T", "Au" => "AU")
 const _SUPERSCRIPT = Dict('1' => "", '2' => "²", '3' => "³", '4' => "⁴")
+const _NEGATIVE_POWERS = ["⁻¹", "⁻²", "⁻³", "⁻⁴", "⁻⁵", "⁻⁶"]
 function _unit_label(u)
     u === :standard && return "code"
     u === :nH && return "cm⁻³"
     u isa Symbol || return string(u)
+    name = string(u)
+    occursin(r"_[1-6](_|$)", name) &&
+        return strip(replace(name, r"_[1-6](_|$)" => power -> _NEGATIVE_POWERS[parse(Int, power[2])] * " "))
     word(p) = (m = match(r"^(.*?)(\d)$", p); m === nothing ? get(_UNIT_WORDS, p, p) :
                get(_UNIT_WORDS, m[1], m[1]) * get(_SUPERSCRIPT, m[2][1], m[2]))
-    parts = split(string(u), '_')
+    parts = split(name, '_')
     return join(word.(parts), "/")
 end
 
@@ -115,8 +127,8 @@ function _axis_label(v, u)
     name = v === :rho && u === :nH ? "n_H" : _var_label(v)
     return (u === :standard && v in _DIMENSIONLESS) ? name : "$name [$(_unit_label(u))]"
 end
-const _KIND_WORDS = Dict(:hydro => "Gas", :particles => "Particles", :rt => "Radiation",
-                         :gravity => "Gravity", :clumps => "Clumps")
+const _KIND_WORDS = Dict(:hydro => "Gas", :particles => "Particles", :stars => "Stars", :dm => "Dark matter",
+                         :rt => "Radiation", :gravity => "Gravity", :clumps => "Clumps")
 
 # the title a plot shows: the card's own label when the user set one, else a readable name
 function _card_title(c::ReportResultCard)
@@ -141,12 +153,12 @@ function _card_line(c::ReportResultCard)
     body =
         c.func === :skipped ? "(skipped: $(get(m,:note,"")))" :
         c.func === :error   ? "(ERROR: $(get(m,:note,"")))" :
-        c.kind === :scalar  ? "= $(_nf(c.data)) $(m.unit)" :
+        c.kind === :scalar  ? "= $(_nf(c.data))" * (get(m, :reduce, :sum) === :count && !m.fraction ? "" : " $(_unit_label(m.unit))") :
         c.kind === :map     ? "[map $(m.var)]  $(m.res)×$(m.res)  range $(_rng(m.vrange)) $(_unit_label(m.unit))" :
         c.kind === :phase   ? "[phase $(m.xvar)–$(m.yvar)]  $(m.nbins[1])×$(m.nbins[2]) bins  ($(_unit_label(m.xunit)), $(_unit_label(m.yunit)))" :
         c.kind === :profile ? "[profile $(m.yvar) vs $(m.xvar)]  $(m.nbins) bins  y∈[$(_rng(m.yrange))] $(_unit_label(m.unit))" :
-        c.kind === :sfr     ? "[SFR]  $(m.ntimebins) bins ($(m.tbinsize) Myr)  peak $(_nf(m.srange[2])) $(m.unit)" :
-        c.kind === :clumps  ? "[clumps $(m.field)]  $(m.nclumps) found  total $(_nf(c.data.total_mass)) $(m.unit)  max $(_nf(m.max_mass))" :
+        c.kind === :sfr     ? "[SFR]  $(m.ntimebins) bins ($(m.tbinsize) Myr)  peak $(_nf(m.srange[2])) $(_unit_label(m.unit))" :
+        c.kind === :clumps  ? "[clumps $(m.field)]  $(m.nclumps) found  total $(_nf(c.data.total_mass)) $(_unit_label(m.unit))  max $(_nf(m.max_mass))" :
         "?"
     t = get(m, :cost_s, nothing)
     return head * body * (t === nothing ? "" : "   ($(round(t,digits=2)) s)")

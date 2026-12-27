@@ -761,16 +761,30 @@ end
 # 7-arg form (no velocity) keeps every existing call site working
 Points(x, y, z, m, f, idx, bargs) = Points(x, y, z, m, f, idx, bargs, Float64[], Float64[], Float64[])
 
-# does this object carry cell-centred magnetic field components?
-_has_bfield(obj) = obj isa HydroDataType &&
-    (cn = propertynames(getfield(obj, :data).columns); :bx in cn && :by in cn && :bz in cn)
+_has_columns(obj, names) = names ⊆ propertynames(getfield(obj, :data).columns)
 
-# per-cell magnetic energy (erg) = (B²/8π)·V, with B in Gauss and V in cm³; zeros when no B field
+# The magnetic field: the components at the cell centre, or on the cell faces as RAMSES stores them
+_has_bfield(obj) = _has_columns(obj, (:bx, :by, :bz)) ||
+    _has_columns(obj, (:bx_left, :by_left, :bz_left, :bx_right, :by_right, :bz_right))
+
+# Thermal energy 3/2·p·V and magnetic energy B²/8π·V (erg) of every row; zeros where the data have none.
+# 3/2·p·V is the kinetic energy of the thermal motion, the thermal term of the virial theorem. It holds for
+# every adiabatic index, also for isothermal gas, and equals :etherm for γ = 5/3.
+# Gas can also come as particles (moving mesh, SPH): there V = m/ρ, and the rows of stars and dark
+# matter, which have no gas columns, count as zero.
+function _etherm_cgs(obj)
+    obj isa HydroDataType && return 1.5 .* getvar(obj, :p, :Ba) .* getvar(obj, :volume, :cm3)
+    _has_columns(obj, (:rho, :u)) || return zeros(length(getfield(obj, :data)))
+    return 1.5 .* _energy_of_gas_particles(obj, getvar(obj, :p, :Ba))
+end
 function _emag_cgs(obj)
     _has_bfield(obj) || return zeros(length(getfield(obj, :data)))
-    bx = getvar(obj, :bx, :Gauss); by = getvar(obj, :by, :Gauss); bz = getvar(obj, :bz, :Gauss)
-    V = getvar(obj, :volume, :cm3)
-    return @. (bx^2 + by^2 + bz^2) / (8π) * V
+    obj isa HydroDataType && return getvar(obj, :e_magnetic, :erg)
+    return _energy_of_gas_particles(obj, getvar(obj, :pmag, :Ba))
+end
+function _energy_of_gas_particles(obj, energy_density)
+    e = energy_density .* getvar(obj, :mass, :g) ./ getvar(obj, :rho, :g_cm3)
+    return ifelse.(isfinite.(e), e, 0.0)
 end
 
 function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
@@ -798,9 +812,9 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
     if need_energy   # cgs arrays for energy / virial analysis
         mg = getvar(obj, :mass, :g)[idx]
         vv = getvar(obj, [:vx, :vy, :vz], :cm_s)
-        et = obj isa HydroDataType ? getvar(obj, :etherm, :erg)[idx] : zeros(length(idx))
-        em = _emag_cgs(obj)[idx]                                                     # magnetic energy (erg), 0 if no B
-        poscm = Float64(getfield(obj.scale, :cm) / getfield(obj.scale, pos_unit))   # pos_unit → cm
+        et = _etherm_cgs(obj)[idx]
+        em = _emag_cgs(obj)[idx]
+        poscm = getunit(obj.info, :cm) / getunit(obj.info, pos_unit)   # pos_unit → cm
         eps2 = (Float64(softening) * poscm)^2                                        # ε² in cm²
         bargs = (mg=mg, vx=vv[:vx][idx], vy=vv[:vy][idx], vz=vv[:vz][idx], et=et, em=em, poscm=poscm,
                  Gc=obj.info.constants.G, egrav=egrav, direct_max=direct_max, eps2=eps2, grav=nothing)
@@ -1116,8 +1130,9 @@ centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max membe
 COM) — positions in `pos_unit`, mass in `mass_unit`.
 
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
-  (thermal, gas), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag
-  (`e_kin + e_therm < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is
+  (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
+  `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`).
+  `bound_only=true` does the same and keeps only the self-bound clumps. The potential is
   set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to
   `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut
   1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
@@ -1177,6 +1192,7 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
             iterative_unbinding = bv.iterative; softening = bv.softening; direct_max = bv.direct_max
         end
     end
+    boundedness |= bound_only                                           # the bound flag needs the energies
     need_b = boundedness || substructure || iterative_unbinding
     tidal === :tensor && gravity === nothing &&
         throw(ArgumentError("tidal=:tensor needs a `gravity` object (getgravity) for the tidal tensor"))
@@ -1190,12 +1206,13 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
     deblend isa PhaseSpaceFoF &&
         throw(ArgumentError("deblend=PhaseSpaceFoF is unsupported: deblending operates on positions " *
                             "only. Use it as the primary finder (clumpfind(obj, PhaseSpaceFoF(...))) instead."))
+    pos_unit, mass_unit = _unit_name(:length, pos_unit), _unit_name(:mass, mass_unit)
     P = _make_points(obj, finder.field; threshold=finder.threshold, threshold_unit=finder.threshold_unit,
                      pos_unit=pos_unit, mass_unit=mass_unit, mask=mask, need_energy=need_b,
                      egrav=egrav, direct_max=direct_max, softening=softening,
                      need_velocity=(finder isa PhaseSpaceFoF))
     meta = (dim=Symbol("3D"), field=finder.field, threshold=finder.threshold,
-            threshold_unit=finder.threshold_unit, linking_length=finder.linking_length,
+            threshold_unit=_unit_name(finder.field, finder.threshold_unit), linking_length=finder.linking_length,
             pos_unit=pos_unit, mass_unit=mass_unit, n_selected=length(P.idx),
             boundedness=boundedness,
             deblend=(deblend isa AbstractFinder ? nameof(typeof(deblend)) : deblend),
@@ -1499,10 +1516,7 @@ function _tidal_truncate(sub, host, bargs, xs, ys, zs, mode, tidal_sample)
         if length(sel) >= 4
             rt = _tidal_tensor_radius((g.gx[sel].-scx).*poscm, (g.gy[sel].-scy).*poscm, (g.gz[sel].-scz).*poscm,
                                       g.gax[sel], g.gay[sel], g.gaz[sel], msub, bargs.Gc)
-            if isfinite(rt) && rt > 0
-                rt2 = (rt/poscm)^2
-                return [j for j in sub if rsub2(j) <= rt2]
-            end
+            isfinite(rt) && rt > 0 && return filter(j -> rsub2(j) <= (rt/poscm)^2, sub)
         end
         return sub                                                      # too few samples / no tide → keep
     end
@@ -1546,8 +1560,8 @@ gas + stars + DM while the `components` breakdown remains the per-species mass b
 ```julia
 cat = clumpfind([
     (obj=gas,   field=:rho,  threshold=1e2, threshold_unit=:nH, name=:gas),
-    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).>0),
-    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).<=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:stars, mask = o->getvar(o,:birth).!=0),
+    (obj=parts, field=:mass, threshold=0.0, name=:dm,    mask = o->getvar(o,:birth).==0),
 ]; linking_length=0.5, boundedness=true)
 cat[1].components.gas.mass        # gas mass in the most massive structure
 cat[1].bound                      # self-bound across all three species?
@@ -1557,7 +1571,9 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
                    mass_unit::Symbol=:Msol, min_members::Int=1, boundedness::Bool=false,
                    bound_only::Bool=false, egrav::Symbol=:approx, direct_max::Int=2000,
                    softening::Real=0.0, iterative_unbinding::Bool=false)
-    need_b = boundedness || iterative_unbinding
+    boundedness |= bound_only || iterative_unbinding
+    need_b = boundedness
+    pos_unit, mass_unit = _unit_name(:length, pos_unit), _unit_name(:mass, mass_unit)
     ax = Float64[]; ay = Float64[]; az = Float64[]; am = Float64[]; comp = Symbol[]
     names = Symbol[]
     mg = Float64[]; bvx = Float64[]; bvy = Float64[]; bvz = Float64[]; bet = Float64[]; bem = Float64[]
@@ -1576,9 +1592,9 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
             append!(mg, getvar(o, :mass, :g)[ix])
             vv = getvar(o, [:vx, :vy, :vz], :cm_s)
             append!(bvx, vv[:vx][ix]); append!(bvy, vv[:vy][ix]); append!(bvz, vv[:vz][ix])
-            append!(bet, o isa HydroDataType ? getvar(o, :etherm, :erg)[ix] : zeros(length(ix)))
+            append!(bet, _etherm_cgs(o)[ix])
             append!(bem, _emag_cgs(o)[ix])
-            poscm = Float64(getfield(o.scale, :cm) / getfield(o.scale, pos_unit)); Gc = o.info.constants.G
+            poscm = getunit(o.info, :cm) / getunit(o.info, pos_unit); Gc = o.info.constants.G
         end
     end
     meta = (dim=Symbol("3D-multi"), components=Tuple(names), threshold=:per_component,
@@ -1592,8 +1608,8 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
     members = [Int[] for _ in 1:k]
     @inbounds for i in eachindex(labels); push!(members[labels[i]], i); end
     out = NamedTuple[]
-    for mem in members
-        iterative_unbinding && (mem = _unbind(mem, bargs, ax, ay, az))
+    for group in members
+        mem = iterative_unbinding ? _unbind(group, bargs, ax, ay, az) : group
         length(mem) >= min_members || continue
         mc = @view am[mem]; Mtot = sum(mc)
         comx = sum(mc .* @view(ax[mem])) / Mtot
@@ -1787,13 +1803,12 @@ A report card that runs [`clumpfind`](@ref) and reports the clump count + total 
 ClumpCard(kind::Symbol, field::Symbol=:rho; threshold::Real, linking_length::Real,
           threshold_unit::Symbol=:standard, pos_unit::Symbol=:kpc, mass_unit::Symbol=:Msol,
           min_members::Int=1, label::String="") =
-    ClumpCard(_norm_dt(kind), field, Float64(threshold), threshold_unit, Float64(linking_length),
+    ClumpCard(_card_kind(kind), field, Float64(threshold), threshold_unit, Float64(linking_length),
               pos_unit, mass_unit, min_members, label == "" ? "$(field)_clumps" : label)
 
-card_datatype(c::ClumpCard) = c.kind
 card_result_kind(::ClumpCard) = :clumps
 card_vars(c::ClumpCard) = [c.field]
-_card_supported(c::ClumpCard) = c.kind in (:hydro, :particles)
+_card_supported(c::ClumpCard) = card_datatype(c) in (:hydro, :particles)
 
 function card_compute(c::ClumpCard, data)
     cat = clumpfind(data, c.field; threshold=c.threshold, threshold_unit=c.threshold_unit,
@@ -1802,7 +1817,7 @@ function card_compute(c::ClumpCard, data)
     total = isempty(cat.clumps) ? 0.0 : sum(cl.mass for cl in cat.clumps)
     ReportResultCard(c.label, :clumps, c.kind, :clumps,
                      (nclumps=cat.nclumps, total_mass=total, catalog=cat),
-                     (field=c.field, threshold=c.threshold, unit=c.mass_unit, nclumps=cat.nclumps,
+                     (field=c.field, threshold=c.threshold, unit=cat.meta.mass_unit, nclumps=cat.nclumps,
                       max_mass=isempty(cat.clumps) ? 0.0 : cat.clumps[1].mass))
 end
 
@@ -1872,7 +1887,7 @@ cat2 = load_clumps("clumps_out100.jld2")
 function save_clumps(filename::AbstractString, cat::ClumpCatalog; source=nothing, sidecar::Bool=true,
                      anonymize::Bool=false, note::AbstractString="", include_script::Bool=false)
     fn = endswith(filename, ".jld2") ? String(filename) : filename * ".jld2"
-    JLD2.jldsave(fn; meraclumps_version=1, catalog=cat)
+    _write_jld2(fn, ("meraclumps_version" => 1, "catalog" => cat))
     if checksidecar(sidecar)
         result = OrderedDict{String,Any}("kind" => "clump_catalog", "format" => "jld2",
                      "layout" => "the Mera ClumpCatalog: reload with load_clumps",
@@ -1898,7 +1913,8 @@ load_clumps(filename::AbstractString) = JLD2.load(filename, "catalog")
 
 Plot a [`ClumpCatalog`](@ref): each clump's centre of mass as a marker, sized by `sizeby` (`:mass`,
 `:radius`, or `:n_members`) and coloured by log₁₀ mass. Pass `background` = a [`projection`](@ref)
-result (e.g. the gas surface density) to overlay the clumps on it. Needs a Makie backend loaded
+result (e.g. the gas surface density) to overlay the clumps on it: a map along z, or any off-axis map
+(`inclination=60`, or `los=[1, 0, 0]` for the view along x). Needs a Makie backend loaded
 (`using CairoMakie`).
 
 ```julia

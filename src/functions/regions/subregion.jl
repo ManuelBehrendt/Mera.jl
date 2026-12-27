@@ -24,8 +24,8 @@ Position:
 - `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is right for a
   `:cuboid` with absolute ranges; for a sphere or cylinder give `[:bc]` for the box centre, or a
   point `[x, y, z]`, or mix them, e.g. `[:bc, :bc, 12.0]`.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `periodic = false`: wrap the region around the faces of a periodic box, `true` for all axes or
   per axis as `(x=true, y=true, z=false)`. Without it, the part outside the box is dropped, so a
   sphere on a face is a hemisphere. Cylinders wrap in their two radial axes only.
@@ -55,7 +55,6 @@ See also [`shellregion`](@ref), and the region form of `subregion` above.
 """
 function subregion(dataobject::DataSetType, shape::Symbol=:cuboid; kwargs...)
     out = _subregion_shape(dataobject, shape; kwargs...)
-    out isa DataSetType || return out          # an unknown shape gives `nothing`
     # the same keyword resolution as below: a keyword given directly, else myargs, else the default
     myargs = get(kwargs, :myargs, ArgumentsType())
     unit = get(kwargs, :range_unit, myargs.range_unit === missing ? :standard : myargs.range_unit)
@@ -88,7 +87,11 @@ function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
     if !(myargs.xrange === missing) && isequal(xrange, [missing, missing]) xrange = myargs.xrange end
     if !(myargs.yrange === missing) && isequal(yrange, [missing, missing]) yrange = myargs.yrange end
     if !(myargs.zrange === missing) && isequal(zrange, [missing, missing]) zrange = myargs.zrange end
-    if !(myargs.radius === missing) && isequal(radius, 0.) radius = myargs.radius end
+    if !(myargs.radius === missing) && isequal(radius, 0.) && shape !== :cuboid
+        myargs.radius isa Real || throw(ArgumentError("subregion: a :$shape has one radius, but the bundle holds " *
+                                                      "$(myargs.radius). A shell with [inner, outer] is made by shellregion."))
+        radius = myargs.radius
+    end
     if !(myargs.height === missing) && isequal(height, 0.) height = myargs.height end
     if !(myargs.center === missing) && isequal(center, [0.,0.,0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
@@ -104,6 +107,8 @@ function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
     if cell == false && !(typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType)
         @warn "subregion: `cell` only applies to AMR cell data (hydro/gravity/RT); it is ignored for $(typeof(dataobject))."
     end
+    shape in (:cuboid, :cylinder, :disc, :sphere) || throw(ArgumentError(
+        "subregion: unknown shape :$shape. Use :cuboid, :sphere or :cylinder, or shellregion for a shell."))
     # subregion = wrapper over all subregion functions
     if shape == :cuboid
         # RT is AMR cell data too — forward `cell` (was dropped, making cell=false unreachable)

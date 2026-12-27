@@ -116,7 +116,8 @@ files.
   [`SimulationRecord`](@ref). Its record is written to `simulation.json`.
 - `recursive::Bool = true`: include subfolders. Hidden files and folders are left out.
 - `verify::Bool = true`: check each file against the SHA-256 in its sidecar, and warn about files
-  that changed after they were written.
+  that changed after they were written. This reads every file; `false` skips it, and files without
+  a sidecar are then listed without a SHA-256.
 - `verbose::Bool = true`: print a summary.
 
 # Returns
@@ -160,9 +161,11 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
     sidecars = Dict(f => readsidecar(joinpath(dir, f); verify=verify)
                     for f in files if isfile(joinpath(dir, f) * ".meta.json"))
     # every sidecar of the folder, not only the first: each may come from another simulation
-    cite_from = rec !== nothing ? rec : isempty(sidecars) ? nothing :
-                [joinpath(dir, f) for f in sort!(collect(keys(sidecars)))]
-    citation(cite_from; file=joinpath(dir, "software.bib"))
+    cite_from = Any[]
+    isempty(sidecars) || push!(cite_from, [joinpath(dir, f) for f in sort!(collect(keys(sidecars)))])
+    rec === nothing || push!(cite_from, rec)
+    isempty(cite_from) && push!(cite_from, nothing)
+    write(joinpath(dir, "software.bib"), join(_bibtex_entries(cite_from...), "\n\n") * "\n")
     "software.bib" in files || (files = sort!([files; "software.bib"]))
     # the authors of the analysis are taken as the ones who ran it (the `agent` of each action)
     people = Any[_rocrate_person(c, k) for (k, c) in enumerate(creators isa AbstractVector ? creators : [creators])]
@@ -184,6 +187,7 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
             e["@type"] = ["File", "SoftwareSourceCode"]
         end
         r = get(sidecars, f, nothing)
+        r === nothing && verify && (e["sha256"] = _sha256_file(full))
         if r !== nothing
             d = r.data
             sha = _sc_get(d, "file", "sha256")
@@ -197,7 +201,8 @@ function bundle(dir::AbstractString="."; title=nothing, description=nothing, cre
             e["subjectOf"] = _rocrate_ref(sc)
             push!(parts, _rocrate_ref(sc))
             push!(graph, OrderedDict{String,Any}("@id" => sc, "@type" => "File", "name" => basename(f) * ".meta.json",
-                         "encodingFormat" => "application/json", "about" => _rocrate_ref(fid),
+                         "encodingFormat" => "application/json", "contentSize" => string(filesize(full * ".meta.json")),
+                         "sha256" => _sha256_file(full * ".meta.json"), "about" => _rocrate_ref(fid),
                          "description" => "Mera sidecar ($(SIDECAR_SCHEMA)): provenance, units and environment of $(basename(f))"))
             # what made the file
             v = something(_sc_get(d, "environment", "mera_build"), _sc_get(d, "environment", "mera_version"), "?")
@@ -287,12 +292,13 @@ Nothing is installed and no network is needed: the first `julia --project=.` in 
 followed by `] instantiate`, installs Mera there.
 
 # Arguments
-- `dir::String`: the new folder. It may exist, but must not hold a `Project.toml` yet.
+- `dir::String`: the new folder. It may exist, but must not hold a `Project.toml` yet. Any of the
+  other files that is there already is kept.
 
 # Keywords
 - `title::String = nothing`: the title of the analysis, stored in `analysis.toml`; defaults to the
   folder name.
-- `ai::Bool = true`: write `AGENTS.md`. A file that exists already is not changed.
+- `ai::Bool = true`: write `AGENTS.md`.
 - `verbose::Bool = true`: print the next steps.
 
 # Returns
@@ -324,7 +330,7 @@ function meraproject(dir::AbstractString; title=nothing, ai::Bool=true, verbose:
         [compat]
         Mera = "$(v.major).$(v.minor).$(v.patch)"
         """)
-    write(joinpath(dir, "analysis.toml"), """
+    isfile(joinpath(dir, "analysis.toml")) || write(joinpath(dir, "analysis.toml"), """
         # Who made this analysis and under which license. Read by bundle().
         title = "$(escape_string(title))"
         # description = "One or two sentences on what the analysis shows."

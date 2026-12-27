@@ -39,7 +39,7 @@ function write_info_file(src::AbstractString, dst::AbstractString, dec::Decompos
             push!(out, l)
         end
     end
-    open(dst, "w") do io
+    _write_file(dst) do io
         foreach(l -> println(io, l), out)
     end
 end
@@ -114,7 +114,7 @@ function convert_clump_files(dir, iout, outdir, t::GlobalTree, dec::Decompositio
         push!(per_rank[rank], r)
     end
     for k in 1:dec.ncpu
-        open(joinpath(rank_dir(outdir, k, gs), stem * lpad(k, 5, '0')), "w") do io
+        _write_file(joinpath(rank_dir(outdir, k, gs), stem * lpad(k, 5, '0'))) do io
             println(io, header)
             foreach(l -> println(io, l), per_rank[k])
         end

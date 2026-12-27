@@ -29,6 +29,10 @@ if DATA_AVAILABLE && isdir(OA_PATH)
         @test_throws ErrorException gridoverlay(g; direction=:diagonal)
         # off-axis overlay (camera-projected through the face-on view)
         fr = face_on(g)
+        # the spin axis of the whole object, as for the map, also for the grid in a slab
+        slab = (level=:max, center=[:bc], zrange=[-0.05, 0.05])
+        fo = projection(g, :sd; direction=:faceon, center=[:bc], verbose=false, show_progress=false)
+        @test gridoverlay(g; direction=:faceon, slab...).extent ≈ gridoverlay(g; los=fo.los, up=fo.up, slab...).extent
         goa = gridoverlay(g; level=:max, los=fr.los, up=fr.up, center=fr.center)
         @test !isempty(goa.segments) && length(goa.extent) == 4
     end

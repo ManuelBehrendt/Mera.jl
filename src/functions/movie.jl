@@ -111,6 +111,7 @@ function getmovie(path::String, quantity::Symbol;
                   binning=nothing, nmax=nothing,
                   angles=nothing, sweep=nothing, angle_var::Symbol=:azimuth,
                   time_unit::Symbol=:Myr, verbose::Bool=true)
+    verbose = checkverbose(verbose)
 
     # `projection` has no method for gravity or clumps on its own: gravity is only reachable as the
     # hydro+gravity pair, and clumps have no projection at all. _timeseries_load will happily load
@@ -138,6 +139,7 @@ function getmovie(path::String, quantity::Symbol;
         error("getmovie: `$angle_var` is set to $fixed and also driven by " *
               "$(angles === nothing ? "`sweep`" : "`angles`"); drop one.")
 
+    unit, time_unit = _unit_name(quantity, unit), _unit_name(:time, time_unit)      # what the result says
     sel = _timeseries_outputs(path; mera_files=mera_files, outputs=outputs)
     isempty(sel) && error("getmovie: no matching outputs found in \"$path\".")
 
@@ -237,9 +239,40 @@ function _fire(t::Float64)
 end
 _gray(t::Float64) = (c = clamp(t, 0.0, 1.0); (c, c, c))
 
-_movie_cmap(c::Symbol) = c === :fire ? _fire : c === :gray || c === :grey ? _gray :
-    error("savemovie: unknown colormap :$c (use :fire, :gray, or pass a function t->(r,g,b)).")
-_movie_cmap(f) = f      # a user function t∈[0,1] -> (r,g,b)
+_movie_cmap(f) = f      # a user function t∈[0,1] -> (r,g,b), or -> a colour
+function _movie_cmap(c::Symbol)
+    c === :fire && return _fire
+    (c === :gray || c === :grey) && return _gray
+    haskey(colorschemes, c) && return t -> get(colorschemes[c], t)
+    error("savemovie: unknown colormap :$c. Use :fire, :gray, a name from ColorSchemes such as :inferno, " *
+          "or a function t -> (r, g, b).")
+end
+
+_rgb(c::Colorant) = RGB{Float64}(c)
+_rgb(c) = RGB{Float64}(c...)
+
+# --- from a map to a picture ---------------------------------------------------------------
+# A value has a place on the colour scale when it is finite and, on a log scale, positive. The others are
+# drawn in the lowest colour and do not count for the range: pixels without gas, and NaN, with which an
+# off-axis map marks the pixels that no cell covers.
+_on_scale(v, log::Bool) = isfinite(v) && (!log || v > 0)
+
+# The colour range of some maps, between the two quantiles in `clip`; `nothing` without a usable value
+function _movie_range(maps, log::Bool, clip)
+    values = (log ? log10(v) : Float64(v) for A in maps for v in A if _on_scale(v, log))
+    isempty(values) && return nothing
+    clip[1] <= 0 && clip[2] >= 1 && return extrema(values)
+    sorted = sort!(collect(Float64, values)); n = length(sorted)
+    return (sorted[clamp(floor(Int, clip[1] * n) + 1, 1, n)], sorted[clamp(ceil(Int, clip[2] * n), 1, n)])
+end
+
+# A map is indexed [ix, iy] and a picture [row from the top, column], so the map is turned: x runs to the
+# right and y upwards, as in a plot.
+function _movie_picture(A, cmap, log::Bool, (lo, hi))
+    width = hi > lo ? hi - lo : 1.0
+    shade(v) = _on_scale(v, log) ? clamp(((log ? log10(v) : v) - lo) / width, 0.0, 1.0) : 0.0
+    return rotl90([_rgb(cmap(shade(v))) for v in A])
+end
 
 # --- a tiny self-contained 5×7 bitmap font, so a tag (timestamp, output…) can be burned
 #     onto a frame without any text/font dependency. Uppercase + digits + a few symbols;
@@ -372,14 +405,16 @@ end
 
 Write a [`MeraMovie`](@ref) to an **animated GIF** (`file`), using FileIO with ImageMagick
 (no extra package needed). Each frame is normalised over a colour range and mapped through a
-colormap.
+colormap. In the picture x runs to the right and y upwards, as in a plot.
 
-- `colormap` — `:fire` (default) or `:gray`, or a function `t∈[0,1] -> (r,g,b)`.
-- `log` — map `log10` of the (positive) values (default; good for density).
-- `colorrange` — `:global` (one range across all frames — steady brightness), `:perframe`,
-  or an explicit `(lo, hi)` (already in log space when `log=true`).
-- `clip` — drop this lower/upper quantile fraction when auto-computing the range.
-- `fps` — playback frame rate of the GIF.
+- `colormap`: `:fire` (default), `:gray`, a name from ColorSchemes such as `:inferno`, or a function
+  `t∈[0,1] -> (r,g,b)`.
+- `log`: map `log10` of the values (default; good for density). Pixels with 0 or less have no
+  logarithm and get the lowest colour, so use `log=false` for a signed quantity such as a velocity.
+- `colorrange`: `:global` (one range across all frames, steady brightness), `:perframe` (each frame
+  its own), or an explicit `(lo, hi)`, which is in log space when `log=true`.
+- `clip`: the two quantiles between which an automatic range lies, e.g. `(0.01, 0.999)`.
+- `fps`: playback frame rate of the GIF.
 
 **Tags (per-frame labels).** Pass `tags` to label each frame:
 
@@ -426,9 +461,10 @@ function savemovie(m::MeraMovie, file::AbstractString="movie.gif";
                    save_frames=nothing, source=nothing, sidecar::Bool=true,
                    anonymize::Bool=false, note::AbstractString="", include_script::Bool=false,
                    verbose::Bool=true)
+    verbose = checkverbose(verbose)
     isempty(m.frames) && error("savemovie: the movie has no frames.")
     if endswith(file, ".jld2")            # persist the MeraMovie object (no rendering) → loadmovie
-        JLD2.jldsave(file; meramovie = m)
+        _write_jld2(file, ("meramovie" => m,))
         checksidecar(sidecar) &&
             _movie_sidecar(file, m, "jld2", nothing, source; anonymize=anonymize, note=note,
                            include_script=include_script)
@@ -438,58 +474,44 @@ function savemovie(m::MeraMovie, file::AbstractString="movie.gif";
     cmap = _movie_cmap(colormap)
     labels = _tag_lines(m, tags)
     tcolor = _tag_color(tag_color)
-    xf(A) = log ? log10.(max.(A, eltype(A)(1e-30))) : A
+    allequal(size.(m.frames)) || error("savemovie: the frames have different sizes: " *
+        "$(join(unique(size.(m.frames)), ", ")). Give `getmovie` a `fov`, so every frame shows the same field of view.")
+    log && any(A -> any(<(0), A), m.frames) && @warn "savemovie: :$(m.quantity) has negative values. They " *
+        "have no logarithm and are drawn in the lowest colour; use log=false for a signed quantity."
 
-    lo, hi = if colorrange isa Tuple || colorrange isa AbstractVector
-        (float(colorrange[1]), float(colorrange[2]))
+    # one colour range for each frame
+    ranges = if colorrange === :global
+        fill(_movie_range(m.frames, log, clip), length(m))
+    elseif colorrange === :perframe
+        [_movie_range((A,), log, clip) for A in m.frames]
+    elseif colorrange isa Symbol
+        error("savemovie: colorrange must be :global, :perframe or (lo, hi), got :$colorrange")
     else
-        # NaN is a legitimate frame value: off-axis maps mark pixels no cell covers. sort! puts
-        # NaNs last, so a single empty pixel used to drag the upper quantile to NaN and blank the
-        # whole movie. Drop them before ranging.
-        allv = sort!(filter(isfinite, vcat([vec(xf(A)) for A in m.frames]...)))
-        isempty(allv) && error("savemovie: every frame value is NaN or infinite; nothing to scale.")
-        n = length(allv)
-        (allv[clamp(floor(Int, clip[1]*n) + 1, 1, n)],
-         allv[clamp(ceil(Int,  clip[2]*n),     1, n)])
+        lo, hi = colorrange
+        lo < hi || error("savemovie: colorrange=(lo, hi) needs lo < hi, got ($lo, $hi)")
+        fill((Float64(lo), Float64(hi)), length(m))
     end
-    hi > lo || (hi = lo + 1)
-    nrm(v) = clamp((v - lo) / (hi - lo), 0.0, 1.0)
-
-    function rgbframe(A)
-        B = xf(A); ny, nx = size(B)
-        out = Array{RGB{Float64}}(undef, ny, nx)
-        @inbounds for j in 1:nx, i in 1:ny
-            # A non-finite pixel (an off-axis map marks uncovered pixels NaN) has no place on the
-            # colour scale, and passing it through produced RGB(NaN,...) which the GIF writer
-            # rejects outright. Render it at the bottom of the scale instead.
-            v = B[i, j]
-            t = isfinite(v) ? (colorrange == :perframe ? _perframe_norm(B, i, j) : nrm(v)) : 0.0
-            r, g, b = cmap(t)
-            out[i, j] = RGB(r, g, b)
-        end
-        return out
-    end
+    all(isnothing, ranges) && error("savemovie: there is nothing to scale, no pixel has a " *
+        (log ? "positive value (log=false shows the others)" : "finite value"))
 
     sf = save_frames === nothing ? nothing : (mkpath(save_frames); String(save_frames))
-    scale = nothing
-    rgbs = Vector{Matrix{RGB{Float64}}}(undef, length(m))
+    nx, ny = size(m.frames[1])
+    scale = tag_scale === :auto ? max(1, ny ÷ 90) : max(1, Int(tag_scale))   # legible default, or user size
+    cube = Array{RGB{Float64}}(undef, ny, nx, length(m))
     for k in 1:length(m)
-        img = rgbframe(m.frames[k])
+        img = _movie_picture(m.frames[k], cmap, log, something(ranges[k], (0.0, 1.0)))
         if labels !== nothing
-            scale === nothing && (scale = tag_scale === :auto ?
-                max(1, size(img, 1) ÷ 90) : max(1, Int(tag_scale)))   # legible default, or user size
             verbose && println("  frame $k: ", join(labels[k], " | "))
             annotate && _draw_label!(img, labels[k]; position=tag_position, scale=scale, color=tcolor)
         end
-        rgbs[k] = img
+        cube[:, :, k] = img
         sf === nothing || FileIO.save(joinpath(sf, "frame_$(lpad(k, 5, '0')).png"), img)
     end
 
-    cube = cat(rgbs...; dims=3)
     FileIO.save(file, cube; fps=fps)
     if checksidecar(sidecar)
         rendering = OrderedDict{String,Any}("colormap" => string(colormap), "log" => log,
-                                            "colorrange" => colorrange isa Symbol ? colorrange : collect((lo, hi)),
+                                            "colorrange" => colorrange isa Symbol ? colorrange : collect(ranges[1]),
                                             "clip" => collect(clip), "fps" => fps)
         _movie_sidecar(file, m, "gif", rendering, source; anonymize=anonymize, note=note,
                        include_script=include_script)
@@ -517,15 +539,6 @@ function _movie_sidecar(file, m::MeraMovie, format::String, rendering, source;
                           include_script=include_script)
 end
 
-# per-frame normalisation fallback (used only when colorrange==:perframe)
-function _perframe_norm(B, i, j)
-    f = filter(isfinite, B)
-    isempty(f) && return 0.0
-    lo, hi = extrema(f)
-    isfinite(B[i,j]) || return 0.0
-    hi > lo ? clamp((B[i,j]-lo)/(hi-lo), 0.0, 1.0) : 0.0
-end
-
 """
     moviefromframes(dir, file="movie.gif"; pattern=r"\\.(png|jpg|jpeg|tif|tiff)\$"i, fps=10, verbose=true) -> file
 
@@ -540,6 +553,7 @@ moviefromframes("frames/", "movie.gif"; fps=12)
 """
 function moviefromframes(dir::AbstractString, file::AbstractString="movie.gif";
                          pattern=r"\.(png|jpg|jpeg|tif|tiff)$"i, fps::Real=10, verbose::Bool=true)
+    verbose = checkverbose(verbose)
     isdir(dir) || error("moviefromframes: directory \"$dir\" does not exist.")
     files = sort!(filter(f -> occursin(pattern, f), readdir(dir)))
     isempty(files) && error("moviefromframes: no image files matching $pattern in \"$dir\".")
@@ -560,6 +574,7 @@ round-trip exactly, so you can re-`savemovie` it to a GIF (with different tags/c
 re-running [`getmovie`](@ref). JLD2-native, like [`loadmap`](@ref).
 """
 function loadmovie(filename::AbstractString; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     fn = endswith(filename, ".jld2") ? filename : filename * ".jld2"
     m = JLD2.load(fn, "meramovie")
     m isa MeraMovie || error("loadmovie: $(fn) does not contain a MeraMovie (got $(typeof(m))).")

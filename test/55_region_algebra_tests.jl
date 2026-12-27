@@ -372,6 +372,8 @@ using IndexedTables   # used below; do not rely on another test file importing i
         st = subregion(gas, reg; refine_to=[tgt, :kpc], verbose=false)
         s2 = subregion(gas, reg; refine=2, verbose=false)
         @test length(st.data) == length(s2.data)           # uniform grid: identical to refine=2
+        # the same length in another unit: with :pc nothing was subdivided
+        @test length(subregion(gas, reg; refine_to=[1e3tgt, :pc], verbose=false).data) == length(st.data)
         f  = Mera.select(st.data, :fraction); cs = getvar(st, :cellsize, :kpc)
         b  = 0.0 .< f .< 1.0
         @test any(b) && maximum(cs[b]) <= tgt + 1e-12      # every straddler reached the target
@@ -381,6 +383,21 @@ using IndexedTables   # used below; do not rely on another test file importing i
         st0 = subregion(gas, reg; refine_to=[box, :kpc], verbose=false)
         @test length(st0.data) == length(s0.data)
         @test_throws ErrorException subregion(gas, reg; refine=1, refine_to=[tgt, :kpc], verbose=false)
+    end
+
+    @testset "a refinement that does not fit into the memory" begin
+        reg = sphere(R; center=[:bc], range_unit=:kpc)
+        whole = subregion(gas, reg; verbose=false)
+        frac = Mera.select(whole.data, :fraction); levels = Mera.select(whole.data, :level)
+        uncut = count(>=(1.0 - 1e-12), frac)
+        for refine in 1:4                                  # the estimate is good to a factor of 1.5
+            made = length(subregion(gas, reg; refine, verbose=false).data) - uncut
+            @test 1 / 1.5 < Mera._refined_cells(frac, trues(length(frac)), levels, refine, nothing) / made < 1.5
+        end
+        error_of(cells, room) = try Mera._check_refined_size(cells, 10, "refine_to=[1, :pc]"; room) catch e; e end
+        @test error_of(1e6, 1e9) === nothing
+        @test error_of(1e9, 1e9) isa ArgumentError
+        @test occursin("refine_to=[1, :pc] makes about 1.0e9 cells", error_of(1e9, 1e9).msg)
     end
 
     @testset "AABB pruning is invisible (off-centre / tilted / inverse)" begin

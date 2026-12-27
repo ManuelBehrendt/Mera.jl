@@ -51,8 +51,8 @@ gas = gethydro(info, verbose=false, show_progress=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-12-25T19:46:27.276
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:38:14.195
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -83,7 +83,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -106,7 +106,7 @@ println(p)
 
 ```
 Provenance:
-  Mera version : v1.11.3
+  Mera version : v1.12.1
   simulation   : /path/to/simulations/RAMSES/mw_L10
   output       : 300  (RAMSES, written 2025-06-21T18:31:24.020)
   time         : 445.89 Myr
@@ -125,7 +125,7 @@ mera_build()
 ```
 
 ```
-"1.11.3"
+"1.12.1"
 ```
 
 On a normal install it is just the version, as above. A branch installed from GitHub
@@ -167,13 +167,12 @@ println("registered : ", mi.registered)
 ```
 
 ```
-source     : checkout
-registered : false
+source     : registry
+registered : true
 ```
 
-This page is built from a checkout of the repository, so it says `:checkout`; on a normal
-installation it says `:registry`. Every [sidecar](export_sidecars.md) stores this record next to the
-file it describes.
+This page runs with the registered release, so it says `:registry`; a git checkout says `:checkout`.
+Every [sidecar](export_sidecars.md) stores this record next to the file it describes.
 
 ## What it records
 
@@ -200,8 +199,8 @@ end
 ```
 
 ```
-mera_version = v"1.11.3"
-mera_build   = "1.11.3"
+mera_version = v"1.12.1"
+mera_build   = "1.12.1"
 path         = "/path/to/simulations/RAMSES/mw_L10"
 output       = 300
 simcode      = "RAMSES"
@@ -236,7 +235,7 @@ println("aexp           : ", pc.aexp)
 
 ```
 Provenance:
-  Mera version : v1.11.3
+  Mera version : v1.12.1
   simulation   : /path/to/simulations/RAMSES/yt_cosmo
   output       : 80  (RAMSES, written 2026-06-01T07:42:48.561)
   time         : z=0.1426  (aexp=0.8752, age 11.925 Gyr)
@@ -258,8 +257,8 @@ println(provenance_string(cinfo))
 ```
 
 ```
-Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-Mera v1.11.3 | yt_cosmo/output_00080 | z=0.14256 | L=1.0 ndim=3 lmin=6 lmax=16 | ScalesType003
+Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+Mera v1.12.1 | yt_cosmo/output_00080 | z=0.14256 | L=1.0 ndim=3 lmin=6 lmax=16 | ScalesType003
 ```
 
 ## Where it applies
@@ -290,11 +289,11 @@ println("gravity    : ", provenance_string(grav))
 ```
 
 ```
-InfoType   : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-map        : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-pdf        : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-particles  : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
-gravity    : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+InfoType   : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+map        : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+pdf        : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+particles  : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+gravity    : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
 ```
 
 A plain value cannot know its snapshot: a [`getvar`](@ref) array, a [`timeseries`](@ref) table,
@@ -315,7 +314,7 @@ println("use the source instead : ", provenance_string(gas))
 
 ```
 ArgumentError: provenance: this Array carries no `.info`. Apply it to a data object (hydro/particles/gravity/clumps/RT), a projection map, a profile, phase or pdf of either, a galaxy frame, or an InfoType. For a result without it (a timeseries table, a pdf of a plain array, a getvar array), take provenance of the source data object.
-use the source instead : Mera v1.11.3 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+use the source instead : Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
 ```
 
 ## Deterministic

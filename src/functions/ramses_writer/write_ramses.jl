@@ -27,7 +27,7 @@ column (id) and the last (level) are integers, everything in between reals.
 """
 function write_sink_csv(path, columns::Vector{<:AbstractVector}, header_lines::Vector{String})
     n = isempty(columns) ? 0 : length(columns[1])
-    open(path, "w") do io
+    _write_file(path) do io
         foreach(l -> println(io, l), header_lines)
         for i in 1:n
             parts = String[lpad(Int(columns[1][i]), 10)]
@@ -48,7 +48,7 @@ const SINK_CSV_HEADER = [
 
 "Descriptor file in RAMSES's dump_utils format (version 1)."
 function write_descriptor(path, names::Vector{String}, types::Vector{Char})
-    open(path, "w") do io
+    _write_file(path) do io
         println(io, "# version:  1")
         println(io, "# ivar, variable_name, variable_type")
         for (i, (n, t)) in enumerate(zip(names, types))
@@ -66,7 +66,7 @@ scratch. `meta` holds levelmin, levelmax, ngridmax, nstep_coarse, boxlen
 """
 function write_info_new(path, dec::Decomposition, m::Dict{Symbol,Any})
     E(x) = fortran_E(x)
-    open(path, "w") do io
+    _write_file(path) do io
         @printf(io, "ncpu        =%11d\n", dec.ncpu)
         @printf(io, "ndim        =%11d\n", 3)
         @printf(io, "levelmin    =%11d\n", m[:levelmin])
@@ -96,7 +96,7 @@ function write_header_file(path, families::AbstractVector, names::Vector{String}
     rows = [("other_tracer", -5), ("debris_tracer", -4), ("cloud_tracer", -3), ("star_tracer", -2),
             ("other_tracer", -1), ("gas_tracer", 0), ("DM", 1), ("star", 2), ("cloud", 3),
             ("debris", 4), ("other", 5), ("undefined", 127)]
-    open(path, "w") do io
+    _write_file(path) do io
         println(io, "#      Family          Count")
         for (name, f) in rows
             println(io, lpad(name, 13), lpad(fam(f), 15))
@@ -285,12 +285,12 @@ function write_ramses(inp::LeafInput, ncpu::Integer; outpath::AbstractString, me
     write_info_new(joinpath(gdst, "info_$(lpad(iout, 5, '0')).txt"), dec, merge(meta, Dict{Symbol,Any}(:ngridmax => gmax)))
     isempty(namelist_text) || write(joinpath(gdst, "namelist.txt"), namelist_text)
     info_on_top(dst, iout, iogroupsize)
-    copied = String[]
     if copy_from !== nothing && isdir(copy_from)
-        for f in readdir(copy_from)
-            is_global_file(f) || continue
+        gsrc = global_dir(copy_from)
+        for f in readdir(gsrc)
+            is_global_file(f) && isfile(joinpath(gsrc, f)) || continue
             isfile(joinpath(gdst, f)) && continue         # what we generated wins
-            cp(joinpath(copy_from, f), joinpath(gdst, f)); push!(copied, f)
+            cp(joinpath(gsrc, f), joinpath(gdst, f))
         end
     end
     own = [Int(sum(view(owned, k, :))) for k in 1:ncpu]

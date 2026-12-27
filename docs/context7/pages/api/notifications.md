@@ -15,7 +15,7 @@ Three channels are available, and every function below can use any of them:
 Configuration lives in `~/.mera.toml`, found by [`mera_config_path`](@ref), which checks
 `$MERA_CONFIG`, then `~/.mera.toml`, then `~/.config/mera/config.toml`. Environment
 variables take precedence over the file, which keeps secrets off disk. The older
-`~/email.txt`, `~/zulip.txt` and `~/bell.txt` are still read when no TOML config exists.
+`~/email.txt`, `~/zulip.txt` and `~/bell.txt` are still read, for the keys that the TOML does not hold.
 
 !!! note "Platform support"
     Tested on macOS and Linux. Windows is not tested. The bell depends on the system

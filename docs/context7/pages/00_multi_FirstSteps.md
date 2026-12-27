@@ -44,7 +44,7 @@ The `getinfo()` function is your entry point to any RAMSES simulation analysis. 
 # Load specific output number
 info = getinfo(300, "path/to/simulation")
 
-# Load latest available output (default)
+# Without a number: output 1, or the only one in the folder
 info = getinfo("path/to/simulation")
 
 # Load with additional options
@@ -114,6 +114,14 @@ fig
 
 That map came out in M⊙/pc², not code units, because `projection` was given `:Msol_pc2`. Mera
 stores everything in RAMSES code units and converts on request.
+
+You can also choose a system of units instead of single names. With `:SI` or `:cgs` every quantity comes in its own
+unit of that system:
+
+```julia
+getvar(gas, [:rho, :vx, :T], :SI)      # kg/m³, m/s and K
+projection(gas, :sd, :cgs)             # g/cm²
+```
 
 The full list of scaling factors, the physical constants, and how to inspect every field an
 object carries, is a reference rather than a tutorial, so it lives on its own page:
@@ -247,7 +255,7 @@ This section provides a comprehensive reference of essential Mera.jl functions f
 # Load simulation metadata
 info = getinfo(output_number, "path/to/simulation")
 info = getinfo(300, "/path/to/sim")                    # Specific output
-info = getinfo("/path/to/sim")                         # Latest output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
 
 # Get simulation time
 time_myr = gettime(info, :Myr)                         # In Megayears

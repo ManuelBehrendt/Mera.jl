@@ -229,7 +229,7 @@ particles have no volume to split.
 - `Mera.select(cut.data, :fraction)` reads the fractions of a split cut.
 - `Mera.get_filtered_ranges(cut)` returns the bounding ranges of a classic cut, normalised to the
   box, ready for `projection`.
-- `savedata(cut, path)` stores a cut; `loaddata` reads it back. Cut before saving: `loaddata`
+- `savedata(cut, path, :write)` stores a cut; `loaddata` reads it back. Cut before saving: `loaddata`
   reads the whole file.
 
 ## Traps

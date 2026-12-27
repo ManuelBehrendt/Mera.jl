@@ -13,7 +13,7 @@ end
 # and c̃ the reduced light speed of the cell's level (it can differ per level). A rate
 # c̃·N·σ needs no c̃: it is Np · unit_pf · σ.
 function _rt_np_cgs(dataobject, masked_data, var)
-    rtd = dataobject.info.descriptor.rt
+    rtd = _rt_descriptor(dataobject.info)
     haskey(rtd, :unit_pf) || error("getvar :$var needs descriptor :unit_pf (RT info_rt).")
     c = dataobject.info.constants.c
     fr = get(rtd, :rt_c_frac_levels, [get(rtd, :rt_c_frac, 1.0)])
@@ -24,22 +24,9 @@ function _rt_np_cgs(dataobject, masked_data, var)
     return [rtd[:unit_pf] / (fr[clamp(l - lmin + 1, 1, length(fr))] * c) for l in lv]
 end
 
-# Fetch a hydro variable aligned to the RT cells (same load); index by the RT mask if one
-# is applied. Errors if the hydro object does not cover the same cell set.
-function _aligned_hydro(hydro_data, var, mask)
-    h = getvar(hydro_data, var)
-    if length(mask) > 1
-        length(h) == length(mask) || error(
-            "getvar (RT+hydro): hydro_data has $(length(h)) cells but the RT mask has $(length(mask)); load hydro_data over the identical cell set (same lmax/ranges).")
-        return h[mask]
-    end
-    return h
-end
-
 function get_data(dataobject::RtDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
-                direction::Symbol,
                 center::CenterType,
                 mask::MaskType,
                 ref_time::Real;
@@ -50,8 +37,9 @@ function get_data(dataobject::RtDataType,
     isamr = checkuniformgrid(dataobject, lmax)
     vars_dict = Dict()
 
-    # Check if hydro data is available for combined calculations
+    # Check if hydro data is available for combined calculations: its cells have to be the same
     has_hydro = !isnothing(hydro_data)
+    has_hydro && _check_same_cells(dataobject, hydro_data)
 
     # Early mask application for performance optimization
     if length(mask) > 1
@@ -72,34 +60,6 @@ function get_data(dataobject::RtDataType,
     end
 
 
-    if direction == :z
-        apos = :cx
-        bpos = :cy
-        cpos = :cz
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :cz
-        bpos = :cx
-        cpos = :cy
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :cz
-        bpos = :cy
-        cpos = :cx
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
-    end
-
-
     column_names = propertynames(masked_data.columns)
 
 
@@ -111,21 +71,21 @@ function get_data(dataobject::RtDataType,
             selected_unit = getunit(dataobject, i, vars, units)
             if i == :cx
                 if isamr
-                    vars_dict[i] =  select(masked_data, apos) .- 2 .^select(masked_data, :level) .* center[1]
+                    vars_dict[i] =  select(masked_data, :cx) .- 2 .^select(masked_data, :level) .* center[1]
                 else # if uniform grid
-                    vars_dict[i] =  select(masked_data, apos) .- 2^lmax .* center[1]
+                    vars_dict[i] =  select(masked_data, :cx) .- 2^lmax .* center[1]
                 end
             elseif i == :cy
                 if isamr
-                    vars_dict[i] =  select(masked_data, bpos) .- 2 .^select(masked_data, :level) .* center[2]
+                    vars_dict[i] =  select(masked_data, :cy) .- 2 .^select(masked_data, :level) .* center[2]
                 else # if uniform grid
-                    vars_dict[i] =  select(masked_data, bpos) .- 2^lmax .* center[2]
+                    vars_dict[i] =  select(masked_data, :cy) .- 2^lmax .* center[2]
                 end
             elseif i == :cz
                 if isamr
-                    vars_dict[i] =  select(masked_data, cpos) .- 2 .^select(masked_data, :level) .* center[3]
+                    vars_dict[i] =  select(masked_data, :cz) .- 2 .^select(masked_data, :level) .* center[3]
                 else # if uniform grid
-                    vars_dict[i] =  select(masked_data, cpos) .- 2^lmax .* center[3]
+                    vars_dict[i] =  select(masked_data, :cz) .- 2^lmax .* center[3]
                 end
             else
                 #if selected_unit != 1.
@@ -161,23 +121,23 @@ function get_data(dataobject::RtDataType,
         elseif i == :x
             selected_unit = getunit(dataobject, :x, vars, units)
             if isamr
-                vars_dict[:x] =  ((select(masked_data, apos) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((select(masked_data, :cx) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .-  boxlen * center[1] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:x] =  ((select(masked_data, apos) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((select(masked_data, :cx) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
             end
         elseif i == :y
             selected_unit = getunit(dataobject, :y, vars, units)
             if isamr
-                vars_dict[:y] =  ((select(masked_data, bpos) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((select(masked_data, :cy) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .- boxlen * center[2] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:y] =  ((select(masked_data, bpos) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((select(masked_data, :cy) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
             end
         elseif i == :z
             selected_unit = getunit(dataobject, :z, vars, units)
             if isamr
-                vars_dict[:z] =  ((select(masked_data, cpos) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((select(masked_data, :cz) .- 0.5) .* boxlen ./ 2 .^select(masked_data, :level) .- boxlen * center[3] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:z] =  ((getvar(filtered_dataobject, cpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
             end
 
         # RT photon flux magnitude per group: |F|_g = sqrt(Fx_g^2 + Fy_g^2 + Fz_g^2)
@@ -225,7 +185,7 @@ function get_data(dataobject::RtDataType,
         elseif (m = match(r"^Fmag(\d+)_cgs$", string(i))) !== nothing
             g = m.captures[1]
             check_rt_group(dataobject, parse(Int, g), i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :$i needs descriptor :unit_pf (RT info_rt).")
             fx = select(masked_data, Symbol("Fx" * g))
             fy = select(masked_data, Symbol("Fy" * g))
@@ -238,7 +198,7 @@ function get_data(dataobject::RtDataType,
         # descriptor (:group_egy) and N_g the physical photon density (:Np<g>_cgs).
         elseif (m = match(r"^photon_energy_density(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1])
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :group_egy) ||
                 error("getvar :$i needs descriptor :group_egy (RT info_rt).")
             g <= length(rtd[:group_egy]) ||
@@ -248,7 +208,7 @@ function get_data(dataobject::RtDataType,
 
         # Total radiation energy density summed over all photon groups [erg cm^-3]
         elseif i == :rad_energy_density
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :group_egy) ||
                 error("getvar :rad_energy_density needs descriptor :group_egy (RT info_rt).")
             eV = dataobject.info.constants.eV
@@ -271,14 +231,14 @@ function get_data(dataobject::RtDataType,
         # (the stored Np is c̃·N, see _rt_np_cgs; σ_csn from rtPhotonGroups[g][:csn_cm2][1] = HI).
         elseif (m = match(r"^Gamma_HI(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1]); check_rt_group(dataobject, g, i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :$i needs descriptor :unit_pf (RT info_rt).")
             csn = dataobject.info.descriptor.rtPhotonGroups[g][:csn_cm2][1]
             vars_dict[i] = select(masked_data, Symbol("Np$g")) .* (rtd[:unit_pf] * csn)
 
         # Total HI photoionization rate summed over groups [s^-1]
         elseif i == :Gamma_HI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :unit_pf) || error("getvar :Gamma_HI needs descriptor :unit_pf (RT info_rt).")
             pg = dataobject.info.descriptor.rtPhotonGroups
             total = select(masked_data, :Np1) .* 0.0
@@ -291,7 +251,7 @@ function get_data(dataobject::RtDataType,
         #   = c̃ · N_g · σ_cse,g(HI) · (egy_g − 13.6 eV) = Np_g · unit_pf · σ_cse · (egy_g − 13.6 eV)
         elseif (m = match(r"^photoheating_HI(\d+)$", string(i))) !== nothing
             g = parse(Int, m.captures[1]); check_rt_group(dataobject, g, i)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             (haskey(rtd, :unit_pf) && haskey(rtd, :group_egy)) ||
                 error("getvar :$i needs descriptor :unit_pf and :group_egy (RT info_rt).")
             cse = dataobject.info.descriptor.rtPhotonGroups[g][:cse_cm2][1]
@@ -300,7 +260,7 @@ function get_data(dataobject::RtDataType,
 
         # Total HI photoheating rate per HI atom [erg s^-1]
         elseif i == :photoheating_HI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             (haskey(rtd, :unit_pf) && haskey(rtd, :group_egy)) ||
                 error("getvar :photoheating_HI needs descriptor :unit_pf and :group_egy (RT info_rt).")
             pg = dataobject.info.descriptor.rtPhotonGroups
@@ -318,13 +278,11 @@ function get_data(dataobject::RtDataType,
         elseif i == :photoionizations || i == :ionization_balance
             has_hydro || error("getvar :$i needs hydro_data=gethydro(info): RT photoionizations couple to the gas state (n_HI, recombinations).")
             Γ   = getvar(filtered_dataobject, :Gamma_HI, mask=use_mask_in_recursion)
-            nHI = _aligned_hydro(hydro_data, :n_HI, mask)
-            length(Γ) == length(nHI) || error("getvar :$i: rt ($(length(Γ)) cells) and hydro_data ($(length(nHI))) cover different cell sets; load both with the same lmax/ranges.")
-            photoion = Γ .* nHI
+            photoion = Γ .* _from_hydro(hydro_data, :n_HI, mask)
             if i == :photoionizations
                 vars_dict[:photoionizations] = photoion
             else
-                vars_dict[:ionization_balance] = photoion .- _aligned_hydro(hydro_data, :recomb_rate, mask)
+                vars_dict[:ionization_balance] = photoion .- _from_hydro(hydro_data, :recomb_rate, mask)
             end
 
         # Radial distances (for gravity analysis) - code units by default
@@ -370,30 +328,16 @@ function get_data(dataobject::RtDataType,
             y = getvar(filtered_dataobject, :y, center=center, mask=use_mask_in_recursion)
             vars_dict[:ϕ] = @. atan(y, x) * selected_unit
 
-        # Fallback: if variable not found in gravity and hydro data is available, try hydro getvar
+        # Fallback: if variable not found in the RT data and hydro data is available, try hydro getvar
         else
             if has_hydro
                 try
                     # Find the corresponding unit for this variable
                     var_index = findfirst(==(i), vars)
                     var_unit = var_index !== nothing ? units[var_index] : :standard
-                    
-                    # Try to get the variable from hydro data with proper parameters
-                    if length(mask) > 1
-                        # If mask is applied, we need to get the full data first, then apply mask.
-                        # The hydro object must be loaded over the SAME cell set as the RT object.
-                        hydro_result = getvar(hydro_data, i, unit=var_unit,
-                                            center=center, direction=direction, ref_time=ref_time)
-                        length(hydro_result) == length(mask) || error(
-                            "RT getvar hydro-fallback for :$i: hydro_data has $(length(hydro_result)) cells but the RT mask has $(length(mask)); load hydro_data over the identical cell set (same lmax/ranges).")
-                        vars_dict[i] = hydro_result[mask]
-                    else
-                        # No mask, get data directly
-                        vars_dict[i] = getvar(hydro_data, i, unit=var_unit,
-                                            center=center, direction=direction, ref_time=ref_time)
-                    end
+                    vars_dict[i] = _from_hydro(hydro_data, i, mask; unit=var_unit, center=center, ref_time=ref_time)
                 catch e
-                    error("Variable :$i not found in RT data and could not be retrieved from hydro data. Error: $e")
+                    error("Variable :$i not found in RT data and could not be retrieved from hydro data: $(sprint(showerror, e))")
                 end
             else
                 error("Variable :$i not found in RT data. Consider providing the hydro_data keyword argument to access hydro variables.")

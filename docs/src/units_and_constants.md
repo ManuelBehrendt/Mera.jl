@@ -15,6 +15,9 @@ Mera stores simulation data in RAMSES code units and converts on request. This p
 reference for that: which scaling factors exist, how they are derived, how to reach the physical
 constants, and how to inspect every field an object carries.
 
+**SI or cgs for everything?** Write `:SI` or `:cgs` where a unit goes, as in `getvar(gas, :rho, :SI)`. The section
+[SI and cgs units](#SI-and-cgs-units) shows how it works and lists the unit of every quantity.
+
 You do not need to read it front to back. Load it when you need a factor or a constant, and use
 the tables to find the name.
 
@@ -33,11 +36,11 @@ pkgversion(Mera)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.9.0 | Julia 1.12.7 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```
-v"1.9.0"
+v"1.13.0"
 ```
 
 ```julia
@@ -49,7 +52,7 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10"); # output=300 in given path
 ```
 
 ```
-[Mera]: 2026-10-27T10:26:58.339
+[Mera]: 2026-12-27T19:13:30.498
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -80,7 +83,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -102,6 +105,7 @@ patchfile:        true
 - **`projection(gas, :sd, :Msol_pc2)`** - Creates surface density maps in M☉ pc⁻²
 - **`projection(particles, [:vx, :vy], [:km_s, :km_s])`** - Projects velocities in km/s
 - **Calculation functions** - Many accept unit arguments (e.g., `center_of_mass(gas, :kpc)`)
+- **`getvar(gas, [:rho, :vx], :SI)`** - Returns each quantity in its SI unit, `:cgs` in its cgs unit (section *SI and cgs units* below)
 
 **Note**: The basic data loading functions `gethydro()` and `getparticles()` always return data in code units. You convert to physical units by multiplying with the appropriate scaling factors (e.g., `density_physical = gas.data.rho * info.scale.g_cm3`).
 
@@ -198,16 +202,124 @@ println("  viewfields(info.scale)      # Hierarchical view")
 ```
 
 ```
-Available scaling factors (total: 134):
+Available scaling factors (total: 156):
 First 10 examples: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm)
 To see all scaling factors, use:
   propertynames(info.scale)   # Get field names
   viewfields(info.scale)      # Hierarchical view
 ```
 
+### SI and cgs units
+
+Since Mera 1.13 every function that takes a unit also takes `:SI` and `:cgs`. They stand for the unit of each
+quantity in that system. So you choose the system once, and a density, a velocity and a temperature
+in the same call each come in their own unit:
+
+```julia
+# the inner part of the disk, with cells of 188 pc and larger
+gas = gethydro(info; lmax=8, xrange=[-8, 8], yrange=[-8, 8], zrange=[-2, 2],
+               center=[:bc], range_unit=:kpc, verbose=false, show_progress=false)
+
+u = :SI                                             # or :cgs
+values = getvar(gas, [:rho, :vx, :T], u)            # kg/m³, m/s and K
+println("highest density:  ", maximum(values[:rho]), " kg/m³")
+println("highest vx:       ", maximum(values[:vx]), " m/s")
+println("total mass:       ", msum(gas, u), " kg")
+
+m = projection(gas, [:sd, :T], u; center=[:bc], pxsize=[200, :pc], verbose=false, show_progress=false)
+m.maps_unit                                         # the results hold the names of the units
+```
+
+```
+highest density:  4.2535678677916457e-20 kg/m³
+highest vx:       401765.2868354918 m/s
+total mass:       9.667405640988087e39 kg
+```
+
+```
+DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 2 entries:
+  :T  => :K
+  :sd => :kg_m2
+```
+
+Which unit is meant, and the factor from code units to it, is the answer of `getunit`. It also knows
+`:length`, `:time` and `:velocity`:
+
+```julia
+for quantity in (:length, :time, :velocity, :volume, :mass, :rho, :sd, :p, :T, :ekin, :epot, :bmag)
+    si, name_si = getunit(info, quantity, :SI; uname=true)
+    cgs, name_cgs = getunit(info, quantity, :cgs; uname=true)
+    println(rpad(quantity, 10), rpad(name_si, 7), rpad(si, 24), rpad(name_cgs, 7), cgs)
+end
+```
+
+```
+length    m      3.085677581282e19       cm     3.085677581282e21
+time      s      4.70554946422349e14     s      4.70554946422349e14
+velocity  m_s    65575.28732282063       cm_s   6.557528732282063e6
+volume    m3     2.9379989454983063e58   cm3    2.9379989454983065e64
+mass      kg     1.9885499720830952e39   g      1.9885499720830952e42
+rho       kg_m3  6.768382184513761e-20   g_cm3  6.76838218451376e-23
+sd        kg_m2  2.0885045168302603      g_cm2  0.20885045168302602
+p         Pa     2.910484414358466e-10   Ba     2.910484414358466e-9
+T         K      680286.1314918026       K      680286.1314918026
+ekin      J      8.551000140274429e48    erg    8.551000140274429e55
+epot      J_kg   4.30011830747048e9      erg_g  4.30011830747048e13
+bmag      Tesla  1.9124389093025845e-8   Gauss  0.00019124389093025845
+```
+
+This table has the unit of every kind of quantity. The names read like this: `:kg_m3` is kg/m³, and a number of
+its own is a negative exponent, so `:m_3` is m⁻³ and `:m_2_s_1` is m⁻² s⁻¹.
+
+| Quantities | `:SI` | `:cgs` |
+|:---|:---|:---|
+| lengths: `:x`, `:y`, `:z`, `:r_sphere`, `:r_cylinder`, `:cellsize`, `:jeanslength`, `:l_cool` | `:m` | `:cm` |
+| `:volume` | `:m3` | `:cm3` |
+| masses: `:mass`, `:jeansmass` | `:kg` | `:g` |
+| density: `:rho` | `:kg_m3` | `:g_cm3` |
+| surface density: `:sd` | `:kg_m2` | `:g_cm2` |
+| temperature: `:T`, `:T_rt` | `:K` | `:K` |
+| times: `:age`, `:freefall_time`, `:t_cool` | `:s` | `:s` |
+| velocities: `:vx`, `:vy`, `:vz`, `:v`, `:vr_sphere`, `:vϕ_cylinder`, `:vlos`, `:cs`, `:v_alfven` | `:m_s` | `:cm_s` |
+| velocity dispersions: `:σ`, `:σx`, `:σlos`, `:σ_thermal` | `:m_s` | `:cm_s` |
+| squared velocities: `:v2`, `:vx2` | `:m2_s2` | `:cm2_s2` |
+| accelerations: `:ax`, `:a_magnitude`, `:ar_sphere` | `:m_s2` | `:cm_s2` |
+| pressure: `:p`, `:pmag` | `:Pa` | `:Ba` |
+| magnetic field: `:bx`, `:by`, `:bz`, `:bmag` | `:Tesla` | `:Gauss` |
+| forces: `:Fg`, `:Fx`, `:Fr_sphere` | `:N` | `:dyne` |
+| energies: `:ekin`, `:etherm`, `:e_magnetic`, `:gravitational_energy` | `:J` | `:erg` |
+| potential, an energy per mass: `:epot` | `:J_kg` | `:erg_g` |
+| angular momentum: `:l`, `:lx`, `:ly`, `:lz` | `:kg_m2_s` | `:g_cm2_s` |
+| angular momentum per mass: `:h`, `:hx`, `:hy`, `:hz` | `:m2_s` | `:cm2_s` |
+| entropy: `:entropy_total`, `:entropy_per_particle` | `:J_K` | `:erg_K` |
+| entropy per mass: `:entropy_specific` | `:J_kg_K` | `:erg_g_K` |
+| entropy per volume: `:entropy_density` | `:J_m3_K` | `:erg_cm3_K` |
+| number densities (radiation runs): `:n_HI`, `:n_HII`, `:n_H2`, `:n_e`, `:Np1_cgs` | `:m_3` | `:cm_3` |
+| energy density of the radiation: `:rad_energy_density` | `:J_m3` | `:erg_cm3` |
+| photon flux: `:Fmag1_cgs` | `:m_2_s_1` | `:cm_2_s_1` |
+| photoionization rate: `:Gamma_HI` | `:s_1` | `:s_1` |
+| photoheating: `:photoheating_HI` | `:W` | `:erg_s` |
+| rates per volume: `:recomb_rate`, `:photoionizations` | `:m_3_s_1` | `:cm_3_s_1` |
+| recombination emission measure per length: `:em_recomb` | `:m_6` | `:cm_6` |
+| pure numbers: `:mach`, `:beta`, `:metallicity`, `:mu`, `:xHII`, `:level`, `:ncell`, `:npart` | no unit | no unit |
+
+Good to know:
+
+- Ranges, centres and thresholds follow the same rule: `range_unit=:SI` means metres, `time_unit=:SI` seconds, and
+  `Above(:T, 1e4, unit=:SI)` compares in kelvin. An angle stays in degrees or radians (`angle_unit`).
+- `:rho` is a mass density in both systems. The number density of hydrogen is `getvar(gas, :rho, :nH)`, in cm⁻³.
+- The physical constants `info.constants` are in cgs, whatever unit you choose for the data. Use `:cgs` for
+  arrays that you combine with them.
+- Mera does not know what a field of your own ([`add_field`](@ref)) measures, so `:SI` and `:cgs` are an error there.
+  Name the unit: `getvar(gas, :my_density, :kg_m3)`.
+- Mera 1.12 and older do not have `:SI` and `:cgs`. A script that has to run there too names the units, such as
+  `:g_cm3`.
+- The data in memory and in Mera files stay in code units. So nothing changes in the files, and an older Mera
+  opens them as before.
+
 ### Complete Unit Conversion Reference
 
-**Important**: Mera.jl provides an extensive set of **133 scaling factors** covering a comprehensive range of physical units. The underscore in field names represents division (fraction line). Below is a categorized overview of the most commonly used scaling factors:
+**Important**: Mera.jl provides more than **150 scaling factors** covering a comprehensive range of physical units. The underscore in field names represents division (fraction line). Below is a categorized overview of the most commonly used scaling factors:
 
 #### Essential Length Units
 | Field Name | Physical Unit | Description |
@@ -244,12 +356,15 @@ To see all scaling factors, use:
 | `Mearth` | M⊕ | Earth mass |
 | `Mjupiter` | M♃ | Jupiter mass |
 | `g` | g | Gram |
+| `kg` | kg | Kilogram (SI) |
 | `Msol_pc3` | M☉ pc⁻³ | Mass density |
 | `Msun_pc3` | M☉ pc⁻³ | Mass density (alternative) |
 | `g_cm3` | g cm⁻³ | Mass density (CGS) |
+| `kg_m3` | kg m⁻³ | Mass density (SI) |
 | `Msol_pc2` | M☉ pc⁻² | Surface density |
 | `Msun_pc2` | M☉ pc⁻² | Surface density (alternative) |
 | `g_cm2` | g cm⁻² | Surface density (CGS) |
+| `kg_m2` | kg m⁻² | Surface density (SI) |
 
 #### Time Units
 | Field Name | Physical Unit | Description |
@@ -282,9 +397,11 @@ To see all scaling factors, use:
 | Field Name | Physical Unit | Description |
 |------------|---------------|-------------|
 | `Ba` | Ba (Barye) | Pressure [g cm⁻¹ s⁻²] |
+| `Pa` | Pa | Pressure (SI) |
 | `g_cm_s2` | g cm⁻¹ s⁻² | Pressure (CGS) |
 | `g_cms2` | g cm⁻¹ s⁻² | Pressure (CGS alternative) |
 | `dyne` | dyn | Force (CGS) |
+| `N` | N | Force (SI) |
 | `p_kB` | K cm⁻³ | Pressure over Boltzmann constant |
 | `K_cm3` | K cm⁻³ | Pressure over kB (alternative) |
 
@@ -292,10 +409,12 @@ To see all scaling factors, use:
 | Field Name | Physical Unit | Description |
 |------------|---------------|-------------|
 | `erg` | erg | Energy (CGS) |
+| `J` | J | Energy (SI) |
 | `eV` | eV | Electron volt |
 | `keV` | keV | Kilo-electron volt |
 | `MeV` | MeV | Mega-electron volt |
 | `erg_s` | erg s⁻¹ | Power (CGS) |
+| `W` | W | Power (SI) |
 | `Lsol` | L☉ | Solar luminosity |
 | `Lsun` | L☉ | Solar luminosity (alternative) |
 | `erg_g` | erg g⁻¹ | Specific energy |
@@ -305,8 +424,9 @@ To see all scaling factors, use:
 | Field Name | Physical Unit | Description |
 |------------|---------------|-------------|
 | `nH` | cm⁻³ | Hydrogen number density |
-| `n_e` | cm⁻³ | Electron number density |
+| `n_e` | cm⁻³ | Electron number density if all hydrogen is ionised (the same number as `nH`) |
 | `cm_3` | cm⁻³ | Number density (generic) |
+| `m_3` | m⁻³ | Number density (SI) |
 | `pc_3` | pc⁻³ | Number density per cubic parsec |
 
 #### Magnetic Field
@@ -323,8 +443,8 @@ To see all scaling factors, use:
 | `Jy` | Jy | Jansky (flux density) |
 | `mJy` | mJy | Milli-Jansky |
 | `microJy` | μJy | Micro-Jansky |
-| `atoms_cm2` | cm⁻² | Column density |
-| `NH_cm2` | cm⁻² | Hydrogen column density |
+| `atoms_cm2` | cm⁻² | Column density of all the mass, counted in hydrogen masses |
+| `NH_cm2` | cm⁻² | Hydrogen column density, with the hydrogen mass fraction as in `nH` |
 
 #### Gravitational and Dynamical Quantities
 | Field Name | Physical Unit | Description |
@@ -336,7 +456,7 @@ To see all scaling factors, use:
 | `alpha_vir` | dimensionless | Virial parameter |
 | `v_esc` | cm s⁻¹ | Escape velocity |
 
-**Complete List Access**: To see all 133 available scaling factors with their current values, use:
+**Complete List Access**: To see all available scaling factors with their current values, use:
 ```julia
 propertynames(info.scale)  # Get all field names
 viewfields(info.scale)     # Hierarchical view
@@ -361,7 +481,7 @@ Where:
 
 **On an RT run** the ionization state is known, so Mera uses it: `getvar(gas, :T, :K)` takes μ per cell from the stored ionization fractions (`getvar(gas, :mu)` returns it), and the constant μ above is only used where the ionization is not tracked. For pure hydrogen μ runs from 1 (neutral) to 0.5 (fully ionized). The [Radiative Transfer](10_multi_RadiativeTransfer.md) tutorial shows it on the Strömgren test, and [`setcomposition!`](@ref) overrides X and the constant μ.
 
-**Note**: This documentation covers the most commonly used scaling factors and constants. Mera.jl actually provides **133 scaling factors** and **41 physical constants** in total. The actual available factors may vary depending on your Mera.jl version and simulation setup. Use `propertynames(info.scale)` and `propertynames(info.constants)` to see all available items for your specific installation.
+**Note**: This documentation covers the most commonly used scaling factors and constants. The actual available factors may vary depending on your Mera.jl version and simulation setup. Use `propertynames(info.scale)` and `propertynames(info.constants)` to see all available items for your specific installation.
 
 ```julia
 # Example: Convert velocity from code units to km/s
@@ -833,7 +953,8 @@ this wrong and scaled its gravitational accelerations by `unit_d·unit_l`.
 **The entropy units are already cgs.** `:entropy_specific` computes `(k_B/m_u)·ln(P/ρ^γ)/(γ-1)`,
 which is already in erg/(g·K), unlike every other quantity that comes back in code units. So
 `scale.erg_g_K` is `1.0`: asking for that unit is a no-op, not a conversion. `:erg_K` and
-`:erg_cm3_K` are built from it as mass and density factors.
+`:erg_cm3_K` are built from it as mass and density factors, and `:kB_per_particle` gives
+`:entropy_per_particle` in units of k_B.
 
 **`:Jy` needs a spectral quantity.** A Jansky is a *spectral* flux density, erg s⁻¹ cm⁻² Hz⁻¹.
 Mera has no per-Hz quantity, so `:Jy` converts one you supply yourself; it does not apply to a

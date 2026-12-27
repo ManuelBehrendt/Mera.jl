@@ -38,12 +38,15 @@ function _rt_species(rtd, vlist)
             iHeIII = isHe ? iHII + 2 : 0)
 end
 
+# What the file info_rt_*.txt says about the run. Empty for a run without radiation, and for data built
+# in memory or read from an older Mera file, which may carry no descriptor at all.
+_rt_descriptor(info) =
+    isdefined(info, :descriptor) && isdefined(info.descriptor, :rt) ? info.descriptor.rt : Dict{Any,Any}()
+
 # The variable_list names of the ionization fractions an RT run stores; empty for other runs.
 # Readers that load only some variables add these so the temperature can use μ per cell.
 function _rt_ion_columns(info)
-    # data built in memory, and older Mera files, may carry no RT descriptor at all
-    (isdefined(info, :descriptor) && isdefined(info.descriptor, :rt)) || return Symbol[]
-    rtd = info.descriptor.rt
+    rtd = _rt_descriptor(info)
     haskey(rtd, :iIons) || return Symbol[]
     vl = info.variable_list
     sp = _rt_species(rtd, vl)
@@ -86,10 +89,29 @@ function _rt_nH(dataobject, data, rtd)
     return select(data, :rho) .* (dataobject.info.unit_d * X / dataobject.info.constants.mH)
 end
 
+# γ - 1 of the run, for a quantity that divides by it. An isothermal gas (γ = 1) has no such quantity:
+# heat flows in and out of it freely.
+function _gamma_minus_1(gamma::Real, quantity::Symbol)
+    gamma > 1 && return gamma - 1
+    throw(ArgumentError("getvar: :$quantity needs an adiabatic index γ above 1, and this run has γ = $gamma. " *
+                        "An isothermal gas has no thermal energy or entropy of its own: take the pressure :p " *
+                        "or the sound speed :cs. If γ is just not known, set it first, as in `gas.info.gamma = 5/3`."))
+end
+
+# Entropy per mass, k_B/m_u ln(P/rho^gamma)/(gamma - 1) in cgs, with P and rho in code units. All
+# other entropies are made from it.
+function _entropy_specific(dataobject, data)
+    gamma = dataobject.info.gamma
+    k_B = dataobject.info.constants.k_B
+    m_u = dataobject.info.constants.m_u
+    pressure = select(data, :p)
+    density = select(data, :rho)
+    return k_B / m_u / _gamma_minus_1(gamma, :entropy_specific) .* log.(pressure ./ density .^ gamma)
+end
+
 function get_data(  dataobject::HydroDataType,
                     vars::Array{Symbol,1},
                     units::Array{Symbol,1},
-                    direction::Symbol,
                     center::CenterType,
                     mask::MaskType,
                     ref_time::Real)
@@ -118,34 +140,6 @@ function get_data(  dataobject::HydroDataType,
         use_mask_in_recursion = mask  # Use original mask for recursive calls
     end
 
-    if direction == :z
-        apos = :cx
-        bpos = :cy
-        cpos = :cz
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :cz
-        bpos = :cx
-        cpos = :cy
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :cz
-        bpos = :cy
-        cpos = :cx
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
-    end
-
-
     column_names = propertynames(masked_data.columns)
 
     for i in vars
@@ -157,21 +151,21 @@ function get_data(  dataobject::HydroDataType,
             if i == :cx
                 if isamr
                     # For AMR, we need level information - but now using pre-filtered data
-                    vars_dict[i] = select(masked_data, apos) .- 2 .^select(masked_data, :level) .* center[1]
+                    vars_dict[i] = select(masked_data, :cx) .- 2 .^select(masked_data, :level) .* center[1]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, apos) .- 2^lmax .* center[1]
+                    vars_dict[i] = select(masked_data, :cx) .- 2^lmax .* center[1]
                 end
             elseif i == :cy
                 if isamr
-                    vars_dict[i] = select(masked_data, bpos) .- 2 .^select(masked_data, :level) .* center[2]
+                    vars_dict[i] = select(masked_data, :cy) .- 2 .^select(masked_data, :level) .* center[2]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, bpos) .- 2^lmax .* center[2]
+                    vars_dict[i] = select(masked_data, :cy) .- 2^lmax .* center[2]
                 end
             elseif i == :cz
                 if isamr
-                    vars_dict[i] = select(masked_data, cpos) .- 2 .^select(masked_data, :level) .* center[3]
+                    vars_dict[i] = select(masked_data, :cz) .- 2 .^select(masked_data, :level) .* center[3]
                 else # if uniform grid
-                    vars_dict[i] = select(masked_data, cpos) .- 2^lmax .* center[3]
+                    vars_dict[i] = select(masked_data, :cz) .- 2^lmax .* center[3]
                 end
             else
                 # For all other variables, just apply units to pre-filtered data
@@ -201,14 +195,9 @@ function get_data(  dataobject::HydroDataType,
             end
         elseif i == :volume
             selected_unit = getunit(dataobject, :volume, vars, units)
-            # For volume calculation, we can use the cellsize from vars_dict if it's already calculated
-            if haskey(vars_dict, :cellsize)
-                vars_dict[:volume] = convert(Array{Float64,1}, vars_dict[:cellsize] .^3 .* selected_unit)
-            else
-                # Calculate cellsize on the fly using filtered data
-                cellsize_vals = getvar(filtered_dataobject, :cellsize, mask=use_mask_in_recursion)
-                vars_dict[:volume] = convert(Array{Float64,1}, cellsize_vals .^3 .* selected_unit)
-            end
+            # from the size in code units: a size in `vars_dict` is in the unit that was asked for it
+            cellsize = getvar(filtered_dataobject, :cellsize, mask=use_mask_in_recursion)
+            vars_dict[:volume] = convert(Array{Float64,1}, cellsize .^3 .* selected_unit)
             # exact region splitting (subregion(obj, ::AbstractRegion; split=true)): scale the
             # occupied volume by the per-cell inside-fraction so totals are the in-region amounts.
             in(:fraction, column_names) && (vars_dict[:volume] .*= select(masked_data, :fraction))
@@ -326,7 +315,7 @@ function get_data(  dataobject::HydroDataType,
             ions = _rt_ion_columns(dataobject.info)
             if !isempty(ions) && all(in(propertynames(masked_data.columns)), ions)
                 mu_const = dataobject.info.scale.K / dataobject.info.scale.T_mu
-                vars_dict[i] = T_const .* (_rt_mu(dataobject, masked_data, dataobject.info.descriptor.rt) ./ mu_const)
+                vars_dict[i] = T_const .* (_rt_mu(dataobject, masked_data, _rt_descriptor(dataobject.info)) ./ mu_const)
             else
                 isempty(ions) || @warn "getvar :$i: this RT run's ionization fractions ($(join(ions, ", "))) " *
                     "were not loaded, so the temperature uses the constant μ. Load them with gethydro " *
@@ -341,15 +330,17 @@ function get_data(  dataobject::HydroDataType,
             if !iscosmological(dataobject.info)
                 error("getvar :$i (gas overdensity) is only defined for cosmological runs.")
             end
-            selected_unit = getunit(dataobject, i, vars, units)
             rho_mean = mean_baryon_density(dataobject.info)
+            rho_mean > 0 || error("getvar :$i needs the baryon density of the run, but it records omega_b = 0. " *
+                                  "Set the run's value first, for example gas.info.omega_b = 0.048.")
+            selected_unit = getunit(dataobject, i, vars, units)
             vars_dict[i] = (select(masked_data, :rho) .* dataobject.info.scale.g_cm3 ./ rho_mean .- 1.0) .* selected_unit
 
         # RT ionization fractions (semantic names) — passive hydro scalars whose
         # position is given by the RT descriptor (iIons), in RAMSES order
         # HII, HeII, HeIII. So :xHII = variable iIons, :xHeII = iIons+1, etc.
         elseif i == :xHII || i == :xHeII || i == :xHeIII
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :$i needs the RT ionization fractions (descriptor :iIons); load an RT run.")
             sp = _rt_species(rtd, dataobject.info.variable_list)   # H2-aware species layout
             ion_idx = i == :xHII ? sp.iHII : (i == :xHeII ? sp.iHeII : sp.iHeIII)
@@ -359,18 +350,18 @@ function get_data(  dataobject::HydroDataType,
 
         # Hydrogen recombination emissivity proxy: ∝ n_e·n_HII ≈ n_HII²  [cm^-6].
         # n_HII = n_H · xHII, with the ionization fraction taken from the hydro
-        # variable identified by the RT descriptor (iIons). Project with mode=:sum
-        # for a mock recombination-line (e.g. Hα) emission map of an HII region.
+        # variable identified by the RT descriptor (iIons). Project it with mode=:sum and
+        # weighting=[:volume, :cm3] for a mock recombination-line (e.g. Hα) map of an HII region:
+        # the default weight is the mass, which counts dense gas once more.
         elseif i == :em_recomb
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if !haskey(rtd, :iIons)
                 error("getvar :em_recomb needs the RT ionization fraction (descriptor :iIons); load an RT run.")
             end
-            selected_unit = getunit(dataobject, :em_recomb, vars, units)
             nH = _rt_nH(dataobject, masked_data, rtd)                     # n_H [cm^-3]
             vlist = dataobject.info.variable_list
             xhii = select(masked_data, vlist[_rt_species(rtd, vlist).iHII])
-            vars_dict[:em_recomb] = @. (nH * xhii)^2 * selected_unit
+            vars_dict[:em_recomb] = @. (nH * xhii)^2
 
         # RT-derived number densities [cm^-3]. n_H = rho * scale.nH (= X/m_H * unit_d);
         # the ionization fractions are located via the RT descriptor (iIons), RAMSES
@@ -378,21 +369,20 @@ function get_data(  dataobject::HydroDataType,
         # density n_e sums H and (if tracked) He contributions:
         # n_e = n_HII + n_HeII + 2·n_HeIII, with n_He = n_H · Y/(4X) from the descriptor.
         elseif i == :n_HII || i == :n_HI || i == :n_e
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if !haskey(rtd, :iIons)
                 error("getvar :$i needs the RT ionization fractions (descriptor :iIons); load an RT run.")
             end
             sp = _rt_species(rtd, dataobject.info.variable_list)
-            selected_unit = getunit(dataobject, i, vars, units)
             vlist = dataobject.info.variable_list
             nH    = _rt_nH(dataobject, masked_data, rtd)                    # n_H [cm^-3], X from descriptor
             xHII  = select(masked_data, vlist[sp.iHII])
             if i == :n_HII
-                vars_dict[i] = @. nH * xHII * selected_unit
+                vars_dict[i] = @. nH * xHII
             elseif i == :n_HI
                 # atomic neutral H: the stored xHI with H2 chemistry, else the closure 1 − xHII
                 xHI = sp.isH2 ? select(masked_data, vlist[sp.iHI]) : (1.0 .- xHII)
-                vars_dict[i] = @. nH * xHI * selected_unit
+                vars_dict[i] = @. nH * xHI
             else  # :n_e — free electrons from H (H2 is neutral), plus He if it is tracked
                 ne = nH .* xHII
                 # Same X/Y fallback convention as _rt_mu (default X=0.76, Y=1-X) so the
@@ -405,14 +395,14 @@ function get_data(  dataobject::HydroDataType,
                     xHeIII = select(masked_data, vlist[sp.iHeIII])
                     ne = @. ne + nHe * (xHeII + 2.0 * xHeIII)
                 end
-                vars_dict[i] = ne .* selected_unit
+                vars_dict[i] = ne
             end
 
         # RT neutral atomic-hydrogen fraction xHI. With H2 chemistry RAMSES tracks xHI and
         # xHII as SEPARATE stored scalars, so xHI is read directly; without H2 it is the
         # closure 1 − xHII (located via the descriptor).
         elseif i == :xHI
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :xHI needs the RT ionization fraction (descriptor :iIons); load an RT run.")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             selected_unit = getunit(dataobject, :xHI, vars, units)
@@ -424,7 +414,7 @@ function get_data(  dataobject::HydroDataType,
         # Molecular-hydrogen fraction (H2 chemistry only): xH2 = (1 − xHI − xHII)/2, the
         # RAMSES-RT closure — H *molecules* per H nucleus (½ ⇒ fully molecular).
         elseif i == :xH2
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :xH2 needs an RT run with H2 chemistry (descriptor :iIons).")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             sp.isH2 || error("getvar :xH2: this run has no H2 chemistry (nIons=$(get(rtd,:nIons,0)) is odd ⇒ xHI is not stored).")
@@ -436,16 +426,15 @@ function get_data(  dataobject::HydroDataType,
 
         # Molecular-hydrogen number density [cm^-3]: n_H2 = n_H · xH2 (molecules per H nucleus).
         elseif i == :n_H2
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :n_H2 needs an RT run with H2 chemistry (descriptor :iIons).")
             sp = _rt_species(rtd, dataobject.info.variable_list)
             sp.isH2 || error("getvar :n_H2: this run has no H2 chemistry (nIons=$(get(rtd,:nIons,0)) is odd).")
-            selected_unit = getunit(dataobject, :n_H2, vars, units)
             vlist = dataobject.info.variable_list
             nH   = _rt_nH(dataobject, masked_data, rtd)
             xHI  = select(masked_data, vlist[sp.iHI])
             xHII = select(masked_data, vlist[sp.iHII])
-            vars_dict[:n_H2] = @. nH * max((1.0 - xHI - xHII) / 2.0, 0.0) * selected_unit
+            vars_dict[:n_H2] = @. nH * max((1.0 - xHI - xHII) / 2.0, 0.0)
 
         # Mean molecular weight μ.
         #  • RT run (descriptor :iIons present): ionization- and metallicity-dependent
@@ -457,7 +446,7 @@ function get_data(  dataobject::HydroDataType,
         #    with getvar(:T, :K).
         elseif i == :mu
             selected_unit = getunit(dataobject, :mu, vars, units)
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             if haskey(rtd, :iIons)
                 vars_dict[:mu] = _rt_mu(dataobject, masked_data, rtd) .* selected_unit
             else
@@ -471,7 +460,7 @@ function get_data(  dataobject::HydroDataType,
         #  • Non-RT run: uses the constant assumed μ, so it equals getvar(:T, :K).
         # Returns Kelvin directly (via the μ-independent scale.T_mu × μ).
         elseif i == :T_rt
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             T_over_mu = select(masked_data, :p) ./ select(masked_data, :rho) .* dataobject.info.scale.T_mu
             if haskey(rtd, :iIons)
                 vars_dict[:T_rt] = T_over_mu .* _rt_mu(dataobject, masked_data, rtd)   # [K]
@@ -485,29 +474,17 @@ function get_data(  dataobject::HydroDataType,
         # temperature T_rt. Pairs with the RT photoionization rate to test the
         # ionization balance (getvar(rt, :ionization_balance, hydro_data=gas)).
         elseif i == :recomb_rate
-            rtd = dataobject.info.descriptor.rt
+            rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :recomb_rate needs the RT ionization fractions (descriptor :iIons); load an RT run.")
-            selected_unit = getunit(dataobject, :recomb_rate, vars, units)
             T    = getvar(filtered_dataobject, :T_rt,  mask=use_mask_in_recursion)
             ne   = getvar(filtered_dataobject, :n_e,   mask=use_mask_in_recursion)
             nHII = getvar(filtered_dataobject, :n_HII, mask=use_mask_in_recursion)
             alphaB = @. 2.59e-13 * (max(T, 1.0) / 1.0e4)^(-0.7)
-            vars_dict[:recomb_rate] = @. alphaB * ne * nHII * selected_unit
+            vars_dict[:recomb_rate] = @. alphaB * ne * nHII
 
         elseif i == :entropy_specific
             selected_unit = getunit(dataobject, :entropy_specific, vars, units)
-            # Entropy S = k_B * ln(P / rho^gamma) / (m_u * (gamma - 1))
-            # Full physical entropy calculation
-            gamma = dataobject.info.gamma
-            k_B = dataobject.info.constants.k_B  # Boltzmann constant
-            m_u = dataobject.info.constants.m_u  # Atomic mass unit
-            
-            pressure = select(masked_data, :p)
-            density = select(masked_data, :rho)
-            
-            # Calculate entropy per unit mass: S = (k_B / m_u) * ln(P / rho^gamma) / (gamma - 1)
-            entropy_term = @. log(pressure / (density ^ gamma))
-            vars_dict[:entropy_specific] = (k_B / m_u) * entropy_term / (gamma - 1) .* selected_unit
+            vars_dict[:entropy_specific] = _entropy_specific(dataobject, masked_data) .* selected_unit
 
         elseif i == :entropy_index
             # Dimensionless entropy index: K = P/ρ^γ (adiabatic constant)
@@ -517,74 +494,28 @@ function get_data(  dataobject::HydroDataType,
             density = select(masked_data, :rho)
             vars_dict[:entropy_index] = pressure ./ (density .^ gamma)
 
-        elseif i == :entropy_density
-            # Entropy per unit volume: s = ρ × (specific entropy)
-            # Units: [erg/(cm³·K)] or [J/(m³·K)]
+        elseif i == :entropy_density          # per volume
             selected_unit = getunit(dataobject, :entropy_density, vars, units)
-            # Calculate specific entropy directly if not already calculated
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            density = select(masked_data, :rho)
-            vars_dict[:entropy_density] = density .* specific_entropy .* selected_unit
+            vars_dict[:entropy_density] = select(masked_data, :rho) .*
+                                          _entropy_specific(dataobject, masked_data) .* selected_unit
 
-        elseif i == :entropy_per_particle
-            # Entropy per particle: s_particle = s_specific × m_u
+        elseif i == :entropy_per_particle     # per particle of the mass m_u
             selected_unit = getunit(dataobject, :entropy_per_particle, vars, units)
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            m_u = dataobject.info.constants.m_u
-            vars_dict[:entropy_per_particle] = specific_entropy .* m_u .* selected_unit
+            vars_dict[:entropy_per_particle] = _entropy_specific(dataobject, masked_data) .*
+                                               dataobject.info.constants.m_u .* selected_unit
 
-        elseif i == :entropy_total
-            # Total entropy: S_total = (specific entropy) × mass
+        elseif i == :entropy_total            # of the whole cell
             selected_unit = getunit(dataobject, :entropy_total, vars, units)
-            if haskey(vars_dict, :entropy_specific)
-                specific_entropy = vars_dict[:entropy_specific]
-            else
-                # Calculate specific entropy with mask
-                gamma = dataobject.info.gamma
-                k_B = dataobject.info.constants.k_B
-                m_u = dataobject.info.constants.m_u
-                pressure = select(masked_data, :p)
-                density = select(masked_data, :rho)
-                entropy_term = @. log(pressure / (density ^ gamma))
-                specific_entropy = (k_B / m_u) * entropy_term / (gamma - 1)
-            end
-            # We still need to call getvar for mass since it's a complex calculation
-            # Use filtered dataobject to maintain consistency
             mass = getvar(filtered_dataobject, :mass, mask=use_mask_in_recursion)
-            vars_dict[:entropy_total] = specific_entropy .* mass .* selected_unit
+            vars_dict[:entropy_total] = _entropy_specific(dataobject, masked_data) .* mass .* selected_unit
 
+        # The squared velocities here and below are in code units; get_data_userfields applies the unit
         elseif i == :vx2
-            selected_unit = getunit(dataobject, :vx2, vars, units)
-            vars_dict[:vx2] =  select(masked_data, :vx).^2  .* selected_unit.^2
+            vars_dict[:vx2] = select(masked_data, :vx).^2
         elseif i == :vy2
-            selected_unit = getunit(dataobject, :vy2, vars, units)
-            vars_dict[:vy2] =  select(masked_data, :vy).^2  .* selected_unit.^2
+            vars_dict[:vy2] = select(masked_data, :vy).^2
         elseif i == :vz2
-            selected_unit = getunit(dataobject, :vz2, vars, units)
-            vars_dict[:vz2] =  select(masked_data, :vz).^2  .* selected_unit.^2
-
+            vars_dict[:vz2] = select(masked_data, :vz).^2
 
         elseif i == :v
             selected_unit = getunit(dataobject, :v, vars, units)
@@ -592,10 +523,7 @@ function get_data(  dataobject::HydroDataType,
                                    select(masked_data, :vy).^2 .+
                                    select(masked_data, :vz).^2 ) .* selected_unit
         elseif i == :v2
-           selected_unit = getunit(dataobject, :v2, vars, units)
-           vars_dict[:v2] =      (select(masked_data, :vx).^2 .+
-                                  select(masked_data, :vy).^2 .+
-                                  select(masked_data, :vz).^2 ) .* selected_unit .^2
+           vars_dict[:v2] = select(masked_data, :vx).^2 .+ select(masked_data, :vy).^2 .+ select(masked_data, :vz).^2
 
         elseif i == :vϕ_cylinder
 
@@ -617,16 +545,7 @@ function get_data(  dataobject::HydroDataType,
 
 
         elseif i == :vϕ_cylinder2
-
-            selected_unit = getunit(dataobject, :vϕ_cylinder2, vars, units)
-            vars_dict[:vϕ_cylinder2] = (getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
-
-
-        elseif i == :vz2
-
-            vz = getvar(filtered_dataobject, :vz, mask=use_mask_in_recursion)
-            selected_unit = getunit(dataobject, :vz2, vars, units)
-            vars_dict[:vz2] =  (vz .* selected_unit ).^2
+            vars_dict[:vϕ_cylinder2] = getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion).^2
 
         elseif i == :vr_cylinder
 
@@ -643,21 +562,16 @@ function get_data(  dataobject::HydroDataType,
         # Squared spherical components, the mean-square half of a dispersion. Same shape as the
         # *_cylinder2 pair below; the projection sigma machinery needs <v> and <v^2> per direction.
         elseif i == :vr_sphere2
-            selected_unit = getunit(dataobject, :vr_sphere2, vars, units)
-            vars_dict[:vr_sphere2] = (getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+            vars_dict[:vr_sphere2] = getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion).^2
 
         elseif i == :vθ_sphere2
-            selected_unit = getunit(dataobject, :vθ_sphere2, vars, units)
-            vars_dict[:vθ_sphere2] = (getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+            vars_dict[:vθ_sphere2] = getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion).^2
 
         elseif i == :vϕ_sphere2
-            selected_unit = getunit(dataobject, :vϕ_sphere2, vars, units)
-            vars_dict[:vϕ_sphere2] = (getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+            vars_dict[:vϕ_sphere2] = getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion).^2
 
         elseif i == :vr_cylinder2
-
-            selected_unit = getunit(dataobject, :vr_cylinder2, vars, units)
-            vars_dict[:vr_cylinder2] = (getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+            vars_dict[:vr_cylinder2] = getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion).^2
 
         elseif i == :vr_sphere
 
@@ -713,23 +627,23 @@ function get_data(  dataobject::HydroDataType,
         elseif i == :x
             selected_unit = getunit(dataobject, :x, vars, units)
             if isamr
-                vars_dict[:x] =  ((getvar(filtered_dataobject, apos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .-  boxlen * center[1] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:x] =  ((getvar(filtered_dataobject, apos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
             end
         elseif i == :y
             selected_unit = getunit(dataobject, :y, vars, units)
             if isamr
-                vars_dict[:y] =  ((getvar(filtered_dataobject, bpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[2] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:y] =  ((getvar(filtered_dataobject, bpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
             end
         elseif i == :z
             selected_unit = getunit(dataobject, :z, vars, units)
             if isamr
-                vars_dict[:z] =  ((getvar(filtered_dataobject, cpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[3] )  .* selected_unit
             else # if uniform grid
-                vars_dict[:z] =  ((getvar(filtered_dataobject, cpos, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
             end
 
         elseif i == :hx # specific angular momentum
@@ -1038,14 +952,14 @@ function get_data(  dataobject::HydroDataType,
 
         elseif i == :etherm
             selected_unit = getunit(dataobject, :etherm, vars, units)
-            # Thermal energy per cell = pressure × volume (since pressure = thermal energy density)
-            pressure = select(masked_data, :p)
+            # the internal energy of an ideal gas; the change is said once, since a script may have corrected p·V by hand
+            γ_minus_1 = _gamma_minus_1(dataobject.info.gamma, :etherm)
+            @info "[Mera]: `:etherm` is the thermal energy p·V/(γ-1). Up to Mera 1.12 it was p·V, here " *
+                  "$(round(1 / γ_minus_1, digits=3)) times smaller." maxlog=1
             volume = getvar(filtered_dataobject, :volume, mask=use_mask_in_recursion)
-            vars_dict[:etherm] = pressure .* volume .* selected_unit
+            vars_dict[:etherm] = select(masked_data, :p) .* volume .* (selected_unit / γ_minus_1)
 
         elseif i == :r_cylinder
-            # build from the fast type-stable getvar(:x/:y/:z) (code units) + @.sqrt — ~10× faster than
-            # the dynamic `p[apos]` NamedTuple closure, and reuses the same path as the velocity components.
             selected_unit = getunit(dataobject, :r_cylinder, vars, units)
             x = getvar(filtered_dataobject, :x, center=center, mask=use_mask_in_recursion)
             y = getvar(filtered_dataobject, :y, center=center, mask=use_mask_in_recursion)

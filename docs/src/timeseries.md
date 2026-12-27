@@ -45,6 +45,7 @@ memory stays bounded on a laptop.
 MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 using Mera
+using Mera: timeseries      # Makie, loaded below, exports this name as well
 run  = joinpath(MERA_EXAMPLES, "RAMSES/timeseries_sedov3d")
 
 # discover the outputs available in the run
@@ -60,7 +61,7 @@ println("outputs found : ", co.outputs)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 Outputs - existing: 43 betw. 1:43 - missing: 0
 outputs found : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]
 ```
@@ -181,14 +182,14 @@ nc  = columns(ts).ncells
 @show t
 @show rho
 @show extrema(m)            # mass is conserved → flat
-@show nc[1], nc[end]        # AMR cell count grows as the shock refines
+@show first(nc), last(nc)        # AMR cell count grows as the shock refines
 ```
 
 ```
 t = [0.0, 0.00190149160138667, 0.00382617662811849, 0.00582258615038758, 0.00762189886604514, 0.00956172839168323, 0.011465617808185, 0.0134691470519559, 0.0152094429580139, 0.0171933573713672, 0.0190567362086104, 0.0209742080027688, 0.0229433010045521, 0.0247577804990538, 0.0266108013141166, 0.0285010150318683, 0.0304271849196818, 0.0323881761853519, 0.0343829292608117, 0.0361835791446422, 0.0380094638913991, 0.0400929885783868, 0.0419705117863675, 0.0438714711464341, 0.0457953538293654, 0.0477416704517913, 0.0494627315521356, 0.0514498685796051, 0.0532059811866307, 0.0552324558372454, 0.0570223817188336, 0.0590868269537074, 0.060909407634173, 0.0627468580899311, 0.0648647275639115, 0.0667333108889966, 0.0802013577248387, 0.100237444220885, 0.120138877078517, 0.140291777136367, 0.160219284091875, 0.180206826061666, 0.20044896107714]
 rho = [1.0, 1.7392099758970567, 1.9614308285613995, 2.10093066499854, 2.1666400290127674, 2.240908144695857, 2.339741935099138, 2.403744161372467, 2.4427585910726783, 2.4621051977616224, 2.535339683885143, 2.5767764213554516, 2.597544453637841, 2.6246829733508954, 2.6531455137094366, 2.6820969978653206, 2.711565247635039, 2.7410454587903814, 2.7685309630222372, 2.7872397225239784, 2.7915261204317976, 2.7971494151024063, 2.831774137742537, 2.865231287328958, 2.8805960707470435, 2.8694078852097613, 2.9070530947116233, 2.929428879591837, 2.915381439249947, 2.9487831512699274, 2.9678740079692467, 2.958852118241882, 2.995699537530186, 2.998367287893805, 3.006551375701398, 3.0356703236381564, 4.054156208658431, 5.1676847422567995, 5.772300805241675, 6.331533717283993, 6.790870453468023, 7.211865696641526, 18.320822161297333]
 extrema(m) = (6.284249157910609e-35, 6.284249157910612e-35)
-(nc[1], nc[end]) = (32768, 261969)
+(first(nc), last(nc)) = (32768, 261969)
 ```
 
 ```
@@ -417,7 +418,9 @@ fig
 If you have converted a run to mera files with [`savedata`](@ref), point `timeseries` at
 the folder of `output_*.jld2` files and set `mera_files=true`. The reducer and the
 resulting table are identical, mera files are typically several times smaller and faster
-to read.
+to read. A region (`xrange`, `yrange`, `zrange`) is cut out of them as well; Mera 1.12.1 and older
+ignore it here and return the whole box. `lmax` has no effect, a mera file holds the cells it was
+saved with.
 
 ## Other data types, gravity, particles, clumps, RT
 
@@ -436,6 +439,9 @@ type, special keywords, pass a `loader` (`info -> data`). It overrides the built
 loading, e.g. `loader = info -> gethydro(info, [:rho]; lmax = 6)`.
 
 ## Options
+
+Makie exports a function `timeseries` too. In a script that loads both, write
+`Mera.timeseries(...)`, or add `using Mera: timeseries` as in the first cell of this page.
 
 | keyword | default | meaning |
 |---------|---------|---------|

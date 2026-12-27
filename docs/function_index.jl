@@ -344,7 +344,8 @@ function write_index(file)
         end
         println(io, "\n## The quantities of getvar, printed by getvar()\n\n", printed(getvar))
         println(io, "\n## The quantities of projection, printed by projection()\n\n", printed(projection))
-        println(io, "\n## The units, the fields of info.scale\n\n", join(fieldnames(fieldtype(Mera.InfoType, :scale)), ", "))
+        println(io, "\n## The units, printed by viewfields(info.scale)\n\n", join(propertynames(Mera.ScalesType003()), ", "),
+                "\n\n:SI and :cgs stand for the unit of each quantity in that system: getvar(gas, :rho, :SI) is in kg/m³.")
     end
     return length(calls)
 end

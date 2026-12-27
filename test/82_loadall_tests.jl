@@ -7,7 +7,7 @@
 using Mera, Test
 
 @testset "loadall / @loadall" begin
-    datadir = get(ENV, "MERA_TEST_DATA", "")
+    datadir = SIMULATION_PATH
     multi = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_grav_part")   # hydro+gravity+particles
     hydro_only = joinpath(datadir, "RAMSES-PUBLIC", "sedov3d_amr")    # hydro only
 
@@ -136,6 +136,25 @@ using Mera, Test
         @test size(sd, 1) > 0
     end
 
+    # a region must reach the getters, in a bundle and as keywords. Asked for the wrong method, a
+    # getter seems to take no keywords at all, and the whole box comes back without a word.
+    @testset "loadall reads the region that was asked for" begin
+        region = (xrange=[-0.2, 0.2], yrange=[-0.15, 0.1], center=[:bc])
+        for (fixture, output, components) in (("sinks3d", 2, (:hydro, :gravity, :particles, :sinks)), ("clumps3d", 4, (:clumps,)),
+                                              ("stromgren3d", 7, (:rt,)))
+            path = joinpath(datadir, "RAMSES-PUBLIC", fixture)
+            isdir(path) || continue
+            whole = loadall(path, output; components, verbose=false)
+            for asked in ((; region...), (myargs=ArgumentsType(; region...),))
+                part = loadall(path, output; components, verbose=false, asked...)
+                for c in components
+                    @test part[c].ranges ≈ [0.3, 0.7, 0.35, 0.6, 0.0, 1.0]
+                    @test part[c].data == Mera._LOADALL_GETTERS[c](part.info; verbose=false, region...).data
+                    c in (:sinks, :clumps) || @test 0 < length(part[c].data) <= length(whole[c].data)
+                end
+            end
+        end
+    end
     # every component the getter table claims, checked on a fixture that has it
     for (fixture, output, expect) in (("clumps3d", 4, :clumps),
                                       ("sinks3d", 1, :sinks),
@@ -189,10 +208,23 @@ using Mera, Test
         end
     end
 
+    @testset "a Mera file holds less than the run (data-free)" begin
+        info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        dir = mktempdir()
+        savedata(gethydro(info, verbose=false, show_progress=false), dir, fmode=:write, verbose=false)
+        @test info.particles
+        d = @test_logs min_level=Base.CoreLogging.Warn loadall(dir, 2; verbose=false)      # nothing to warn about
+        @test keys(d) == (:hydro, :info) && length(d.hydro.data) == 512
+        d = loadall(dir, 2; components=(:hydro, :particles), verbose=false)
+        @test d.particles === nothing && length(d.hydro.data) == 512
+    end
+
     if isdir(hydro_only)
         # a snapshot missing components returns fewer fields rather than failing
         g = loadall(hydro_only, 7; verbose=false)
         @test Set(keys(g)) == Set((:hydro, :info))
         @test g.hydro isa Mera.HydroDataType
+        # a misspelled keyword must not load the whole box as if nothing had been asked
+        @test_throws "no component takes the keyword(s) xrnage" loadall(hydro_only, 7; xrnage=[0.4, 0.6])
     end
 end

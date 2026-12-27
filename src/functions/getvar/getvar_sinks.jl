@@ -11,7 +11,6 @@
 function get_data(dataobject::SinkDataType,
                   vars::Array{Symbol,1},
                   units::Array{Symbol,1},
-                  direction::Symbol,
                   center::CenterType,
                   mask::MaskType,
                   ref_time::Real)
@@ -20,24 +19,15 @@ function get_data(dataobject::SinkDataType,
     boxlen = dataobject.boxlen
     cols   = propertynames(dataobject.data.columns)
 
-    # the direction convention matches the other readers: :z is the identity
-    apos, bpos, cpos = direction == :z ? (:x, :y, :z) :
-                       direction == :y ? (:z, :x, :y) : (:z, :y, :x)
-    avel, bvel, cvel = direction == :z ? (:vx, :vy, :vz) :
-                       direction == :y ? (:vz, :vx, :vy) : (:vz, :vy, :vx)
-
     has(c) = in(c, cols)
 
     for i in vars
         if has(i)
             selected_unit = getunit(dataobject, i, vars, units)
-            if     i == :x;  vars_dict[i] = (select(dataobject.data, apos) .- boxlen * center[1]) .* selected_unit
-            elseif i == :y;  vars_dict[i] = (select(dataobject.data, bpos) .- boxlen * center[2]) .* selected_unit
-            elseif i == :z;  vars_dict[i] = (select(dataobject.data, cpos) .- boxlen * center[3]) .* selected_unit
-            elseif i == :vx; vars_dict[i] =  select(dataobject.data, avel) .* selected_unit
-            elseif i == :vy; vars_dict[i] =  select(dataobject.data, bvel) .* selected_unit
-            elseif i == :vz; vars_dict[i] =  select(dataobject.data, cvel) .* selected_unit
-            else             vars_dict[i] =  select(dataobject.data, i)    .* selected_unit
+            if     i == :x;  vars_dict[i] = (select(dataobject.data, :x) .- boxlen * center[1]) .* selected_unit
+            elseif i == :y;  vars_dict[i] = (select(dataobject.data, :y) .- boxlen * center[2]) .* selected_unit
+            elseif i == :z;  vars_dict[i] = (select(dataobject.data, :z) .- boxlen * center[3]) .* selected_unit
+            else             vars_dict[i] =  select(dataobject.data, i)  .* selected_unit
             end
 
         # `:mass` is the generic name the rest of Mera uses; RAMSES calls the column `msink`.

@@ -7,9 +7,16 @@ the namelist when available, gathers compile + build information, and collects b
 cosmological units & scaling factors.
 
 Call patterns:
-    info = getinfo(42)                      # current directory, output 42
-    info = getinfo(output=42, path="/sim")   # explicit keywords
-    info = getinfo("/sim"; output=42)        # path first
+
+```julia
+info = getinfo(42)                       # current directory, output 42
+info = getinfo(42, "/sim")               # output 42 in the folder /sim
+info = getinfo(output=42, path="/sim")   # the same with keywords
+info = getinfo("/sim"; output=42)        # path first
+info = getinfo("/sim")                   # output 1, or the only one in the folder
+```
+
+[`checkoutputs`](@ref) lists the output numbers in a folder.
 
 Set `verbose=false` to suppress the textual summary. The returned object exposes
 fields like `descriptor`, `grid_info`, `part_info`, `scale`, and helper accessors
@@ -37,22 +44,27 @@ function getinfo(output::Real, path::String; namelist::String="", code::Symbol=:
     return getinfo(; output=output, path=path, namelist=namelist, code=code, verbose=verbose, kwargs...)
 end
 
-function getinfo(path::String; output::Real=1, namelist::String="", code::Symbol=:auto, verbose::Bool=true, kwargs...)
+function getinfo(path::String; output::Union{Real,Nothing}=nothing, namelist::String="", code::Symbol=:auto,
+                 verbose::Bool=true, kwargs...)
     return getinfo(; output=output, path=path, namelist=namelist, code=code, verbose=verbose, kwargs...)
 end
 
-function getinfo(; output::Real=1, path::String="", namelist::String="", code::Symbol=:auto, verbose::Bool=true, kwargs...)
+function getinfo(; output::Union{Real,Nothing}=nothing, path::String="", namelist::String="", code::Symbol=:auto,
+                 verbose::Bool=true, kwargs...)
+    verbose = checkverbose(verbose)
 
     # Multi-code front controller: detect (or honour code=) the simulation code, then
     # delegate to the registered frontend. RAMSES is the built-in default below.
     # Extra keyword arguments (e.g. unit_length= for the GADGET/PLUTO frontends) are
     # passed through to the frontend; the native RAMSES path rejects leftovers so
     # misspelled keywords still fail loudly.
-    resolved = code === :auto ? detect_simcode(path == "" ? pwd() : path) : code
+    folder = path == "" ? pwd() : path
+    resolved = code === :auto ? detect_simcode(folder) : code
+    output === nothing && (output = _default_output(resolved, folder))
     if resolved !== :ramses
         rdr = _reader(resolved)
         haskey(rdr.funcs, :info) || _capability_error(rdr, :info, "getinfo")
-        info = rdr.funcs[:info](round(Int, output), path == "" ? pwd() : path; verbose=verbose, kwargs...)
+        info = rdr.funcs[:info](round(Int, output), folder; verbose=verbose, kwargs...)
         # Composition is not part of any snapshot format. Whatever the reader could not determine is
         # still at the RAMSES convention, X = 0.76 with mu = 1/X, and quantities built on it (:nH,
         # and :T in Kelvin) inherit that. Saying so once turns a silent assumption into a stated one;
@@ -63,8 +75,6 @@ function getinfo(; output::Real=1, path::String="", namelist::String="", code::S
     isempty(kwargs) || error("[Mera]: getinfo: unsupported keyword argument(s) for RAMSES data: " *
                              join(keys(kwargs), ", ") * ".")
 
-
-    verbose = checkverbose(verbose)
     printtime("",verbose)
 
     info = InfoType()   # predeclare InfoType
@@ -110,11 +120,31 @@ end
 # 'getinfo' related functions
 # ============================================
 
+# The output that `getinfo` reads when it is not told one: 1, or the only one of a folder with a single
+# output.
+function _default_output(code::Symbol, folder::String)
+    code === :ramses && (!isdir(folder) || isfile(createpath(1, folder).info)) && return 1
+    list = get(_reader(code).funcs, :outputs, nothing)
+    numbers = list === nothing ? Int[] : list(folder)
+    return length(numbers) == 1 ? only(numbers) : 1
+end
+
+# What a folder holds, to end the message about an output that is not there.
+function _outputs_there(folder::String)
+    isdir(folder) || return ""
+    numbers = checkoutputs(folder; verbose=false).outputs
+    isempty(numbers) || return " The folder holds " * (length(numbers) > 12 ?
+        "$(length(numbers)) outputs, $(first(numbers)) to $(last(numbers))." : "output(s) $(join(numbers, ", ")).")
+    parts = splitpath(abspath(folder))                       # with or without a slash at the end
+    m = match(r"^output_(\d+)$", last(parts))
+    return m === nothing ? " The folder holds no complete RAMSES output." :
+           " This is the folder of one output; the path is that of the folder around it: " *
+           "getinfo($(parse(Int, m[1])), $(repr(joinpath(parts[1:end-1]...))))."
+end
+
 function readinfofile!(dataobject::InfoType)
-    if  !isfile(dataobject.fnames.info)
-      println()
-      error("[Mera]:  File or folder does not exist: $(dataobject.fnames.info) !")
-    end
+    isfile(dataobject.fnames.info) || error("[Mera]: File or folder does not exist: " *
+                                            "$(dataobject.fnames.info) !" * _outputs_there(dataobject.path))
     mtime = Dates.unix2datetime(stat(dataobject.fnames.info).mtime)
     ctime = Dates.unix2datetime(stat(dataobject.fnames.info).ctime)
 
@@ -431,7 +461,7 @@ end
 # the output records the composition, so the unit scales start from X = 0.76; an RT run that
 # states another X (a pure-hydrogen Strömgren test has X = 1) gets its own value instead.
 function _rt_composition!(info::InfoType)
-    info.rt || return info
+    info.rt && isdefined(info.descriptor, :rt) || return info
     X = get(info.descriptor.rt, :X_fraction, nothing)
     (X isa Real && 0 < X <= 1 && X != 0.76) || return info
     return setcomposition!(info; X_frac=X, mu=1/X)
@@ -681,6 +711,14 @@ function _particle_header_varlist(tokens)
     return vl
 end
 
+# The number of particles of all kinds that header_XXXXX.txt lists; 0 without that file.
+function _particles_listed(info)
+    p = info.part_info
+    p.Npart > 0 && return p.Npart
+    return sum(f -> getfield(p, f), (:Ndm, :Nstars, :Ncloud, :Ndebris, :Nother, :Nundefined, :other_tracer1,
+                                     :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer))
+end
+
 function readparticlesfile1!(dataobject::InfoType)
     Npart = 0
     Ndm = 0
@@ -769,30 +807,12 @@ function readparticlesfile1!(dataobject::InfoType)
 
 
 
+    # the supernova settings of the run, with RAMSES's own defaults; `age_sn` in code units
+    setting(name, default) = something(_namelist_float(dataobject.namelist_content, name), default)
     dataobject.part_info = PartInfoType()
-    dataobject.part_info.eta_sn = 0.
-    dataobject.part_info.age_sn = 10. / dataobject.scale.Myr
-    dataobject.part_info.f_w = 0.
-
-    # overwrite some default parameters from namelist file
-    if dataobject.namelist
-        keylist_header = keys(dataobject.namelist_content)
-        for i in keylist_header
-            icontent = dataobject.namelist_content[i]
-            keylist_parameters = keys(icontent)
-            for j in keylist_parameters
-                # value parsing lives in _namelist_float (above), so it can be tested directly
-                if j == "eta_sn"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.eta_sn = v)
-                elseif j == "age_sn"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.age_sn = v)
-                elseif j == "f_w"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.f_w = v)
-                end
-            end
-
-        end
-    end
+    dataobject.part_info.eta_sn = setting("eta_sn", 0.0)
+    dataobject.part_info.age_sn = setting("t_sne", 10.0) / dataobject.scale.Myr
+    dataobject.part_info.f_w    = setting("f_w", 0.0)
 
 
     # read descriptor file
@@ -851,29 +871,13 @@ function readparticlesfile1!(dataobject::InfoType)
         end
         dataobject.nvarp = length(dataobject.particles_variable_list)
     else
-
-        if in(:metallicity, variable_descriptor_list)
-            pre_variable_list = [:position_x, :position_y, :position_z, :velocity_x, :velocity_y, :velocity_z,
-                                 :mass, :identity, :levelp, :birth_time, :metallicity, :family, :tag]
-            addvar_index = Int[]
-            for (i,ival) in enumerate(variable_descriptor_list)
-                if !in(ival, pre_variable_list)
-                    append!(addvar_index, [i])
-                end
-            end
-
-
-            particles_variable_list=[:vx, :vy, :vz, :mass, :family, :tag, :birth, :metals]
-            if length(addvar_index) != 0
-                addvar = variable_descriptor_list[addvar_index]
-                append!(particles_variable_list, addvar)
-            end
-            dataobject.particles_variable_list=particles_variable_list
-            dataobject.nvarp = length(particles_variable_list)
-        else
-            dataobject.particles_variable_list=[:vx, :vy, :vz, :mass, :family, :tag, :birth]
-            dataobject.nvarp = 7
-        end
+        # :family and :tag keep their places (:var5 and :var6), the fields that depend on how RAMSES
+        # was compiled come last, e.g. :potential or :partp
+        fields = [_partcol(string(name)) for name in variable_descriptor_list]
+        list = [:vx, :vy, :vz, :mass, :family, :tag, :birth]
+        :metals in fields && push!(list, :metals)
+        dataobject.particles_variable_list = union(list, setdiff(fields, (:x, :y, :z, :id, :level)))
+        dataobject.nvarp = length(dataobject.particles_variable_list)
 
         # todo: automatic detection of more variables
         #if (dnvar-3) > dataobject.nvarp + 7  # variables + (id,x,y,z,level,family,tag)
@@ -937,54 +941,55 @@ function _namelist_float(v)
     return x === nothing ? tryparse(Float64, replace(t, r"[dD]" => "e")) : x
 end
 
-function readnamelistfile!(dataobject::InfoType)
-    namelist_file = false
-    asciifile = false
-    namelist = Dict()
-    variables = Dict()
-    if  isfile(dataobject.fnames.namelist)
-
-        f = open(dataobject.fnames.namelist )
-        lines = readlines(f)
-        #check for ASCII content
-
-        for i in lines
-            if occursin("&RUN_PARAMS", i)
-                asciifile = true
-                namelist_file = true
-            end
-        end
-
-        if asciifile
-            iheader = "false"
-            Nlines = length(lines)
-            for (j,i) in enumerate(lines)
-                if iheader != "false"
-                    if occursin("=", i)
-                        # strip whitespace: a namelist line "eta_sn = 0.1" otherwise yields the key
-                        # "eta_sn " (trailing space), which never matches the exact-string lookups
-                        # below (e.g. == "eta_sn"), silently leaving feedback/age constants at defaults.
-                        variable = String(strip(rsplit(i, "=" )[1]))
-                        content = String(strip(rsplit(i, "=" )[2]))
-                        variables[variable] = content
-                    end
-                end
-
-                if occursin("&", i) || j == Nlines
-                    if iheader != "false"
-                        namelist[iheader]= variables
-                        variables = Dict()
-                    end
-                    iheader = i
-                end
-
-            end
+# The number `name` (in lower case) is set to, in whichever group; the groups were renamed over the years.
+function _namelist_float(groups::AbstractDict, name::AbstractString)
+    for group in values(groups)
+        group isa AbstractDict || continue
+        for (key, value) in group
+            lowercase(string(key)) == name && return _namelist_float(string(value))
         end
     end
+    return nothing
+end
 
-    dataobject.namelist = namelist_file
-    dataobject.namelist_content = namelist
-    dataobject.boundaries = infer_boundaries(namelist)
+"""
+    _namelist_groups(lines) -> Dict
+
+Internal. The groups of a RAMSES namelist, as `"&GROUP" => Dict("key" => "value")`.
+
+As in Fortran, a group starts at a line that begins with `&` and ends at a line `/`, its name may be
+written in lower case, and of a group that appears twice only the first one counts. Names are stored
+in upper case, without a comment behind them. A `&` inside a comment (`!&SF_PARAMS`,
+`! mpirun ... 2>&1`) starts nothing. Values are kept as written, with their comments.
+"""
+function _namelist_groups(lines)
+    groups = Dict()
+    group = nothing
+    for line in lines
+        code = strip(first(split(line, '!')))          # the line without its comment
+        header = isvalid(code) ? match(r"^&\s*(\w+)\s*(.*)$", code) : nothing
+        if header !== nothing
+            name = "&" * uppercase(header[1])
+            group = haskey(groups, name) ? Dict() : (groups[name] = Dict())
+            line = header[2]                           # `&RUN_PARAMS hydro=.true.` on one line
+        elseif code == "/"
+            group = nothing
+        end
+        if group !== nothing && occursin("=", line)
+            key, value = split(line, "=")
+            group[String(strip(key))] = String(strip(value))
+        end
+    end
+    return groups
+end
+
+function readnamelistfile!(dataobject::InfoType)
+    file = dataobject.fnames.namelist
+    groups = isfile(file) ? _namelist_groups(eachline(file)) : Dict()
+    # some RAMSES versions leave an empty or broken copy: without &RUN_PARAMS it is no namelist
+    dataobject.namelist = haskey(groups, "&RUN_PARAMS")
+    dataobject.namelist_content = dataobject.namelist ? groups : Dict()
+    dataobject.boundaries = infer_boundaries(dataobject.namelist_content)
     return dataobject
 end
 
@@ -1076,7 +1081,7 @@ function readclumpfile1!(dataobject::InfoType)
     header= Symbol[]
     if  isfile(dataobject.fnames.clumps * "txt00001")
         clump_files = true
-        header, NColumns = getclumpvariables(dataobject, [:all], dataobject.fnames)
+        header = Symbol.(split(readline(dataobject.fnames.clumps * "txt00001")))
     end
 
     dataobject.clumps     = clump_files
@@ -1211,6 +1216,7 @@ function printsimoverview(info::InfoType, verbose::Bool)
             println("simulation time: ", round(cosmo_state.age_Gyr, digits=3), " [Gyr] (age of universe)")
         else
             time_val, time_unit  = humanize(info.time, info.scale, 2, "time")
+            time_val == 0 && (time_unit = "s")         # initial conditions: a zero has no unit of its own
             println("simulation time: ",   time_val, " [$time_unit]")
         end
 
@@ -1350,7 +1356,7 @@ function printsimoverview(info::InfoType, verbose::Bool)
             if !info.clumps
                 println("-------------------------------------------------------")
             end
-            println("namelist-file: ", tuple(keys(info.namelist_content)...) )
+            println("namelist-file: ", tuple(sort!(collect(keys(info.namelist_content)))...) )
             println("-------------------------------------------------------")
         else
             println("namelist-file:    ", info.namelist)

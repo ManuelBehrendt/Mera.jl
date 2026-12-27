@@ -80,6 +80,17 @@
         @test maximum(c.alpha_vir for c in cold) < cat[hot].alpha_vir
     end
 
+    @testset "bound_only needs no other keyword" begin
+        every = clumpfind(gas, fof(); boundedness=true, egrav=:tree)
+        bound = clumpfind(gas, fof(); bound_only=true, egrav=:tree)
+        @test 0 < bound.nclumps == count(c -> c.bound, every) < every.nclumps
+        @test [c.mass for c in bound] == [c.mass for c in every if c.bound]
+        # the same with several components, where unbinding adds the energies as well
+        several(; kw...) = clumpfind([(name=:gas, obj=gas, field=:rho, threshold=thr)]; linking_length=ll, egrav=:tree, kw...)
+        @test several(bound_only=true).nclumps == bound.nclumps
+        @test all(haskey(c, :alpha_vir) for c in several(iterative_unbinding=true))
+    end
+
     @testset "validator chain drops the unbound clump" begin
         nall   = clumpfind(gas, fof()).nclumps
         nbound = clumpfind(gas, fof(); validators=[Bound(:tree)]).nclumps
@@ -191,7 +202,7 @@
         end
     end
 
-    @testset "downloadable dataset round-trips (save -> load)" begin
+    @testset "the dataset round-trips (save -> load)" begin
         dir = mktempdir()
         fn  = save_synthetic_clumps(dir)
         @test isfile(fn)
@@ -200,6 +211,11 @@
         @test length(D.particles.data) == length(part.data)
         # the reloaded object behaves identically under clumpfind
         @test clumpfind(D.gas, fof()).nclumps == clumpfind(gas, fof()).nclumps
+        # download=true makes a missing file without a network, in a folder or under a name of its own
+        for place in (mktempdir(), joinpath(mktempdir(), "new", "field.jld2"))
+            @test load_synthetic_clumps(place; download=true).gas.data == gas.data
+        end
+        @test_throws "not found" load_synthetic_clumps(mktempdir())
     end
 
     @testset "HDBSCAN runs with noise labels (no out-of-bounds)" begin

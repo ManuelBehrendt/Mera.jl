@@ -87,11 +87,12 @@ function _sidecar_source(x; anonymize::Bool=false)
     return d
 end
 
-# The input files of a RAMSES output, in its output folder. Registered as the `input_files`
-# capability of the RAMSES reader. An InfoType without a folder (a synthetic object) has none.
+# The input files of a RAMSES output, beside its info file (which lies in group_00001/ when the output
+# was written in IO groups). Registered as the `input_files` capability of the RAMSES reader. An
+# InfoType without a folder (a synthetic object) has none.
 function _ramses_input_files(info::InfoType)
-    isdefined(info, :fnames) || return String[]
-    dir = info.fnames.output
+    isdefined(info, :fnames) && isdefined(info.fnames, :info) || return String[]
+    dir = dirname(info.fnames.info)
     isempty(dir) && return String[]
     return [joinpath(dir, name) for name in _SIDECAR_INPUT_FILES]
 end
@@ -134,7 +135,7 @@ _jsonsafe(x::AbstractArray) = Any[_jsonsafe(collect(selectdim(x, 1, i))) for i i
 _jsonsafe(x) = string(x)
 
 function _write_json(file::AbstractString, d)
-    open(file, "w") do io
+    _write_file(file) do io
         JSON3.pretty(io, JSON3.write(_jsonsafe(d)))
         println(io)
     end
@@ -285,16 +286,19 @@ _sidecar_explain(file, sc) =
     hint(:sidecar_written, "$(basename(sc)) records where $(basename(file)) came from.",
          "readsidecar(\"$(basename(file))\") shows it; sidecar(false) stops writing them.")
 
-# The `result` entry of an existing sidecar, or an empty one.
-function _read_sidecar_result(file::AbstractString)
-    sc = _sidecar_file(file)
-    isfile(sc) || return OrderedDict{String,Any}()
+# What a Mera file that is added to or written again keeps of its sidecar: the list of its data types
+# and the note of the user. Both are empty without a sidecar that can be read.
+function _kept_from_sidecar(file::AbstractString)
+    contents, note = OrderedDict{String,Any}(), ""
     try
-        r = JSON3.read(read(sc, String), OrderedDict{String,Any})
-        return haskey(r, "result") ? OrderedDict{String,Any}(r["result"]) : OrderedDict{String,Any}()
+        record = JSON3.read(read(_sidecar_file(file), String), OrderedDict{String,Any})
+        note = string(get(record, "note", ""))
+        for (name, entry) in record["result"]["contents"]
+            contents[string(name)] = entry
+        end
     catch
-        return OrderedDict{String,Any}()
     end
+    return (; contents, note)
 end
 
 # ---- a sidecar for any file ----------------------------------------------------------

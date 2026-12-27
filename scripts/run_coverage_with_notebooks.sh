@@ -6,7 +6,8 @@
 # Measures the coverage of the whole test suite AND of the tutorial notebooks, then (optionally)
 # uploads it to Codecov:
 #
-#   1. every file of test/runtests.jl, one Pkg.test("Mera"; coverage=true) per step
+#   1. every file of test/runtests.jl, one Pkg.test("Mera"; coverage=true) per step, and at the end
+#      the tests of the parallel code once more with four threads
 #   2. every tutorial notebook, executed with a coverage-enabled IJulia kernel
 #   3. the suite alone is written to coverage_suite.lcov (flag `local-full`), the suite plus the
 #      notebooks to coverage.lcov (flag `local-full-notebooks`)
@@ -46,6 +47,10 @@
 #   COV_BATCH      test files per suite step, default 1 (more files per step: less start-up time,
 #                  more to repeat after a stop)
 #   NB_TIMEOUT     seconds per notebook cell, default 5400; -1 for no limit
+#   JULIA_NUM_THREADS  threads of the suite steps, default 1. More are slower here: all threads count
+#                  the same lines, and they wait for each other at every counter. An off-axis map took
+#                  0.4 s with one thread, 2.8 s with two and 6.7 s with eight. Give the coverage
+#                  kernel of the notebooks one thread too.
 set -uo pipefail     # no -e: one failing step must not end the run
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,6 +72,9 @@ log () { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$STATE/run.log"; }
 # The suite: every tinclude("...") of runtests.jl, in file order, so a new test file is picked up
 # without editing this script.
 SUITE_FILES=($(grep -o 'tinclude("[^"]*")' test/runtests.jl | sed 's/tinclude("\(.*\)")/\1/'))
+# Some lines run only with several threads. These files test the parallel code, and run once more with four.
+THREAD_FILES="29_parallel_execution_tests.jl,90_thread_reproducibility_tests.jl,98_reader_cells_tests.jl"
+SUITE_FILES+=("threads")
 
 # Notebooks. 0-byte / missing ones are skipped.
 TOP_NBS=(
@@ -266,12 +274,18 @@ i=0; n=${#todo[@]}; tries=0
                      "$STATE/coverage.lcov" "$STATE/done/upload__local-full-notebooks"
 while (( i < n )); do
     drive_ok || { log "!!! data drive is gone; run again once it is back"; exit 1; }
-    batch=("${todo[@]:i:COV_BATCH}"); i=$((i + ${#batch[@]}))
-    focus="$(IFS=,; echo "${batch[*]}")"
+    batch=("${todo[@]:i:COV_BATCH}"); threads="${JULIA_NUM_THREADS:-1}"
+    if [[ "${batch[0]}" == "threads" ]]; then
+        focus="$THREAD_FILES"; threads=4
+    else
+        [[ "${batch[${#batch[@]}-1]}" == "threads" ]] && unset "batch[${#batch[@]}-1]"      # a step of its own
+        focus="$(IFS=,; echo "${batch[*]}")"
+    fi
+    i=$((i + ${#batch[@]}))
     num=$(date +%s)
     lg="$STATE/logs/suite_${batch[0]%.jl}.log"
     log ">>> [suite $i/$n] ${batch[*]}"
-    run_step "suite" "$num" "$lg" env MERA_FOCUS="$focus" JULIA_NUM_THREADS="${JULIA_NUM_THREADS:-8}" \
+    run_step "suite" "$num" "$lg" env MERA_FOCUS="$focus" JULIA_NUM_THREADS="$threads" \
         $JULIA --project=. -e 'using Pkg; Pkg.test("Mera"; coverage=true)'
     if (( STEP_RC == 0 )); then st="done"
     elif ! drive_ok; then log "!!! data drive went away during the step; run again once it is back"; drop_stray_cov; exit 1
@@ -353,11 +367,14 @@ for nb in "${NOTEBOOKS[@]}"; do
     for tries in 1 2 3; do
         num=$(date +%s); lg="$STATE/logs/${id}.log"
         log ">>> [notebook $k/$n] $nb"
-        # plain version in provenance lines, so the executed pages do not carry this checkout's commit
+        # plain version in provenance lines, so the executed pages do not carry this checkout's commit.
+        # Julia writes the counts when the kernel ends: give it more than Jupyter's 5 seconds for that,
+        # else a kernel with much memory is killed and its counts are lost.
         run_step "$id" "$num" "$lg" env MERA_PROVENANCE_PLAIN=1 \
             jupyter nbconvert --to notebook --execute --allow-errors \
                 --ExecutePreprocessor.kernel_name="$COV_KERNEL" \
                 --ExecutePreprocessor.timeout="${NB_TIMEOUT:-5400}" \
+                --KernelManager.shutdown_wait_time=600 \
                 --output-dir "$NOTEBOOK_DIR/executed/$sub" --output "$(basename "$nb").ipynb" \
                 "$NOTEBOOK_DIR/$nb.ipynb"
         if ! drive_ok; then log "!!! data drive went away during $nb; run again once it is back"; drop_stray_cov; exit 1; fi
@@ -370,6 +387,7 @@ for nb in "${NOTEBOOKS[@]}"; do
         retry_after_sleep "$st" "$tries" || break
     done
     keep_cov "$id" "$num"
+    [[ -n "$(find "$STATE/cov/$id" -name '*.cov' | head -1)" ]] || st="failed: no counts written, see $lg"
     echo "$st" > "$STATE/done/$id"
     log "    ${st%%,*} after $STEP_MIN min"
 done

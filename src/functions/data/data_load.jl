@@ -98,12 +98,13 @@ Selection:
   to `center`. `missing` (the default) means the full extent.
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
-  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 File:
 - `fname = "output_"`: the start of the file name, as given to [`savedata`](@ref).
 - `regenerate_scales::Bool = true`: recompute the physical constants and unit scales with the
-  current Mera version. `false` keeps exactly what was stored.
+  current Mera version, for the composition of the gas that was saved (see
+  [`setcomposition!`](@ref)). `false` keeps exactly what was stored.
 
 Output:
 - `verbose::Bool = true`: print what is read.
@@ -143,6 +144,7 @@ function loaddata(output::Int; path::String="./",
     if !(myargs.center === missing) && isequal(center, [0., 0., 0.]) center = myargs.center end
     if !(myargs.range_unit === missing) && isequal(range_unit, :standard) range_unit = myargs.range_unit end
     if !(myargs.verbose === missing) && isequal(verbose, true) verbose = myargs.verbose end
+    verbose = checkverbose(verbose)
 
 
     printtime("",verbose)
@@ -164,24 +166,16 @@ function loaddata(output::Int; path::String="./",
     ranges = prepranges(info, range_unit, verbose, xrange, yrange, zrange, center)
     #------------------
 
-    # get root-list with datatypes
-    f = jldopen(fpath)
-    froot = f.root_group
-    fkeys = keys(froot.written_links)
-    close(f)
-
-    # todo: check if request exists
     dlink = string(datatype) * "/data"
     
     # the structs of an older file are upgraded to the current ones
-    dataobject = JLD2.load(fpath, dlink; typemap=_file_typemap)
+    dataobject = _read_merafile(f -> JLD2.load(f, dlink; typemap=_file_typemap), fpath)
 
     # By default refresh constants/scale from the CURRENT Mera version (so an old file picks up the
     # current physical constants). This is the one part of load that is intentionally NOT byte-for-byte
     # with the saved file; pass regenerate_scales=false to keep exactly the stored constants/scale.
     if regenerate_scales
-        dataobject.info.constants = Mera.createconstants()
-        dataobject.info.scale = Mera.createscales(dataobject.info)
+        _renew_scales!(dataobject.info)
         dataobject.scale = dataobject.info.scale
     end
 

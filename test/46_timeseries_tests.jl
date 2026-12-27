@@ -119,6 +119,15 @@ if DATA_AVAILABLE && isdir(TS_RAMSES) && !isempty(checkoutputs(TS_RAMSES, verbos
             @test _cols(tm).output == _cols(tr).output
             @test _cols(tm).mass    ≈ _cols(tr).mass    rtol=1e-9
             @test _cols(tm).rho_max ≈ _cols(tr).rho_max rtol=1e-9
+
+            # a region is cut out of a mera file as well, and a loader gets its info
+            last   = avail[end:end]
+            region = (xrange=[-0.1, 0.1], yrange=[-0.1, 0.1], zrange=[-0.1, 0.1], center=[:bc])
+            cells(path; kw...) = _cols(timeseries(path, d -> length(d.data); outputs=last, verbose=false, kw...)).value[1]
+            @test cells(TS_MERA; mera_files=true, region...) == cells(TS_RAMSES; region...) < cells(TS_RAMSES)
+            read_file = info -> loaddata(info.output, TS_MERA, :hydro; region..., verbose=false)
+            @test cells(TS_MERA; mera_files=true, loader=read_file) == cells(TS_RAMSES; region...)
+            @test_logs (:warn, r"no effect with mera files") match_mode=:any cells(TS_MERA; mera_files=true, lmax=5)
         end
     end
 else

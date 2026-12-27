@@ -148,6 +148,10 @@ end
             # a centre shifts the origin, as everywhere else in Mera
             @test getvar(s, :x, center=[0.1, 0., 0.]) ≈ [10.0, 30.0] .- 0.1*100.0
             @test getvar(s, :r_sphere) ≈ sqrt.(getvar(s,:x).^2 .+ getvar(s,:y).^2 .+ getvar(s,:z).^2)
+            # list_fields names what works, and the columns that a selection lacks
+            @test length(list_fields(s)) == 6 && all(f -> f.available && getvar(s, f.name) isa Vector, list_fields(s))
+            few = getsinks(s.info, [:id, :msink, :x, :y, :z], verbose=false)
+            @test [f.name for f in list_fields(few) if f.available] == [:mass, :r_cylinder, :r_sphere]
         end
     end
 
@@ -164,6 +168,21 @@ end
             @test sort(collect(keys(dd))) == [:msink, :x]
 
             @test_throws ErrorException getsinks(info, vars=[:not_a_column], verbose=false)
+
+            # the short forms and the bundle of keywords, as for the other readers
+            region = (xrange=[0.2, 0.4], verbose=false)
+            @test getsinks(info, :msink; region...).data == getsinks(info; vars=[:msink], region...).data
+            @test getsinks(info, [:id, :msink]; region...).data == getsinks(info; vars=[:id, :msink], region...).data
+            @test getsinks(info; vars=[:msink, :all], verbose=false).data == s.data
+            args = ArgumentsType(xrange=[-10., 10.], center=[30., 0., 0.] .* 3.7, range_unit=:kpc, verbose=false)
+            @test getvar(getsinks(info; myargs=args), :id) == [2.0]
+            @test getvar(getsinks(info; myargs=args, center=[10., 0., 0.] .* 3.7), :id) == [1.0]
+
+            # a region counts also when the positions are not among the columns
+            for vars in ([:all], [:id], [:id, :x])
+                @test getvar(getsinks(info; vars, xrange=[0.2, 0.4], verbose=false), :id) == [2.0]
+                @test getvar(getsinks(info; vars, zrange=[0.1, 0.4], verbose=false), :id) == [1.0]
+            end
             @test_throws ErrorException getvar(s, :definitely_not_a_sink_quantity)
         end
     end
@@ -265,6 +284,12 @@ if DATA_AVAILABLE && isdir(DATASETS[:sinks3d_multi].path)
         inv = shellregion(s, :sphere, radius=[55., 75.], inverse=true; B...)
         @test ids(inv) == [1, 2, 5]
         @test length(inv.data) + 3 == length(s.data)
+        for (shape, size) in ((:sphere, (radius=55,)), (:cylinder, (radius=55, height=100)),
+                              (:cuboid, (xrange=[-40, 60], yrange=[-60, 40], zrange=[-90, 90])))
+            @test sort([ids(subregion(s, shape; size..., B...)); ids(subregion(s, shape; inverse=true, size..., B...))]) == 1:6
+        end
+        tube(; kw...) = ids(shellregion(s, :cylinder; radius=[30., 75.], height=100, kw..., B...))
+        @test sort([tube(); tube(inverse=true)]) == 1:6 && 0 < length(tube()) < 6
 
         # sinks accrete between the two outputs: the catalogue is not static
         s1 = getsinks(getinfo(1, ds.path, verbose=false), verbose=false)

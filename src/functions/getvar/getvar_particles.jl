@@ -1,7 +1,14 @@
+# The equation of state of gas held as particles: the adiabatic index γ of the run and p/(ρu), which is
+# γ - 1. An isothermal run has γ = 1 and keeps the square of its sound speed in :u, so there p = ρu.
+# An object that does not know its index (Mera files of old versions) gets 5/3.
+function _gas_particle_eos(info)
+    γ = 1 <= info.gamma <= 3 ? info.gamma : 5/3
+    return γ, (γ == 1 ? 1.0 : γ - 1)
+end
+
 function get_data(dataobject::PartDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
-                direction::Symbol,
                 center::CenterType,
                 mask::MaskType,
                 ref_time::Real)
@@ -26,33 +33,6 @@ function get_data(dataobject::PartDataType,
         filtered_dataobject = dataobject
         masked_data = dataobject.data
         use_mask_in_recursion = mask  # Use original mask for recursive calls
-    end
-
-    if direction == :z
-        apos = :x
-        bpos = :y
-        cpos = :z
-
-        avel = :vx
-        bvel = :vy
-        cvel = :vz
-
-    elseif direction == :y
-        apos = :z
-        bpos = :x
-        cpos = :y
-
-        avel = :vz
-        bvel = :vx
-        cvel = :vy
-    elseif direction == :x
-        apos = :z
-        bpos = :y
-        cpos = :x
-
-        avel = :vz
-        bvel = :vy
-        cvel = :vx
     end
 
     column_names = propertynames(masked_data.columns)
@@ -82,18 +62,21 @@ function get_data(dataobject::PartDataType,
 
             if i == :x
                 #selected_unit = (dataobject, :x, vars, units)
-                vars_dict[:x] =  (select(masked_data, apos) .-  boxlen * center[1] )  .* selected_unit
+                vars_dict[:x] =  (select(masked_data, :x) .-  boxlen * center[1] )  .* selected_unit
             elseif i == :y
                 #selected_unit = (dataobject, :y, vars, units)
-                vars_dict[:y] =  (select(masked_data, bpos) .- boxlen * center[2] )  .* selected_unit
+                vars_dict[:y] =  (select(masked_data, :y) .- boxlen * center[2] )  .* selected_unit
             elseif i == :z
                 #selected_unit = (dataobject, :z, vars, units)
-                vars_dict[:z] =  (select(masked_data, cpos)  .- boxlen * center[3] )  .* selected_unit
+                vars_dict[:z] =  (select(masked_data, :z)  .- boxlen * center[3] )  .* selected_unit
             elseif i in (:id, :family, :tag) && selected_unit == 1
                 # labels, not measurements: keep the integer type, so an id above 2^53 stays exact
                 vars_dict[i] = collect(select(masked_data, i))
             else
                 vars_dict[i] =  select(masked_data, i) .* selected_unit
+                # of a gas cell that a region cuts (subregion(obj, region; split=true)), the part inside
+                i in (:mass, :volume, :sfr) && in(:fraction, column_names) &&
+                    (vars_dict[i] .*= select(masked_data, :fraction))
             end
 
         # quantities that are derived from the variables in the data table
@@ -102,13 +85,13 @@ function get_data(dataobject::PartDataType,
         # sigma is exactly zero and its mean is that one star.
         elseif i == :npart
             vars_dict[:npart] = fill(1.0, length(masked_data))
+        # The squared velocities here and below are in code units; get_data_userfields applies the unit
         elseif i == :vx2
-            selected_unit = getunit(dataobject, :vx2, vars, units)
-            vars_dict[:vx2] =  select(masked_data, :vx).^2 .* selected_unit.^2
-
+            vars_dict[:vx2] = select(masked_data, :vx).^2
         elseif i == :vy2
-            selected_unit = getunit(dataobject, :vy2, vars, units)
-            vars_dict[:vy2] =  select(masked_data, :vy).^2 .* selected_unit.^2
+            vars_dict[:vy2] = select(masked_data, :vy).^2
+        elseif i == :vz2
+            vars_dict[:vz2] = select(masked_data, :vz).^2
 
         elseif i == :v
             selected_unit = getunit(dataobject, :v, vars, units)
@@ -116,10 +99,7 @@ function get_data(dataobject::PartDataType,
                                    select(masked_data, :vy).^2 .+
                                    select(masked_data, :vz).^2 ) .* selected_unit
         elseif i == :v2
-           selected_unit = getunit(dataobject, :v2, vars, units)
-           vars_dict[:v2] = (select(masked_data, :vx).^2 .+
-                                  select(masked_data, :vy).^2 .+
-                                  select(masked_data, :vz).^2 ) .* selected_unit .^2
+           vars_dict[:v2] = select(masked_data, :vx).^2 .+ select(masked_data, :vy).^2 .+ select(masked_data, :vz).^2
 
         # --- stellar formation (AREPO/GADGET PartType4), from the formation SCALE FACTOR :aform ---
         # TNG stores GFM_StellarFormationTime = a_form, not a time, so it is exposed as :aform and
@@ -150,7 +130,7 @@ function get_data(dataobject::PartDataType,
         # These are DERIVED from stored columns, so say plainly which column is missing rather than
         # letting the table throw `FieldError: type NamedTuple has no field u`. A load that narrowed
         # the columns (`getparticles(...; vars=[...])`) is the usual reason it is absent.
-        elseif (i in (:T, :Temp, :Temperature, :p, :pressure, :cs, :sound_speed)) &&
+        elseif (i in (:T, :Temp, :Temperature, :p, :pressure, :cs, :sound_speed, :etherm)) &&
                !(:u in column_names)
             throw(ArgumentError(
                 "getvar: :$i is derived from the specific internal energy :u, which this object " *
@@ -168,8 +148,8 @@ function get_data(dataobject::PartDataType,
             # branch assumes code units and multiplies by the unit itself — produced projected
             # temperature maps a factor `scale.K` (158.2 on IllustrisTNG) too hot, silently.
             selected_unit = getunit(dataobject, i, vars, units)
-            γ = 5/3; XH = 0.76
-            T_over_mu = (γ - 1) .* select(masked_data, :u) .*
+            _, factor = _gas_particle_eos(dataobject.info); XH = 0.76
+            T_over_mu = factor .* select(masked_data, :u) .*
                         (dataobject.info.scale.T_mu / dataobject.info.scale.K)
             if in(:ne, column_names)
                 ne = select(masked_data, :ne)
@@ -207,17 +187,26 @@ function get_data(dataobject::PartDataType,
             # with a nonlinear map. For V = k³, k = 1…8: median(V)^(1/3) = 4.5549 vs
             # median(V^(1/3)) = 4.5. Small, but not zero, and it is only ever zero by luck.
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = (getvar(filtered_dataobject, :volume, mask=use_mask_in_recursion) .^ (1/3)) .* selected_unit
+            in(:volume, column_names) || _unknown_var_error(dataobject, :volume)
+            vars_dict[i] = select(masked_data, :volume) .^ (1/3) .* selected_unit   # of the whole cell, also where a region cuts it
 
         elseif i == :p || i == :pressure
             # ideal-gas pressure p = (γ-1)·ρ·u
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = (5/3 - 1) .* select(masked_data, :rho) .* select(masked_data, :u) .* selected_unit
+            _, factor = _gas_particle_eos(dataobject.info)
+            vars_dict[i] = factor .* select(masked_data, :rho) .* select(masked_data, :u) .* selected_unit
+
+        elseif i == :etherm
+            # the internal energy m·u, as for cells; an isothermal run keeps no energy in :u
+            selected_unit = getunit(dataobject, i, vars, units)
+            _gamma_minus_1(_gas_particle_eos(dataobject.info)[1], i)
+            vars_dict[i] = getvar(filtered_dataobject, :mass, mask=use_mask_in_recursion) .* select(masked_data, :u) .* selected_unit
 
         elseif i == :cs || i == :sound_speed
             # adiabatic sound speed c_s = √(γ(γ-1)·u)
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = sqrt.((5/3) * (5/3 - 1) .* select(masked_data, :u)) .* selected_unit
+            γ, factor = _gas_particle_eos(dataobject.info)
+            vars_dict[i] = sqrt.(γ * factor .* select(masked_data, :u)) .* selected_unit
 
         # --- radiative cooling: t_cool and the cooling length l_cool = c_s·t_cool -------------
         # AREPO/TNG write GFM_CoolingRate = Λ_net / n_H²  [erg cm³ s⁻¹] (Mera's :coolrate,
@@ -278,7 +267,8 @@ function get_data(dataobject::PartDataType,
             if i === :t_cool
                 vars_dict[i] = (t_s ./ sc.s) .* selected_unit
             else
-                cs_cgs = sqrt.((5/3) * (5/3 - 1) .* u) .* sc.cm_s
+                γ, factor = _gas_particle_eos(dataobject.info)
+                cs_cgs = sqrt.(γ * factor .* u) .* sc.cm_s
                 vars_dict[i] = ((cs_cgs .* t_s) ./ sc.cm) .* selected_unit
             end
 
@@ -346,10 +336,7 @@ function get_data(dataobject::PartDataType,
             vars_dict[:vϕ_cylinder] = vϕ_cylinder
 
        elseif i == :vϕ_cylinder2
-
-            selected_unit = getunit(dataobject, :vϕ_cylinder2, vars, units)
-            vars_dict[:vϕ_cylinder2] = (getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
-
+           vars_dict[:vϕ_cylinder2] = getvar(filtered_dataobject, :vϕ_cylinder, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vr_cylinder
            x = getvar(filtered_dataobject, :x, center=center, mask=use_mask_in_recursion)
@@ -363,48 +350,33 @@ function get_data(dataobject::PartDataType,
            vars_dict[:vr_cylinder] =  vr
 
 
-       elseif i == :vz2
-           vz = getvar(filtered_dataobject, :vz, mask=use_mask_in_recursion)
-
-           selected_unit = getunit(dataobject, :vz2, vars, units)
-           vars_dict[:vz2] =  (vz .* selected_unit ).^2
-
-
        # Squared spherical components. Particles carry :vr_sphere/:vθ_sphere/:vϕ_sphere but were
        # missing their squares, so the spherical dispersions had nothing to build a mean-square
        # from and returned an all-NaN map with only a warning.
        elseif i == :vr_sphere2
-           selected_unit = getunit(dataobject, :vr_sphere2, vars, units)
-           vars_dict[:vr_sphere2] = (getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vr_sphere2] = getvar(filtered_dataobject, :vr_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vθ_sphere2
-           selected_unit = getunit(dataobject, :vθ_sphere2, vars, units)
-           vars_dict[:vθ_sphere2] = (getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vθ_sphere2] = getvar(filtered_dataobject, :vθ_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vϕ_sphere2
-           selected_unit = getunit(dataobject, :vϕ_sphere2, vars, units)
-           vars_dict[:vϕ_sphere2] = (getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
+           vars_dict[:vϕ_sphere2] = getvar(filtered_dataobject, :vϕ_sphere, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :vr_cylinder2
-
-        selected_unit = getunit(dataobject, :vr_cylinder2, vars, units)
-        vars_dict[:vr_cylinder2] = (getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion) .* selected_unit).^2
-
+           vars_dict[:vr_cylinder2] = getvar(filtered_dataobject, :vr_cylinder, center=center, mask=use_mask_in_recursion).^2
 
        elseif i == :r_cylinder
            selected_unit = getunit(dataobject, :r_cylinder, vars, units)
-
-           vars_dict[:r_cylinder] = select( masked_data, (apos, bpos)=>p->
-                                               selected_unit * sqrt( (p[apos] - center[1] * boxlen )^2 +
-                                                                  (p[bpos] - center[2] * boxlen )^2 ) )
-
+           a, b = select(masked_data, :x), select(masked_data, :y)
+           vars_dict[:r_cylinder] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
+                                                             (b - center[2] * boxlen)^2 )
 
        elseif i == :r_sphere
            selected_unit = getunit(dataobject, :r_sphere, vars, units)
-           vars_dict[:r_sphere] = select( masked_data, (apos, bpos, cpos)=>p->
-                                          selected_unit * sqrt( (p[apos] - center[1] * boxlen )^2  +
-                                                                  (p[bpos] - center[2] * boxlen )^2 +
-                                                                  (p[cpos] - center[3] * boxlen )^2 )  )
+           a, b, c = select(masked_data, :x), select(masked_data, :y), select(masked_data, :z)
+           vars_dict[:r_sphere] = @. selected_unit * sqrt( (a - center[1] * boxlen)^2 +
+                                                           (b - center[2] * boxlen)^2 +
+                                                           (c - center[3] * boxlen)^2 )
 
        # Periodic (minimum-image) radii. :r_sphere / :r_cylinder measure the DIRECT separation
        # from `center`; RAMSES boxes are periodic, so for a centre within half a box of a face
@@ -412,16 +384,18 @@ function get_data(dataobject::PartDataType,
        # These variants wrap each component into [-boxlen/2, +boxlen/2] first.
        elseif i == :r_sphere_periodic
            selected_unit = getunit(dataobject, :r_sphere_periodic, vars, units)
-           vars_dict[:r_sphere_periodic] = select( masked_data, (apos, bpos, cpos)=>p->
-               selected_unit * sqrt( _minimum_image(p[apos] - center[1] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[bpos] - center[2] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[cpos] - center[3] * boxlen, boxlen)^2 )  )
-       
+           a, b, c = select(masked_data, :x), select(masked_data, :y), select(masked_data, :z)
+           vars_dict[:r_sphere_periodic] = @. selected_unit * sqrt(
+                                     _minimum_image(a - center[1] * boxlen, boxlen)^2 +
+                                     _minimum_image(b - center[2] * boxlen, boxlen)^2 +
+                                     _minimum_image(c - center[3] * boxlen, boxlen)^2 )
+
        elseif i == :r_cylinder_periodic
            selected_unit = getunit(dataobject, :r_cylinder_periodic, vars, units)
-           vars_dict[:r_cylinder_periodic] = select( masked_data, (apos, bpos)=>p->
-               selected_unit * sqrt( _minimum_image(p[apos] - center[1] * boxlen, boxlen)^2 +
-                                     _minimum_image(p[bpos] - center[2] * boxlen, boxlen)^2 )  )
+           a, b = select(masked_data, :x), select(masked_data, :y)
+           vars_dict[:r_cylinder_periodic] = @. selected_unit * sqrt(
+                                     _minimum_image(a - center[1] * boxlen, boxlen)^2 +
+                                     _minimum_image(b - center[2] * boxlen, boxlen)^2 )
 
        # Spherical velocity components
        elseif i == :vr_sphere
@@ -726,6 +700,7 @@ phase(parts, :r_cylinder, :vz; mask=getparticlemask(parts, :dm), center=[:bc], r
 ```
 """
 function getparticlemask(dataobject::PartDataType, select; verbose::Bool=true)
+    verbose = checkverbose(verbose)
     cols = colnames(dataobject.data)
     n    = length(dataobject.data)
     havefam = in(:family, cols)

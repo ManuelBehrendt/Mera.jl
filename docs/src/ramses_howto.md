@@ -46,6 +46,10 @@ rho = getvar(gas, :rho, :g_cm3)
 T   = getvar(gas, :T, :K)
 ```
 
+`:SI` and `:cgs` stand for the unit of each quantity in that system, so
+`getvar(gas, [:rho, :T], :SI)` is in kg/m³ and K. All units are on the page
+[Units & Constants](units_and_constants.md).
+
 ## How to make a projection from any viewing angle
 
 ```julia

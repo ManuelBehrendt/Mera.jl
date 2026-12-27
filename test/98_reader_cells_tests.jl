@@ -27,13 +27,26 @@ using Random
         foreach(x -> Mera.push_chunked!(c, x, 3), 1:10)
         @test length.(c) == [3, 3, 3, 1]
         @test Mera.nvalues(c) == 10
-        Mera.truncate_chunks!(c, 7, 3)
+        Mera.truncate_chunks!(c, 7)
         @test length.(c) == [3, 3, 1]
-        Mera.truncate_chunks!(c, 6, 3)
+        Mera.truncate_chunks!(c, 6)
         @test length.(c) == [3, 3]
         foreach(x -> Mera.push_chunked!(c, x, 3), 20:21)
         @test Mera.join_chunks!(c) == [1:6; 20:21]
         @test all(isempty, c)
+
+        # the first chunks are small and double in size, up to the full one
+        @test Mera.chunk_capacity.((1, 2, 3, 9, 10, 1000), 2^20) == (2^12, 2^13, 2^14, 2^20, 2^20, 2^20)
+        c = Vector{Int}[]
+        foreach(x -> Mera.push_chunked!(c, x, 10_000), 1:30_000)
+        @test length.(c) == [4096, 8192, 10_000, 7712]
+        for n in (30_000, 12_289, 12_288, 4097, 1)                    # drop values, then add some again
+            Mera.truncate_chunks!(c, n)
+            @test Mera.nvalues(c) == n && reduce(vcat, c) == 1:n
+        end
+        foreach(x -> Mera.push_chunked!(c, x, 10_000), 2:5000)
+        @test length.(c) == [4096, 904] && Mera.join_chunks!(c) == 1:5000
+        @test isempty(Mera.truncate_chunks!([[1, 2], [3]], 0))
 
         # a reader undoes what a file added before it gave up
         cells = with_chunks(() -> Mera.CellColumns(2, true), 2, 0)
@@ -86,6 +99,20 @@ using Random
         end
     end
 
+    @testset "data-free: which variables a call reads" begin
+        names = [:rho, :vx, :vy, :vz, :bx_left, :bx_right, :p, :metallicity]
+        ask(vars...) = Mera.prepvariablelist(names, :hydro, collect(Symbol, vars), true, false)
+        @test ask(:all) == (1:8, 1:8, false) && ask(:cpu, :all) == (1:8, 1:8, true)
+        @test ask(:p, :rho) == ([1, 7], [1, 0, 0, 0, 0, 0, 2, 0], false)      # in the order of the file
+        @test ask(:var7, :p, :varn1) == ([7], [0, 0, 0, 0, 0, 0, 1, 0], true) # a name, its place, the old name of :cpu
+        @test ask(:level, :cx, :p) == ask(:p)                                 # these are read anyway
+        @test_throws "no hydro variable :foo, :var9. Available: :rho, :vx" ask(:p, :foo, :var9)
+        @test_throws "name at least one hydro variable. Available: :rho" ask(:cpu)
+        @test_throws "name at least one hydro variable. Available: :rho" ask()
+        @test Mera.column_names(names, [1, 7], true, true) == [:level, :cpu, :cx, :cy, :cz, :rho, :p]
+        @test Mera.column_names(names, [7], false, false) == [:cx, :cy, :cz, :p]
+    end
+
     if !PUBLIC_AVAILABLE
         @info "RAMSES-PUBLIC fixtures not present at $PUBLIC_PATH: skipping the fixture comparison."
     else
@@ -120,5 +147,27 @@ using Random
         end
         @test all(==(1e10), getvar(floor, :rho, unit = :standard))
         @test all(==(1e10), getvar(floor, :p, unit = :standard))
+        # they go to the density and the pressure of an MHD run, where variable 5 is a magnetic field
+        path = PUBLIC_FIXTURES[:mhdtube3d].path
+        info = getinfo(lastoutput(path), path, verbose = false)
+        plain = gethydro(info; verbose = false, show_progress = false).data.columns
+        floor = gethydro(info; smallr = 0.5, smallc = 2.0, verbose = false, show_progress = false).data.columns
+        lowest(v) = v === :rho ? 0.5 : v === :p ? 2.0 : -Inf
+        @test info.variable_list[5] === :bx_left && minimum(plain.p) < 2 && minimum(plain.bx_left) < 2
+        @test all(v -> getproperty(floor, v) == max.(getproperty(plain, v), lowest(v)), info.variable_list)
+
+        # a name that the output does not have is an error for every kind of data
+        for (run, kind, load) in ((:sedov3d_amr, "hydro", gethydro), (:sedov3d_grav_part, "gravity", getgravity), (:stromgren3d, "rt", getrt))
+            path = PUBLIC_FIXTURES[run].path
+            info = getinfo(lastoutput(path), path, verbose = false)
+            @test_throws "no $kind variable :foo. Available: :" load(info, [:var1, :foo]; verbose = false, show_progress = false)
+        end
+
+        # a small region reserves little memory, not a large chunk per column and thread
+        path = PUBLIC_FIXTURES[:sedov3d_amr].path
+        info = getinfo(lastoutput(path), path, verbose = false)
+        region = (xrange = [0.4, 0.42], yrange = [0.4, 0.42], zrange = [0.4, 0.42], verbose = false, show_progress = false)
+        gethydro(info; region...)
+        @test (@allocated gethydro(info; region...)) < 2^25
     end
 end

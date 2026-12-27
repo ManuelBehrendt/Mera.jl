@@ -23,7 +23,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ## Load data from a sequence of snapshots
@@ -112,8 +112,8 @@ gettime.(N.outputs, path, :Myr)
 
 ## One call: `timeseries`
 
-The whole pattern above — discover the outputs, load each one, read its physical time,
-collect a quantity — is what [`timeseries`](@ref) automates into a single call. You give it
+[`timeseries`](@ref) does all of the above in one call: it finds the outputs, loads each one, reads
+its physical time and collects a quantity. You give it
 a *reducer* (`data -> scalar | NamedTuple`); it loads one snapshot at a time (RAM-safe) and
 returns one table with an `output` column and a physical **`time` column in Myr** (the same
 `gettime(:Myr)` shown above), plus `redshift`/`aexp` columns for a cosmological run.

@@ -267,6 +267,47 @@ end
         @test strong.bound == false                            # strong field unbinds (E_mag > |E_grav|)
     end
 
+    @testset "thermal and magnetic energy of cells and of gas particles" begin
+        # the small output that comes with Mera; the magnetic field is added by hand
+        info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        gas  = gethydro(info, verbose=false, show_progress=false)
+        part = getparticles(info, verbose=false, show_progress=false)
+        n = length(gas.data)
+        with(obj, columns) = (o = deepcopy(obj); o.data = Mera.IndexedTables.table(columns); o)
+        cells = Mera.IndexedTables.columns(gas.data)
+        b = (0.3, -0.2, 0.1)
+        center = with(gas, merge(cells, (bx=fill(b[1], n), by=fill(b[2], n), bz=fill(b[3], n))))
+        faces  = with(gas, merge(cells, (bx_left=fill(b[1] - 1, n), by_left=fill(b[2], n), bz_left=fill(b[3], n),
+                                         bx_right=fill(b[1] + 1, n), by_right=fill(b[2], n), bz_right=fill(b[3], n))))
+
+        # the same gas as a moving-mesh code stores it, and with ten rows of dark matter
+        rho, p = getvar(gas, :rho), getvar(gas, :p)
+        x, y, z = getvar(gas, :x), getvar(gas, :y), getvar(gas, :z)
+        mesh = (x=x, y=y, z=z, vx=getvar(gas, :vx), vy=getvar(gas, :vy), vz=getvar(gas, :vz), mass=getvar(gas, :mass),
+                rho=rho, u=p ./ (rho .* (info.gamma - 1)), bx=fill(b[1], n), by=fill(b[2], n), bz=fill(b[3], n))
+        dark = map(c -> fill(NaN, 10), mesh)
+        dark = merge(dark, (x=x[1:10], y=y[1:10], z=z[1:10], vx=zeros(10), vy=zeros(10), vz=zeros(10), mass=fill(1e-9, 10)))
+        moving = with(part, mesh)
+        mixed  = with(part, map(vcat, mesh, dark))
+
+        all_of(obj, field; kw...) = only(clumpfind(obj, field; threshold=0, pos_unit=:standard, linking_length=0.3, kw...).clumps)
+        plain = all_of(gas, :rho; boundedness=true)
+        # the thermal motion counts 3/2·p·V, whatever the adiabatic index
+        etherm, emag = 1.5 * sum(p .* getvar(gas, :volume)) * info.scale.erg, sum(abs2, b) / 2 * gas.boxlen^3 * info.scale.erg
+        @test plain.e_therm ≈ etherm && plain.e_mag == 0
+        for (obj, field, members) in ((center, :rho, n), (faces, :rho, n), (moving, :rho, n), (mixed, :mass, n + 10))
+            clump = all_of(obj, field; boundedness=true)
+            @test clump.n_members == members
+            @test clump.e_therm ≈ etherm
+            @test clump.e_mag ≈ emag
+            both = only(clumpfind([(obj=obj, field=field, threshold=0, name=:gas)]; pos_unit=:standard,
+                                  linking_length=0.3, boundedness=true).clumps)
+            @test (both.e_therm, both.e_mag) == (clump.e_therm, clump.e_mag)
+        end
+        stars = all_of(part, :mass; boundedness=true, linking_length=2)      # no gas columns, no support
+        @test stars.n_members == length(part.data) && stars.e_therm == stars.e_mag == 0
+    end
+
     @testset "tidal / Jacobi truncation against a host" begin
         # host: many equal-mass points filling a sphere of radius RH around the origin.
         # subclump: a tight core at distance D plus a far member beyond the Jacobi radius.

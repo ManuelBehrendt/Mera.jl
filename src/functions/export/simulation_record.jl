@@ -39,24 +39,27 @@ Base.haskey(r::SimulationRecord, key::AbstractString) = haskey(r.data, key)
 
 # ---- Fortran namelist values -------------------------------------------------------
 
+# The next item of a value: a comment, or an optional repeat count with a quoted string (which may
+# hold `!` and `,`) or a plain word.
+const _NAMELIST_ITEM = r"!.*|\s*(?:(\d+)\*)?(?:'([^']*)'?|\"([^\"]*)\"?|([^,'\"!]+))"
+
 # One Fortran value: `.true.`, `10.`, `1d-3`, `'hllc'`, `20*2` (twenty times 2), with any
-# trailing `! comment` removed. Lists (`0, 0,-1,+1`) become vectors.
+# trailing `! comment` removed. Lists (`0, 0,-1,+1` or `'dens','temp'`) become vectors.
 function _fortran_value(raw::AbstractString)
-    s = strip(raw)
-    if !isempty(s) && s[1] in ('\'', '"')                     # a quoted string, maybe with `!`
-        q = findnext(s[1], s, 2)
-        return q === nothing ? String(s[2:end]) : String(s[2:prevind(s, q)])
-    end
-    s = strip(first(split(s, '!')))
-    isempty(s) && return nothing
-    parts = [strip(p) for p in split(s, ',') if !isempty(strip(p))]
+    text = isvalid(raw) ? raw : filter(isvalid, raw)          # a comment may be in another encoding
     vals = Any[]
-    for p in parts
-        m = match(r"^(\d+)\*(.+)$", p)
-        m === nothing ? push!(vals, _fortran_scalar(p)) :
-                        append!(vals, fill(_fortran_scalar(m.captures[2]), parse(Int, m.captures[1])))
+    repeated = false
+    for m in eachmatch(_NAMELIST_ITEM, text)
+        startswith(m.match, '!') && break
+        count, single, double, word = m.captures
+        string_ = something(single, double, Some(nothing))
+        string_ === nothing && isempty(strip(word)) && continue
+        v = string_ === nothing ? _fortran_scalar(strip(word)) : String(string_)
+        count === nothing ? push!(vals, v) : append!(vals, fill(v, parse(Int, count)))
+        repeated |= count !== nothing
     end
-    return length(vals) == 1 && !occursin('*', s) ? only(vals) : vals
+    isempty(vals) && return nothing
+    return length(vals) == 1 && !repeated ? only(vals) : vals
 end
 
 function _fortran_scalar(p::AbstractString)
@@ -68,7 +71,7 @@ function _fortran_scalar(p::AbstractString)
     v === nothing || return v
     v = tryparse(Float64, n)
     v === nothing || return v
-    return String(strip(p, ['\'', '"']))
+    return String(p)
 end
 
 # The namelist as block => parameter => value, without commented-out entries.
@@ -100,6 +103,30 @@ end
 
 # ---- RAMSES physics ----------------------------------------------------------------
 
+# Older versions of RAMSES keep these parameters in &PHYSICS_PARAMS, newer ones in a group for each.
+const _PHYSICS_GROUPS = Dict(
+    "SF_PARAMS" => ("m_star", "t_star", "n_star", "t2_star", "g_star", "del_star", "eps_star",
+                    "jeans_ncells", "sf_virial", "sf_trelax", "sf_tdiss", "sf_model",
+                    "sf_log_properties", "sf_imf", "sf_compressive"),
+    "FEEDBACK_PARAMS" => ("eta_sn", "eta_ssn", "yield", "rbubble", "f_ek", "ndebris", "f_w", "mass_gmc",
+                          "kappa_ir", "delayed_cooling", "momentum_feedback", "ir_feedback", "ir_eff",
+                          "t_diss", "t_sne", "mass_star_max", "mass_sne_min"),
+    "COOLING_PARAMS" => ("cooling", "metal", "isothermal", "haardt_madau", "j21", "a_spec",
+                         "self_shielding", "z_ave", "z_reion", "ind_rsink", "t2max", "neq_chem"))
+
+# The settings of one process as `false` (off), a dictionary (on) or `nothing` (unknown, no namelist).
+# RAMSES switches a process on when one of its `switches` is above 0 or true, and 0 is their default.
+# A group that names none of them comes from a changed RAMSES: then its settings are given as they are.
+function _ramses_process(nl::AbstractDict, group::AbstractString, switches...)
+    isempty(nl) && return nothing
+    old = filter(p -> lowercase(p.first) in _PHYSICS_GROUPS[group], get(nl, "PHYSICS_PARAMS", OrderedDict{String,Any}()))
+    set = merge(OrderedDict{String,Any}(old), get(nl, group, OrderedDict{String,Any}()))
+    isempty(set) && return false
+    values_ = [v for (k, v) in set if lowercase(k) in switches]
+    on(v) = v === true || (v isa Real && v > 0)
+    return isempty(values_) || any(on, values_) ? set : false
+end
+
 """
     _ramses_physics(info) -> OrderedDict
 
@@ -111,7 +138,7 @@ function _ramses_physics(info::InfoType)
     nl = isdefined(info, :namelist_content) ? _clean_namelist(info.namelist_content) : OrderedDict{String,Any}()
     mk = isdefined(info, :fnames) ? _makefile_vars(info.fnames.makefile) : nothing
     p(block, key) = get(get(nl, block, Dict()), key, nothing)
-    block(name) = (b = get(nl, name, nothing); b === nothing || isempty(b) ? nothing : b)
+    refine = get(nl, "REFINE_PARAMS", nothing)
     solver = mk === nothing ? nothing : lowercase(get(mk, "SOLVER", ""))
     bfield = isdefined(info, :variable_list) &&
              any(v -> occursin(r"^b[xyz]_?(left|right|l|r)?$"i, string(v)), info.variable_list)
@@ -119,9 +146,8 @@ function _ramses_physics(info::InfoType)
                                     "slope_type" => p("HYDRO_PARAMS", "slope_type"),
                                     "gamma" => info.gamma,
                                     "courant_factor" => p("HYDRO_PARAMS", "courant_factor"))
-    sf = block("SF_PARAMS")
-    fb = block("FEEDBACK_PARAMS")
-    cool = p("COOLING_PARAMS", "cooling")
+    cooling = _ramses_process(nl, "COOLING_PARAMS", "cooling")
+    cooling isa AbstractDict && !any(k -> lowercase(k) == "cooling", keys(cooling)) && (cooling = false)
     summary = OrderedDict{String,Any}(
         "hydro"              => info.hydro ? hydro : false,
         "mhd"                => solver == "mhd" || bfield,
@@ -129,13 +155,13 @@ function _ramses_physics(info::InfoType)
                                 OrderedDict{String,Any}("gravity_type" => p("POISSON_PARAMS", "gravity_type")) : false,
         "particles"          => info.particles || p("RUN_PARAMS", "pic") === true,
         "radiative_transfer" => info.rt || p("RUN_PARAMS", "rt") === true,
-        "cooling"            => cool === nothing ? nothing : cool === true ? block("COOLING_PARAMS") : false,
-        "star_formation"     => sf === nothing ? false : sf,
-        "feedback"           => fb === nothing ? false : fb,
+        "cooling"            => cooling,
+        "star_formation"     => _ramses_process(nl, "SF_PARAMS", "eps_star", "t_star"),
+        "feedback"           => _ramses_process(nl, "FEEDBACK_PARAMS", "eta_sn", "ir_feedback", "momentum_feedback"),
         "sinks"              => info.sinks || p("RUN_PARAMS", "sink") === true)
     d = OrderedDict{String,Any}("summary" => summary)
     mk === nothing || (d["makefile"] = mk)
-    d["refinement"] = block("REFINE_PARAMS")
+    d["refinement"] = refine === nothing || isempty(refine) ? nothing : refine
     d["namelist"] = nl
     return d
 end
@@ -192,7 +218,8 @@ The `physics` part comes from the code's reader. For RAMSES it is read from the 
 when `makefile.txt` holds them, the makefile variables; the namelist values are cleaned (comments
 removed, `.true.` and numbers parsed). Its `summary` uses the same keys for every code: `hydro`,
 `mhd`, `gravity`, `particles`, `radiative_transfer`, `cooling`, `star_formation`, `feedback`,
-`sinks`; each is `false`, `true`, the settings of that process, or `nothing` when unknown.
+`sinks`; each is `false`, `true`, the settings of that process, or `nothing` when unknown (cooling, star
+formation and feedback of a RAMSES output without a `namelist.txt`).
 
 # Examples
 ```julia
@@ -356,7 +383,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::SimulationRecord)
     end
     t = g("output", "time_myr"); z = g("output", "redshift")
     println(io, "  time         ", z !== nothing ? "z=$(_g5(z))" : t === nothing ? "?" : "$(_g5(t)) Myr")
-    println(io, "  physics      ", _physics_line(g("physics", "summary")))
+    sm = g("physics", "summary")
+    println(io, "  physics      ", _physics_line(sm))
+    unknown = sm === nothing ? String[] : [replace(k, "_" => " ") for k in _PHYSICS_KEYS if get(sm, k, nothing) === nothing]
+    isempty(unknown) || println(io, "  unknown      ", join(unknown, ", "))
     c = g("contents")
     if c !== nothing
         parts = [k for k in ("hydro", "gravity", "particles", "rt", "clumps", "sinks") if get(c, k, false) === true]

@@ -1,11 +1,11 @@
 """
-    printtime(text::String="", verbose::Bool=verbose_mode)
+    printtime(text::String="", verbose::Bool=true)
 
 Print a Mera timestamp with optional text message to the screen when verbose mode is enabled.
 
 # Arguments
 - `text::String=""`: Optional text message to display before the timestamp
-- `verbose::Bool=verbose_mode`: Control output display (uses global `verbose_mode` by default)
+- `verbose::Bool=true`: print or not; left out, the global setting of [`verbose`](@ref) counts
 
 # Examples
 ```julia
@@ -15,13 +15,13 @@ printtime()
 # Print timestamp with custom message
 printtime("Starting calculation")
 
-# Override verbose setting
+# Print it also after verbose(false)
 printtime("Debug info", true)
 ```
 
 Returns `nothing`.
 """
-function printtime(text::String="", verbose::Bool=verbose_mode)
+function printtime(text::String="", verbose::Bool=checkverbose(true))
     if verbose
         printstyled( "[Mera]: $text",now(), "\n", bold=true, color=:normal)
         println()
@@ -118,48 +118,45 @@ function usedmemory(obj_value::Real, verbose::Bool=true)
 end
 
 
+# all files of an output folder, also those in the folders of its IO groups (group_00001, ...)
+function _output_files(folder::AbstractString)
+    folders = [folder; filter(d -> isdir(d) && startswith(basename(d), "group_"), readdir(folder; join=true))]
+    return filter(isfile, reduce(vcat, readdir.(folders; join=true)))
+end
+
 """
-    storageoverview(dataobject::InfoType; verbose::Bool=true)
+    storageoverview(info::InfoType; verbose::Bool=true) -> Dict
 
-Provide a storage overview for loaded data, showing memory usage and data structure information.
+Show how much disc space an output takes, per kind of file, before anything is loaded.
 
-# Arguments  
-- `dataobject::InfoType`: Simulation info object
-- `verbose`: Control level of output detail
+# Arguments
+- `info::InfoType`: the output, from [`getinfo`](@ref).
+- `verbose::Bool = true`: print the overview.
 
-# Description
-Displays comprehensive information about the storage characteristics of the selected simulation
-output. It helps users understand the resource requirements and structure of their data.
-
-For **RAMSES** outputs it tallies the on-disc size per file type — folder total, and the `amr`,
-`hydro`, `gravity`, `particle`, `clump`, `rt` and `sink` files present — returned in a `Dict`. For
-**other codes** (GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo) every quantity is packed into one file
-or folder, so a per-datatype split is not meaningful; instead the snapshot's disc footprint is reported
-under `:snapshot` (the file size for a single-file snapshot, else the folder total).
+# Returns
+A `Dict` with the sizes in bytes. For **RAMSES** the keys are `:folder` (all files of the output),
+`:amr`, `:hydro`, `:gravity`, `:particle`, `:clump`, `:rt` and `:sink`, with 0 for a kind that the output
+does not have. The files of an output written in IO groups (`group_00001`, ...) are counted as well.
+**Other codes** pack every quantity into one file or folder, so there is only `:snapshot`, the size of
+that file or folder.
 
 # Examples
 ```julia
-# Get storage overview for hydro data
-storageoverview(info, true)
+julia> storageoverview(info);                          # prints the overview
 
-# Brief storage information
-storageoverview(info, false)
+julia> sizes = storageoverview(info, verbose=false);
+
+julia> sizes[:hydro] / 1024^3                          # hydro files in GB
 ```
+
+See also [`usedmemory`](@ref) for the memory of loaded data.
 """
 function storageoverview(dataobject::InfoType; verbose::Bool=true)
-    # todo simplyfy to single function calls
-
     verbose = checkverbose(verbose)
-    dictoutput = Dict()
-
-    output = dataobject.output
     if verbose
-        printstyled("Overview of the used disc space for output: [$output]\n", bold=true, color=:normal)
+        printstyled("Overview of the used disc space for output: [$(dataobject.output)]\n", bold=true, color=:normal)
         printstyled("------------------------------------------------------\n", bold=true, color=:normal)
     end
-    #path = dataobject.path
-    #fnames = createpath(output, path)
-    #println(fnames)
     fnames = dataobject.fnames
 
     # External (non-RAMSES) snapshots have no per-datatype RAMSES output directory — those codes pack
@@ -176,114 +173,26 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
                     isfolder ? "  (folder total; the per-datatype breakdown is RAMSES-specific)" : "")
             println(); println("mtime: ", dataobject.mtime); println("ctime: ", dataobject.ctime)
         end
-        dictoutput[:snapshot] = sz
-        return dictoutput
+        return Dict{Any,Any}(:snapshot => sz)
     end
 
-    all_files = readdir(fnames.output)
-    folder = filesize.(  fnames.output .* "/" .* all_files)
-    folder_size = sum( folder )
-    folder_mean = mean( folder )
-    folder_value, folder_unit =  usedmemory(folder_size, false)
-    folder_meanvalue, folder_meanunit =  usedmemory(folder_mean, false)
-    if verbose
-        println( "Folder:         ", round(folder_value,digits=2),   " ", folder_unit,  " \t<", round(folder_meanvalue, digits=2),  " ", folder_meanunit,">/file" )
+    files = _output_files(fnames.output)
+    sizes(prefix) = [filesize(f) for f in files if startswith(basename(f), prefix)]
+    function show_sizes(label, bytes)
+        total, unit    = usedmemory(sum(bytes), false)
+        each, eachunit = usedmemory(sum(bytes) / length(bytes), false)
+        println(rpad(label, 16), round(total, digits=2), " ", unit, " \t<", round(each, digits=2), " ", eachunit, ">/file")
     end
 
-    amr_files = all_files[ startswith.(all_files, "amr_") ]
-    amr = filesize.( fnames.output .* "/" .* amr_files )
-    amr_size = sum( amr )
-    amr_mean = mean( amr )
-    amr_value, amr_unit =  usedmemory(amr_size, false)
-    amr_meanvalue, amr_meanunit =  usedmemory(amr_mean, false)
-    if verbose
-        println( "AMR-Files:      ", round(amr_value, digits=2),     " ", amr_unit,     " \t<", round(amr_meanvalue, digits=2),     " ", amr_meanunit,">/file" )
-    end
-
-    if dataobject.hydro
-        hydro_files = all_files[ startswith.(all_files, "hydro_") ]
-        hydro = filesize.( fnames.output .* "/" .* hydro_files )
-        hydro_size = sum( hydro )
-        hydro_mean = mean( hydro )
-        hydro_value, hydro_unit =  usedmemory(hydro_size, false)
-        hydro_meanvalue, hydro_meanunit =  usedmemory(hydro_mean, false)
-        if verbose
-            println( "Hydro-Files:    ", round(hydro_value, digits=2),   " ", hydro_unit,   " \t<", round(hydro_meanvalue, digits=2),   " ", hydro_meanunit,">/file" )
-        end
-    else
-        hydro_size = 0.
-    end
-
-    if dataobject.gravity
-        gravity_files = all_files[ startswith.(all_files, "grav_") ]
-        gravity = filesize.(fnames.output .* "/" .* gravity_files )
-        gravity_size = sum( gravity )
-        gravity_mean = mean( gravity )
-        gravity_value, gravity_unit =  usedmemory(gravity_size, false)
-        gravity_meanvalue, gravity_meanunit =  usedmemory(gravity_mean, false)
-        if verbose
-            println( "Gravity-Files:  ", round(gravity_value, digits=2), " ", gravity_unit, " \t<", round(gravity_meanvalue, digits=2), " ", gravity_meanunit,">/file" )
-        end
-    else
-        gravity_size = 0.
-    end
-
-    if dataobject.particles
-        particle_files = all_files[ startswith.(all_files, "part_") ]
-        particle = filesize.( fnames.output .* "/" .* particle_files )
-        particle_size = sum( particle )
-        particle_mean = mean( particle )
-        particle_value, particle_unit =  usedmemory(particle_size, false)
-        particle_meanvalue, particle_meanunit =  usedmemory(particle_mean, false)
-        if verbose
-            println( "Particle-Files: ", round(particle_value, digits=2)," ", particle_unit," \t<", round(particle_meanvalue, digits=2)," ", particle_meanunit,">/file" )
-        end
-    else
-        particle_size = 0.
-    end
-
-    if dataobject.clumps
-        clump_files = all_files[ startswith.(all_files, "clump_") ]
-        clump = filesize.( fnames.output .* "/" .* clump_files )
-        clump_size = sum( clump )
-        clump_mean = mean( clump )
-        clump_value, clump_unit =  usedmemory(clump_size, false)
-        clump_meanvalue, clump_meanunit =  usedmemory(clump_mean, false)
-        if verbose
-            println( "Clump-Files:    ", round(clump_value, digits=2),   " ", clump_unit,   " \t<", round(clump_meanvalue, digits=2),   " ", clump_meanunit,">/file" )
-        end
-    else
-        clump_size = 0.
-    end
-
-    if dataobject.rt
-        rt_files = all_files[ startswith.(all_files, "rt_") ]
-        rt = filesize.( fnames.output .* "/" .* rt_files )
-        rt_size = sum( rt )
-        rt_mean = mean( rt )
-        rt_value, rt_unit =  usedmemory(rt_size, false)
-        rt_meanvalue, rt_meanunit =  usedmemory(rt_mean, false)
-        if verbose
-            println( "RT-Files:       ", round(rt_value, digits=2),   " ", rt_unit,   " \t<", round(rt_meanvalue, digits=2),   " ", rt_meanunit,">/file" )
-        end
-    else
-        rt_size = 0.
-    end
-
-
-    # todo: check for sink files
-    if dataobject.sinks
-        sink_files = all_files[ startswith.(all_files, "sink_") ]
-        sink = filesize.( fnames.output .* "/" .* sink_files )
-        sink_size = sum( sink )
-        sink_mean = mean( sink )
-        sink_value, sink_unit =  usedmemory(sink_size, false)
-        sink_meanvalue, sink_meanunit =  usedmemory(sink_mean, false)
-        if verbose
-            println( "Sink-Files:    ", round(sink_value, digits=2),   " ", sink_unit,   " \t<", round(sink_meanvalue, digits=2),   " ", sink_meanunit,">/file" )
-        end
-    else
-        sink_size = 0.
+    result = Dict{Any,Any}(:folder => sum(sizes("")))
+    verbose && show_sizes("Folder:", sizes(""))
+    for (key, label, prefix, there) in ((:amr, "AMR", "amr_", true), (:hydro, "Hydro", "hydro_", dataobject.hydro),
+            (:gravity, "Gravity", "grav_", dataobject.gravity), (:particle, "Particle", "part_", dataobject.particles),
+            (:clump, "Clump", "clump_", dataobject.clumps), (:rt, "RT", "rt_", dataobject.rt),
+            (:sink, "Sink", "sink_", dataobject.sinks))
+        bytes = there ? sizes(prefix) : Int[]
+        result[key] = isempty(bytes) ? 0. : sum(bytes)
+        verbose && !isempty(bytes) && show_sizes("$label-Files:", bytes)
     end
 
     if verbose
@@ -292,19 +201,7 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
         println("mtime: ", dataobject.mtime)
         println("ctime: ", dataobject.ctime)
     end
-
-    # prepare output
-    dictoutput[:folder] = folder_size
-    dictoutput[:amr] = amr_size
-    dictoutput[:hydro] = hydro_size
-    dictoutput[:gravity] = gravity_size
-    dictoutput[:particle] = particle_size
-    dictoutput[:clump] = clump_size
-    dictoutput[:rt] = rt_size
-    dictoutput[:sink] = sink_size
-
-    return dictoutput
-
+    return result
 end
 
 
@@ -831,160 +728,92 @@ end
 
 
 """
-#### Get the existing simulation snapshots in a given folder
-- returns field `outputs` with Array{Int,1} containing the output-numbers of the existing simulations
-- returns field `miss` with Array{Int,1} containing the output-numbers of empty simulation folders
-- returns field `path` as String
+    checkoutputs(path="./"; verbose=true) -> CheckOutputNumberType
+
+List the outputs of the simulation in the folder `path`: every folder named `output_` and a number.
+
+Returns an object with the fields
+- `outputs`: the numbers of the outputs that hold an info file, so Mera can read them,
+- `miss`: the numbers of the folders without an info file, left by a run that stopped while writing,
+- `path`: the folder that was searched.
+
+`verbose=false` returns the lists without printing the summary.
 
 ```julia
-checkoutputs(path::String="./"; verbose::Bool=true)
-return CheckOutputNumberType
+N = checkoutputs("/path/to/simulation");
+N.outputs           # e.g. [1, 2, 3]
+N.miss
 ```
 
-#### Examples
-```julia
-# Example 1:
-# look in current folder
-julia> N = checkoutputs();
-julia> N.outputs
-julia> N.miss
-julia> N.path
-
-# Example 2:
-# look in given path
-# without any keyword
-julia>N = checkoutputs("simulation001");
-```
-
+See also [`checksimulations`](@ref), [`getinfo`](@ref).
 """
 function checkoutputs(path::String="./"; verbose::Bool=true)
-
     verbose = checkverbose(verbose)
-    if path == "" || path == " "
-        path = "./"
+    strip(path) == "" && (path = "./")
+
+    found = CheckOutputNumberType(Int[], Int[], path)
+    for folder in readdir(path)
+        m = match(r"^output_(\d+)$", folder)
+        (m === nothing || !isdir(joinpath(path, folder))) && continue
+        number = parse(Int, m[1])
+        push!(isfile(createpath(number, path).info) ? found.outputs : found.miss, number)
     end
-    
-    folder = readdir(path)
+    sort!(found.outputs); sort!(found.miss)
 
-    # filter "output_" - names
-    ftrue = occursin.("output_", folder)
-    folder = folder[ftrue]
-
-    # create full path to supposed folders
-    output_path = joinpath.(path,folder)
-
-    # filter real folders
-    folder = folder[isdir.(output_path)]
-
-    # get existing output numbers
-    missing_outputs = Int[]
-    existing_outputs = Int[]
-    Nfolders = length(folder)
-    if Nfolders > 0
-        Noutputs_string = [folder[x][8:end] for x in 1:Nfolders]
-        Noutputs = parse.(Int, Noutputs_string)
-
-        # find missing output numbers
-        maxoutput = maximum(Noutputs)
-        #expected_outputs = 1:maxoutput
-        for Nout in Noutputs
-            fnames = createpath(Nout, path)
-            isinfofile = isfile(fnames.info)
-            if isinfofile
-                append!(existing_outputs, Nout)
-            else
-                append!(missing_outputs, Nout)
-            end
-        end
-    end
-
-    if verbose
-        N_exist = length(existing_outputs)
-        if N_exist !=0
-            Min_exist = minimum(existing_outputs)
-            Max_exist = maximum(existing_outputs)
-
-            N_miss = length(missing_outputs)
-
-            println( "Outputs - existing: $N_exist betw. $Min_exist:$Max_exist - missing: $N_miss")
-        else
-            println( "Outputs - 0")
-        end
-        println()
-    end
-    return CheckOutputNumberType(existing_outputs, missing_outputs, path)
+    verbose && println(_outputs_summary(found), "\n")
+    return found
 end
+
+function _outputs_summary(N::CheckOutputNumberType)
+    isempty(N.outputs) && isempty(N.miss) && return "Outputs - 0"
+    between = isempty(N.outputs) ? "" : " betw. $(minimum(N.outputs)):$(maximum(N.outputs))"
+    return "Outputs - existing: $(length(N.outputs))$between - missing: $(length(N.miss))"
+end
+
 """
-    checksimulations(path="."; verbose=true, filternames=String[]) -> Dict
+    checksimulations(path="./"; verbose=true, filternames=String[]) -> Dict
 
-Scan `path` for simulation folders and report which outputs each one holds.
+List every simulation in the folder `path` with the outputs it holds.
 
-Where [`checkoutputs`](@ref) inspects a single simulation, this walks a directory of them — the
-view you want when a project directory holds many runs and you need to know what is on disk
-before loading anything. `filternames` restricts the scan to named subfolders.
+[`checkoutputs`](@ref) looks at one simulation, this function at a folder of them: the view you
+want when a project folder holds many runs and you need to know what is on the disk before loading
+anything. Subfolders without outputs are left out, and so are those named in `filternames`.
+
+Returns a dictionary that counts the simulations from 1, like the printed list. Each entry has the
+name of the folder, `name`, and the result of `checkoutputs`, `N`. `verbose=false` returns it
+without printing the list.
 
 ```julia
-checksimulations("/data/simulations")               # every run under the folder
-checksimulations("/data", filternames=["mw_L10"])   # just one
+sims = checksimulations("/data/simulations");            # every run in this folder
+sims[1].name, sims[1].N.outputs
+checksimulations("/data", filternames=["old_tests"]);    # without this subfolder
 ```
 
 See also [`checkoutputs`](@ref), [`storageoverview`](@ref).
 """
 function checksimulations(path::String="./"; verbose::Bool=true, filternames=String[])
-
     verbose = checkverbose(verbose)
-    
-    fulldirpaths=filter(isdir,readdir(path,join=true))
-    dirnames=basename.(fulldirpaths)
 
-    # filter folders
-    filter!(e->e ≠ ".ipynb_checkpoints",dirnames)
-    if length(filternames) != 0
-        for ifnames in filternames
-            filter!(e->e ≠ ifnames,dirnames)
-        end
-    end
-
-    # check folders for simulation outputs
     sims = Dict()
-    namesize = 0
-    for (i, idir) in enumerate(dirnames)
-        ipath = joinpath(path, idir)
-        N = checkoutputs(ipath, verbose=false)
-        if length(N.outputs) !=0 || length(N.miss) !=0
-            sims[i] = (name=idir, N=N)
-            if length(idir) > namesize
-                namesize = length(idir)
-            end
+    for folder in readdir(path)
+        (startswith(folder, ".") || folder in filternames || !isdir(joinpath(path, folder))) && continue
+        N = try
+            checkoutputs(joinpath(path, folder); verbose=false)
+        catch e
+            e isa Base.IOError || rethrow()              # a folder that this user may not read
+            continue
         end
+        isempty(N.outputs) && isempty(N.miss) || (sims[length(sims) + 1] = (name=folder, N=N))
     end
 
     if verbose
-        if length(sims) != 0
-            for i = 1:length(sims)
-                isim = sims[i]
-                N_exist = length(isim.N.outputs)
-                Min_exist = minimum(isim.N.outputs)
-                Max_exist = maximum(isim.N.outputs)
-
-                N_miss = length(isim.N.miss)
-                lname = length(isim.name)
-                namediff = namesize-lname
-                emptyspace = ""
-                if namediff > 0
-                    for i = 1: namediff
-                        emptyspace *= " "
-                    end
-                end
-                println("Sim $i \t", isim.name, emptyspace,  "\t - Outputs - existing: $N_exist betw. $Min_exist:$Max_exist - missing: $N_miss")
-            end
-        else
-            println("no simulation data found" )
+        isempty(sims) && println("no simulation data found")
+        width = maximum(length(sim.name) for sim in values(sims); init=0)
+        for i in 1:length(sims)
+            println("Sim $i \t", rpad(sims[i].name, width), "\t - ", _outputs_summary(sims[i].N))
         end
         println()
     end
-
-
     return sims
 end
 
@@ -1003,13 +832,14 @@ end
 #                        to seconds (CGS) since code-unit time is not meaningful
 #                        for a cosmological snapshot.
 function _gettime(info::InfoType, unit::Symbol)
+    unit = _unit_name(:time, unit)
     if iscosmological(info)
         age_gyr = cosmology(info).age_Gyr
         unit === :Gyr && return age_gyr
         unit === :Myr && return age_gyr * 1.0e3
         unit === :yr  && return age_gyr * 1.0e9
         (unit === :s || unit === :standard) && return age_gyr * 1.0e9 * info.constants.yr
-        error("gettime: unit :$unit not supported for cosmological runs (use :Gyr, :Myr, :yr, :s).")
+        error("gettime: unit :$unit not supported for cosmological runs (use :Gyr, :Myr, :yr, :s, :SI, :cgs).")
     else
         return info.time * getunit(info, unit)
     end
@@ -1028,9 +858,9 @@ universe at the snapshot's scale factor instead, from [`cosmology`](@ref).
 # Arguments
 - `output`: an output number, read from `path` (a keyword or the second argument, default `"./"`).
 - `data`: an `InfoType` from [`getinfo`](@ref), or any Mera data object.
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr` or `:Gyr`; also a keyword.
-  `:standard` means code units, and seconds for a cosmological run, which supports only `:Gyr`,
-  `:Myr`, `:yr` and `:s`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr`, or `:SI` for seconds; also a
+  keyword. `:standard` means code units, and seconds for a cosmological run, which supports only
+  `:Gyr`, `:Myr`, `:yr` and seconds.
 
 # Examples
 ```julia

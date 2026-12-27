@@ -4,17 +4,20 @@
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `ExportImportData.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/examples/ExportImportData.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-This notebook presents several ways to export your data.
+This page writes Mera data to files with other Julia packages, as text and in binary form, and reads
+it back.
 
-Used libraries in this tutorial:
-- DelimitedFiles, Serialization (comes with Julia)
-- IndexedTables, FileIO, CSVFiles, JLD, JLD2, CodecZlib, HDF5, Numpy, FITS, Matlap, GZip (needs to be installed)
+!!! tip "One call for the common formats"
+    Mera's own [`exportdata`](@ref) writes HDF5, CSV, NumPy, JSON and FITS files, with the units and a
+    record of where the data came from: see [Exporting data](../exporting_data.md). Use the packages
+    on this page when you want to build the file yourself.
+
+Used packages:
+- DelimitedFiles, Serialization: come with Julia
+- IndexedTables, CodecZlib: come with Mera
+- FileIO, CSVFiles, JLD: install them with `Pkg.add`
 
 ## Load The Data
-
-```julia
-import Pkg; Pkg.activate("../."); Pkg.build("Mera")
-```
 
 ```julia
 using Mera
@@ -26,8 +29,11 @@ using Mera
 MERA_EXAMPLES = get(ENV, "MERA_EXAMPLES", "/path/to/simulations");
 
 info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14", verbose=false)
-hydro = gethydro(info, :rho, smallr=1e-5, lmax=10)
+hydro = gethydro(info, :rho, smallr=1e-5, lmax=8)
 particles = getparticles(info, :mass);
+
+# All files of this page go to a fresh folder, and the page works inside it.
+cd(mktempdir())
 ```
 
 Define a function to preview the first lines of the created ASCII files:
@@ -52,7 +58,7 @@ end
 # Choose the relevant units
 # The function getvar returns a dictionary containing a 1d-array for each quantity
 hvals = getvar(hydro, [:x,:y,:z,:cellsize,:rho], [:kpc,:kpc,:kpc,:kpc,:g_cm3], center=[:boxcenter]);
-pvals = getvar(hydro, [:x,:y,:z,:mass], [:kpc,:kpc,:kpc,:Msol], center=[:boxcenter]);
+pvals = getvar(particles, [:x,:y,:z,:mass], [:kpc,:kpc,:kpc,:Msol], center=[:boxcenter]);
 ```
 
 ```julia
@@ -113,20 +119,20 @@ viewheader("simulation_particles.dat", 5)
 using FileIO
 ```
 
-See for documentation https://github.com/JuliaIO/FileIO.jl/tree/master/docs
+Documentation: https://juliaio.github.io/FileIO.jl/stable/
 
-The simulation data is stored in a IndexedTables database:
+Mera keeps the simulation data in a table of the package IndexedTables:
 
 ```julia
 particles.data
 ```
 
 ```julia
-FileIO.save("database_partilces.csv", particles.data)
+FileIO.save("database_particles.csv", particles.data)
 ```
 
 ```julia
-viewheader("database_partilces.csv", 5)
+viewheader("database_particles.csv", 5)
 ```
 
 Export selected variables from the datatable:
@@ -135,18 +141,20 @@ Export selected variables from the datatable:
 using Mera.IndexedTables
 ```
 
-See for documentation https://juliacomputing.github.io/JuliaDB.jl/latest/
+Documentation: https://github.com/JuliaData/IndexedTables.jl
 
 ```julia
-FileIO.save("database_partilces.csv", select(particles.data, (:x,:y,:mass)) )
+FileIO.save("database_particles.csv", select(particles.data, (:x,:y,:mass)) )
 ```
 
 ```julia
-viewheader("database_partilces.csv", 5)
+viewheader("database_particles.csv", 5)
 ```
 
 ## Binary: Save Multiple Data into a JLD File
-See for documentation: https://github.com/JuliaIO/JLD.jl
+Documentation: https://github.com/JuliaIO/JLD.jl
+
+Its successor JLD2 comes with Mera. [`savedata`](@ref) writes JLD2 files.
 
 ```julia
 using JLD
@@ -187,13 +195,21 @@ hydrodata == hvals
 particledata == pvals
 ```
 
+```julia
+close(file)
+```
+
 ## Binary: Compress Data into a gz-File
 
 ```julia
-using CodecZlib, Serialization
+using Mera.CodecZlib, Serialization
 ```
 
-See for documentation: https://github.com/JuliaIO/CodecZlib.jl
+Documentation: https://github.com/JuliaIO/CodecZlib.jl
+
+!!! note "Not for long-term storage"
+    `serialize` stores the data as Julia holds it in memory. Only the same Julia version is sure to
+    read such a file again. For files to keep, take HDF5 or JLD2.
 
 ```julia
 fo= GzipCompressorStream( open("sample-data.jls.gz", "w") ); serialize(fo, hvals); close(fo)
@@ -241,6 +257,9 @@ hydrodata3 = deserialize( GzipDecompressorStream( open("sample-data3.jls.gz", "r
 ```
 
 ## Other File Formats
+`exportdata` writes HDF5, NumPy and JLD2 files without another package, and FITS files after
+`using FITSIO`.
+
 - JLD2 https://github.com/JuliaIO/JLD2.jl
 - HDF5 https://github.com/JuliaIO/HDF5.jl
 - Numpy https://github.com/fhs/NPZ.jl
