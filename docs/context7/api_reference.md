@@ -4574,9 +4574,9 @@ A single, **non-integrated cutting plane** through AMR cell data (`HydroDataType
 
 **Axis-aligned (default).** `slice_axis=:z, slice_pos=0.5, slice_unit=:standard, lmax=obj.lmax, center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). Returns a `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
-**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword — `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`, or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an arbitrary orientation (the same view keywords as [`projection`](@ref)), but as a **nearest-cell sample**, not an integral — resolution-dependent and not mass-conserving. Returns a `NamedTuple` with `.map`, `.extent` and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and `.depth` (how far along the line of sight that cell sat). There is no cell count: a slice is a nearest-cell painter, exactly one cell owns each pixel, so a count would read 1 everywhere. Empty (NaN) pixels are expected where the plane carries no cell; pass `xrange`/`yrange` to fill the frame, or use [`projection`](@ref) for a conserved map. One variable at a time.
+**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword — `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`, or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in which its point on the plane lies. That is a **point sample**, not an integral, so it depends on the resolution and conserves no mass. Without a `center` the plane goes through the middle of the loaded data, which is the box centre when the whole box is loaded. Returns a `NamedTuple` with `.map`, `.extent` (measured from `center`) and the camera basis (`.los`, `.up`, `.cam_right`), plus three per-pixel diagnostics: `.coverage` (which pixels the plane reached), `.cellsize` (the size of the cell that won each pixel, so comparing it against `.pixsize` shows whether the map is over-sampled) and `.depth` (how far the centre of that cell lies from the plane). There is no cell count: exactly one cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
 
-**Empty (NaN) pixels are expected** in off-axis mode, for two distinct reasons. (1) Without `xrange`/`yrange` the frame is the axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle — the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame fills (0 % empty on a uniform grid). (2) At fine `pxsize` over coarse AMR cells, nearest-cell sampling leaves sub-percent pixel-scale gaps at refinement boundaries. For a gap-free, mass-conserving map use [`projection`](@ref).
+**Empty (NaN) pixels are expected** in off-axis mode. Without `xrange`/`yrange` the frame is the axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle — the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame fills. For a mass-conserving map use [`projection`](@ref).
 
 `offaxis_slice` is an alias of this function for the off-axis mode; `slice` is the name the documentation uses.
 
@@ -4600,7 +4600,7 @@ offaxis_slice(dataobject, var [, unit]; <view & range kwargs>, res=256, pxsize=n
 
 **Prefer `slice`**: it is the one name for a cutting plane, axis-aligned or off-axis, and it is what the documentation uses. See [`slice`](@ref) for the full description, the view keywords, and why empty (NaN) pixels are expected.
 
-It takes the view keywords of [`slice`](@ref): `los`, `up`, `inclination`, `azimuth`, `axis`, `position_angle`, `direction`, `angle_unit` (`:deg` by default) and the deprecated `theta`/`phi`; the frame keywords `center` (the box centre by default), `range_unit`, `xrange`, `yrange`, `res` and `pxsize`; and `mask` and `verbose`.
+It takes the view keywords of [`slice`](@ref): `los`, `up`, `inclination`, `azimuth`, `axis`, `position_angle`, `direction`, `angle_unit` (`:deg` by default) and the deprecated `theta`/`phi`; the frame keywords `center`, `range_unit`, `xrange`, `yrange`, `res` and `pxsize`; and `mask` and `verbose`. Without a `center` the plane goes through the middle of the loaded data, which is the box centre when the whole box is loaded.
 
 ### `matchframe`
 
@@ -4619,7 +4619,7 @@ size(s.maps[:sd]) == size(gas.maps[:sd])     # true
 ratio = s.maps[:sd] ./ gas.maps[:sd]
 ```
 
-Nothing is resampled: each pixel keeps its value, and the frame of `ref` is filled around it. This needs the same pixel size and pixel edges that line up, which holds for maps from the same snapshot with the same `pxsize`, `center` and view. Off-axis maps must also share one camera (`los`, `up` and `center`). Otherwise an `ArgumentError` says which condition fails.
+Nothing is resampled: each pixel keeps its value, and the frame of `ref` is filled around it. This needs the same pixel size and pixel edges that line up, which holds for maps from the same snapshot with the same `pxsize`, `center` and view. Off-axis maps must also share one camera (`los`, `up` and `center`) and need `fov`, because without it the frame is fitted to the data of each map. Otherwise an `ArgumentError` says which condition fails.
 
 **Keywords**
 
@@ -4902,8 +4902,8 @@ The result of [`volumerender`](@ref).
   * `alpha`: how much of each pixel is filled, `1 − transmission`, between 0 and 1
   * `value`: the value of the quantity you actually see, averaged along the ray and weighted by what reaches you (`NaN` where nothing is visible)
   * `look`: the [`VolumeLook`](@ref) used, so the next frame can share it
-  * `extent`, `pixsize`: code length, measured from the centre of the view ([`getextent`](@ref))
-  * `los`, `up`, `cam_right`, `center`: the camera; `los` points toward the observer
+  * `extent`, `pixsize`: code length; the edges are measured from `center` ([`getextent`](@ref))
+  * `los`, `up`, `cam_right`, `center`: the camera; `los` points toward the observer, and without a `center` in the call it is the middle of the loaded data
   * `supersample`, `boxlen`, `scale`, `info`
 
 ### `gridoverlay`

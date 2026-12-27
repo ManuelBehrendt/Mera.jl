@@ -113,6 +113,7 @@ companion file has all of them.
 | `data_center_unit` | code units, unlike the units above; `data_center` itself is `center` when left out | `projection` |
 | `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
+| `center` | the middle of the loaded data, for the frame, `thickness` and `depth` | a tilted `projection` or `slice` |
 | the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |
 | the unit of a result | fractions of the box, km/s over kpc, time in Myr | `center_of`, `velocitydispersion`, `timeseries` |
 | `threshold_unit`, `pos_unit` | code units for the threshold, but kpc for `linking_length` | `clumpfind` |
@@ -204,7 +205,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 3. **`projection` does honour cell fractions.** It reaches mass through `getvar`, so a map of a
    split subregion totals exactly what `msum` reports (with `fov`, only when `split=true`).
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when
-   the centre sits in the middle of the window. Plot with `cextent` when the axis is centred.
+   the centre sits in the middle of the window. Plot with `cextent` when the axis is centred. In a
+   tilted view `extent` counts from the middle of the window; `cextent` from `center` (1.12.2).
 5. **`fov` fixes the frame; `aperture=:square` then crops it.** The frame is ±`fov` about `center`
    at every angle, also for sparse data such as a star disc. The square keeps only what lies
    inside it, so never read a total off a `:square` map. For a total, use `aperture=:circle`
@@ -414,8 +416,8 @@ round-off.
   on with the same unit: `center=c, range_unit=:kpc`. Without `unit` it returns fractions of the
   box, ready for a call without `range_unit`; `center_of_mass` returns code units there.
 - `slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5)` cuts a plane without integrating; any
-  off-axis view keyword makes it an off-axis cut. It samples the nearest cell, so it conserves
-  nothing: use `projection` for totals.
+  off-axis view keyword makes it an off-axis cut, through `center` (1.12.2; before, through the middle
+  of the loaded data). Each pixel shows one cell, so it conserves nothing: use `projection` for totals.
 - `covering_grid` resamples to a uniform 3-D grid; `export_vtk(gas, "out")` writes ParaView files.
 - Star formation: `sfr(part; tbinsize=10.0)` gives the history `(t_Myr, sfr)` from the star
   particles, by default with the mass they formed with (the supernova loss `eta_sn` of the namelist

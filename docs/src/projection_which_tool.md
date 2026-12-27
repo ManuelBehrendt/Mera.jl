@@ -30,7 +30,7 @@ A plane, not a column: values *at* a depth rather than integrated through it.
 | I want | Use |
 |---|---|
 | a plane along a box axis | `slice(gas, :rho; slice_axis=:z, slice_pos=0.5)`, see [Covering grid](covering_grid.md) |
-| a tilted plane | `slice(gas, :rho; inclination=…)`, the same view keywords as `projection` |
+| a tilted plane | `slice(gas, :rho; inclination=…, center=…)`, the same view keywords as `projection`; the plane goes through `center` |
 | the plane to travel through the object | `offset`/`offset_unit`, which slides it along the line of sight |
 | the same for particles | you want `thickness`, not a plane, see below |
 

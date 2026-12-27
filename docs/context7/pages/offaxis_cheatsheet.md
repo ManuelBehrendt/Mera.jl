@@ -389,8 +389,9 @@ quantity.
 
 ## Slices
 
-A slice is not a projection. It is a nearest-cell painter on a plane: cells tile space, one owns
-each pixel, and nothing is integrated or conserved.
+A slice is not a projection. It is a sample on a plane: each pixel shows the cell in which its point
+lies, and nothing is integrated or conserved. The plane goes through `center`, or without one through
+the middle of the loaded data.
 
 ```julia
 sl = slice(gas, :rho, :g_cm3; los=[1,2,3], center=[:bc], pxsize=[0.5,:kpc])
@@ -417,15 +418,16 @@ information.
 | `m.maps_unit`, `m.maps_mode` | what each map is in, and how it was made |
 | `m.maps_weight` | **grid maps only**; particle maps have no such field |
 | `m.maps_lmax` | **always empty**, on every path. A leftover field, not a record |
-| `m.center` | a **box fraction**, not a length. On grid maps your `center`, on particle maps the frame centre, empty on axis-aligned maps (a `slice` result's `.center` is code units) |
+| `m.center` | a **box fraction**, not a length: your `center`, or without one the middle of the loaded data. Empty on axis-aligned maps (a `slice` result's `.center` is code units) |
 | `m.los`, `m.up`, `m.cam_right` | the camera that made it |
-| `m.extent`, `getextent(m, :kpc)` | the frame, relative to the frame centre: `center` with `fov` or ranges, otherwise the centre of the loaded data |
+| `m.extent`, `getextent(m, :kpc)` | the frame, relative to its own middle: `center` with `fov` or ranges about it, otherwise the centre of the loaded data |
+| `m.cextent`, `getextent(m, :kpc; center=true)` | the frame, relative to `m.center`. `profile(m, :sd)` measures its radii from there too |
 | `m.pixsize`, `m.ratio` | pixel size and aspect |
 
 Empty off-axis pixels are `0.0`, not `NaN`: filter on `> 0` before taking a logarithm or a
 minimum.
 
-Off-axis, `getextent` is measured from the frame centre. On the axis-aligned path it is absolute
+Off-axis, `getextent` is measured from the middle of the frame. On the axis-aligned path it is absolute
 box coordinates.
 
 ## Reproducing a map

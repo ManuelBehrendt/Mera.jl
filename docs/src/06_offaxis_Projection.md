@@ -3076,11 +3076,11 @@ through. (`offaxis_slice` is a documented alias; prefer `slice`.) Given `slice_a
 instead of a view it cuts along a box axis, which the [covering grid page](covering_grid.md)
 covers.
 
-It is a **nearest-cell sample**, not an integral:
+It is a **sample**, not an integral: each pixel shows the cell in which its point of the plane lies.
 
 - **Nothing is conserved**, because no ray is integrated. Never sum a slice.
-- **Empty (NaN) pixels are geometry**, not failure: where the plane threads between refinement
-  levels there is no cell.
+- **Empty (NaN) pixels are geometry**, not failure: there the plane lies outside of the box or of the
+  loaded data.
 - **The tilted blocks are the true shape of the cut.** A plane crossing an axis-aligned cube at
   an angle gives a quadrilateral cross-section.
 
@@ -3091,7 +3091,7 @@ What a slice can report per pixel, since exactly one cell owns each:
 | `sl.map` | the value, `NaN` where nothing was painted |
 | `sl.coverage` | which pixels were painted |
 | `sl.cellsize` | the size of the cell that won each pixel |
-| `sl.depth` | how far along the view that cell sat |
+| `sl.depth` | how far the centre of that cell lies from the plane |
 
 There is no cell count, because it would read 1 everywhere. `cellsize` against `pixsize` is the
 useful one: where the cell is larger than the pixel, the extra pixels carry no extra information.
@@ -3602,7 +3602,7 @@ Everything needed to debug an off-axis map travels on the result.
 | `m.direction` | `:offaxis` |
 | `m.maps_lmax` | **empty**, off-axis and axis-aligned alike |
 | `m.maps_weight` | AMR maps only, not particle ones |
-| `m.pixsize`, `m.extent` | code units; use `getextent(m, :kpc)` |
+| `m.pixsize`, `m.extent` | code units, measured from the middle of the frame; use `getextent(m, :kpc)`, or with `center=true` measured from `m.center` |
 
 **Orientation.** `position_angle=` rolls the image about `ŵ`; `up=` pins image y outright.
 Without `up=` the camera uses world +z as its hint, falling back to +y when the line of sight is

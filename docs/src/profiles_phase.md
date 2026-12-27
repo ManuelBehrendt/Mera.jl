@@ -166,9 +166,9 @@ ld.sigma_total, ld.mach, ld.anisotropy, ld.sigma_total_q   # scalars + (16,50,84
 
 `profile(m::DataMapsType, var; xvar=:r, …)` bins the pixels of a [`projection`](@ref) result: a
 surface-brightness Σ(R), a column-weighted `vlos(R)` (`weight=:sd`), a σlos(R), or any map vs any map.
-It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **object centre**
-(the map's `cextent`/pivot), so the profile is correctly centred for asymmetric FOVs and off-axis
-views; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
+It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **`center` of the
+map** (where its `cextent` is zero), so the profile is centred for asymmetric FOVs and off-axis views
+too; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
 *(Worked examples, including off-axis: the tutorial's "More features" section.)*
 
 These are box-axis / camera-independent reductions; for line-of-sight distributions (per-pixel
