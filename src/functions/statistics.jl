@@ -83,7 +83,8 @@ Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
 - `logbins`: log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
 - `bins`: number of bins; `valrange`: `(min, max)` of the quantity (default: data range). With
   `logbins`, a `min` of 0 or below means the smallest positive value.
-- `unit`: unit of `quantity`; `mask`: restrict to selected cells/particles.
+- `unit`: unit of `quantity`, e.g. `:nH` for `:rho`, or `:SI` or `:cgs` for its unit in that system;
+  `mask`: restrict to selected cells/particles.
 - `verbose`: accepted as in the other Mera functions; `pdf` prints nothing.
 
 ```julia

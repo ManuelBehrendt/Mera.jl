@@ -114,7 +114,7 @@ Register a user-defined derived field that then behaves like any built-in `getva
   * `compute(dataobject, deps)` — your kernel. `deps` is a `Dict{Symbol,Vector}` holding the arrays of `depends_on` (already centered / masked consistently). Return the field in **code units**; the requested `unit` (or this field's default `unit`) is applied for you.
   * `depends_on` — the variables your kernel needs (built-in or other user fields). These are also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the read-only-what-you-need logic in `project`/`quicklook`) cover your field.
   * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`.
-  * `unit` — default unit symbol (must be a field of `info.scale`, or `:standard`).
+  * `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not know what your field measures.
 
 ```julia
 add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz])
@@ -139,7 +139,7 @@ The sum of `getvar(data, :mass)`, so it counts only the part of each cell inside
 **Arguments**
 
   * `data`: any Mera object with masses, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref), or a selection.
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:Msol` or `:g`; `:standard` means code units. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:Msol`, or `:SI` for kg; `:standard` means code units. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -171,7 +171,7 @@ Given a vector of objects, e.g. gas, stars and dark matter, it returns their joi
 **Arguments**
 
   * `data`: any Mera object with masses, or a vector of them.
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`; `:standard` means code length. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres; `:standard` means code length. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -211,7 +211,7 @@ This is the velocity of the frame that `getvar(...; vcenter=:auto)` subtracts. `
 **Arguments**
 
   * `data`: any Mera object with masses and velocities, or a selection.
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`; `:standard` means code units. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`, or `:SI` for m/s; `:standard` means code units. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -383,7 +383,7 @@ For a run without cosmology this is the simulation time. For a cosmological run 
 
   * `output`: an output number, read from `path` (a keyword or the second argument, default `"./"`).
   * `data`: an `InfoType` from [`getinfo`](@ref), or any Mera data object.
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr` or `:Gyr`; also a keyword. `:standard` means code units, and seconds for a cosmological run, which supports only `:Gyr`, `:Myr`, `:yr` and `:s`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr`, or `:SI` for seconds; also a keyword. `:standard` means code units, and seconds for a cosmological run, which supports only `:Gyr`, `:Myr`, `:yr` and seconds.
 
 **Examples**
 
@@ -755,7 +755,7 @@ Returns `(centers, edges, pdf, logbins, norm, quantity, unit, weight)`.
       * `:count` (`:none`): raw weighted counts, `sum(pdf) ==` total weight.
   * `logbins`: log-spaced bins over `log10(quantity)` (default; quantity must be > 0).
   * `bins`: number of bins; `valrange`: `(min, max)` of the quantity (default: data range). With `logbins`, a `min` of 0 or below means the smallest positive value.
-  * `unit`: unit of `quantity`; `mask`: restrict to selected cells/particles.
+  * `unit`: unit of `quantity`, e.g. `:nH` for `:rho`, or `:SI` or `:cgs` for its unit in that system; `mask`: restrict to selected cells/particles.
   * `verbose`: accepted as in the other Mera functions; `pdf` prints nothing.
 
 ```julia
@@ -1566,7 +1566,7 @@ The region is the one selected when loading (or by [`subregion`](@ref)), not the
 **Arguments**
 
   * `data`: any Mera data object, e.g. from [`gethydro`](@ref).
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`. `:standard` means code length. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres. `:standard` means code length. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -1597,7 +1597,7 @@ A short form of `getvar(data, [:x, :y, :z], unit; ...)`.
 **Arguments**
 
   * `data`: any Mera data object, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref).
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`. `:standard` means code length. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres. `:standard` means code length. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -1632,7 +1632,7 @@ A short form of `getvar(data, [:vx, :vy, :vz], unit; ...)`.
 **Arguments**
 
   * `data`: any Mera data object with velocities, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref).
-  * `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`. `:standard` means code units. It can also be given as the keyword `unit`.
+  * `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`, or `:SI` for m/s. `:standard` means code units. It can also be given as the keyword `unit`.
 
 **Keywords**
 
@@ -2122,7 +2122,7 @@ Selection:
   * `lmax::Real = info.levelmax`: the deepest level to read.
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 Value checks:
 
@@ -2192,7 +2192,7 @@ Selection:
 
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in current RAMSES outputs and by `:birth != 0` in older ones, so that column must be loaded.
   * `subsample::Real = 1.0`: read only every n-th output file, with n = 1/`subsample`. Each file holds one part of the box, so the result is a patchy subset, not a random sample: use it for quick looks at very large runs.
   * `lmax`: has no effect, every particle is read; a warning says so if it is set. The `lmax` of `myargs` is meant for the cells and gives no warning.
@@ -2261,7 +2261,7 @@ Selection:
   * `lmax::Real = info.levelmax`: the deepest level to read.
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent. A cell is kept when its centre lies inside.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 Restarts:
 
@@ -2329,7 +2329,7 @@ Selection:
 
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to `center`. A clump is kept when its peak (`:peak_x`, `:peak_y`, `:peak_z`) lies inside; the extent of the clump is not tested.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 Output:
 
@@ -2388,7 +2388,7 @@ RAMSES writes them to one small text file per output, `sink_NNNNN.csv`. Its two 
 
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region, in `range_unit` and relative to `center`. A sink is kept when its position lies inside.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre; single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `verbose::Bool = true`: print a summary of what is read.
   * `myargs::ArgumentsType`: set the ranges, `center`, `range_unit` and `verbose` in one object. A keyword given directly takes precedence.
 
@@ -2538,7 +2538,7 @@ filterdata(obj, condition...; verbose=true) -> same-type Mera object
 filterdata(obj, quantity, predicate; unit=:standard, verbose=true) -> same-type Mera object
 ```
 
-Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a **new object of the same type** — chainable with `projection`, `getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The `quantity`/ `predicate` form is a shorthand for a single condition.
+Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a **new object of the same type** — chainable with `projection`, `getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit, `:SI` and `:cgs` too, and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The `quantity`/`predicate` form is a shorthand for a single condition.
 
 ```julia
 hot   = filterdata(gas, Above(:T, 1e4; unit=:K))
@@ -2829,7 +2829,7 @@ Selection:
 
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to keep, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 File:
 
@@ -3254,7 +3254,7 @@ Selection, as in [`gethydro`](@ref):
   * `lmax = info.levelmax`: the deepest level to read.
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to read, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
-  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `smallr::Real = 0`, `smallc::Real = 0`: raise densities and pressures below these values to them, in code units. `0` switches it off.
 
 Speed and output:
@@ -5033,7 +5033,7 @@ Region:
 
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the volume to project, in `range_unit` and relative to `center`; `missing` means the full extent. Off-axis these are world-space ranges. Along a box axis a range is rounded outwards to whole pixels, and of a cell on the edge of the picture only the part inside counts: the map is that piece of the map of all the data. Cells on the edge of the loaded data count whole and brighten the pixels there, so load a little more than you draw, or cut with a region such as [`cuboid`](@ref). Along the line of sight whole cells are taken.
   * `center = [0, 0, 0]`: the centre of the map, in `range_unit`; `[:bc]` is the box centre.
-  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in `info.scale` works, e.g. `:kpc`.
+  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `mask`: a `Bool` vector with one entry per cell, e.g. from [`getmask`](@ref); only cells marked `true` are projected.
 
 View (give one of these ways; without any, the axis-aligned view runs):
@@ -5533,7 +5533,7 @@ Shape:
 Position:
 
   * `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is right for a `:cuboid` with absolute ranges; for a sphere or cylinder give `[:bc]` for the box centre, or a point `[x, y, z]`, or mix them, e.g. `[:bc, :bc, 12.0]`.
-  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in `info.scale` works, e.g. `:kpc`.
+  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `periodic = false`: wrap the region around the faces of a periodic box, `true` for all axes or per axis as `(x=true, y=true, z=false)`. Without it, the part outside the box is dropped, so a sphere on a face is a hemisphere. Cylinders wrap in their two radial axes only.
 
 Selection:
@@ -5632,7 +5632,7 @@ Shape:
 Position:
 
   * `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is rarely meant for a shell; give `[:bc]` for the box centre, a point `[x, y, z]`, or mix them, e.g. `[:bc, :bc, 12.0]`. Mera reminds you once per shape when the corner is used.
-  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in `info.scale` works, e.g. `:kpc`.
+  * `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit works, e.g. `:kpc`, or `:SI` for metres.
   * `periodic = false`: wrap the shell around the faces of a periodic box, `true` for all axes or per axis as `(x=true, y=true, z=false)`.
 
 Selection:
@@ -6545,6 +6545,8 @@ phase(dataobject, xvar, yvar [, cvar]; weight=:mass, nbins=(100,100), xrange=not
 
     With `weight=:none` the returned `weight_unit` is `:count` (`H` counts cells), and with a caller-supplied weight vector it is `:unknown` (the unit is whatever you passed in).
 
+
+`xunit`, `yunit`, `cunit` and `weight_unit` take the name of a unit, or `:SI` or `:cgs` for the unit of each quantity in that system.
 
 **Returns**
 

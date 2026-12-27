@@ -24,8 +24,8 @@ Position:
 - `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is right for a
   `:cuboid` with absolute ranges; for a sphere or cylinder give `[:bc]` for the box centre, or a
   point `[x, y, z]`, or mix them, e.g. `[:bc, :bc, 12.0]`.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `periodic = false`: wrap the region around the faces of a periodic box, `true` for all axes or
   per axis as `(x=true, y=true, z=false)`. Without it, the part outside the box is dropped, so a
   sphere on a face is a hemisphere. Cylinders wrap in their two radial axes only.

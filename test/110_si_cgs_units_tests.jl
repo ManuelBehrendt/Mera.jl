@@ -102,6 +102,29 @@ end
         end
     end
 
+    @testset "the table on the page Units & Constants" begin
+        page = joinpath(pkgdir(Mera), "docs", "src", "units_and_constants.md")
+        if !isfile(page)
+            @test_skip "docs/src/units_and_constants.md not found (run from a full checkout)"
+        else
+            text = split(read(page, String), "| Quantities | `:SI` | `:cgs` |\n")
+            rows = [split(line, '|')[2:4] for line in Iterators.takewhile(startswith("|"), split(text[2], '\n')[2:end])]
+            symbols(cell) = Symbol.(only.(m.captures for m in eachmatch(r"`:([^`]+)`", cell)))
+            named = Set{Symbol}()                                                    # the units that the table names
+            for (quantities, si, cgs) in rows
+                units = occursin("no unit", si) ? (:standard, :standard) : (only(symbols(si)), only(symbols(cgs)))
+                @test !isempty(symbols(quantities))
+                for v in symbols(quantities)
+                    @test (Mera._unit_name(v, :SI), Mera._unit_name(v, :cgs)) == units
+                end
+                union!(named, units)
+            end
+            # and none is missing
+            known = [Mera._cgs_unit(v) for v in union(keys(Mera._QTY_REF_UNIT), keys(Mera._QTY_PHYSICAL), Mera._SQUARED_VELOCITIES)]
+            @test issubset(known, named)
+        end
+    end
+
     @testset "numbers of the data" begin
         @test check(u -> getvar(gas, :rho, u.unit), :getvar; unit=_DENSITY) ≈ getvar(gas, :rho) .* (info.unit_d * 1e3)
         check(u -> getvar(gas, :rho; u...), :getvar; unit=_DENSITY)
@@ -332,6 +355,8 @@ end
         @test_throws ":Np1_cgs is the photon density" getunit(info, :Np1, :SI)
         @test_throws "wrong dimension for :length" gethydro(info; xrange=[0, 1], range_unit=:Msol, quiet...)
         @test_throws "wrong dimension for :velocity" bulk_velocity(gas, :kpc)
+        @test_throws "does not know what :_si_field measures" add_field(:_si_field, (d, deps) -> deps[:rho]; unit=:SI)
+        @test !(:_si_field in list_fields(:hydro))
         # a name of the user comes first, for a field of the user too
         add_unit(:SI, 3.0); add_field(:_si_field, (d, deps) -> deps[:rho]; depends_on=[:rho])
         try

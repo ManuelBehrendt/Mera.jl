@@ -71,6 +71,7 @@ MERA organizes simulation data through a sophisticated type system that enables 
 - Standard astronomical units (Msol, kpc, Myr, km/s, etc.)
 - Automatic scaling using `info.scale` conversion factors
 - User-specified through function parameters
+- `:SI` or `:cgs` for the unit of each quantity in that system: `msum(gas, :SI)` is in kg
 
 **Conversion Hierarchy:**
 ```julia

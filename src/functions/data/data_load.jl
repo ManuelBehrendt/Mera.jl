@@ -98,7 +98,7 @@ Selection:
   to `center`. `missing` (the default) means the full extent.
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
-  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 File:
 - `fname = "output_"`: the start of the file name, as given to [`savedata`](@ref).

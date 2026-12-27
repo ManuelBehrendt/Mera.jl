@@ -27,7 +27,7 @@ Selection:
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre;
   single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
-  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 
 Output:
 - `verbose::Bool = true`: print a summary of what is read.

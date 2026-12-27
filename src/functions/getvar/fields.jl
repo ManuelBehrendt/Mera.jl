@@ -408,7 +408,9 @@ quantity — it works in `getvar`, and therefore in `projection`, `profile`, `ph
   read-only-what-you-need logic in `project`/`quicklook`) cover your field.
 * `datatypes` — a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`,
   `:particle`, `:clump`, `:sink`.
-* `unit` — default unit symbol (must be a field of `info.scale`, or `:standard`).
+* `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means
+  code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not
+  know what your field measures.
 
 ```julia
 add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz])
@@ -427,6 +429,8 @@ function add_field(name::Symbol, compute::Function;
                    optional::AbstractVector{Symbol}=Symbol[],
                    variants::String="",
                    datatypes=:hydro, unit=:standard, description::String="")
+    unit isa Symbol && _is_system(unit) && throw(ArgumentError(
+        "add_field: Mera does not know what :$name measures, so there is no unit for :$unit. Name the unit, for example :kg_m3."))
     kinds = datatypes isa Symbol ? (datatypes,) : datatypes
     deps = collect(Symbol, depends_on)
     opts = collect(Symbol, optional)

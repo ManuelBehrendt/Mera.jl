@@ -418,8 +418,8 @@ Region:
   you draw, or cut with a region such as [`cuboid`](@ref). Along the line of sight whole cells are
   taken.
 - `center = [0, 0, 0]`: the centre of the map, in `range_unit`; `[:bc]` is the box centre.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `mask`: a `Bool` vector with one entry per cell, e.g. from [`getmask`](@ref); only cells marked
   `true` are projected.
 

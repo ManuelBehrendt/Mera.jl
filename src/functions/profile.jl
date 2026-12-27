@@ -638,6 +638,9 @@ also returns a per-bin weighted `quantiles` array (`nbx × nby × length(quantil
     With `weight=:none` the returned `weight_unit` is `:count` (`H` counts cells), and with a
     caller-supplied weight vector it is `:unknown` (the unit is whatever you passed in).
 
+`xunit`, `yunit`, `cunit` and `weight_unit` take the name of a unit, or `:SI` or `:cgs` for the unit of
+each quantity in that system.
+
 # Returns
 A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed-weight grid),
 `xvar`/`yvar`, `weight`, `weight_unit`, `xunit`/`yunit`, and `source=:data`. With `normalize`, also

@@ -28,7 +28,7 @@ Selection:
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre;
   single components can be `:bc`, e.g. `[:bc, :bc, 12.0]`.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
-  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc` or `:pc`.
+  fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 - `stars::Bool = true`: `false` drops the star particles. They are found by `:family == 2` in
   current RAMSES outputs and by `:birth != 0` in older ones, so that column must be loaded.
 - `subsample::Real = 1.0`: read only every n-th output file, with n = 1/`subsample`. Each file

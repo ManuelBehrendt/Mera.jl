@@ -435,6 +435,14 @@ fig
 That map came out in M⊙/pc², not code units, because `projection` was given `:Msol_pc2`. Mera
 stores everything in RAMSES code units and converts on request.
 
+You can also choose a system of units instead of single names. With `:SI` or `:cgs` every quantity comes in its own
+unit of that system:
+
+```julia
+getvar(gas, [:rho, :vx, :T], :SI)      # kg/m³, m/s and K
+projection(gas, :sd, :cgs)             # g/cm²
+```
+
 The full list of scaling factors, the physical constants, and how to inspect every field an
 object carries, is a reference rather than a tutorial, so it lives on its own page:
 **[Units, Scaling and Physical Constants](units_and_constants.md)**.

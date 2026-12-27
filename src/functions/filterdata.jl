@@ -196,9 +196,9 @@ end
 
 Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space
 `condition` and return a **new object of the same type** — chainable with `projection`,
-`getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit and
-compose with `&`/`|`/`!`; several positional conditions are AND-combined. The `quantity`/
-`predicate` form is a shorthand for a single condition.
+`getvar`, `subregion`, … . Conditions select by any [`getvar`](@ref) quantity in any unit, `:SI`
+and `:cgs` too, and compose with `&`/`|`/`!`; several positional conditions are AND-combined. The
+`quantity`/`predicate` form is a shorthand for a single condition.
 
 ```julia
 hot   = filterdata(gas, Above(:T, 1e4; unit=:K))

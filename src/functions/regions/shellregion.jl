@@ -22,8 +22,8 @@ Position:
 - `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is rarely meant
   for a shell; give `[:bc]` for the box centre, a point `[x, y, z]`, or mix them, e.g.
   `[:bc, :bc, 12.0]`. Mera reminds you once per shape when the corner is used.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit in
-  `info.scale` works, e.g. `:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
+  works, e.g. `:kpc`, or `:SI` for metres.
 - `periodic = false`: wrap the shell around the faces of a periodic box, `true` for all axes or
   per axis as `(x=true, y=true, z=false)`.
 

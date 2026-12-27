@@ -14,8 +14,8 @@ cells, and particles, clumps and sinks are points.
 # Arguments
 - `data`: any Mera object with masses, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref),
   or a selection.
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:Msol` or `:g`; `:standard` means
-  code units. It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:Msol`, or `:SI` for kg; `:standard`
+  means code units. It can also be given as the keyword `unit`.
 
 # Keywords
 - `mask`: a `Bool` vector with one entry per row; only rows marked `true` are counted.
@@ -75,8 +75,8 @@ Given a vector of objects, e.g. gas, stars and dark matter, it returns their joi
 
 # Arguments
 - `data`: any Mera object with masses, or a vector of them.
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`; `:standard` means code
-  length. It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres;
+  `:standard` means code length. It can also be given as the keyword `unit`.
 
 # Keywords
 - `mask`: a `Bool` vector with one entry per row; only rows marked `true` count. For a vector of
@@ -174,8 +174,8 @@ is another name for it.
 
 # Arguments
 - `data`: any Mera object with masses and velocities, or a selection.
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`; `:standard` means code units.
-  It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`, or `:SI` for m/s; `:standard`
+  means code units. It can also be given as the keyword `unit`.
 
 # Keywords
 - `weighting::Symbol = :mass`: `:mass`, `:volume` (cells only) or `:no` for a plain mean. Any

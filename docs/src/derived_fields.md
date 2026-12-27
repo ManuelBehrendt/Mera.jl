@@ -202,6 +202,9 @@ getvar(gas, :rho_msun_pc3)               # returns code-unit ρ scaled by info.s
 getvar(gas, :rho_msun_pc3, :standard)    # call-time unit override → code units
 ```
 
+`:SI` and `:cgs` work for Mera's own quantities only. Mera does not know what your field measures, so name its unit,
+such as `getvar(gas, :rho_msun_pc3, :kg_m3)`.
+
 ### Other data types
 
 By default fields are registered for hydro. Register for other kinds (or several at once)

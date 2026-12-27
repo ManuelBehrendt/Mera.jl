@@ -858,9 +858,9 @@ universe at the snapshot's scale factor instead, from [`cosmology`](@ref).
 # Arguments
 - `output`: an output number, read from `path` (a keyword or the second argument, default `"./"`).
 - `data`: an `InfoType` from [`getinfo`](@ref), or any Mera data object.
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr` or `:Gyr`; also a keyword.
-  `:standard` means code units, and seconds for a cosmological run, which supports only `:Gyr`,
-  `:Myr`, `:yr` and `:s`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:Myr`, or `:SI` for seconds; also a
+  keyword. `:standard` means code units, and seconds for a cosmological run, which supports only
+  `:Gyr`, `:Myr`, `:yr` and seconds.
 
 # Examples
 ```julia

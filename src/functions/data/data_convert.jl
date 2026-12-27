@@ -50,7 +50,7 @@ Selection, as in [`gethydro`](@ref):
   to `center`. `missing` (the default) means the full extent.
 - `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
 - `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means
-  fractions of the box (0 to 1); any length unit in `info.scale` works, e.g. `:kpc`.
+  fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 - `smallr::Real = 0`, `smallc::Real = 0`: raise densities and pressures below these values to
   them, in code units. `0` switches it off.
 

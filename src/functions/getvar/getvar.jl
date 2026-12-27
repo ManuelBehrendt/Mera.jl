@@ -392,8 +392,8 @@ A short form of `getvar(data, [:x, :y, :z], unit; ...)`.
 
 # Arguments
 - `data`: any Mera data object, e.g. from [`gethydro`](@ref) or [`getparticles`](@ref).
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`. `:standard` means code
-  length. It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres.
+  `:standard` means code length. It can also be given as the keyword `unit`.
 
 # Keywords
 - `center = [0, 0, 0]`: the origin of the positions, in `center_unit`. `[:bc]` is the box centre.
@@ -437,8 +437,8 @@ A short form of `getvar(data, [:vx, :vy, :vz], unit; ...)`.
 # Arguments
 - `data`: any Mera data object with velocities, e.g. from [`gethydro`](@ref) or
   [`getparticles`](@ref).
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`. `:standard` means code
-  units. It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:km_s`, or `:SI` for m/s.
+  `:standard` means code units. It can also be given as the keyword `unit`.
 
 # Keywords
 - `direction::Symbol = :z`: the axis that comes last. `:x` returns `(vz, vy, vx)` and `:y`
@@ -498,8 +498,8 @@ cells that happen to be in it. For the extent of a map, use `getextent(map, unit
 
 # Arguments
 - `data`: any Mera data object, e.g. from [`gethydro`](@ref).
-- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`. `:standard` means code
-  length. It can also be given as the keyword `unit`.
+- `unit::Symbol = :standard`: the unit of the result, e.g. `:kpc`, or `:SI` for metres.
+  `:standard` means code length. It can also be given as the keyword `unit`.
 
 # Keywords
 - `center = [0, 0, 0]`: the origin of the result, in `center_unit`. `[:bc]` is the box centre.

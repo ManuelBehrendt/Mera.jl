@@ -8,6 +8,9 @@ Mera stores simulation data in RAMSES code units and converts on request. This p
 reference for that: which scaling factors exist, how they are derived, how to reach the physical
 constants, and how to inspect every field an object carries.
 
+**SI or cgs for everything?** Write `:SI` or `:cgs` where a unit goes, as in `getvar(gas, :rho, :SI)`. The section
+[SI and cgs units](#SI-and-cgs-units) shows how it works and lists the unit of every quantity.
+
 You do not need to read it front to back. Load it when you need a factor or a constant, and use
 the tables to find the name.
 
@@ -157,15 +160,52 @@ for quantity in (:length, :time, :velocity, :volume, :mass, :rho, :sd, :p, :T, :
 end
 ```
 
+This table has the unit of every kind of quantity. The names read like this: `:kg_m3` is kg/m³, and a number of
+its own is a negative exponent, so `:m_3` is m⁻³ and `:m_2_s_1` is m⁻² s⁻¹.
+
+| Quantities | `:SI` | `:cgs` |
+|:---|:---|:---|
+| lengths: `:x`, `:y`, `:z`, `:r_sphere`, `:r_cylinder`, `:cellsize`, `:jeanslength`, `:l_cool` | `:m` | `:cm` |
+| `:volume` | `:m3` | `:cm3` |
+| masses: `:mass`, `:jeansmass` | `:kg` | `:g` |
+| density: `:rho` | `:kg_m3` | `:g_cm3` |
+| surface density: `:sd` | `:kg_m2` | `:g_cm2` |
+| temperature: `:T`, `:T_rt` | `:K` | `:K` |
+| times: `:age`, `:freefall_time`, `:t_cool` | `:s` | `:s` |
+| velocities: `:vx`, `:vy`, `:vz`, `:v`, `:vr_sphere`, `:vϕ_cylinder`, `:vlos`, `:cs`, `:v_alfven` | `:m_s` | `:cm_s` |
+| velocity dispersions: `:σ`, `:σx`, `:σlos`, `:σ_thermal` | `:m_s` | `:cm_s` |
+| squared velocities: `:v2`, `:vx2` | `:m2_s2` | `:cm2_s2` |
+| accelerations: `:ax`, `:a_magnitude`, `:ar_sphere` | `:m_s2` | `:cm_s2` |
+| pressure: `:p`, `:pmag` | `:Pa` | `:Ba` |
+| magnetic field: `:bx`, `:by`, `:bz`, `:bmag` | `:Tesla` | `:Gauss` |
+| forces: `:Fg`, `:Fx`, `:Fr_sphere` | `:N` | `:dyne` |
+| energies: `:ekin`, `:etherm`, `:e_magnetic`, `:gravitational_energy` | `:J` | `:erg` |
+| potential, an energy per mass: `:epot` | `:J_kg` | `:erg_g` |
+| angular momentum: `:l`, `:lx`, `:ly`, `:lz` | `:kg_m2_s` | `:g_cm2_s` |
+| angular momentum per mass: `:h`, `:hx`, `:hy`, `:hz` | `:m2_s` | `:cm2_s` |
+| entropy: `:entropy_total`, `:entropy_per_particle` | `:J_K` | `:erg_K` |
+| entropy per mass: `:entropy_specific` | `:J_kg_K` | `:erg_g_K` |
+| entropy per volume: `:entropy_density` | `:J_m3_K` | `:erg_cm3_K` |
+| number densities (radiation runs): `:n_HI`, `:n_HII`, `:n_H2`, `:n_e`, `:Np1_cgs` | `:m_3` | `:cm_3` |
+| energy density of the radiation: `:rad_energy_density` | `:J_m3` | `:erg_cm3` |
+| photon flux: `:Fmag1_cgs` | `:m_2_s_1` | `:cm_2_s_1` |
+| photoionization rate: `:Gamma_HI` | `:s_1` | `:s_1` |
+| photoheating: `:photoheating_HI` | `:W` | `:erg_s` |
+| rates per volume: `:recomb_rate`, `:photoionizations` | `:m_3_s_1` | `:cm_3_s_1` |
+| recombination emission measure per length: `:em_recomb` | `:m_6` | `:cm_6` |
+| pure numbers: `:mach`, `:beta`, `:metallicity`, `:mu`, `:xHII`, `:level`, `:ncell`, `:npart` | no unit | no unit |
+
 Good to know:
 
-- Ranges, centres and thresholds follow the same rule: `range_unit=:SI` means metres and `time_unit=:SI`
-  seconds. An angle stays in degrees or radians (`angle_unit`).
-- Pure numbers, such as `:mach`, `:level` or `:metallicity`, stay as they are.
+- Ranges, centres and thresholds follow the same rule: `range_unit=:SI` means metres, `time_unit=:SI` seconds, and
+  `Above(:T, 1e4, unit=:SI)` compares in kelvin. An angle stays in degrees or radians (`angle_unit`).
+- `:rho` is a mass density in both systems. The number density of hydrogen is `getvar(gas, :rho, :nH)`, in cm⁻³.
 - The physical constants `info.constants` are in cgs, whatever unit you choose for the data. Use `:cgs` for
   arrays that you combine with them.
-- For a quantity that Mera does not know, such as a field of your own, `:SI` and `:cgs` are an error. Give
-  the name of the unit there.
+- Mera does not know what a field of your own ([`add_field`](@ref)) measures, so `:SI` and `:cgs` are an error there.
+  Name the unit: `getvar(gas, :my_density, :kg_m3)`.
+- Mera 1.12 and older do not have `:SI` and `:cgs`. A script that has to run there too names the units, such as
+  `:g_cm3`.
 - The data in memory and in Mera files stay in code units. So nothing changes in the files, and an older Mera
   opens them as before.
 

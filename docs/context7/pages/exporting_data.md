@@ -161,6 +161,7 @@ exportdata(core, "core_cells.h5"; vars=[:x, :y, :z, :rho, :T],
 ```
 
 `units` can also name only some quantities, `units=(rho=:nH, T=:K)`; the others are in code units.
+`units=:SI` or `units=:cgs` writes every quantity in its unit of that system.
 A quantity that needs a centre, such as `:r_sphere`, is computed with `getvar` and its `center`
 and exported as a NamedTuple, as above.
 
