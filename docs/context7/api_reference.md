@@ -3440,10 +3440,10 @@ Conservative interactive mode for large files interactive*mera*converter("/data/
 optimize_mera_io(simulation_path::String, output_num::Int; benchmark=false, quiet=false) -> Bool
 ```
 
-Recommend a buffer size for the files of an output and store it in environment variables: 32 KB below 50 files, 64 KB below 200, 128 KB below 500, 256 KB below 1000, 512 KB above.
+Deprecated, without effect on how fast Mera loads data. Recommend a buffer size for the files of an output and store it in environment variables: 32 KB below 50 files, 64 KB below 200, 128 KB below 500, 256 KB below 1000, 512 KB above.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Arguments**
@@ -3471,10 +3471,10 @@ optimize_mera_io("/path/to/simulation", 300, quiet=true)
 configure_mera_io(; buffer_size="auto", cache=true, large_buffers=true, show_config=true)
 ```
 
-Store I/O settings by hand in the environment variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and `MERA_LARGE_BUFFERS`.
+Deprecated, without effect on how fast Mera loads data. Store I/O settings by hand in the environment variables `MERA_BUFFER_SIZE`, `MERA_CACHE_ENABLED` and `MERA_LARGE_BUFFERS`.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Arguments**
@@ -3499,10 +3499,10 @@ Returns `true`.
 show_mera_config()
 ```
 
-Print the I/O settings that [`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
+Deprecated, without effect on how fast Mera loads data. Print the I/O settings that [`configure_mera_io`](@ref) and [`optimize_mera_io`](@ref) store.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Example**
@@ -3526,10 +3526,10 @@ Returns `nothing`.
 reset_mera_io()
 ```
 
-Set the I/O settings of [`configure_mera_io`](@ref) back to their defaults and empty the cache.
+Deprecated, without effect on how fast Mera loads data. Set the I/O settings of [`configure_mera_io`](@ref) back to their defaults and empty the cache.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Example**
@@ -3552,10 +3552,10 @@ Returns `nothing`.
 mera_io_status()
 ```
 
-Return the settings of [`show_mera_config`](@ref) as one line of text.
+Deprecated, without effect on how fast Mera loads data. Return the settings of [`show_mera_config`](@ref) as one line of text.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Example**
@@ -3572,10 +3572,10 @@ benchmark_mera_io(simulation_path::String, output_num::Int;
                  test_sizes=["32KB", "64KB", "128KB", "256KB"])
 ```
 
-Load the levels up to 6 of an output once for each buffer size, print the times and store the size of the fastest load, see [`benchmark_buffer_sizes`](@ref).
+Deprecated, without effect on how fast Mera loads data. Load the levels up to 6 of an output once for each buffer size, print the times and store the size of the fastest load, see [`benchmark_buffer_sizes`](@ref).
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 To measure how fast your storage and your threads read an output, use [`run_reading_benchmark`](@ref).
@@ -3609,10 +3609,10 @@ results["optimal_buffer_size"]
 smart_io_setup(simulation_path::String, output_num::Int; benchmark=false, verbose=true) -> Bool
 ```
 
-[`configure_adaptive_io`](@ref), and with `benchmark=true` [`benchmark_buffer_sizes`](@ref) after it.
+Deprecated, without effect on how fast Mera loads data. [`configure_adaptive_io`](@ref), and with `benchmark=true` [`benchmark_buffer_sizes`](@ref) after it.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 Returns `true` when the analysis worked and the settings were stored, `false` otherwise.
@@ -3623,10 +3623,10 @@ Returns `true` when the analysis worked and the settings were stored, `false` ot
 configure_adaptive_io(simulation_path::String, output_num::Int; verbose=true) -> Bool
 ```
 
-Recommend a buffer size for the files of an output and store it in environment variables.
+Deprecated, without effect on how fast Mera loads data. Recommend a buffer size for the files of an output and store it in environment variables.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 Returns `true` when the settings were stored, `false` when the simulation could not be analysed and the defaults are kept.
@@ -3637,10 +3637,10 @@ Returns `true` when the settings were stored, `false` when the simulation could 
 ensure_optimal_io!(info::InfoType; force_reoptimize=false, verbose=false) -> Bool
 ```
 
-Store a recommended buffer size for a simulation in environment variables. The getters call this.
+Deprecated, without effect on how fast Mera loads data. Store a recommended buffer size for a simulation in environment variables. Up to Mera 1.12 the getters called this.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 **Arguments**
@@ -3659,7 +3659,11 @@ Store a recommended buffer size for a simulation in environment variables. The g
 reset_auto_optimization!()
 ```
 
-Forget for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation, so that the next load stores one again.
+Deprecated, without effect on how fast Mera loads data. Forget for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation, so that the next load stores one again.
+
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 Returns `nothing`.
 
@@ -3669,7 +3673,11 @@ Returns `nothing`.
 show_auto_optimization_status()
 ```
 
-Print for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation.
+Deprecated, without effect on how fast Mera loads data. Print for which simulation [`ensure_optimal_io!`](@ref) stored a recommendation.
+
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 Returns `nothing`.
 
@@ -3680,10 +3688,10 @@ benchmark_buffer_sizes(simulation_path::String, output_num::Int;
                       test_sizes=[32768, 65536, 131072, 262144], verbose=true)
 ```
 
-Load the levels up to 6 of an output once for each buffer size and time it.
+Deprecated, without effect on how fast Mera loads data. Load the levels up to 6 of an output once for each buffer size and time it.
 
-!!! note "This does not change how fast Mera loads data"
-    The setting is a recommendation, kept in environment variables such as `MERA_BUFFER_SIZE`. The readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 
 The times differ only by chance, or because the first load reads the files from the disc and the later ones find them in memory.
@@ -3696,7 +3704,10 @@ Returns a `Dict` with `"optimal_buffer"`, `"optimal_time"` and `"all_results"`, 
 get_simulation_characteristics(simulation_path::String, output_num::Int) -> Dict
 ```
 
-Count the files of an output and read its size from the info file: number of files per kind, average size of the hydro files, `ncpu`, `ndim`, `levelmin` and `levelmax`. The `Dict` is empty when there is no such output.
+Deprecated, without effect on how fast Mera loads data. Count the files of an output and read its size from the info file: number of files per kind, average size of the hydro files, `ncpu`, `ndim`, `levelmin` and `levelmax`. The `Dict` is empty when there is no such output.
+
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
 
 ### `show_mera_cache_stats`
 
@@ -3704,7 +3715,11 @@ Count the files of an output and read its size from the info file: number of fil
 show_mera_cache_stats()
 ```
 
-Print the files in the cache that [`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it is empty unless your own code fills it.
+Deprecated, without effect on how fast Mera loads data. Print the files in the cache that [`clear_mera_cache!`](@ref) empties. The getters do not use this cache, so it is empty unless your own code fills it.
+
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 Returns `nothing`.
 
@@ -3714,7 +3729,11 @@ Returns `nothing`.
 clear_mera_cache!()
 ```
 
-Empty the cache for files and print how many entries were dropped.
+Deprecated, without effect on how fast Mera loads data. Empty the cache for files and print how many entries were dropped.
+
+!!! warning "Deprecated since Mera 1.13, will be removed in Mera 2"
+    This does not change how fast Mera loads data. The settings are kept in environment variables such as `MERA_BUFFER_SIZE`, and the readers of Mera do not use them. What makes loading faster: a smaller region or level range, only the variables you need, more threads (`max_threads`), and Mera files ([`savedata`](@ref)).
+
 
 The getters do not use this cache: [`getinfo`](@ref) and the readers read the files of the simulation at every call, so a change on disc is seen at once. See [`show_mera_cache_stats`](@ref).
 
@@ -5019,7 +5038,7 @@ Averaging:
 
   * `weighting = [:mass]`: the weight of the mean, `[:quantity]` or `[:quantity, unit]`, e.g. `[:volume]`. RT objects default to `[:volume]`, since their cells carry no mass.
   * `mode::Symbol = :standard`: `:standard` gives the weighted mean, `:sum` the weighted sum per pixel. `:sd` and `:mass` are not affected.
-  * `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and spherical quantities, when it should differ from `center`. Name the unit: without it the numbers are code units, not fractions of the box as for `center`.
+  * `data_center = center`, `data_center_unit`: the origin of the map axes and of cylindrical and spherical quantities, when it should differ from `center`. Without a unit the numbers are fractions of the box, as for `center`.
   * `gravity_data`: a gravity object, as an alternative to passing `grav` as an argument.
 
 Output and performance:
@@ -5259,7 +5278,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
 
 **3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM) — positions in `pos_unit`, mass in `mass_unit`.
 
-  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal, gas), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
+  * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` keeps only self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
   * `iterative_unbinding=true` runs SUBFIND-style unbinding (Springel+2001): members with positive total energy in the bulk-velocity frame are stripped iteratively until convergence, so each clump's reported membership/mass is its self-bound subset. Implies the boundedness analysis.
   * `deblend=true`/`:peak` splits merged clumps at their density peaks (members assigned to the nearest peak); `deblend=:watershed` instead assigns by density-descending basins. Peaks are separated by `peak_min_distance` (in `pos_unit`). (Equivalent to using a [`DensityWatershed`](@ref) finder.)
   * `substructure=true` builds a bound-substructure tree: each top-level clump is split into density basins (watershed) and the **gravitationally self-bound** ones (≥ `sub_min_members`) are attached as nested `subclumps` (with `n_subclumps`). Implies the boundedness analysis.

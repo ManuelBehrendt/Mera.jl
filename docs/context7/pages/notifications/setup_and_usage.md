@@ -237,7 +237,7 @@ timed_notify("Hydro projection"; zulip_channel="timing", zulip_topic="Execution 
 end
 ```
 
-Before Mera 1.12.2 give the block as the second argument: `timed_notify("name", () -> …)`. This form
+Before Mera 1.13 give the block as the second argument: `timed_notify("name", () -> …)`. This form
 still works, and `safe_execute` takes both forms too.
 
 ## Exception handling

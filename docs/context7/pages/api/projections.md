@@ -87,7 +87,7 @@ These are the **grid** (hydro / gravity / RT) keywords. The particle projection 
 | `angmom_radius` | restrict the `:faceon`/`:edgeon`/`:angmom` orientation sum to a sphere; on grid **and** particle data |
 | `binning`, `nmax` | how a rotated cell is deposited: `:ngp`, `:cic`, `:overlap` (default), `:exact` |
 | `center`, `range_unit` | which part of the box to project, and in what units |
-| `data_center`, `data_center_unit` | origin the map axes and cylindrical/spherical quantities are measured from, `center` if left out. Name the unit: without it the numbers are code units, not fractions of the box |
+| `data_center`, `data_center_unit` | origin the map axes and cylindrical/spherical quantities are measured from, `center` if left out. Without a unit the numbers are fractions of the box, as for `center` (code units up to Mera 1.12) |
 | `xrange`, `yrange`, `zrange` | restrict the projected volume |
 | `max_threads` | cap the threads used |
 | `myargs` | pass a bundle instead of repeating keywords: see [Bundling Arguments](../bundled_arguments.md) |

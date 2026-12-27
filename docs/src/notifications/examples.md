@@ -64,7 +64,7 @@ timed_notify("Mera-file conversion"; zulip_channel="timing", zulip_topic="Execut
 end
 ```
 
-Before Mera 1.12.2 give the block as the second argument: `timed_notify("name", () -> …)`. This form
+Before Mera 1.13 give the block as the second argument: `timed_notify("name", () -> …)`. This form
 still works.
 
 ## Notify on success or failure  *(email + Zulip)*
@@ -255,7 +255,7 @@ result = safe_execute("Load snapshot 300", () -> gethydro(getinfo(300, path)))
 ```
 
 `safe_execute` **rethrows** after notifying: it reports failures rather than swallowing them. For
-several lines use a block, `safe_execute("desc") do … end` (from Mera 1.12.2 on).
+several lines use a block, `safe_execute("desc") do … end` (from Mera 1.13 on).
 
 ## Organising a Zulip channel  *(Zulip)*
 
