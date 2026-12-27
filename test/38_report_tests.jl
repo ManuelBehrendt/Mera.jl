@@ -104,6 +104,33 @@
         @test Mera._card_res(ProjectionCard(:hydro, :sd; pxsize=[10., :not_a_unit]), info) == 256
     end
 
+    @testset "time estimate: files and cells are told apart (data-free)" begin
+        model = Mera.COST[]
+        try
+            fresh() = (Mera.COST[] = Mera.CostModel(1e-3, 1e-7, 1e-6, 1e-8, 1e-7, 1e-8, 1e-6, Dict(:read => 0.5), false))
+            # 600 files, 5 variables: this machine opens files 3 times and reads values 0.2 times as fast as the model
+            seconds(cells) = 600 * 1e-3 / 3 + cells * 5 * 1e-7 / 0.2
+            cells = [2e5, 2e6]
+            fresh()
+            parts = [Mera._read_parts(n, 5, 600) for n in cells]
+            Mera._fit_read_parts!(first.(parts), last.(parts), seconds.(cells))
+            @test Mera.COST[].corr[:open] ≈ 1/3 && Mera.COST[].corr[:io] ≈ 5
+            for n in (1e3, 2e5, 2e6, 1e8)            # also far away from the two reads it learned from
+                @test Mera._raw_read(n, 5, 600) * Mera._corr(:read) ≈ seconds(n)
+            end
+            # the large read takes more than its share: the files are taken as free, never as negative
+            fresh(); Mera._fit_read_parts!([0.6, 0.6], [0.1, 1.0], [0.01, 2.0])
+            @test Mera.COST[].corr[:open] == 0 && Mera.COST[].corr[:io] ≈ 2
+            # two reads that say nothing about the parts leave the model as it is
+            for (values, t) in (([1.0, 1.0], [0.3, 0.4]), ([0.1, 1.0], [0.4, 0.3]))
+                fresh(); Mera._fit_read_parts!([0.6, 0.6], values, t)
+                @test Mera.COST[].corr == Dict(:read => 0.5)
+            end
+        finally
+            Mera.COST[] = model
+        end
+    end
+
     @testset "colormap policy (_seq_cmap, data-free)" begin
         # the colorblind-safe per-quantity sequential map: temperature reads "hot" (:inferno),
         # everything else uses the perceptually-uniform density/count standard (:viridis).
@@ -515,7 +542,10 @@
             @test report(plan; output=:none, budget_s=0.001, verbose=false) isa QuickReport
 
             # active calibration helper runs
-            @test calibrate!(dc.output; path=dc.path, verbose=false) isa Mera.CostModel
+            cost = calibrate!(dc.output; path=dc.path, verbose=false)
+            @test cost isa Mera.CostModel && cost.calibrated
+            @test all(isfinite(f) && f >= 0 for f in values(cost.corr))
+            @test issubset((:map, :phase, :profile, :scalar), keys(cost.corr))
 
             # the estimate knows how much there is to read, so a budget leaves the resolution alone
             # when there is time enough

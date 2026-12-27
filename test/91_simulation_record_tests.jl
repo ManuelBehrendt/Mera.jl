@@ -194,7 +194,7 @@ const _J91 = Mera.JSON3
     @testset "citation: Mera at its version, from a file's sidecar (data-free)" begin
         v = string(pkgversion(Mera))
         c = citation()
-        @test c isa Text
+        @test c isa Base.Text          # Makie, loaded by other tests, exports the name as well
         bib = string(c)
         @test occursin("@software{Mera_$(replace(v, '.' => '_'))", bib)
         @test occursin("version = {$v}", bib) && occursin("doi     = {10.5281/zenodo.3675254}", bib)
@@ -261,6 +261,10 @@ const _J91 = Mera.JSON3
             @test run["output"]["number"] == 43                         # the record of the last output
             sub = simulationrecord(path; outputs=[3, 1, 2], verbose=false)
             @test [o["output"] for o in sub["run"]["output_list"]] == [1, 2, 3]
+            runline(outputs) = only(filter(startswith("  run "), split(sprint(show, MIME"text/plain"(),
+                                    simulationrecord(path; outputs=outputs, verbose=false)), '\n')))
+            @test occursin("3 outputs (1..3), ", runline(1:3))
+            @test occursin("1 output (3), ", runline([3])) && !occursin("..", runline([3]))
             m = datacite(run; creators=["Doe, Jane"], title="Sedov", toml=nothing)
             @test m["sizes"][1] == "43 outputs"
             @test any(d -> d["descriptionType"] == "TechnicalInfo" && occursin("43 outputs", d["description"]),

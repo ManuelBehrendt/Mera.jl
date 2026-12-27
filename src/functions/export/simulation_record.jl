@@ -397,8 +397,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::SimulationRecord)
         tr = get(run, "time_range_myr", nothing)
         tb = run["total_bytes"]
         disk = tb === nothing ? "" : ", " * join(humanize(Float64(tb), 3, "memory"), " ")
-        println(io, "  run          ", run["outputs"], " outputs (", run["first_output"], "..", run["last_output"], ")",
-                tr === nothing ? "" : ", $(_g5(tr[1]))..$(_g5(tr[2])) Myr", disk)
+        span(first, last) = first == last ? string(first) : "$first..$last"
+        println(io, "  run          ", run["outputs"], run["outputs"] == 1 ? " output (" : " outputs (",
+                span(run["first_output"], run["last_output"]), ")",
+                tr === nothing ? "" : ", $(span(_g5(tr[1]), _g5(tr[2]))) Myr", disk)
         ch = get(run, "namelist_changed_at", Int[])
         isempty(ch) || println(io, "  input files  changed at output", length(ch) == 1 ? " " : "s ", join(ch, ", "))
     end

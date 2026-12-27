@@ -21,9 +21,9 @@ within a wall-time target.
 report(400; path="/sim")          # default: Σ map + ρ–T phase + disk ρ(R) profile + SFR history (ascii)
 ```
 
-The no-argument default is the `quicklook` figures (gas Σ map · ρ-T phase · cylindrical density
-profile) **plus a star-formation-history card**, matching the star formation quicklook headlines in
-its census; the SFR card skips gracefully on an output without star particles. An RT run also gets a
+The no-argument default is the face-on gas Σ map and the ρ-T phase diagram that `quicklook` shows,
+**plus a cylindrical density profile and a star-formation-history card** (`quicklook` gives the
+current rate as a number). The SFR card skips gracefully on an output without star particles. An RT run also gets a
 face-on map of its ionised fraction (`:xHII`), and an MHD run a face-on `|B|` map, the same maps
 quicklook shows for them. To compose your own, list **cards**:
 
@@ -92,8 +92,8 @@ ScalarCard(:hydro, :mass; fraction=true, mask = o -> getvar(o,:T,:K).<1e4) # fra
 #### Profiles: geometry & axis scale
 
 A `ProfileCard`'s `geometry` sets the radial coordinate. For a **disk galaxy** use
-`xvar=:r_cylinder, geometry=:cylindrical`, radius in the disk plane, which is the default in the
-quicklook trio; a **halo/spheroid** is better with `:r_sphere, geometry=:spherical`. `yscale` controls
+`xvar=:r_cylinder, geometry=:cylindrical`, radius in the disk plane, as in the default report; a
+**halo/spheroid** is better with `:r_sphere, geometry=:spherical`. `yscale` controls
 the plotted y-axis: `:log` (log₁₀), `:identity` (linear), or `:auto` (log when the profile is positive
 and spans ≳ 1.5 decades, e.g. density). So the default density profile is cylindrical with a log y-axis.
 
@@ -183,9 +183,12 @@ estimate(plan)       # the same numbers as a NamedTuple
 ```
 
 The number of cells comes from the header of the output (for codes other than RAMSES it is estimated
-from the size of the files). The model **self-calibrates**, every real `report` learns this machine's
-timing; `calibrate!(400; path="/sim")` runs a quick active calibration. Keep a run within a wall-time
-target with the **budget**, which drops the read level first, then shrinks resolution/bins:
+from the size of the files). In a new session the times are a rough guess, made on a laptop. The model
+**self-calibrates**: every real `report` learns the speed of your machine, and
+`calibrate!(400; path="/sim")` does it at once with a small report on two levels. The first read of new
+data can still take several times as long as the next one, which finds the files in memory. Keep a run
+within a wall-time target with the **budget**, which drops the read level first, then shrinks
+resolution/bins:
 
 ```julia
 report(plan; budget_s=10.0)        # auto-fit ~10 s

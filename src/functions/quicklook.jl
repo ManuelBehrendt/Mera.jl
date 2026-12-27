@@ -302,7 +302,7 @@ even when the hydro read is coarse. Returns a [`QuickLookResult`](@ref); figure/
 `.maps`, `.phase`, `.budget`.
 
 For radial density profiles and any other composable cards, use [`report`](@ref), the composable form
-of this first look: `report(output)` runs a default card trio (map, phase, **radial profile**), and you
+of this first look: `report(output)` runs four default cards (map, phase, **radial profile**, star formation), and you
 can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot /
 JLD2 / file.
 
