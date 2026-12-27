@@ -322,10 +322,7 @@ function _renew_scales!(info::InfoType)
     return _rt_composition!(info)
 end
 
-# Old serialized constants (PhysicalUnitsType001, from pre-002 mera-files): convert and
-# delegate. The former dedicated implementation here read fields the type never had
-# (eV, Lsol, k_B, ...), so ANY call threw - ~200 dead lines replaced by the existing
-# convert path (types.jl Base.convert PhysicalUnitsType001 -> 002).
+# The constants of an old Mera file: those it does not hold are the ones of today.
 function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m::Float64, constants::PhysicalUnitsType001;
                       X_frac::Real=0.76, mu::Real=1/X_frac)
     return createscales(unit_l, unit_d, unit_t, unit_m, convert(PhysicalUnitsType002, constants); X_frac=X_frac, mu=mu)

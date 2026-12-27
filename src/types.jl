@@ -1345,236 +1345,37 @@ Base.@kwdef mutable struct ArgumentsType
 
 end
 
-# Conversion functions for backward compatibility with old JLD2 files
-function Base.convert(::Type{ScalesType002}, old::ScalesType001)
-    new_scales = ScalesType002()
-    # Copy all fields that exist in both types
-    for field in fieldnames(ScalesType001)
-        if field != Symbol("") && hasfield(ScalesType002, field)
-            setfield!(new_scales, field, getfield(old, field))
-        end
+# ---- Older versions of the scales and constants ------------------------------------------------------
+# Old Mera files hold them. JLD2 hands over an old version as a NamedTuple. `loaddata` and `infodata`
+# replace both by those of today afterwards (`_renew_scales!`).
+
+# Give `new` every field that `old`, a struct or a NamedTuple, has under the same name.
+function _copy_fields!(new, old)
+    for field in intersect(fieldnames(typeof(new)), fieldnames(typeof(old)))
+        setfield!(new, field, getfield(old, field))
     end
-    return new_scales
+    return new
 end
 
-function Base.convert(::Type{ScalesType003}, old::Union{ScalesType001,ScalesType002})
-    new_scales = ScalesType003()
-    for field in fieldnames(ScalesType003)
-        if hasfield(typeof(old), field) && isdefined(old, field)
-            setfield!(new_scales, field, getfield(old, field))
-        end
+# A scale that the old version did not have is 1; `nG` follows from `Gauss`, or is 0 without it.
+function _upgrade_scales(new, old)
+    for field in fieldnames(typeof(new))
+        setfield!(new, field, 1.0)
     end
-    # nG is new in 003: derive it from Gauss (older types don't store it)
-    # nG is new in 003: derive from Gauss when the source actually carried it (ScalesType002), else 0
-    # (ScalesType001 predates the magnetic units; isdefined() can't tell — Float64 fields are isbits and
-    # always "defined", so check the SOURCE type's field set). The scale is refreshed on load anyway.
-    new_scales.nG = hasfield(typeof(old), :Gauss) ? new_scales.Gauss * 1e9 : 0.0
-    return new_scales
+    new.deg = 180 / π
+    hasfield(typeof(new), :nG) && (new.nG = hasfield(typeof(old), :Gauss) ? old.Gauss * 1e9 : 0.0)
+    return _copy_fields!(new, old)
 end
 
-function Base.convert(::Type{PhysicalUnitsType002}, old::PhysicalUnitsType001)
-    # Create new PhysicalUnitsType002 and copy only existing fields from PhysicalUnitsType001
-    new_units = PhysicalUnitsType002()
-    
-    # Copy all fields that exist in both types
-    for field in intersect(fieldnames(PhysicalUnitsType001), fieldnames(PhysicalUnitsType002))
-        if hasfield(PhysicalUnitsType001, field) && hasfield(PhysicalUnitsType002, field)
-            setfield!(new_units, field, getfield(old, field))
-        end
-    end
-    
-    # Set default values for fields that are new in PhysicalUnitsType002
-    # These are reasonable physical constants in CGS units
-    if hasfield(PhysicalUnitsType002, :km)
-        new_units.km = 1.0e5  # cm
-    end
-    if hasfield(PhysicalUnitsType002, :m)
-        new_units.m = 1.0e2   # cm
-    end
-    if hasfield(PhysicalUnitsType002, :mm)
-        new_units.mm = 0.1    # cm
-    end
-    if hasfield(PhysicalUnitsType002, :μm)
-        new_units.μm = 1.0e-4 # cm
-    end
-    
-    # Volume units
-    if hasfield(PhysicalUnitsType002, :Mpc3)
-        new_units.Mpc3 = new_units.Mpc^3
-    end
-    if hasfield(PhysicalUnitsType002, :kpc3)
-        new_units.kpc3 = new_units.kpc^3
-    end
-    if hasfield(PhysicalUnitsType002, :pc3)
-        new_units.pc3 = new_units.pc^3
-    end
-    if hasfield(PhysicalUnitsType002, :mpc3)
-        new_units.mpc3 = new_units.mpc^3
-    end
-    if hasfield(PhysicalUnitsType002, :ly3)
-        new_units.ly3 = new_units.ly^3
-    end
-    if hasfield(PhysicalUnitsType002, :Au3)
-        new_units.Au3 = new_units.Au^3
-    end
-    if hasfield(PhysicalUnitsType002, :km3)
-        new_units.km3 = (1.0e5)^3  # cm^3
-    end
-    if hasfield(PhysicalUnitsType002, :m3)
-        new_units.m3 = (1.0e2)^3   # cm^3
-    end
-    if hasfield(PhysicalUnitsType002, :cm3)
-        new_units.cm3 = 1.0        # cm^3
-    end
-    if hasfield(PhysicalUnitsType002, :mm3)
-        new_units.mm3 = (0.1)^3    # cm^3
-    end
-    if hasfield(PhysicalUnitsType002, :μm3)
-        new_units.μm3 = (1.0e-4)^3 # cm^3
-    end
-    
-    # Add other missing fields with defaults
-    if hasfield(PhysicalUnitsType002, :s)
-        new_units.s = 1.0          # seconds
-    end
-    if hasfield(PhysicalUnitsType002, :ms)
-        new_units.ms = 1.0e-3      # seconds
-    end
-    if hasfield(PhysicalUnitsType002, :min)
-        new_units.min = 60.0       # seconds
-    end
-    if hasfield(PhysicalUnitsType002, :day)
-        new_units.day = 86400.0    # seconds
-    end
-    if hasfield(PhysicalUnitsType002, :hr)
-        new_units.hr = 3600.0      # seconds
-    end
-    
-    return new_units
-end
+Base.convert(::Type{ScalesType002}, old::ScalesType001) = _upgrade_scales(ScalesType002(), old)
+Base.convert(::Type{ScalesType003}, old::Union{ScalesType001,ScalesType002}) = _upgrade_scales(ScalesType003(), old)
+JLD2.rconvert(::Type{ScalesType002}, nt::NamedTuple) = _upgrade_scales(ScalesType002(), nt)
+JLD2.rconvert(::Type{ScalesType003}, nt::NamedTuple) = _upgrade_scales(ScalesType003(), nt)
 
-# JLD2.jl rconvert methods for robust loading with field mapping
-# Handle ScalesType001 -> ScalesType002 upgrade using NamedTuple from JLD2
-function JLD2.rconvert(::Type{ScalesType002}, nt::NamedTuple)
-    scale = ScalesType002()
-    
-    # Copy all common fields from NamedTuple to new type
-    common_fields = intersect(keys(nt), fieldnames(ScalesType002))
-    for field in common_fields
-        if hasfield(typeof(nt), field) && hasfield(ScalesType002, field)
-            setfield!(scale, field, getfield(nt, field))
-        end
-    end
-    
-    # Set default values for new fields that don't exist in old type
-    new_fields = setdiff(fieldnames(ScalesType002), keys(nt))
-    for field in new_fields
-        # Set reasonable default values for new fields
-        if field == :erg_g_K
-            setfield!(scale, field, 1.0)
-        elseif field == :keV_cm2
-            setfield!(scale, field, 1.0)
-        elseif field == :Gauss
-            setfield!(scale, field, 1.0)
-        elseif field == :dimensionless
-            setfield!(scale, field, 1.0)
-        elseif field == :rad
-            setfield!(scale, field, 1.0)
-        elseif field == :deg
-            setfield!(scale, field, 180.0 / π)
-        else
-            # For other new fields, set to 1.0 as reasonable default
-            setfield!(scale, field, 1.0)
-        end
-    end
-
-    return scale
-end
-
-# Handle ScalesType{,001,002} -> ScalesType003 upgrade using NamedTuple from JLD2 (loads old mera files)
-function JLD2.rconvert(::Type{ScalesType003}, nt::NamedTuple)
-    scale = ScalesType003()
-
-    # Copy all common fields from NamedTuple to new type
-    common_fields = intersect(keys(nt), fieldnames(ScalesType003))
-    for field in common_fields
-        if hasfield(typeof(nt), field) && hasfield(ScalesType003, field)
-            setfield!(scale, field, getfield(nt, field))
-        end
-    end
-
-    # Set default values for new fields that don't exist in old type
-    new_fields = setdiff(fieldnames(ScalesType003), keys(nt))
-    for field in new_fields
-        field == :nG && continue   # derived from Gauss after the loop (Gauss is guaranteed set by then)
-        if field == :erg_g_K
-            setfield!(scale, field, 1.0)
-        elseif field == :keV_cm2
-            setfield!(scale, field, 1.0)
-        elseif field == :Gauss
-            setfield!(scale, field, 1.0)
-        elseif field == :dimensionless
-            setfield!(scale, field, 1.0)
-        elseif field == :rad
-            setfield!(scale, field, 1.0)
-        elseif field == :deg
-            setfield!(scale, field, 180.0 / π)
-        else
-            # For other new fields, set to 1.0 as reasonable default
-            setfield!(scale, field, 1.0)
-        end
-    end
-
-    # :nG (nanogauss) is new in ScalesType003 — derive it from Gauss (now set) rather than default to 1.0
-    if :nG in new_fields
-        setfield!(scale, :nG, scale.Gauss * 1e9)
-    end
-
-    return scale
-end
-
-# Handle PhysicalUnitsType upgrades if needed
-function JLD2.rconvert(::Type{PhysicalUnitsType001}, nt::NamedTuple)
-    units = PhysicalUnitsType001()
-    
-    # Copy all available fields from NamedTuple
-    for field in intersect(keys(nt), fieldnames(PhysicalUnitsType001))
-        if hasfield(typeof(nt), field) && hasfield(PhysicalUnitsType001, field)
-            setfield!(units, field, getfield(nt, field))
-        end
-    end
-    
-    return units
-end
-
-# Handle PhysicalUnitsType002 conversions from NamedTuple
-function JLD2.rconvert(::Type{PhysicalUnitsType002}, nt::NamedTuple)
-    units = PhysicalUnitsType002()
-    
-    # Copy all available fields from NamedTuple
-    for field in intersect(keys(nt), fieldnames(PhysicalUnitsType002))
-        if hasfield(typeof(nt), field) && hasfield(PhysicalUnitsType002, field)
-            setfield!(units, field, getfield(nt, field))
-        end
-    end
-    
-    # Set default values for missing fields
-    missing_fields = setdiff(fieldnames(PhysicalUnitsType002), keys(nt))
-    for field in missing_fields
-        # Set reasonable defaults for missing physical constants
-        if field == :h
-            setfield!(units, field, 6.62607015e-27)  # Planck constant in erg⋅s
-        elseif field == :hbar
-            setfield!(units, field, 1.054571817e-27)  # Reduced Planck constant
-        elseif field == :sigma_SB
-            setfield!(units, field, 5.670374419e-5)   # Stefan-Boltzmann constant
-        else
-            setfield!(units, field, 1.0)  # Default fallback
-        end
-    end
-
-    return units
-end
+# A constant that the old version did not have is that of today.
+Base.convert(::Type{PhysicalUnitsType002}, old::PhysicalUnitsType001) = _copy_fields!(createconstants(), old)
+JLD2.rconvert(::Type{PhysicalUnitsType002}, nt::NamedTuple) = _copy_fields!(createconstants(), nt)
+JLD2.rconvert(::Type{PhysicalUnitsType001}, nt::NamedTuple) = _copy_fields!(PhysicalUnitsType001(), nt)
 
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
