@@ -194,11 +194,12 @@ the `register_reader!` docstring for its keys). Without them, results still carr
 output and the time, but not the setup.
 
 Two more functions let Mera work on a whole run. `outputs` lists the output numbers in a folder,
-`output_files` names the files of one output:
+`output_files` names the files of one output. Write them once and add them to the call above, as
+`register_reader!(:mycode; ..., outputs=mycode_outputs, output_files=mycode_files)`:
 
 ```julia
-outputs      = path -> [parse(Int, m[1]) for m in match.(r"^snap_(\d+)\.h5$", readdir(path)) if m !== nothing],
-output_files = info -> [joinpath(info.path, "snap_$(lpad(info.output, 3, '0')).h5")],
+mycode_outputs(path) = [parse(Int, m[1]) for m in match.(r"^snap_(\d+)\.h5$", readdir(path)) if m !== nothing]
+mycode_files(info)   = [joinpath(info.path, "snap_$(lpad(info.output, 3, '0')).h5")]
 ```
 
 With them, [`timeseries`](@ref) and [`getmovie`](@ref) find every output, and the folder form of

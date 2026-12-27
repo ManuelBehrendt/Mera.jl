@@ -90,6 +90,7 @@ is wrong rather than an error:
 | the region values `sphere(...)`, `cylinder(...)`, `cuboid(...)` | the part outside the box is dropped; use the shape names above with `periodic=true` |
 | `projection` | still bins onto the box as stored; roll the finished map with `periodic_recenter` (axis-aligned only) |
 | `clumpfind` | a structure crossing a face is found as two |
+| velocities and angular momentum about a centre, such as `:vr_sphere`, `:vϕ_cylinder` or `:lz`, and `face_on`, `edge_on` | the part behind the face counts as if it lay on the far side of the box, so its direction from the centre is wrong |
 
 For projections, roll the finished map with `periodic_recenter`. A whole-pixel shift of an
 axis-aligned map is exactly a translation of the box, so no value changes and no interpolation

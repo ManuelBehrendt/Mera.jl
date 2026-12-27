@@ -327,10 +327,10 @@ for an overlay or a ratio. With `aperture=:square` the two maps are already the 
 
 ```julia
 view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-gas   = projection(hydro, :sd, :Msol_pc2; view...)
-stars = projection(part,  :sd, :Msol_pc2; view...)
-s = matchframe(stars, gas)              # the star map on the gas frame
-ratio = s.maps[:sd] ./ gas.maps[:sd]
+mgas   = projection(gas,  :sd, :Msol_pc2; view...)
+mstars = projection(part, :sd, :Msol_pc2; view...)
+s = matchframe(mstars, mgas)            # the star map on the gas frame
+ratio = s.maps[:sd] ./ mgas.maps[:sd]
 ```
 
 ```@docs; canonical=false

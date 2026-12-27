@@ -228,8 +228,11 @@ what each one means.
 ```julia
 # Create new package
 ] generate MyPackage
+```
 
-# Package structure
+A complete package has this structure:
+
+```
 MyPackage/
 ├── Project.toml       # Package metadata
 ├── src/

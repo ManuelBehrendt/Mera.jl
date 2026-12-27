@@ -157,11 +157,11 @@ Julia 1.10 is the minimum the package supports (`julia = "1.10"` in `Project.tom
 long-term support release and stays in CI so it keeps working. We recommend 1.13: it is the current
 stable release, and the full test suite with real snapshots runs on it. There is no need to switch
 for speed, because Mera is equally fast on 1.10, 1.12 and 1.13 (see [Julia for Simulation
-Analysis](julia_for_simulation_analysis.md)). CI runners have no simulation data, so they exercise
-the data-free tiers: the synthetic-HDF5 reader contracts, the reader registry, the IO layer and the
-mera-file round-trips, while the full suite runs against real snapshots locally, on one
-configuration: **Julia 1.13 on macOS (Apple Silicon)**. The data-backed tier is therefore verified
-on a single platform, not across the whole matrix.
+Analysis](julia_for_simulation_analysis.md)). These runs need no simulation data: the analytic
+conservation oracles, the reader registry, the IO layer and the mera-file round-trips. The tests of
+the public test simulations run on every push too, on Linux with Julia 1.13. The full suite, which
+also reads larger simulations that are not public, runs before each release on one configuration:
+**Julia 1.13 on macOS (Apple Silicon)**.
 
 ## What Mera gives you
 
