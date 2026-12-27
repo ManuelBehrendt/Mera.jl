@@ -1337,7 +1337,7 @@ function _particle_maps(view::_ParticleView, dataobject, selected_vars, units, n
         try
             make()
         catch e
-            _is_quantity(dataobject, v) || rethrow()
+            (e isa InterruptException || !_is_quantity(dataobject, v)) && rethrow()
             push!(failed, v)
             # the message, not only its type: a refusal is mostly a mistake with a known fix
             println("[Mera][projection_particles] Warning: Failed to $what '$v'. Inserting NaN map.\n  ",

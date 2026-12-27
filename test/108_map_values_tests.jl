@@ -233,6 +233,9 @@ using Test, Mera, Random, Statistics
         for v in (:metals, :vx, :σx)
             @test all(isnan, m.maps[v]) && m.maps_mode[v] === :failed
         end
+        add_field(:stopped, (o, d) -> throw(InterruptException()); datatypes=:particles)          # Ctrl-C is no failed map
+        @test_throws InterruptException projection(stars, :stopped; res=4, quiet...)
+        delete_field(:stopped)
     end
 
     @testset "a slab along the line of sight lies about `center`" begin
