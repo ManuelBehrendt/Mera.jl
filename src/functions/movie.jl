@@ -139,6 +139,7 @@ function getmovie(path::String, quantity::Symbol;
         error("getmovie: `$angle_var` is set to $fixed and also driven by " *
               "$(angles === nothing ? "`sweep`" : "`angles`"); drop one.")
 
+    unit, time_unit = _unit_name(quantity, unit), _unit_name(:time, time_unit)      # what the result says
     sel = _timeseries_outputs(path; mera_files=mera_files, outputs=outputs)
     isempty(sel) && error("getmovie: no matching outputs found in \"$path\".")
 

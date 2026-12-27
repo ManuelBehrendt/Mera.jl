@@ -262,6 +262,7 @@ See also [`sfr`](@ref) for the full star-formation history SFR(t).
 function sfr_snapshot(p::PartDataType; windows=[5.0, 10.0, 100.0], time_unit::Symbol=:Myr,
                       mass::Symbol=:auto, mask=[false],
                       eta_sn::Union{Real,Symbol}=:auto, t_sn_delay::Union{Real,Symbol}=:auto)
+    time_unit = _unit_name(:time, time_unit)
     mfield = _sfr_mass_field(p, mass)
     delay = _sfr_sn_delay(p.info, t_sn_delay)
     eta   = _sfr_resolve_eta(p, eta_sn, mfield, delay, "sfr_snapshot")

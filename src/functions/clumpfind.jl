@@ -1206,12 +1206,13 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
     deblend isa PhaseSpaceFoF &&
         throw(ArgumentError("deblend=PhaseSpaceFoF is unsupported: deblending operates on positions " *
                             "only. Use it as the primary finder (clumpfind(obj, PhaseSpaceFoF(...))) instead."))
+    pos_unit, mass_unit = _unit_name(:length, pos_unit), _unit_name(:mass, mass_unit)
     P = _make_points(obj, finder.field; threshold=finder.threshold, threshold_unit=finder.threshold_unit,
                      pos_unit=pos_unit, mass_unit=mass_unit, mask=mask, need_energy=need_b,
                      egrav=egrav, direct_max=direct_max, softening=softening,
                      need_velocity=(finder isa PhaseSpaceFoF))
     meta = (dim=Symbol("3D"), field=finder.field, threshold=finder.threshold,
-            threshold_unit=finder.threshold_unit, linking_length=finder.linking_length,
+            threshold_unit=_unit_name(finder.field, finder.threshold_unit), linking_length=finder.linking_length,
             pos_unit=pos_unit, mass_unit=mass_unit, n_selected=length(P.idx),
             boundedness=boundedness,
             deblend=(deblend isa AbstractFinder ? nameof(typeof(deblend)) : deblend),
@@ -1572,6 +1573,7 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
                    softening::Real=0.0, iterative_unbinding::Bool=false)
     boundedness |= bound_only || iterative_unbinding
     need_b = boundedness
+    pos_unit, mass_unit = _unit_name(:length, pos_unit), _unit_name(:mass, mass_unit)
     ax = Float64[]; ay = Float64[]; az = Float64[]; am = Float64[]; comp = Symbol[]
     names = Symbol[]
     mg = Float64[]; bvx = Float64[]; bvy = Float64[]; bvz = Float64[]; bet = Float64[]; bem = Float64[]
@@ -1815,7 +1817,7 @@ function card_compute(c::ClumpCard, data)
     total = isempty(cat.clumps) ? 0.0 : sum(cl.mass for cl in cat.clumps)
     ReportResultCard(c.label, :clumps, c.kind, :clumps,
                      (nclumps=cat.nclumps, total_mass=total, catalog=cat),
-                     (field=c.field, threshold=c.threshold, unit=c.mass_unit, nclumps=cat.nclumps,
+                     (field=c.field, threshold=c.threshold, unit=cat.meta.mass_unit, nclumps=cat.nclumps,
                       max_mass=isempty(cat.clumps) ? 0.0 : cat.clumps[1].mass))
 end
 

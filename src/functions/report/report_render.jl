@@ -97,16 +97,21 @@ function _render_ascii(r::QuickReport, io::IO)
     println(io, "└─ total $(_human_time(r.cost.total_s)) ───────────────────────────────────────────────────────")
 end
 
-# Mera unit names read as symbols: :Msol_pc2 → "M⊙/pc²", :g_cm3 → "g/cm³", :nH → "cm⁻³", :km_s → "km/s"
-const _UNIT_WORDS = Dict("Msol" => "M⊙", "Msun" => "M⊙", "muG" => "μG", "Gauss" => "G", "Au" => "AU")
+# Mera unit names read as symbols: :Msol_pc2 → "M⊙/pc²", :g_cm3 → "g/cm³", :nH → "cm⁻³", :km_s → "km/s".
+# A number of its own is a negative exponent: :cm_3 → "cm⁻³", :m_2_s_1 → "m⁻² s⁻¹".
+const _UNIT_WORDS = Dict("Msol" => "M⊙", "Msun" => "M⊙", "muG" => "μG", "Gauss" => "G", "Tesla" => "T", "Au" => "AU")
 const _SUPERSCRIPT = Dict('1' => "", '2' => "²", '3' => "³", '4' => "⁴")
+const _NEGATIVE_POWERS = ["⁻¹", "⁻²", "⁻³", "⁻⁴", "⁻⁵", "⁻⁶"]
 function _unit_label(u)
     u === :standard && return "code"
     u === :nH && return "cm⁻³"
     u isa Symbol || return string(u)
+    name = string(u)
+    occursin(r"_[1-6](_|$)", name) &&
+        return strip(replace(name, r"_[1-6](_|$)" => power -> _NEGATIVE_POWERS[parse(Int, power[2])] * " "))
     word(p) = (m = match(r"^(.*?)(\d)$", p); m === nothing ? get(_UNIT_WORDS, p, p) :
                get(_UNIT_WORDS, m[1], m[1]) * get(_SUPERSCRIPT, m[2][1], m[2]))
-    parts = split(string(u), '_')
+    parts = split(name, '_')
     return join(word.(parts), "/")
 end
 

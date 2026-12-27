@@ -162,8 +162,8 @@ end
             @test_throws "already, so :kpc does not apply" projection(obj, v, :kpc; _PC_KW...)
         end
         @test maximum(getvar(gas, :T_rt, :K)) ≈ maximum(getvar(gas, :T, :K))
-        @test_throws "Leave the unit out." getvar(gas, :em_recomb, :cm_3)
-        @test_throws "Leave the unit out." getvar(rt, :Gamma_HI1, :Myr)
+        @test_throws "Leave the unit out, or give :cm_6 or :m_6." getvar(gas, :em_recomb, :cm_3)
+        @test_throws "Leave the unit out, or give :s_1." getvar(rt, :Gamma_HI1, :Myr)
         @test_throws ":Np1_cgs is the photon density" getvar(rt, :Np1, :cm_3)
         @test_throws "no physical unit" getvar(rt, :reducedflux1, :km_s)
         add_unit(:_pc_per_litre, 1e3)

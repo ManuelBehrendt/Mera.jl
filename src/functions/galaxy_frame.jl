@@ -161,7 +161,7 @@ function angmom(dataobject; center=[:bc], range_unit::Symbol=:standard, radius=n
         r, u = radius isa AbstractVector ? (radius[1], Symbol(radius[2])) : (radius, rdefault)
         info  = dataobject.info
         cfrac = collect(float.(center_in_standardnotation(info, collect(Any, center), range_unit)))
-        rfrac = u === :standard ? float(r) : float(r) / getunit(info, u) / dataobject.boxlen
+        rfrac = u === :standard ? float(r) : float(r) / getunit(info, :length, u) / dataobject.boxlen
         src = subregion(src, :sphere, radius=rfrac, center=cfrac,
                         range_unit=:standard, verbose=false)
         length(src.data) > 0 || throw(ArgumentError(

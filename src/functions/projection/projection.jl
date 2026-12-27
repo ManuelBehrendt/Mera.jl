@@ -512,7 +512,7 @@ end
 function _pixsize_code(info, boxlen, res, pxsize)
     (pxsize === nothing || pxsize[1] === missing) && return boxlen / res
     un = (length(pxsize) > 1 && pxsize[2] !== missing && pxsize[2] !== :standard) ?
-         getunit(info, pxsize[2]) : 1.0
+         getunit(info, :length, pxsize[2]) : 1.0
     return float(pxsize[1]) / un
 end
 
@@ -635,6 +635,7 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
         xrange=[missing,missing], yrange=[missing,missing], offset=nothing, offset_unit=nothing,
         mask=[false], verbose::Bool=true)
     info = dataobject.info; boxlen = dataobject.boxlen
+    range_unit = _unit_name(:length, range_unit)                    # the result says it
     ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange), [missing, missing],
                         _as_center(something(center, :bc)); dataranges=dataobject.ranges)
     # all coordinates below are measured from the point that the plane goes through
@@ -666,7 +667,7 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
         0.0
     else
         ou  = offset_unit === nothing ? range_unit : offset_unit
-        cuw = ou === :standard ? 1.0/boxlen : getunit(info, ou)   # as _fov_selection converts fov
+        cuw = ou === :standard ? 1.0/boxlen : getunit(info, :length, ou)   # as _fov_selection converts fov
         float(offset) / cuw
     end
     sel = sel .& (abs.(zcam .- zoff) .<= 0.5 .* csize .* (abs(w[1]) + abs(w[2]) + abs(w[3])))
@@ -783,7 +784,7 @@ function _fov_sphere(obj, rsel, fov_unit, center, split; refine::Int=0, refine_t
     split || return subregion(obj, :sphere, radius=rsel, center=center, range_unit=fov_unit, verbose=false)
     src = subregion(obj, sphere(rsel; center=center, range_unit=fov_unit); split=true,
                     refine=refine, refine_to=refine_to, verbose=false)
-    cuw = fov_unit === :standard ? 1.0/obj.boxlen : getunit(obj.info, fov_unit)
+    cuw = fov_unit === :standard ? 1.0/obj.boxlen : getunit(obj.info, :length, fov_unit)
     src.ranges = first(prepranges(obj.info, _as_center(center), last(_fov_window(obj, rsel, cuw, true)), 0.,
                                   fov_unit, false))
     return src
@@ -806,7 +807,7 @@ function _fov_selection(dataobject, fov, fov_unit::Symbol, aperture::Symbol, cen
                         split::Bool=false; refine::Int=0, refine_to=nothing)
     aperture in (:circle, :square) ||
         throw(ArgumentError("aperture must be :circle or :square, got :$aperture"))
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
 
     # `fov=[wx, wy]` asks for a RECTANGULAR frame: two half-widths in the camera plane. An edge-on
     # disc is a thin strip in a square frame, so most of the pixels are empty sky; independent
@@ -980,7 +981,7 @@ end
 # half-width `half` at which the frame is held (it keeps room for the cells on the edge), both in code
 # units, and the `mask` that is left for the drawing. Shared by `rotation_sequence` and `volumeorbit`.
 function _orbit_source(dataobject, fov, fov_unit::Symbol, aperture::Symbol, center, mask)
-    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    cuw = fov_unit === :standard ? 1.0/dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
     fov_code = fov === nothing ? _mass_radius(dataobject, center, fov_unit) : float(fov) / cuw
     fov_code = min(fov_code, (aperture === :square ? 0.49/sqrt(2) : 0.49) * dataobject.boxlen)
     rsel = fov_code * cuw * (aperture === :square ? sqrt(2) : 1.0)

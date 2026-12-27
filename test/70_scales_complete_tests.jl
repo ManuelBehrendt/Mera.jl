@@ -2,8 +2,8 @@
 #
 # 16 of ScalesType003's 134 fields were declared but never assigned, so they held whatever
 # memory was there — subnormals near 1e-314 that differed between processes. Nothing in Mera
-# read them, but `getunit` resolves a unit with `getfield(scale, unit)`: an unknown name
-# raises FieldError, while these existed and returned garbage SILENTLY. A user converting a
+# read them, but `getunit` finds a unit by its name: an unknown one is an error, while
+# these existed and returned garbage SILENTLY. A user converting a
 # potential with `info.scale.epot` got plausible-looking numbers that were meaningless.
 #
 # Data-free: createscales takes the four RAMSES unit constants directly, so this needs no
@@ -17,6 +17,16 @@
     unit_m = unit_d * unit_l^3
 
     scale = Mera.createscales(unit_l, unit_d, unit_t, unit_m, Mera.createconstants())
+
+    # A new unit is computed from the stored ones (`_COMPUTED_UNITS`) and gets no field: the scales are part of
+    # every Mera file, and older versions cannot open a file with another layout (test 22 counts the fields).
+    @testset "stored and computed units" begin
+        @test propertynames(scale) == (fieldnames(Mera.ScalesType003)..., keys(Mera._COMPUTED_UNITS)...)
+        @test allunique(propertynames(scale))
+        read_unit(s) = s.kpc * s.kg_m3
+        @test @inferred(read_unit(scale)) isa Float64
+        @test_throws "no field" scale.not_a_unit
+    end
 
     @testset "no field holds uninitialized memory" begin
         suspect = Symbol[]
@@ -81,36 +91,41 @@
         units = [
             (1, 0, 0)   => (; lengths..., ones(:lambda_J, :jeans_length_gravity, :r_cylinder, :r_sphere)...),
             (3, 0, 0)   => NamedTuple{Symbol.(keys(lengths), 3)}(values(lengths) .^ 3),
-            (0, 1, 0)   => (; Msol=c.Msol, Msun=c.Msol, Mearth=c.Mearth, Mjupiter=c.Mjupiter, erg_K=1, J_K=1e7,
+            (0, 1, 0)   => (; kg=1e3, Msol=c.Msol, Msun=c.Msol, Mearth=c.Mearth, Mjupiter=c.Mjupiter, erg_K=1, J_K=1e7,
                               ones(:g, :M_J, :jeans_mass_gravity, :jeansmass)...),
             (0, 0, 1)   => (Gyr=1e9c.yr, Myr=1e6c.yr, yr=c.yr, s=1, ms=1e-3, t_ff=1, freefall_time_gravity=1),
-            (-3, 1, 0)  => (Msol_pc3=c.Msol / c.pc^3, Msun_pc3=c.Msol / c.pc^3, g_cm3=1, nH=c.mH / X, n_e=c.mH / X,
+            (-3, 1, 0)  => (Msol_pc3=c.Msol / c.pc^3, Msun_pc3=c.Msol / c.pc^3, g_cm3=1, kg_m3=1e-3, nH=c.mH / X, n_e=c.mH / X,
                             erg_cm3_K=1, J_m3_K=10),
-            (-2, 1, 0)  => (Msol_pc2=c.Msol / c.pc^2, Msun_pc2=c.Msol / c.pc^2, g_cm2=1, atoms_cm2=c.mH, NH_cm2=c.mH / X),
-            (-3, 0, 0)  => (cm_3=1, pc_3=c.pc^-3),
+            (-2, 1, 0)  => (Msol_pc2=c.Msol / c.pc^2, Msun_pc2=c.Msol / c.pc^2, g_cm2=1, kg_m2=0.1, atoms_cm2=c.mH, NH_cm2=c.mH / X),
+            (-3, 0, 0)  => (cm_3=1, m_3=1e-6, pc_3=c.pc^-3),
+            (-6, 0, 0)  => (cm_6=1, m_6=1e-12),
+            (0, 0, -1)  => (s_1=1,),
+            (-2, 0, -1) => (cm_2_s_1=1, m_2_s_1=1e-4),
+            (-3, 0, -1) => (cm_3_s_1=1, m_3_s_1=1e-6),
+            (2, 0, -1)  => (cm2_s=1, m2_s=1e4),
             (1, 0, -1)  => (km_s=1e5, m_s=1e2, cm_s=1, v_esc=1, escape_speed=1),
             (1, 0, -2)  => (; cm_s2=1, m_s2=1e2, km_s2=1e5, pc_Myr2=c.pc / (1e6c.yr)^2, ones(:ax, :ay, :az, :a_mag,
                               :a_magnitude, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere)...),
-            (1, 1, -2)  => (dyne=1, Fg=1),
-            (2, 1, -2)  => (; eV=c.eV, keV=1e3c.eV, MeV=1e6c.eV, ones(:erg, :erg_cell, :ekin, :etherm,
+            (1, 1, -2)  => (dyne=1, N=1e5, Fg=1),
+            (2, 1, -2)  => (; J=1e7, eV=c.eV, keV=1e3c.eV, MeV=1e6c.eV, ones(:erg, :erg_cell, :ekin, :etherm,
                               :total_binding_energy, :gravitational_work)...),
-            (2, 0, -2)  => (erg_g=1, J_kg=1e4, km2_s2=1e10, epot=1, specific_gravitational_energy=1, T_mu=K, K_mu=K, T=K * X, K=K * X),
-            (-1, 1, -2) => (; p_kB=c.kB, K_cm3=c.kB, ones(:Ba, :g_cm_s2, :g_cms2, :u_grav, :gravitational_energy_density,
+            (2, 0, -2)  => (erg_g=1, J_kg=1e4, km2_s2=1e10, m2_s2=1e4, cm2_s2=1, epot=1, specific_gravitational_energy=1, T_mu=K, K_mu=K, T=K * X, K=K * X),
+            (-1, 1, -2) => (; Pa=10, J_m3=10, p_kB=c.kB, K_cm3=c.kB, ones(:erg_cm3, :Ba, :g_cm_s2, :g_cms2, :u_grav, :gravitational_energy_density,
                               :gravitational_binding_energy)...),
             (2, 1, -1)  => (g_cm2_s=1, J_s=1e7, kg_m2_s=1e7),
             (-1//2, 1//2, -1) => (Gauss=B, muG=1e-6B, microG=1e-6B, nG=1e-9B, Tesla=1e4B),
-            (2, 1, -3)  => (erg_s=1, Lsol=c.Lsol, Lsun=c.Lsol),
+            (2, 1, -3)  => (erg_s=1, W=1e7, Lsol=c.Lsol, Lsun=c.Lsol),
             (2, 0, -3)  => (erg_g_s=1,),
             (-1, 1, -3) => (erg_cm3_s=1,),
             (0, 1, -3)  => (erg_cm2_s=1,),
             (0, 1, -2)  => (Jy=1e-23, mJy=1e-26, microJy=1e-29),
             (0, 0, -2)  => (s_2=1, poisson_source=1),
-            (0, 0, 0)   => (; deg=π / 180, kB_per_particle=c.k_B, ones(:rad, :ϕ, :dimensionless, :alpha_vir, :erg_g_K, :keV_cm2,
+            (0, 0, 0)   => (; deg=π / 180, kB_per_particle=c.k_B, J_kg_K=1e4, ones(:rad, :ϕ, :dimensionless, :alpha_vir, :erg_g_K, :keV_cm2,
                               :virial_parameter_local, :delta_rho, :gravitational_redshift)...),
         ]
         sizes = Dict(name => size / (unit_l^l * unit_m^float(m) * unit_t^t) for ((l, m, t), group) in units for (name, size) in pairs(group))
-        @test isempty(symdiff(keys(sizes), fieldnames(typeof(scale))))
-        @test isempty([name => getfield(scale, name) * size for (name, size) in sizes if !(getfield(scale, name) * size ≈ 1)])
+        @test isempty(symdiff(keys(sizes), propertynames(scale)))
+        @test isempty([name => getproperty(scale, name) * size for (name, size) in sizes if !(getproperty(scale, name) * size ≈ 1)])
     end
 
     @testset "getunit rejects an impossible factor" begin
@@ -152,9 +167,9 @@ end
             partner = m.captures[1] * m.captures[2]
             partner in names || continue
             pairs += 1
-            @test getfield(s, Symbol(nm)) ≈ 1 / getfield(s, Symbol(partner)) rtol=1e-12
+            @test getproperty(s, Symbol(nm)) ≈ 1 / getproperty(s, Symbol(partner)) rtol=1e-12
         end
-        @test pairs >= 2                                 # cm_3/cm3 and pc_3/pc3 at least
+        @test pairs >= 3                                 # cm_3/cm3, m_3/m3 and pc_3/pc3 at least
     end
 end
 
@@ -169,7 +184,7 @@ end
     err = try; getunit(info, :pc_e3); "no error"; catch e; sprint(showerror, e); end
     @test occursin("is not a known unit", err)
     @test occursin("Did you mean", err) && occursin(":pc3", err)
-    @test occursin("underscore", err)              # the _3 vs 3 convention, named
+    @test occursin(":pc3 is pc³ but :pc_3 is pc⁻³", err)     # the trap in the names
     # a real unit still resolves
     @test getunit(info, :pc3) ≈ info.scale.pc3
 end
@@ -220,9 +235,9 @@ _dimcheck_stub(info) = _DimCheckStub(info)
     @test Mera._check_unit_dimension(nothing, :pc3) === nothing
     @test Mera._check_unit_dimension(:volume, :a_unit_that_does_not_exist) === nothing
 
-    # THE CHECK STAYS OUT OF getunit. getunit is also asked for factors that belong to no
-    # quantity (pixel sizes, ranges, weights), so it must stay permissive. The check runs at the
-    # callers instead: getvar, and the start of projection (tested in 06_projections.jl).
+    # `getunit` without a quantity cannot check, so it stays permissive. The check runs where a quantity meets
+    # its unit: getunit(info, quantity, unit), getvar, and the start of projection (tested in 06_projections.jl).
+    @test_throws ArgumentError getunit(info, :rho, :Msol_pc2)
     @test getunit(info, :Msol_pc2) ≈ info.scale.Msol_pc2
     @test Mera.getunit(_dimcheck_stub(info), :rho, [:rho], [:Msol_pc2]) ≈ info.scale.Msol_pc2
 

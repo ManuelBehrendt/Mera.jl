@@ -251,10 +251,10 @@ function card_compute(c::ProjectionCard, data)
     z = p.maps[c.var]
     # projection extent is code length → the length unit picked for the run (kpc for a galaxy)
     lu = _display_units(data.info).length
-    extent = collect(Float64, p.extent) .* getfield(data.scale, lu[1])
+    extent = collect(Float64, p.extent) .* getunit(data.info, lu[1])
     ReportResultCard(c.label, :map, c.kind, :projection,
                      (z=Float64.(z), extent=extent, pixsize=p.pixsize),
-                     (var=c.var, unit=c.unit, weight=c.weight, res=size(z, 1), direction=c.direction,
+                     (var=c.var, unit=p.maps_unit[c.var], weight=c.weight, res=size(z, 1), direction=c.direction,
                       range_unit=c.range_unit, vrange=_finite_extrema(z), length_unit=lu[2]))
 end
 
@@ -264,7 +264,7 @@ function card_compute(c::PhaseCard, data)
     ReportResultCard(c.label, :phase, c.kind, :phase,
                      (H=Float64.(h.H), xedges=collect(h.xedges), yedges=collect(h.yedges)),
                      (xvar=c.xvar, yvar=c.yvar, weight=c.weight, nbins=collect(c.nbins),
-                      xunit=c.xunit, yunit=c.yunit, xscale=c.xscale, yscale=c.yscale))
+                      xunit=h.xunit, yunit=h.yunit, xscale=c.xscale, yscale=c.yscale))
 end
 
 function card_compute(c::ProfileCard, data)
@@ -274,22 +274,23 @@ function card_compute(c::ProfileCard, data)
     ReportResultCard(c.label, :profile, c.kind, :profile,
                      (x=collect(res.x), y=collect(y), count=collect(res.count)),
                      (xvar=c.xvar, yvar=c.yvar, weight=c.weight, nbins=c.nbins, geometry=c.geometry,
-                      unit=c.unit, xunit=c.xunit, yscale=c.yscale, yrange=_finite_extrema(y)))
+                      unit=res.unit, xunit=res.xunit, yscale=c.yscale, yrange=_finite_extrema(y)))
 end
 
 function card_compute(c::ScalarCard, data)
-    vals = getvar(data, c.var, c.unit)
+    unit = _unit_name(c.var, c.unit)
+    vals = getvar(data, c.var, unit)
     v = c.mask === nothing ? vals : vals[c.mask(data)]
     reduced = c.reduce === :sum     ? sum(v; init=0.0) :
               c.reduce === :mean    ? Statistics.mean(v) :
               c.reduce === :extrema ? _finite_extrema(v) : length(v)
     if c.fraction
         total = c.reduce === :count       ? length(vals) :
-                c.relative_to === nothing ? sum(vals; init=0.0) : sum(getvar(data, c.relative_to, c.unit); init=0.0)
+                c.relative_to === nothing ? sum(vals; init=0.0) : sum(getvar(data, c.relative_to, unit); init=0.0)
         reduced = reduced / total
     end
     ReportResultCard(c.label, :scalar, c.kind, :scalar, reduced,
-                     (var=c.var, reduce=c.reduce, unit=c.fraction ? :fraction : c.unit,
+                     (var=c.var, reduce=c.reduce, unit=c.fraction ? :fraction : unit,
                       fraction=c.fraction))
 end
 

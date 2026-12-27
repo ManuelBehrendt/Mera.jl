@@ -412,6 +412,43 @@ mutable struct ScalesType003
    ScalesType003() = new()
 end
 
+# Units that are computed from the stored ones, `info.scale.kg_m3` like `info.scale.g_cm3`. They are no fields:
+# the scales are part of every Mera file, and older versions cannot open a file with a changed layout.
+const _COMPUTED_UNITS = (
+    # SI
+    kg       = s -> s.g / 1e3,
+    kg_m3    = s -> s.g_cm3 * 1e3,
+    kg_m2    = s -> s.g_cm2 * 10,
+    m_3      = s -> s.cm_3 * 1e6,             # m⁻³, a number density
+    m2_s     = s -> s.m * s.m_s,              # specific angular momentum
+    m2_s2    = s -> s.m_s^2,                  # squared velocity
+    Pa       = s -> s.Ba / 10,
+    J        = s -> s.erg / 1e7,
+    J_m3     = s -> s.Ba / 10,                # energy density
+    J_kg_K   = s -> s.erg_g_K / 1e4,          # specific entropy
+    N        = s -> s.dyne / 1e5,
+    W        = s -> s.erg_s / 1e7,
+    # their partners in cgs that are not stored
+    cm2_s    = s -> s.cm * s.cm_s,
+    cm2_s2   = s -> s.cm_s^2,
+    erg_cm3  = s -> s.Ba,
+    # rates and photon fluxes: s⁻¹, cm⁻² s⁻¹, cm⁻³ s⁻¹ and cm⁻⁶ (emission measure per length)
+    s_1      = s -> 1 / s.s,
+    cm_2_s_1 = s -> 1 / (s.cm^2 * s.s),
+    m_2_s_1  = s -> 1 / (s.m^2 * s.s),
+    cm_3_s_1 = s -> s.cm_3 / s.s,
+    m_3_s_1  = s -> s.m_3 / s.s,
+    cm_6     = s -> s.cm_3^2,
+    m_6      = s -> s.m_3^2,
+)
+
+Base.propertynames(::ScalesType003) = (fieldnames(ScalesType003)..., keys(_COMPUTED_UNITS)...)
+
+function Base.getproperty(scale::ScalesType003, unit::Symbol)
+    haskey(_COMPUTED_UNITS, unit) || return getfield(scale, unit)
+    return _COMPUTED_UNITS[unit](scale)::Float64
+end
+
 """
 Mutable Struct: Legacy unit-scale layout, retained so older mera/JLD2 files still load
 

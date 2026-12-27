@@ -1,11 +1,5 @@
 # Numbers for a whole object or selection: total mass, centre of mass, mean velocity, statistics
 
-# The factor of a unit. One that does not fit the quantity, such as a mass in :km_s, is an error.
-function _total_unit(info::InfoType, quantity::Symbol, unit::Symbol)
-    unit === :standard || _check_unit_dimension(quantity, unit)
-    return getunit(info, unit)
-end
-
 """
     msum(data, unit::Symbol=:standard; mask=[false]) -> Float64
 
@@ -38,7 +32,7 @@ julia> msum(gas, :Msol; mask=getvar(gas, :T, :K) .< 1e4)       # the cold gas
 See also [`center_of_mass`](@ref), [`subregion`](@ref), [`getvar`](@ref).
 """
 function msum(dataobject::ContainMassDataSetType; unit::Symbol=:standard, mask::MaskType=[false])
-    return sum(getvar(dataobject, :mass; mask)) * _total_unit(dataobject.info, :mass, unit)
+    return sum(getvar(dataobject, :mass; mask)) * getunit(dataobject.info, :mass, unit)
 end
 
 msum(dataobject::ContainMassDataSetType, unit::Symbol; mask::MaskType=[false]) = msum(dataobject; unit, mask)
@@ -108,7 +102,7 @@ function center_of_mass(dataobject::ContainMassDataSetType; unit::Symbol=:standa
     data = getvar(dataobject, [:mass, :x, :y, :z]; mask)
     m = data[:mass]; total_mass = sum(m)
     total_mass > 0 || error("center_of_mass: total mass is zero (empty selection or all-zero masses)")
-    factor = _total_unit(dataobject.info, :x, unit)
+    factor = getunit(dataobject.info, :length, unit)
     return map((:x, :y, :z), _periodic_flags(periodic)) do axis, wraps
         x = data[axis]
         mean_x = wraps ? _com_circular(x, m, dataobject.boxlen, total_mass) : sum(x .* m) / total_mass
@@ -129,7 +123,7 @@ function center_of_mass(dataobjects::AbstractVector{<:ContainMassDataSetType}; u
         moment = moment .+ map(axis -> sum(data[axis] .* data[:mass]), (:x, :y, :z))
     end
     total_mass > 0 || error("center_of_mass: total mass is zero (empty selection or all-zero masses)")
-    return moment ./ total_mass .* _total_unit(first(dataobjects).info, :x, unit)
+    return moment ./ total_mass .* getunit(first(dataobjects).info, :length, unit)
 end
 
 center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask::MaskType=[false], periodic=false) =
@@ -204,7 +198,7 @@ function bulk_velocity(dataobject::ContainMassDataSetType; unit::Symbol=:standar
     weighting in (:mass, :volume, :no) || error("bulk_velocity: weighting=:$weighting is not recognised. " *
         "Use :mass (default), :volume (cells only) or :no for an unweighted mean.")
     components = (:vx, :vy, :vz)
-    factor = _total_unit(dataobject.info, :vx, unit)
+    factor = getunit(dataobject.info, :velocity, unit)
     # one getvar for all quantities: a mask then selects the rows of the table once, not four times
     data = getvar(dataobject, weighting === :no ? [components...] : [weighting, components...]; mask)
     weighting === :no && return map(v -> mean(data[v]) * factor, components)

@@ -1074,7 +1074,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         src, win, fov_code, rsel = _fov_selection(premasked, fov, fov_unit, aperture, center)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
-                                                    getunit(dataobject.info, fov_unit))
+                                                    getunit(dataobject.info, :length, fov_unit))
         m = create_projection(src, vars; parttypes=parttypes, units=units, lmax=lmax, res=res,
                               pxsize=pxsize, mask=inner_mask, direction=direction, los=los, up=up,
                               theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
@@ -1104,7 +1104,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         if length(pxsize) != 1
             if !(pxsize[2] === missing) 
                 if pxsize[2] != :standard 
-                    px_unit = getunit(dataobject.info, pxsize[2])
+                    px_unit = getunit(dataobject.info, :length, pxsize[2])
                 end
             end
         end
@@ -1234,7 +1234,7 @@ function _particle_slab(info, thickness, thickness_unit, offset, offset_unit, ra
     thickness > 0 || throw(ArgumentError(
         "projection: `thickness` must be positive; a slab without a depth through point particles is " *
         "empty by construction. Got $thickness"))
-    code(length, unit) = (unit = something(unit, range_unit); unit === :standard ? length * info.boxlen : length / getunit(info, unit))
+    code(length, unit) = (unit = something(unit, range_unit); unit === :standard ? length * info.boxlen : length / getunit(info, :length, unit))
     return (offset=float(code(something(offset, 0.0), offset_unit)), depth=float(code(thickness, thickness_unit)))
 end
 

@@ -81,8 +81,7 @@ function viewfields(object::ScalesType003)
     printstyled("[Mera]: Fields to scale from user/code units to selected units\n", bold=true, color=:normal)
     printstyled("=======================================================================\n", bold=true, color=:normal)
     for i=list_field
-        #fname = fieldname(field, i)
-        println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+        println(i, "\t= ", getproperty(object, i))
     end
     println()
     return

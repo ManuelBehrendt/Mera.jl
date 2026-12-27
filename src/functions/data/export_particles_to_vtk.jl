@@ -24,6 +24,8 @@ function export_vtk(
     printtime("", verbose)
     scalars_unit = _one_unit_each(scalars, scalars_unit, "export_vtk")
     export_vector = !any(ismissing, vector)
+    positions_unit = _unit_name(:length, positions_unit)
+    export_vector && (vector_unit = _unit_name(first(vector), vector_unit))
     total = length(dataobject.data)
     n     = min(total, max_particles)
     n > 0 || error("[Mera]: there are no particles to export.")

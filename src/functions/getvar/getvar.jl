@@ -212,8 +212,9 @@ prints the list of quantities; the formulas are on the Computation Reference pag
   [`getgravity`](@ref), `getrt` or [`getclumps`](@ref), or a selection made from one.
 - `var`, `vars`: one quantity, or several.
 - `unit`, `units`: the unit of the result, one for all or one per quantity, e.g. `:Msol`,
-  `:km_s`, `:K`, `:g_cm3`. `:standard` (the default) means code units. They can also be given as
-  the keywords `unit` and `units`.
+  `:km_s`, `:K`, `:g_cm3`. `:SI` and `:cgs` give each quantity in its unit of that system.
+  `:standard` (the default) means code units. They can also be given as the keywords `unit` and
+  `units`.
 - `gas`: for gravity energies and forces, and for the RT rates that need the gas state, the hydro
   object of the same cells; see the notes below. The two objects can be given in either order.
 
@@ -251,7 +252,15 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     A unit of another kind, such as `:km_s` for `:T`, is an error. A squared velocity (`:v2`,
     `:vx2`, …) takes the unit of a velocity, `:km_s` for km²/s², or a squared one, `:km2_s2` for
     the same. Quantities of the radiative transfer that are in a physical unit already (`:n_HII` in
-    cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit and accept only its name.
+    cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit; they accept its name and
+    that of its partner in SI (`:m_3`, `:J_m3`).
+
+!!! note "SI and cgs units"
+    `:SI` and `:cgs` work in every Mera function that takes a unit, for the results as for the
+    ranges and centres you give (`range_unit=:SI`, a length, is metres). `:rho` is then in kg/m³ or
+    g/cm³, `:p` in Pa or Ba, `:bmag` in T or G, and a pure number such as `:mach` stays as it is.
+    `getunit(info, :rho, :SI; uname=true)` gives the factor and the name of the unit. A quantity
+    whose unit Mera does not know, such as a field of yours, needs the name of a unit.
 
 !!! note "`:mass` and `:volume` count only the part inside a region"
     A selection made with a region value, `subregion(gas, sphere(10))`, stores for each cell the
@@ -286,6 +295,8 @@ julia> d = getvar(gas, [:mass, :T], [:Msol, :K]);        # several quantities
 julia> d[:T]
 
 julia> getvar(gas, [:vx, :vy, :vz], :km_s);              # the same unit for all
+
+julia> getvar(gas, [:rho, :vx, :T], :SI);                # kg/m³, m/s and K
 
 julia> getvar(gas, :vϕ_cylinder, :km_s; center=[:bc], vcenter=:auto)   # rotation about the centre
 
@@ -356,7 +367,7 @@ function center_in_standardnotation(info::InfoType, center::CenterType, center_u
     center = _as_center(center)
     length(center) == 1 && _is_middle(center[1]) && return [0.5, 0.5, 0.5]
     _is_position(center) || error("[Mera]: center must be [:bc] or a 3-element [x, y, z], not $center.")
-    fraction(c) = center_unit === :standard ? c : c / getunit(info, center_unit) / info.boxlen
+    fraction(c) = center_unit === :standard ? c : c / getunit(info, :length, center_unit) / info.boxlen
     return Float64[_is_middle(c) ? 0.5 : fraction(c) for c in center]
 end
 
@@ -472,7 +483,7 @@ the centre-relative extent (`proj.cextent`). Equivalent to `proj.extent .* proj.
 """
 function getextent(proj::DataMapsType, unit::Symbol=:standard; center::Bool=false)
     e = center ? proj.cextent : proj.extent
-    return e .* getunit(proj.info, unit)
+    return e .* getunit(proj.info, :length, unit)
 end
 
 
@@ -529,7 +540,7 @@ function getextent( dataobject::DataSetType;
     selected_unit = 1. # :standard
     conv = 1. # :standard, variable used to convert to standard units
     if center_unit != :standard
-        selected_unit = getunit(dataobject.info, center_unit)
+        selected_unit = getunit(dataobject.info, :length, center_unit)
         conv = dataobject.boxlen * selected_unit
     end
 
@@ -538,7 +549,7 @@ function getextent( dataobject::DataSetType;
     center = center ./ conv
 
 
-    selected_unit = getunit(dataobject.info, unit)
+    selected_unit = getunit(dataobject.info, :length, unit)
     xmin = ( range[1] - center[1] ) * boxlen * selected_unit
     xmax = ( range[2] - center[1] ) * boxlen * selected_unit
     ymin = ( range[3] - center[2] ) * boxlen * selected_unit

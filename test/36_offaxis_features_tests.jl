@@ -22,7 +22,7 @@ maps_mode_of(m, v) = m.maps_mode[v]
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (10.,1.), :linear, 5)   # reversed (count path)
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (5.,5.),  :linear, 5)   # lo == hi (count path)
     @test_throws ArgumentError Mera._bin_edges([1.,2,3], (1.,Inf), :linear, 5)   # non-finite explicit range
-    @test_throws ArgumentError Mera._resolve_binsize(-1.0, nothing, :standard, :linear)  # negative binsize
+    @test_throws ArgumentError Mera._resolve_binsize(-1.0, nothing, :r, :standard, :linear)  # negative binsize
     # non-finite DATA is dropped (not a crash) on the auto-range path
     e = Mera._bin_edges([1.0, NaN, 3.0, Inf], nothing, :linear, 4)
     @test length(e) == 5 && first(e) ≈ 1.0 && last(e) ≈ 3.0

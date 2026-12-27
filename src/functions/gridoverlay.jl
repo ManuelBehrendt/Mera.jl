@@ -70,7 +70,7 @@ function gridoverlay(dataobject; level=:max, direction::Symbol=:z,
     any(sel) || return (segments=NTuple{4,Float64}[], extent=Float64[], level=L)
 
     cs  = dataobject.boxlen / 2^L                             # cell size (code length)
-    fac = unit === :standard ? 1.0 : getunit(dataobject.info, unit)
+    fac = getunit(dataobject.info, :length, unit)
     edges = Set{NTuple{4,Float64}}()
 
     if !offaxis

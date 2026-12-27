@@ -61,7 +61,7 @@ end
 function _exportset(m::DataMapsType; length_unit::Symbol=:standard)
     names = collect(keys(m.maps))
     isempty(names) && throw(ArgumentError("the projection holds no maps"))
-    f = _lenfac(m.info.scale, length_unit)
+    f, length_unit = getunit(m.info, :length, length_unit; uname=true)
     arrays = OrderedDict{String,AbstractArray}(string(k) => m.maps[k] for k in names)
     units = OrderedDict{String,String}(string(k) => string(m.maps_unit[k])
                                        for k in names if haskey(m.maps_unit, k))
@@ -119,9 +119,12 @@ function _exportset(nt::NamedTuple; kwargs...)
         for k in ("sum", "cumsum")
             summed_in === nothing || !haskey(arrays, k) || (units[k] = summed_in)
         end
-        if (u = unit_of(:unit)) !== nothing && get(nt, :yvar, nothing) !== nothing
+        if has(:unit) && get(nt, :yvar, nothing) !== nothing
             for k in keys(arrays)
-                last(split(k, '.')) in _PROFILE_STATS && (units[k] = u)
+                parts = split(k, '.')                        # "mean", or "fields.rho.mean" for several fields
+                last(parts) in _PROFILE_STATS || continue
+                # several fields have one unit for all, or one for each
+                units[k] = string(nt.unit isa Symbol ? nt.unit : nt.unit[findfirst(==(Symbol(parts[2])), nt.yvar)])
             end
         end
         # the quantile levels describe the `quantiles` columns; they are not per-bin data
@@ -228,19 +231,20 @@ function _exportset_rows(data::DataSetType, vars, units)
                       attrs, String[], nothing, "", data.info)
 end
 
-# `units` as one unit per name, in the order of `names`; what is not given is in code units
+# The unit of each name, in the order of `names`. `units` is one for all, a list, or a unit by name; what is
+# not given is in code units.
 function _export_unit_names(names, units)
-    units === nothing && return fill(:standard, length(names))
-    units isa Union{Symbol,AbstractString} && length(names) == 1 && return [Symbol(units)]
     if units isa Union{NamedTuple,AbstractDict}
         given = Dict(Symbol(k) => Symbol(v) for (k, v) in pairs(units))
         odd = setdiff(keys(given), names)
         isempty(odd) || throw(ArgumentError("units names $(join(odd, ", ")), which is not written; written are $(join(names, ", "))"))
-        return [get(given, n, :standard) for n in names]
+        units = [get(given, n, :standard) for n in names]
+    elseif units isa Union{Nothing,Symbol,AbstractString}
+        units = fill(Symbol(something(units, :standard)), length(names))
     end
     (units isa AbstractVector || units isa Tuple) && length(units) == length(names) ||
         throw(ArgumentError("give one unit for each of $(join(names, ", "))"))
-    return Symbol.(collect(units))
+    return Symbol[_unit_name(n, Symbol(u)) for (n, u) in zip(names, units)]
 end
 
 # `units` for arrays that do not know theirs: a label, nothing is converted
@@ -553,9 +557,9 @@ file holds plain arrays; the sidecar holds the provenance, the units and the env
   `:fits`; `:auto` takes it from the extension.
 - `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The
   coordinates (pixel centres, bin edges) are always kept. For loaded data: the quantities to write.
-- `units = nothing`: for loaded data, the unit of each of `vars`, as a list in the same order or by
-  name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples,
-  which do not know their units, the label to write; nothing is converted.
+- `units = nothing`: for loaded data, the units of `vars`: one for all, such as `:SI`, a list in the
+  same order, or by name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays
+  and NamedTuples, which do not know their units, the label to write; nothing is converted.
 - `source = nothing`: the data object or `InfoType` the result was computed from. Needed for
   arrays, numbers and timeseries tables, which do not carry it; a map, profile, phase or pdf
   carries it already.

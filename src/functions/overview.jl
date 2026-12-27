@@ -832,13 +832,14 @@ end
 #                        to seconds (CGS) since code-unit time is not meaningful
 #                        for a cosmological snapshot.
 function _gettime(info::InfoType, unit::Symbol)
+    unit = _unit_name(:time, unit)
     if iscosmological(info)
         age_gyr = cosmology(info).age_Gyr
         unit === :Gyr && return age_gyr
         unit === :Myr && return age_gyr * 1.0e3
         unit === :yr  && return age_gyr * 1.0e9
         (unit === :s || unit === :standard) && return age_gyr * 1.0e9 * info.constants.yr
-        error("gettime: unit :$unit not supported for cosmological runs (use :Gyr, :Myr, :yr, :s).")
+        error("gettime: unit :$unit not supported for cosmological runs (use :Gyr, :Myr, :yr, :s, :SI, :cgs).")
     else
         return info.time * getunit(info, unit)
     end

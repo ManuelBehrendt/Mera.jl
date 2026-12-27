@@ -179,7 +179,7 @@ function _norm_frame(obj, center, range_unit)
     center = _as_center(center)
     c = prepboxcenter(obj.info, range_unit, center)
     tonorm(v) = range_unit === :standard ? Float64(v) :
-                Float64(v) / (obj.boxlen * getunit(obj.info, range_unit))
+                Float64(v) / (obj.boxlen * getunit(obj.info, :length, range_unit))
     return Float64[tonorm(c[1]), tonorm(c[2]), tonorm(c[3])], tonorm
 end
 
@@ -655,7 +655,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # target child size in the normalised [0,1] frame (same frame as cellsize = 1/2^level)
     tnorm = refine_to === nothing ? nothing :
             refine_to isa AbstractVector ?
-                Float64(refine_to[1]) / getunit(obj.info, Symbol(refine_to[2])) / obj.boxlen :
+                Float64(refine_to[1]) / getunit(obj.info, :length, Symbol(refine_to[2])) / obj.boxlen :
                 Float64(refine_to) / obj.boxlen
     tnorm !== nothing && tnorm <= 0 && error("subregion: `refine_to` must be a positive length.")
     cellfrac, contains = _prepare(region, obj; nsub=nsub)

@@ -393,7 +393,8 @@ be projected.
   `:vlos` and `:σlos`.
 - `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard`
   means code units. They can also be given as the keywords `unit` and `units`. A single `unit`
-  applies to every quantity, so give one per quantity when they differ. A unit must have the
+  applies to every quantity, so give one per quantity when they differ, or `:SI` or `:cgs`, which
+  stand for the unit of each quantity in that system (kg/m² for `:sd`). A unit must have the
   dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`,
   a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as
   [`getvar`](@ref), before any work.
@@ -621,7 +622,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                               refine=refine, refine_to=refine_to)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = _rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
-                                                     getunit(dataobject.info, fov_unit)) +
+                                                     getunit(dataobject.info, :length, fov_unit)) +
                    _fov_margin(dataobject, src, premasked !== dataobject, _rsel, fov_unit, center)
         m = projection(src, vars; units=units, lmax=lmax, res=res, pxsize=pxsize, mask=inner_mask,
                        direction=direction, los=los, up=up, theta=theta, phi=phi,
@@ -684,7 +685,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         if length(pxsize) != 1
             if !(pxsize[2] === missing) 
                 if pxsize[2] != :standard 
-                    px_unit = getunit(dataobject.info, pxsize[2])
+                    px_unit = getunit(dataobject.info, :length, pxsize[2])
                 end
             end
         end
@@ -700,7 +701,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         if length(weighting) != 1
             if !(weighting[2] === missing) 
                 if weighting[2] != :standard 
-                    weight_scale = getunit(dataobject.info, weighting[2])
+                    weight_scale = getunit(dataobject.info, _unit_name(weighting[1], weighting[2]))
                 end
             end
         end
@@ -1016,7 +1017,7 @@ _angmom_vector(dataobject, center, range_unit, angmom_radius; kwargs...) =
     angmom(dataobject; center=center, range_unit=range_unit, radius=angmom_radius, kwargs...)
 
 function _depth_window(depth, depth_unit::Symbol, info, boxlen)
-    cuw = depth_unit === :standard ? 1.0 / boxlen : getunit(info, depth_unit)
+    cuw = depth_unit === :standard ? 1.0 / boxlen : getunit(info, :length, depth_unit)
     if depth isa Real
         depth > 0 || throw(ArgumentError("depth must be positive when given as a half-width, got $depth"))
         h = float(depth) / cuw

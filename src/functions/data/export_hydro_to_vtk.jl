@@ -122,6 +122,8 @@ function export_vtk(
     printtime("", verbose)
     scalars_unit = _one_unit_each(scalars, scalars_unit, "export_vtk")
     export_vector = !any(ismissing, vector)
+    positions_unit = _unit_name(:length, positions_unit)
+    export_vector && (vector_unit = _unit_name(first(vector), vector_unit))
     folder = dirname(outprefix)
     isempty(folder) || mkpath(folder)
 
@@ -135,7 +137,7 @@ function export_vtk(
     verbose && println("Processing levels: $levels")
     average && verbose && println("Will interpolate levels $(filter(>(lmax), all_levels)) down to $lmax")
 
-    boxlen = dataobject.boxlen * getunit(dataobject.info, positions_unit)       # in the unit of the positions
+    boxlen = dataobject.boxlen * getunit(dataobject.info, :length, positions_unit)       # in the unit of the positions
     scalar_files, vector_files = String[], String[]
     written = Tuple{String,OrderedDict{String,Any}}[]                           # what each file holds, for the sidecars
     for L in levels

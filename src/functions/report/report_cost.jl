@@ -48,7 +48,7 @@ function _card_res(c::ProjectionCard, info=nothing)
     u = length(c.pxsize) > 1 ? c.pxsize[2] : :standard
     (v isa Real && v > 0) || return c.res
     f = try
-        getunit(info, u)
+        getunit(info, :length, u)
     catch
         return c.res
     end

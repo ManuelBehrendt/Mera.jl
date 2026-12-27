@@ -106,7 +106,7 @@ function Base.show(io::IO, m::VolumeRenderType)
     m.supersample > 1 && print(io, ", supersample ", m.supersample)
 end
 
-getextent(m::VolumeRenderType, unit::Symbol=:standard) = m.extent .* getunit(m.info, unit)
+getextent(m::VolumeRenderType, unit::Symbol=:standard) = m.extent .* getunit(m.info, :length, unit)
 
 # ------------------------------------------------------------------------------------
 #  The look
@@ -219,6 +219,7 @@ function volumelook(dataobject::HydroDataType, quantity::Symbol; unit::Symbol=:s
     if quantity === :vlos && scale === :log
         throw(ArgumentError("volumelook: :vlos is signed, so it needs scale=:linear"))
     end
+    unit = _unit_name(quantity, unit)
     # :vlos depends on the camera; for the default range its spread is taken from the speed
     v = _quantity_values(dataobject, quantity === :vlos ? :v : quantity, unit, nothing,
                          get(kwargs, :center, [0., 0., 0.]), get(kwargs, :range_unit, :standard))
@@ -520,7 +521,7 @@ end
 
 # fill in every field of every keyframe, carrying the previous value forward
 function _volume_keyframes(dataobject, keyframes, fov_unit::Symbol)
-    cu = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    cu = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
     place(center) = prepboxcenter(dataobject.info, fov_unit, center)
     state = (inclination=0.0, azimuth=0.0, position_angle=0.0,
              fov=0.45 * dataobject.boxlen * cu, center=place([:bc]))
@@ -567,7 +568,7 @@ function _volume_path_frame(dataobject, cam, fov_unit::Symbol, aperture::Symbol,
     rsel = aperture === :square ? cam.fov * sqrt(2) : cam.fov
     src = subregion(dataobject, :sphere, radius=rsel, center=cam.center, range_unit=fov_unit, verbose=false)
     win = [-rsel, rsel]
-    cuw = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, fov_unit)
+    cuw = fov_unit === :standard ? 1.0 / dataobject.boxlen : getunit(dataobject.info, :length, fov_unit)
     half = rsel / cuw + _fov_margin(dataobject, src, false, rsel, fov_unit, cam.center)
     kw = (; center=cam.center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win, _fov_half=half,
           pxsize=[2 * cam.fov / res, fov_unit], inclination=cam.inclination, azimuth=cam.azimuth,

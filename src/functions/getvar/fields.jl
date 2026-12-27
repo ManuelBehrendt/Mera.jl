@@ -742,18 +742,15 @@ end
 _user_field(dataobject, name::Symbol) =
     get(get(USER_FIELDS, _field_kind(dataobject), Dict{Symbol,Any}()), name, nothing)
 
-# The factor of a quantity for which the unit alone does not give it, `nothing` for all others. A squared
-# velocity takes the unit of a velocity (`:km_s` gives km²/s²) or a squared one (`:km2_s2`, the same), and a
-# quantity in a physical unit takes this unit, with the factor 1. The unit has passed `_check_unit_dimension`.
-# A stored column and a field of the user with such a name keep the usual rule.
+# The factor of a quantity for which the unit alone does not give it, `nothing` for all others: a squared
+# velocity takes the unit of a velocity (`:km_s` gives km²/s²) or a squared one (`:km2_s2`, the same), and some
+# quantities are computed in a physical unit. A stored column and a field of the user with such a name keep the
+# usual rule.
 function _own_factor(dataobject, quantity::Symbol, unit::Symbol)
-    physical = _physical_unit(quantity) !== nothing
-    physical || quantity in _SQUARED_VELOCITIES || return nothing
+    _physical_units(quantity) !== nothing || quantity in _SQUARED_VELOCITIES || return nothing
     quantity in propertynames(dataobject.data.columns) && return nothing
     _user_field(dataobject, quantity) === nothing || return nothing
-    factor = getunit(dataobject.info, unit)
-    physical && return haskey(USER_UNITS, unit) ? factor : 1.0
-    return get(_unit_dims(), unit, nothing) == _unit_dims()[:erg_g] ? factor : factor^2
+    return getunit(dataobject.info, quantity, unit)
 end
 
 function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Symbol,1},

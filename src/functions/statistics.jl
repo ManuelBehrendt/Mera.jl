@@ -113,6 +113,7 @@ Pk = pdf(gas, :rho; norm=:peak)              # peak = 1 (compare shapes)
 function pdf(dataobject, quantity::Symbol; weight::Symbol=:mass, norm::Symbol=:density,
              logbins::Bool=true, bins::Int=60, valrange=nothing, unit::Symbol=:standard,
              mask::MaskType=[false], verbose::Bool=true)    # verbose: nothing to print, accepted as elsewhere
+    unit = _unit_name(quantity, unit)
     x = getvar(dataobject, quantity, unit, mask=mask)
     w = (weight === :cells || weight === :count) ? ones(Float64, length(x)) :
         Float64.(getvar(dataobject, weight, mask=mask))

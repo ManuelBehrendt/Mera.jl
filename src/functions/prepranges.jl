@@ -58,7 +58,7 @@ function prepranges(    dataobject::InfoType,
     selected_unit = 1. # :standard
     conv = 1. # :standard, variable used to convert to standard units
     if range_unit != :standard
-        selected_unit = getunit(dataobject, range_unit)
+        selected_unit = getunit(dataobject, :length, range_unit)
         conv = dataobject.boxlen * selected_unit
     end
 
@@ -210,7 +210,7 @@ function prepranges(    dataobject::InfoType,
         cx_shift = center[1]; cy_shift = center[2]; cz_shift = center[3]
 
     else
-        selected_unit = getunit(dataobject, range_unit)
+        selected_unit = getunit(dataobject, :length, range_unit)
         # Convert physical units → fractional box coordinates by dividing by boxlen·selected_unit.
         # (selected_unit is the value of one code length in `range_unit`, so code = unit/selected_unit
         # and fraction = unit/(boxlen·selected_unit) — the same form as `center` below.) These shifts
@@ -291,7 +291,7 @@ function prep_cylindrical_shellranges(    dataobject::InfoType,
         cx_shift = center[1]; cy_shift = center[2]; cz_shift = center[3]
 
     else
-        selected_unit = getunit(dataobject, range_unit)
+        selected_unit = getunit(dataobject, :length, range_unit)
         # Same inverted-conversion bug that `prepranges` documents above: multiplying by
         # selected_unit/boxlen instead of dividing by boxlen·selected_unit is wrong by
         # selected_unit², which puts the shell centre in the wrong place and rescales its radii —
@@ -366,7 +366,7 @@ function prep_spherical_shellranges(    dataobject::InfoType,
         cx_shift = center[1]; cy_shift = center[2]; cz_shift = center[3]
 
     else
-        selected_unit = getunit(dataobject, range_unit)
+        selected_unit = getunit(dataobject, :length, range_unit)
         # See the note in prep_cylindrical_shellranges: divide by boxlen·selected_unit, do not
         # multiply by selected_unit/boxlen — the inverted form is wrong by selected_unit² and
         # selects 0 cells on any box where one code length is not one `range_unit`.
@@ -403,7 +403,7 @@ end
 # `center` as three numbers in `range_unit`, with the box centre put in for :bc and :boxcenter
 function prepboxcenter(info::InfoType, range_unit::Symbol, center::CenterType)
     center = _as_center(center)
-    middle = range_unit === :standard ? 0.5 : 0.5 * info.boxlen * getunit(info, range_unit)
+    middle = range_unit === :standard ? 0.5 : 0.5 * info.boxlen * getunit(info, :length, range_unit)
     length(center) == 1 && _is_middle(center[1]) && return fill(middle, 3)
     _is_position(center) || error("[Mera]: center must be [:bc] or a 3-element [x, y, z], not $center.")
     centerm = Float64[_is_middle(c) ? middle : c for c in center]
@@ -447,7 +447,7 @@ function prepdatacenter(info::InfoType, center::CenterType, range_unit::Symbol, 
             "box, as `center` does. Up to Mera 1.12 it counted in code units." maxlog=1
         box = 1.0
     else
-        box = boxlen * getunit(info, data_center_unit)
+        box = boxlen * getunit(info, :length, data_center_unit)
     end
     return Float64[d === missing ? c : _is_middle(d) ? 0.5 : d / box for (c, d) in zip(center, data_center)]
 end

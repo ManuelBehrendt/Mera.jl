@@ -70,7 +70,7 @@ function _vframe_vector(dataobject, vcenter, vunit::Symbol, mask, center=[0.,0.,
         position(c) = convert(Vector{Float64}, getvar(dataobject, c; center=center))
         frame = _frame_field(vcenter, position(:x), position(:y), position(:z))
         if vunit !== :standard                      # user returned physical velocities
-            sc = getunit(dataobject.info, vunit)
+            sc = getunit(dataobject.info, :velocity, vunit)
             foreach(v -> v ./= sc, frame)
         end
         all(v -> all(isfinite, v), frame) || error("getvar: vcenter=<function> produced non-finite velocities.")
@@ -99,7 +99,7 @@ function _vframe_vector(dataobject, vcenter, vunit::Symbol, mask, center=[0.,0.,
     # getvar's scale factors convert code → physical, so the inverse brings a user-supplied
     # physical velocity back into the code units the columns are stored in.
     if vunit !== :standard
-        v = v ./ getunit(dataobject.info, vunit)
+        v = v ./ getunit(dataobject.info, :velocity, vunit)
     end
     return v
 end
