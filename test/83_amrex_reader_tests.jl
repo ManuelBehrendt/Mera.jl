@@ -220,7 +220,7 @@ end
         @test all(getvar(ge, :temperature) .≈
                   (ie.gamma - 1) * eint / 2.0 * (ie.constants.amu / ie.constants.kB))
 
-        # (3) with a magnetic field, B²/8π comes off too — otherwise a magnetically
+        # (3) with a magnetic field, B²/2 comes off too — otherwise a magnetically
         # dominated cell reports the field energy as heat
         mdir = joinpath(tmp, "plt00010")
         write_amrex_plotfile(mdir, ["density", "xmom", "rho_E", "x_B", "y_B", "z_B"], [l0];
@@ -230,12 +230,25 @@ end
                                                    n == "rho_E"   ? 100.0 :
                                                    n == "x_B"     ? 4.0 : 0.0)
         im = getinfo_amrex(10, mdir; mu=1.0, verbose=false)
-        @test occursin("B²/8π", amrex_provenance(im)[:temperature])
+        @test occursin("B²/2", amrex_provenance(im)[:temperature])
         gm = gethydro(im; vars=[:temperature, :p], verbose=false, show_progress=false)
-        eint_b = 100.0 - 0.5 * 2.0 * 3.0^2 - 16.0 / (8π)
+        eint_b = 100.0 - 0.5 * 2.0 * 3.0^2 - 16.0 / 2
         @test all(getvar(gm, :p) .≈ (im.gamma - 1) * eint_b)
         @test all(getvar(gm, :temperature) .≈
                   (im.gamma - 1) * eint_b / 2.0 * (im.constants.amu / im.constants.kB))
+        # the same energy as Mera's own magnetic pressure, in every unit system
+        gb = gethydro(im; vars=[:rho, :p, :bx, :by, :bz], verbose=false, show_progress=false)
+        @test all(getvar(gb, :pmag) .≈ 16.0 / 2)
+        @test all(getvar(gb, :p) .+ (im.gamma - 1) .* getvar(gb, :pmag) .≈ (im.gamma - 1) * (100.0 - 9.0))
+        # Castro names its cell-centred field B_x, B_y, B_z
+        cdir = joinpath(tmp, "plt00014")
+        write_amrex_plotfile(cdir, ["density", "xmom", "rho_E", "B_x", "B_y", "B_z"], [l0];
+                             domain_lo=(0.0,0.0,0.0), domain_hi=(1.0,1.0,1.0),
+                             value=(n, x, y, z) -> n == "density" ? 2.0 : n == "xmom" ? 6.0 :
+                                                   n == "rho_E" ? 100.0 : n == "B_y" ? 4.0 : 0.0)
+        ic = getinfo_amrex(14, cdir; verbose=false)
+        @test all(s -> s in ic.variable_list, (:bx, :by, :bz))
+        @test all(getvar(gethydro(ic; vars=[:p], verbose=false, show_progress=false), :p) .≈ (ic.gamma - 1) * eint_b)
     end
 
     @testset "Quokka layer: units, names, radiation, scalars" begin
@@ -400,6 +413,14 @@ end
         @test length(getparticles(info2; ptype="Sink_particles", verbose=false).data) == np
         @test_throws ErrorException getparticles(info2; ptype="Nope_particles", verbose=false)
 
+        # the grid table says how many particles there are, not the total in the header
+        h = readlines(joinpath(pdir, "Sink_particles", "Header"))
+        k = findfirst(==(string(np)), h)
+        write(joinpath(pdir, "Sink_particles", "Header"), join([h[1:k-1]; string(np + 3); h[k+1:end]], "\n") * "\n")
+        sinks = @test_logs (:warn, r"counts 8 particles, its grids hold 5") match_mode=:any getparticles(
+            getinfo_quokka(20, pdir; verbose=false); ptype="Sink_particles", verbose=false)
+        @test length(sinks.data) == np && Mera.select(sinks.data, :mass) ≈ extra[1, :]
+
         # a container written without the checkpoint flag carries NO integer components
         write_amrex_particles(pdir, "Plain_particles", pos, extra[1:1, :];
                               extra_names=["mass"], int_names=["stage"], is_checkpoint=false)
@@ -422,13 +443,52 @@ end
         @test !Mera._reader(:pluto).select_vars
     end
 
-    @testset "amrex_project defaults to serial and refuses max_threads>1" begin
+    @testset "amrex_project" begin
         info = getinfo_amrex(7, plotdir; verbose=false)
         img = amrex_project(c -> c.rho, info; vars=[:rho], verbose=false, show_progress=false)
         @test size(img.image) == (16, 8)          # level-0 transverse for :z
         @test img.ncells > 0
-        @test_throws ErrorException amrex_project(c -> c.rho, info; vars=[:rho],
-                                                  max_threads=2, verbose=false, show_progress=false)
+        # the column mass is the mass of the cells, whatever the number of threads
+        gas = gethydro(info; vars=[:rho], verbose=false, show_progress=false)
+        dx = info.boxlen / 2^info.levelmin
+        for n in (1, Threads.nthreads())
+            m = amrex_project(c -> c.rho, info; vars=[:rho], max_threads=n, verbose=false, show_progress=false)
+            @test sum(m.image) * dx^2 ≈ msum(gas)
+        end
+        # a kernel has to answer for every cell; a mask is as good as numbers
+        depth = amrex_project(c -> trues(length(c.rho)), info; vars=[:rho], verbose=false, show_progress=false)
+        @test all(depth.image .≈ 8.0)             # the domain is 8 long in z
+        @test_throws ArgumentError amrex_project(c -> c.rho[1:3], info; vars=[:rho], max_threads=1, verbose=false)
+        @test_throws ArgumentError amrex_project(c -> 1.0, info; vars=[:rho], max_threads=1, verbose=false)
+    end
+
+    # Many boxes behind each other, so that every box adds to the same pixels: with one variable
+    # shared between the threads, about half of the boxes went into the image of another thread
+    # and the sums came out too low, by a different amount each time.
+    @testset "amrex_project adds up the same with several threads" begin
+        tdir = joinpath(tmp, "plt00030")
+        boxes = [((0, 0, k), (15, 15, k + 7)) for k in 0:8:255]
+        write_amrex_plotfile(tdir, ["density"], [AMReXTestLevel(boxes, (0, 0, 0), (15, 15, 255))];
+                             domain_lo=(0.0, 0.0, 0.0), domain_hi=(1.0, 1.0, 16.0), value=_val)
+        info = getinfo_amrex(30, tdir; verbose=false)
+        kernel(c) = [r * abs2(cispi(r)) for r in c.rho]     # density again, with some work in it
+        project(n; kw...) = amrex_project(kernel, info; vars=[:rho], max_threads=n, verbose=false, show_progress=false, kw...)
+        one = project(1); mean = project(1; weight=c -> c.rho)
+        for _ in 1:10
+            @test project(Threads.nthreads()).image ≈ one.image rtol=1e-12
+            @test project(Threads.nthreads(); weight=c -> c.rho).image ≈ mean.image rtol=1e-12
+        end
+        # streaming with an atomic total, as the docstring of amrex_foreach_box shows it
+        total = Threads.Atomic{Float64}(0.0)
+        amrex_foreach_box(info; vars=[:rho], max_threads=Threads.nthreads(), verbose=false) do c
+            s = 0.0
+            for (rho, leaf) in zip(c.cols.rho, c.mask); leaf && (s += rho); end
+            Threads.atomic_add!(total, s * c.cellsize^3)
+        end
+        @test total[] ≈ sum(one.image) / 16^2
+        # gethydro reads the same table with one thread and with several
+        a, b = (gethydro(info; max_threads=n, verbose=false, show_progress=false) for n in (1, Threads.nthreads()))
+        @test a.data == b.data
     end
 
     @testset "unsupported geometry is refused, not approximated" begin

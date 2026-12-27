@@ -121,8 +121,9 @@ order, and records which branch it took:
    Quokka `UnitSystem::CUSTOM` the field is code units and the factor is required);
 2. else the stored internal energy density: `T = (γ−1)·e_int/ρ · μ·m_u/k_B`
    (using `k_B` / `amu` from `info.constants`, after any Quokka `metadata.yaml` overlay);
-3. else the total energy density minus the kinetic term (and the magnetic term `B²/8π` when
-   the run stores a field), then as (2).
+3. else the total energy density minus the kinetic term (and the magnetic term `B²/2` when
+   the run stores a field; Quokka and Castro carry the field in units in which `B²/2` is an
+   energy density), then as (2).
 
 Branches 2 and 3 need a **mean molecular weight**, which no plotfile records. It is the `mu`
 keyword, in atomic mass units, and it defaults to `1.0`:

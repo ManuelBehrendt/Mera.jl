@@ -446,6 +446,7 @@ const AMREX_VARMAP = Dict{String,Tuple{Symbol,Symbol}}(
     "Temp"         => (:temperature, :temp), "temperature" => (:temperature, :temp),
     "phi"          => (:gpot, :direct), "phiGrav" => (:gpot, :direct), "gpot" => (:gpot, :direct),
     "x_B"          => (:bx, :bfield), "y_B" => (:by, :bfield), "z_B" => (:bz, :bfield),
+    "B_x"          => (:bx, :bfield), "B_y" => (:by, :bfield), "B_z" => (:bz, :bfield),
 )
 
 # Turn an arbitrary AMReX component name into a legal, readable Julia symbol.
@@ -479,7 +480,9 @@ is written against them:
   2. else the stored internal energy density: `T = (γ−1)·e_int/ρ · μ·m_u/k_B`
      (with `k_B` / `amu` from `constants`, and code specific energy × `unit_v²`);
   3. else the total energy density minus the kinetic term (and the magnetic term
-     `B²/8π` when the run stores a field), then as (2).
+     `B²/2` when the run stores a field), then as (2). Quokka and Castro carry the
+     field in units in which `B²/2` is an energy density, as Mera does; `:Gauss`
+     brings in the factor `√(4π)`.
 
   Quokka's hydro solver carries no temperature — it is a property of the EOS and the
   cooling module — so most runs land on (2) or (3), where `μ` is an ASSUMPTION. It
@@ -564,11 +567,11 @@ function amrex_field_spec(fields::Vector{String}; varmap::AbstractDict=AMREX_VAR
             if !isempty(bf)
                 b2 = zeros(Float64, length(e))
                 for m in bf; b2 .+= c[m] .^ 2; end
-                e .-= b2 ./ (8π)                 # Gaussian-cgs magnetic energy density
+                e .-= b2 ./ 2                    # the field is stored without the 4π (Heaviside-Lorentz)
             end
             return e
         end
-        eint_why = "$(fields[cE+1]) − ½ρv²" * (isempty(bf) ? "" : " − B²/8π")
+        eint_why = "$(fields[cE+1]) − ½ρv²" * (isempty(bf) ? "" : " − B²/2")
     end
 
     # ---- pressure ----------------------------------------------------------------------
@@ -1047,10 +1050,13 @@ function gethydro_amrex(info::InfoType;
     lvlcol = Vector{Int32}(undef, ncell); cxcol = similar(lvlcol)
     cycol = similar(lvlcol); czcol = similar(lvlcol)
 
-    nthr = max(1, min(max_threads, Threads.nthreads()))
-    if nthr > 1 && length(chunks) > 1
-        Threads.@threads for c in chunks
-            _amrex_fill_chunk!(pf, c, needed, comp, lvlcol, cxcol, cycol, czcol)
+    nthr = clamp(max_threads, 1, min(Threads.nthreads(), max(length(chunks), 1)))
+    if nthr > 1
+        next = Threads.Atomic{Int}(1)
+        @sync for _ in 1:nthr
+            Threads.@spawn while (i = Threads.atomic_add!(next, 1)) <= length(chunks)
+                _amrex_fill_chunk!(pf, chunks[i], needed, comp, lvlcol, cxcol, cycol, czcol)
+            end
         end
     else
         prog = (verbose && show_progress && length(chunks) > 1) ?
@@ -1305,7 +1311,10 @@ function getparticles_amrex(info::InfoType;
     dlo = m[:domain_left_edge]::Vector{Float64}
 
     ncols = ph.num_real + ph.num_int
-    cols = Any[Vector{Float64}(undef, ph.num_particles) for _ in 1:ncols]
+    nrows = sum(g -> g[3], ph.grids; init=0)          # the grid table says what the files hold
+    nrows == ph.num_particles || @warn "[Mera] AMReX: the header of \"$pt\" counts " *
+        "$(ph.num_particles) particles, its grids hold $nrows; those are read."
+    cols = Any[Vector{Float64}(undef, nrows) for _ in 1:ncols]
     pos = 0
     for (lev, fno, np, off) in ph.grids
         np == 0 && continue
@@ -1335,8 +1344,6 @@ function getparticles_amrex(info::InfoType;
         end
         pos += np
     end
-    pos == ph.num_particles ||
-        @warn "[Mera] AMReX: read $pos of $(ph.num_particles) particles from \"$pt\"." maxlog=1
 
     for d in 1:ph.dim                                # → Mera coordinates (origin at domain_lo)
         (cols[d]::Vector{Float64}) .-= dlo[d]
@@ -1365,7 +1372,7 @@ function getparticles_amrex(info::InfoType;
     p.selected_partvars = outnames
     p.used_descriptors = Dict{Any,Any}(); p.scale = info.scale
     verbose && println("[Mera]: AMReX particles \"", pt, "\" = ", length(cols[1]), " of ",
-                       ph.num_particles, ", fields ", join(string.(outnames), ", "))
+                       nrows, ", fields ", join(string.(outnames), ", "))
     return p
 end
 
@@ -1493,14 +1500,13 @@ does. The default of 1 keeps the naive use correct.
 
 ```julia
 # total mass, without ever holding the cells
-totals = zeros(Threads.nthreads())
+total = Threads.Atomic{Float64}(0.0)              # several boxes may add to it at the same time
 amrex_foreach_box(info; vars=[:rho], max_threads=8) do c
-    dv = c.cellsize^3
     s = 0.0
-    for (i, m) in enumerate(c.mask); m && (s += c.cols.rho[i]); end
-    totals[Threads.threadid()] += s * dv
+    for (rho, leaf) in zip(c.cols.rho, c.mask); leaf && (s += rho); end
+    Threads.atomic_add!(total, s * c.cellsize^3)
 end
-sum(totals) * info.scale.Msol
+total[] * info.scale.Msol
 ```
 """
 function amrex_foreach_box(f::Function, info::InfoType;
@@ -1577,26 +1583,20 @@ end
 """
     amrex_project(kernel, info; direction=:z, nx=nothing, res=nothing, vars,
                   weight=nothing, xrange, yrange, zrange, center, range_unit,
-                  max_threads=1, verbose=true, show_progress=true)
+                  max_threads=Threads.nthreads(), verbose=true, show_progress=true)
 
 A line-of-sight projection computed **while streaming**, for plotfiles too large to load.
 
-!!! warning "Not thread-safe: `max_threads` defaults to 1"
-    Multi-thread mode (`max_threads > 1`) loses scattered cell contributions and the result
-    is not reproducible, so it is refused until that race is fixed. On a 1024×1024×8192 Quokka
-    plotfile, two identical 16-thread runs each dropped whole cell contributions from a few
-    dozen pixels, different ones each time; the totals were low by about 1e-6 relative.
-    `max_threads = 1` is exact against an independent reference (largest relative difference
-    1.3e-15 over 5.26 million pixels, identical totals). The cause is not yet identified:
-    [`amrex_foreach_box`](@ref) itself is sound, and a caller that streams with it and keeps
-    one accumulator per task reproduces the reference exactly at 16 threads. That is the safe
-    parallel route until this function is fixed.
+`kernel(cols::NamedTuple)` is evaluated per box on the columns named in `vars` (each a flat
+`Vector{Float64}` over the whole box, `i`-fastest) and returns one value per cell. With
+`weight = nothing` the result is the unweighted line integral `∫ q dl` — a column density
+when `q` is a mass density. With a second kernel `weight`, it is the weighted average
+`∫ q w dl / ∫ w dl`.
 
-`kernel(cols::NamedTuple) -> Vector{Float64}` is evaluated per box on the columns named in
-`vars` (each a flat `Vector{Float64}` over the whole box, `i`-fastest) and returns one
-value per cell. With `weight = nothing` the result is the unweighted line integral
-`∫ q dl` — a column density when `q` is a mass density. With a second kernel `weight`, it
-is the weighted average `∫ q w dl / ∫ w dl`.
+`max_threads` boxes are worked on at the same time, each thread with an image of its own;
+the images are added at the end, so the result is the same with any number of threads, up to
+rounding. `kernel` and `weight` then run on several boxes at once: let them compute from
+`cols` alone and change nothing outside.
 
 The map is **conservative**: a cell contributes `q · dl · (its footprint ∩ the pixel) /
 (pixel area)`, so a cell finer than a pixel contributes its area share and a cell coarser
@@ -1635,16 +1635,11 @@ function amrex_project(kernel::Function, info::InfoType;
                        weight::Union{Nothing,Function}=nothing,
                        xrange=[missing, missing], yrange=[missing, missing], zrange=[missing, missing],
                        center=[0., 0., 0.], range_unit::Symbol=:standard,
-                       max_threads::Int=1,
+                       max_threads::Int=Threads.nthreads(),
                        verbose::Bool=true, show_progress::Bool=true)
     verbose = checkverbose(verbose)
     show_progress = checkprogress(show_progress)
     direction in (:x, :y, :z) || error("[Mera] amrex_project: direction must be :x, :y or :z.")
-    max_threads > 1 && error(
-        "[Mera] amrex_project: max_threads=$max_threads is refused — multi-thread projection " *
-        "currently drops scattered cell contributions (non-reproducible under-count). " *
-        "Use the default max_threads=1, or stream with amrex_foreach_box and your own " *
-        "per-task accumulators.")
     m = amrex_meta(info)
     pf = read_amrex_header(m[:plotfile]::String)
     _amrex_check_geometry(pf)
@@ -1672,39 +1667,38 @@ function amrex_project(kernel::Function, info::InfoType;
                                   _pixmap(n0dom[tr[2]] * f, npix[2], String(axn[tr[2]])))
     end
 
-    nthr = max(1, min(max_threads, Threads.nthreads()))
+    nthr = clamp(max_threads, 1, Threads.nthreads())
+    # One set of images per thread. A box takes a free set, adds its cells and gives it back,
+    # so no two boxes ever write to the same image.
     nums = [zeros(Float64, npix...) for _ in 1:nthr]
     dens = weight === nothing ? nothing : [zeros(Float64, npix...) for _ in 1:nthr]
+    free = Channel{Int}(nthr)
+    foreach(k -> put!(free, k), 1:nthr)
     ncells = Threads.Atomic{Int}(0)
     nbytes = Threads.Atomic{Int}(0)
     ndone  = Threads.Atomic{Int}(0)
 
     vsyms = vars === :all ? :all : Symbol[Symbol(v) for v in vars]
     t0 = time()
-    # Each task owns one accumulator; `slot` is derived from the spawn order, not from
-    # `threadid()`, which is not stable across the I/O inside the callback.
-    slots = Dict{Task,Int}()
-    slotlock = ReentrantLock()
-    function slot_of()
-        lock(slotlock) do
-            get!(slots, current_task(), length(slots) + 1)
-        end
-    end
-
+    # The names assigned in this block must not be names of the function around it: Julia would
+    # then use ONE variable for all threads, and a box would land in the image of another thread.
     nboxes = amrex_foreach_box(info; vars=vsyms, xrange=xrange, yrange=yrange, zrange=zrange,
                                center=center, range_unit=range_unit, max_threads=nthr,
                                verbose=verbose) do c
-        si = min(slot_of(), nthr)
-        num = nums[si]; den = dens === nothing ? nothing : dens[si]
-        q = kernel(c.cols)
-        w = weight === nothing ? nothing : weight(c.cols)
-        pm = pixmaps[c.mera_level]
-        _amrex_accumulate!(num, den, q, w, c, tr, pm, npix)
+        q = _amrex_kernel_values(kernel, c)
+        w = weight === nothing ? nothing : _amrex_kernel_values(weight, c)
+        set = take!(free)
+        try
+            _amrex_accumulate!(nums[set], dens === nothing ? nothing : dens[set], q, w, c, tr,
+                               pixmaps[c.mera_level], npix)
+        finally
+            put!(free, set)
+        end
         Threads.atomic_add!(ncells, c.n)
         Threads.atomic_add!(nbytes, prod(c.dims) * 8 * length(c.cols))
-        d = Threads.atomic_add!(ndone, 1) + 1
-        (verbose && show_progress && d % 32 == 0) &&
-            println("[Mera]:   ", d, " boxes, ", round(time() - t0, digits=1), " s")
+        done = Threads.atomic_add!(ndone, 1) + 1
+        (verbose && show_progress && done % 32 == 0) &&
+            println("[Mera]:   ", done, " boxes, ", round(time() - t0, digits=1), " s")
         nothing
     end
 
@@ -1722,6 +1716,16 @@ function amrex_project(kernel::Function, info::InfoType;
     return (image=image, weight_sum=den, bounds=bounds, axes=(axn[tr[1]], axn[tr[2]]),
             direction=direction, npix=npix, ncells=ncells[], nboxes=nboxes,
             bytes_read=nbytes[], seconds=dt)
+end
+
+# What a kernel makes of one box: one number per cell, also the cells the mask leaves out.
+function _amrex_kernel_values(f::Function, c::AMReXBoxChunk)
+    v = f(c.cols)
+    (v isa AbstractArray && length(v) == prod(c.dims)) || throw(ArgumentError(
+        "amrex_project: a kernel must return one value for each of the $(prod(c.dims)) cells " *
+        "of a box, this one returned " *
+        (v isa AbstractArray ? "$(length(v)) values" : "a $(typeof(v))") * "."))
+    return convert(Vector{Float64}, vec(v))
 end
 
 # Scatter one box's per-cell values into the projection buffers.
