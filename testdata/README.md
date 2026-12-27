@@ -4,7 +4,7 @@ This directory is the **recipe**, not the data. It holds the RAMSES namelists an
 that produce the simulation outputs Mera's data-backed tests run against, so that anyone with a
 RAMSES source tree can regenerate a fixture from scratch instead of taking a binary blob on trust.
 
-The generated outputs are **not** in this repository — simulation data does not belong in git
+The generated outputs are **not** in this repository, because simulation data does not belong in git
 history. They live under `$MERA_TEST_DATA` (default
 `/Volumes/FASTStorage/Simulations/Mera-Tests`); see [`../test/README.md`](../test/README.md) for
 which fixture backs which test.
@@ -17,18 +17,18 @@ therefore be 3-D.** Most of the standard namelists RAMSES ships (`sedov1d`, `tub
 `shadow2d`/`stromgren2d` test cases) need adapting to 3-D before they are usable here.
 
 `namelists/sedov1d.nml` and `sedov2d.nml` are kept for reference only: they build and run fine,
-and they are the reason this constraint is documented — they cannot feed `gethydro`.
+and they are the reason this constraint is documented: they cannot feed `gethydro`.
 
 ## Constraints this recipe honours
 
 These fixtures are built on a laptop, and the limits are deliberate, not incidental:
 
-* **≤ 8 MPI ranks**, one simulation at a time — never two heavy runs concurrently.
-* **Small by construction** — low `levelmin`/`levelmax` and a small `boxlen`. The reference point:
+* **≤ 8 MPI ranks**, one simulation at a time, never two heavy runs concurrently.
+* **Small by construction**: low `levelmin`/`levelmax` and a small `boxlen`. The reference point:
   the 3-D Sedov run at `levelmin=5`/`levelmax=6`/`boxlen=0.5` produces **~13 MB per output**.
 * **Several useful snapshots per run, not one.** A snapshot list should span physically distinct
   states (pre-shock, strong shock, relaxation), so the same run serves single-snapshot tests,
-  `timeseries()` tests, and a *scaling-law* check — fitting R(t) across snapshots is a far
+  `timeseries()` tests, and a *scaling-law* check: fitting R(t) across snapshots is a far
   stronger oracle than one reference number.
 
 ## 1. Build RAMSES
@@ -62,7 +62,7 @@ mpirun -np 8 /tmp/rbuild/bin/ramses3d sedov3d.nml > run.log 2>&1
 
 `noutput=12` with an explicit `tout` list gives `output_00001` (t = 0) … `output_00013`.
 
-The number of MPI ranks becomes the output's `ncpu`, i.e. the number of files per output — so a
+The number of MPI ranks becomes the output's `ncpu`, i.e. the number of files per output, so a
 mix of `ncpu = 1` and `ncpu = 8` fixtures is deliberate: it covers both Mera's single-file and
 multi-file reading paths.
 
@@ -115,7 +115,7 @@ The last four are new in the `testdata-v2` release.
 ## Attribution
 
 These fixtures are produced by, and partly copied from, **RAMSES** (Copyright CEA and Romain
-Teyssier), which is governed by the **CeCILL** licence — not Mera's MIT. Three archives
+Teyssier), which is governed by the **CeCILL** licence, not Mera's MIT. Three archives
 redistribute RAMSES namelists verbatim, six of ours are derived from RAMSES configurations, and
 the reference values come from RAMSES's own `*-ref.dat` files. See [`NOTICE.md`](NOTICE.md) for
 the per-file provenance and the citations to give.
@@ -127,16 +127,16 @@ namelist the data came from, and the RAMSES attribution. It is written at packag
 than by hand, so a regenerated fixture cannot ship without it.
 
 The generated fixtures are published as **assets on a `testdata-vN` release**, not committed to
-this repository (`testdata-v1`: eleven simulations, for development versions before 1.8.0;
-`testdata-v2`: the same eleven
-plus `sedov3d_bisection`, `dm_gas3d_bisection`, `sedov3d_iogroups` and `cosmo3d`): Mera is registered, so tree contents ship in every `Pkg.add("Mera")` tarball and
-persist in git history.
+this repository: Mera is registered, so tree contents ship in every `Pkg.add("Mera")` tarball and
+persist in git history. `testdata-v1` holds eleven simulations, for development versions before
+1.8.0. `testdata-v2` holds the same eleven and `sedov3d_bisection`, `dm_gas3d_bisection`,
+`sedov3d_iogroups` and `cosmo3d`.
 
 | script | what it does |
 |---|---|
 | `package_fixtures.sh [OUTDIR]` | builds one `.tar.gz` per fixture plus `READMEs.tar.gz` (307 MB total) |
 | `fetch_fixtures.sh [--small\|--all\|<names>]` | finds them on disk, or downloads them |
-| `check_release_staging.sh` | **run this after editing anything in `RAMSES-PUBLIC`** — reports whether the staged archives and the committed manifest still describe the current data |
+| `check_release_staging.sh` | **run this after editing anything in `RAMSES-PUBLIC`**: it reports whether the staged archives still describe the current data |
 
 To publish a new set:
 
@@ -158,8 +158,9 @@ exist yet):
   becomes 142 MB, everything 307 MB for v2), and the tag in `.github/workflows/fixtures.yml`.
 
 `.github/workflows/fixtures.yml` runs the public-fixture tests on this, the `--small` set or the
-full one with the 165 MB Bondi run. It is started by hand for now; it can run on every push once
-each data-backed test file checks for its own simulation.
+full one with the 165 MB Bondi run: the small set on every push and pull request, both once a week
+and when started by hand. It keeps the downloaded data between runs and loads it again when
+`fetch_fixtures.sh` changes.
 
 ## RAMSES's own test configurations, run unchanged
 
@@ -170,15 +171,15 @@ nothing to our own measurements.
 
 | fixture | RAMSES test | reference quantities |
 |---|---|---|
-| `ramses_abc_flow` | `tests/mhd/abc-flow` | 22 — 3-D MHD, all six face-centred B components |
-| `ramses_rt_dirac` | `tests/rt/rt-dirac` | 25 — 3-D RT + MHD, incl. the passive ionisation scalars |
-| `ramses_smbh_bondi` | `tests/sink/smbh-bondi` | 40 — Bondi accretion; **24 are `sink_*`**, the reference check for `getsinks` |
+| `ramses_abc_flow` | `tests/mhd/abc-flow` | 22: 3-D MHD, all six face-centred B components |
+| `ramses_rt_dirac` | `tests/rt/rt-dirac` | 25: 3-D RT + MHD, incl. the passive ionisation scalars |
+| `ramses_smbh_bondi` | `tests/sink/smbh-bondi` | 40: Bondi accretion; **24 are `sink_*`**, the reference check for `getsinks` |
 
 To regenerate, clone `github.com/ramses-organisation/ramses` at tag **2026.05**, build with the
 `FLAGS:` line in each test's `config.txt`, and run the namelist unmodified. The comparison uses
-RAMSES's own reduction from `tests/visu/visu_ramses.py :: check_solution` — snap values within
+RAMSES's own reduction from `tests/visu/visu_ramses.py :: check_solution` (snap values within
 1e-14 of the mean to the mean, `log10(|x|)` for density/pressure/total_energy/temperature and
-`|x|` otherwise, exact summation — at each test's own published tolerance. See the testsets in
+`|x|` otherwise, exact summation) at each test's own published tolerance. See the testsets in
 `test/76_public_fixtures_tests.jl`.
 
 Two practical notes. `smbh-bondi` sets `foutput=1` and writes 15 outputs (~3.8 GB); only the
@@ -188,7 +189,7 @@ tolerance is not uniform: `check_solution` defaults to 3e-13, which `abc-flow`, 
 fixture records its own in `test_config.jl`; we currently meet all of them with margin.
 
 Everything else the suite uses is either a third-party public dataset (the yt project's
-`ramses_mhd_128`, `ramses_mhd_amr` and `yt_cosmo`) or a maintainer-local run — see
+`ramses_mhd_128`, `ramses_mhd_amr` and `yt_cosmo`) or a maintainer-local run, see
 [`../test/README.md`](../test/README.md). Replacing the maintainer-local runs with purpose-built
 fixtures generated here is planned. Sedov, Strömgren and Bondi accretion are already covered
 above; Orszag-Tang and driven turbulence remain, and further RAMSES configurations with published
