@@ -55,6 +55,17 @@ A part is enough for a region. Copy the files that the message names, here `hydr
 `hydro_00300.out00004`, and call again. A larger region needs more files. For cells the `amr_` files
 must be there as well.
 
+## "cannot read output_00300.jld2, it may be cut off or damaged"
+
+```
+[Mera]: cannot read /data/output_00300.jld2, it may be cut off or damaged (EOFError: read end of file)
+```
+
+The Mera file is not complete: a copy stopped, the disk was full, or Julia ended while it wrote the
+file. Copy it again, or write it again with [`savedata`](@ref) or [`convertdata`](@ref). If a sidecar
+lies next to the file, `readsidecar("output_00300.jld2").status` tells you whether the file is still
+the one that was written.
+
 ## The tutorials point at a folder I don't have
 
 Every tutorial builds its paths from one variable, so you do not have to edit the cells:
@@ -183,8 +194,9 @@ resolving.
 
 The two backends split the work differently, so check which one you are on:
 
-- **Cell projection (hydro/gravity) parallelises over variables**, not pixels. One variable
-  stays flat however many threads you give it; ask for several in one call to get the benefit.
+- **Cell projection (hydro/gravity) along a box axis parallelises over variables**, not pixels. One
+  variable stays flat however many threads you give it; ask for several in one call to get the
+  benefit. A tilted view divides the cells instead, so there one variable gets faster too.
 - **Particle projection parallelises inside a single map**, so one variable does speed up. But
   only `:voronoi` is compute-bound and scales well, `:mass`, `:volume` and `:sph` are limited
   by memory bandwidth and typically gain 2 to 4×, not 8×.
