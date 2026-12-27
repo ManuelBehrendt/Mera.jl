@@ -82,7 +82,7 @@ show_map(p.maps[:Np_total]; logscale=true,
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
 Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T15:19:29.728
+[Mera]: 2026-12-27T01:52:19.044
 Code: RAMSES
 output [3] summary:
 mtime: 2026-08-20T16:57:42.963
@@ -121,7 +121,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (96.89 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (92.51 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -270,9 +270,9 @@ maximum(getvar(rt, :reducedflux1)) = 0.9888163855508687
 maximum(getvar(rt, :Fmag1)) = 0.0001338306154295702
 ```
 
-![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_2.webp)
-
 ![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_3.webp)
+
+![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_16_4.webp)
 
 ## Photon groups & energy bands
 
@@ -388,13 +388,16 @@ d = getvar(gas, [:n_HII, :n_HI, :n_e])     # → Dict of arrays
 
 A recombination-line image (e.g. Hα) is the line-of-sight integral of the emissivity
 `j ∝ α(T)·nₑ·n_HII`. `getvar(gas, :em_recomb)` returns the proxy `n_HII²` (valid here because
-the ionized gas is nearly isothermal); projecting it with `mode=:sum` gives a map proportional to
-the **emission-measure column**, the synthetic glow of the HII region.
+the ionized gas is nearly isothermal). Projected with `mode=:sum` and `weighting=[:volume, :cm3]` it
+adds up `n_HII²·V` in each pixel, a map proportional to the **emission measure**: the synthetic glow
+of the HII region. Name the volume here, because the default weight is the mass, which would count
+the density once more.
 
 ```julia
-em = projection(gas, :em_recomb, mode=:sum, verbose=false, show_progress=false)
+em = projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3],
+                verbose=false, show_progress=false)
 show_map(em.maps[:em_recomb]; logscale=true, cmap="hot",
-         clabel=L"$\log_{10}\,\Sigma\,n_{HII}^2\,V$", ttl="Mock recombination emission")
+         clabel=L"$\log_{10}\,\Sigma\,n_{HII}^2\,V\ [\mathrm{cm^{-3}}]$", ttl="Mock recombination emission")
 ```
 
 ![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_26_1.webp)
@@ -510,7 +513,7 @@ round(sum(pion[core]) / sum(rec[core]), digits = 2) = 1.37
 maximum(getvar(rt, :ionization_balance, hydro_data = gas)) = 1.0161473703382636e-18
 ```
 
-![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_32_3.webp)
+![](10_multi_RadiativeTransfer_files/10_multi_RadiativeTransfer_32_4.webp)
 
 ## Physical units & the descriptor
 

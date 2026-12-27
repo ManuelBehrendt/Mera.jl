@@ -593,8 +593,10 @@ for a density, `:K` for `:T_rt`.
 | Emissivity proxy `:em_recomb` | ``\propto n_e\,n_\mathrm{HII} \approx (n_H\,x_\mathrm{HII})^2``  ``[\mathrm{cm}^{-6}]`` |
 | Case-B rate `:recomb_rate` | ``\alpha_B(T)\,n_e\,n_\mathrm{HII}``, with ``\alpha_B(T) = 2.59\times10^{-13}\,(T/10^4\,\mathrm{K})^{-0.7}\ \mathrm{cm^3\,s^{-1}}`` |
 
-`:em_recomb` projected with `mode=:sum` is a mock recombination-line (e.g. Hα) emission map of an
-HII region. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
+`projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3])` is a mock recombination-line
+(e.g. Hα) emission map of an HII region, ``\sum n_\mathrm{HII}^2\,V`` per pixel; divided by the pixel
+area it is the emission measure. Name the volume weight: the default weight is the mass, which counts
+the density once more. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
 the ``\alpha_B`` power law) and pairs with the RT photoionization rate for ionization-balance checks.
 
 ### Photon fields and radiation rates

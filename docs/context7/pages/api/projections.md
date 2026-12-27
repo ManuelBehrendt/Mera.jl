@@ -50,7 +50,8 @@ RT fields carry no cell mass, so two things differ from hydro:
   mass comes from a hydro object with `:sd`.
 
 The ionization state (`:xHII`, `:em_recomb`, ...) is a hydro quantity and is projected on the
-hydro object, e.g. `projection(gas, :em_recomb; mode=:sum)` for a mock recombination map.
+hydro object, e.g. `projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3])` for a mock
+recombination map. The default weight of a hydro object is the mass, so name the volume here.
 
 ### Gravity (combined form)
 

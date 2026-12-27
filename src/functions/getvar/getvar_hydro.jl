@@ -339,8 +339,9 @@ function get_data(  dataobject::HydroDataType,
 
         # Hydrogen recombination emissivity proxy: ∝ n_e·n_HII ≈ n_HII²  [cm^-6].
         # n_HII = n_H · xHII, with the ionization fraction taken from the hydro
-        # variable identified by the RT descriptor (iIons). Project with mode=:sum
-        # for a mock recombination-line (e.g. Hα) emission map of an HII region.
+        # variable identified by the RT descriptor (iIons). Project it with mode=:sum and
+        # weighting=[:volume, :cm3] for a mock recombination-line (e.g. Hα) map of an HII region:
+        # the default weight is the mass, which counts dense gas once more.
         elseif i == :em_recomb
             rtd = _rt_descriptor(dataobject.info)
             if !haskey(rtd, :iIons)

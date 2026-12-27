@@ -255,13 +255,16 @@ d = getvar(gas, [:n_HII, :n_HI, :n_e])     # → Dict of arrays
 
 A recombination-line image (e.g. Hα) is the line-of-sight integral of the emissivity
 `j ∝ α(T)·nₑ·n_HII`. `getvar(gas, :em_recomb)` returns the proxy `n_HII²` (valid here because
-the ionized gas is nearly isothermal); projecting it with `mode=:sum` gives a map proportional to
-the **emission-measure column**, the synthetic glow of the HII region.
+the ionized gas is nearly isothermal). Projected with `mode=:sum` and `weighting=[:volume, :cm3]` it
+adds up `n_HII²·V` in each pixel, a map proportional to the **emission measure**: the synthetic glow
+of the HII region. Name the volume here, because the default weight is the mass, which would count
+the density once more.
 
 ```julia
-em = projection(gas, :em_recomb, mode=:sum, verbose=false, show_progress=false)
+em = projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3],
+                verbose=false, show_progress=false)
 show_map(em.maps[:em_recomb]; logscale=true, cmap="hot",
-         clabel=L"$\log_{10}\,\Sigma\,n_{HII}^2\,V$", ttl="Mock recombination emission")
+         clabel=L"$\log_{10}\,\Sigma\,n_{HII}^2\,V\ [\mathrm{cm^{-3}}]$", ttl="Mock recombination emission")
 ```
 
 ## Strömgren climax: ionization & temperature profiles
