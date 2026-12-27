@@ -601,9 +601,9 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured on 2026-12-27: the full suite covers **93.7%**, meaning 17 807 of 19 010 lines across 123
-source files, while the CI tests alone cover **62.6%**. With the tutorial notebooks run on top, the
-total is **94.8%**. The data-free tier that CI runs is about 6 300 tests in six minutes on a laptop, 7 to
+Measured on 2026-12-27: the full suite covers **94.6%**, meaning 18 021 of 19 051 lines across 124
+source files, while the CI tests alone cover **68.2%**. The tutorial notebooks add about one percentage
+point to the full suite. The data-free tier that CI runs is about 6 500 tests in six minutes on a laptop, 7 to
 16 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than

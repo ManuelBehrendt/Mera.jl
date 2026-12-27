@@ -40,9 +40,9 @@ Modes 2 and 3 are the same command: the suite runs the tests of the data it find
 the maintainer's research simulations run only when their folder (`RAMSES/` under the data root)
 is there, so with the public simulations alone they skip themselves.
 
-Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 6300 tests in six
-minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8400 tests in ten minutes, each with one
-thread. Mode 3 runs about 13400 tests in 15 minutes with four threads.
+Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 6500 tests in six
+minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8600 tests in ten minutes, each with one
+thread. Mode 3 runs about 13600 tests in 17 minutes with four threads.
 
 When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are skipped cleanly, so
 `Pkg.test("Mera")` passes for contributors without data too.
@@ -184,8 +184,8 @@ raises is left unchanged, so a failed run is safe to repeat.
 `scripts/run_coverage_with_notebooks.sh` adds the notebooks to the coverage: it runs the unit suite
 with coverage, then executes every notebook with a coverage kernel that records only this
 repository's source. With `UPLOAD=1` it uploads the suite alone under the `local-full` flag and
-the combined result under `local-full-notebooks`. Measured on 2026-12-27: the data-free tests cover 62.6%
-of the lines, the whole suite 93.7%, the suite with the notebooks 94.8%.
+the combined result under `local-full-notebooks`. Measured on 2026-12-27: the data-free tests cover 68.2%
+of the lines and the whole suite 94.6%. The notebooks add about one percentage point.
 
 Its settings are `NOTEBOOK_DIR` (default `.../Mera-Docs/version_1.1`), `COV_KERNEL` (default
 `mera-docs-1.13-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass
