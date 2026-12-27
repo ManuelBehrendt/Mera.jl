@@ -1258,11 +1258,14 @@ end
 # density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
 # give numbers without meaning and no warning. Same rule and same message as getvar
 # (`_check_unit_dimension`); quantities outside its table, fields of the user, :standard and USER_UNITS pass.
+# A name that is no unit stops here as well. Without this check a gas map stopped after all the work, and a
+# particle map was filled with NaN.
 # Returns one unit for each quantity.
 function _check_projection_units(dataobject, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
     units = _one_unit_each(vars, units, "projection")
     for (v, u) in zip(vars, units)
         u === :standard || _user_field(dataobject, v) !== nothing || _check_unit_dimension(_canon_var(v), u)
+        getunit(dataobject.info, u)
     end
     return units
 end

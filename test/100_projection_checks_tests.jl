@@ -81,6 +81,11 @@ _pc_err(f) = try; f(); "none"; catch e; sprint(showerror, e); end
         @test_throws ArgumentError projection(part, [:sd, :vx], :Msol_pc2; _PC_KW...)
         @test projection(part, :sd, :Msol_pc2; _PC_KW...) isa Mera.DataMapsType
         @test projection(part, :mass, :Msol; mode=:sum, _PC_KW...) isa Mera.DataMapsType
+        # a name that is no unit gave a map of NaN and only a warning
+        for view in ((;), (los=[1, 1, 1],))
+            @test_throws "is not a known unit" projection(part, :sd, :Msol_kpc2; view..., _PC_KW...)
+            @test_throws "is not a known unit" projection(part, [:sd, :vx], [:Msol_pc2, :km_h]; view..., _PC_KW...)
+        end
 
         gas  = gethydro(info, verbose=false, show_progress=false)
         grav = getgravity(info, verbose=false, show_progress=false)
