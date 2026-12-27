@@ -15,7 +15,8 @@ from the code and nobody reviews it, so where the two differ, this page and the 
     Each derived quantity is computed in **code units** and then multiplied by a single
     `selected_unit` scale factor (`info.scale.<unit>`) when you request a unit, e.g.
     `getvar(gas, :T, :K)`. The formulas below are written in the natural variables (ρ, p, …);
-    the unit conversion is the final multiply.
+    the unit conversion is the final multiply. `:SI` and `:cgs` stand for the unit of each quantity
+    in that system: `getvar(gas, :p, :SI)` is the same as `getvar(gas, :p, :Pa)`.
 
 ## Which data to load
 

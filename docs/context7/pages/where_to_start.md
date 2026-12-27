@@ -48,7 +48,8 @@ raises a question.
 | a centre or a radius in a periodic box | `center_of_mass(...; periodic=true)`, `getvar(gas, :r_sphere_periodic)` | [Periodic Boxes](periodic_boxes.md) |
 
 **Say the unit.** `getvar(gas, :T)` gives code units, which mean something different in the next
-simulation. `getvar(gas, :T, :K)` is a statement about physics.
+simulation. `getvar(gas, :T, :K)` is a statement about physics. To work in SI or cgs throughout,
+write `:SI` or `:cgs` instead: each quantity then comes in its own unit of that system.
 
 ## Choosing what to look at
 

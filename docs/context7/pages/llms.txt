@@ -86,6 +86,11 @@ simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentErro
 `profile` and (1.12) `projection`. Several quantities in one call take one unit each, as in
 `projection(gas, [:sd, :T], [:Msol_pc2, :K])`, or one symbol for all of them. A list of units of
 another length is an error (1.13); before, the quantities left over came in code units.
+**`:SI` and `:cgs` (1.13)** stand for the unit of each quantity in that system, in every function and
+keyword that takes a unit: `getvar(gas, [:rho, :vx, :T], :SI)` is kg/m³, m/s and K, `msum(gas, :SI)` kg,
+`range_unit=:SI` metres. Results and labels hold the names (`:kg_m3`). `info.constants` stays in cgs, so
+combine it with values in `:cgs`. In Mera 1.12 and older name the unit; the SI names `:kg`, `:kg_m3`,
+`:kg_m2`, `:Pa`, `:J`, `:N`, `:W` are new in 1.13 too.
 A squared velocity such as `:vx2` takes `:km_s` or `:km2_s2`, and both give km²/s². `:n_HI`, `:n_HII`,
 `:n_e` (cm⁻³), `:T_rt` (K) and the RT quantities in physical units need no unit.
 `getvar()` with no arguments prints every derived quantity, `viewfields(info.scale)` every unit with its
@@ -306,7 +311,8 @@ These are mistakes an assistant makes confidently. Each was reproduced.
      `bound_only=true` without it kept every clump.
    - **Files and pictures.** `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest
      one. `timeseries(...; mera_files=true)` ignored the region. In `report`, cards for `:stars` or `:dm` took
-     all particles. `savemovie` turned the maps by 90°.
+     all particles. `savemovie` turned the maps by 90°. `refine_to=[100, :pc]` refined nothing where the code
+     length is a kpc.
 
 ## Write it so a person can read it
 

@@ -100,7 +100,8 @@ projection(gas, :sd, :Msol_pc2; inclination=60, azimuth=30,
            center=[:bc], fov=15, fov_unit=:kpc, split=true)
 ```
 
-Every quantity comes in the unit you name. The same calls work on particles and clumps.
+Every quantity comes in the unit you name, or all of them in SI or cgs units with `:SI` and `:cgs`. The
+same calls work on particles and clumps.
 
 > **Need a feature for your research?** If your project needs an analysis method, a RAMSES variant
 > or a reader for another code that Mera does not have yet, write to
@@ -332,7 +333,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   what exists and what each field needs, which also drives selective I/O
 - **`setcomposition!`**: set the hydrogen mass fraction and the mean molecular weight, the two
   numbers behind `:nH` and `:T`
-- **134 unit scale factors and 41 constants**, with `add_unit`, `list_units` and `getunit`
+- **More than 150 units and 41 constants**; `:SI` and `:cgs` give every quantity in its unit of that
+  system. `add_unit` defines a unit of your own, `getunit` gives the factor
 
 ### Cosmological runs
 - **`cosmic_time` / `lookback_time` / `age_of_universe` / `formation_redshift`**: ages and

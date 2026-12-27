@@ -22,7 +22,7 @@ Stored columns (e.g. `:rho`, `:vx`) are returned as they are; derived quantities
 
   * `data`: any Mera data object, e.g. from [`gethydro`](@ref), [`getparticles`](@ref), [`getgravity`](@ref), `getrt` or [`getclumps`](@ref), or a selection made from one.
   * `var`, `vars`: one quantity, or several.
-  * `unit`, `units`: the unit of the result, one for all or one per quantity, e.g. `:Msol`, `:km_s`, `:K`, `:g_cm3`. `:standard` (the default) means code units. They can also be given as the keywords `unit` and `units`.
+  * `unit`, `units`: the unit of the result, one for all or one per quantity, e.g. `:Msol`, `:km_s`, `:K`, `:g_cm3`. `:SI` and `:cgs` give each quantity in its unit of that system. `:standard` (the default) means code units. They can also be given as the keywords `unit` and `units`.
   * `gas`: for gravity energies and forces, and for the RT rates that need the gas state, the hydro object of the same cells; see the notes below. The two objects can be given in either order.
 
 **Keywords**
@@ -53,7 +53,11 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
 
 
 !!! note "A unit has to fit its quantity"
-    A unit of another kind, such as `:km_s` for `:T`, is an error. A squared velocity (`:v2`, `:vx2`, …) takes the unit of a velocity, `:km_s` for km²/s², or a squared one, `:km2_s2` for the same. Quantities of the radiative transfer that are in a physical unit already (`:n_HII` in cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit and accept only its name.
+    A unit of another kind, such as `:km_s` for `:T`, is an error. A squared velocity (`:v2`, `:vx2`, …) takes the unit of a velocity, `:km_s` for km²/s², or a squared one, `:km2_s2` for the same. Quantities of the radiative transfer that are in a physical unit already (`:n_HII` in cm⁻³, `:T_rt` in K, `:rad_energy_density` in erg cm⁻³) need no unit; they accept its name and that of its partner in SI (`:m_3`, `:J_m3`).
+
+
+!!! note "SI and cgs units"
+    `:SI` and `:cgs` work in every Mera function that takes a unit, for the results as for the ranges and centres you give (`range_unit=:SI`, a length, is metres). `:rho` is then in kg/m³ or g/cm³, `:p` in Pa or Ba, `:bmag` in T or G, and a pure number such as `:mach` stays as it is. `getunit(info, :rho, :SI; uname=true)` gives the factor and the name of the unit. A quantity whose unit Mera does not know, such as a field of yours, needs the name of a unit.
 
 
 !!! note "`:mass` and `:volume` count only the part inside a region"
@@ -80,6 +84,8 @@ julia> d = getvar(gas, [:mass, :T], [:Msol, :K]);        # several quantities
 julia> d[:T]
 
 julia> getvar(gas, [:vx, :vy, :vz], :km_s);              # the same unit for all
+
+julia> getvar(gas, [:rho, :vx, :T], :SI);                # kg/m³, m/s and K
 
 julia> getvar(gas, :vϕ_cylinder, :km_s; center=[:bc], vcenter=:auto)   # rotation about the centre
 
@@ -501,8 +507,9 @@ age_from_aform(info, getvar(stars, :aform))                  # star particles of
 ### `getunit`
 
 ```julia
-getunit(dataobject, quantity::Symbol, vars, units; uname=false) -> Real
 getunit(info::InfoType, unit::Symbol; uname=false) -> Real
+getunit(info::InfoType, quantity::Symbol, unit::Symbol; uname=false) -> Real
+getunit(dataobject, quantity::Symbol, vars, units; uname=false) -> Real
 ```
 
 Return the numerical factor that converts `quantity` from Mera's internal **code units** into the requested unit, or `1.0` when `:standard` (code units) is asked for.
@@ -514,7 +521,14 @@ getunit(info, :Msol)                       # grams-per-code-mass -> Msol factor
 rho_cgs = getvar(gas, :rho) .* getunit(info, :g_cm3)   # equivalent to getvar(gas, :rho, :g_cm3)
 ```
 
-With `uname=true` the unit's name is returned alongside the factor, which is what the plotting helpers use to label axes.
+`:SI` and `:cgs` have a unit for every quantity, so they need its name. Any quantity of [`getvar`](@ref) and [`projection`](@ref) will do, and `:length`, `:time` or `:velocity`:
+
+```julia
+getunit(info, :rho, :SI)                   # the factor of :kg_m3
+getunit(info, :length, :cgs)               # the factor of :cm
+```
+
+With `uname=true` the unit's name is returned alongside the factor, for a label: `getunit(info, :rho, :SI; uname=true)` ends with `:kg_m3`.
 
 Mixing a code-unit array with a CGS constant is the classic source of silently wrong answers — this function is how you avoid it.
 
@@ -2972,7 +2986,7 @@ Use it to publish the data behind a figure, or to continue in Python, IDL or a s
   * `compress::Bool = false`: compress without loss. HDF5, JLD2 and NumPy archives are compressed inside and keep their name; h5py and numpy read them as before. CSV, JSON and FITS are gzipped and get `.gz` added to their name, which pandas and astropy open directly. A `.npy` file cannot be compressed. Smooth maps shrink a lot, noisy ones little, and writing takes longer.
   * `format::Symbol = :auto`: the format, `:jld2`, `:hdf5`, `:csv`, `:npy`, `:npz`, `:json` or `:fits`; `:auto` takes it from the extension.
   * `vars = nothing`: write only these arrays, e.g. `vars=:sd` or `vars=[:mean, :median]`. The coordinates (pixel centres, bin edges) are always kept. For loaded data: the quantities to write.
-  * `units = nothing`: for loaded data, the unit of each of `vars`, as a list in the same order or by name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples, which do not know their units, the label to write; nothing is converted.
+  * `units = nothing`: for loaded data, the units of `vars`: one for all, such as `:SI`, a list in the same order, or by name, `units=(x=:kpc, rho=:nH)`; what is not named is in code units. For arrays and NamedTuples, which do not know their units, the label to write; nothing is converted.
   * `source = nothing`: the data object or `InfoType` the result was computed from. Needed for arrays, numbers and timeseries tables, which do not carry it; a map, profile, phase or pdf carries it already.
   * `length_unit::Symbol = :standard`: the unit of a map's pixel centres, extent and pixel size, e.g. `:kpc`. `:standard` keeps code units. Maps only.
   * `sidecar::Bool = true`: write `<file>.meta.json`. The global switch [`sidecar`](@ref) overrides it.
@@ -5004,7 +5018,7 @@ Project cells onto a map, along a box axis or along any line of sight.
 
   * `data`: the cells to project, from [`gethydro`](@ref) or `getrt`, or a selection. A selection without cells stops with an `ArgumentError`; in a loop over outputs, check `isempty(data.data)` first.
   * `var`, `vars`: one quantity, or several, e.g. `:sd`, `:rho`, `:T`, `:vx`, `:σz`; off-axis also `:vlos` and `:σlos`.
-  * `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard` means code units. They can also be given as the keywords `unit` and `units`. A single `unit` applies to every quantity, so give one per quantity when they differ. A unit must have the dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`, a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as [`getvar`](@ref), before any work.
+  * `unit`, `units`: the unit of each map, e.g. `:Msol_pc2`, `:g_cm3`, `:K`, `:km_s`; `:standard` means code units. They can also be given as the keywords `unit` and `units`. A single `unit` applies to every quantity, so give one per quantity when they differ, or `:SI` or `:cgs`, which stand for the unit of each quantity in that system (kg/m² for `:sd`). A unit must have the dimension of its quantity, in every `mode` (a surface density for `:sd`, a density for `:rho`, a temperature for `:T`); otherwise `projection` stops with the same `ArgumentError` as [`getvar`](@ref), before any work.
   * `grav`: a gravity object for gravity quantities such as `:epot`, projected on the cells of the hydro object `gas`. The two objects can be given in either order.
 
 **Keywords**
@@ -5566,7 +5580,7 @@ A region is a value made by [`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@re
   * `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
   * `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a cylinder or ring along a box axis, are computed exactly.
   * `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper edges. Totals do not change. The cost grows with the boundary area, at most $8^{refine}$ per boundary cell; 2 or 3 is usually enough.
-  * `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger than this, e.g. the `pxsize` of a later map. Not together with `refine`.
+  * `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not fit into the memory, either keyword is an error before any work.
   * `verbose::Bool = true`: print what is selected.
 
 **Returns**
@@ -6570,7 +6584,7 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
 
   * `weight` — `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative** (negative summed weights make the weighted mean/std/quantiles ill-defined → `NaN`). Mass/volume weighting works for any data type that has that field (`:volume` is grid-only; particles use `:mass`).
   * `center`/`center_unit` — reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`). `range_unit` is accepted as a back-compat alias of `center_unit`.
-  * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units.
+  * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give each its own, and `unit` in the result is then a list in the order of the fields.
   * `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and `unit` does the same.
   * `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is clamped to the smallest positive value, and non-positive values are dropped with a warning (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless number, 0.1 = ten bins per decade), not a width in `xunit`.
   * `bootstrap=N` (>0) — also return **bootstrap confidence intervals** for the per-bin mean and median by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife) — meant for modest counts.
