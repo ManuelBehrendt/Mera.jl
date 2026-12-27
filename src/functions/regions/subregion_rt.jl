@@ -82,7 +82,7 @@ function subregioncuboid(dataobject::RtDataType;
     rtdata.lmin = dataobject.lmin
     rtdata.lmax = dataobject.lmax
     rtdata.boxlen = dataobject.boxlen
-    rtdata.ranges = inverse ? dataobject.ranges : ranges
+    rtdata.ranges = inverse ? dataobject.ranges : _ranges_within(dataobject.ranges, ranges)
     rtdata.selected_rtvars = dataobject.selected_rtvars
     rtdata.used_descriptors = dataobject.used_descriptors
     rtdata.scale = dataobject.scale
@@ -236,7 +236,7 @@ function subregioncylinder(dataobject::RtDataType;
     rtdata.lmin = dataobject.lmin
     rtdata.lmax = dataobject.lmax
     rtdata.boxlen = dataobject.boxlen
-    rtdata.ranges = ranges
+    rtdata.ranges = _ranges_within(dataobject.ranges, ranges)
     rtdata.selected_rtvars = dataobject.selected_rtvars
     rtdata.used_descriptors = dataobject.used_descriptors
     rtdata.scale = dataobject.scale
@@ -356,7 +356,7 @@ function subregionsphere(dataobject::RtDataType;
     rtdata.lmin = dataobject.lmin
     rtdata.lmax = dataobject.lmax
     rtdata.boxlen = dataobject.boxlen
-    rtdata.ranges = ranges
+    rtdata.ranges = _ranges_within(dataobject.ranges, ranges)
     rtdata.selected_rtvars = dataobject.selected_rtvars
     rtdata.used_descriptors = dataobject.used_descriptors
     rtdata.scale = dataobject.scale

@@ -122,7 +122,7 @@ function shellregioncylinder(dataobject::GravDataType;
     gravitydata.lmin = dataobject.lmin
     gravitydata.lmax = dataobject.lmax
     gravitydata.boxlen = dataobject.boxlen
-    gravitydata.ranges = ranges
+    gravitydata.ranges = _ranges_within(dataobject.ranges, ranges)
     gravitydata.selected_gravvars = dataobject.selected_gravvars
     gravitydata.used_descriptors = dataobject.used_descriptors
     gravitydata.scale = dataobject.scale
@@ -252,7 +252,7 @@ function shellregionsphere(dataobject::GravDataType;
     gravitydata.lmin = dataobject.lmin
     gravitydata.lmax = dataobject.lmax
     gravitydata.boxlen = dataobject.boxlen
-    gravitydata.ranges = ranges
+    gravitydata.ranges = _ranges_within(dataobject.ranges, ranges)
     gravitydata.selected_gravvars = dataobject.selected_gravvars
     gravitydata.used_descriptors = dataobject.used_descriptors
     gravitydata.scale = dataobject.scale

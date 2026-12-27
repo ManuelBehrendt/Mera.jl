@@ -13,7 +13,7 @@ function _sink_subset(dataobject::SinkDataType, sub_data, ranges)
     sinkdata.data             = sub_data
     sinkdata.info             = dataobject.info
     sinkdata.boxlen           = dataobject.boxlen
-    sinkdata.ranges           = ranges
+    sinkdata.ranges           = _ranges_within(dataobject.ranges, ranges)
     sinkdata.selected_sinkvars = dataobject.selected_sinkvars
     sinkdata.used_descriptors = dataobject.used_descriptors
     sinkdata.scale            = dataobject.scale

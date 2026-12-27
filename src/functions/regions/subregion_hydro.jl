@@ -109,7 +109,7 @@ function subregioncuboid(dataobject::HydroDataType;
     hydrodata.lmin = dataobject.lmin
     hydrodata.lmax = dataobject.lmax
     hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = inverse ? dataobject.ranges : ranges
+    hydrodata.ranges = inverse ? dataobject.ranges : _ranges_within(dataobject.ranges, ranges)
     hydrodata.selected_hydrovars = dataobject.selected_hydrovars
     hydrodata.used_descriptors = dataobject.used_descriptors
     hydrodata.smallr = dataobject.smallr
@@ -414,7 +414,7 @@ function subregioncylinder(dataobject::HydroDataType;
     hydrodata.lmin = dataobject.lmin
     hydrodata.lmax = dataobject.lmax
     hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = ranges
+    hydrodata.ranges = _ranges_within(dataobject.ranges, ranges)
     hydrodata.selected_hydrovars = dataobject.selected_hydrovars
     hydrodata.used_descriptors = dataobject.used_descriptors
     hydrodata.smallr = dataobject.smallr
@@ -620,7 +620,7 @@ function subregionsphere(dataobject::HydroDataType;
     hydrodata.lmin = dataobject.lmin
     hydrodata.lmax = dataobject.lmax
     hydrodata.boxlen = dataobject.boxlen
-    hydrodata.ranges = ranges
+    hydrodata.ranges = _ranges_within(dataobject.ranges, ranges)
     hydrodata.selected_hydrovars = dataobject.selected_hydrovars
     hydrodata.used_descriptors = dataobject.used_descriptors
     hydrodata.smallr = dataobject.smallr

@@ -159,6 +159,19 @@ function prepranges(    dataobject::InfoType,
     return ranges
 end
 
+# The ranges of a region that was cut out of an object: its own, as far as the object reaches. What was
+# loaded from a part of the box stays a part of the box after a cut. A region outside of the object is
+# empty and keeps its own ranges.
+function _ranges_within(loaded, region)
+    ranges = collect(Float64, region)
+    for i in (1, 3, 5)
+        lo, hi = max(loaded[i], region[i]), min(loaded[i+1], region[i+1])
+        lo < hi || lo == hi && region[i] == region[i+1] || return collect(Float64, region)
+        ranges[i], ranges[i+1] = lo, hi
+    end
+    return ranges
+end
+
 """
 cylinder ranges (height != 0.), sphere ranges (height==0.)
 convert given ranges + radius and print overview on screen
