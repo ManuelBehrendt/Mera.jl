@@ -160,10 +160,13 @@ end
 _cut_center(info, center, range_unit::Symbol, ranges) = isequal(center, [0., 0., 0.]) ?
     [ranges[2k-1] + ranges[2k] for k in 1:3] ./ 2 : center_in_standardnotation(info, center, range_unit)
 
-# The edges of a tilted map, measured from `center` instead of the `pivot` in the middle of the frame. The
+# The point that the axes of a tilted map count from: `data_center` where it is given, else `center`.
+_axes_origin(data_center, resolved, cut_center) = isequal(data_center, [missing, missing, missing]) ? cut_center : resolved
+
+# The edges of a tilted map, measured from `origin` instead of the `pivot` in the middle of the frame. The
 # two are one point when a window or `fov` is given about `center`. Both are fractions of the box.
-function _centred_extent(extent, center, pivot, boxlen, cam_right, cam_up)
-    away = (center .- pivot) .* boxlen
+function _centred_extent(extent, origin, pivot, boxlen, cam_right, cam_up)
+    away = (origin .- pivot) .* boxlen
     x, y = sum(away .* cam_right), sum(away .* cam_up)
     return extent .- [x, x, y, y]
 end

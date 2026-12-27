@@ -742,7 +742,9 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                   weighting, weight_scale, mode, ranges, center, range_unit,
                                   mask, los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, nmax, direction,
                                   boxlen, lmin, simlmax, isamr, scale, verbose, max_threads,
-                                  gravity_data, depth, depth_unit, angmom_radius, split, _fov_half)
+                                  gravity_data, depth, depth_unit, angmom_radius, split, _fov_half;
+                                  data_centerm=data_centerm,
+                                  axes_origin=_axes_origin(data_center, data_centerm, _cut_center(dataobject.info, center, range_unit, ranges)))
     end
 
     # Camera-frame kinematics have no meaning without a camera: :vlos/:σlos are along the line
@@ -800,7 +802,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     maps_mode = SortedDict( )
     if notonly_ranglecheck_vars
 
-        data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, center, range_unit, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
+        data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
         # one pair of grids for each variable: Σ value·weight and Σ weight
         final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
@@ -1034,7 +1036,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
                             max_threads=Threads.nthreads(),
                             gravity_data::Union{GravDataType,Nothing}=nothing,
                             depth=nothing, depth_unit::Symbol=:standard,
-                            angmom_radius=nothing, split::Bool=false, fov_half=nothing)
+                            angmom_radius=nothing, split::Bool=false, fov_half=nothing; data_centerm, axes_origin)
 
     rcheck     = [:r_cylinder, :r_sphere]
     anglecheck = [:ϕ]
@@ -1202,7 +1204,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     # getvar(gravity, hydro, …) just like the axis path (prep_data).
     xc = Float64.(x_cam[sel]); yc = Float64.(y_cam[sel])
     wfull = gravity_data !== nothing ?
-        getvar(gravity_data, dataobject, weighting[1], center=center, center_unit=range_unit) :
+        getvar(gravity_data, dataobject, weighting[1], center=data_centerm) :
         getvar(dataobject, weighting[1])
     wfull = wfull .* weight_scale
     wsel  = Float64.(wfull[sel])
@@ -1288,11 +1290,11 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         ivar in σcheck && continue
 
         if ivar === :sd || ivar === :mass
-            vals = getvar(dataobject, :mass, center=center, center_unit=range_unit)   # mass is hydro-only
+            vals = getvar(dataobject, :mass)                                          # mass is hydro-only
         elseif gravity_data !== nothing
-            vals = getvar(gravity_data, dataobject, ivar, center=center, center_unit=range_unit)
+            vals = getvar(gravity_data, dataobject, ivar, center=data_centerm)
         else
-            vals = getvar(dataobject, ivar, center=center, center_unit=range_unit)
+            vals = getvar(dataobject, ivar, center=data_centerm)
         end
         vsel = Float64.(vals[sel])
 
@@ -1392,9 +1394,9 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     # Camera metadata: los = viewing direction (cam_w), up, cam_right. `center` stores the user's
     # resolved centre (fractional, all 3 components) for faithful provenance — not the FOV pivot,
     # whose LOS component defaults to the box centre when no zrange is given. The image itself is
-    # built about `pivot`, and so is `extent`; `cextent` is measured from the recorded centre.
+    # built about `pivot`, and so is `extent`; `cextent` is measured from it or from `data_center`.
     center_frac = _cut_center(dataobject.info, center, range_unit, ranges)
-    cextent = _centred_extent(extent, center_frac, pivot, boxlen, cam_right, cam_up)
+    cextent = _centred_extent(extent, axes_origin, pivot, boxlen, cam_right, cam_up)
     return AMRMapsType(imaps, maps_unit, SortedDict(), maps_weight, maps_mode,
                        lmax_projected, lmin, simlmax, ranges, extent, cextent, ratio,
                        res, pixsize, boxlen, _smallr, _smallc, dataobject.scale, dataobject.info,

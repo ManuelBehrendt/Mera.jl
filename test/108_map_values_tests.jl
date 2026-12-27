@@ -67,6 +67,24 @@ using Test, Mera, Random, Statistics
         @test m.maps[:r_cylinder] ≈ [hypot(i - 2.5, j - 7.5) for i in 1:10, j in 1:10]
     end
 
+    @testset "data_center is the origin of radii, velocity components and axes" begin
+        from = [0.3, 0.45, 0.5]                                                     # fractions of the box
+        for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), v in (:vr_cylinder, :vϕ_cylinder, :vr_sphere, :σr_cylinder)
+            map_of(; kw...) = projection(d, v; res=8, view..., quiet..., kw...)
+            m = map_of(center=[:bc], data_center=from)
+            @test same(m.maps[v], map_of(center=from).maps[v]) && m.cextent ≈ map_of(center=from).cextent
+            @test !same(m.maps[v], map_of(center=[:bc]).maps[v])
+            @test m.extent ≈ map_of(center=[:bc]).extent                            # the picture does not move
+            @test same(m.maps[v], map_of(center=[:bc], data_center=20 .* from, data_center_unit=:kpc).maps[v])
+        end
+        # against the sum over the eight cells behind each pixel
+        x, y = getvar(gas, :x) .- 3, getvar(gas, :y) .- 4.5
+        vr = (x .* getvar(gas, :vx) .+ y .* getvar(gas, :vy)) ./ hypot.(x, y); m = getvar(gas, :mass)
+        behind(i, j) = (column(1) .== i) .& (column(2) .== j)
+        @test projection(gas, :vr_cylinder; res=8, center=[:bc], data_center=from, quiet...).maps[:vr_cylinder] ≈
+              [sum((vr .* m)[behind(i, j)]) / sum(m[behind(i, j)]) for i in 1:8, j in 1:8]
+    end
+
     @testset "the unit of a squared velocity is squared" begin
         for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), v in (:vx2, :v2, :vr_cylinder2)
             code = projection(d, v; res=8, view..., quiet...).maps[v]

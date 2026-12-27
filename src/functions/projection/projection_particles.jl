@@ -1183,6 +1183,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
                                             los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,
                                             boxlen, dataobject.lmin, lmax, scale, ref_time, verbose, nlos, max_threads;
                                             slab=slab, cut_center=cut_center,
+                                            axes_origin=_axes_origin(data_center, data_centerm, cut_center),
                                             angmom_radius=angmom_radius, mode=mode,
                                             fov_half=_fov_half, sph_alpha=sph_alpha, sph_kernel=sph_kernel,
                                             sph_scale=sph_scale, sph_neighbours=sph_neighbours,
@@ -1480,7 +1481,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
                                        ranges, data_centerm, range_unit, mask,
                                        los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,
                                        boxlen, lmin, lmax, scale, ref_time, verbose, nlos=nothing, max_threads=Threads.nthreads();
-                                       slab, cut_center, angmom_radius=nothing, mode::Symbol=:standard,
+                                       slab, cut_center, axes_origin, angmom_radius=nothing, mode::Symbol=:standard,
                                        fov_half=nothing, sph_alpha::Real=2.5, sph_kernel::Union{Symbol,SPHKernel}=:cubic,
                                        sph_scale::Real=1.0, sph_neighbours::Int=32,
                                        sph_kernel_note::AbstractString="")
@@ -1668,7 +1669,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
     end
 
     ratio = (extent[2]-extent[1]) / (extent[4]-extent[3])
-    cextent = _centred_extent(extent, cut_center, pivot, boxlen, cam_right, cam_up)
+    cextent = _centred_extent(extent, axes_origin, pivot, boxlen, cam_right, cam_up)
     return PartMapsType(maps, maps_unit, SortedDict(), maps_mode, lmax, lmin, lmax, ref_time,
                         ranges, extent, cextent, ratio, res, pixsize, boxlen, scale,
                         dataobject.info,
