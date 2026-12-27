@@ -1,5 +1,5 @@
 # ============================================================================
-# cosmology.jl — cosmological-run support for RAMSES/Mera
+# cosmology.jl: cosmological-run support for RAMSES/Mera
 # ============================================================================
 # RAMSES writes the same info-file fields for every run; a *non-cosmological*
 # run uses sentinel values (aexp = 1, H0 = 1, omega_m = 1, omega_l = 0), while a
@@ -43,7 +43,7 @@ non-cosmological run (where `aexp = 1`).
 """
 redshift(info::InfoType)::Float64 = 1.0 / info.aexp - 1.0
 
-# E(a) = H(a)/H0 — dimensionless Hubble function (radiation neglected).
+# E(a) = H(a)/H0, the dimensionless Hubble function (radiation neglected).
 function _Efunc(a::Float64, om::Float64, ol::Float64, ok::Float64)
     return sqrt(om * a^-3 + ok * a^-2 + ol)
 end
@@ -175,7 +175,7 @@ proper_to_comoving_density(info::InfoType, ρ) = ρ * info.aexp^3
 # ----------------------------------------------------------------------------
 # In a cosmological RAMSES run a particle's birth time is stored as the
 # super-conformal time τ (defined by dτ = dt/a², with τ = 0 at a = 1 and τ < 0 in
-# the past) — the SAME time variable as info.time. A naive (info.time − birth)·scale
+# the past), the SAME time variable as info.time. A naive (info.time − birth)·scale
 # is therefore wrong: it subtracts two conformal times and scales them with a
 # proper-time unit. The physical stellar age is the difference of proper cosmic
 # times at the snapshot and at birth:
@@ -188,12 +188,12 @@ proper_to_comoving_density(info::InfoType, ρ) = ρ * info.aexp^3
 # Why a precomputed lookup table (and why interpolate it): τ(a) has no elementary
 # inverse, so mapping a stored birth time τ_birth back to a_birth (and hence to a
 # proper time) needs a numerical inversion no matter what. Tabulating (a, τ, t)
-# once and interpolating is O(log n) per particle — fast for the millions of star
+# once and interpolating is O(log n) per particle, fast for the millions of star
 # particles in a cosmological box, and accurate (the τ(a_snap) self-check matches
 # the stored info.time to ~5 digits). Per-particle root-finding would be far
 # slower with no gain. This is exactly the construction RAMSES uses in its
 # `friedman` routine (and yt / pymses do the same), so results stay consistent
-# with RAMSES — hence the name "Friedmann table".
+# with RAMSES, hence the name "Friedmann table".
 
 # Scale-factor grid a∈[amin,1] with cumulative super-conformal time τ(a) and
 # proper time t(a), both 0 at a=1 and negative below, in units of 1/H0. τ is
@@ -222,7 +222,7 @@ function _interp_sorted(xs::Vector{Float64}, ys::Vector{Float64}, x::Float64)
     return ys[j-1] + (ys[j] - ys[j-1]) * (x - x1) / (x2 - x1)
 end
 
-# Physical stellar age(s) in SECONDS (CGS) — the internal base used by the public
+# Physical stellar age(s) in SECONDS (CGS), the internal base used by the public
 # `stellar_age` and by getvar(:age). Computed as t_proper(a_snap) − t_proper(a_birth)
 # from the Friedmann table, divided by H0. birth = 0 (RAMSES non-star sentinel) and
 # any birth time ≥ the snapshot map to age 0.
@@ -245,7 +245,7 @@ function _time_unit_factor(info::InfoType, unit::Symbol)
 end
 
 # Physical age(s) in SECONDS for stars whose formation time is given as the SCALE FACTOR
-# a_form — the AREPO/IllustrisTNG convention (`GFM_StellarFormationTime`), as opposed to the
+# a_form, the AREPO/IllustrisTNG convention (`GFM_StellarFormationTime`), as opposed to the
 # RAMSES super-conformal `:birth` handled above. Here a_form indexes the Friedmann table
 # directly, so no conformal-time step is needed. TNG marks WIND particles with a_form < 0;
 # those, and anything that would sit at or after the snapshot, return NaN rather than 0 so a
@@ -388,7 +388,7 @@ function mean_matter_density(info::InfoType; unit::Symbol=:g_cm3, z::Real=redshi
     return info.omega_m * _rho_crit0_times_1pz3(info, z, unit)
 end
 
-# Ωx · ρ_crit,0 · (1+z)³ — the mean-density scaling, which is exact for matter and baryons
+# Ωx · ρ_crit,0 · (1+z)³, the mean-density scaling, which is exact for matter and baryons
 # whatever ΩΛ is. Deliberately NOT routed through `critical_density`, which carries the E(a)
 # term and would change these long-standing values by a couple of percent.
 function _rho_crit0_times_1pz3(info::InfoType, z::Real, unit::Symbol)
@@ -418,7 +418,7 @@ end
 # uses, so it cannot drift from `cosmology()`.
 #
 # The integrand 1/(a·E(a)) → √(a/Ωm) as a → 0 (matter domination), so it vanishes at the origin
-# and a cumulative trapezoid from 0 is well behaved — no lower cutoff, and no missing first
+# and a cumulative trapezoid from 0 is well behaved: no lower cutoff, and no missing first
 # slice the way an integration starting at a_min would have.
 #
 # n is large because this must agree with `cosmology()`, which integrates the same quantity by

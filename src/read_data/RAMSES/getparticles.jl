@@ -132,7 +132,7 @@ function getparticles( dataobject::InfoType;
                                     "types with the reader's own keyword." : ".")))
             end
         end
-        # `vars` is a NAMED parameter here, so it never reaches `kwargs...` — forwarding only
+        # `vars` is a NAMED parameter here, so it never reaches `kwargs...`; forwarding only
         # `kwargs` would silently drop it and hand back every column. Translate the RAMSES spelling
         # (`[:all]`, a vector) to the frontend's (`:all`, a symbol) on the way through.
         return f(dataobject; xrange=xrange, yrange=yrange, zrange=zrange,

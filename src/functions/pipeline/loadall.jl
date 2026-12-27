@@ -197,7 +197,7 @@ macro loadall(path, output, args...)
     comps = Expr(:tuple, QuoteNode.(names)...)
     call  = Expr(:call, :loadall, esc(path), esc(output),
                  Expr(:kw, :components, comps), kws...)
-    # (; a, b, info) = loadall(...)  — the same destructuring a user would write by hand
+    # (; a, b, info) = loadall(...), the same destructuring a user would write by hand
     lhs = Expr(:tuple, Expr(:parameters, esc.([names..., :info])...))
     return Expr(:(=), lhs, call)
 end

@@ -3,7 +3,7 @@
 #
 #   pdf(data, quantity; weight=:mass|:volume|:cells, logbins, bins, valrange)
 #
-# The mass- or volume-weighted PDF of any getvar quantity — e.g. the density PDF, the
+# The mass- or volume-weighted PDF of any getvar quantity, e.g. the density PDF, the
 # log-normal (+ power-law tail) fingerprint of supersonic turbulence and star formation.
 # Power spectra and structure functions are not here: they need an FFT, on the grid of covering_grid.
 # ====================================================================================

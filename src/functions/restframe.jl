@@ -1,7 +1,7 @@
 # ====================================================================================
 # Rest-frame velocities
 #
-# `center=` fixes the ORIGIN; this file adds the other half — the FRAME. A Galilean
+# `center=` fixes the ORIGIN; this file adds the other half, the FRAME. A Galilean
 # transformation has six parameters, three of translation and three of boost, and they are
 # independent: knowing where a halo sits tells you nothing about how fast it is moving.
 #
@@ -19,7 +19,7 @@
 # ====================================================================================
 
 # Quantities whose VALUE changes under a Galilean boost. Requesting one of these without a
-# frame is legitimate — an isolated galaxy at rest in its box needs no boost — so this is a
+# frame is legitimate (an isolated galaxy at rest in its box needs no boost), so this is a
 # once-per-session hint in the same style as the `center` reminder, not a warning or an error.
 const _VFRAME_RELATIVE_VARS = Set{Symbol}([
     :v, :v2, :vx2, :vy2, :vz2, :ekin,
@@ -40,7 +40,7 @@ function _vframe_hint(dataobject, vars, vcenter)
     named = filter(in(_VFRAME_RELATIVE_VARS), vars)
     isempty(named) && return nothing
     # ONE key for the whole session, not one per field. Keying per field meant a single
-    # getvar(obj, [:lx,:ly,:lz]) emitted SIX messages — the three asked for plus :hx/:hy/:hz,
+    # getvar(obj, [:lx,:ly,:lz]) emitted SIX messages: the three asked for plus :hx/:hy/:hz,
     # which getvar computes internally and the user never wrote, so they could not be connected
     # to anything. The outer call always fires before any recursion, so the surviving message
     # names a field the caller actually requested.
@@ -118,7 +118,7 @@ end
 
 # Subtract the boost from :vx/:vy/:vz once, up front, and hand back an object that every
 # downstream field sees as being at rest. Doing it here rather than threading a keyword
-# through ~110 velocity access sites means no field — including any added later — can
+# through ~110 velocity access sites means that no field, including any added later, can
 # silently keep returning a box-frame number.
 function _apply_vframe(dataobject, v0)
     v0 === nothing && return dataobject

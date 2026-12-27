@@ -12,7 +12,7 @@
 #
 #     ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 #
-# Nothing on this branch needs to change to accommodate them — a frontend supplies its own
+# Nothing on this branch needs to change to accommodate them: a frontend supplies its own
 # `getinfo_*` / `gethydro_*` / `getparticles_*` and calls `register_reader!`.
 # ====================================================================================
 

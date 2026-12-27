@@ -125,7 +125,7 @@ function viewdata(output::Int;
         for i in keys(viewoutput)
             iroot = viewoutput[i]
             println("Datatype: ", i)
-            # a corrupt/skipped datatype may lack versions/compression/memory —
+            # a corrupt/skipped datatype may lack versions/compression/memory:
             # guard every lookup instead of KeyError-ing mid-report
             vers = get(iroot, "versions", Dict{String,Any}())
             haskey(vers, "merafile_version") &&

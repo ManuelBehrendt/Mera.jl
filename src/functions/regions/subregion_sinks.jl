@@ -2,7 +2,7 @@
 #
 # Sinks are point masses, so this follows the clump reader rather than the cell readers: there is
 # no cell geometry to clip against, only a membership test on the recorded position. The column
-# names are RAMSES's own — :x, :y, :z — where clumps use :peak_x etc.
+# names are RAMSES's own (:x, :y, :z), where clumps use :peak_x etc.
 #
 # `loaddata` finishes every read with a cuboid subregion call, so these methods are what make a
 # sink catalogue round-trip through a mera file.

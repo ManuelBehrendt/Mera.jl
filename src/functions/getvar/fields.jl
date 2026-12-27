@@ -4,15 +4,15 @@
 #  A declarative dependency graph that sits ALONGSIDE the procedural `get_data`
 #  if/elseif compute chains (those are left untouched). It powers two things:
 #
-#   1. `getvar_requirements(kind, vars)` — the transitive set of RAW stored variables a
+#   1. `getvar_requirements(kind, vars)`: the transitive set of RAW stored variables a
 #      derived quantity needs, so high-level readers (project / quicklook) can read only
 #      what they actually use instead of the whole hydro state.
 #
-#   2. `add_field(name, compute; depends_on, ...)` — a user-extensible field API
+#   2. `add_field(name, compute; depends_on, ...)`: a user-extensible field API
 #      (cf. yt's `add_field`). Registered fields flow transparently through `getvar`
 #      (and therefore through `projection` / `profile`, which call `getvar`).
 #
-#  The compute branches are NOT driven by this table — it only records the dependency
+#  The compute branches are NOT driven by this table: it only records the dependency
 #  edges, so it can never regress an existing calculation.
 # =====================================================================================
 
@@ -111,11 +111,11 @@ const FIELD_DEPS = Dict{Symbol, Dict{Symbol,Vector{Symbol}}}(
   # though `getvar` accepts them. Registered here after checking each against dispatch:
   #   :volume  = mass/ρ            (:mass is a base column, always loaded)
   #   :p       = (γ-1)·ρ·u
-  #   :cs      = √(γ(γ-1)·u)       — NO μ term, so no optional dependency
-  #   :T       = (γ-1)·u·μ·m_H/k_B — μ from :ne when present, else neutral-primordial μ≈1.22
+  #   :cs      = √(γ(γ-1)·u)       (NO μ term, so no optional dependency)
+  #   :T       = (γ-1)·u·μ·m_H/k_B (μ from :ne when present, else neutral-primordial μ≈1.22)
   #   :etherm  = m·u
   # `:mach` is deliberately NOT registered: it does not exist for particles at all
-  # (getvar refuses it — see `_unknown_var_error`). Only :mach_alfven/:mach_fast/:mach_slow
+  # (getvar refuses it, see `_unknown_var_error`). Only :mach_alfven/:mach_fast/:mach_slow
   # do, and those need the magnetic field, which is already recorded below.
   :particle => Dict{Symbol,Vector{Symbol}}(
     :vx2=>[:vx], :vy2=>[:vy], :vz2=>[:vz],
@@ -250,7 +250,7 @@ end
 const USER_FIELDS = Dict{Symbol, Dict{Symbol,Any}}()
 
 # The registries above are keyed in the SINGULAR (:particle, :clump) while every user-facing
-# name for a data kind is plural — `getparticles`, `getclumps`, `list_fields(:particles)`.
+# name for a data kind is plural: `getparticles`, `getclumps`, `list_fields(:particles)`.
 # That mismatch silently returned an EMPTY field list for particles and clumps: the 39
 # particle entries were there all along, just under a key nobody passes. Normalising at the
 # boundary lets both spellings reach the same registry.
@@ -264,7 +264,7 @@ _canon_kind(k::Symbol) = get(_KIND_ALIASES, k, k)
 # merely improves them. AREPO gas temperature is the case that forced this: `:T` throws
 # without `:u`, but takes μ from the electron abundance `:ne` when it was loaded and falls
 # back to a neutral-primordial μ ≈ 1.22 otherwise. The two differ by up to ~2x for ionised
-# gas, so `getvar(gas, :T)` is not a function of the snapshot alone — it is a function of the
+# gas, so `getvar(gas, :T)` is not a function of the snapshot alone; it is a function of the
 # snapshot AND the `vars=` used at load time, and nothing used to say so.
 #
 # A single `depends_on` list cannot express that: listing `:ne` makes `getvar_requirements`
@@ -354,7 +354,7 @@ function getvar_requirements(kind::Symbol, vars; include_optional::Bool=false)
         # :sd / :surfacedensity are projection aliases for a mass(=:rho) map
         vv = (v === :sd || v === :surfacedensity) ? :mass : v
         union!(out, required_raw_vars(kind, vv))
-        # Optional columns are NEVER part of the required set — including them would make a
+        # Optional columns are NEVER part of the required set: including them would make a
         # perfectly valid load look insufficient. They are added only when asked for, e.g. by
         # a caller that would rather read a bit more than get the fallback variant.
         include_optional && union!(out, _field_optional(kind, vv))
@@ -691,7 +691,7 @@ const _VAR_ASCII = Dict{Symbol,Symbol}(
 )
 _canon_var(v::Symbol) = get(_VAR_ASCII, v, v)
 
-# Levenshtein distance, small and allocation-light — only ever run on the error path.
+# Levenshtein distance, small and allocation-light, only ever run on the error path.
 function _editdist(a::String, b::String)
     m, n = length(a), length(b)
     prev = collect(0:n); cur = similar(prev)
@@ -771,7 +771,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
         return result
     end
     direction === :z || return _get_data_along(direction, dataobject, vars, units, center, mask, ref_time, hydro_data)
-    # Reject a unit whose DIMENSION is wrong for its quantity — here rather than in `getunit`,
+    # Reject a unit whose DIMENSION is wrong for its quantity, here rather than in `getunit`,
     # because getunit is also asked for factors that belong to no quantity (pixel sizes, ranges).
     # projection runs the same check at its start (_check_projection_units). Fails open on
     # anything untagged; see _check_unit_dimension.
@@ -840,7 +840,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
 end
 
 # =====================================================================================
-#  Custom units — let user fields (and getvar) use bespoke units
+#  Custom units: let user fields (and getvar) use bespoke units
 # =====================================================================================
 # name => multiplicative factor applied to a code-unit value to get the unit value.
 const USER_UNITS = Dict{Symbol,Float64}()

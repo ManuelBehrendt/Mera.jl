@@ -583,7 +583,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the
     # frame is the bounding box of the rotated world region, so the full box depth folds into the
     # image height (at i=60 a +/-22 kpc window came out +/-55 kpc), and the window's own faces
-    # appear as straight edges across the map. Say so once — nothing is wrong with the result.
+    # appear as straight edges across the map. Say so once: nothing is wrong with the result.
     if fov === nothing
         _offaxis = is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
                               axis=axis, direction=direction)
@@ -1001,7 +1001,7 @@ end
 #    3. rotate by the A1 camera basis (right, up, w),
 #    4. deposit (x_cam, y_cam) onto the camera plane with the A2 CIC/NGP kernel,
 #    5. xrange/yrange/zrange select a WORLD-space sub-box (relative to center, like the axis path
-#       and a subregion) — cells are clipped on their world coords (NOT the rotated camera coords,
+#       and a subregion): cells are clipped on their world coords (NOT the rotated camera coords,
 #       which would drop in-box corner cells and lose mass), then the camera frame auto-fits the
 #       rotated footprint of the kept cells so every one lands on the grid.
 #  Conservative: the deposit preserves Σ value·weight to machine precision (subregions included).
@@ -1092,7 +1092,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     skipmask = check_mask(dataobject, mask, verbose)
     sel = skipmask ? trues(ncells) : collect(Bool.(mask))
 
-    # per-cell physical size (code units) — for the footprint deposits, the AMR-aware extent padding,
+    # per-cell physical size (code units), for the footprint deposits, the AMR-aware extent padding,
     # AND the half-cell margin on the world-box clip below. Computed for ALL binnings so the map
     # extent (and size) is binning-INDEPENDENT: the frame reflects where the data's projected cell
     # footprints lie, not how they are deposited.
@@ -1220,7 +1220,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     dfsel = depth_frac === nothing ? nothing : Float64.(depth_frac[sel])
     dfsel === nothing || (wsel = wsel .* dfsel)
 
-    # per-cell physical size (code units) for the footprint deposits — slice the sizes computed
+    # per-cell physical size (code units) for the footprint deposits: slice the sizes computed
     # above by the final selection (the world-space sub-box may have narrowed `sel`).
     footprint = (binning === :overlap || binning === :exact)
     csize = footprint ? Float64.(cellsize_all[sel]) : Float64[]
@@ -1396,7 +1396,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
     # Camera metadata: los = viewing direction (cam_w), up, cam_right. `center` stores the user's
-    # resolved centre (fractional, all 3 components) for faithful provenance — not the FOV pivot,
+    # resolved centre (fractional, all 3 components) for faithful provenance, not the FOV pivot,
     # whose LOS component defaults to the box centre when no zrange is given. The image itself is
     # built about `pivot`, and so is `extent`; `cextent` is measured from it or from `data_center`.
     center_frac = _cut_center(dataobject.info, center, range_unit, ranges)
@@ -1658,7 +1658,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             xval = select(dataobject.data, x_coord)
             yval = select(dataobject.data, y_coord)
             # Get weight data using appropriate getvar call. NB: weighting via getvar(:mass)/(:volume)
-            # means a split subregion's per-cell `:fraction` is honoured automatically — projections
+            # means a split subregion's per-cell `:fraction` is honoured automatically; projections
             # of `subregion(obj, ::AbstractRegion)` are region-clipped (see region_algebra.jl).
             if gravity_data !== nothing
                 weightval = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
@@ -1696,7 +1696,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if !in(ivar, anglecheck) && !in(ivar, rcheck)  && !in(ivar, σcheck)
                 imaps[ivar] =  zeros(Float64, (length1, length2) )
                 if ivar !== :sd && !(ivar in σcheck)
-                    # Regular variables - get data and apply same masking as coordinates
+                    # Regular variables: get data and apply same masking as coordinates
                     if use_mask
                         if gravity_data !== nothing
                             data_full = getvar(gravity_data, dataobject, ivar, center=center, center_unit=range_unit)
@@ -1712,7 +1712,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
                         end
                     end
                 elseif ivar == :sd || ivar == :mass
-                    # Surface density and mass variables - always use hydro mass data with consistent masking
+                    # Surface density and mass variables: always use hydro mass data with consistent masking
                     if weighting === :mass && gravity_data === nothing
                         data_dict[ivar] = weightval          # the weights are these masses already
                     elseif use_mask
@@ -1938,7 +1938,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis CIC / NGP deposit  (Phase A2 — used by the off-axis projection path)
+#  Off-axis CIC / NGP deposit  (Phase A2, used by the off-axis projection path)
 # -------------------------------------------------------------------------------------
 #  Deposit already-rotated *physical* camera-plane cell centres (x_cam, y_cam) onto the
 #  pixel grid. Mirrors the (grid, weight_grid) accumulator contract of
@@ -2063,14 +2063,14 @@ end
 
 
 # =====================================================================================
-#  Off-axis accurate deposit  (binning=:overlap — cell-footprint supersampling)
+#  Off-axis accurate deposit  (binning=:overlap, cell-footprint supersampling)
 # -------------------------------------------------------------------------------------
 #  The accurate counterpart to the fast CIC/NGP centre deposit. Each AMR cell is an
 #  axis-aligned cube of side `cellsize[i]`; we split it into n³ regularly-spaced
 #  sub-points (n = ⌈cellsize/pixel⌉, capped at `nmax`), rotate each by the camera basis
 #  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  As n grows this converges
 #  to the exact projected cube-shadow footprint, so a coarse cell correctly covers the
-#  many pixels it spans — while a finest-level cell (n=1) reduces to the plain CIC deposit.
+#  many pixels it spans, while a finest-level cell (n=1) reduces to the plain CIC deposit.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
 #  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
@@ -2139,7 +2139,7 @@ function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matr
                 inv_ns = 1.0 / ns
                 # Capped (coarse) cells deposit each sub-cell as a top-hat over the camera-plane bounding
                 # box of the ROTATED sub-cube (half-extents along cam_right/cam_up), so the ns³ tiles
-                # overlap — hole-free at any view angle, fixing the moiré/holes the old fixed-±1px CIC
+                # overlap, hole-free at any view angle, fixing the moiré/holes the old fixed-±1px CIC
                 # left on coarse AMR cells. Fine (un-capped) cells keep the sharp ±1px CIC (already
                 # hole-free, since their sub-points are ≤1px apart). Weight 1/ns³ ⇒ conservation kept.
                 ss = s * inv_ns
@@ -2207,13 +2207,13 @@ end
 
 
 # =====================================================================================
-#  Off-axis EXACT deposit  (binning=:exact — analytic box-spline / chord-integral footprint)
+#  Off-axis EXACT deposit  (binning=:exact, analytic box-spline / chord-integral footprint)
 # -------------------------------------------------------------------------------------
 #  The orthographic line-of-sight column of a uniform AMR cube is the X-ray transform of
 #  the cube: contribution(cell → pixel) = value · ∫∫_pixel L(x,y) dx dy, where L(x,y) is
 #  the chord length of the sightline (direction ŵ = cam_w) through the axis-aligned cube
 #  of side `cellsize`.  This footprint is exactly a box spline (convolution of three 1-D
-#  boxes along the projected cell edges) — a continuous, piecewise-linear height field over
+#  boxes along the projected cell edges), a continuous, piecewise-linear height field over
 #  the hexagonal cube shadow, integrating to the cell volume s³ (⇒ conservation).
 #
 #  We integrate L over each pixel EXACTLY: L = min_k tmax_k − max_k tmin_k (slab method),
@@ -2293,7 +2293,7 @@ end
 
 # exact ∫∫_pixel L over one pixel rectangle [px0,px1]×[py0,py1].  The footprint is cut by
 # all kink lines of the box spline (tmin_i = tmin_j and tmax_i = tmax_j for active axis
-# pairs — at most 6 lines for a cube) into convex cells; on each the entering/exiting face
+# pairs, at most 6 lines for a cube) into convex cells; on each the entering/exiting face
 # is fixed, so L is affine and ∫∫ = area·L(centroid) is exact.  Uses a pre-allocated pool
 # (PX/PY/PN) and two ping-pong slot lists (LA/LB).  Deterministic, terminates in ≤6 splits.
 function _oa_pixel_integral!(px0::Float64, px1::Float64, py0::Float64, py1::Float64,

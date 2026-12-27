@@ -99,7 +99,7 @@ function recommend_buffer_size(characteristics::Dict)
     reasoning = "Default setting"
     
     # ncpu alone is enough for the tier choice; avg_file_size (when present) only
-    # refines it below — requiring BOTH silently fell through to the default before
+    # refines it below; requiring BOTH silently fell through to the default before
     if haskey(characteristics, "ncpu")
         ncpu = characteristics["ncpu"]
         avg_file_size = get(characteristics, "avg_file_size", 0)

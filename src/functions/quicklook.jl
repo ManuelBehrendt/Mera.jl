@@ -1,12 +1,12 @@
 # =====================================================================================
-#  quicklook — a first impression of a RAMSES output, header-only or from a budgeted read
+#  quicklook: a first impression of a RAMSES output, header-only or from a budgeted read
 # -------------------------------------------------------------------------------------
 #  One call: header facts (zero read) → an optional budgeted/coarse partial read →
 #  a face-on surface-density map, a ρ–T phase diagram, a global snapshot budget and
 #  summary numbers. For a fast first look you do NOT read all data: if the full output
 #  would exceed `budget` cells, only the coarse AMR levels are read (spatially complete,
 #  lower resolution) and everything is labelled APPROXIMATE. (For radial profiles and
-#  other composable cards use the report system — see `report`.)
+#  other composable cards use the report system, see `report`.)
 #
 #  Plotting lives outside Mera's core deps: `quicklook` returns the arrays (`.maps`,
 #  `.phase`, `.budget`) + a printed dashboard; render them with your plotting backend
@@ -341,7 +341,7 @@ function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
     # by the rule the simulation record uses.
     has_grid = !isdefined(info, :simcode) || supports(info, :hydro)
     finest_pc = has_grid ? info.boxlen / 2.0^info.levelmax * sc.pc : nothing
-    # particle census — header-only (no data read), available even when read=false. The total is the
+    # particle census: header-only (no data read), available even when read=false. The total is the
     # sum of the per-family counts (Nstars/Ndm/Nsinks): `part_info.Npart` is not reliably populated
     # in all formats, but the family counts are.
     pf = info.part_info; hp = info.particles
@@ -384,7 +384,7 @@ function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
 
     # --- gas (hydro): budgeted read → Σ map(s) along the selected axes + ρ–T phase + ranges ---
     # Guard on info.hydro too (mirrors the info.particles guard below): a gravity-/particle-/clumps-only
-    # output has no hydro files, so gethydro would throw — skip the gas block and still emit a dashboard.
+    # output has no hydro files, so gethydro would throw: skip the gas block and still emit a dashboard.
     if want.hydro && info.hydro
         luse, sampled = lmax === nothing ? _quicklook_level(info, budget) :
                         (clamp(Int(lmax), info.levelmin, info.levelmax), Int(lmax) < info.levelmax)
@@ -565,7 +565,7 @@ function quicklook(output::Int; path::String=".", budget::Int=10_000_000,
     return QuickLookResult(info, info.levelmin, info.levelmax, luse, n, sampled, mapsout, ph, bud, summary)
 end
 
-# pretty text dashboard — field-driven, so it adapts to which components were read; values are shown
+# pretty text dashboard, field-driven, so it adapts to which components were read; values are shown
 # in the units `s.units` picked for this run
 function _quicklook_print(s, t0)
     nf = _qnum
@@ -615,7 +615,7 @@ function _quicklook_print(s, t0)
             println("│ ionised    : $(nf(100 * s.ionised_fraction)) % of the gas mass  " *
                     "(xHII $(nf(s.xHII_range[1])) … $(nf(s.xHII_range[2])))")
     end
-    if g(:bmag_range_muG) !== nothing              # MHD run — magnetic field + plasma β
+    if g(:bmag_range_muG) !== nothing              # MHD run: magnetic field + plasma β
         println("│ |B| range  : $(rng(s.bmag_range_muG, Bu))")
         println("│ plasma β   : $(nf(s.beta_range[1])) … $(nf(s.beta_range[2]))  (β<1 ⇒ B-dominated)")
     end
@@ -638,7 +638,7 @@ function _quicklook_print(s, t0)
 end
 
 # =====================================================================================
-#  Plotting — provided by the Makie package extension (MeraMakieExt)
+#  Plotting, provided by the Makie package extension (MeraMakieExt)
 # -------------------------------------------------------------------------------------
 #  Kept out of the core deps: `quicklookplot` dispatches to `_plot_quicklook`, which the extension
 #  fills in once a Makie backend is loaded. The bare stub gives a friendly load hint.

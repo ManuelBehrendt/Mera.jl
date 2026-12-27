@@ -12,7 +12,7 @@
 # INTEGRATION: Designed for inclusion in Mera.jl package
 
 # ================================================================================
-# GLOBAL CONSTANTS - Default values for safety and performance parameters
+# GLOBAL CONSTANTS: Default values for safety and performance parameters
 # These can be overridden via function arguments for different use cases
 # ================================================================================
 
@@ -403,10 +403,10 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         # ============================================================================
         
         if isa(e, OutOfMemoryError)
-            # Critical memory error - system is in dangerous state
+            # Critical memory error: system is in dangerous state
             safe_println("  ✗ OUT OF MEMORY: $(basename(old_path)). Consider fewer threads or smaller batches")
         else
-            # General conversion error - log for debugging
+            # General conversion error: log for debugging
             safe_println("  ✗ FAILED to convert $(basename(old_path)): $(sprint(showerror, e))")
         end
         return false  # Signal conversion failure
@@ -816,7 +816,7 @@ function batch_convert_mera(input_dir::String, output_dir::String,
     start_time = time()  # Record start time for performance measurement
     
     # Worker pool honouring `safe_threads`: exactly that many concurrent tasks consume
-    # the file queue. (The previous `@threads` always used ALL Julia threads — the
+    # the file queue. (The previous `@threads` always used ALL Julia threads, the
     # requested/calculated thread cap only changed the REPORTED count, not the real
     # concurrency, which defeated the safety-margin machinery on RAM-limited machines.)
     work_queue = Channel{Int}(length(target_files))

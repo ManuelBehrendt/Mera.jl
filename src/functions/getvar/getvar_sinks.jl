@@ -1,7 +1,7 @@
 # getvar support for the sink catalogue.
 #
 # Sinks are point masses: there is no cell geometry, no AMR level, no volume. So this is much
-# shorter than the hydro/gravity/RT paths — every stored column is returned with its unit applied,
+# shorter than the hydro/gravity/RT paths: every stored column is returned with its unit applied,
 # plus the few derived quantities that make sense for a point mass (speed, kinetic energy, radius
 # from a chosen centre, specific angular momentum magnitude).
 #

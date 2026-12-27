@@ -1,10 +1,10 @@
 # =====================================================================================
-#  Report cost / runtime model — Phase 2
+#  Report cost / runtime model, Phase 2
 # -------------------------------------------------------------------------------------
 #  A zero-I/O time estimate for a ReportPlan: read cost (once per datatype) + per-card
 #  compute cost, from a calibratable linear model. The β coefficients set the *shape*
 #  (what scales with cells / res² / bins); per-kind multiplicative corrections are learned
-#  — passively from every real `report` run, or actively via `calibrate!` — so the absolute
+#  (passively from every real `report` run, or actively via `calibrate!`), so the absolute
 #  numbers track this machine. `preview` prints the dry-run; `downsample` shrinks a plan to a
 #  wall-time target (the budget mode behind `report(...; budget_s=…)`).
 # =====================================================================================
@@ -39,7 +39,7 @@ const COST = Ref(CostModel(2e-4, 5e-8, 5e-8, 1.3e-8, 1.3e-7, 5e-8, 1e-6,
 _corr(k::Symbol) = get(COST[].corr, k, 1.0)
 
 # cost-relevant parameters per card kind (for the model)
-# A card's pixel count. With `pxsize` the count depends on the box, so `info` is required —
+# A card's pixel count. With `pxsize` the count depends on the box, so `info` is required:
 # `_estimate_core` has it. Falls back to `res` when the card carries no pxsize, and when the
 # unit cannot be resolved (then the estimate is simply the res the card was built with).
 function _card_res(c::ProjectionCard, info=nothing)
@@ -211,7 +211,7 @@ end
 # shrink a card's resolution/bins by ρ>1 (cheaper); scalars/sfr are already cheap → unchanged
 _shrink(c::ProjectionCard, ρ) = ProjectionCard(c.kind, c.var; unit=c.unit, weight=c.weight,
     res=max(64, round(Int, c.res / sqrt(ρ))),
-    # a physical pixel gets LARGER to get cheaper — the inverse of shrinking a pixel count
+    # a physical pixel gets LARGER to get cheaper, the inverse of shrinking a pixel count
     pxsize=c.pxsize === nothing ? nothing : Any[c.pxsize[1] * sqrt(ρ), c.pxsize[2:end]...],
     direction=c.direction, center=c.center, range_unit=c.range_unit, label=c.label)
 _shrink(c::PhaseCard, ρ) = PhaseCard(c.kind, c.xvar, c.yvar; weight=c.weight,

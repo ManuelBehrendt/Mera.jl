@@ -83,7 +83,7 @@ function _warn_unused_file(section, old, new, home, path)
 end
 
 # A file holding an API key should not be readable by anyone else. Warn once rather than
-# refuse — the user may have a reason, and failing to notify is worse than a loose mode.
+# refuse: the user may have a reason, and failing to notify is worse than a loose mode.
 function _warn_permissions(path)
     Sys.iswindows() && return
     mode = filemode(path) & 0o077

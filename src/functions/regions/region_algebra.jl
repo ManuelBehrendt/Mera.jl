@@ -14,13 +14,13 @@
 #  to that frame with `prepboxcenter` + the `·getunit/boxlen` rule (identical to `prepranges`).
 # =====================================================================================
 
-# Is `center` the (default) box corner — i.e. was one never given? A SINGLE zero component is
+# Is `center` the (default) box corner, i.e. was one never given? A SINGLE zero component is
 # legitimate (a sphere sitting on the x = 0 face), so only an all-zero centre counts as unset.
 _center_is_corner(center) = all(c -> c isa Real && iszero(c), _as_center(center))
 
 # One-off reminder when a distance-based region (sphere, cylinder, either shell) is placed at
-# the box CORNER because no `center` was given. Nothing is refused — a corner-placed sphere is
-# a well-defined region, it just keeps only the octant that lies inside the box — but it is
+# the box CORNER because no `center` was given. Nothing is refused: a corner-placed sphere is
+# a well-defined region, it just keeps only the octant that lies inside the box, but it is
 # almost never what was meant, so each shape says so once per session. Cuboid is exempt: its
 # ranges are absolute box coordinates, for which the corner is the right origin.
 function _region_corner_hint(shape::Symbol, center; shell::Bool=false, verbose::Bool=true)
@@ -173,7 +173,7 @@ cuboid(; kwargs...) = Cuboid(; kwargs...)
 # NB "as prepranges does" means the CORRECTED form: divide by boxlen·selected_unit. The inverted
 # `v * selected_unit / boxlen` (which this originally used, copied from prepranges before that
 # function was fixed) is wrong by selected_unit² and collapses every region to a near-zero volume
-# at the wrong place — zero cells, no error. Invisible only when one code length happens to equal
+# at the wrong place: zero cells, no error. Invisible only when one code length happens to equal
 # one `range_unit` (selected_unit == 1), which is true of every RAMSES fixture in the test suite.
 function _norm_frame(obj, center, range_unit)
     center = _as_center(center)
@@ -402,7 +402,7 @@ Base.:|(a::AbstractRegion, b::AbstractRegion)        = RegionUnion(a, b)
 # (true of any cell-based method). Works for any predicate, so combinators reuse it directly.
 # Fraction of a PARTICLE/Voronoi cell inside the region. An AMR cell is an axis-aligned cube, so
 # _sample_fraction below samples a cube; a Voronoi cell is an irregular polyhedron we never receive
-# — the snapshot gives only a generating point and a volume — so the cell is approximated by the
+# (the snapshot gives only a generating point and a volume), so the cell is approximated by the
 # SPHERE of the same volume, r_eff = (3V/4π)^(1/3), and sampled the same way. That is an
 # approximation, but the alternative (a binary in/out test on the generator) is first-order wrong:
 # on a CAMELS zoom, cell radii span 0.5–293 kpc, and for a 100 kpc sphere the mass in cells the
@@ -520,7 +520,7 @@ function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
     @inbounds for idx in eachindex(frac)
         f = 1.0 / 2^(isamr ? Int(lvl[idx]) : lmax)
         # the physical cell centre is (cx-0.5)·Δ (1-based level-lattice index; a cell spans
-        # [(cx-1)Δ, cx·Δ]) — the same convention the projection kernels use
+        # [(cx-1)Δ, cx·Δ]), the same convention the projection kernels use
         nx = (cxv[idx]-0.5)*f; ny = (cyv[idx]-0.5)*f; nz = (czv[idx]-0.5)*f; half = 0.5f
         fr = 0.0
         if nx+half >= blo1 && nx-half <= bhi1 &&
@@ -679,7 +679,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                split, inverse, blo1, blo2, blo3, bhi1, bhi2, bhi3)
     cols = IndexedTables.columns(data)
     # The object may ALREADY carry a `:fraction` from an earlier split cut. Combine with it
-    # rather than replacing it — otherwise a cell half inside the first region but fully inside
+    # rather than replacing it; otherwise a cell half inside the first region but fully inside
     # this one comes back as 1.0 and is counted whole. `f₁·f₂` is exact whenever either region
     # contains the cell outright (the common case) and approximates a doubly-straddled cell, so
     # the hint below points at `region₁ ∩ region₂`, which evaluates the true joint fraction.
@@ -693,7 +693,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
              "subregion(obj, region1 ∩ region2).";
              verbose=verbose)
     end
-    # `frac` stays the PURE fraction w.r.t. this region — the refine branch below needs it for its
+    # `frac` stays the PURE fraction w.r.t. this region: the refine branch below needs it for its
     # geometry and stop tests. The combined value is what gets stored / decides what is kept.
     fcomb = prior === nothing ? frac : frac .* prior
     keep = fcomb .> 1e-12

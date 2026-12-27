@@ -1,5 +1,5 @@
 # =====================================================================================
-#  filterdata.jl — value-space selection on ANY getvar quantity
+#  filterdata.jl: value-space selection on ANY getvar quantity
 # -------------------------------------------------------------------------------------
 #  The value-space analogue of `subregion`: composable `FilterCondition` value types that
 #  select cells/particles by a *physical quantity* (`:T`, `:vr`, `:mach`, `:rho`, …, anything

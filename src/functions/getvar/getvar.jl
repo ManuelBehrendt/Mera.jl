@@ -133,11 +133,11 @@ end
 #
 # `center` in `getvar` is the ORIGIN of the derived coordinate frame. It is a
 # DIFFERENT argument from the `center` that places a region (`sphere(10; center=…)`),
-# and it defaults to `[0.,0.,0.]` — the box CORNER.
+# and it defaults to `[0.,0.,0.]`, the box CORNER.
 #
 # For absolute positions (`:x/:y/:z`) the corner is the right default: it returns
 # coordinates in the simulation's own frame. For a quantity measured about a point
-# or an axis — a spherical radius, an azimuthal velocity, an angular momentum — the
+# or an axis (a spherical radius, an azimuthal velocity, an angular momentum) the
 # corner is well defined but almost never what was meant, and the wrong origin
 # produces a plausible number rather than an error.
 #
@@ -180,7 +180,7 @@ const _CORNER = Float64[0.0, 0.0, 0.0]
 
 function _center_hint(vars, center)
     # Cheap guard first: in the common (correct) case an origin was given, and this returns
-    # before `hint_once` is ever reached. Bookkeeping is shared — see checks.jl.
+    # before `hint_once` is ever reached. Bookkeeping is shared, see checks.jl.
     center === _CORNER || return nothing                 # an origin was given: nothing to say
     for v in vars
         v in _CENTER_RELATIVE_VARS || continue

@@ -87,7 +87,7 @@ function _bell_resolve(spec, available)
 end
 
 # Resolve the default sound: `[bell] sound` from ~/.mera.toml, MERA_BELL_SOUND, or the
-# legacy ~/bell.txt (see mera_config) — a sound name or its number — falling back to
+# legacy ~/bell.txt (see mera_config), a sound name or its number, falling back to
 # "strum". `raw` is a keyword so the resolution can be unit-tested without touching $HOME.
 function _bell_default_sound(available; raw = config_get("bell", "sound", nothing))
     if raw !== nothing
@@ -103,7 +103,7 @@ end
 
 
 
-# Re-encoding can make a file LARGER — downscaled noise compresses worse than the original
+# Re-encoding can make a file LARGER: downscaled noise compresses worse than the original
 # PNG. Returning the bigger file defeats the purpose, so keep whichever is smaller.
 function _keep_smaller(original::String, candidate::String)
     return filesize(candidate) < filesize(original) ? (candidate, true) : (original, false)
@@ -156,7 +156,7 @@ function optimize_image_for_zulip(image_path::String; max_dimension=1024, max_fi
             end
         end
         
-        # File is too large - try to optimize
+        # File is too large: try to optimize
         img = load(image_path)
         img_size = size(img)
         max_current_dim = max(img_size...)
@@ -563,7 +563,7 @@ function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_to
                     captured_text *= "\nFunction result: $(result_ref[])"
                 end
             elseif isa(capture_output, String)
-                # Treat as a shell command string - use shell to handle pipes and operators
+                # Treat as a shell command string: use shell to handle pipes and operators
                 if Sys.iswindows()
                     captured_text = read(`cmd /c $capture_output`, String)
                 else
@@ -584,7 +584,7 @@ function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_to
         end
     end
 
-    # Process file attachments - consolidate all attachment sources into a single list
+    # Process file attachments: consolidate all attachment sources into a single list
     files_to_attach = String[]
     
     # Add single image if specified (backward compatibility)
@@ -642,7 +642,7 @@ function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_to
 
     # Email notification, now that the message is complete (captured output and warnings
     # included). Address comes from ~/.mera.toml [email] to, MERA_EMAIL_TO, or the legacy
-    # ~/email.txt — see mera_config().
+    # ~/email.txt, see mera_config().
     email = config_get("email", "to", nothing)
     if email !== nothing && !isempty(email)
         try
@@ -653,7 +653,7 @@ function notifyme(;msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_to
     end
 
     # Zulip notification. Credentials come from ~/.mera.toml [zulip], the MERA_ZULIP_*
-    # environment variables, or the legacy ~/zulip.txt — see mera_config().
+    # environment variables, or the legacy ~/zulip.txt, see mera_config().
     zulip_email   = config_get("zulip", "bot_email", nothing)
     zulip_api_key = config_get("zulip", "api_key",   nothing)
     zulip_server  = config_get("zulip", "server",    nothing)
@@ -818,7 +818,7 @@ function send_results(msg::String, source;
                      zulip_topic="Analysis Results")
     if source isa AbstractString
         isdir(source) || error("send_results: \"$source\" is not a folder; give single files as a list, [\"plot.png\"]")
-        # Source is a folder - attach matching files
+        # Source is a folder: attach matching files
         notifyme(msg=msg, 
                 attachment_folder=source, 
                 file_pattern=file_pattern,
@@ -1272,7 +1272,7 @@ function safe_execute(task_description::String, code_block::Function;
         println("🔄 Executing: $task_description")
         result = code_block()
         
-        # Success notification (optional - could be made configurable)
+        # Success notification (optional, could be made configurable)
         println("✅ Completed: $task_description")
         return result
         

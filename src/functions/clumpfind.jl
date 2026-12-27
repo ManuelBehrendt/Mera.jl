@@ -1,20 +1,20 @@
 # =====================================================================================
-#  clumpfind — structure finder
+#  clumpfind: structure finder
 # -------------------------------------------------------------------------------------
 #  Find connected over-dense structures and return a per-clump catalog:
 #
-#   * 3D — friends-of-friends on the cells/particles above a field threshold (a value
+#   * 3D: friends-of-friends on the cells/particles above a field threshold (a value
 #     threshold pre-selects members; a linking length connects them). Works on hydro
 #     (cell centres) and particles, on a single object or several components at once
 #     (gas + stars + DM), with optional gravitational boundedness, peak/watershed
 #     deblending, and bound-substructure trees.
-#   * 2D — connected-component labelling of a projected map above a threshold.
+#   * 2D: connected-component labelling of a projected map above a threshold.
 #
 #  Returns a `ClumpCatalog` (sorted most-massive-first) with, per clump: member count,
 #  mass, centre of mass, peak value & position, and extent.
 #
 # -------------------------------------------------------------------------------------
-#  Internal architecture (v2 Phase 1 — pluggable framework, behaviour-preserving):
+#  Internal architecture (v2 Phase 1: pluggable framework, behaviour-preserving):
 #
 #    PROBE     `_make_points` centralizes getvar + threshold + mask → `Points`.
 #    NEIGHBOR  `AbstractNeighborIndex` (`CellLinkedList` default, `HashGrid`) with one
@@ -51,15 +51,15 @@ function _uf_labels(parent::Vector{Int})
 end
 
 # =====================================================================================
-#  NEIGHBOR layer — one spatial index, one pair-kernel
+#  NEIGHBOR layer: one spatial index, one pair-kernel
 # -------------------------------------------------------------------------------------
 #  A finder never writes a neighbour loop: it calls `foreach_pair_within` (all unique pairs
 #  within the linking length) or `foreach_neighbor` (neighbours of one point). Two backends
 #  share the same 27-cell stencil over a cell of side `b`, so they enumerate exactly the same
-#  pairs — the choice is purely about allocation/cache behaviour:
+#  pairs; the choice is purely about allocation/cache behaviour:
 #
-#    * `HashGrid`        — Dict(cell ⇒ member Vector); the original v1 layout, kept as a baseline.
-#    * `CellLinkedList`  — head/next singly-linked list per occupied cell (the default): no
+#    * `HashGrid`        : Dict(cell ⇒ member Vector); the original v1 layout, kept as a baseline.
+#    * `CellLinkedList`  : head/next singly-linked list per occupied cell (the default): no
 #                          per-bucket Vector allocations, sequential `next` walk.
 #
 #  Both index an arbitrary `ids` subset of the coordinate arrays (the FoF pass uses `1:n`; a
@@ -393,7 +393,7 @@ end
 # ---- dendrogram (multi-scale merge tree, Rosolowsky & Leroy 2008) -----------------------
 # Leaves = density peaks pruned by `min_delta` (the persistence-watershed basins); branches = the
 # levels at which leaves merge. The hierarchy is the single-linkage tree of the basin adjacency
-# graph keyed by saddle height (the highest field value connecting two basins) — highest saddle
+# graph keyed by saddle height (the highest field value connecting two basins): highest saddle
 # merges first. Returns (point→leaf label vector aligned with `mem`, n_leaves, StructureTree).
 function _dendrogram3d(mem, xs, ys, zs, fs, rad::Float64, min_delta::Real;
                        backend::Type{<:AbstractNeighborIndex}=DEFAULT_BACKEND)
@@ -571,7 +571,7 @@ end
 # ---- 6D phase-space friends-of-friends (Rockstar-style; Behroozi+2013) ------------------
 # Two points are linked when they lie within `b_pos` in space *and* within `b_vel` in velocity, so
 # populations that overlap on the sky but differ kinematically (streams, subhaloes, tidal debris)
-# separate — which spatial FoF cannot do. Reuses the spatial index for the `b_pos` neighbour test;
+# separate, which spatial FoF cannot do. Reuses the spatial index for the `b_pos` neighbour test;
 # the velocity test is applied to each spatial pair. Returns (dense labels, n_groups).
 function _phasespacefof(xs, ys, zs, vx, vy, vz, b_pos::Float64, b_vel::Float64;
                         backend::Type{<:AbstractNeighborIndex}=DEFAULT_BACKEND)
@@ -589,7 +589,7 @@ end
 # Superlevel-set filtration of the density field: process points densest-first, each flows to the
 # basin of its highest already-seen neighbour (steepest ascent); when two basins meet at a saddle the
 # *younger* (lower-peak) one dies with persistence = peak−saddle, and is merged into the elder only if
-# that persistence is below `τ`. Basins surviving the `τ` cut are the clusters — a principled,
+# that persistence is below `τ`. Basins surviving the `τ` cut are the clusters: a principled,
 # parameter-light topological extraction. Returns (dense labels, n_clusters).
 function _persistence3d(xs, ys, zs, fs, rad::Float64, τ::Real;
                         backend::Type{<:AbstractNeighborIndex}=DEFAULT_BACKEND)
@@ -748,7 +748,7 @@ function Base.show(io::IO, c::ClumpCatalog)
 end
 
 # =====================================================================================
-#  PROBE layer — selection → `Points`
+#  PROBE layer: selection → `Points`
 # -------------------------------------------------------------------------------------
 #  `_make_points` is the single place that turns an object into the arrays every finder
 #  consumes: field threshold + optional mask select the members; positions/mass are pulled
@@ -761,7 +761,7 @@ struct Points
     m::Vector{Float64}; f::Vector{Float64}                        # mass (`mass_unit`), field (`threshold_unit`)
     idx::Vector{Int}                                              # original row indices selected in `obj`
     bargs                                                         # cgs energy bundle (NamedTuple) or `nothing`
-    vx::Vector{Float64}; vy::Vector{Float64}; vz::Vector{Float64} # velocities (km/s) — empty unless needed
+    vx::Vector{Float64}; vy::Vector{Float64}; vz::Vector{Float64} # velocities (km/s), empty unless needed
 end
 # 7-arg form (no velocity) keeps every existing call site working
 Points(x, y, z, m, f, idx, bargs) = Points(x, y, z, m, f, idx, bargs, Float64[], Float64[], Float64[])
@@ -797,7 +797,7 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
                       mask=[false], need_energy::Bool=false, egrav::Symbol=:approx, direct_max::Int=2000,
                       softening::Real=0.0, need_velocity::Bool=false)
     # Collisionless particles have no gas density, so the default field=:rho is meaningless for them
-    # — fail with a clear hint rather than a cryptic getvar error deep in the read. Gate on whether
+    # and fails with a clear hint rather than a cryptic getvar error deep in the read. Gate on whether
     # the column is actually THERE, not on the type: AREPO/GADGET gas cells are a PartDataType and do
     # carry a real :rho, and density-threshold clump finding is the primary use of clumpfind.
     obj isa PartDataType && field === :rho &&
@@ -833,7 +833,7 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
 end
 
 # =====================================================================================
-#  FINDER layer — `AbstractFinder` value types dispatch `_label(finder, P) -> (labels, k)`
+#  FINDER layer: `AbstractFinder` value types dispatch `_label(finder, P) -> (labels, k)`
 # -------------------------------------------------------------------------------------
 #  A finder is a typed, serializable parameter bundle (not a `method::Symbol`). Each carries
 #  `field`, `threshold`, `linking_length`, `threshold_unit` and a neighbour `backend`, and
@@ -992,7 +992,7 @@ end
 
 # split one connected group `mem` into sub-clumps. With a `:peak`/`:watershed`/`true` symbol, use the
 # nearest-peak / density-basin kernels; with an `AbstractFinder`, run that finder on the group's points
-# (composition — e.g. FoF connectivity then per-group HDBSCAN). Finder labels of 0 are noise → dropped.
+# (composition, e.g. FoF connectivity then per-group HDBSCAN). Finder labels of 0 are noise → dropped.
 function _split_group(deblend, mem, xs, ys, zs, ms, fs, pmd::Float64)
     if deblend isa AbstractFinder
         subP = Points(xs[mem], ys[mem], zs[mem], ms[mem], fs[mem], mem, nothing)
@@ -1010,7 +1010,7 @@ function _split_group(deblend, mem, xs, ys, zs, ms, fs, pmd::Float64)
 end
 
 # turn one member list into a finished clump NamedTuple (or `nothing` if it fails a filter). Pure given
-# the read-only arrays — so it parallelizes safely across clumps. `id` is assigned later (after sort).
+# the read-only arrays, so it parallelizes safely across clumps. `id` is assigned later (after sort).
 function _finalize_clump(mem, xs, ys, zs, ms, fs, bargs, need_b::Bool, bound_only::Bool,
                          iterative_unbinding::Bool, substructure::Bool, sub_min_members::Int,
                          tidal, pmd::Float64, min_members::Int, tidal_sample::Float64)
@@ -1050,14 +1050,14 @@ function _finalize_all(members, nthr::Int, f::F) where {F}
 end
 
 # =====================================================================================
-#  Validators — composable, value-typed acceptance criteria (spec §5)
+#  Validators: composable, value-typed acceptance criteria (spec §5)
 # -------------------------------------------------------------------------------------
 #  A `validators=[...]` chain is sugar over the existing engine: membership-mutating
 #  validators (`Bound` with iterative unbinding) configure the boundedness pass, and
 #  predicate validators (`VirialBelow`/`MassAbove`/`Custom`) filter the resulting clumps.
 #  The chain is an AND: a clump is kept only if it passes every validator. Physically
-#  meaningful order — membership (unbinding) is applied during the analysis, predicates
-#  after — is enforced regardless of the order they are listed in.
+#  meaningful order (membership, that is unbinding, is applied during the analysis, predicates
+#  after) is enforced regardless of the order they are listed in.
 # =====================================================================================
 """
 Abstract supertype of the criteria a candidate clump must satisfy to be kept.
@@ -1337,12 +1337,12 @@ function _clump_stats(mem, xs, ys, zs, ms, fs, boundedness::Bool, bargs)
 end
 
 # =====================================================================================
-#  Gravitational potential energy (cgs) — softened direct sum and Barnes–Hut tree
+#  Gravitational potential energy (cgs): softened direct sum and Barnes–Hut tree
 # -------------------------------------------------------------------------------------
 #  Both return the (positive) self-binding energy  W = Σ_{i<j} G mᵢmⱼ / √(rᵢⱼ² + ε²).
 #  `eps2` (= ε², cm²) softens the kernel; `eps2 = 0` recovers the bare Newtonian sum (and
-#  skips coincident pairs). The tree (Barnes & Hut 1986) is O(N log N) — used for large clumps
-#  where the exact O(N²) sum is too slow — with opening angle θ ≤ 1/√3 so a node that contains
+#  skips coincident pairs). The tree (Barnes & Hut 1986) is O(N log N), used for large clumps
+#  where the exact O(N²) sum is too slow, with opening angle θ ≤ 1/√3 so a node that contains
 #  the evaluation point is never accepted as a far multipole (no self-interaction).
 # =====================================================================================
 function _egrav_direct(xc, yc, zc, mgm, Gc::Float64, eps2::Float64)
@@ -1416,7 +1416,7 @@ function _egrav_tree(xc, yc, zc, mgm, Gc::Float64, eps2::Float64; theta::Float64
     return 0.5 * egr
 end
 
-# per-particle potential magnitude Φᵢ = Σ_{j≠i} G mⱼ/√(rᵢⱼ²+ε²) (positive) — used by the unbinding
+# per-particle potential magnitude Φᵢ = Σ_{j≠i} G mⱼ/√(rᵢⱼ²+ε²) (positive), used by the unbinding
 # loop, so |PEᵢ| = mᵢ Φᵢ. Tree path past `treeN`, exact pairwise below it.
 function _potentials!(phi::Vector{Float64}, xc, yc, zc, mgm, Gc::Float64, eps2::Float64,
                       method::Symbol; treeN::Int=64, theta::Float64=0.5)
@@ -1468,7 +1468,7 @@ end
 # ---- SUBFIND-style iterative unbinding (Springel+2001) ---------------------------------
 # Strip gravitationally unbound members: in the bulk-velocity frame, drop every member whose total
 # energy Eᵢ = ½mᵢ|vᵢ−v̄|² + uᵢ − mᵢΦᵢ > 0, recompute the frame + potential, and repeat to convergence.
-# Returns the bound subset (indices into the selected arrays — same space as `mem`).
+# Returns the bound subset (indices into the selected arrays, the same space as `mem`).
 function _unbind(mem, bargs, xs, ys, zs; max_iter::Int=10, min_keep::Int=1)
     Gc = bargs.Gc; eps2 = bargs.eps2; egrav = bargs.egrav === :approx ? :direct : bargs.egrav
     keep = collect(mem); phi = Float64[]
@@ -1927,7 +1927,7 @@ Reload a [`ClumpCatalog`](@ref) written by [`save_clumps`](@ref)."""
 load_clumps(filename::AbstractString) = JLD2.load(filename, "catalog")
 
 # =====================================================================================
-#  Plotting — provided by the Makie package extension (MeraMakieExt), same core-stub
+#  Plotting, provided by the Makie package extension (MeraMakieExt), same core-stub
 #  pattern as quicklookplot: the stub dispatches to a function the extension
 #  fills in once a Makie backend is loaded.
 # =====================================================================================

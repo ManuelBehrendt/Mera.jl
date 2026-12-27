@@ -203,7 +203,7 @@ function prepranges(    dataobject::InfoType,
             zmin = - radius + center[3]
             zmax =   radius + center[3]
         end
-        # In :standard units, center/radius/height are ALREADY fractional box coordinates [0,1] — the
+        # In :standard units, center/radius/height are ALREADY fractional box coordinates [0,1], the
         # same space the cell helpers (get_radius_sphere/_cylinder) and particle filters compare against.
         # These shifts were previously left at 0.0 (the #todo), so a :standard sphere/cylinder ignored
         # `center` and selected about the origin. (radius_shift/height_shift already default correctly.)
@@ -213,7 +213,7 @@ function prepranges(    dataobject::InfoType,
         selected_unit = getunit(dataobject, :length, range_unit)
         # Convert physical units → fractional box coordinates by dividing by boxlen·selected_unit.
         # (selected_unit is the value of one code length in `range_unit`, so code = unit/selected_unit
-        # and fraction = unit/(boxlen·selected_unit) — the same form as `center` below.) These shifts
+        # and fraction = unit/(boxlen·selected_unit), the same form as `center` below.) These shifts
         # previously multiplied by selected_unit/boxlen, inverted by a factor selected_unit², which
         # collapsed the sphere/cylinder to a ~zero-radius ball at the origin (0 cells). Cuboids used
         # the correct form, so the bug stayed hidden.
@@ -294,7 +294,7 @@ function prep_cylindrical_shellranges(    dataobject::InfoType,
         selected_unit = getunit(dataobject, :length, range_unit)
         # Same inverted-conversion bug that `prepranges` documents above: multiplying by
         # selected_unit/boxlen instead of dividing by boxlen·selected_unit is wrong by
-        # selected_unit², which puts the shell centre in the wrong place and rescales its radii —
+        # selected_unit², which puts the shell centre in the wrong place and rescales its radii,
         # giving 0 cells. It hid because the RAMSES test fixture has boxlen = 100 code = 100 kpc,
         # so selected_unit == 1 and multiply ≡ divide. Any box where one code length is not one
         # `range_unit` (e.g. an IllustrisTNG snapshot, scale.kpc ≈ 1.476) exposes it.
@@ -368,7 +368,7 @@ function prep_spherical_shellranges(    dataobject::InfoType,
     else
         selected_unit = getunit(dataobject, :length, range_unit)
         # See the note in prep_cylindrical_shellranges: divide by boxlen·selected_unit, do not
-        # multiply by selected_unit/boxlen — the inverted form is wrong by selected_unit² and
+        # multiply by selected_unit/boxlen: the inverted form is wrong by selected_unit² and
         # selects 0 cells on any box where one code length is not one `range_unit`.
         conv = dataobject.boxlen * selected_unit
         xmin = (-radius_out + center[1]) / conv
@@ -409,8 +409,8 @@ function prepboxcenter(info::InfoType, range_unit::Symbol, center::CenterType)
     centerm = Float64[_is_middle(c) ? middle : c for c in center]
 
     # With range_unit=:standard the centre is a BOX FRACTION in [0,1]. Passing code-unit
-    # coordinates instead — the natural thing to do with a group-catalogue position like
-    # GroupPos, which is in ckpc/h — selects a region far outside the box and returns an
+    # coordinates instead (the natural thing to do with a group-catalogue position like
+    # GroupPos, which is in ckpc/h) selects a region far outside the box and returns an
     # EMPTY object with no error at all. That silence is the problem: it has produced
     # confidently wrong downstream results (a rank-1 covariance / bogus principal axes)
     # rather than an obvious failure. Warn, and say exactly how to convert.

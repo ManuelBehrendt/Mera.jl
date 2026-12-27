@@ -579,7 +579,7 @@ function _convertdata(output::Int;
     benchmark["subset"] = (lmax != info.levelmax) ||
         any(r -> !(r === missing), vcat(xrange, yrange, zrange))
     # NB: compression_ratio/memory_efficiency are relative to the FULL simulation raw size on disk
-    # (storageoverview), not to the converted subset — so they are only exact for a full conversion.
+    # (storageoverview), not to the converted subset, so they are only exact for a full conversion.
     benchmark["storage_basis"] = "full_simulation_raw_on_disk"
     benchmark["timestamp"] = string(now())
     benchmark["hostname"] = gethostname()

@@ -125,7 +125,7 @@ end
 # ══════════════════════════════════════════════════════════════════════════════
 #  Statistics Helpers
 # ══════════════════════════════════════════════════════════════════════════════
-# Standard-normal quantile (probit) via Acklam's rational approximation (|err| < 1.2e-9) — avoids a
+# Standard-normal quantile (probit) via Acklam's rational approximation (|err| < 1.2e-9), which avoids a
 # Distributions.jl dependency just for a confidence-interval critical value.
 function _norm_invcdf(p::Real)
     a = (-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
@@ -414,7 +414,7 @@ end
 
 
 # ── Plotting (provided by the Makie package extension MeraMakieExt) ───────────────────────────
-# Built in — no separate plotting script to download. `plot_results` dispatches to
+# Built in: no separate plotting script to download. `plot_results` dispatches to
 # `_plot_io_benchmark`, which the extension fills in once a Makie backend is loaded; the bare stub
 # gives a friendly load hint (same pattern as `quicklookplot`).
 """

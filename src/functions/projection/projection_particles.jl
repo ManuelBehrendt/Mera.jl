@@ -42,18 +42,18 @@ end
 #
 # THREE SOURCES, in order:
 #
-#   :volume        — gas cells. h = α·(3V/4π)^⅓ resolves each Voronoi cell's own footprint.
+#   :volume        gas cells. h = α·(3V/4π)^⅓ resolves each Voronoi cell's own footprint.
 #                    α = 2.5 (h = 1.55·V^⅓). A volume gives one size, but a cell can be flat:
 #                    the background of ArepoBullet is columns of cells 4–8 times wider than
 #                    thick, and with the SPH standard h = 1.2·V^⅓ (Price 2012, α ≈ 1.93) their
 #                    map still showed the lattice. On a lattice of 4:1 cells the ripple is 20 %
 #                    at α = 1.5, 2.7 % at 1.93 and 0.05 % at 2.5; mass is conserved at any α.
-#   :subfind_hsml  — COLLISIONLESS particles, which have no volume. SUBFIND already computed a
+#   :subfind_hsml  COLLISIONLESS particles, which have no volume. SUBFIND already computed a
 #                    local smoothing length for its density estimate, and Mera reads it for all
 #                    six PartTypes. Used AS IS: it is a smoothing length, not a radius derived
 #                    from a volume, so the α that tunes the volume form does not belong on it.
 #                    Where it is 0 (particles SUBFIND did not reach) the neighbours decide.
-#   neighbours     — any other particles (RAMSES dark matter, stars, tracers): h is half the
+#   neighbours     any other particles (RAMSES dark matter, stars, tracers): h is half the
 #                    distance to the 32nd nearest neighbour, so each kernel (support 2h) reaches
 #                    about 32 particles. Capped at 16 pixels (4 above a million particles) so an
 #                    isolated particle stays cheap.
@@ -282,7 +282,7 @@ function _sph_deposit(xs, ys, ws, hs, edges1::AbstractVector, edges2::AbstractVe
         _sph_deposit_chunk!(grid, xs, ys, ws, hs, 1:np, n1, n2, lo1, d1, lo2, d2, tab)
         return grid
     end
-    # Particles smear over a footprint, so two threads can hit the same pixel — give each its own
+    # Particles smear over a footprint, so two threads can hit the same pixel: give each its own
     # accumulator and reduce afterwards. The reduction runs in a FIXED chunk order, so the result
     # is reproducible run to run for a given thread count (it differs from the serial sum only by
     # floating-point association, ~1e-16 relative). The work of a particle grows with the number of
@@ -389,7 +389,7 @@ end
 # --- Voronoi (nearest-generator) projection: respect the actual moving-mesh cells, not an SPH blob ---
 # AREPO writes only the mesh-generating points (not the cell faces), so the Voronoi tessellation is
 # implicit: any point in space belongs to the cell of its NEAREST generator. We march each pixel's
-# line of sight and assign each sample to the nearest generator (KD-tree) — the exact piecewise-
+# line of sight and assign each sample to the nearest generator (KD-tree), the exact piecewise-
 # constant Voronoi field, sampled. Returns the density column ∫ρ dl [code surface density] and the
 # ρ-weighted column ∫ρ·v dl (for an intensive map ⟨v⟩ = ∫ρv dl / ∫ρ dl). `ea/eb` are the in-plane
 # pixel edges (code length); `plos`/`lo`/`hi` the line-of-sight coordinate and its range.
@@ -412,7 +412,7 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
     dl = (hi-lo)/nlos
     # A sample contributes only if it falls within `reff` of some generator, so anything farther
     # than max(reff) from the generators' bounding box is provably empty. Dropping those pixels
-    # and those LOS steps removes the KD-tree query outright and cannot change the result — on a
+    # and those LOS steps removes the KD-tree query outright and cannot change the result. On a
     # zoom or a cutout most of the frame is empty (37 % of pixels on a real off-axis AREPO map).
     isempty(pa) && return colρ, colρv
     rmax = Float64(maximum(reff))
@@ -430,7 +430,7 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
     (isempty(live) || k0 > k1) && return colρ, colρv
     npix = length(live)
     # Partition over PIXELS, not over LOS steps. Each ray is independent, so a thread that owns a
-    # disjoint set of pixels owns the matching output entries outright — no atomics, no locks, no
+    # disjoint set of pixels owns the matching output entries outright: no atomics, no locks, no
     # reduction. It also keeps every pixel's accumulation in k order, so the result is bitwise
     # identical to the serial one at any thread count, not merely equal to a tolerance.
     nt = max(1, min(max_threads, Threads.nthreads(), npix))
@@ -456,13 +456,13 @@ function _voronoi_los(pa, pb, plos, dens, vals, reff, ea::AbstractVector, eb::Ab
                 # By definition the nearest generator OWNS this point, so on a space-filling
                 # tessellation no cap is correct. The cap exists only for data that does NOT fill
                 # its region (a cutout or zoom), where an unbounded nearest-neighbour would paint
-                # empty space and inflate the mass — measured ~6x on a real TNG cutout.
+                # empty space and inflate the mass, measured ~6x on a real TNG cutout.
                 #
                 # It must not be applied to space-filling data: reff = (3V/4π)^(1/3) is the radius
                 # of a sphere of the cell's volume, but a cell is not a sphere. For a cube of side
                 # s, reff ≈ 0.620·s while the half-diagonal is 0.866·s, so capping discards each
                 # cell's own CORNERS. On a quasi-regular mesh those line up into a lattice of holes
-                # — 3.3 % of pixels on ArepoBullet, which is exactly space-filling (ΣV/boxlen³ = 1).
+                # (3.3 % of pixels on ArepoBullet, which is exactly space-filling, ΣV/boxlen³ = 1).
                 dists[c] <= Float64(reff[ix]) || continue
                 box === nothing || _in_box(box, ca[i], cb[j], z) || continue
                 ρ = Float64(dens[ix])
@@ -1067,7 +1067,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
 
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
     # is not rotation-invariant, so `fov` selects a SPHERE instead and the frame is fixed at every
-    # viewing angle. Points carry no footprint, so only the framing differs here — not the deposit.
+    # viewing angle. Points carry no footprint, so only the framing differs here, not the deposit.
     if fov !== nothing
         # a mask applies to the object the caller holds, so filter first and cut the sphere out of
         # the filtered data; passing it to the inner call instead gives it the wrong length
@@ -1558,7 +1558,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
     # subregion clip on WORLD coords (px,py,pz about the sub-box-centre pivot), NOT the rotated camera
     # coords: clipping a rotated coord (x_cam/y_cam/z_cam) against an axis-aligned half-extent drops
     # in-box corner particles and silently loses mass (the same bug fixed on the hydro path). Skip an
-    # axis whose requested range already covers the loaded data (dataobject.ranges) — no extra crop.
+    # axis whose requested range already covers the loaded data (dataobject.ranges): no extra crop.
     dr = dataobject.ranges; tol = 1e-10
     full_x = ranges[1] <= dr[1] + tol && ranges[2] >= dr[2] - tol
     full_y = ranges[3] <= dr[3] + tol && ranges[4] >= dr[4] - tol

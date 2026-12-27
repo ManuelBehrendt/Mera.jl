@@ -1,5 +1,5 @@
 # =====================================================================================
-#  Report renderers — Phase 1: :ascii dashboard, :jld2 round-trip, :file bundle
+#  Report renderers, Phase 1: :ascii dashboard, :jld2 round-trip, :file bundle
 # -------------------------------------------------------------------------------------
 #  Single dispatch entry point so a Makie package extension can later add `:plot`
 #  (render(::QuickReport, ::Val{:plot})) without touching core.

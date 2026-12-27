@@ -1,8 +1,8 @@
 # =====================================================================================
-#  covering_grid — resample AMR data onto a uniform (fixed-resolution) grid
+#  covering_grid: resample AMR data onto a uniform (fixed-resolution) grid
 # -------------------------------------------------------------------------------------
 #  A "covering grid" (yt term) / fixed-resolution buffer (FRB) turns the sparse AMR leaf
-#  cells into a dense, uniform Nx×Ny×Nz array at a chosen level — every output cell sampled,
+#  cells into a dense, uniform Nx×Ny×Nz array at a chosen level, every output cell sampled,
 #  not integrated (unlike `projection`). `slice` is the 2-D single-layer FRB.
 #  AMR cell data only (hydro/gravity/RT, which carry :cx/:cy/:cz + :level); not particles/clumps.
 #
@@ -190,7 +190,7 @@ _axis_dim(ax::Symbol) = ax === :x ? 1 : ax === :y ? 2 : 3
 
 # Particle/moving-mesh version of the core. AREPO-style gas has no cell indices to replicate, so
 # instead of painting cells onto the grid we ask, for every output cell centre, which generator
-# owns it — the same nearest-generator rule `_voronoi_los` uses for the projection, including the
+# owns it, the same nearest-generator rule `_voronoi_los` uses for the projection, including the
 # same (√3/2)·V^(1/3) reach cap, so a covering grid and a Voronoi projection of the same data agree
 # about which cell a point belongs to. Sampled at cell centres, not integrated.
 function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int,
