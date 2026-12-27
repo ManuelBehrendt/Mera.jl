@@ -45,6 +45,52 @@
         @test Mera._sfr_history([1.0], [1.0], 5.0, 5.0, 1.0, :none, :left) == (Float64[], Float64[])
     end
 
+    # RAMSES takes eta_sn of a star's mass when the star gets t_sne old, or at its birth if f_w > 0.
+    # Eight stars of 1 (or, after that, 0.8) mass units, in a run that is 100 Myr old
+    @testset "which stars have lost mass (data-free)" begin
+        info = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        parts = getparticles(info, verbose=false, show_progress=false)
+        info = parts.info
+        ages = [1.0, 7.0, 12.0, 60.0, 99.0, 103.0, 107.0, 300.0]              # the last three existed at the start
+        info.time = 100 / info.scale.Myr
+        info.part_info.eta_sn = 0.2
+        birth = zeros(length(parts.data)); birth[1:8] = info.time .- ages ./ info.scale.Myr
+        mass = ones(length(parts.data))
+        parts.data = Mera.IndexedTables.transform(parts.data, :birth => birth, :mass => mass)
+        settings(; kw...) = (info.namelist_content = Dict{Any,Any}("&FEEDBACK_PARAMS" => Dict{Any,Any}(string(k) => v for (k, v) in pairs(kw))))
+        one = info.scale.Msol
+        # the ages of the stars whose mass is scaled by 1/(1-0.2)
+        scaled(; kw...) = ages[(x -> x > 1.1).(Mera._sn_correct_mass!(parts, mass, :mass, 0.2, Mera._sfr_sn_delay(info, get(kw, :t_sn_delay, :auto))))[1:8]]
+        total(; kw...) = sfr_snapshot(parts; kw...).stellar_mass_Msol / one
+        settings()                                                          # RAMSES's default, 10 Myr
+        @test scaled() == [12.0, 60.0, 99.0, 103.0, 107.0]
+        @test total() ≈ 3 + 5 / 0.8
+        settings(t_sne="5. !10. !Myr")
+        @test scaled() == [7.0, 12.0, 60.0, 99.0, 103.0]
+        settings(T_SNE="5d0")                                               # a namelist knows no upper case
+        @test scaled() == [7.0, 12.0, 60.0, 99.0, 103.0]
+        settings(f_w="1.")                                                  # mass loading: at birth
+        @test scaled() == [1.0, 7.0, 12.0, 60.0, 99.0]
+        @test scaled(t_sn_delay=50) == [60.0, 99.0, 103.0, 107.0]           # a number wins
+        settings()
+        # the unit of the windows changes nothing, and the history holds the same mass
+        a, b = sfr_snapshot(parts; windows=[10, 100]), sfr_snapshot(parts; windows=[0.01, 0.1], time_unit=:Gyr)
+        @test a.sfr ≈ b.sfr && a.stellar_mass_Msol ≈ b.stellar_mass_Msol
+        @test a.sfr ≈ [2, 2 + 3 / 0.8] .* one ./ [1e7, 1e8]
+        _, history = sfr(parts; tbinsize=10)
+        @test sum(history) * 1e7 ≈ a.stellar_mass_Msol
+        @test_throws ArgumentError sfr(parts; t_sn_delay=:never)
+
+        # getinfo keeps the settings of the run, the time in code units
+        run = mktempdir(); out = joinpath(run, "output_00002")
+        cp(joinpath(pkgdir(Mera), "assets", "mini_ramses", "output_00002"), out)
+        namelist = joinpath(out, "namelist.txt"); chmod(namelist, 0o644)
+        open(io -> println(io, "&FEEDBACK_PARAMS\neta_sn=0.1 ! comment\nt_sne=5.\nf_w=2\n/"), namelist, "a")
+        i = getinfo(2, run, verbose=false)
+        @test i.part_info.eta_sn == 0.1 && i.part_info.f_w == 2 && i.part_info.age_sn * i.scale.Myr ≈ 5
+        @test getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false).part_info.age_sn * i.scale.Myr ≈ 10
+    end
+
     if !DATA_AVAILABLE
         @warn "Skipping data-backed sfr tests - simulation data not available"
         @test_skip "Simulation data not available"
@@ -91,11 +137,23 @@
         end
 
         @testset "SN mass-loss correction (eta_sn) + depletion_time" begin
-            d = DATASETS[:spiral_ugrid]
+            d = DATASETS[:spiral_clumps]
             info = getinfo(d.output, d.path, verbose=false)
             p = getparticles(info, verbose=false, show_progress=false)
             star = getvar(p, :birth) .!= 0.0; ft = getvar(p, :birth, :Myr)
             tb = 50.0; tr = [minimum(ft[star]), maximum(ft[star]) + 2tb]
+
+            # Star formation makes stars of a multiple of one mass, so the rebuilt masses of all stars
+            # formed in the run are multiples again. The stars of the initial conditions have one of two
+            # masses: those that got 10 Myr old in the run have lost a part of it, the older ones have not.
+            stored, rebuilt = getvar(p, :mass, :Msol), Mera._sn_correct_mass!(p, getvar(p, :mass, :Msol), :mass, 0.2, 10.0)
+            formed = star .& (ft .> 0)
+            unit = minimum(rebuilt[formed])
+            @test all(m -> isapprox(m / unit, round(m / unit); rtol=1e-6), rebuilt[formed])
+            initial = star .& .!formed; old = star .& (ft .< -10)
+            @test count(old) == 5195 && rebuilt[old] == stored[old]
+            @test count(initial .& (rebuilt .> stored)) == 5
+            @test length(unique(round.(rebuilt[initial]; sigdigits=5))) == 2 && length(unique(round.(stored[initial]; sigdigits=5))) == 3
             # eta_sn forces the :mass fallback (so the reconstruction actually applies) and must RAISE
             # the SFR of stars older than t_sn_delay by exactly 1/(1-eta_sn); younger stars unchanged.
             t0, s0 = sfr(p; mass=:mass, trange=tr, tbinsize=tb, eta_sn=0)
@@ -109,7 +167,7 @@
             @test sz == s0
 
             # `:auto` (the default) takes the fraction the run itself recorded, so the
-            # correction is applied without the caller having to look it up. spiral_ugrid's
+            # correction is applied without the caller having to look it up. spiral_clumps's
             # namelist carries eta_sn=0.2; asking for it explicitly must give the same answer,
             # and eta_sn=0 must reproduce the uncorrected baseline exactly.
             eta_run = info.part_info.eta_sn

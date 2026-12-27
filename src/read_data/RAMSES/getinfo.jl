@@ -776,30 +776,12 @@ function readparticlesfile1!(dataobject::InfoType)
 
 
 
+    # the supernova settings of the run, with RAMSES's own defaults; `age_sn` in code units
+    setting(name, default) = something(_namelist_float(dataobject.namelist_content, name), default)
     dataobject.part_info = PartInfoType()
-    dataobject.part_info.eta_sn = 0.
-    dataobject.part_info.age_sn = 10. / dataobject.scale.Myr
-    dataobject.part_info.f_w = 0.
-
-    # overwrite some default parameters from namelist file
-    if dataobject.namelist
-        keylist_header = keys(dataobject.namelist_content)
-        for i in keylist_header
-            icontent = dataobject.namelist_content[i]
-            keylist_parameters = keys(icontent)
-            for j in keylist_parameters
-                # value parsing lives in _namelist_float (above), so it can be tested directly
-                if j == "eta_sn"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.eta_sn = v)
-                elseif j == "age_sn"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.age_sn = v)
-                elseif j == "f_w"
-                    v = _namelist_float(icontent[j]); v === nothing || (dataobject.part_info.f_w = v)
-                end
-            end
-
-        end
-    end
+    dataobject.part_info.eta_sn = setting("eta_sn", 0.0)
+    dataobject.part_info.age_sn = setting("t_sne", 10.0) / dataobject.scale.Myr
+    dataobject.part_info.f_w    = setting("f_w", 0.0)
 
 
     # read descriptor file
@@ -926,6 +908,17 @@ function _namelist_float(v)
     t = strip(first(split(String(v), '!')))
     x = tryparse(Float64, t)
     return x === nothing ? tryparse(Float64, replace(t, r"[dD]" => "e")) : x
+end
+
+# The number `name` (in lower case) is set to, in whichever group; the groups were renamed over the years.
+function _namelist_float(groups::AbstractDict, name::AbstractString)
+    for group in values(groups)
+        group isa AbstractDict || continue
+        for (key, value) in group
+            lowercase(string(key)) == name && return _namelist_float(string(value))
+        end
+    end
+    return nothing
 end
 
 """
