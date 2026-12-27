@@ -155,13 +155,10 @@ end
     centre3  = [0.5, 0.5, 0.5]
 
     @testset "data_center kwarg accepted by projection API" begin
-        # NB: only an API-acceptance smoke test.  `data_center` does NOT
-        # affect scalar :rho projections (proven invariant in
-        # 06_projections.jl "data_center offset is plumbed through for
-        # scalar :rho"), so this testset cannot verify the kwarg was
-        # actually honoured -- only that the call succeeds.  The
-        # honoured-vs-ignored distinction would need a vector or
-        # angular-momentum variable; that lives in 06.
+        # NB: only an API-acceptance smoke test. The map of a scalar such as
+        # :rho does not depend on `data_center`. What it changes (radii,
+        # cylindrical and spherical components, the axes) is tested in
+        # 108_map_values_tests.jl.
         proj = projection(hydro, :rho, res=32,
                           center=centre3,
                           data_center=centre3,

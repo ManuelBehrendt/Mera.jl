@@ -119,8 +119,10 @@ _background_color(c::Colorant) = RGB{Float64}(c)
 # The values of the rendered quantity. `:vlos` is not a getvar field, because the line-of-sight
 # velocity depends on where the camera is; here it is known, so it is computed from the velocity
 # components. The sign follows the projection convention: positive means moving away from you.
-function _quantity_values(dataobject, quantity::Symbol, unit::Symbol, cam_w)
-    quantity === :vlos || return _quietly(() -> Float64.(getvar(dataobject, quantity, unit)))
+# Quantities that are measured from a point or an axis take `center`.
+function _quantity_values(dataobject, quantity::Symbol, unit::Symbol, cam_w, center, range_unit::Symbol)
+    quantity === :vlos ||
+        return _quietly(() -> Float64.(getvar(dataobject, quantity, unit; center=center, center_unit=range_unit)))
     cam_w === nothing && throw(ArgumentError(
         "volumerender: :vlos needs the camera; pass colorrange yourself when calling volumelook"))
     return _quietly() do
@@ -184,7 +186,8 @@ Resolve how a quantity looks: the colour range, the colour map, and how opaque t
   `verbose=true` prints the projection behind it.
 
 The view keywords (`direction`, `inclination`, `axis`, `center`, `range_unit`, `pxsize`, `res`,
-`xrange`…) are only used for that automatic strength, so pass the ones you will render with.
+`xrange`…) are used for that automatic strength, and `center` is also the origin of quantities such as
+`:vr_sphere`. So pass the ones you will render with.
 
 Pass the result to [`volumerender`](@ref) as `look=` to keep every frame of a movie identical in
 colour and opacity.
@@ -217,8 +220,8 @@ function volumelook(dataobject::HydroDataType, quantity::Symbol; unit::Symbol=:s
         throw(ArgumentError("volumelook: :vlos is signed, so it needs scale=:linear"))
     end
     # :vlos depends on the camera; for the default range its spread is taken from the speed
-    v = quantity === :vlos ? _quietly(() -> Float64.(getvar(dataobject, :v, unit))) :
-                             _quietly(() -> Float64.(getvar(dataobject, quantity, unit)))
+    v = _quantity_values(dataobject, quantity === :vlos ? :v : quantity, unit, nothing,
+                         get(kwargs, :center, [0., 0., 0.]), get(kwargs, :range_unit, :standard))
     lo, hi = if colorrange === nothing
         pos = scale === :log ? filter(x -> x > 0 && isfinite(x), v) : filter(isfinite, v)
         isempty(pos) && throw(ArgumentError("volumelook: :$quantity has no usable values"))
@@ -313,7 +316,7 @@ moving away from you, as in [`projection`](@ref).
 View keywords are those of the off-axis
 [`projection`](@ref): `direction`, `los`, `up`, `inclination`, `azimuth`, `axis`, `position_angle`,
 `angle_unit`, `xrange`/`yrange`/`zrange`, `center`, `range_unit`, `pxsize` or `res`, `mask`,
-`verbose`, `max_threads`.
+`verbose`, `max_threads`. `center` is also the origin of quantities such as `:vr_sphere`.
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`,
 `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref); with `look=` they are not
@@ -784,7 +787,7 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize
 
     # values, colour index and opacity per cell; fully transparent cells are dropped
-    v = _quantity_values(dataobject, l.quantity, l.unit, cam_w)
+    v = _quantity_values(dataobject, l.quantity, l.unit, cam_w, center, range_unit)
     # the colour range lives in log space for a log scale, and so do the slopes
     xv = l.scale === :log ? [x > 0 ? log10(x) : NaN for x in v] : copy(v)
     idx = Int[]

@@ -141,9 +141,18 @@ function _cg_paint!(grids::Vector{<:Array{Float64}}, wsum::Array{Float64}, cxs, 
     return nothing
 end
 
+# The values of each quantity. Radii and cylindrical or spherical components are measured from `center`;
+# without one that is the box corner, which getvar points out.
+function _grid_values(obj, vars, units, center, range_unit::Symbol)
+    origin = center_in_standardnotation(obj.info, _as_center(center), range_unit)
+    all(iszero, origin) && (origin = _CORNER)
+    return [Float64.(getvar(obj, v, u, center=origin)) for (v, u) in zip(vars, units)]
+end
+
 # shared core: build the (3-D) uniform grids over `ranges` at level `L` for `vars`/`units`
 function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int, ranges::Vector{Float64},
-                        pos_unit::Symbol, max_bytes::Real, slice_axis, verbose::Bool, pflags=(false, false, false))
+                        pos_unit::Symbol, max_bytes::Real, slice_axis, verbose::Bool, pflags=(false, false, false);
+                        center, range_unit::Symbol)
     g0, dims = _grid_dims(ranges, L)
     nv = length(vars)
     peak = prod(dims) * sizeof(Float64) * (nv + 1)
@@ -155,7 +164,7 @@ function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int
     end
     cxs = select(obj.data, :cx); cys = select(obj.data, :cy); czs = select(obj.data, :cz)
     lvls = in(:level, propertynames(obj.data.columns)) ? select(obj.data, :level) : fill(obj.lmax, length(cxs))
-    vmats = [Float64.(getvar(obj, v, u)) for (v, u) in zip(vars, units)]
+    vmats = _grid_values(obj, vars, units, center, range_unit)
     grids = [zeros(Float64, dims) for _ in 1:nv]
     wsum = zeros(Float64, dims)
     _cg_paint!(grids, wsum, cxs, cys, czs, lvls, vmats, L, g0, dims, pflags)
@@ -185,7 +194,7 @@ _axis_dim(ax::Symbol) = ax === :x ? 1 : ax === :y ? 2 : 3
 # about which cell a point belongs to. Sampled at cell centres, not integrated.
 function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int,
                                   ranges::Vector{Float64}, pos_unit::Symbol, max_bytes::Real,
-                                  slice_axis, verbose::Bool)
+                                  slice_axis, verbose::Bool; center, range_unit::Symbol)
     in(:volume, propertynames(obj.data.columns)) || throw(ArgumentError(
         "covering_grid (particles): needs a :volume column to know how far each cell reaches " *
         "(AREPO/GADGET gas has one; star/DM particles do not). Use `projection` for point particles."))
@@ -206,7 +215,7 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
     end
     tree  = KDTree(pts)
     reff  = (sqrt(3)/2) .* (Float64.(select(obj.data, :volume)) .^ (1/3))
-    vmats = [Float64.(getvar(obj, v, u)) for (v, u) in zip(vars, units)]
+    vmats = _grid_values(obj, vars, units, center, range_unit)
 
     nx, ny, nz = dims; gx0, gy0, gz0 = g0
     N = 2.0^L
@@ -273,6 +282,9 @@ an `ArgumentError`; use [`projection`](@ref) for those. Clumps raise a `MethodEr
 A uniform grid is dense and can be far larger than the AMR data — call [`covering_grid_memory`](@ref)
 first; this errors rather than allocate past `max_bytes`.
 
+`center`, in `range_unit`, is what the ranges count from, and the origin of quantities that are measured
+from a point or an axis, such as `:r_sphere` or `:vr_cylinder`.
+
 Pass `periodic=true` to let the window continue around a box face instead of being cut at it, which
 is what you want for a structure sitting on a boundary. A run that wraps in some directions only
 takes `(x=true, y=true, z=false)`; `getinfo` reports which (`info.boundaries`). Without it the
@@ -299,7 +311,7 @@ function covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}, units::Ab
                                     collect(zrange), _as_center(center); unclamped=true)
     any(pflags) && (ranges = ranges_raw)
     return _covering_core(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges, pos_unit,
-                          max_bytes, nothing, verbose, pflags)
+                          max_bytes, nothing, verbose, pflags; center=center, range_unit=range_unit)
 end
 
 covering_grid(obj::PartDataType, var::Symbol, unit::Symbol=:standard; kwargs...) =
@@ -313,7 +325,7 @@ function covering_grid(obj::PartDataType, vars::AbstractVector{Symbol}, units::A
     units = _one_unit_each(vars, units, "covering_grid")
     ranges = prepranges(obj.info, range_unit, false, collect(xrange), collect(yrange), collect(zrange), _as_center(center))
     return _covering_core_particles(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges,
-                                    pos_unit, max_bytes, nothing, verbose)
+                                    pos_unit, max_bytes, nothing, verbose; center=center, range_unit=range_unit)
 end
 
 # Off-axis view keywords. If a `slice(...)` call carries ANY of these it is a cutting plane along an
@@ -334,7 +346,8 @@ A single, **non-integrated cutting plane** through AMR cell data (`HydroDataType
 center=[0.,0.,0.], xrange, yrange, zrange, range_unit=:standard, max_bytes=4e9, pos_unit=:standard,
 verbose=true`. A single-cell-thick cut at `slice_pos` along `slice_axis` (`:x`/`:y`/`:z`), resampled
 to a uniform level-`lmax` buffer (cf. [`covering_grid`](@ref) for the 3-D version, `projection` for the
-integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). Returns a
+integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of the box). `center` is what the
+ranges count from, and the origin of quantities such as `:r_sphere` or `:vr_cylinder`. Returns a
 `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
 **Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword —
@@ -396,5 +409,5 @@ function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, un
     ranges[lo]   = icell / 2.0^lmax
     ranges[lo+1] = (icell + 1) / 2.0^lmax
     return _covering_core(obj, collect(Symbol, vars), collect(Symbol, units), lmax, ranges, pos_unit,
-                          max_bytes, slice_axis, verbose)
+                          max_bytes, slice_axis, verbose; center=center, range_unit=range_unit)
 end

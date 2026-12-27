@@ -85,6 +85,22 @@ using Test, Mera, Random, Statistics
               [sum((vr .* m)[behind(i, j)]) / sum(m[behind(i, j)]) for i in 1:8, j in 1:8]
     end
 
+    @testset "slices, grids and volume images measure from center" begin
+        at = [0.3, 0.45, 0.5]; column_at(v; kw...) = getvar(gas, v; kw...)
+        for v in (:vr_cylinder, :r_sphere, :vϕ_cylinder, :x)
+            values = zeros(8, 8, 8); foreach((c, q) -> values[c...] = q, cells, column_at(v; center=at))
+            @test covering_grid(gas, v; center=at, verbose=false)[v] ≈ values
+            @test covering_grid(gas, v; center=20 .* at, range_unit=:kpc, verbose=false)[v] ≈ values
+            @test slice(gas, v; slice_axis=:z, slice_pos=0.3, center=at, verbose=false)[v] ≈ values[:, :, 3]
+            foreach((c, q) -> values[c...] = q, cells, column_at(v))                  # without one: from the corner
+            @test covering_grid(gas, v; verbose=false)[v] ≈ values
+        end
+        look(; kw...) = volumelook(gas, :vr_sphere; scale=:linear, percentiles=(0, 100), kw...).colorrange
+        @test all(look(center=at) .≈ extrema(getvar(gas, :vr_sphere; center=at)))
+        picture(; kw...) = volumerender(gas, :vr_sphere; scale=:linear, colorrange=(-2, 2), res=16, verbose=false, kw...).image
+        @test picture(center=at) == picture(center=20 .* at, range_unit=:kpc) != picture()
+    end
+
     @testset "the unit of a squared velocity is squared" begin
         for d in (gas, stars), view in ((;), (los=[0.3, 0.2, 1.],)), v in (:vx2, :v2, :vr_cylinder2)
             code = projection(d, v; res=8, view..., quiet...).maps[v]
