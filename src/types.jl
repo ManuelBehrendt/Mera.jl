@@ -549,14 +549,14 @@ Mutable Struct: Contains the physical constants in cgs units
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
     # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earh mass
+    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
      mn::Float64 #g: neutron mass
      mH::Float64 #g: hydrogen mass
      amu::Float64 #g: atomic mass unit
-     NA::Float64 # Avagadro's number
+     NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
     # h = #erg s: Planck constant
     # hbar = #erg s
@@ -619,14 +619,14 @@ mutable struct PhysicalUnitsType001
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
     # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earh mass
+    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
      mn::Float64 #g: neutron mass
      mH::Float64 #g: hydrogen mass
      amu::Float64 #g: atomic mass unit
-     NA::Float64 # Avagadro's number
+     NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
     # h = #erg s: Planck constant
     # hbar = #erg s

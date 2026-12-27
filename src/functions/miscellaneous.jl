@@ -221,7 +221,7 @@ end
 
 
 """
-### Create an object with predefined scale factors from code to pysical units
+### Create an object with predefined scale factors from code to physical units
 ```julia
 function createscales!(dataobject::InfoType)
 

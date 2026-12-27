@@ -5,7 +5,7 @@
 #
 # The mass- or volume-weighted PDF of any getvar quantity — e.g. the density PDF, the
 # log-normal (+ power-law tail) fingerprint of supersonic turbulence and star formation.
-# Power spectra / structure functions (which need an FFT dependency) are a planned follow-up.
+# Power spectra and structure functions are not here: they need an FFT, on the grid of covering_grid.
 # ====================================================================================
 
 # Pure, data-free kernel: a weighted, normalised histogram. Returns a probability *density*
