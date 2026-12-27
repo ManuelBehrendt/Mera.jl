@@ -701,6 +701,21 @@ function _editdist(a::String, b::String)
     return prev[n+1]
 end
 
+# The names that `getvar` takes for this object: stored, computed or registered by the user, and the ASCII
+# spellings of the Greek ones
+function _known_quantities(dataobject)
+    computed(table) = keys(get(table, _field_kind(dataobject), Dict{Symbol,Any}()))
+    return sort!(union(collect(propertynames(dataobject.data.columns)), computed(FIELD_DEPS), computed(USER_FIELDS),
+                       keys(_VAR_ASCII)))
+end
+
+# Whether this is the name of a quantity at all. One that this object lacks, because its run did not write
+# the columns, is a quantity too; a misspelled name is not.
+function _is_quantity(dataobject, v::Symbol)
+    needed = Iterators.flatten(values(get(FIELD_DEPS, _field_kind(dataobject), Dict{Symbol,Vector{Symbol}}())))
+    return v in _known_quantities(dataobject) || v in needed || haskey(_QTY_REF_UNIT, v) || v in _QTY_DIMENSIONLESS
+end
+
 """
     _unknown_var_error(dataobject, v)
 
@@ -709,13 +724,9 @@ thrown from inside `get_data`, which named the symbol and nothing else — no in
 was valid, and no hint that the intended name differs only by a Greek letter.
 """
 function _unknown_var_error(dataobject, v::Symbol)
-    kind  = _field_kind(dataobject)
     stored = collect(propertynames(dataobject.data.columns))
-    derived = kind === :unknown ? Symbol[] : collect(keys(get(FIELD_DEPS, kind, Dict())))
-    known  = sort!(unique!(vcat(stored, derived, collect(keys(_VAR_ASCII)))))
-    sv     = String(v)
-    near   = sort!([k for k in known if _editdist(sv, String(k)) <= 3],
-                   by = k -> _editdist(sv, String(k)))
+    distance(k) = _editdist(String(v), String(k))
+    near = sort!(filter(k -> distance(k) <= 3, _known_quantities(dataobject)), by=distance)
     msg = "getvar: :$v is not a column of this object and no rule computes it."
     if !isempty(near)
         msg *= "\n  Did you mean: " * join(":" .* string.(first(near, 5)), ", ") * "?"

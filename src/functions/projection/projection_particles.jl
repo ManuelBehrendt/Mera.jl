@@ -541,8 +541,10 @@ the output, with these differences:
 - `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
 - `mode::Symbol = :standard`: the weighted mean per pixel; `:sum` adds up the particles, so
   `projection(part, :mass, :Msol; mode=:sum)` is a mass map (not with `:voronoi`).
-- `:rho` of particles that carry no density is the mass over the volume behind the pixel: its area
-  times the depth of the region, which `zrange`, `thickness` or `fov` set.
+- `:rho` of particles that carry no density is `:sd` divided by the depth of the region, which `zrange`,
+  `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region.
+  Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with
+  `thickness` has the same depth everywhere.
 - `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the
   orientation of `:faceon`/`:edgeon`.
 - `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about
@@ -1276,9 +1278,8 @@ _map_mode(view) = view.weighting === :mass ? :mass_weighted : view.weighting ===
 # One map in code units, and the word for `maps_mode`: the mass per area, the mass per volume, the sum
 # of a quantity, or its weighted mean.
 #
-# A particle has no volume. Its density is the mass in the pixel over the volume behind the pixel, the
-# pixel area times the depth of the region. Gas that stores a density and is spread over its own size
-# gives the mean of that density instead.
+# A particle has no volume. Its density is the mass in the pixel over the pixel area and the depth of the
+# region. Gas that stores a density and is spread over its own size gives the mean of that density instead.
 function _particle_map(view::_ParticleView, v::Symbol)
     smooth = view.weighting === :sph || view.weighting === :voronoi
     if v in _SURFACE_DENSITY
@@ -1320,7 +1321,8 @@ end
 _spread(mean, mean_of_squares) = sqrt.(max.(mean_of_squares .- mean .^ 2, 0.0))
 
 # All maps of one view, with their units and the words for `maps_mode`. With `keep_going` a quantity
-# that cannot be mapped gives NaN and a warning, so that the other maps of the call are not lost.
+# that these particles do not have gives NaN and a warning, so that the other maps of the call are not
+# lost. A name that Mera does not know is a mistake in the call and stops it.
 function _particle_maps(view::_ParticleView, dataobject, selected_vars, units, npixels::NTuple{2,Int};
                         camera_velocity=nothing, keep_going::Bool=false, verbose::Bool=false, show_progress::Bool=false)
     maps = SortedDict(); maps_unit = SortedDict(); maps_mode = SortedDict()
@@ -1335,6 +1337,7 @@ function _particle_maps(view::_ParticleView, dataobject, selected_vars, units, n
         try
             make()
         catch e
+            _is_quantity(dataobject, v) || rethrow()
             push!(failed, v)
             # the message, not only its type: a refusal is mostly a mistake with a known fix
             println("[Mera][projection_particles] Warning: Failed to $what '$v'. Inserting NaN map.\n  ",
@@ -1651,12 +1654,13 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         return n[1] .* column(:vx) .+ n[2] .* column(:vy) .+ n[3] .* column(:vz)
     end
 
-    # the region along the line of sight: the sphere of `fov`, or the ranges; `thickness` cuts it
-    region = fov_half !== nothing ? 2 * fov_half :
-             sum(abs(cam_w[k]) * (ranges[2k] - ranges[2k-1]) for k in 1:3) * boxlen
+    # The depth of the region is the path through its middle. The box of the ranges, the sphere of `fov`
+    # and the slab of `thickness` each limit it.
+    path_in_box = minimum((ranges[2k] - ranges[2k-1]) * boxlen / abs(cam_w[k]) for k in 1:3)
+    depth = min(path_in_box, 2 * something(fov_half, Inf), slab.depth)
     # a pixel without particles holds 0 in a point map and NaN in a map of kernels or cells
     divide = weighting === :sph ? ((sums, weights) -> sums ./ weights) : _moments_mean
-    view = _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, pixsize^2, min(slab.depth, region))
+    view = _ParticleView(deposit, cells, quantity, column, divide, names, weighting, mode, pixsize^2, depth)
     maps, maps_unit, maps_mode = _particle_maps(view, dataobject, selected_vars, units, (nx, ny);
                                                 camera_velocity=camera_velocity)
 

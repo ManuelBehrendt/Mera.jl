@@ -188,7 +188,7 @@ using Test, Mera, Random, Statistics
         @test p ≈ sqrt(sum(w .* v .^ 2) / sum(w) - (sum(w .* v) / sum(w))^2)
     end
 
-    @testset "the density of particles is the mass over the volume behind the pixel" begin
+    @testset "the density of particles is the surface density over the depth of the region" begin
         content(m, depth) = sum(m.maps[:rho]) * m.pixsize^2 * depth
         window = (center=[:bc], xrange=[-0.25, 0.25], yrange=[-0.25, 0.25], res=8)
         inside(lo, hi) = @. abs(kw.x / L - 0.5) < 0.25 && abs(kw.y / L - 0.5) < 0.25 && lo <= kw.z / L <= hi
@@ -207,9 +207,32 @@ using Test, Mera, Random, Statistics
         @test layer.maps[:rho] ≈ layer.maps[:sd] ./ 0.1L
         ball = projection(stars, [:rho, :sd]; fov=0.3, tilted..., quiet...)                   # 0.3 of the box: the radius
         @test ball.maps[:rho] ≈ ball.maps[:sd] ./ (2 * 0.3L)
+        # A box filled evenly has the same density from every side: in the middle of the map, where the
+        # line of sight runs through the middle of the region.
+        n = 48; at = L .* ((1:n) .- 0.5) ./ n; sites = vec(collect(Iterators.product(at, at, at)))
+        even = particles(x=getindex.(sites, 1), y=getindex.(sites, 2), z=getindex.(sites, 3), mass=ones(n^3))
+        middle(m) = (half = size(m) .÷ 2; mean(m[half[1] .+ (0:1), half[2] .+ (0:1)]))
+        flat = (xrange=[-0.4, 0.4], yrange=[-0.4, 0.4], zrange=[-0.125, 0.125])
+        for view in ((;), (inclination=35, axis=:z), (inclination=60, axis=:z), (inclination=35, azimuth=20, axis=:z)),
+            region in ((;), flat, (fov=0.3,), (thickness=0.125,), (; flat..., thickness=0.125))
+            m = projection(even, :rho; center=[:bc], res=16, view..., region..., quiet...)
+            @test middle(m.maps[:rho]) ≈ n^3 / L^3 rtol=0.05
+        end
         # gas that stores its density gives the mean of that density where it is smoothed
         m = projection(cellgas, [:rho, :sd]; res=4, quiet...).maps[:rho]
         @test all(minimum(kw.mass ./ V) .<= m .<= maximum(kw.mass ./ V))
+    end
+
+    @testset "an unknown name stops the call, a quantity that is missing gives NaN" begin
+        for view in ((;), (direction=:x,), (los=[0.3, 0.2, 1.],)), names in ([:vxx], [:sd, :vxx])
+            @test_throws "Did you mean: :vx" projection(stars, names; res=4, view..., quiet...)
+        end
+        still = particles(; (k => kw[k] for k in (:x, :y, :z, :mass))...)                 # no velocities
+        m = projection(still, [:sd, :metals, :vx, :σx]; res=4, quiet...)
+        @test all(isfinite, m.maps[:sd])
+        for v in (:metals, :vx, :σx)
+            @test all(isnan, m.maps[v]) && m.maps_mode[v] === :failed
+        end
     end
 
     @testset "a slab along the line of sight lies about `center`" begin

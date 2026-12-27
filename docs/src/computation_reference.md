@@ -815,7 +815,7 @@ Conceptual guide and worked examples: [Profiles & Phase Diagrams](profiles_phase
 |---|---|
 | Surface density `:sd` | ``\Sigma = (\textstyle\sum m)/A_\mathrm{pix}`` (column mass / pixel area) |
 | Column mass `:mass` (**grid data**) | ``\textstyle\sum m`` |
-| Density `:rho` of **particles** that store none | ``(\textstyle\sum m)/(A_\mathrm{pix}\,L)``, where ``L`` is the depth of the region along the line of sight: the box, or what `zrange`, `thickness` or `fov` leave of it |
+| Density `:rho` of **particles** that store none | ``(\textstyle\sum m)/(A_\mathrm{pix}\,L)``, where ``L`` is the depth of the region along the line of sight: the box, or what `zrange`, `thickness` or `fov` leave of it. In a tilted view ``L`` is the path through the middle of the region |
 | Column mass `:mass` (**particles**) | a mass-weighted **mean** particle mass by default; ``\textstyle\sum m`` only with `mode=:sum` |
 | Weighted-mean map, `mode=:standard` (default) | ``\langle q\rangle = \big(\textstyle\sum q\,w\big)\big/\big(\textstyle\sum w\big)`` |
 | Column sum, `mode=:sum` | grid data: ``\textstyle\sum q\,w`` (a plain ``\textstyle\sum q`` only for `:ekin`, `:etherm`, `:volume`); particles: ``\textstyle\sum q`` |
