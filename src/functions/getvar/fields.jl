@@ -713,7 +713,8 @@ end
 # the columns, is a quantity too; a misspelled name is not.
 function _is_quantity(dataobject, v::Symbol)
     needed = Iterators.flatten(values(get(FIELD_DEPS, _field_kind(dataobject), Dict{Symbol,Vector{Symbol}}())))
-    return v in _known_quantities(dataobject) || v in needed || haskey(_QTY_REF_UNIT, v) || v in _QTY_DIMENSIONLESS
+    return v in _known_quantities(dataobject) || v in needed || haskey(_QTY_REF_UNIT, v) || v in _QTY_DIMENSIONLESS ||
+           _physical_units(v) !== nothing
 end
 
 """

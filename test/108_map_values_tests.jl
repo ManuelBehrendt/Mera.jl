@@ -228,9 +228,10 @@ using Test, Mera, Random, Statistics
             @test_throws "Did you mean: :vx" projection(stars, names; res=4, view..., quiet...)
         end
         still = particles(; (k => kw[k] for k in (:x, :y, :z, :mass))...)                 # no velocities
-        m = projection(still, [:sd, :metals, :vx, :σx]; res=4, quiet...)
+        lacking = [:metals, :vx, :σx, :entropy_per_particle, :T_rt]                       # the last two exist for gas only
+        m = projection(still, [:sd; lacking]; res=4, quiet...)
         @test all(isfinite, m.maps[:sd])
-        for v in (:metals, :vx, :σx)
+        for v in lacking
             @test all(isnan, m.maps[v]) && m.maps_mode[v] === :failed
         end
         add_field(:stopped, (o, d) -> throw(InterruptException()); datatypes=:particles)          # Ctrl-C is no failed map
