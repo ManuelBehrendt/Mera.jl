@@ -563,6 +563,30 @@ end
 
 const _CellData = Union{HydroDataType, GravDataType, RtDataType}
 
+# How often a cut cell of this level is halved on each side: `refine` times, or until its children are no larger
+# than `target`, a length in units of the box
+_refine_depth(level::Int, refine::Int, target::Nothing) = refine
+_refine_depth(level::Int, refine::Int, target::Float64) = clamp(ceil(Int, log2(1.0 / (target * 2^level))), 0, 10)
+
+# About how many cells the refinement of a boundary makes: the surface inside each cut cell and what lies behind it
+function _refined_cells(frac, keep, levels, refine::Int, target)
+    cells = 0.0
+    @inbounds for i in eachindex(frac)
+        keep[i] && frac[i] < 1.0 - 1e-12 && (cells += 1.5 * 4.0^_refine_depth(Int(levels[i]), refine, target))
+    end
+    return cells
+end
+
+# Too many cells for the memory are an error at once, not after many minutes
+function _check_refined_size(cells::Float64, columns::Int, what::AbstractString; room=2^30 * get_available_memory_gb())
+    bytes = 8 * (2columns + 6) * cells                   # the columns, their copy in the table and six lists
+    bytes <= room || throw(ArgumentError(
+        "subregion: $what makes about $(round(cells, sigdigits=2)) cells at the edge of the region, which need " *
+        "$(_human_bytes(bytes)). Free are $(_human_bytes(room)).\n" *
+        "  Ask for a larger size with `refine_to`, or for a few levels with `refine=2`."))
+    return nothing
+end
+
 """
     subregion(data, region; split=true, inverse=false, nsub=8, refine=0, refine_to=nothing,
               verbose=true) -> same type as data
@@ -595,7 +619,8 @@ gravity, RT, particle, clump and sink data.
   edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
   boundary cell; 2 or 3 is usually enough.
 - `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger
-  than this, e.g. the `pxsize` of a later map. Not together with `refine`.
+  than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not
+  fit into the memory, either keyword is an error before any work.
 - `verbose::Bool = true`: print what is selected.
 
 # Returns
@@ -630,7 +655,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # target child size in the normalised [0,1] frame (same frame as cellsize = 1/2^level)
     tnorm = refine_to === nothing ? nothing :
             refine_to isa AbstractVector ?
-                Float64(refine_to[1]) * getunit(obj.info, Symbol(refine_to[2])) / obj.boxlen :
+                Float64(refine_to[1]) / getunit(obj.info, Symbol(refine_to[2])) / obj.boxlen :
                 Float64(refine_to) / obj.boxlen
     tnorm !== nothing && tnorm <= 0 && error("subregion: `refine_to` must be a positive length.")
     cellfrac, contains = _prepare(region, obj; nsub=nsub)
@@ -686,6 +711,8 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     end
     # geometric boundary refinement: replace straddling cells by their octree children,
     # recursing up to `refine` levels; interior children stop, exterior children vanish
+    how = tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)"
+    _check_refined_size(_refined_cells(frac, keep, lvl, refine, tnorm), length(cols), how)
     CT = eltype(cxv); LT = eltype(lvl)
     idxmap = Int[]; cxn = CT[]; cyn = CT[]; czn = CT[]; lvln = LT[]; fracn = Float64[]
     # `pscale` carries any fraction the parent cell already had from an earlier split cut; the
@@ -709,12 +736,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     end
     @inbounds for i in 1:nrows
         keep[i] || continue
-        d = 0
-        if frac[i] < 1.0 - 1e-12
-            # fixed depth, or per-cell depth so children reach the requested target size
-            d = tnorm === nothing ? refine :
-                clamp(ceil(Int, log2(1.0 / (tnorm * 2^Int(lvl[i])))), 0, 10)
-        end
+        d = frac[i] < 1.0 - 1e-12 ? _refine_depth(Int(lvl[i]), refine, tnorm) : 0
         emit!(i, Int(cxv[i]), Int(cyv[i]), Int(czv[i]), Int(lvl[i]), frac[i], d,
               prior === nothing ? 1.0 : prior[i])
     end
@@ -727,8 +749,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # cellsize would otherwise be read as boxlen/2^lmax for every row)
     isempty(lvln) || (out.lmax = max(out.lmax, Int(maximum(lvln))))
     if verbose
-        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ",
-                tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)", ")")
+        println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ", how, ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
     end
     _coverage_hint(length(newdata), nrows, _region_unit(region), "cells"; whole=false, verbose=verbose)
