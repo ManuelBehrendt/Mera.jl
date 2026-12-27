@@ -486,9 +486,9 @@ on the axes and the reference point for cylindrical and spherical quantities suc
 
 They are usually the same point, so `data_center` takes the value of `center` when it is left out.
 Set them differently when you want a map centred on one structure but measured from another, for
-example projecting a satellite while keeping radii relative to the host's centre. Always name
-the unit: without `data_center_unit` the numbers are code units, not fractions of the box as for
-`center`.
+example projecting a satellite while keeping radii relative to the host's centre. Without
+`data_center_unit` the numbers are fractions of the box, as for `center`. Up to Mera 1.12 they were
+code units there.
 
 ```julia
 projection(gas, :sd, :Msol_pc2;

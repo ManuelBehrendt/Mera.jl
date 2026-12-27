@@ -2388,13 +2388,13 @@ The view keywords are the same everywhere. What differs is a short list of defau
 | | hydro / RT | particles |
 |---|---|---|
 | `binning` default | `:overlap` | **`:cic`**; `:overlap`/`:exact` fall back to `:cic` (no footprint) and say so once |
-| `weighting` | Array, `[:mass, missing]` | Symbol: `:mass`, `:volume`, `:sph`, `:voronoi`. `:sph` and `:voronoi` need a smoothing length or a volume, which RAMSES stars lack, so both raise here |
+| `weighting` | Array, `[:mass, missing]` | Symbol: `:mass`, `:volume`, `:sph`, `:voronoi`. `:sph` takes the smoothing length from the neighbours if there is none; `:voronoi` needs a volume, which RAMSES stars lack, so it raises here |
 | `mode` | `:standard` / `:sum` | `:standard` / `:sum` |
 | `fov` / `aperture` | yes | yes, the same sphere and the same fixed frame |
 | `split`, `depth`, `refine`, `nmax` | grid only | **absent**: passing one is a `MethodError`, not a no-op |
 | `angmom_radius` | yes | yes |
 | `nmax`, `gravity_data` | yes | absent |
-| `data_center` | **silently ignored** off-axis | honoured |
+| `data_center` | the origin of the map axes, radii and velocity components | the same |
 | `slice` | yes, with `offset` | no, by design: a plane through points is empty. Use `thickness`/`offset` on `projection` |
 
 Gravity goes through `projection(hydro, gravity, var; …)`. RT has no velocity field, so
@@ -2663,10 +2663,10 @@ println("particle binning=:overlap falls back to :cic : ",
         same(projection(part, :sd, :Msol_pc2; direction=:edgeon, binning=:overlap, W...), pc))
 println("particle binning=:exact   falls back to :cic : ",
         same(projection(part, :sd, :Msol_pc2; direction=:edgeon, binning=:exact, W...), pc))
-# :sph/:voronoi now work off-axis too: both are rotation-invariant, so the same samplers run
-# on camera-frame coordinates. (They need a :volume column, which star particles lack.)
+# :sph and :voronoi work off-axis too. :sph finds the size of a particle from its neighbours,
+# :voronoi needs a :volume column, which star particles lack.
 for w in (:sph, :voronoi)
-    println(rpad("weighting=:$w off-axis (needs :volume)", 45), ": ",
+    println(rpad("weighting=:$w off-axis", 45), ": ",
             raises(() -> projection(part, :sd, :Msol_pc2; direction=:edgeon, weighting=w, W...)))
 end
 # `fov` works on particles exactly as on cells: it fixes the frame, so an edge-on star disc, which
@@ -2686,24 +2686,29 @@ for kw in (:nmax, :max_threads)
     println(rpad(string("particle ", kw), 45), ": ",
             raises(() -> projection(part, :sd, :Msol_pc2; direction=:edgeon, (; kw => 8)..., W...)))
 end
-println("data_center ignored on off-axis hydro        : ",
-        same(projection(gas, :sd, :Msol_pc2; inclination=35, axis=:angmom, W...),
-             projection(gas, :sd, :Msol_pc2; inclination=35, axis=:angmom,
-                        data_center=[0.4,0.4,0.4], data_center_unit=:standard, W...)))
+# `data_center` moves the origin of velocity components, and leaves the surface density alone
+view = (; inclination=35, axis=:angmom, W...)
+at_center = projection(gas, [:sd, :vr_cylinder], [:Msol_pc2, :km_s]; view...)
+elsewhere = projection(gas, [:sd, :vr_cylinder], [:Msol_pc2, :km_s]; view...,
+                       data_center=[20, 20, 20], data_center_unit=:kpc)
+println("data_center: the same surface density        : ", same(at_center, elsewhere))
+println("data_center: other radial velocities         : ",
+        at_center.maps[:vr_cylinder] != elsewhere.maps[:vr_cylinder])
 ```
 
 ```
 particle binning=:overlap falls back to :cic : true
 particle binning=:exact   falls back to :cic : true
-weighting=:sph off-axis (needs :volume)      : NO ERROR
-weighting=:voronoi off-axis (needs :volume)  : ArgumentError
+weighting=:sph off-axis                      : NO ERROR
+weighting=:voronoi off-axis                  : ArgumentError
 fov on particles, aperture=:circle           : (104, 104)
 fov on particles, aperture=:square           : (102, 102)
 same, for the gas that fills the sphere      : (102, 102)
 slice(part, …)                               : MethodError
 particle nmax                                : MethodError
 particle max_threads                         : NO ERROR
-data_center ignored on off-axis hydro        : true
+data_center: the same surface density        : true
+data_center: other radial velocities         : true
 ```
 
 Nothing above is hydro-specific. The camera keywords, the framing keywords and the binning

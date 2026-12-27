@@ -285,9 +285,9 @@ b1.e_grav = 7.214955930128814e56
 7.214955930128814e56
 ```
 
-Each clump gains `e_kin` (COM-frame kinetic), `e_therm` (thermal, gas), `e_grav` (binding energy),
+Each clump gains `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_grav` (binding energy),
 `alpha_vir`, and `bound`. The potential is chosen with `egrav`: `:approx` (⅗·GM²/R, fast but biased)
-by default, `:direct` (exact pairwise sum up to `direct_max` members), or `:tree` (Barnes to Hut octree,
+by default, `:direct` (exact pairwise sum up to `direct_max` members), or `:tree` (Barnes-Hut octree,
 `O(N log N)`, accurate at any N). `softening` (in `pos_unit`) softens the kernel as `1/√(r²+ε²)`.
 
 `iterative_unbinding=true` adds SUBFIND-style unbinding: members with positive total energy in the
@@ -733,7 +733,8 @@ hierarchy from the surrounding driver:
   `min_sep` are found (near-duplicate/plateau peaks merged, stronger kept), then every member is assigned
   to its **nearest peak**, splitting merged overlapping clumps post-hoc.
 - **Self-boundedness** (the [`Bound`](@ref) validator). Per clump, an energy budget (kinetic + thermal
-  [+ magnetic] vs. gravitational) is built. The potential uses `egrav=:tree` (Barnes to Hut tree gravity;
+  [+ magnetic] vs. gravitational) is built. The thermal part is ``\tfrac32\,p\,V``, the energy of the
+  thermal motion, for every adiabatic index (up to Mera 1.12 it was ``p\,V``). The potential uses `egrav=:tree` (Barnes-Hut tree gravity;
   Barnes & Hut 1986), `:direct` (exact O(N²) below `direct_max`), or `:approx` (`3GM²/5R`). With
   `iterative=true` it performs **SUBFIND-style iterative unbinding**, repeatedly stripping positive-energy
   members until only the self-bound core remains (Springel et al. 2001), keeping clumps with
