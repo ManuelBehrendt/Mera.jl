@@ -37,8 +37,8 @@ particles = loaddata(600, path, :particles); # load full box</code></pre><pre><c
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0
-[Mera]: 2026-08-03T14:08:58.257
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:54:34.968
 Use datatype: hydro
 Code: RAMSES
 output [600] summary:
@@ -70,20 +70,21 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: (&quot;&amp;COOLING_PARAMS&quot;, &quot;&amp;HYDRO_PARAMS&quot;, &quot;&amp;SF_PARAMS&quot;, &quot;&amp;AMR_PARAMS&quot;, &quot;&amp;BOUNDARY_PARAMS&quot;, &quot;&amp;OUTPUT_PARAMS&quot;, &quot;&amp;POISSON_PARAMS&quot;, &quot;&amp;INIT_PARAMS&quot;, &quot;&amp;RUN_PARAMS&quot;, &quot;&amp;FEEDBACK_PARAMS&quot;, &quot;&amp;REFINE_PARAMS&quot;)
+namelist-file: (&quot;&amp;COOLING_PARAMS&quot;, &quot;&amp;BOUNDARY_PARAMS&quot;, &quot;&amp;RUN_PARAMS&quot;, &quot;&amp;INIT_PARAMS&quot;, &quot;&amp;OUTPUT_PARAMS&quot;, &quot;&amp;HYDRO_PARAMS&quot;, &quot;&amp;FEEDBACK_PARAMS&quot;, &quot;&amp;REFINE_PARAMS&quot;, &quot;&amp;SF_PARAMS&quot;, &quot;&amp;AMR_PARAMS&quot;, &quot;&amp;POISSON_PARAMS&quot;)
 -------------------------------------------------------
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       true
 compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: 2026-08-03T14:09:01.709
+[Mera]: 2026-12-26T14:54:41.546
 Open Mera-file output_00600.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :95.8142614364624 MB
+Memory used for data table :95.81437587738037 MB
 -------------------------------------------------------</code></pre><h2 id="Export-Scalars"><a class="docs-heading-anchor" href="#Export-Scalars">Export Scalars</a><a id="Export-Scalars-1"></a><a class="docs-heading-anchor-permalink" href="#Export-Scalars" title="Permalink"></a></h2><h3 id="Standard-Export"><a class="docs-heading-anchor" href="#Standard-Export">Standard Export</a><a id="Standard-Export-1"></a><a class="docs-heading-anchor-permalink" href="#Standard-Export" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Export full box with all particles (here only stellar particles)
 
 export_vtk(
@@ -93,7 +94,7 @@ export_vtk(
     scalars_unit=[:Msun, :Myr],
     scalars_log10=true,             # apply log10 on the scalars
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
-);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-08-03T14:09:05.542
+);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:54:45.178
 Available Threads: 4
 Total particles in dataset: 1353087
 Extracting particle positions...
@@ -104,20 +105,25 @@ Memory cleaned
 === Export Summary ===
 Particles exported: 1353087
 Particle VTU file: 0600_galaxy.vtu
-Available scalars: mass, age</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part01&quot;)</code></pre><pre><code class="nohighlight hljs">1-element Vector{String}:
- &quot;0600_galaxy.vtu&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open the vtu file to load all level data</code></pre><h3 id="Export-Maximum-Number-of-Particles"><a class="docs-heading-anchor" href="#Export-Maximum-Number-of-Particles">Export Maximum Number of Particles</a><a id="Export-Maximum-Number-of-Particles-1"></a><a class="docs-heading-anchor-permalink" href="#Export-Maximum-Number-of-Particles" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Export full box (here only stellar particles)
+Available scalars: mass, age
+[Mera] Hint: 0600_galaxy.vtu.meta.json records where 0600_galaxy.vtu came from.
+             readsidecar(&quot;0600_galaxy.vtu&quot;) shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera&#39;s messages)
+Sidecars: 1 files &lt;file&gt;.meta.json</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part01&quot;)</code></pre><pre><code class="nohighlight hljs">2-element Vector{String}:
+ &quot;0600_galaxy.vtu&quot;
+ &quot;0600_galaxy.vtu.meta.json&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open the vtu file to load all level data</code></pre><h3 id="Export-Maximum-Number-of-Particles"><a class="docs-heading-anchor" href="#Export-Maximum-Number-of-Particles">Export Maximum Number of Particles</a><a id="Export-Maximum-Number-of-Particles-1"></a><a class="docs-heading-anchor-permalink" href="#Export-Maximum-Number-of-Particles" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Export full box (here only stellar particles)
 # -&gt; limit the number of particles
 
 export_vtk(
     particles,                      # loaded data
     &quot;output_part03/0600_galaxy&quot;;    # prefix for outputfiles; creates folder output_part03 (if not existing)
-    scalars=[:age],                 # load age data in Myra
+    scalars=[:age],                 # load age data in Myr
     scalars_unit=[:Myr],
     scalars_log10=true,             # apply log10 on the scalars
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
 
     max_particles=1_000             # (caps output if exceeded)
-);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-08-03T14:09:08.491
+);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:54:48.575
 Available Threads: 4
 Total particles in dataset: 1353087
 Limiting export to 1000 particles (from 1353087)
@@ -129,21 +135,23 @@ Memory cleaned
 === Export Summary ===
 Particles exported: 1000
 Particle VTU file: 0600_galaxy.vtu
-Available scalars: age</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part03&quot;)</code></pre><pre><code class="nohighlight hljs">1-element Vector{String}:
- &quot;0600_galaxy.vtu&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open the vtu file to load all level data</code></pre><h2 id="Export-Scalars-and-Vector"><a class="docs-heading-anchor" href="#Export-Scalars-and-Vector">Export Scalars and Vector</a><a id="Export-Scalars-and-Vector-1"></a><a class="docs-heading-anchor-permalink" href="#Export-Scalars-and-Vector" title="Permalink"></a></h2><pre><code class="language-julia hljs"># Export full box with particles (here only stellar particles)
+Available scalars: age
+Sidecars: 1 files &lt;file&gt;.meta.json</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part03&quot;)</code></pre><pre><code class="nohighlight hljs">2-element Vector{String}:
+ &quot;0600_galaxy.vtu&quot;
+ &quot;0600_galaxy.vtu.meta.json&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open the vtu file to load all level data</code></pre><h2 id="Export-Scalars-and-Vector"><a class="docs-heading-anchor" href="#Export-Scalars-and-Vector">Export Scalars and Vector</a><a id="Export-Scalars-and-Vector-1"></a><a class="docs-heading-anchor-permalink" href="#Export-Scalars-and-Vector" title="Permalink"></a></h2><pre><code class="language-julia hljs"># Export full box with particles (here only stellar particles)
 
 export_vtk(
     particles,                      # loaded data
     &quot;output_part04/0600_galaxy&quot;;    # prefix for outputfiles; creates folder output_part04 (if not existing)
     scalars=[:age],                 # load age data in Myr
-    scalars_unit=[:Msun],
+    scalars_unit=[:Myr],
     scalars_log10=true,             # apply log10 on the scalars
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
 
     vector=[:vx, :vy, :vz],         # velocity components and its units
     vector_unit=:km_s,
     vector_name=&quot;velocity&quot;          # vector name recognized by Paraview
-);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-08-03T14:09:08.706
+);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:54:48.827
 Available Threads: 4
 Total particles in dataset: 1353087
 Extracting particle positions...
@@ -157,21 +165,23 @@ Memory cleaned
 Particles exported: 1353087
 Particle VTU file: 0600_galaxy.vtu
 Available scalars: age
-Available vector: velocity</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part04&quot;)</code></pre><pre><code class="nohighlight hljs">1-element Vector{String}:
- &quot;0600_galaxy.vtu&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open
+Available vector: velocity
+Sidecars: 1 files &lt;file&gt;.meta.json</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part04&quot;)</code></pre><pre><code class="nohighlight hljs">2-element Vector{String}:
+ &quot;0600_galaxy.vtu&quot;
+ &quot;0600_galaxy.vtu.meta.json&quot;</code></pre><pre><code class="language-julia hljs"># =&gt; in Paraview open
 # - the vtu file to load all particle scalar and vector data</code></pre><h2 id="Visualisation-in-Paraview"><a class="docs-heading-anchor" href="#Visualisation-in-Paraview">Visualisation in Paraview</a><a id="Visualisation-in-Paraview-1"></a><a class="docs-heading-anchor-permalink" href="#Visualisation-in-Paraview" title="Permalink"></a></h2><h3 id="Visualize-Particles-in-3D"><a class="docs-heading-anchor" href="#Visualize-Particles-in-3D">Visualize Particles in 3D</a><a id="Visualize-Particles-in-3D-1"></a><a class="docs-heading-anchor-permalink" href="#Visualize-Particles-in-3D" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Export full box with scalars and vector data
 
 export_vtk(
     particles,                      # loaded data
     &quot;output_part05/0600_galaxy&quot;;    # prefix for outputfiles; creates folder output05 (if not existing)
-    scalars=[:id, :age],            # load density data in cm^-3
+    scalars=[:id, :age],            # load the identity and the age of the particles
     scalars_unit=[:standard, :Myr],
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
 
     vector=[:vx, :vy, :vz],         # velocity components and its units
     vector_unit=:km_s,
     vector_name=&quot;velocity&quot;          # vector name recognized by Paraview
-);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-08-03T14:09:10.146
+);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:54:50.497
 Available Threads: 4
 Total particles in dataset: 1353087
 Extracting particle positions...
@@ -185,5 +195,7 @@ Memory cleaned
 Particles exported: 1353087
 Particle VTU file: 0600_galaxy.vtu
 Available scalars: id, age
-Available vector: velocity</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part05&quot;)</code></pre><pre><code class="nohighlight hljs">1-element Vector{String}:
- &quot;0600_galaxy.vtu&quot;</code></pre><p><strong>Load Data-File</strong></p><p><img src="../images/01_particles.webp" alt/></p><p><strong>Select age information</strong></p><p><img src="../images/02_particles.webp" alt/></p><pre><code class="language-julia hljs"># =&gt; save state</code></pre><h3 id="Visualize-Particles-and-Vectors"><a class="docs-heading-anchor" href="#Visualize-Particles-and-Vectors">Visualize Particles &amp; Vectors</a><a id="Visualize-Particles-and-Vectors-1"></a><a class="docs-heading-anchor-permalink" href="#Visualize-Particles-and-Vectors" title="Permalink"></a></h3><p><strong>Select Glyphs, arrow orientation, number of sample points</strong></p><p><img src="../images/01_particles2.webp" alt/></p><pre><code class="language-julia hljs"># =&gt; save state</code></pre></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 13:03">Saturday 26 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+Available vector: velocity
+Sidecars: 1 files &lt;file&gt;.meta.json</code></pre><pre><code class="language-julia hljs">readdir(&quot;output_part05&quot;)</code></pre><pre><code class="nohighlight hljs">2-element Vector{String}:
+ &quot;0600_galaxy.vtu&quot;
+ &quot;0600_galaxy.vtu.meta.json&quot;</code></pre><p><strong>Load Data-File</strong></p><p><img src="../images/01_particles.webp" alt/></p><p><strong>Select age information</strong></p><p><img src="../images/02_particles.webp" alt/></p><pre><code class="language-julia hljs"># =&gt; save state</code></pre><h3 id="Visualize-Particles-and-Vectors"><a class="docs-heading-anchor" href="#Visualize-Particles-and-Vectors">Visualize Particles &amp; Vectors</a><a id="Visualize-Particles-and-Vectors-1"></a><a class="docs-heading-anchor-permalink" href="#Visualize-Particles-and-Vectors" title="Permalink"></a></h3><p><strong>Select Glyphs, arrow orientation, number of sample points</strong></p><p><img src="../images/01_particles2.webp" alt/></p><pre><code class="language-julia hljs"># =&gt; save state</code></pre></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 19:51">Sunday 27 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

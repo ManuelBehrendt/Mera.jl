@@ -1,4 +1,4 @@
-# Mera.jl 1.12.1+multicode: every exported function, and the defaults of its keywords
+# Mera.jl 1.13.0+multicode: every exported function, and the defaults of its keywords
 
 Written by docs/function_index.jl from the source code. Look a function up here before you call it.
 An entry gives the calling forms with the keywords that must be given, what the function does, the
@@ -62,9 +62,9 @@ amrex_foreach_box(f, info) -> Int
   defaults: vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard, max_threads=1
   optional: xrange, yrange, zrange
 amrex_meta(info) -> Dict{Symbol,Any}
-  The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`, `:domain_right_edge`, `:domain_dimensions`, `:fields`, `:ref_ratio`, `:nboxes`, the per-level `:dx`, the column `:provenance`, and — for Quokka — `:metadata` from `metadata.yaml`.
+  The AMReX plotfile metadata Mera kept when it read `info`: `:domain_left_edge`, `:domain_right_edge`, `:domain_dimensions`, `:fields`, `:ref_ratio`, `:nboxes`, the per-level `:dx`, the column `:provenance`, and, for Quokka, `:metadata` from `metadata.yaml`.
 amrex_output_numbers(path) -> Vector{Int}
-  Every plotfile number in a run directory, sorted — the AMReX analogue of the RAMSES `output_*` scan, for timeseries and movie loops.
+  Every plotfile number in a run directory, sorted: the AMReX analogue of the RAMSES `output_*` scan, for timeseries and movie loops.
   defaults: prefix="plt"
 amrex_particle_types(plotdir) -> Vector{String}
   Every particle container in a plotfile: each sub-directory with its own `Version_*` `Header` (Quokka names them `<Something>_particles`).
@@ -73,10 +73,10 @@ amrex_plotfile(output::Int, path::String) -> String
   defaults: prefix="plt"
 amrex_project(kernel, info)
   A line-of-sight projection computed while streaming, for plotfiles too large to load.
-  defaults: direction=:z, vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard, max_threads=1
+  defaults: direction=:z, vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: nx, res, weight, xrange, yrange, zrange
 amrex_provenance(info) -> Dict{Symbol,String}
-  Where each Mera column came from — `"stored: gasDensity"` for a component read straight off disk, or the exact expression for a derived one.
+  Where each Mera column came from: `"stored: gasDensity"` for a component read straight off disk, or the exact expression for a derived one.
 amroverview(dataobject::HydroDataType) | amroverview(dataobject::GravDataType) | amroverview(dataobject::PartDataType)
   Generate an overview table showing the distribution of cells/particles across AMR levels.
 amroverview(dataobject::GravDataType)
@@ -97,7 +97,7 @@ average_mweighted(dataobject, var::Symbol) -> Float64
   Mass-weighted mean of `var` over the cells or particles in `dataobject`: ``\langle q \rangle_m = \sum m_i q_i / \sum m_i``.
 average_velocity(data, unit::Symbol=:standard) -> (vx, vy, vz)
   Another name for `bulk_velocity`, with the same arguments and keywords (`weighting`, `mask`).
-  defaults: weighting=:mass, unit=:standard
+  defaults: weighting=:mass
 baryon_fraction()
   Cross-datatype card: (gas + stars) / (gas + stars + dark matter), reading hydro + particles.
   defaults: label="baryon_fraction"
@@ -114,7 +114,7 @@ BelowPercentile(quantity, p)
   Keep rows below the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`); the lower counterpart of `AbovePercentile`.
   defaults: unit=:standard
 benchmark_buffer_sizes(simulation_path::String, output_num::Int)
-  Benchmark different buffer sizes to find the optimal setting for this specific simulation.
+  Deprecated, without effect on how fast Mera loads data.
   defaults: test_sizes=[32768, 65536, 131072, 262144]
 benchmark_conversion(path, output)
   Measure what converting a snapshot to a MERA file costs, and how quickly that cost is repaid by faster re-reads.
@@ -125,10 +125,10 @@ benchmark_levels(path, output)
   defaults: runs=3, max_threads=0, merapath=joinpath(homedir(), "merafiles"), outdir=joinpath(homedir(), "mera_levels"), stages=[:storage, :sweep, :reading, :conversion]
   optional: levels, components
 benchmark_mera_io(simulation_path::String, output_num::Int)
-  Benchmark different I/O configurations to find optimal settings for your specific simulation.
+  Deprecated, without effect on how fast Mera loads data.
   defaults: test_sizes=["32KB", "64KB", "128KB", "256KB"]
 benchmark_projection_hydro(gas_data, thread_counts::Vector{Int}, n_runs::Int=10, output_file::String="")
-  Execute comprehensive AMR hydro projection benchmark with robust statistical analysis.
+  Time projections of your gas data at several thread counts, and save the results.
 benchmark_report(path, output)
   Run Mera's performance benchmarks on one snapshot and print a report that can be pasted straight into an issue, a paper, or the documentation.
   defaults: merapath=joinpath(homedir(), "merafiles"), runs=3, nfiles=64, outdir=homedir(), force=false, max_threads=0, stages=:all
@@ -140,33 +140,33 @@ Bound(egrav=:tree)
   Self-boundedness validator: builds the per-clump energy budget with potential `egrav` (`:tree` Barnes–Hut / `:direct` exact / `:approx` 3·GM²/5R), optionally strips unbound members (`iterative`, SUBFIND), and keeps only self-bound clumps (`e_kin+e_therm[+e_mag] < |e_grav|`).
   defaults: iterative=true, softening=0.0, direct_max=2000
 bulk_velocity(data, unit::Symbol=:standard) -> (vx, vy, vz)
-  Return the mean velocity of the cells, particles or clumps in `data`, weighted by mass by default.
-  defaults: weighting=:mass, unit=:standard
+  Return the mean velocity of the cells, particles or sinks in `data`, weighted by mass by default.
+  defaults: unit=:standard, weighting=:mass
 bundle(dir=".") -> String
   Describe a finished analysis folder in one record, ready to publish, for example on Zenodo.
   defaults: keywords=String[], recursive=true, verify=true
   optional: title, description, creators, license, simulation
 calibrate!(output) -> CostModel
-  Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients. ~0.5–3 s, once.
+  Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients.
   defaults: path=".", budget=200000, verbose=false
 capabilities(info::InfoType) -> Vector{Symbol}
   The entry points the reader that produced `info` provides, e.g. `[:info, :hydro, :particles]` for PLUTO data.
 center_of(data)
   Find the centre of an object and return `[x, y, z]` in `unit`.
   defaults: method=:com, unit=:standard
-center_of_mass(data, unit::Symbol=:standard) -> (x, y, z) | center_of_mass([gas, part], unit::Symbol=:standard) -> (x, y, z)
-  Return the mass-weighted mean position of the cells, particles or clumps in `data`, measured from the box corner.
-  defaults: periodic=false, unit=:standard
-checkoutputs(path="./")
-  Get the existing simulation snapshots in a given folder
-checksimulations(path=".") -> Dict
-  Scan `path` for simulation folders and report which outputs each one holds.
+center_of_mass(data, unit::Symbol=:standard) -> (x, y, z) | center_of_mass([gas, stars, dm], unit::Symbol=:standard) -> (x, y, z)
+  Return the mass-weighted mean position of the cells, particles, clumps or sinks in `data`, measured from the box corner.
+  defaults: unit=:standard, periodic=false
+checkoutputs(path="./") -> CheckOutputNumberType
+  List the outputs of the simulation in the folder `path`: every folder named `output_` and a number.
+checksimulations(path="./") -> Dict
+  List every simulation in the folder `path` with the outputs it holds.
   defaults: filternames=String[]
 citation(source=nothing) -> Text
   The BibTeX to cite for a result: Mera at its exact version, and the papers of the simulation code and of the physics modules the run used (for RAMSES: the code paper, and the MHD and RT papers when the run has them).
   optional: file
 clear_mera_cache!()
-  Empty the cache of simulation metadata that Mera keeps between `getinfo` calls, and report how many entries were dropped.
+  Deprecated, without effect on how fast Mera loads data.
 clump_mass_fraction()
   Cross-datatype card: total clump mass / total gas mass, reading clumps + hydro.
   defaults: label="clump_mass_fraction"
@@ -211,7 +211,7 @@ collect_levels(dir) -> Vector
   Read every `MERA_BENCHMARK.txt` under `dir`, print one row per refinement level, and write `levels_summary.csv` beside them.
 com(data, unit::Symbol=:standard) -> (x, y, z)
   A short name for `center_of_mass`, with the same arguments and keywords (`mask`, `periodic`).
-  defaults: periodic=false, unit=:standard
+  more keywords: ?com
 CombinedCard(datatypes, compute) | CombinedCard(datatypes)
   A cross-datatype scalar card.
   defaults: unit=:fraction, label="combined"
@@ -226,21 +226,21 @@ complete_progress!(tracker, final_message="")
   Send final completion notification for progress tracker
   defaults: include_summary=true
 configflags(info::InfoType) -> Vector{String}
-  The compile-time flags the run was built with, read from the snapshot's `/Config` group (AREPO/IllustrisTNG write one; older GADGET builds may not).
-configure_adaptive_io(simulation_path::String, output_num::Int)
-  Automatically configure I/O settings based on simulation characteristics.
+  The compile-time flags the run was built with, read from the snapshot: the `/Config` group of AREPO/IllustrisTNG and GADGET-4, or the list that newer versions of GIZMO write into the header.
+configure_adaptive_io(simulation_path::String, output_num::Int) -> Bool
+  Deprecated, without effect on how fast Mera loads data.
 configure_mera_io()
-  Manually configure Mera I/O settings with user-friendly parameters.
+  Deprecated, without effect on how fast Mera loads data.
   defaults: buffer_size="auto", cache=true, large_buffers=true, show_config=true
-construct_datatype(data, dataobject)
-  Create a New DataSetType from a Filtered Data Table
+construct_datatype(table, data) -> same type as data
+  A copy of the data object `data` that holds `table`, for example a filtered `data.data`.
 contamination(dataobject::PartDataType, center, radius) | contamination(info::InfoType, center, radius)
   Has the low-resolution boundary of a zoom reached your object? Run this before quoting any mass, profile or dynamical quantity from a zoom simulation — if heavy boundary particles have entered the region, all of them are wrong, and nothing else will tell you.
   defaults: range_unit=:standard, lowres_families=:auto, candidate_families=:auto, ratio=2.0
   optional: search_radius
-convertdata(output, datatypes) | convertdata(output)
-  Converts full simulation data into a compressed/uncompressed JLD2 format:
-  defaults: path="./", fpath="./", fname="output_", center=[0.0, 0.0, 0.0], range_unit=:standard, smallr=0.0, smallc=0.0, datatypes=[missing]
+convertdata(output::Int) | convertdata(output::Int, datatypes)
+  Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which `loaddata` reads back much faster.
+  defaults: path="./", fpath="./", fname="output_", center=[0.0, 0.0, 0.0], range_unit=:standard, smallr=0.0, smallc=0.0, datatypes=[:all]
   optional: compress, comments, lmax, xrange, yrange, zrange
 cosmic_time(info::InfoType, a)
   The age of the universe at scale factor `a`, for this run's own cosmology.
@@ -257,7 +257,7 @@ covering_grid_memory(obj, [vars]) -> NamedTuple
   optional: xrange, yrange, zrange
 create_progress_tracker(total_items)
   Progress tracking with automatic time-based notifications
-  defaults: time_interval=300, progress_interval=10, task_name="Processing", zulip_channel="progress", zulip_topic="Task Progress"
+  defaults: time_interval=300, progress_interval=10, task_name="Processing", zulip_channel=_zulip_channel("progress"), zulip_topic="Task Progress"
 createconstants() -> PhysicalUnitsType
   Return Mera's table of physical constants in CGS units — `G`, `c`, `kB`, `mH`, `Msol`, `pc`, `yr` and the rest.
 createconstants!(info::InfoType) -> InfoType
@@ -321,8 +321,8 @@ edge_on(data)
   Return a `GalaxyFrame` oriented edge-on: the line of sight lies in the disk plane (perpendicular to the spin axis) and the spin axis points up in the image.
   defaults: center=:com, range_unit=:standard
   optional: aperture
-ensure_optimal_io!(info::InfoType)
-  Automatically ensures optimal I/O settings based on simulation characteristics.
+ensure_optimal_io!(info::InfoType) -> Bool
+  Deprecated, without effect on how fast Mera loads data.
   defaults: force_reoptimize=false, verbose=false
 Equals(quantity, value)
   Keep rows where `getvar(obj, quantity, unit) == value` (within `atol`).
@@ -360,11 +360,11 @@ formation_redshift(info::InfoType, birth)
 formation_time(info::InfoType, birth)
   Cosmic time (age of the universe) at which each star particle formed, for a cosmological RAMSES run, from its super-conformal `:birth` time(s).
   defaults: unit=:Gyr
-get_simulation_characteristics(simulation_path::String, output_num::Int)
-  Analyze simulation folder to determine optimal I/O settings.
-getclumps(info::InfoType) -> ClumpDataType | getclumps(info::InfoType, vars::Vector{Symbol}) -> ClumpDataType
+get_simulation_characteristics(simulation_path::String, output_num::Int) -> Dict
+  Deprecated, without effect on how fast Mera loads data.
+getclumps(info::InfoType) -> ClumpDataType | getclumps(info::InfoType, var::Symbol) -> ClumpDataType | getclumps(info::InfoType, vars::Vector{Symbol}) -> ClumpDataType
   Load the clump catalogue that the RAMSES clump finder (PHEW) wrote with an output.
-  defaults: center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false, vars=[:all]
+  defaults: vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false
   optional: xrange, yrange, zrange
 getextent(proj::DataMapsType, unit::Symbol=:standard) -> [xmin,xmax,ymin,ymax]
   Map extent of a `projection` result in a physical `unit` (e.g. `:kpc`, `:pc`, `:Mpc`).
@@ -374,23 +374,24 @@ getextent(data, unit=:standard) -> ((xmin, xmax), (ymin, ymax), (zmin, zmax))
   defaults: center=[0.0, 0.0, 0.0], center_unit=:standard, direction=:z, unit=:standard
 getgravity(info::InfoType) -> GravDataType | getgravity(info::InfoType, var::Symbol) -> GravDataType | getgravity(info::InfoType, vars::Vector{Symbol}) -> GravDataType
   Load the gravity cells of a RAMSES output (potential and acceleration) into a table in memory.
-  defaults: lmax=dataobject.levelmax, center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false, parents=false, vars=[:all]
+  defaults: lmax=dataobject.levelmax, vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false, parents=false
   optional: xrange, yrange, zrange
 getgroups(path::String, snap::Int)
   Read a group catalogue without a snapshot, for runs that kept more catalogues than snapshots.
   defaults: fields=:all
 getgroups(info::InfoType)
-  Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend registered for its `simcode` — for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is `getgroups_gadget`.
+  Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend registered for its `simcode`: for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is `getgroups_gadget`.
   more keywords: ?getgroups
 getgroups_gadget(info::InfoType) -> NamedTuple
   Read the FoF group catalogue of a SUBFIND run (AREPO / IllustrisTNG) into plain arrays.
   defaults: fields=:all
 gethydro(info::InfoType) -> HydroDataType | gethydro(info::InfoType, var::Symbol) -> HydroDataType | gethydro(info::InfoType, vars::Vector{Symbol}) -> HydroDataType
   Load the hydro cells of a RAMSES output into a table in memory.
-  defaults: lmax=dataobject.levelmax, center=[0.0, 0.0, 0.0], range_unit=:standard, smallr=0.0, smallc=0.0, check_negvalues=false, print_filenames=false, vars=[:all]
+  defaults: lmax=dataobject.levelmax, vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard, smallr=0.0, smallc=0.0, check_negvalues=false, print_filenames=false
   optional: xrange, yrange, zrange
+  more keywords: ?gethydro
 gethydro_amrex(info) -> HydroDataType
-  Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType` — the AMR hierarchy flattened to LEAF cells with columns `(:level, :cx, :cy, :cz, <vars…>)`.
+  Read the cell data of an AMReX/BoxLib plotfile into a Mera `HydroDataType`: the AMR hierarchy flattened to LEAF cells with columns `(:level, :cx, :cy, :cz, <vars…>)`.
   defaults: vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gethydro_athena(info::InfoType) -> HydroDataType
@@ -398,7 +399,7 @@ gethydro_athena(info::InfoType) -> HydroDataType
   defaults: center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gethydro_chombo(info)
-  Read cell data from a Chombo HDF5 output into a `HydroDataType`, optionally restricted to a spatial range.
+  Read cell data from a Chombo HDF5 output into a `HydroDataType`, optionally restricted to a spatial range: only the boxes that meet the range are read.
   defaults: center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gethydro_flash(info::InfoType) -> HydroDataType
@@ -406,7 +407,7 @@ gethydro_flash(info::InfoType) -> HydroDataType
   defaults: center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gethydro_pluto(info::InfoType) -> HydroDataType
-  Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision) described by `info` (from `getinfo_pluto`) into a uniform-grid `HydroDataType` — columns `(:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p)`, the same schema the RAMSES uniform-grid reader produces, so the whole analysis layer works on it unchanged.
+  Read a PLUTO static-grid snapshot (`data.NNNN.dbl`, single-file double precision) described by `info` (from `getinfo_pluto`) into a uniform-grid `HydroDataType` with columns `(:cx,:cy,:cz, :rho,:vx,:vy,:vz,:p)`, the same schema the RAMSES uniform-grid reader produces, so the whole analysis layer works on it unchanged.
   defaults: center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gethydro_quokka(info) -> HydroDataType
@@ -414,7 +415,8 @@ gethydro_quokka(info) -> HydroDataType
   more keywords: ?gethydro_quokka
 getinfo([output::Real])
   Return simulation overview metadata (an `InfoType`) for a RAMSES output.
-  defaults: path="", namelist="", code=:auto, output=1
+  defaults: path="", namelist="", code=:auto
+  optional: output
 getinfo_amrex(output::Int, path::String) -> InfoType
   Read an AMReX/BoxLib plotfile's metadata into a Mera `InfoType` (`simcode = "AMReX"`).
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0, mu=1.0, varmap=AMREX_VARMAP, prefix="plt"
@@ -422,15 +424,17 @@ getinfo_amrex(output::Int, path::String) -> InfoType
 getinfo_athena(output::Int, path::String) -> InfoType
   Read Athena++ HDF5 (`.athdf`) snapshot metadata for `output` in `path` (a directory holding the `…NNNNN.athdf` file, or the file itself) into a Mera `InfoType` (`simcode = "Athena++"`).
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0
+  optional: gamma
 getinfo_chombo(output, path)
   Read the metadata of a Chombo HDF5 output: component names, level count and grid layout, returned as an `InfoType`.
   optional: gamma
 getinfo_flash(output::Int, path::String) -> InfoType
-  Read FLASH HDF5 snapshot metadata for `output` in `path` (a directory holding the `…_hdf5_plt_cnt_NNNN` / `…_hdf5_chk_NNNN` file, or the file itself) into a Mera `InfoType` (`simcode = "FLASH"`).
+  Read FLASH HDF5 snapshot metadata for `output` in `path` (a directory holding the `…hdf5_plt_cnt_NNNN` / `…hdf5_chk_NNNN` file, or the file itself) into a Mera `InfoType` (`simcode = "FLASH"`).
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0
 getinfo_gadget(output::Int, path::String) -> InfoType
-  Read GADGET/AREPO HDF5 snapshot metadata (the `Header` group) for snapshot `output` in `path` into a Mera `InfoType`.
+  Read what a GADGET-format snapshot says about itself (the `Header` group) into a Mera `InfoType`.
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0
+  optional: gamma
 getinfo_pluto(output::Int, path::String) -> InfoType
   Read PLUTO static-grid metadata (`grid.out` + `dbl.out`) for snapshot `output` in `path` into a Mera `InfoType` (`simcode = "PLUTO"`).
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0
@@ -452,8 +456,8 @@ getmask(obj, condition) -> BitVector | getmask(obj, quantity, predicate) -> BitV
   optional: center, vcenter
 getmask(obj, region::AbstractRegion) -> BitVector
   A geometric selection mask: `true` for the rows inside `region` (`sphere`, `cylinder`, `cuboid`, the shells, and anything built from them with `&`/`|`/`!`/`-`).
-getmass(dataobject)
-  Get mass-array from the dataset (cells/particles/clumps/...):
+getmass(data) -> Vector{Float64}
+  The mass of every cell, particle, clump or sink of `data` in code units, the same as `getvar(data, :mass)`.
 getmovie(path, quantity) -> MeraMovie
   Project `quantity` for every output of a simulation and collect the maps into a `MeraMovie` — the frames of a movie of the run evolving.
   defaults: unit=:standard, datatype=:hydro, outputs=:all, mera_files=false, direction=:z, angle_unit=:deg, center=[:boxcenter], range_unit=:standard, angle_var=:azimuth, time_unit=:Myr
@@ -462,18 +466,19 @@ getparticlemask(dataobject::PartDataType, select) -> Vector{Bool}
   Boolean mask selecting a subset of particles, for use as the `mask=` argument of `profile`, `phase` (and `projection`, `getvar`, …).
 getparticles(info::InfoType) -> PartDataType | getparticles(info::InfoType, var::Symbol) -> PartDataType | getparticles(info::InfoType, vars::Vector{Symbol}) -> PartDataType
   Load the particles of a RAMSES output (dark matter, stars, sinks, tracers) into a table in memory.
-  defaults: lmax=dataobject.levelmax, stars=true, center=[0.0, 0.0, 0.0], range_unit=:standard, presorted=true, print_filenames=false, vars=[:all], subsample=1.0
+  defaults: lmax=dataobject.levelmax, vars=[:all], stars=true, center=[0.0, 0.0, 0.0], range_unit=:standard, presorted=true, print_filenames=false, subsample=1.0
   optional: xrange, yrange, zrange
+  more keywords: ?getparticles
 getparticles_amrex(info) -> PartDataType
   Read one AMReX particle container into a Mera `PartDataType` with columns `:x,:y,:z` (measured from `domain_left_edge`, like the cell data) plus every component the container stores.
   defaults: vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard, namemap=Dict{String, Symbol}()
   optional: ptype, xrange, yrange, zrange
 getparticles_gadget(info::InfoType) -> PartDataType
-  Read the particles of a GADGET HDF5 snapshot described by `info` (from `getinfo_gadget`) into a `PartDataType` with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`.
+  Read the particles of a GADGET-format snapshot described by `info` (from `getinfo_gadget`) into a `PartDataType` with columns `(:x,:y,:z, :vx,:vy,:vz, :mass, :id, :family)`.
   defaults: families=:all, vars=:all, center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: halo, xrange, yrange, zrange
 getparticles_pluto(info::InfoType) -> PartDataType
-  Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an ASCII `#` header) described by `info` into a Mera `PartDataType` — columns `:x,:y,:z, :id, :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs unchanged.
+  Read a PLUTO Lagrangian-particle snapshot (`particles.NNNN.dbl`, single binary file with an ASCII `#` header) described by `info` into a Mera `PartDataType` with columns `:x,:y,:z, :id, :vx,:vy,:vz` (+ any extra PLUTO particle fields by name), so the particle analysis runs unchanged.
   defaults: center=[0.0, 0.0, 0.0], range_unit=:standard, vars=:all
   optional: xrange, yrange, zrange
 getparticles_quokka(info) -> PartDataType
@@ -485,21 +490,21 @@ getpositions(data, unit=:standard) -> (x, y, z)
   defaults: direction=:z, center=[0.0, 0.0, 0.0], center_unit=:standard, unit=:standard
 getrt(dataobject, var) | getrt(dataobject, vars) | getrt(dataobject)
   Read RAMSES radiative-transfer (RT) leaf-cells into an `RtDataType`.
-  defaults: lmax=dataobject.levelmax, center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false, vars=[:all]
+  defaults: lmax=dataobject.levelmax, vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard, print_filenames=false
   optional: xrange, yrange, zrange
-getsinks(dataobject)
-  Read the RAMSES sink-particle catalogue into a `SinkDataType`
+getsinks(info::InfoType) -> SinkDataType | getsinks(info::InfoType, var::Symbol) -> SinkDataType | getsinks(info::InfoType, vars::Vector{Symbol}) -> SinkDataType
+  Load the catalogue of sink particles: the accreting point masses of RAMSES, such as black holes, protostars or star clusters.
   defaults: vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 gettime(output::Real, path::String="./", unit::Symbol=:standard) -> Float64 | gettime(data, unit::Symbol=:standard) -> Float64
   Return the time of a snapshot, in any time unit.
   defaults: path="./", unit=:standard
-getunit(dataobject, quantity::Symbol, vars, units) -> Real | getunit(info::InfoType, unit::Symbol) -> Real
+getunit(info::InfoType, unit::Symbol) -> Real | getunit(info::InfoType, quantity::Symbol, unit::Symbol) -> Real | getunit(dataobject, quantity::Symbol, vars, units) -> Real
   Return the numerical factor that converts `quantity` from Mera's internal code units into the requested unit, or `1.0` when `:standard` (code units) is asked for.
   defaults: uname=false
 getvar(data, var::Symbol, unit::Symbol=:standard) -> Vector{Float64} | getvar(data, vars::Vector{Symbol}, units::Vector{Symbol}) -> Dict | getvar(data, vars::Vector{Symbol}, unit::Symbol=:standard) -> Dict | getvar(grav_or_rt, gas::HydroDataType, var_or_vars, unit_or_units) | getvar()
   Return a stored variable or a derived quantity for every cell, particle or clump of `data`, in any unit.
-  defaults: filtered_db=IndexedTables.table([1]), center=[0.0, 0.0, 0.0], center_unit=:standard, direction=:z, unit=:standard, vunit=:standard, ref_time=dataobject.info.time, units=[:standard]
+  defaults: filtered_db=IndexedTables.table([1]), center=[0.0, 0.0, 0.0], center_unit=:standard, direction=:z, vunit=:standard, ref_time=dataobject.info.time, unit=:standard, units=fill(unit, length(vars))
   optional: vcenter, hydro_data
 getvar_optional(kind::Symbol, vars) -> Vector{Symbol}
   The optional columns of `vars` — ones that change the *result* when present but are not needed for it to work.
@@ -549,10 +554,10 @@ levelsplot(reports) -> Makie.Figure
   Plot a whole `collect_levels` series against refinement level: read time for both paths, the speedup, memory allocated, and size on disk.
   defaults: size=(1000, 700)
 list_fields(kind::Symbol=:hydro) -> Vector{Symbol}
-  The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`), sorted.
+  The registered derived-field names for a data-type `kind` (`:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`), sorted.
   defaults: builtin=false
 list_fields(data) -> Vector{NamedTuple}
-  Which derived fields are available for this loaded object, and — where it matters — which *variant* of a field would actually run.
+  Which derived fields are available for this loaded object, and, where it matters, which *variant* of a field would actually run.
   optional: io
 list_units() -> Vector{Symbol}
   The custom unit names registered with `add_unit`.
@@ -560,7 +565,8 @@ load_clumps(filename) -> ClumpCatalog
   Reload a `ClumpCatalog` written by `save_clumps`.
 load_synthetic_clumps(file_or_dir=".") -> NamedTuple
   Load the synthetic clump field, returning `(; gas, particles, truth)`.
-  defaults: download=false, url="https://github.com/ManuelBehrendt/Mera.jl/releases/download/synthetic-data-v1/mera_synthetic_clumps.jld2"
+  defaults: download=false
+  optional: url
 loadall(path, output) -> NamedTuple
   Read several components of one snapshot in a single call, and return them named.
   optional: components
@@ -616,7 +622,7 @@ mera_config_path() -> Union{String,Nothing}
 mera_install() -> NamedTuple
   How the running Mera was installed, and whether it is exactly a registered release.
 mera_io_status()
-  Quick status check of Mera I/O configuration and performance.
+  Deprecated, without effect on how fast Mera loads data.
 meraproject(dir) -> String
   Start a new analysis folder with its own Julia environment, so every sidecar records exactly the packages that ran.
   defaults: ai=true
@@ -627,23 +633,23 @@ moviefromframes(dir, file="movie.gif") -> file
   Assemble an animated GIF from existing image files in `dir` (e.g. PNG frames you rendered yourself, or wrote earlier with `savemovie(...; save_frames=dir)`).
   defaults: pattern=r"\.(png|jpg|jpeg|tif|tiff)$"i, fps=10
 msum(data, unit::Symbol=:standard) -> Float64
-  Return the total mass of the cells, particles or clumps in `data`.
+  Return the total mass of the cells, particles, clumps or sinks in `data`.
   defaults: unit=:standard
 namelist(object::InfoType) | namelist(object::Dict{Any,Any})
   Pretty-print the RAMSES namelist content stored in `object`.
 notifyme(msg) | notifyme()
   Get an email and/or Zulip notification, e.g., when your calculations are finished.
-  defaults: msg="done!", zulip_channel="alerts", zulip_topic="MERA Notification", max_attachments=10, max_file_size=25000000, include_timing=false, timing_details=false, include_stacktrace=true
+  defaults: msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_topic="MERA Notification", file_pattern=_IMAGE_FILES, max_attachments=10, max_file_size=25000000, include_timing=false, timing_details=false, include_stacktrace=true
   optional: image_path, attachments, attachment_folder, capture_output, start_time, exception_context
 offaxis_slice(dataobject, var [, unit])
   Alias of `slice` — kept so existing scripts keep working, and for when you want the off-axis intent spelled out at the call site.
-  defaults: direction=:z, angle_unit=:deg, center=[:bc], range_unit=:standard, res=256
-  optional: los, theta, phi, inclination, azimuth, position_angle, axis, up, pxsize, xrange, yrange, offset, offset_unit
+  defaults: direction=:z, angle_unit=:deg, range_unit=:standard, res=256
+  optional: los, theta, phi, inclination, azimuth, position_angle, axis, up, center, pxsize, xrange, yrange, offset, offset_unit
 optimize_image_for_zulip(image_path)
   Shrink an image so it uploads comfortably to Zulip, returning a path to use.
   defaults: max_dimension=1024, max_file_size=1000000
-optimize_mera_io(simulation_path::String, output_num::Int)
-  Automatically optimize Mera I/O settings based on your simulation characteristics.
+optimize_mera_io(simulation_path::String, output_num::Int) -> Bool
+  Deprecated, without effect on how fast Mera loads data.
   defaults: benchmark=false, quiet=false
 output_mode(mode::Union{Bool,Nothing}) | output_mode()
   Master switch that sets both `verbose` and `showprogress` at once — so you don't toggle them separately.
@@ -653,7 +659,7 @@ overviewplot(dataobject) -> Makie figure
 patchfile(object)
   Get a printout of the patchfile:
 pdf(dataobject, quantity) -> NamedTuple
-  Probability distribution function of a `getvar` `quantity` over the cells/particles of `dataobject` — works on hydro, particle, gravity, and RT data (any quantity/weight `getvar` supports; for signed fields like the potential `:epot` use `logbins=false`).
+  Probability distribution function of a `getvar` `quantity` over the cells/particles of `dataobject`.
   defaults: weight=:mass, norm=:density, logbins=true, bins=60, unit=:standard
   optional: valrange
 pdf(m::DataMapsType, var)
@@ -690,11 +696,11 @@ plot_results(res) -> Makie.Figure
 preview(plan::ReportPlan) -> ReportPlan
   Zero-I/O dry run: print the read level, predicted cells, and an `estimate`d per-card and total runtime, without reading any data.
   defaults: io=stdout
-printtime(text::String="", verbose::Bool=verbose_mode)
+printtime(text::String="", verbose::Bool=true)
   Print a Mera timestamp with optional text message to the screen when verbose mode is enabled.
 profile(dataobject, xvar [, yvar]) -> NamedTuple
   1D profile from 3D data.
-  defaults: weight=:mass, nbins=50, scale=:linear, geometry=:none, cumulative=:none, normalize=:none, xunit=:standard, unit=:standard, center=[:bc], range_unit=:standard, quantiles=[0.16, 0.5, 0.84], bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601
+  defaults: weight=:mass, nbins=50, scale=:linear, geometry=:none, cumulative=:none, normalize=:none, xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard, quantiles=[0.16, 0.5, 0.84], bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601
   optional: xrange, edges, statistic, center_unit, binsize
 profile(m::DataMapsType, var) -> NamedTuple
   1D profile from a projected 2D map (a `projection` result).
@@ -741,10 +747,10 @@ provenance_string(x) -> String
   A compact one-line provenance string, ready for a figure caption, a file header or a log.
 quicklook(output) -> QuickLookResult
   A first impression of a simulation output.
-  defaults: path=".", budget=2000000, read=true, res=256, particle_subsample=1.0, datatypes=[:hydro, :stars, :dm], directions=[:z, :x, :y]
+  defaults: path=".", budget=10000000, read=true, res=256, particle_subsample=1.0, datatypes=[:hydro, :stars, :dm], directions=[:z, :x, :y]
   optional: lmax, X_frac, mu
 quicklookplot(q::QuickLookResult) -> Makie.Figure
-  Render a `QuickLookResult` as a multi-panel dashboard that adapts to what was read: gas surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), face-on stellar and dark-matter surface density when particles are present, the ρ–T phase diagram, and a text census (cells, particles, masses, SFR, ranges).
+  Render a `QuickLookResult` as a multi-panel dashboard that adapts to what was read: gas surface density along each requested axis (`:z` face-on, `:x`/`:y` edge-on), stellar and dark-matter surface density along the same axes when particles are present, the ρ–T phase diagram, and a text census (cells, particles, masses, SFR, ranges).
   more keywords: ?quicklookplot
 QuinticKernel()
   The M6 quintic spline (Morris 1996), smoother than the cubic spline.
@@ -778,15 +784,15 @@ repartition(output, path, ncpu; outpath) | repartition(info::InfoType, ncpu; out
   defaults: overload=1, nexpand_bound=:auto, ngridmax=:auto, namelist=joinpath(global_dir(output_dir), "namelist.txt"), balance_particles=true, iogroupsize=0, ordering=:auto, overwrite=false
 report(plan::ReportPlan) | report(sim_output::Int)
   Run a composable first-look [`ReportPlan`] and return a [`QuickReport`].
-  defaults: output=:ascii, path=".", cards=:default, lmax=-1, budget=2000000
+  defaults: output=:ascii, path=".", cards=:default, lmax=-1, budget=10000000
   optional: budget_s
 ReportPlan(output)
   A declarative, inspectable plan of report cards.
-  defaults: path=".", cards=ReportCard[], lmax=-1, budget=2000000
+  defaults: path=".", cards=ReportCard[], lmax=-1, budget=10000000
 reset_auto_optimization!()
-  Reset the automatic optimization state, forcing re-optimization on next data load.
+  Deprecated, without effect on how fast Mera loads data.
 reset_mera_io()
-  Reset Mera I/O settings to default values.
+  Deprecated, without effect on how fast Mera loads data.
 restart_completeness(gas) -> (ok::Bool, report::Vector{Pair{String,String}})
   Proves, from the data itself, that the Mera objects hold the complete state of the simulation and can be written as a restartable RAMSES output: full box, all levels and variables, no clamping, a closed octree covering the box exactly, gravity/RT on the same cells, every particle and sink.
   optional: gravity, rt, particles, sinks
@@ -811,9 +817,9 @@ run_reading_benchmark(output_number, path)
   Time reading one RAMSES output under the current thread configuration and save the result.
   defaults: runs=3, outdir=pwd(), max_threads=0
   optional: lmax
-safe_execute(task_description, code_block)
+safe_execute(task_description, code_block) | safe_execute(code_block, task_description)
   Enhanced exception handler with automatic notification
-  defaults: zulip_channel="errors", zulip_topic="Exception Reports", include_context=true, max_file_size=25000000
+  defaults: zulip_channel=_zulip_channel("errors"), zulip_topic="Exception Reports", include_context=true, max_file_size=25000000
 Satisfies(quantity, f)
   Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value — a composable arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand).
   defaults: unit=:standard
@@ -836,12 +842,12 @@ savemovie(m::MeraMovie, file="movie.gif") -> file
   defaults: colormap=:fire, log=true, colorrange=:global, clip=(0.0, 1.0), fps=10, annotate=true, tag_scale=:auto, tag_position=:topleft, tag_color=:white, sidecar=true, anonymize=false, note="", include_script=false
   optional: tags, save_frames, source
 ScalarCard(kind, var)
-  A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`).
+  A scalar reduction card (`reduce ∈ :sum,:mean,:extrema,:count`); `mask=obj->BitVector` restricts the rows.
   defaults: reduce=:sum, unit=:standard, fraction=false, label=""
   optional: relative_to
 send_results(msg, source)
   Send multiple plots or results with a single notification
-  defaults: file_pattern=r"\.(png|jpg|jpeg|gif|svg|webp|bmp|tiff|tif)$"i, max_files=10, max_file_size=25000000, zulip_channel="results", zulip_topic="Analysis Results"
+  defaults: file_pattern=_IMAGE_FILES, max_files=10, max_file_size=25000000, zulip_channel=_zulip_channel("results"), zulip_topic="Analysis Results"
 setcomposition!(info) -> InfoType
   State the gas composition of a run, and rebuild the unit table from it.
   defaults: X_frac=0.76, mu=1 / X_frac
@@ -850,25 +856,25 @@ sf_threshold(info::InfoType, data=nothing) -> (value, unit, method, note)
   defaults: method=:auto, unit=:nH
 sfr(p::PartDataType) -> (t_Myr, sfr)
   Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
-  defaults: tbinsize=10.0, mass=:auto, mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=5.0
+  defaults: tbinsize=10.0, mass=:auto, mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto
   optional: trange
 sfr_snapshot(p::PartDataType) -> NamedTuple
   Star-formation rate from a single snapshot, from the star particles (`birth ≠ 0`; cosmological birth times are converted to ages via `stellar_age`).
-  defaults: windows=[5.0, 10.0, 100.0], time_unit=:Myr, mass=:auto, eta_sn=:auto, t_sn_delay=5.0
+  defaults: windows=[5.0, 10.0, 100.0], time_unit=:Myr, mass=:auto, eta_sn=:auto, t_sn_delay=:auto
 SFRCard(kind=:particles)
-  A star-formation-history card (`sfr`).
+  A star-formation-history card (`sfr`), in M⊙/yr, the only `unit` there is.
   defaults: tbinsize=10.0, trange=[0.0, missing], unit=:Msol_yr, mode=:none, mass=:auto, label=""
 shellregion(data, shape::Symbol=:cylinder)
   Select the part of `data` inside a spherical or cylindrical shell given by a shape name.
   defaults: radius=[0.0, 0.0], height=0.0, direction=:z, center=[0.0, 0.0, 0.0], range_unit=:standard, cell=true, inverse=false, periodic=false
 show_auto_optimization_status()
-  Display the current status of automatic I/O optimization.
+  Deprecated, without effect on how fast Mera loads data.
 show_mera_cache_stats()
-  Print what the simulation-metadata cache currently holds: the number of entries and the path behind each one.
+  Deprecated, without effect on how fast Mera loads data.
 show_mera_config()
-  Display current Mera I/O configuration settings.
+  Deprecated, without effect on how fast Mera loads data.
 show_threading_info()
-  Display information about Julia threading configuration and recommendations.
+  Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
 showprogress(mode::Union{Bool,Nothing}) | showprogress()
   Set or display the global progress-bar mode.
 sidecar(mode::Union{Bool,Nothing}) | sidecar()
@@ -882,8 +888,8 @@ simulationrecord(info::InfoType) -> SimulationRecord | simulationrecord(path::St
 slice(obj, var, [unit]) -> CoveringGridResult  (axis-aligned)  |  NamedTuple  (off-axis)
   A single, non-integrated cutting plane through AMR cell data (`HydroDataType`, `GravDataType`, `RtDataType`).
   more keywords: ?slice
-smart_io_setup(simulation_path::String, output_num::Int)
-  Intelligent I/O setup that combines analysis and optional benchmarking.
+smart_io_setup(simulation_path::String, output_num::Int) -> Bool
+  Deprecated, without effect on how fast Mera loads data.
   defaults: benchmark=false
 sphere(radius)
   A ball of `radius` (in `range_unit`) about `center`.
@@ -894,8 +900,8 @@ sphericalshell(r_in, r_out)
 stellar_age(info::InfoType, birth)
   Physical age of star particle(s) for a cosmological RAMSES run, from their super-conformal `:birth` time(s) (scalar or array, as returned by `getvar(particles, :birth)`).
   defaults: unit=:Gyr
-storageoverview(dataobject::InfoType)
-  Provide a storage overview for loaded data, showing memory usage and data structure information.
+storageoverview(info::InfoType) -> Dict
+  Show how much disc space an output takes, per kind of file, before anything is loaded.
 subregion(data, shape::Symbol=:cuboid)
   Select the part of `data` inside a box, cylinder or sphere given by a shape name.
   defaults: center=[0, 0, 0], range_unit=:standard, cell=true, inverse=false, periodic=false, shape=:cuboid, direction=:z
@@ -913,9 +919,9 @@ synthetic_clumps() -> NamedTuple
 ThresholdFoF(field=:rho; threshold, linking_length)
   Friends-of-friends finder: members with `field ≥ threshold` are linked into a clump when within `linking_length` of one another.
   defaults: threshold_unit=:standard, backend=CellLinkedList
-timed_notify(task_name, code_block)
+timed_notify(task_name, code_block) | timed_notify(code_block, task_name)
   Track execution time and send notification with timing information
-  defaults: zulip_channel="timing", zulip_topic="Execution Times", include_details=false, max_file_size=25000000
+  defaults: zulip_channel=_zulip_channel("timing"), zulip_topic="Execution Times", include_details=false, max_file_size=25000000
 timerfile(object)
   Get a printout of the timerfile:
 timeseries(path, reducer)
@@ -1007,7 +1013,7 @@ Predefined vars that can be calculated for each cell/particle:
 :jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :virial_parameter_local
 :T, :Temp, :Temperature with p/rho
-:etherm (thermal energy per cell)
+:etherm (thermal energy of each cell, p·V/(γ-1))
 :overdensity, :delta (gas overdensity ρ/ρ̄_b−1; cosmological runs only)
 
 :entropy_specific (specific entropy)
@@ -1020,15 +1026,15 @@ Predefined vars that can be calculated for each cell/particle:
 :bx, :by, :bz (cell-centred components), :b or :bmag (magnitude)
 :pmag (magnetic pressure), :e_magnetic, :beta (plasma beta)
 :v_alfven
-:br_cylinder, :br_sphere (radial components about a center)
-:b_magnitude_cylinder
+:br_cylinder, :bϕ_cylinder, :b_magnitude_cylinder (components about a center)
+:br_sphere, :bθ_sphere, :bϕ_sphere
 
           -magnetohydrodynamic Mach numbers-
 :mach_alfven, :mach_fast, :mach_slow
 
             -other derived hydro quantities-
 :pressure, :sound_speed, :mu (mean molecular weight)
-:sigma_thermal (thermal velocity dispersion)
+:σ_thermal or :sigma_thermal (thermal velocity dispersion)
 :t_cool, :l_cool (cooling time and length)
 
 ==========================[particles]:==========================
@@ -1058,7 +1064,7 @@ Predefined vars that can be calculated for each cell/particle:
 
 ======================[radiative transfer]:=====================
 :xHI, :xHII, :xH2, :xHeII, :xHeIII (ionisation fractions)
-:n_HI, :n_HII, :n_H2, :n_e (number densities)
+:n_HI, :n_HII, :n_H2, :n_e (number densities, in cm⁻³ without a unit)
 :Np_total, :rad_energy_density, :rad_temperature
   (also on gas that stores radiation as energy density, e.g. Quokka's :Erad_<n>:
    :rad_energy_density, :photon_energy_density<g>, :reducedflux<g>, :rad_temperature)
@@ -1080,8 +1086,8 @@ related to a given center:
 :ϕ (azimuthal angle)
 
      -squared velocity components (for dispersions)-
-:v2, :vx2, :vy2, :vz2
-:vr_cylinder2, :vr_sphere2
+:v2, :vx2, :vy2, :vz2 (:km_s and :km2_s2 both give km²/s²)
+:vr_cylinder2, :vϕ_cylinder2, :vr_sphere2, :vθ_sphere2, :vϕ_sphere2
 
      -cylindrical velocity components-
 :vr_cylinder, :vϕ_cylinder
@@ -1167,8 +1173,8 @@ project along ANY line of sight (degrees by default):
   position_angle= (image roll),  binning=:cic|:ngp|:overlap|:exact
     (:overlap/:exact integrate a cell's footprint; point particles have none,
      so on particle data they fall back to :cic)
-  thickness=, offset= (particles): project a SLAB of finite depth instead of the
-     full column, and move it along the line of sight
+  thickness=, offset= (particles): project a SLAB of finite depth about center=
+     instead of the full column, and move it along the line of sight
 
   line-of-sight tools (same view kwargs):
     :vlos  / :σlos                -> along the line of sight (what a spectrum measures)
@@ -1184,6 +1190,8 @@ project along ANY line of sight (degrees by default):
 
 ------------------------------------------------
 
-## The units, the fields of info.scale
+## The units, printed by viewfields(info.scale)
 
-Mpc, kpc, pc, mpc, ly, Au, km, m, cm, mm, μm, Mpc3, kpc3, pc3, mpc3, ly3, Au3, km3, m3, cm3, mm3, μm3, Msol_pc3, Msun_pc3, g_cm3, Msol_pc2, Msun_pc2, g_cm2, Gyr, Myr, yr, s, ms, Msol, Msun, Mearth, Mjupiter, g, km_s, m_s, cm_s, nH, erg, g_cms2, T_mu, K_mu, T, K, Ba, g_cm_s2, p_kB, K_cm3, erg_g_K, keV_cm2, erg_K, J_K, erg_cm3_K, J_m3_K, kB_per_particle, J_s, g_cm2_s, kg_m2_s, Gauss, muG, microG, nG, Tesla, eV, keV, MeV, erg_s, Lsol, Lsun, cm_3, pc_3, n_e, erg_g_s, erg_cm3_s, erg_cm2_s, Jy, mJy, microJy, atoms_cm2, NH_cm2, cm_s2, m_s2, km_s2, pc_Myr2, erg_g, J_kg, km2_s2, u_grav, erg_cell, dyne, s_2, lambda_J, M_J, t_ff, alpha_vir, delta_rho, a_mag, v_esc, ax, ay, az, epot, a_magnitude, escape_speed, gravitational_redshift, gravitational_energy_density, gravitational_binding_energy, total_binding_energy, specific_gravitational_energy, gravitational_work, jeans_length_gravity, jeans_mass_gravity, jeansmass, freefall_time_gravity, ekin, etherm, virial_parameter_local, Fg, poisson_source, ar_cylinder, aϕ_cylinder, ar_sphere, aθ_sphere, aϕ_sphere, r_cylinder, r_sphere, ϕ, dimensionless, rad, deg
+Mpc, kpc, pc, mpc, ly, Au, km, m, cm, mm, μm, Mpc3, kpc3, pc3, mpc3, ly3, Au3, km3, m3, cm3, mm3, μm3, Msol_pc3, Msun_pc3, g_cm3, Msol_pc2, Msun_pc2, g_cm2, Gyr, Myr, yr, s, ms, Msol, Msun, Mearth, Mjupiter, g, km_s, m_s, cm_s, nH, erg, g_cms2, T_mu, K_mu, T, K, Ba, g_cm_s2, p_kB, K_cm3, erg_g_K, keV_cm2, erg_K, J_K, erg_cm3_K, J_m3_K, kB_per_particle, J_s, g_cm2_s, kg_m2_s, Gauss, muG, microG, nG, Tesla, eV, keV, MeV, erg_s, Lsol, Lsun, cm_3, pc_3, n_e, erg_g_s, erg_cm3_s, erg_cm2_s, Jy, mJy, microJy, atoms_cm2, NH_cm2, cm_s2, m_s2, km_s2, pc_Myr2, erg_g, J_kg, km2_s2, u_grav, erg_cell, dyne, s_2, lambda_J, M_J, t_ff, alpha_vir, delta_rho, a_mag, v_esc, ax, ay, az, epot, a_magnitude, escape_speed, gravitational_redshift, gravitational_energy_density, gravitational_binding_energy, total_binding_energy, specific_gravitational_energy, gravitational_work, jeans_length_gravity, jeans_mass_gravity, jeansmass, freefall_time_gravity, ekin, etherm, virial_parameter_local, Fg, poisson_source, ar_cylinder, aϕ_cylinder, ar_sphere, aθ_sphere, aϕ_sphere, r_cylinder, r_sphere, ϕ, dimensionless, rad, deg, kg, kg_m3, kg_m2, m_3, m2_s, m2_s2, Pa, J, J_m3, J_kg_K, N, W, cm2_s, cm2_s2, erg_cm3, s_1, cm_2_s_1, m_2_s_1, cm_3_s_1, m_3_s_1, cm_6, m_6
+
+:SI and :cgs stand for the unit of each quantity in that system: getvar(gas, :rho, :SI) is in kg/m³.

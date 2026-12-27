@@ -41,8 +41,8 @@ particles = getparticles(info);</code></pre><pre><code class="nohighlight hljs">
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
-[Mera]: 2026-09-27T05:16:54.083
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:04:54.583
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -73,7 +73,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: (&quot;&amp;COOLING_PARAMS&quot;, &quot;&amp;SF_PARAMS&quot;, &quot;&amp;AMR_PARAMS&quot;, &quot;&amp;BOUNDARY_PARAMS&quot;, &quot;&amp;OUTPUT_PARAMS&quot;, &quot;&amp;POISSON_PARAMS&quot;, &quot;&amp;RUN_PARAMS&quot;, &quot;&amp;FEEDBACK_PARAMS&quot;, &quot;&amp;HYDRO_PARAMS&quot;, &quot;&amp;INIT_PARAMS&quot;, &quot;&amp;REFINE_PARAMS&quot;)
+namelist-file: (&quot;&amp;COOLING_PARAMS&quot;, &quot;&amp;BOUNDARY_PARAMS&quot;, &quot;&amp;REFINE_PARAMS&quot;, &quot;&amp;SF_PARAMS&quot;, &quot;&amp;AMR_PARAMS&quot;, &quot;&amp;RUN_PARAMS&quot;, &quot;&amp;INIT_PARAMS&quot;, &quot;&amp;OUTPUT_PARAMS&quot;, &quot;&amp;HYDRO_PARAMS&quot;, &quot;&amp;FEEDBACK_PARAMS&quot;, &quot;&amp;POISSON_PARAMS&quot;)
 -------------------------------------------------------
 boundaries:       not periodic (&amp;BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -81,17 +81,17 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get particle data: 2026-09-27T05:16:57.952
-Using threaded processing with 8 threads
+[Mera]: Get particle data: 2026-12-26T14:04:56.270
+Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
-Processing 640 CPU files using 8 threads
+Processing 640 CPU files using 4 threads
 Mode: Threaded processing
-Combining results from 8 thread(s)...
+Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------</code></pre><pre><code class="language-julia hljs"># Inspect the loaded particle data structure
@@ -125,6 +125,7 @@ further possibilities: :rho, :density, :ρ
 :mass, :cellsize, :freefall_time
 :ncell  (how many cells fed each pixel, off-axis)
 :cs, :mach, :machx, :machy, :machz, :jeanslength, :jeansnumber
+:jeanslength_iso, :jeanslength_ad, :jeansnumber_iso, :jeansnumber_ad, :jeansnumber_truelove
 :t, :Temp, :Temperature with p/rho
 ==================[particles]:==================
         all the non derived  vars:
@@ -176,7 +177,7 @@ proj_x = projection(particles, :sd, :Msol_pc2, lmax=9, direction=:x, zrange=[0.4
 cv = (particles.boxlen / 2.) * particles.scale.kpc # provide the box-center in kpc
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
-                    center=[cv,cv,cv], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:07.390
+                    center=[cv,cv,cv], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:00.232
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -187,7 +188,7 @@ Pixel size: 93.75 [pc]
 Simulation min.: 46.875 [pc]</code></pre><p>Use the short notation for the box center <code>:bc</code> or <code>:boxcenter</code> for all dimensions (x,y,z):</p><pre><code class="language-julia hljs"># Use convenient box center notation for spatial selection
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
-                    center=[:boxcenter], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:08.171
+                    center=[:boxcenter], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:01.077
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -198,7 +199,7 @@ Pixel size: 93.75 [pc]
 Simulation min.: 46.875 [pc]</code></pre><pre><code class="language-julia hljs"># Alternative short notation using :bc
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
-                    center=[:bc], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:08.306
+                    center=[:bc], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:01.100
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -209,7 +210,7 @@ Pixel size: 93.75 [pc]
 Simulation min.: 46.875 [pc]</code></pre><p>Use the box center notation for individual dimensions, here x,z:</p><pre><code class="language-julia hljs"># Mix explicit coordinates with box center notation
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
-                    center=[:bc, 24., :bc], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:08.965
+                    center=[:bc, 24., :bc], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:01.859
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -224,7 +225,7 @@ proj1_x = projection(particles, [:sd], units=[:Msol_pc2], lmax=9,
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:09.114
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:02.051
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -239,7 +240,7 @@ proj1_z = projection(particles, [:sd, :vx], units=[:Msol_pc2, :km_s], lmax=9,
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:09.169
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:02.079
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -254,7 +255,7 @@ proj1_z = projection(particles, [:sd, :vx], [:Msol_pc2, :km_s], lmax=9,
                      yrange=[-10.,10.],
                      zrange=[-2.,2.],
                      center=[24.,24.,24.],
-                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:09.972
+                     range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:02.248
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -268,7 +269,7 @@ projvel_z = projection(particles, [:vx, :vy, :vz], :km_s, lmax=9,
                        yrange=[-10.,10.],
                        zrange=[-2.,2.],
                        center=[24.,24.,24.],
-                       range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:10.026
+                       range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:02.309
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -335,7 +336,7 @@ projvel_z.cextent</code></pre><pre><code class="nohighlight hljs">4-element Vect
 projvel_z.ratio  # the ratio between the two ranges</code></pre><pre><code class="nohighlight hljs">1.0</code></pre><h4 id="One-conservation-check"><a class="docs-heading-anchor" href="#One-conservation-check">One conservation check</a><a id="One-conservation-check-1"></a><a class="docs-heading-anchor-permalink" href="#One-conservation-check" title="Permalink"></a></h4><p>The deposit hands each particle out in shares that add to exactly one, so the <code>:sd</code> map times the pixel area has to give back the mass it came from. <code>:mass</code> cannot be used for this, see above.</p><pre><code class="language-julia hljs"># :sd is the conserving particle map: pixels x pixel area = mass.
 pcheck = projection(particles, :sd, :Msol_pc2, verbose=false)
 println(&quot;map total / msum = &quot;,
-        sum(pcheck.maps[:sd]) * (pcheck.pixsize * pcheck.scale.pc)^2 / msum(particles, :Msol))</code></pre><pre><code class="nohighlight hljs">map total / msum = 0.999999999999999</code></pre><h2 id="Plot-Maps-with-PyPlot"><a class="docs-heading-anchor" href="#Plot-Maps-with-PyPlot">Plot Maps with PyPlot</a><a id="Plot-Maps-with-PyPlot-1"></a><a class="docs-heading-anchor-permalink" href="#Plot-Maps-with-PyPlot" title="Permalink"></a></h2><pre><code class="language-julia hljs">proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
+        sum(pcheck.maps[:sd]) * (pcheck.pixsize * pcheck.scale.pc)^2 / msum(particles, :Msol))</code></pre><pre><code class="nohighlight hljs">map total / msum = 0.9999999999999992</code></pre><h2 id="Plot-Maps-with-PyPlot"><a class="docs-heading-anchor" href="#Plot-Maps-with-PyPlot">Plot Maps with PyPlot</a><a id="Plot-Maps-with-PyPlot-1"></a><a class="docs-heading-anchor-permalink" href="#Plot-Maps-with-PyPlot" title="Permalink"></a></h2><pre><code class="language-julia hljs">proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
                     zrange=[-2.,2.], center=[:boxcenter], range_unit=:kpc,
                     verbose=false)
 proj_x = projection(particles, :sd, :Msol_pc2, lmax=9,
@@ -345,7 +346,7 @@ proj_x = projection(particles, :sd, :Msol_pc2, lmax=9,
 rc(&quot;figure&quot;, dpi=300); rc(&quot;savefig&quot;, dpi=300)
 using ColorSchemes
 cmap = ColorMap(ColorSchemes.lajolla.colors) # See http://www.fabiocrameri.ch/colourmaps.php
-cmap2 = ColorMap(reverse(ColorSchemes.roma.colors))</code></pre><pre><code class="nohighlight hljs">ColorMap &quot;cm_9039267583110145682&quot;</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 3.5))
+cmap2 = ColorMap(reverse(ColorSchemes.roma.colors))</code></pre><pre><code class="nohighlight hljs">ColorMap &quot;cm_16018399001497903098&quot;</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 3.5))
 subplot(1,2,1)
 im = imshow( log10.( permutedims(proj_z.maps[:sd])), cmap=cmap, aspect=proj_z.ratio, origin=&quot;lower&quot;, extent=getextent(proj_z, :kpc; center=true), vmin=-0.5, vmax=1.5)
 xlabel(&quot;x [kpc]&quot;)
@@ -401,7 +402,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :σz, :ekin],
                     units=[:km_s,:km_s,:km_s,:km_s,:km_s,:erg],
                     lmax=9,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
-                    center=[24.,24.,24.], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:20.889
+                    center=[24.,24.,24.], range_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:20.276
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -442,7 +443,7 @@ Progress: 100%|█████████████████████�
   :σ    =&gt; :km_s
   :σx   =&gt; :km_s
   :σy   =&gt; :km_s
-  :σz   =&gt; :km_s</code></pre><pre><code class="language-julia hljs">usedmemory(proj_z);</code></pre><pre><code class="nohighlight hljs">Memory used: 4.918 MB</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 5.5))
+  :σz   =&gt; :km_s</code></pre><pre><code class="language-julia hljs">usedmemory(proj_z);</code></pre><pre><code class="nohighlight hljs">Memory used: 4.981 MB</code></pre><pre><code class="language-julia hljs">figure(figsize=(10, 5.5))
 
 subplot(2, 3, 1)
 title(&quot;v [km/s]&quot;)
@@ -478,7 +479,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :ϕ, :r_cylinder, :vr_cylin
                     units=[:km_s,:km_s,:km_s, :km_s, :standard, :kpc, :km_s, :km_s, :km_s, :km_s],
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:boxcenter], range_unit=:kpc,
-                    data_center=[24.,24.,24.], data_center_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:23.340
+                    data_center=[24.,24.,24.], data_center_unit=:kpc);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:23.520
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -487,7 +488,7 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==&gt; 22.0 [kpc] :: 26.0 [kpc]
 Effective resolution: 1024^2
 Pixel size: 46.875 [pc]
 Simulation min.: 46.875 [pc]</code></pre><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   =&gt; [14.0758 14.0427 … 14.1201 14.1534; 14.0427 14.0096 … 14.087…
+  :r_cylinder   =&gt; [14.12 14.0869 … 14.12 14.1532; 14.0869 14.0537 … 14.0869 14…
   :sd           =&gt; [0.0 0.0 … 0.0 0.0; 0.0 0.0 … 0.0 0.0; … ; 0.0 0.0 … 0.0 0.0…
   :v            =&gt; [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :v2           =&gt; [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
@@ -504,7 +505,7 @@ Simulation min.: 46.875 [pc]</code></pre><pre><code class="language-julia hljs">
   :σx           =&gt; [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σy           =&gt; [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σϕ_cylinder  =&gt; [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
-  :ϕ            =&gt; [3.92699 3.92463 … 2.35306 2.35073; 3.92935 3.92699 … 2.3507…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
+  :ϕ            =&gt; [3.92699 3.92464 … 2.35619 2.35385; 3.92934 3.92699 … 2.3538…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
   :r_cylinder   =&gt; :kpc
   :sd           =&gt; :standard
   :v            =&gt; :km_s
@@ -573,7 +574,7 @@ proj_z = projection(particles,
                     :km_s,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:boxcenter], range_unit=:kpc,
-                    lmax=6);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:25.603
+                    lmax=6);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:26.078
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -582,25 +583,25 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==&gt; 22.0 [kpc] :: 26.0 [kpc]
 Effective resolution: 64^2
 Pixel size: 750.0 [pc]
 Simulation min.: 46.875 [pc]</code></pre><p><code>maps</code> holds the projection on the grid you asked for, and only that one. There is no second copy at the maximum loaded level. The <code>maps_lmax</code> field on the returned object is a leftover: it is created empty and never written to, so it always prints as an empty <code>SortedDict</code>.</p><pre><code class="language-julia hljs">proj_z.maps</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 19 entries:
-  :sd           =&gt; [3.6988e-5 6.11725e-5 … 2.84523e-5 4.26785e-6; 0.000146885 8…
-  :v            =&gt; [215.727 217.893 … 213.689 211.398; 211.909 214.371 … 215.29…
-  :v2           =&gt; [10.8327 11.0472 … 10.6218 10.3945; 10.4511 10.6909 … 10.782…
-  :vr_cylinder  =&gt; [-4.97035 9.83744 … 0.326624 -5.23378; -8.36334 3.71396 … 7.…
-  :vr_cylinder2 =&gt; [0.0231364 0.0346302 … 0.0196151 0.0344127; 0.0339309 0.0312…
-  :vx           =&gt; [2.38824 2.13472 … -2.30736 -2.28246; 2.4166 2.28742 … -2.49…
-  :vx2          =&gt; [5.71099 4.56492 … 5.33794 5.23511; 5.844 5.24859 … 6.2532 6…
-  :vy           =&gt; [-2.25778 -2.54366 … -2.29652 -2.26901; -2.14059 -2.32778 … …
-  :vy2          =&gt; [5.12035 6.48209 … 5.28291 5.15929; 4.60593 5.44099 … 4.5285…
-  :vz           =&gt; [-0.032174 0.00624848 … -0.0229633 0.00636579; -0.0269481 -0…
-  :vz2          =&gt; [0.00140393 0.000219812 … 0.000962049 0.000127987; 0.0011519…
-  :vϕ_cylinder  =&gt; [215.479 217.553 … 213.481 211.046; 211.546 214.042 … 214.91…
-  :vϕ_cylinder2 =&gt; [10.8082 11.0124 … 10.6012 10.36; 10.416 10.6583 … 10.7443 1…
-  :σ            =&gt; [6.62266 5.19183 … 3.45808 2.9201; 5.96424 4.11213 … 3.61926…
-  :σr_cylinder  =&gt; [8.64782 7.22072 … 9.17826 10.9812; 8.71558 10.9816 … 10.005…
-  :σx           =&gt; [5.59831 5.83217 … 7.77318 10.4683; 4.16244 8.36784 … 6.5268…
-  :σy           =&gt; [9.89835 7.14297 … 6.19364 6.84324; 10.118 9.82426 … 9.42142…
-  :σz           =&gt; [1.25926 0.88166 … 1.36727 0.613275; 1.35303 2.02241 … 1.188…
-  :σϕ_cylinder  =&gt; [6.7421 5.02267 … 3.52611 2.97303; 6.19423 4.23835 … 3.69795…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 19 entries:
+  :sd           =&gt; [0.0 0.0 … 0.0 0.0; 0.0 5.83272e-5 … 3.41428e-5 4.26785e-6; …
+  :v            =&gt; [NaN NaN … NaN NaN; NaN 213.881 … 213.534 211.398; … ; NaN 2…
+  :v2           =&gt; [NaN NaN … NaN NaN; NaN 10.6476 … 10.6063 10.3945; … ; NaN 1…
+  :vr_cylinder  =&gt; [NaN NaN … NaN NaN; NaN -6.42026 … 1.19703 -5.23378; … ; NaN…
+  :vr_cylinder2 =&gt; [NaN NaN … NaN NaN; NaN 0.0244198 … 0.0177116 0.0344127; … ;…
+  :vx           =&gt; [NaN NaN … NaN NaN; NaN 2.39373 … -2.31397 -2.28246; … ; NaN…
+  :vx2          =&gt; [NaN NaN … NaN NaN; NaN 5.73515 … 5.36678 5.23511; … ; NaN 5…
+  :vy           =&gt; [NaN NaN … NaN NaN; NaN -2.21121 … -2.28701 -2.26901; … ; Na…
+  :vy2          =&gt; [NaN NaN … NaN NaN; NaN 4.91121 … 5.23855 5.15929; … ; NaN 5…
+  :vz           =&gt; [NaN NaN … NaN NaN; NaN -0.030155 … -0.0233001 0.00636579; ……
+  :vz2          =&gt; [NaN NaN … NaN NaN; NaN 0.0011944 … 0.00101321 0.000127987; …
+  :vϕ_cylinder  =&gt; [NaN NaN … NaN NaN; NaN 213.619 … 213.344 211.046; … ; NaN 2…
+  :vϕ_cylinder2 =&gt; [NaN NaN … NaN NaN; NaN 10.6219 … 10.5876 10.36; … ; NaN 10.…
+  :σ            =&gt; [NaN NaN … NaN NaN; NaN 6.39293 … 3.44106 2.9201; … ; NaN 1.…
+  :σr_cylinder  =&gt; [NaN NaN … NaN NaN; NaN 7.98676 … 8.6446 10.9812; … ; NaN 12…
+  :σx           =&gt; [NaN NaN … NaN NaN; NaN 4.73201 … 7.27665 10.4683; … ; NaN 6…
+  :σy           =&gt; [NaN NaN … NaN NaN; NaN 9.67567 … 5.90661 6.84324; … ; NaN 6…
+  :σz           =&gt; [NaN NaN … NaN NaN; NaN 1.10718 … 1.42212 0.613275; … ; NaN …
+  :σϕ_cylinder  =&gt; [NaN NaN … NaN NaN; NaN 6.52183 … 3.50055 2.97303; … ; NaN 1…</code></pre><pre><code class="language-julia hljs">proj_z.maps_unit</code></pre><pre><code class="nohighlight hljs">DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 19 entries:
   :sd           =&gt; :standard
   :v            =&gt; :km_s
   :v2           =&gt; :standard
@@ -670,7 +671,7 @@ proj_z = projection(particles,
                     :km_s,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:boxcenter], range_unit=:kpc,
-                    pxsize=[0.5, :kpc]);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:27.084
+                    pxsize=[0.5, :kpc]);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:27.816
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -684,7 +685,7 @@ proj_z = projection(particles,
                     :km_s,
                     xrange=[-10.,10.], yrange=[-10.,10.], zrange=[-2.,2.],
                     center=[:boxcenter], range_unit=:kpc,
-                    pxsize=[100., :pc]);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:27.282
+                    pxsize=[100., :pc]);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:28.059
 center: [0.5, 0.5, 0.5] ==&gt; [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==&gt; 14.0 [kpc] :: 34.0 [kpc]
@@ -742,7 +743,7 @@ cb = colorbar(im, label=L&quot;\mathrm{Age \ [Myr]}&quot;,orientation=&quot;hori
 tight_layout()</code></pre><p><img src="../06_particles_Projection_files/06_particles_Projection_87_1.webp" alt/></p><h2 id="Projection-of-Masked-Data"><a class="docs-heading-anchor" href="#Projection-of-Masked-Data">Projection of Masked Data</a><a id="Projection-of-Masked-Data-1"></a><a class="docs-heading-anchor-permalink" href="#Projection-of-Masked-Data" title="Permalink"></a></h2><p>Mask particles with ages higher than 400 Myr by creating a Bool-array where the smaller ages correspond to false entries:</p><pre><code class="language-julia hljs">mask = getvar(particles, :age, :Myr) .&gt; 400. ;</code></pre><pre><code class="language-julia hljs">proj_z = projection(particles, :age, :Myr, mask=mask,
                     lmax=8,  zrange=[0.45,0.55], center=[0.,0.,0.]);
 proj_x = projection(particles, :age, :Myr, mask=mask,
-                    lmax=8,  zrange=[0.45,0.55], center=[0.,0.,0.], direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-09-27T05:17:29.912
+                    lmax=8,  zrange=[0.45,0.55], center=[0.,0.,0.], direction=:x);</code></pre><pre><code class="nohighlight hljs">[Mera]: 2026-12-26T14:05:31.090
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -751,7 +752,7 @@ Effective resolution: 256^2
 Pixel size: 187.5 [pc]
 Simulation min.: 46.875 [pc]
 :mask provided by function
-[Mera]: 2026-09-27T05:17:30.521
+[Mera]: 2026-12-26T14:05:31.759
 domain:
 xmin::xmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
@@ -771,4 +772,4 @@ im = imshow( log10.( permutedims(proj_x.maps[:age])), cmap=cmap2, origin=&quot;l
 xlabel(&quot;x [kpc]&quot;)
 ylabel(&quot;z [kpc]&quot;)
 cb = colorbar(im, label=L&quot;\mathrm{log10(Age) \ [Myr]}&quot;,orientation=&quot;horizontal&quot;, pad=0.2);
-tight_layout()</code></pre><p><img src="../06_particles_Projection_files/06_particles_Projection_92_1.webp" alt/></p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><h3 id="Key-Accomplishments"><a class="docs-heading-anchor" href="#Key-Accomplishments">Key Accomplishments</a><a id="Key-Accomplishments-1"></a><a class="docs-heading-anchor-permalink" href="#Key-Accomplishments" title="Permalink"></a></h3><p>In this tutorial, you have learned to:</p><ul><li>Create basic particle projections with mass weighting</li><li>Configure custom resolution and spatial extent</li><li>Generate projections along different axes</li><li>Perform age-based stellar population analysis</li><li>Access and analyze projection data arrays</li></ul><h3 id="Particle-Projection-Capabilities"><a class="docs-heading-anchor" href="#Particle-Projection-Capabilities">Particle Projection Capabilities</a><a id="Particle-Projection-Capabilities-1"></a><a class="docs-heading-anchor-permalink" href="#Particle-Projection-Capabilities" title="Permalink"></a></h3><ul><li><strong>Stellar Properties</strong>: age, metallicity and birth-time maps, plus <code>:sd</code> for the mass surface density. <code>:mass</code> itself is a mean, not a sum, see the warning at the top of the page</li><li><strong>Kinematic Analysis</strong>: Velocity component projections</li><li><strong>Population Studies</strong>: Age gradients and stellar distribution analysis</li><li><strong>Multi-component</strong>: Separate star and dark matter projections</li><li><strong>Weighting</strong>: <code>weighting=:mass</code> (the default), <code>:volume</code>, <code>:sph</code> or <code>:voronoi</code>. On RAMSES stars only <code>:mass</code> is useful: <code>:sph</code> and <code>:voronoi</code> need a volume column, and <code>:volume</code> is a trap for point data. There is no <code>:number</code> weighting, and none is needed. When the particles have equal mass, a mass-weighted map <em>is</em> a number-weighted map</li></ul></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 13:03">Saturday 26 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+tight_layout()</code></pre><p><img src="../06_particles_Projection_files/06_particles_Projection_92_1.webp" alt/></p><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><h3 id="Key-Accomplishments"><a class="docs-heading-anchor" href="#Key-Accomplishments">Key Accomplishments</a><a id="Key-Accomplishments-1"></a><a class="docs-heading-anchor-permalink" href="#Key-Accomplishments" title="Permalink"></a></h3><p>In this tutorial, you have learned to:</p><ul><li>Create basic particle projections with mass weighting</li><li>Configure custom resolution and spatial extent</li><li>Generate projections along different axes</li><li>Perform age-based stellar population analysis</li><li>Access and analyze projection data arrays</li></ul><h3 id="Particle-Projection-Capabilities"><a class="docs-heading-anchor" href="#Particle-Projection-Capabilities">Particle Projection Capabilities</a><a id="Particle-Projection-Capabilities-1"></a><a class="docs-heading-anchor-permalink" href="#Particle-Projection-Capabilities" title="Permalink"></a></h3><ul><li><strong>Stellar Properties</strong>: age, metallicity and birth-time maps, plus <code>:sd</code> for the mass surface density. <code>:mass</code> itself is a mean, not a sum, see the warning at the top of the page</li><li><strong>Kinematic Analysis</strong>: Velocity component projections</li><li><strong>Population Studies</strong>: Age gradients and stellar distribution analysis</li><li><strong>Multi-component</strong>: Separate star and dark matter projections</li><li><strong>Weighting</strong>: <code>weighting=:mass</code> (the default), <code>:volume</code>, <code>:sph</code> or <code>:voronoi</code>. On RAMSES stars only <code>:mass</code> is useful: <code>:sph</code> and <code>:voronoi</code> need a volume column, and <code>:volume</code> is a trap for point data. There is no <code>:number</code> weighting, and none is needed. When the particles have equal mass, a mass-weighted map <em>is</em> a number-weighted map</li></ul></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 19:51">Sunday 27 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

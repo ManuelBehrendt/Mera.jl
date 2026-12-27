@@ -21,7 +21,7 @@ have never seen and it reports what is there and draws it.
 Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO and GADGET add particles and FoF group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
-    This is the `multicode` branch, version 1.12.1+multicode. It is `master` plus the frontends for
+    This is the `multicode` branch, version 1.13.0+multicode. It is `master` plus the frontends for
     **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
     registered, so it is installed by URL:
 
@@ -66,12 +66,12 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.2 | 8 threads
+Mera v1.13.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.12.1+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.0+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -458,14 +458,15 @@ raises a question.
 | a total mass, or any total | `msum` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a centre or a bulk velocity | `center_of_mass`, `bulk_velocity` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a derived quantity: temperature, sound speed, Mach | `getvar(obj, :T, :K)` | [Basic Calculations](04_multi_Basic_Calculations.md) |
-| to see every quantity available | `getvar()`, `list_fields(obj)`, `list_units()` | [Derived Fields](derived_fields.md), [Units & Constants](units_and_constants.md) |
+| to see every quantity available | `getvar()`, `list_fields(obj)`, `viewfields(info.scale)` | [Derived Fields](derived_fields.md), [Units & Constants](units_and_constants.md) |
 | mean, median, spread, weighted or masked | `wstat` | [Basic Calculations](04_multi_Basic_Calculations.md) |
 | a quantity of my own, usable everywhere | `add_field` | [Derived Fields & add_field](derived_fields.md) |
 | to check that my run resolves the Jeans length | `getvar(gas, :jeansnumber_iso)` | [How Quantities Are Computed](computation_reference.md#Jeans-and-collapse) |
 | a centre or a radius in a periodic box | `center_of_mass(...; periodic=true)`, `getvar(gas, :r_sphere_periodic)` | [Periodic Boxes](periodic_boxes.md) |
 
 **Say the unit.** `getvar(gas, :T)` gives code units, which mean something different in the next
-simulation. `getvar(gas, :T, :K)` is a statement about physics.
+simulation. `getvar(gas, :T, :K)` is a statement about physics. To work in SI or cgs throughout,
+write `:SI` or `:cgs` instead: each quantity then comes in its own unit of that system.
 
 ## Choosing what to look at
 
@@ -598,6 +599,10 @@ rho = getvar(gas, :rho, :g_cm3)
 T   = getvar(gas, :T, :K)
 ```
 
+`:SI` and `:cgs` stand for the unit of each quantity in that system, so
+`getvar(gas, [:rho, :T], :SI)` is in kg/m³ and K. All units are on the page
+[Units & Constants](units_and_constants.md).
+
 ## How to make a projection from any viewing angle
 
 ```julia
@@ -706,7 +711,7 @@ output = 300;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ## Step 1: what you get for free
@@ -726,7 +731,7 @@ q0 = quicklook(output; path=path, read=false);
 │ time       : 445.9 Myr
 │ particles  : 544515 total  —  stars 544515 · DM 0
 │ (header only — call quicklook(output) to read a sample)
-└─ 0.28 s ──────────────────────────────────
+└─ 0.33 s ──────────────────────────────────
 ```
 
 Note what is already known: the box size, the AMR level range and therefore the finest cell, the
@@ -754,12 +759,12 @@ q = quicklook(output; path=path);
 ```
 
 ```
-[Mera]: quicklook output 300, reading gas: 2026-12-25T19:41:06.902
+[Mera]: quicklook output 300, reading gas: 2026-12-26T14:35:25.171
    640 CPU file(s), levels 6-8 of 10  (budgeted to ~2000000 cells)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:38 (60.16 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (29.53 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 9959076 cells
-[Mera]: quicklook output 300, reading particles: 2026-12-25T19:41:49.083
+[Mera]: quicklook output 300, reading particles: 2026-12-26T14:35:48.065
 [ Info: sfr_snapshot: using eta_sn=0.2 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 5.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
 ┌─ Mera quicklook ── output 300 (RAMSES) ───────────────
 │ box        : 48 kpc      levels 6–10  (finest 46.88 pc)
@@ -772,8 +777,8 @@ Processing files: 100%|███████████████████
 │ T range    : 30.22 … 2.41e7 K  ⚠ peaks smoothed (lower bound)
 │ part. mass : stars 4.385e8 M⊙
 │ current SFR: 1.55 (10 Myr) · 1.418 (100 Myr) M⊙/yr
-└─ 53.4 s ──────────────────────────────────
-[Mera]: quicklook output 300 finished: 2026-12-25T19:42:00.236
+└─ 33.5 s ──────────────────────────────────
+[Mera]: quicklook output 300 finished: 2026-12-26T14:35:58.633
 ```
 
 ### What came back
@@ -795,7 +800,7 @@ q.summary
 ```
 
 ```
-(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 53.32295894622803)
+(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 33.41988396644592)
 ```
 
 ```julia
@@ -891,9 +896,11 @@ and the SFR **exact** even when the gas read is coarse.
 
 For runs where reading every particle is itself the cost, `particle_subsample` reads only that
 fraction of the particle CPU files, skipping whole files, which cuts I/O and peak memory together.
-RAMSES load-balances its domains to roughly equal particle counts, so this reads about that
-fraction of the particles; the census, masses and SFR are then scaled by `1/fraction` and flagged
-as approximate. The same `subsample` keyword exists on `getparticles`.
+The numbers of particles, their masses and the SFR are then scaled by `1/fraction` and marked as
+estimates. How good they are depends on the run. Each file holds one part of the box, and RAMSES
+shares out the work, which is mostly the number of cells, not of particles. With many files the
+estimate is useful. With few files it can be wrong by a large factor, for example when most stars sit
+in one of them. The same `subsample` keyword exists on `getparticles`.
 
 ```julia
 q_sub = quicklook(output; path=path, datatypes=[:stars], particle_subsample=0.25, verbose=false)
@@ -943,8 +950,8 @@ gone by an order of magnitude. So `nH` and `T` extrema from a budgeted read are 
 not estimates. Read at full resolution when you need the true extremes.
 
 Particle quantities behave like the mass rather than like the peaks, because particles are read in
-full. They only become approximate under `particle_subsample`, and then by roughly the sampling
-noise: the quarter-sample above estimated the star count about 9% high.
+full. They only become approximate under `particle_subsample`: the quarter-sample above estimated the star
+count about 9% high.
 
 The dashboard marks all of this: the read is flagged coarse, the gas mass is labelled
 mass-conserving, and the ranges say *peaks smoothed*. Each printed number carries how far to trust
@@ -975,9 +982,9 @@ So on a large run:
 call with ranges, or a `report` plan.
 
 A related question: can gas cells be subsampled the way particles can? Particles have a
-`subsample` keyword that skips whole CPU files, which is unbiased because RAMSES balances roughly
-equal particle counts per domain. Gas has no such switch, deliberately. Skipping files would make
-a map spatially incomplete, with holes where the skipped domains were. Coarsening the level
+`subsample` keyword that skips whole CPU files, for a quick estimate. Gas has no such switch,
+deliberately. Skipping files makes a map spatially incomplete, with holes where the skipped domains
+were. Coarsening the level
 instead keeps every part of the box and conserves mass. For gas, level is the right lever.
 
 ## Step 5: when `quicklook` is not enough
@@ -1025,7 +1032,7 @@ calibrate!(output; path=path)
 ```
 
 ```
-CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 15.85732893709193, :phase => 12.148267013216985, :read => 0.7724848441914216, :profile => 62.08176290752008, :scalar => 0.9073141429142682), true)
+CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 16.08127093365352, :phase => 14.020541878443574, :read => 0.5846678980084047, :profile => 67.59731954337599, :scalar => 1.0421208440338106), true)
 ```
 
 ```julia
@@ -1034,7 +1041,7 @@ estimate(plan)
 ```
 
 ```
-(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.2554437607442925), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.08670947063353755)], read_s = 3.1039306222636815, compute_s = 1.3421532313778302, total_s = 4.446083853641512, level = 8, cells = 1363520, sampled = true, calibrated = true)
+(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.2731735173424696), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.10007301971157885)], read_s = 2.3492610970023473, compute_s = 1.3732465370540485, total_s = 3.722507634056396, level = 8, cells = 1363520, sampled = true, calibrated = true)
 ```
 
 If the estimate is larger than you want to wait, `downsample` reduces the plan to fit a target
@@ -1088,7 +1095,8 @@ from the code and nobody reviews it, so where the two differ, this page and the 
     Each derived quantity is computed in **code units** and then multiplied by a single
     `selected_unit` scale factor (`info.scale.<unit>`) when you request a unit, e.g.
     `getvar(gas, :T, :K)`. The formulas below are written in the natural variables (ρ, p, …);
-    the unit conversion is the final multiply.
+    the unit conversion is the final multiply. `:SI` and `:cgs` stand for the unit of each quantity
+    in that system: `getvar(gas, :p, :SI)` is the same as `getvar(gas, :p, :Pa)`.
 
 ## Which data to load
 
@@ -1124,7 +1132,7 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 | Temperature | `:T` | ``T = (p/\rho)\cdot\texttt{scale.T\_mu}\cdot\mu`` (constant ``\mu = 1/X \approx 1.32``; on an RT run ``\mu`` per cell) |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma\, p/\rho}`` |
 | Kinetic energy | `:ekin` | ``E_\mathrm{kin} = \tfrac12\, m\, v^2`` |
-| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V`` |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = p\, V/(\gamma-1)`` |
 
 - **Temperature** `:T` ``= (p/\rho)\cdot s_K``. The `:K` unit scale already folds in a **constant
   mean molecular weight**: ``s_K = \tfrac{m_H}{k_B}\big(\tfrac{\mathrm{unit}_l}{\mathrm{unit}_t}\big)^2\,\mu``
@@ -1144,9 +1152,12 @@ and clumps. GADGET/AREPO gas particles carry their own thermodynamics from `:u`,
 - **Sound speed** `:cs` is adiabatic, with ``\gamma`` taken from `info.gamma` (typically 5/3).
 - **Kinetic energy** `:ekin` is *bulk* motion only, with ``v^2 = v_x^2+v_y^2+v_z^2``; it does
   **not** include thermal/random energy (that is `:etherm`).
-- **Thermal energy** `:etherm` is ``p\,V`` over the cell volume ``V`` (equivalently
-  ``E_\mathrm{therm} = \tfrac{p}{\gamma-1}V`` up to the EOS constant, in the RAMSES convention
-  ``p=(\gamma-1)\rho e``).
+- **Thermal energy** `:etherm` is the internal energy of an ideal gas in the cell, with the
+  ``\gamma`` of the run. For ``\gamma = 5/3`` this is ``\tfrac32\,p\,V``. An isothermal run
+  (``\gamma = 1``) has no thermal energy of its own, so `:etherm` is an error there.
+  **Up to Mera 1.12 `:etherm` was ``p\,V``**, which is 1.5 times too small for ``\gamma = 5/3`` and
+  2.5 times for ``\gamma = 1.4``. [`clumpfind`](@ref) counts the thermal motion as
+  ``\tfrac32\,p\,V`` for every ``\gamma``, the thermal term of the virial theorem.
 
 !!! note "The adiabatic index γ is a single global value"
     ``\gamma`` is read **once** from the RAMSES output header (the `gamma` of the `&hydro_params`
@@ -1182,8 +1193,9 @@ specific internal energy `:u`. Requesting these without `:u` raises an `Argument
     [GADGET](gadget_reader.md) and [AREPO](arepo_reader.md).
 
 These codes store gas as particles rather than AMR cells, so the thermodynamics is computed
-from ``u`` instead of ``p/\rho``, with ``\gamma = 5/3``. The formulas differ from the hydro
-table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
+from ``u`` instead of ``p/\rho``, with ``\gamma`` taken from `info.gamma` (typically 5/3). The
+formulas differ from the hydro table above, in particular ``\mu`` is **not** the constant 1.32 used
+for RAMSES:
 
 | Quantity | Symbol | Formula |
 |---|---|---|
@@ -1191,6 +1203,10 @@ table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
 | Pressure | `:p` | ``p = (\gamma-1)\,\rho\,u`` |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma(\gamma-1)\,u}`` |
 | Volume | `:volume` | ``V = m/\rho`` (stored per particle by the reader) |
+| Thermal energy | `:etherm` | ``E_\mathrm{therm} = m\,u`` |
+
+An isothermal run (``\gamma = 1``) keeps the square of its sound speed in ``u``. There
+``p = \rho\,u``, ``c_s = \sqrt{u}`` and ``T = u\,\mu\,m_H/k_B``, and `:etherm` is an error.
 
 ``X_H = 0.76``. The electron abundance ``n_e`` comes from the `:ne` column when the snapshot
 carries one; without it Mera falls back to neutral primordial gas, ``\mu = 4/(1+3X_H) \approx
@@ -1217,7 +1233,7 @@ quantities measured about another, and **they default differently**, for histori
 | Default `center` | Functions |
 |---|---|
 | **box corner**, `[0., 0., 0.]` | `getvar`, `projection`, the classic symbol `subregion`/`shellregion`, `covering_grid` |
-| **box centre**, `[:bc]` | the value-type regions (`Sphere`, `Cuboid`, `Cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
+| **box centre**, `[:bc]` | the region values (`sphere`, `cuboid`, `cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
 
 The rule of thumb: **pass `center` explicitly whenever a quantity's name contains a geometry**,
 and pass the same origin you gave the region.
@@ -1248,6 +1264,11 @@ Positions ``x,y,z`` are **relative to `center`** (pass `center=[:bc]` for the bo
 [The two `center` arguments](#The-two-center-arguments) above for why the default is the corner).
 Components that divide by a radius are set to **0** where that radius is zero (on axis / at the
 centre), rather than returning `NaN`.
+
+Cylindrical and spherical quantities are measured about the **z axis** through `center`. With
+`direction=:x` or `:y`, `getvar` takes another axis of the box: for `:x` the formulas below read
+``y, z, x`` in place of ``x, y, z``, for `:y` they read ``z, x, y``, so a rotation keeps its sense. In a
+`projection`, `direction` only sets the view, and `:vϕ_cylinder` stays a rotation about z.
 
 | Quantity | Formula |
 |---|---|
@@ -1651,6 +1672,10 @@ with ``n_\mathrm{He} = n_H\,Y/(4X)`` (the He term in ``n_e`` enters only when He
 neutral and contributes no electrons). `:xH2`/`:n_H2` require an H₂-chemistry run (even
 ``n_\mathrm{Ions}``) and error otherwise.
 
+The number densities are in cm⁻³ and `:T_rt` is in K, whatever the units of the run. They need no
+unit, and `getvar` and `projection` accept only the name of the unit they are in: `:cm_3` or `:nH`
+for a density, `:K` for `:T_rt`.
+
 ### Recombination
 
 | Quantity | Formula |
@@ -1658,8 +1683,10 @@ neutral and contributes no electrons). `:xH2`/`:n_H2` require an H₂-chemistry 
 | Emissivity proxy `:em_recomb` | ``\propto n_e\,n_\mathrm{HII} \approx (n_H\,x_\mathrm{HII})^2``  ``[\mathrm{cm}^{-6}]`` |
 | Case-B rate `:recomb_rate` | ``\alpha_B(T)\,n_e\,n_\mathrm{HII}``, with ``\alpha_B(T) = 2.59\times10^{-13}\,(T/10^4\,\mathrm{K})^{-0.7}\ \mathrm{cm^3\,s^{-1}}`` |
 
-`:em_recomb` projected with `mode=:sum` is a mock recombination-line (e.g. Hα) emission map of an
-HII region. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
+`projection(gas, :em_recomb; mode=:sum, weighting=[:volume, :cm3])` is a mock recombination-line
+(e.g. Hα) emission map of an HII region, ``\sum n_\mathrm{HII}^2\,V`` per pixel; divided by the pixel
+area it is the emission measure. Name the volume weight: the default weight is the mass, which counts
+the density once more. `:recomb_rate` uses the RT-aware temperature `:T_rt` (clamped to ``\ge 1\,\mathrm{K}`` in
 the ``\alpha_B`` power law) and pairs with the RT photoionization rate for ionization-balance checks.
 
 ### Photon fields and radiation rates
@@ -1730,8 +1757,8 @@ per-particle volume from the density instead:
 V = m/\rho .
 ```
 
-It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells, so
-mask those out before using it as a projection weight.
+It is `NaN` where ``\rho`` is absent or zero, non-gas particle types, and empty cells. In a
+projection with `weighting=:volume` these particles do not count.
 
 ## Aggregate statistics
 
@@ -1762,7 +1789,8 @@ M_\mathrm{total} = \sum_i m_i .
     `bulk_velocity`, `wstat`, and `projection` (which weights by mass). It does **not** apply to
     cuts made any other way, the loaders' `xrange/yrange/zrange`, the classic symbol
     `subregion`/`shellregion`, or `covering_grid` attach no `:fraction`, so there `mᵢ` is the whole
-    cell. Particles and clumps are points and have no fraction by construction.
+    cell. Particles and clumps are points and have no fraction by construction; the gas cells of a
+    moving mesh, which are read as particles with a `:volume`, get one with `split=true`.
 
     The one assumption: ``f_i \rho_i V_i`` treats the density as uniform within the cell, which is
     exactly the piecewise-constant data model of the AMR grid.
@@ -1868,10 +1896,12 @@ Conceptual guide and worked examples: [Profiles & Phase Diagrams](profiles_phase
 |---|---|
 | Surface density `:sd` | ``\Sigma = (\textstyle\sum m)/A_\mathrm{pix}`` (column mass / pixel area) |
 | Column mass `:mass` (**grid data**) | ``\textstyle\sum m`` |
+| Density `:rho` of **particles** that store none | ``(\textstyle\sum m)/(A_\mathrm{pix}\,L)``, where ``L`` is the depth of the region along the line of sight: the box, or what `zrange`, `thickness` or `fov` leave of it. In a tilted view ``L`` is the path through the middle of the region |
 | Column mass `:mass` (**particles**) | a mass-weighted **mean** particle mass by default; ``\textstyle\sum m`` only with `mode=:sum` |
 | Weighted-mean map, `mode=:standard` (default) | ``\langle q\rangle = \big(\textstyle\sum q\,w\big)\big/\big(\textstyle\sum w\big)`` |
 | Column sum, `mode=:sum` | grid data: ``\textstyle\sum q\,w`` (a plain ``\textstyle\sum q`` only for `:ekin`, `:etherm`, `:volume`); particles: ``\textstyle\sum q`` |
 | Velocity dispersion, **box frame** ``\;`` `:σx :σy :σz :σ :σr_cylinder :σϕ_cylinder :σr_sphere :σθ_sphere :σϕ_sphere` | ``\sigma = \sqrt{\max\!\big(\langle v^2\rangle - \langle v\rangle^2,\;0\big)}`` |
+| Radius and angle `:r_cylinder`, `:r_sphere`, `:ϕ` (along a box axis) | distance and angle of the **pixel centre** from `data_center`, or from `center` without one; no data are needed |
 | Velocity dispersion, **camera frame** ``\;`` `:σlos` `:σcamx` `:σcamy` (off-axis only) | the same formula, on ``v\cdot\hat{w}``, ``v\cdot\hat{r}``, ``v\cdot\hat{u}`` |
 
 The dispersion maps are built from two deposited maps, ``\langle v\rangle`` and ``\langle v^2\rangle``,
@@ -1968,15 +1998,16 @@ A plane, not a column: values *at* a depth rather than integrated through it.
 | I want | Use |
 |---|---|
 | a plane along a box axis | `slice(gas, :rho; slice_axis=:z, slice_pos=0.5)`, see [Covering grid](covering_grid.md) |
-| a tilted plane | `slice(gas, :rho; inclination=…)`, the same view keywords as `projection` |
+| a tilted plane | `slice(gas, :rho; inclination=…, center=…)`, the same view keywords as `projection`; the plane goes through `center` |
 | the plane to travel through the object | `offset`/`offset_unit`, which slides it along the line of sight |
 | the same for particles | you want `thickness`, not a plane, see below |
 
 **Particles have no cutting plane, and that is not an omission.** A particle is a point, so a
 zero-thickness plane through a particle cloud is empty by construction. The useful analogue is a
 projection of finite depth: `projection(part, :sd; thickness=2, thickness_unit=:kpc)` integrates a
-slab instead of the whole column, and `offset` moves the slab. Asking for zero thickness is
-refused rather than returning an empty map.
+slab instead of the whole column, in every view. The slab lies about `center`, or in the middle of
+the box when the call names no centre, and `offset` moves it along the line of sight. Asking for
+zero thickness is refused rather than returning an empty map.
 
 ## A movie
 
@@ -2074,7 +2105,7 @@ the box axes x, y or z.
 |---|---|
 | `direction=:x`, `:y`, `:z` | **axis-aligned.** No camera is built. `m.los` is empty |
 | `direction=:faceon`, `:edgeon` | off-axis |
-| `los=`, `inclination=`, `azimuth=`, `theta=`/`phi=`, `position_angle=` | off-axis |
+| `los=`, `inclination=`, `azimuth=`, `axis=`, `theta=`/`phi=`, `position_angle=` | off-axis |
 
 Some variables exist only on one path, so a call that silently took the other one gives a
 confusing error. Check `m.los`: if it is empty, the camera was never built.
@@ -2087,7 +2118,7 @@ Give **exactly one** line-of-sight specifier. If you give two, Mera raises an er
 |---|---|
 | `los=[x,y,z]` | the line of sight, pointing toward the camera. Need not be a unit vector |
 | `direction=:faceon` / `:edgeon` | derive the axis from the data's own angular momentum |
-| `inclination=`, `azimuth=` | tilt away from a reference `axis` |
+| `inclination=`, `azimuth=`, `axis=` | tilt away from a reference axis. `axis=` alone looks straight down it |
 | `theta=`, `phi=` | deprecated since 1.8. Use `inclination`/`azimuth`; for `axis=:z`, `azimuth = phi + 90` |
 
 And these modify whichever you chose:
@@ -2096,14 +2127,13 @@ And these modify whichever you chose:
 |---|---|
 | `up=[x,y,z]` | which way is up in the image |
 | `position_angle=` | roll the image about the line of sight |
-| `axis=` | the reference that `inclination`/`azimuth` tilt away from. Default `:z` |
 | `angle_unit=:deg` (default) or `:rad` | how the angles are read |
 
 ### `axis=` takes
 
-`:x`, `:y`, `:z`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own angular
-momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those presets
-already use `L`.
+`:z` (the default), `:x`, `:y`, a 3-vector `[ax,ay,az]`, or `:angmom` (alias `:L`) for the data's own
+angular momentum. Combining `axis=` with `direction=:faceon`/`:edgeon` is an error, because those
+presets already use `L`.
 
 ### How `los` becomes an image
 
@@ -2192,7 +2222,7 @@ coarse cell wider than `fov`, so a gas map and a star map share a pixel grid onl
 |---|---|
 | `depth=2`, `depth_unit=:kpc` | keep a slab of half-thickness 2 about `center`, measured **along the view** |
 | `depth=[-2, 6]` | an explicit window, foreground and background need not match |
-| particles: `thickness=2, thickness_unit=:kpc` | a slab of that depth along the view, moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
+| particles: `thickness=2, thickness_unit=:kpc` | a slab of that full depth about `center` (so `thickness=4` goes with `depth=2`), moved with `offset`, `offset_unit`. The only line-of-sight cut on points |
 
 `zrange` is world space and does not follow the camera; `depth` does. On an axis-aligned call the
 line of sight **is** a box axis, so `zrange` already cuts this slab and `depth` is refused.
@@ -2446,8 +2476,9 @@ quantity.
 
 ## Slices
 
-A slice is not a projection. It is a nearest-cell painter on a plane: cells tile space, one owns
-each pixel, and nothing is integrated or conserved.
+A slice is not a projection. It is a sample on a plane: each pixel shows the cell in which its point
+lies, and nothing is integrated or conserved. The plane goes through `center`, or without one through
+the middle of the loaded data.
 
 ```julia
 sl = slice(gas, :rho, :g_cm3; los=[1,2,3], center=[:bc], pxsize=[0.5,:kpc])
@@ -2474,15 +2505,16 @@ information.
 | `m.maps_unit`, `m.maps_mode` | what each map is in, and how it was made |
 | `m.maps_weight` | **grid maps only**; particle maps have no such field |
 | `m.maps_lmax` | **always empty**, on every path. A leftover field, not a record |
-| `m.center` | a **box fraction**, not a length. On grid maps your `center`, on particle maps the frame centre, empty on axis-aligned maps (a `slice` result's `.center` is code units) |
+| `m.center` | a **box fraction**, not a length: your `center`, or without one the middle of the loaded data. Empty on axis-aligned maps (a `slice` result's `.center` is code units) |
 | `m.los`, `m.up`, `m.cam_right` | the camera that made it |
-| `m.extent`, `getextent(m, :kpc)` | the frame, relative to the frame centre: `center` with `fov` or ranges, otherwise the centre of the loaded data |
+| `m.extent`, `getextent(m, :kpc)` | the frame, relative to its own middle: `center` with `fov` or ranges about it, otherwise the centre of the loaded data |
+| `m.cextent`, `getextent(m, :kpc; center=true)` | the frame, relative to `m.center`. `profile(m, :sd)` measures its radii from there too |
 | `m.pixsize`, `m.ratio` | pixel size and aspect |
 
 Empty off-axis pixels are `0.0`, not `NaN`: filter on `> 0` before taking a logarithm or a
 minimum.
 
-Off-axis, `getextent` is measured from the frame centre. On the axis-aligned path it is absolute
+Off-axis, `getextent` is measured from the middle of the frame. On the axis-aligned path it is absolute
 box coordinates.
 
 ## Reproducing a map
@@ -2768,7 +2800,7 @@ particles have no volume to split.
 - `Mera.select(cut.data, :fraction)` reads the fractions of a split cut.
 - `Mera.get_filtered_ranges(cut)` returns the bounding ranges of a classic cut, normalised to the
   box, ready for `projection`.
-- `savedata(cut, path)` stores a cut; `loaddata` reads it back. Cut before saving: `loaddata`
+- `savedata(cut, path, :write)` stores a cut; `loaddata` reads it back. Cut before saving: `loaddata`
   reads the whole file.
 
 ## Traps
@@ -2844,7 +2876,8 @@ A profile is configurable along a few **independent** axes: mix and match freely
 | custom | `custom` | `statistic = f(yview, wview)` (or `f(yview)`) |
 
 **Weighting**: `weight = :mass` · `:volume` (grid only) · `:none` (equal cells) · any field. (Should
-be non-negative.)
+be non-negative.) `sum`, `cumsum` and `density` are in code units; `weight_unit=:Msol` gives the mass
+per bin in solar masses, and without a `yvar` `unit=:Msol` does the same.
 **Binning**: `nbins` + `xrange` + `scale=:linear`/`:log`/**`:equal`** (quantile-spaced *adaptive*
 bins, ~equal count per bin, robust for sparse outer radii / noisy data), or explicit `edges=[…]`.
 `:log` is **base 10**, not natural log: the edges are `10 .^ range(log10(lo), log10(hi), …)`, so a
@@ -2901,7 +2934,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `mean_ci`, `median_ci`, `median_se`, `ci_level`, `ci_method`, `nboot` | `nbins×2` / `nbins` | `bootstrap=N` |
 | `custom` | `nbins` | `statistic=f` |
 | `fields[:name]`, `yvars` | per field | vector `yvar` (each field nests the per-bin stats above) |
-| `weight`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
+| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
 
 ### Choosing the tool
 
@@ -2968,9 +3001,9 @@ ld.sigma_total, ld.mach, ld.anisotropy, ld.sigma_total_q   # scalars + (16,50,84
 
 `profile(m::DataMapsType, var; xvar=:r, …)` bins the pixels of a [`projection`](@ref) result: a
 surface-brightness Σ(R), a column-weighted `vlos(R)` (`weight=:sd`), a σlos(R), or any map vs any map.
-It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **object centre**
-(the map's `cextent`/pivot), so the profile is correctly centred for asymmetric FOVs and off-axis
-views; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
+It works for axis-aligned **and off-axis** maps: `xvar=:r` measures radius from the **`center` of the
+map** (where its `cextent` is zero), so the profile is centred for asymmetric FOVs and off-axis views
+too; pass `center=[cx,cy]` (camera-plane, in `center_unit`) to offset it.
 *(Worked examples, including off-axis: the tutorial's "More features" section.)*
 
 These are box-axis / camera-independent reductions; for line-of-sight distributions (per-pixel
@@ -3027,8 +3060,8 @@ gas  = gethydro(info, verbose=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 4 threads
-[Mera]: 2026-08-31T14:13:55.676
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-26T14:10:53.185
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -3059,14 +3092,15 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
 -------------------------------------------------------
+boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
 compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:19 (29.71 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.24 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -3119,7 +3153,7 @@ println("requirements [:sd,:T] : ", getvar_requirements(:hydro, [:sd, :T]))
 T [K] range           : (10.195354771220304, 2.3032126579487386e8)
 [Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
              Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame). On a halo streaming at ~200 km/s this shifted |J| by 34 %.
+             `vcenter=` the frame).
              (shown once per session; verbose(false) silences Mera's messages)
 Mach range            : (0.0015019848658968961, 790.5001832586903)
 ekin [erg] (sum)      : 3.445146674042365e57
@@ -3193,6 +3227,9 @@ add_field(:rho_msun_pc3, (o, d) -> d[:rho]; depends_on = [:rho], unit = :Msol_pc
 getvar(gas, :rho_msun_pc3)               # returns code-unit ρ scaled by info.scale.Msol_pc3
 getvar(gas, :rho_msun_pc3, :standard)    # call-time unit override → code units
 ```
+
+`:SI` and `:cgs` work for Mera's own quantities only. Mera does not know what your field measures, so name its unit,
+such as `getvar(gas, :rho_msun_pc3, :kg_m3)`.
 
 ### Other data types
 
@@ -3348,7 +3385,7 @@ myargs.zrange     = [-2., 2.]
 myargs.center     = [:boxcenter]
 myargs.range_unit = :kpc
 
-# 3. reuse it everywhere — no repetition
+# 3. reuse it everywhere
 gas  = gethydro(info,  myargs=myargs)
 part = getparticles(info, myargs=myargs)
 p    = projection(gas, :sd, :Msun_pc2, myargs=myargs)
@@ -3423,18 +3460,19 @@ functions:
 
 | group | fields |
 |-------|--------|
-| region | `xrange`, `yrange`, `zrange`, `center`, `range_unit`, `radius`, `height` |
+| region | `xrange`, `yrange`, `zrange`, `center`, `range_unit`, `radius` (one number, or `[inner, outer]` for a shell), `height` |
 | resolution / level | `pxsize`, `res`, `lmax` |
 | projection view | `direction`, `los`, `up`, `theta`, `phi`, `inclination`, `azimuth`, `position_angle`, `axis`, `angle_unit` |
-| slice / plane | `plane`, `plane_ranges`, `thickness`, `position`, `data_center`, `data_center_unit` |
+| origin of the map axes and of radii | `data_center`, `data_center_unit` |
+| slab through particles | `thickness`, in `range_unit` |
 | binning | `binning`, `nmax` |
 | output | `verbose`, `show_progress`, `verbose_threads` |
 
 !!! note
     Any function that accepts these arguments accepts the `myargs` bundle: `getinfo`,
-    `gethydro`/`getparticles`/`getgravity`/`getclumps`/`getrt`, `subregion`/`shellregion`,
-    `projection`, [`loadall`](@ref), and the data converters. `getsinks` is the exception: a
-    sink catalogue has no spatial selection to apply, so it takes no bundle.
+    `gethydro`/`getparticles`/`getgravity`/`getclumps`/`getrt`/`getsinks`,
+    `subregion`/`shellregion`, `projection`, [`loadall`](@ref), and the data converters. The fields
+    `plane`, `plane_ranges` and `position` are kept for old scripts; no function reads them.
 
 ## A silent, reusable bundle
 
@@ -3465,7 +3503,7 @@ gas = gethydro(info; opts...)                 # splat the bundle as keywords
 p   = projection(gas, :sd; opts...)
 
 gethydro(info; opts..., lmax=6)               # an explicit keyword overrides the bundle
-gethydro(info; merge(opts, (; lmax=6))...)    # …or merge first, then splat
+gethydro(info; merge(opts, (; lmax=6))...)    # or merge first, then splat
 ```
 
 This is the idiomatic choice for a bundle of options shared by **one** function, or by
@@ -3595,7 +3633,7 @@ zoom = withargs(args; xrange=[-4., 4.], yrange=[-4., 4.])
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0 | Julia 1.12.7 | 8 threads
+Mera v1.12.1 | Julia 1.13.5 | 4 threads
 ```
 
 ```
@@ -3723,10 +3761,10 @@ loadall(path, 300; components=(:hydro,), lmax=9)      # keywords work inline too
 
 ```
 loadall: output 300 (RAMSES output), components: hydro, particles
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (27.54 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.03 ms/it)
 ✓ File processing complete! Combining results...
 ┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera src/read_data/RAMSES/getparticles.jl:246
+└ @ Mera src/read_data/RAMSES/getparticles.jl:234
 ```
 
 ```
@@ -3819,7 +3857,7 @@ length(hydro.data)
 
 ```
 loadall: output 300 (RAMSES output), components: hydro
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.46 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 2.31 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -3891,7 +3929,7 @@ anything else `projection` accepts:
 ```
 
 ```
-[Mera]: 2026-09-09T17:33:44.255
+[Mera]: 2026-12-26T14:13:29.879
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]
@@ -3903,8 +3941,8 @@ Effective resolution: 512^2
 Map size: 256 x 256
 Pixel size: 93.75 [pc]
 Simulation min.: 93.75 [pc]
-Available threads: 8
-Requested max_threads: 8
+Available threads: 4
+Requested max_threads: 4
 Variables: 2 (T, sd)
 Processing mode: Variable-based parallel (2 threads)
 ```
@@ -3934,7 +3972,7 @@ size(sd)
 ```
 
 ```
-[Mera]: 2026-09-09T17:33:58.540
+[Mera]: 2026-12-26T14:13:40.076
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]
@@ -4111,10 +4149,11 @@ subregion(gas,   :cylinder; radius=0.1, height=0.5, center=[0., 0., 0.], periodi
 subregion(gas,   :cuboid;   xrange=[-0.05, 0.05], yrange=[-0.05, 0.05], zrange=[-0.05, 0.05],
                             center=[0., 0., 0.], periodic=true)
 
+shellregion(gas, :cylinder; radius=[0.05, 0.1], height=0.5, center=[0., 0., 0.], periodic=true)
+
 # a uniform grid that continues around a face instead of stopping at it
 covering_grid(gas, [:rho], [:standard], lmax=6, center=[0., 0., 0.],
               xrange=[-0.08, 0.08], yrange=[-0.08, 0.08], zrange=[-0.08, 0.08], periodic=true)
-shellregion(gas, :cylinder; radius=[0.05, 0.1], height=0.5, center=[0., 0., 0.], periodic=true)
 ```
 
 `periodic` accepts `true` for all axes, or a per-axis form, because a RAMSES run can close some
@@ -4128,6 +4167,7 @@ is wrong rather than an error:
 | function | what happens |
 |---|---|
 | a cylinder's **height** cut | cylinders wrap in their two radial axes, never along their own axis |
+| the region values `sphere(...)`, `cylinder(...)`, `cuboid(...)` | the part outside the box is dropped; use the shape names above with `periodic=true` |
 | `projection` | still bins onto the box as stored; roll the finished map with `periodic_recenter` (axis-aligned only) |
 | `clumpfind` | a structure crossing a face is found as two |
 
@@ -4143,20 +4183,30 @@ heatmap(q.extent[1:2], q.extent[3:4], q.maps[:sd])
 
 Pass the same `direction` you gave `projection`: a projection does not record which axis it looked
 along, so it cannot be inferred. **Off-axis projections are refused**, because a tilted camera plane
-has no pixel shift that corresponds to a periodic translation.
+has no pixel shift that corresponds to a periodic translation. A map of a part of the box is refused
+too: what leaves it on one side does not come back on the other.
 
-For the region shapes that do not yet wrap, place the centre away from a face where you can. Where
-you cannot, build the mask
-yourself from a periodic radius and pass it on; every routine that takes `mask=` will then respect
-it:
+A region cut with `periodic=true` that crosses a face lies at both ends of the box. Its map therefore
+shows the whole box along that axis, and can be rolled in the same way:
+
+```julia
+blast = subregion(gas, :sphere; radius=0.1, center=[0., 0., 0.], periodic=true)
+q = periodic_recenter(projection(blast, :sd, :Msol_pc2), center=[0., 0., 0.])
+```
+
+Where a function has no `periodic` keyword, build the mask yourself from a periodic radius and pass
+it on; every routine that takes `mask=` will then respect it:
 
 ```julia
 r   = getvar(gas, :r_sphere_periodic, center=[0., 0., 0.])
-sel = r .< 0.1                                    # a Bool mask, wrapped correctly
+sel = r .< 0.1                                    # a Bool mask, wrapped correctly; r is in code units
 
 msum(gas, mask=sel)
 center_of_mass(gas, mask=sel, periodic=true)
 ```
+
+On the Sedov test simulation, whose blast sits on the origin, that mask holds **862** cells. The
+same cut on the plain `:r_sphere` holds **521**: it misses everything on the wrapped side.
 
 ### Radial profiles
 
@@ -4164,14 +4214,11 @@ center_of_mass(gas, mask=sel, periodic=true)
 bin on `:r_sphere_periodic` instead of `:r_sphere`.
 
 ```julia
-profile(gas, :r_sphere_periodic, :rho, center=[0., 0., 0.], nbins=25)
+profile(gas, :r_sphere_periodic, :rho, center=[0., 0., 0.], nbins=25, xrange=(0., 0.08))
 ```
 
 On the Sedov test simulation, whose blast sits on the origin, that bins 419 cells against 211 for
 the plain radius, and recovers the shell at its true density instead of a washed-out one.
-
-On the Sedov test simulation, whose blast sits on the origin, that mask holds **862** cells. The
-same cut on the plain `:r_sphere` holds **521**: it misses everything on the wrapped side.
 
 ## A checklist
 
@@ -4561,7 +4608,9 @@ showing the exponential disk and its outer break), and the star-formation histor
 ### The cards
 
 Each card names a **datatype** (first argument), a **quantity**, optional **unit**, and card-specific
-options. Any name `getvar` understands works, including your own [`add_field`](@ref) fields.
+options. The datatype is `:hydro`, `:particles`, `:gravity`, `:rt` or `:clumps`; `:stars` and `:dm`
+take only the stars or only the dark matter among the particles. Any quantity `getvar` understands
+works, including your own [`add_field`](@ref) fields.
 
 Resolution on a `ProjectionCard` is set either by `pxsize=[value, unit]` (physical size of a
 pixel) or by `res` (pixels per side); `pxsize` wins when both are given. Budget mode scales
@@ -4572,7 +4621,7 @@ whichever you used, so `report(...; budget_s=...)` works the same either way.
 | [`ProjectionCard`](@ref) | [`projection`](@ref) | `ProjectionCard(:hydro, :sd; unit=:Msol_pc2, pxsize=[100., :pc], direction=:edgeon)` |
 | [`PhaseCard`](@ref) | [`phase`](@ref) | `PhaseCard(:hydro, :rho, :T; weight=:mass, xunit=:nH, yunit=:K)` |
 | [`ProfileCard`](@ref) | [`profile`](@ref) | `ProfileCard(:hydro, :r_sphere, :vz; weight=:mass, nbins=40)` |
-| [`ScalarCard`](@ref) | a reduction | `ScalarCard(:particles, :mass; reduce=:sum, unit=:Msol)` |
+| [`ScalarCard`](@ref) | a reduction | `ScalarCard(:stars, :mass; reduce=:sum, unit=:Msol)` |
 | [`SFRCard`](@ref) | [`sfr`](@ref) | `SFRCard(:particles; tbinsize=50.0, mode=:probability)` |
 | [`CombinedCard`](@ref) | cross-datatype | `baryon_fraction()` |
 | [`ClumpCard`](@ref) | [`clumpfind`](@ref) | `ClumpCard(:hydro, :rho; threshold=1e2, threshold_unit=:nH, linking_length=0.2)` |
@@ -4580,7 +4629,8 @@ whichever you used, so `report(...; budget_s=...)` works the same either way.
 #### Absolute values vs fractions
 
 Every aggregating card supports a fraction toggle. `ScalarCard(...; fraction=true)` divides by the
-total of `relative_to` (or the same variable); `mask` restricts the rows:
+total of `relative_to` (or the same variable), and with `reduce=:count` by the number of rows; `mask`
+restricts the rows:
 
 ```julia
 ScalarCard(:hydro, :mass; reduce=:sum, unit=:Msol)                        # absolute  [M⊙]
@@ -4619,8 +4669,8 @@ baryon_fraction()        # (gas + stars) / (gas + stars + dark matter)   [hydro 
 clump_mass_fraction()    # total clump mass / total gas mass             [clumps + hydro]
 
 # your own:
-CombinedCard([:hydro, :particles]; label="gas_to_star") do d
-    sum(getvar(d[:hydro], :mass, :Msol)) / sum(getvar(d[:particles], :mass, :Msol))
+CombinedCard([:hydro, :stars]; label="gas_to_star") do d
+    sum(getvar(d[:hydro], :mass, :Msol)) / sum(getvar(d[:stars], :mass, :Msol))
 end
 ```
 
@@ -4645,8 +4695,8 @@ ProfileCard(:hydro, :r_cylinder, :vmag; weight=:mass, nbins=40)            # use
 
 ### Datatypes & graceful skipping
 
-Scalar and profile cards work on **hydro, particles, gravity, and clumps**; projection cards work on
-**hydro and particles** (gravity/RT projection needs hydro pairing). A card is **skipped with a note**,
+Scalar and profile cards work on **hydro, particles, gravity, RT and clumps**; projection cards work on
+**hydro, particles and RT** (a map of gravity needs the gas as well). A card is **skipped with a note**,
 never an error, when its datatype is absent from the output, or when it needs a variable that
 isn't stored (e.g. an RT `:xHII` card on a non-RT run). So a "kitchen-sink" plan runs unchanged on a
 hydro-only output.
@@ -4680,9 +4730,10 @@ preview(plan)        # prints a per-card cells/time table + total
 estimate(plan)       # the same numbers as a NamedTuple
 ```
 
-The model **self-calibrates**, every real `report` learns this machine's timing; `calibrate!(400; path="/sim")`
-runs a quick active calibration. Keep a run within a wall-time target with the **budget**, which drops
-the read level first, then shrinks resolution/bins:
+The number of cells comes from the header of the output (for codes other than RAMSES it is estimated
+from the size of the files). The model **self-calibrates**, every real `report` learns this machine's
+timing; `calibrate!(400; path="/sim")` runs a quick active calibration. Keep a run within a wall-time
+target with the **budget**, which drops the read level first, then shrinks resolution/bins:
 
 ```julia
 report(plan; budget_s=10.0)        # auto-fit ~10 s
@@ -4760,21 +4811,23 @@ to get it fixed for the next person.
 ## "File or folder does not exist"
 
 ```
-[Mera]:  File or folder does not exist: /no/such/path/output_00300/info_00300.txt !
+[Mera]: File or folder does not exist: /sims/disk/output_00300/info_00300.txt ! The folder holds output(s) 1, 2, 5.
 ```
 
 Mera builds the filename from the output number and the path, so this message shows you
 exactly what it looked for. Two things to check:
 
-**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`.
-Use [`checkoutputs`](@ref) to list what is actually there:
+**Is the output number right?** `getinfo(300, path)` looks for `output_00300` inside `path`. The end
+of the message names the outputs that are there, and [`checkoutputs`](@ref) lists them:
 
 ```julia
 checkoutputs("/path/to/simulation")
 ```
 
+Without a number, `getinfo(path)` reads output 1, or the only one of a folder with a single output.
+
 **Is the path the parent folder?** It should contain the `output_XXXXX` directories, not be
-one of them.
+one of them. The message says so when it is.
 
 **Are you pointing at non-RAMSES data?** Code detection falls back to RAMSES when it
 recognises nothing, so a PLUTO/Athena++/FLASH/GADGET folder that isn't detected produces this
@@ -4793,6 +4846,53 @@ If that works, detection failed rather than the file being missing, please
 since detection is meant to handle it. See [Multi-code support](multicode.md) for what each
 reader looks for.
 
+## "3 of the 12 files needed here are missing"
+
+```
+[Mera]: 3 of the 12 files needed here are missing in /data/output_00300: hydro_00300.out, number 2-4. Without them the data could be incomplete.
+```
+
+RAMSES writes one file of each kind per CPU. Mera reads the files that can hold data of your region,
+and stops when one of them is not there. Either the run was still writing this output, or you have a
+copy of only a part of it.
+
+A part is enough for a region. Copy the files that the message names, here `hydro_00300.out00002` to
+`hydro_00300.out00004`, and call again. A larger region needs more files. For cells the `amr_` files
+must be there as well.
+
+## "cannot read output_00300.jld2, it may be cut off or damaged"
+
+```
+[Mera]: cannot read /data/output_00300.jld2, it may be cut off or damaged (EOFError: read end of file)
+```
+
+The Mera file is not complete: a copy stopped, the disk was full, or Julia ended while it wrote the
+file. Copy it again, or write it again with [`savedata`](@ref) or [`convertdata`](@ref). If a sidecar
+lies next to the file, `readsidecar("output_00300.jld2").status` tells you whether the file is still
+the one that was written.
+
+## "output_00300.jld2 could not be written"
+
+```
+[Mera]: output_00300.jld2 could not be written: the disk is full or your quota is used up (1.200 GiB are free in /data). The incomplete file was removed.
+```
+
+Mera stops when a file does not fit on the disk, and it leaves no incomplete file behind. An older file of
+the same name stays until the new one is complete, so for a moment both need room. Make room, or write to
+another disk.
+
+Up to version 1.12.1 a full disk could go unnoticed: [`savedata`](@ref), [`convertdata`](@ref),
+[`savemap`](@ref), [`exportdata`](@ref) and [`export_vtk`](@ref) could leave a file with missing parts and
+no error. A compressed Mera file cannot be read then, but a file written with `compress=false` and a saved
+map give zeros for the missing parts. On macOS and Linux such a file takes less room on the disk than its
+length says, so this lists the ones in a folder:
+
+```julia
+filter(f -> stat(f).blocks * 512 < filesize(f), readdir("mera_files"; join=true))
+```
+
+On a disk that compresses its files, complete files show up in the list as well.
+
 ## The tutorials point at a folder I don't have
 
 Every tutorial builds its paths from one variable, so you do not have to edit the cells:
@@ -4801,14 +4901,15 @@ Every tutorial builds its paths from one variable, so you do not have to edit th
 ENV["MERA_EXAMPLES"] = "/path/to/your/simulations"   # before `using Mera`
 ```
 
-If you have no simulation output at all, several pages run on synthetic data with nothing
-downloaded: see [Clump Finding](clumpfind_synthetic.md), [Statistics](statistics.md) and
+If you have no simulation output at all, `download_testdata()` fetches fifteen small RAMSES runs.
+[The Test Simulations](test_simulations.md) shows each of them. The larger samples linked from
+[Cosmological Runs](09_multi_Cosmology.md) and [Magnetic Fields](magnetic_fields.md) can be
+downloaded as well.
+
+Several pages need no file at all, they run on synthetic data: see
+[Clump Finding](clumpfind_synthetic.md), [Statistics](statistics.md) and
 [Uniform Grid](covering_grid.md). `synthetic_clumps()` builds real Mera objects in memory, so
 everything downstream works exactly as on a real snapshot.
-
-For a public snapshot to follow along with, the RAMSES samples linked from
-[Cosmological Runs](09_multi_Cosmology.md) and [Magnetic Fields](magnetic_fields.md) are
-freely downloadable.
 
 ## `UndefVarError: Figure not defined` (or `heatmap`, `Axis`, `plot`)
 
@@ -4849,26 +4950,46 @@ Older scripts that used the capitalized names, or an `import Mera: Sphere, ...` 
 lowercase call instead. There is no deprecated alias, because keeping the old name exported
 would bring the clash back.
 
-## `FieldError: type ScalesType003 has no field ...`
+## `UndefVarError: timeseries not defined` (or `Dendrogram`, `phase`)
 
-```
-FieldError: type ScalesType003 has no field `kpcc`, available fields: `Mpc`, `kpc`, `pc`, ...
-```
-
-A unit name that doesn't exist. The message lists the valid ones. See
-[`getunit`](@ref) for how units are resolved, and `viewfields(info.scale)` for the full list
-of a given simulation.
-
-## `KeyError: key :something not found`
-
-A quantity name `getvar` doesn't know. Call [`getvar`](@ref) with no arguments to print
-everything available for your data type:
+Another loaded package exports the same name, and Julia then binds it to neither. Makie exports a
+`timeseries` and a `Dendrogram`, Images exports a `phase`. Write `Mera.timeseries(...)`, or say once
+which one you mean:
 
 ```julia
-getvar()          # lists every quantity, grouped by data type
+using Mera, CairoMakie
+using Mera: timeseries
 ```
 
-## `TypeError: in keyword argument weighting, expected Vector, got Symbol`
+In Julia 1.13 this also happens to a name that worked before the other package was loaded, for
+example when you run an earlier cell of a notebook again.
+
+## ":kpcc is not a known unit"
+
+```
+ArgumentError: getunit: :kpcc is not a known unit.
+  Did you mean: :kpc, :kpc3, :Mpc, :pc, :mpc, :Mpc3?
+```
+
+A unit name that does not exist. The message suggests similar ones. `viewfields(info.scale)` lists
+all units of a simulation, and [Units & Constants](units_and_constants.md) explains the names.
+
+## ":something is not a column of this object and no rule computes it"
+
+```
+getvar: :something is not a column of this object and no rule computes it.
+  Stored columns: :cx, :cy, :cz, :level, :p, :rho, :vx, :vy, :vz
+```
+
+A quantity that Mera does not know, or one that your data type does not have. These two calls list
+what there is:
+
+```julia
+getvar()            # every quantity, grouped by data type
+list_fields(gas)    # those of the object `gas`
+```
+
+## `TypeError: in keyword argument weighting, expected Vector, got a value of type Symbol`
 
 Hydro, gravity and RT projections take the weighting as an **array**; only particle
 projections take a bare symbol:
@@ -4900,8 +5021,9 @@ resolving.
 
 The two backends split the work differently, so check which one you are on:
 
-- **Cell projection (hydro/gravity) parallelises over variables**, not pixels. One variable
-  stays flat however many threads you give it; ask for several in one call to get the benefit.
+- **Cell projection (hydro/gravity) along a box axis parallelises over variables**, not pixels. One
+  variable stays flat however many threads you give it; ask for several in one call to get the
+  benefit. A tilted view divides the cells instead, so there one variable gets faster too.
 - **Particle projection parallelises inside a single map**, so one variable does speed up. But
   only `:voronoi` is compute-bound and scales well, `:mass`, `:volume` and `:sph` are limited
   by memory bandwidth and typically gain 2 to 4×, not 8×.
@@ -4919,7 +5041,7 @@ Also check you actually started Julia with threads (`Threads.nthreads()`), and t
 At an interactive prompt Mera tells you on load:
 
 ```
-Mera v1.8.0 | Julia 1.12.6 | 1 thread
+Mera vX.Y.Z | Julia 1.13.5 | 1 thread
 start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more
 ```
 
@@ -4959,8 +5081,9 @@ gas = gethydro(info, xrange=[-10,10], yrange=[-10,10],
 ## My `.jld2` file won't open in Python
 
 It isn't meant to. [`savedata`](@ref) stores the Julia object and compresses with LZ4, so
-`h5py` can open the container but cannot reconstruct the table. To hand data to Python, use
-[`export_vtk`](@ref), write the columns out yourself, or call Mera from Python via JuliaCall.
+`h5py` can open the container but cannot reconstruct the table. To hand data to Python, write it
+with [`exportdata`](@ref) as HDF5, NumPy, CSV or FITS, see [Exporting data](exporting_data.md), or
+call Mera from Python via JuliaCall.
 
 ## The first call is slow
 
@@ -5439,14 +5562,15 @@ It is development work, not part of any 1.x release. Install it with:
 | **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real runs (yt ORION2 IsothermalSphere, TurbBoxLowRes), format fixtures | [Chombo](chombo_reader.md) |
 | **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
 | **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
-| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
+| **GADGET**, GIZMO | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
 | **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | real run (AGORA), format fixtures | [AREPO](arepo_reader.md) |
-| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real run (Sedov), format fixtures | [AMReX / Quokka](amrex_reader.md) |
+| **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real runs (Sedov; yt samples of Nyx and Orion), format fixtures | [AMReX / Quokka](amrex_reader.md) |
 
 GADGET and AREPO are different codes, one smoothed-particle, one moving-mesh, but they write the
 same HDF5 snapshot layout, so one reader serves both and each has its own page for what differs.
-GIZMO writes that layout too. Data sets produced with these codes, IllustrisTNG among them, are read
-through the same path.
+GIZMO writes that layout too, and `info.simcode` names it. Data sets produced with these codes,
+IllustrisTNG and EAGLE among them, are read through the same path. SWIFT's snapshots only look alike,
+and Mera refuses them with a message.
 
 **Only RAMSES has separate `getgravity`, `getrt` and `getclumps`**, because RAMSES writes those to
 their own files. Where another code keeps the same physics inside its snapshot, the reader maps it
@@ -5472,8 +5596,13 @@ Markdown.parse(Mera.capability_matrix())
 That table is generated from the reader registry when this page is built, so it always states what
 the branch actually does, never what it intends to do.
 
-AMReX/BoxLib is the container used by Quokka, and by Castro, Nyx and WarpX, so one reader opens
-several codes at once.
+A column that starts with a colon is not a function of its own. `:physics`, `:input_files`, `:outputs`
+and `:output_files` say what [`simulationrecord`](@ref), [`timeseries`](@ref) and the sidecars can ask the
+reader for: the physics of the run, the files that define it, the list of its outputs, and the files of
+one output.
+
+AMReX/BoxLib is the container used by Quokka, and by Castro, MAESTROeX, Nyx, Orion and WarpX, so one
+reader opens several codes at once.
 
 Data is loaded **per type**, exactly as for RAMSES: [`gethydro`](@ref) always, and
 [`getparticles`](@ref) where the code wrote particles (PLUTO). Only what a code actually stored is
@@ -5572,13 +5701,14 @@ None of this is a reason to avoid the non-RAMSES readers. It is a reason to chec
 result against something you already trust, and to tell us when it disagrees.
 
 **What to cite.** [`citation`](@ref)`(info)` gives the BibTeX of Mera and of the code that wrote
-the data: PLUTO, Athena++, FLASH, Quokka, AMReX, AREPO, SWIFT and GIZMO each have their paper. A
+the data: PLUTO, Athena++, FLASH, Quokka, AMReX, AREPO and GIZMO each have their paper. A
 GADGET run lists both the GADGET-2 and the GADGET-4 paper, because the files do not say which
 version wrote them; keep the one that applies. Chombo itself has no paper with a DOI, so a Chombo
 file cites the code that wrote it: PLUTO-AMR when `pluto.ini` lies next to it, ORION2 when
 `orion2.ini` does or the file carries ORION2's `CeilVA_mass` attribute (the rule yt uses), and
-ORION2's sink-particle paper when a `.sink` file is there. [`datacite`](@ref) names the code paper
-as related work.
+ORION2's sink-particle paper when a `.sink` file is there. An AMReX plotfile lists AMReX and the
+code that names itself in its `job_info`: Castro, MAESTROeX or Nyx. [`datacite`](@ref) names the
+code paper as related work.
 
 **What the run used.** [`simulationrecord`](@ref)`(info)["physics"]` describes the physics of the
 run with the keys every code shares: `hydro`, `mhd`, `gravity`, `particles`, `radiative_transfer`,

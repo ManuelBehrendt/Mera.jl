@@ -5,7 +5,7 @@ description: Analyse astrophysical simulation output with the Julia package Mera
 
 ## Keeping this skill current
 
-This copy was made for Mera 1.12.1+multicode. A user's copy does not update itself. When the
+This copy was made for Mera 1.13.0+multicode. A user's copy does not update itself. When the
 project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
 https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
 (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
@@ -29,12 +29,12 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.12.1 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.13.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
-illustrations. Everything below holds for Mera 1.12. Versions before 1.8 have none of the region
+illustrations. Everything below holds for Mera 1.13. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
-marked (1.12) or (1.12.1) that version.
+marked (1.12), (1.12.1) or (1.13) that version.
 
 ## Data model
 
@@ -100,9 +100,18 @@ Every quantity takes a unit symbol, and the unit is part of the question:
 
 `getvar(obj, :q)` without a unit returns **code units**, which mean something different in the next
 simulation. A unit of the wrong dimension (`:km_s` for `:T`) is an `ArgumentError` in `getvar`,
-`profile` and (1.12) `projection`. Several quantities in one `projection` take one unit
-each: `projection(gas, [:sd, :T], [:Msol_pc2, :K])`; a single unit would apply to all of them.
-`getvar()` with no arguments prints every derived quantity; `list_units()` prints the units;
+`profile` and (1.12) `projection`. Several quantities in one call take one unit each, as in
+`projection(gas, [:sd, :T], [:Msol_pc2, :K])`, or one symbol for all of them. A list of units of
+another length is an error (1.13); before, the quantities left over came in code units.
+**`:SI` and `:cgs` (1.13)** stand for the unit of each quantity in that system, in every function and
+keyword that takes a unit: `getvar(gas, [:rho, :vx, :T], :SI)` is kg/m³, m/s and K, `msum(gas, :SI)` kg,
+`range_unit=:SI` metres. Results and labels hold the names (`:kg_m3`). `info.constants` stays in cgs, so
+combine it with values in `:cgs`. In Mera 1.12 and older name the unit; the SI names `:kg`, `:kg_m3`,
+`:kg_m2`, `:Pa`, `:J`, `:N`, `:W` are new in 1.13 too.
+A squared velocity such as `:vx2` takes `:km_s` or `:km2_s2`, and both give km²/s². `:n_HI`, `:n_HII`,
+`:n_e` (cm⁻³), `:T_rt` (K) and the RT quantities in physical units need no unit.
+`getvar()` with no arguments prints every derived quantity, `viewfields(info.scale)` every unit with its
+factor (`list_units()` names only those added with `add_unit`);
 `viewfields(obj)` shows what an object holds.
 
 A plain number in code units converts with the run's scale table: `x * info.scale.kpc` (also
@@ -121,10 +130,12 @@ companion file has all of them.
 
 | left out | Mera takes | in |
 |---|---|---|
-| `range_unit`, `center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
+| `range_unit`, `center_unit`, `data_center_unit`, `fov_unit`, `depth_unit` | fractions of the box, 0 to 1, for ranges, radii, heights and centres, never code units (`data_center` counted in code units up to 1.12) | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `subregion(gas, :sphere; ...)` |
 | `range_unit` | kpc | the region values: `sphere`, `cuboid`, `cylinder` and the shells |
-| `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `subregion(gas, :sphere; ...)` |
+| `data_center`, the origin of the axes and of radii | `center` | `projection` |
+| `center` | the box corner, also with `fov` | getters, `loaddata`, `projection`, `getvar`, `filterdata`, `getmask`, `timeseries`, `covering_grid`, `slice` along a box axis, `subregion(gas, :sphere; ...)` |
 | `center` | the box centre | the region values, `profile`, `phase`, `velocitydispersion`, `angmom` |
+| `center` | the middle of the loaded data, for the frame, `thickness` and `depth` | a tilted `projection` or `slice` |
 | the unit of a result | code units | `getvar`, `msum`, `center_of_mass`, `gettime`, `projection`, `profile`, `phase`, `pdf` |
 | the unit of a result | fractions of the box, km/s over kpc, time in Myr | `center_of`, `velocitydispersion`, `timeseries` |
 | `threshold_unit`, `pos_unit` | code units for the threshold, but kpc for `linking_length` | `clumpfind` |
@@ -133,14 +144,17 @@ companion file has all of them.
 | `nbins`, `scale`, `xscale`, `yscale` | 50 linear bins, or 100 x 100 (`pdf`: 60 logarithmic ones) | `profile`, `phase` |
 | `pxsize`, `res` | pixels as large as the finest cell, `2^lmax` across the box | `projection` |
 | `lmax` | the finest level: everything is read | getters |
+| the output number | output 1, or the only one of a folder with a single output (since 1.13) | `getinfo(path)` |
 | `split` | `true` for the cells a region value cuts, `false` with `fov` and `depth` | `subregion(gas, sphere(r))`, `projection` |
 | composition | hydrogen mass fraction X = 0.76 and μ = 1/X = 1.32 in every cell; an RT run brings its own X and ionisation (trap 15) | `:nH`, `:T` |
+| `direction` | z, the axis of all cylindrical and spherical quantities. `:x` or `:y` takes another axis of the box (since 1.13); in a map it only sets the view | `getvar`, `projection` |
 | `vcenter`, `periodic` | the box frame, no wrapping at the faces | velocities, distances, regions |
 
 So `sphere(10)` is a ball of 10 kpc about the box centre, while `subregion(gas, :sphere; radius=10)`
 asks for ten box lengths about the corner. The composition is the RAMSES convention for neutral gas:
 in ionised gas (μ near 0.6) `:T` then comes out about twice too high. State it with
-`setcomposition!(info; X_frac=0.711, mu=0.614)` before loading, or on the loaded object.
+`setcomposition!(info; X_frac=0.711, mu=0.614)` before loading, or on the loaded object. `savedata`
+keeps it. `:nH` and `:NH_cm2` (for `:sd`) count hydrogen only.
 
 ## Regions are values
 
@@ -208,19 +222,24 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 2. **The region constructors are lowercase.** `sphere`, `cylinder`, `cuboid`,
    `sphericalshell`, `cylindricalshell`. Capitalized `Sphere`/`Cylinder` are not exported,
    because Makie exports those names too and a name exported by two loaded packages binds to
-   neither. The types are still reachable as `Mera.Sphere` for dispatch.
+   neither. The types are still reachable as `Mera.Sphere` for dispatch. Three names still clash:
+   `timeseries` and `Dendrogram` with Makie, `phase` with Images. In a script that loads both, write
+   `Mera.timeseries(...)` or add `using Mera: timeseries`; the bare name gives an `UndefVarError`.
 3. **`projection` does honour cell fractions.** It reaches mass through `getvar`, so a map of a
    split subregion totals exactly what `msum` reports (with `fov`, only when `split=true`).
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when
-   the centre sits in the middle of the window. Plot with `cextent` when the axis is centred.
+   the centre sits in the middle of the window. Plot with `cextent` when the axis is centred. In a
+   tilted view `extent` counts from the middle of the window; `cextent` from `center` (1.13).
 5. **`fov` fixes the frame; `aperture=:square` then crops it.** The frame is ±`fov` about `center`
    at every angle, also for sparse data such as a star disc. The square keeps only what lies
    inside it, so never read a total off a `:square` map. For a total, use `aperture=:circle`
    together with `split=true`, or leave out `fov`. Projection's default is `split=false`, which keeps
    every cell the sphere touches whole (7 % too much mass in a 5 kpc aperture on Mera's test
    galaxy), while
-   `subregion` defaults to `split=true`. `depth` cuts a slab along the view and also needs
-   `split=true` to be exact; it is refused on axis-aligned calls, where `zrange` does the job.
+   `subregion` defaults to `split=true`. `depth` cuts a slab along the view, from `depth` in front
+   of `center` to `depth` behind it, and also needs `split=true` to be exact; it is refused on
+   axis-aligned calls, where `zrange` does the job. For particles the slab is `thickness`, its
+   full depth, so `thickness=2` goes with `depth=1`. Without a `center` both lie in the middle.
    With the same `fov` and `aperture=:circle`, a gas map is a few pixels larger than a star map
    (its frame keeps room for the edge cells). Do not crop by hand: `matchframe(stars, gas)` puts
    the star map on the gas grid, pixel for pixel. With `aperture=:square` both are the same size.
@@ -276,6 +295,41 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    so border pixels were too bright where cells are larger than pixels. This still holds for cells
    on the edge of the LOADED data: load one coarse cell more than you draw, or cut the data with
    `cuboid(...)` first. Along the line of sight whole cells are taken; `cuboid` cuts there too.
+18. **Numbers to compute again when they come from 1.12.1 or older.** Two definitions changed in
+   1.13. `:etherm` is the thermal energy p·V/(γ-1). It was p·V, 1.5 times too small for γ = 5/3, so
+   drop a correction made by hand; `e_therm` of `clumpfind` is 3/2·p·V, also p·V before. And
+   `data_center` without a unit counts in fractions of the box, not in code units; numbers above 1
+   are an error. The rest was wrong without an error message and is right from 1.13 on. These are the
+   main cases, the release notes of 1.13.0 list all of them:
+   - **Loading.** `getclumps(info, [names])` returned the first columns of the file under these names.
+     `getsinks` with a region returned all sinks unless `vars` named `:x`, `:y`, `:z`. `stars=false` kept
+     the stars of old cosmological outputs. A region narrower than two of the coarsest cells could miss
+     cells. `smallc` changed the magnetic field of an MHD run. `loaddata` forgot the composition: `:nH` and
+     `:T` of an RT run with another X than 0.76, or after `setcomposition!`, changed through a Mera file.
+   - **Values.** `getvar(gas, [:cellsize, :volume], units)` gave a wrong volume. A unit was applied twice in
+     `getvar(gas, :vx2, :km2_s2)` and `getvar(gas, :n_HII, :cm_3)`. `direction=:x` and `:y` gave values about
+     another axis or centre. `getmass` after a cut with a region value counted cut cells whole, `msum` did
+     not. `center_of_mass` of three or more objects in one list was wrong. `profile(gas, :r_sphere;
+     unit=:Msol)` without a second quantity stayed in code units. `:NH_cm2` counted all the mass as hydrogen
+     (1/0.76 too high). `@where tbl :a == :b` returned an empty table.
+   - **Maps of gas.** `:vr_cylinder` and other cylindrical or spherical quantities ignored `data_center` and
+     took `center`; `covering_grid`, `slice` along a box axis and `volumerender` ignored `center` and took the
+     box corner. Maps of `:vx2` in `:km_s`, of `:T_rt` in `:K` and of an own field in its unit were wrong. A
+     map of a region cut with `periodic=true` across a face held one end of it only.
+   - **Tilted views.** `slice` went through the middle of the data, not through `center`. `cextent` and the
+     radii of `profile(map, :sd)` counted from the middle of the picture. `depth` without `center` cut at the
+     corner of the box. `axis=:angmom` without `inclination` showed the view along z.
+   - **Maps of particles.** `:rho` with `zrange`, `fov` or a tilted view had the wrong depth. `thickness` was
+     ignored along a box axis, and tilted it ignored `center`. `mode=:sum` with `weighting=:sph` was the mean.
+     Maps along x or y of `:x`, `:y`, `:z` showed another axis.
+   - **Stars and clumps.** `sfr` lost the stars of the last time step when the last bin ended there. In runs
+     with `eta_sn` > 0, `sfr` and `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial
+     conditions 1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy, and
+     `bound_only=true` without it kept every clump.
+   - **Files and pictures.** `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest
+     one. `timeseries(...; mera_files=true)` ignored the region. In `report`, cards for `:stars` or `:dm` took
+     all particles. `savemovie` turned the maps by 90°. `refine_to=[100, :pc]` refined nothing where the code
+     length is a kpc.
 
 ## Write it so a person can read it
 
@@ -399,11 +453,12 @@ round-off.
   on with the same unit: `center=c, range_unit=:kpc`. Without `unit` it returns fractions of the
   box, ready for a call without `range_unit`; `center_of_mass` returns code units there.
 - `slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5)` cuts a plane without integrating; any
-  off-axis view keyword makes it an off-axis cut. It samples the nearest cell, so it conserves
-  nothing: use `projection` for totals.
+  off-axis view keyword makes it an off-axis cut, through `center` (1.13; before, through the middle
+  of the loaded data). Each pixel shows one cell, so it conserves nothing: use `projection` for totals.
 - `covering_grid` resamples to a uniform 3-D grid; `export_vtk(gas, "out")` writes ParaView files.
 - Star formation: `sfr(part; tbinsize=10.0)` gives the history `(t_Myr, sfr)` from the star
-  particles; `depletion_time(gas_region, sfr_Msol_yr)` the depletion time and efficiency per
+  particles, by default with the mass they formed with (the supernova loss `eta_sn` of the namelist
+  added back); `depletion_time(gas_region, sfr_Msol_yr)` the depletion time and efficiency per
   free-fall time; `localdispersion(gas; patchsize=[500, :pc])` the local velocity dispersion.
 - Cosmological runs: `iscosmological(info)`, `redshift(info)`, `lookback_time(info, a)`,
   `comoving_to_proper_length(info, l)` and the matching density functions.
@@ -415,7 +470,7 @@ round-off.
   at a desk. `notifyme` sends an email and/or a Zulip message, configured once in `~/.mera.toml`
   (`mera_config_example()` prints a template); Zulip also needs `using HTTP` (1.12). Without a
   configuration it sends nothing. Never write addresses or API keys into the script.
-  `safe_execute("task") do … end` also reports a failure, and `timed_notify("task", () -> …)`
+  `safe_execute("task", () -> …)` also reports a failure, and `timed_notify("task", () -> …)`
   adds the run time. Suggest it for long runs only, not in every snippet.
 
 **Not part of Mera:** emission or extinction transfer functions, `column_integral`, line-of-sight
@@ -442,20 +497,21 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 
 ## The multicode build: other simulation codes
 
-This part applies to the `multicode` branch (Mera 1.12.1+multicode, installed with
+This part applies to the `multicode` branch (Mera 1.13.0+multicode, installed with
 `] add https://github.com/ManuelBehrendt/Mera.jl#multicode`). It replaces two statements above:
 here `getinfo` is not RAMSES-only, and Mera reads more than RAMSES. Everything else above holds for
 every code.
 
 **Codes read:** RAMSES, PLUTO (static grid), Chombo (PLUTO-AMR, ORION2 and other Chombo-format
-HDF5), Athena++ (`.athdf`), FLASH (PARAMESH HDF5), GADGET (HDF5 and GADGET-2 binary), AREPO
-(including IllustrisTNG) and AMReX/Quokka plotfiles. These readers are tested on format fixtures
-and a few real runs, far fewer than the RAMSES one: check a first result against a tool you trust.
+HDF5), Athena++ (`.athdf`), FLASH (PARAMESH HDF5), GADGET (HDF5 and GADGET-2 binary, also EAGLE),
+GIZMO, AREPO (including IllustrisTNG) and AMReX/Quokka plotfiles. SWIFT snapshots are refused.
+These readers are tested on format fixtures and a few real runs, far fewer than the RAMSES one:
+check a first result against a tool you trust.
 
     info = getinfo(5, "/path/to/run")          # the code is detected from the files; code=:pluto overrides
-    info.simcode                               # "PLUTO", "CHOMBO", "Athena++", "FLASH", "GADGET", "AREPO", ...
+    info.simcode                               # "PLUTO", "CHOMBO", "Athena++", "FLASH", "GADGET", "GIZMO", "AREPO", ...
     gas  = gethydro(info)                      # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH, AMReX
-    gas  = getparticles(info; families=[0])    # GADGET and AREPO: the gas is particle data
+    gas  = getparticles(info; families=[0])    # GADGET, GIZMO and AREPO: the gas is particle data
     capabilities(info); supports(info, :gravity)
 
 Every reader returns the same objects (`HydroDataType` for cells, `PartDataType` for particles) with
@@ -471,19 +527,31 @@ the same columns, units and cell convention, so every function and every tutoria
 2. **Most formats store no physical units.** PLUTO and Athena++ data, and a bare AMReX plotfile,
    load in code units (`unit_* = 1`). Pass the run's CGS units to `getinfo`:
    `getinfo(5, path; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)`. FLASH is
-   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, GADGET and AREPO from the
-   header, or GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s, with a printed note) when the header
-   has none. A unit symbol such as `:kpc` on code-unit data gives a number, but not a physical one.
+   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, a cosmological Nyx plotfile
+   is converted from its comoving Mpc, solar masses and km/s, GADGET, GIZMO and AREPO from
+   the snapshot or a parameter file beside it, or GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s,
+   with a printed note) when neither has them. A unit symbol such as `:kpc` on code-unit data gives
+   a number, but not a physical one.
 3. **No format records the composition.** `:nH` and `:T` use X = 0.76 and μ = 1.32 (the RAMSES
    convention) unless the reader knows better; `getinfo` prints what it uses. Change it with
    `setcomposition!(info; X_frac=..., mu=...)`.
-4. **GADGET and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
+4. **GADGET, GIZMO and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
    `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
    (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower).
-   `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs.
+   `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs,
+   and `getparticles(info; halo=0)` one FoF group (not for GIZMO, whose particles are not sorted).
+   A run without a box (`BoxSize = 0`) sits in a cube around its origin: `[:bc]` is that origin and
+   positions count from the lower corner of the cube.
 5. **Chombo is a format, not a code.** The file does not say which code wrote it. Mera decides it
    as yt does: `pluto.ini` next to the file means PLUTO-AMR, `orion2.ini` or a `CeilVA_mass`
    attribute means ORION2.
+6. **The output number names one file.** An output that is not in the folder is an error which lists
+   those that are. FLASH counts plot files, checkpoints and forced outputs separately, and the number
+   means the plot file; an Athena++ run may write several files per number, and the first is read.
+   Pass the path of a file to `getinfo` to read exactly that one.
+7. **A domain that is no cube** sits in the smallest cube of 2^L cells per side that holds it, from its
+   lower corner on, and the rest of that box holds no cells. So `[:bc]` is the middle of the cube, not
+   of the domain; `getinfo` prints which part is filled. Positions count from the domain's lower corner.
 
 ### Sidecars, records and citations on every code
 
@@ -507,16 +575,21 @@ work on any `info` or data object.
   and size, from the reader's own list of outputs; `timeseries` and `getmovie` use the same list.
   Codes without a grid (GADGET, AREPO) report no refinement levels.
 - **What to cite.** `citation(info)` gives Mera at its version and the code paper: PLUTO, Athena++,
-  FLASH, Quokka, AMReX, AREPO, SWIFT, GIZMO. GADGET lists both the GADGET-2 and the GADGET-4 paper,
+  FLASH, Quokka, AMReX, AREPO, GIZMO. GADGET lists both the GADGET-2 and the GADGET-4 paper,
   because the files do not say which wrote them; keep the one that applies. A Chombo file cites the
   code that wrote it (PLUTO and PLUTO-AMR, or ORION2, with its sink-particle paper when a `.sink`
-  file is there), and Mera alone when nothing says which.
+  file is there), and Mera alone when nothing says which. An AMReX plotfile cites AMReX and the code
+  that names itself in `job_info` (Castro, MAESTROeX, Nyx).
 
+- **The temperature that a code wrote** is a column in kelvin: `:temp` for FLASH and the GADGET family,
+  `:temperature` for AMReX. `:K` changes nothing there (1.13; before, it multiplied the kelvins once more).
+  `:T` is computed by Mera for every code and needs `:K`.
 - **Where codes differ.** Physical units: RAMSES, GADGET/AREPO and Quokka store them; FLASH and
   Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless
   `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) are passed, and `getinfo` says so. γ is
   read from the run where stored (Athena++ `athinput`, `pluto.ini`/`orion2.ini`, FLASH parameters,
-  RAMSES hydro header); Quokka records none, so pass `gamma=`; Mera says when it assumes 5/3.
+  RAMSES hydro header, the compile options of AREPO, GADGET-4 and newer GIZMO files); Quokka and
+  GADGET-2/3 record none, so pass `gamma=`; Mera says when it assumes 5/3.
 
 More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/, the reader page of each code,
 "Differences between Codes" and "How the Readers Are Tested" (AGORA four-code and Sedov five-code
