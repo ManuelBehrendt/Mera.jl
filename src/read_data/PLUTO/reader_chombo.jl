@@ -244,7 +244,8 @@ function gethydro_chombo(info::InfoType;
         for (l, b, leaf) in chunks
             done = _chombo_fill_box!(index, cols, done, levels[l], b, leaf, columns)
         end
-        _chombo_primitives!(cols, columns, info.gamma, fn)
+        # ORION2 stores momentum and total energy densities; its total energy holds no gravity
+        _conserved_to_primitive!(cols, Dict(c.sym => c.kind for c in columns), info.gamma, fn)
 
         data = sorted_table(index..., (cols[c.sym] for c in columns)...;
                             names=[:level, :cx, :cy, :cz, (c.sym for c in columns)...],
@@ -280,23 +281,4 @@ function _chombo_fill_box!(index, cols, done::Int, lv::_ChomboLevel, b::Int, lea
         cols[c.sym][rows] .= view(grid, :, :, :, c.comp)[cells .+ inner]
     end
     return last(rows)
-end
-
-# Velocities from momentum densities, and the gas pressure from the total energy density E:
-# p = (γ-1)(E - ½ρv² - ½B²). ORION2's total energy holds no gravitational term.
-function _chombo_primitives!(cols, columns, gamma::Real, fn::AbstractString)
-    kind = Dict(c.sym => c.kind for c in columns)
-    all(==(:direct), values(kind)) && return nothing
-    haskey(cols, :rho) || error("Chombo reader: $(basename(fn)) stores momentum or energy densities " *
-                                "but no density to turn them into velocities and a pressure.")
-    rho = cols[:rho]
-    for s in (:vx, :vy, :vz)
-        get(kind, s, :direct) === :mom && (cols[s] ./= rho)
-    end
-    if get(kind, :p, :direct) === :energy
-        square(names) = sum(cols[s] .^ 2 for s in names if haskey(cols, s); init=zeros(length(rho)))
-        cols[:p] .= (gamma - 1) .* (cols[:p] .- 0.5 .* rho .* square((:vx, :vy, :vz)) .-
-                                    0.5 .* square((:bx, :by, :bz)))
-    end
-    return nothing
 end

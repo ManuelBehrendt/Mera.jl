@@ -10,19 +10,23 @@
 #
 # Coordinate translation (the one thing that must be exactly right): a MeshBlock at Athena level
 # `L`, logical location `(l1,l2,l3)` and block size `(nx1,nx2,nx3)` contributes cells with
-#     ramses_level = log2(RootGridSize) + L
+#     ramses_level = level of the root grid + L       # the smallest cube of 2^level cells per side
+#                                                     # that holds the root grid (`_enclosing_cube`)
 #     cx = l1·nx1 + a   (a = 1…nx1, 1-based)          # global index on the level-L cell lattice
-# — the same 1-based level-lattice indexing the PLUTO/RAMSES uniform-grid readers use.
+# — the same 1-based level-lattice indexing the PLUTO/RAMSES uniform-grid readers use. The file also
+# holds the edges of every block (`x1f`, …), which `_athena_blocks` checks this rule against.
 #
 # Scope (v1): 3-D Cartesian, hydro (and MHD cell-centred fields). Variables are mapped from the
 # Athena++ `VariableNames` to Mera's canonical symbols.
 # ====================================================================================
 
-# Athena++ variable name → Mera canonical symbol (primitive and conserved outputs)
+# Athena++ variable name → Mera canonical symbol. A file of conserved variables (`variable = cons`)
+# holds the momentum densities and the total energy density (`_ATHENA_CONSERVED`); the reader turns
+# them into the velocities and the pressure.
 const _ATHENA_VARMAP = Dict(
     "rho"=>:rho, "press"=>:p, "vel1"=>:vx, "vel2"=>:vy, "vel3"=>:vz,
     "Bcc1"=>:bx, "Bcc2"=>:by, "Bcc3"=>:bz, "phi"=>:gpot,        # self-gravity potential → :gpot
-    "dens"=>:rho, "Etot"=>:Etot, "mom1"=>:momx, "mom2"=>:momy, "mom3"=>:momz,
+    "dens"=>:rho, "Etot"=>:p, "mom1"=>:vx, "mom2"=>:vy, "mom3"=>:vz,
     # --- chemistry species abundances (Athena writes them as `r<species>`) → canonical x-fractions.
     #     They land as direct columns, so getvar(:xHI)/:xH2/:xCO/… return them across codes.
     "rH"=>:xHI, "rH2"=>:xH2, "rH+"=>:xHII, "rH2+"=>:xH2II, "rH3+"=>:xH3II, "re"=>:xe, "r*e"=>:xe,
@@ -34,28 +38,69 @@ const _ATHENA_VARMAP = Dict(
     "ir_avg0"=>:Np1, "ir_avg1"=>:Np2, "ir_avg2"=>:Np3, "ir_avg3"=>:Np4,
     "ir_avg4"=>:Np5, "ir_avg5"=>:Np6, "ir_avg6"=>:Np7, "ir_avg7"=>:Np8)
 
-_athena_rootlevel(n::Integer) = (l = round(Int, log2(n)); 2^l == n ? l :
-    error("Athena++ reader: RootGridSize must be a power of two per axis; got $n."))
+const _ATHENA_CONSERVED = Dict("Etot"=>:energy, "mom1"=>:mom, "mom2"=>:mom, "mom3"=>:mom)
 
-# Output numbers present in a directory of Athena++ snapshots (`…NNNNN.athdf`), for timeseries/movies.
-function _athena_output_numbers(path::String)
-    nums = Int[]
-    isdir(path) || return nums
-    for f in readdir(path)
-        m = match(r"\.(\d+)\.athdf$"i, f)
-        m === nothing || push!(nums, parse(Int, m.captures[1]))
-    end
-    return sort(unique(nums))
+# The output number in the name of a snapshot, `<basename>.outN.NNNNN.athdf`.
+function _athena_number(file::AbstractString)
+    m = match(r"\.(\d+)\.athdf$"i, file)
+    return m === nothing ? nothing : parse(Int, m.captures[1])
 end
 
-# Resolve the .athdf snapshot file: accept a direct file path, or find `…NNNNN.athdf` in a dir.
+# Output numbers present in a directory of Athena++ snapshots, for timeseries/movies.
+function _athena_output_numbers(path::String)
+    isdir(path) || return Int[]
+    return sort(unique(Int[n for n in map(_athena_number, readdir(path)) if n !== nothing]))
+end
+
+# The files of one output in a folder. A run writes one per <output> block of its athinput file
+# (`blast.out1.00005.athdf`, `blast.out2.00005.athdf`), with different variables; the first is read.
+_athena_files(output::Int, path::String) =
+    _files_of_output("Athena++", output, path,
+                     sort(filter(f -> endswith(lowercase(f), ".athdf"), readdir(path))), _athena_number)
+
+# The snapshot file: a file given by its path, or that of the output in a folder.
 function _athena_file(output::Int, path::String)
     (isfile(path) && endswith(lowercase(path), ".athdf")) && return path
     isdir(path) || error("Athena++: $path is neither a .athdf file nor a directory.")
-    tag = "." * lpad(output, 5, '0') * ".athdf"
-    cands = filter(f -> endswith(lowercase(f), lowercase(tag)), readdir(path))
-    isempty(cands) && error("Athena++: no *$tag file in $path")
-    return joinpath(path, sort(cands)[1])
+    return joinpath(path, first(_athena_files(output, path)))
+end
+
+# The root grid, checked for what Mera needs: Cartesian cells that are all cubes of one size.
+# Returns the cells per axis, the size of a cell and the lower corner of the domain.
+function _athena_grid(f)
+    a = attributes(f)
+    coord = lowercase(String(read(a["Coordinates"])))
+    coord == "cartesian" || error("Athena++ reader (v1): cartesian coordinates only; got $coord.")
+    n = Tuple(Int.(read(a["RootGridSize"])))
+    all(>(1), n) || error("Athena++ reader (v1): 3-D only; this run has a root grid of $(join(n, "×")) cells.")
+    x = [Float64.(read(a["RootGridX$d"])) for d in 1:3]      # (min, max, ratio of neighbouring cells)
+    all(r -> isapprox(r[3], 1; atol=1e-6), x) || error("Athena++ reader: the root grid is stretched " *
+        "(RootGridX1 to X3 name the ratio of neighbouring cells); Mera needs cells of one size.")
+    dx = _cubic_cell("Athena++", [(x[d][2] - x[d][1]) / n[d] for d in 1:3])
+    return n, dx, Tuple(r[1] for r in x)
+end
+
+# The MeshBlocks: cells per axis, AMR level and logical location of each. The file also holds the
+# edges of every block. They must be where the logical location puts them; a file with ghost zones, a
+# slice or a sum along an axis has other blocks, and its cells would land in wrong places.
+function _athena_blocks(f, dx::Float64, corner)
+    a = attributes(f)
+    nb = Tuple(Int.(read(a["MeshBlockSize"])))
+    levels = Int.(read(f["Levels"]))
+    ll = Int.(read(f["LogicalLocations"]))                    # (3, blocks)
+    for d in 1:3
+        haskey(f, "x$(d)f") || continue
+        edges = Float64.(read(f["x$(d)f"]))                   # (cells + 1, blocks)
+        for m in eachindex(levels)
+            h = dx / 2.0^levels[m]
+            lo = corner[d] + ll[d, m] * nb[d] * h
+            far(x, expected) = abs(x - expected) > h / 4 + 1e-6 * abs(expected)      # x1f may be Float32
+            (far(edges[1, m], lo) || far(edges[end, m], lo + nb[d] * h)) && error("Athena++ reader: " *
+                "the MeshBlocks of this file do not fill their places in the grid along x$d. It holds " *
+                "ghost zones, a slice or a sum along an axis; Mera needs the plain 3-D output.")
+        end
+    end
+    return nb, levels, ll
 end
 
 # The adiabatic index of the run. Athena++ writes it into the input file (`<hydro> gamma` in
@@ -82,6 +127,13 @@ Read Athena++ HDF5 (`.athdf`) snapshot metadata for `output` in `path` (a direct
 AMR level range maps to `levelmin`/`levelmax` (`levelmin == levelmax` ⇒ uniform grid). Feed the
 result to [`gethydro`](@ref).
 
+A run with several HDF5 outputs writes several files with one number. The first one is read and a
+message names them all; give the path of another file to read that.
+
+**Grid.** The root grid may have any shape with cells that are cubes of one size. If it is not a cube
+of 2^L cells per side, it sits in the smallest one that holds it, and positions are measured from
+its lower corner; `getinfo` says where that is.
+
 **Adiabatic index.** Read from `<hydro> gamma` in the run's `athinput.<problem>` beside the output
 (or in the folder above); the `.athdf` does not record it. `gamma=` gives it by hand. With neither,
 γ = 5/3 is assumed, and a message says so.
@@ -97,19 +149,15 @@ function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_d
     info = InfoType(); info.descriptor = _external_descriptor()
     h5open(fn, "r") do f
         a = attributes(f)
-        coord = lowercase(String(read(a["Coordinates"])))
-        coord == "cartesian" || error("Athena++ reader (v1): cartesian coordinates only; got $coord.")
-        rgs = Int.(read(a["RootGridSize"]))
-        (rgs[1] == rgs[2] == rgs[3]) ||
-            error("Athena++ reader (v1): cubic root grid only; got $(rgs[1])×$(rgs[2])×$(rgs[3]).")
-        rootlevel = _athena_rootlevel(rgs[1])
+        n, dx, corner = _athena_grid(f)
+        _athena_blocks(f, dx, corner)
+        rootlevel, boxlen = _enclosing_cube(n, dx)
         maxlevel  = Int(read(a["MaxLevel"]))
-        rx1 = Float64.(read(a["RootGridX1"]))                # (min, max, ratio)
         varnames = String.(read(a["VariableNames"]))
         info.output = output; info.path = abspath(path); info.simcode = "Athena++"
         info.Narraysize = 0; info.ndim = 3
         info.levelmin = rootlevel; info.levelmax = rootlevel + maxlevel
-        info.boxlen = rx1[2] - rx1[1]
+        info.boxlen = boxlen
         info.time = Float64(read(a["Time"])); info.gamma = _athena_gamma(path, gamma, verbose)
         info.aexp = 1.0; info.H0 = 1.0; info.omega_m = 1.0; info.omega_l = 0.0
         info.omega_k = 0.0; info.omega_b = 0.0
@@ -129,8 +177,10 @@ function getinfo_athena(output::Int, path::String; unit_length::Real=1.0, unit_d
             printtime("", verbose)
             println("Code: ", info.simcode)
             println("output: ", output, "  time: ", round(info.time, sigdigits=5), " [code units]")
-            println("root grid: ", rgs[1], "³ (level ", rootlevel, "), MaxLevel ", maxlevel,
+            println("root grid: ", join(n, "×"), " (level ", rootlevel, "), MaxLevel ", maxlevel,
                     " ⇒ levels ", info.levelmin, ":", info.levelmax, ", boxlen = ", info.boxlen)
+            _domain_notice(n, rootlevel, corner)
+            isdir(path) && _several_files_notice("Athena++", output, _athena_files(output, path), verbose)
             println("MeshBlocks: ", info.ncpu, "   variables: (", join(string.(info.variable_list), ", "), ")")
             println("-------------------------------------------------------")
         end
@@ -200,7 +250,8 @@ end
 Read an Athena++ HDF5 snapshot described by `info` (from [`getinfo_athena`](@ref)) into a
 `HydroDataType` with columns `(:level, :cx, :cy, :cz, <vars…>)` in Mera's AMR convention, so the
 analysis layer works on it unchanged. Each MeshBlock's cells are placed on the level lattice via
-its `LogicalLocation` and `level`.
+its `LogicalLocation` and `level`. From a file of conserved variables the velocities and the
+pressure are computed.
 
 `xrange`/`yrange`/`zrange` (+ `center`, `range_unit`) select a spatial window at load time
 (the leaf-cell analogue of Athena++'s own `athdf(x1_min=…, x1_max=…)`), exactly as for the
@@ -214,11 +265,9 @@ function gethydro_athena(info::InfoType;
     data = nothing; ncell = 0; vsyms = info.variable_list; ranges = [0., 1., 0., 1., 0., 1.]
     h5open(fn, "r") do f
         a = attributes(f)
-        rootlevel = _athena_rootlevel(Int.(read(a["RootGridSize"]))[1])
-        nx1, nx2, nx3 = Int.(read(a["MeshBlockSize"]))
-        nblk = Int(read(a["NumMeshBlocks"]))
-        levels = Int.(read(f["Levels"]))                     # per-block AMR level
-        ll = Int.(read(f["LogicalLocations"]))               # (3, nblk): logical (i,j,k) per block
+        _, dx, corner = _athena_grid(f)
+        (nx1, nx2, nx3), levels, ll = _athena_blocks(f, dx, corner)
+        rootlevel = info.levelmin; nblk = length(levels)
         dsetnames = String.(read(a["DatasetNames"]))
         numvars   = Int.(read(a["NumVariables"]))            # variable count per dataset
         # map each global variable to its (dataset, local index), grouped per dataset
@@ -257,6 +306,10 @@ function gethydro_athena(info::InfoType;
                 end
             end
         end
+
+        varnames = String.(read(a["VariableNames"]))
+        _conserved_to_primitive!(Dict(zip(vsyms, vcols)),
+            Dict(v => get(_ATHENA_CONSERVED, name, :direct) for (v, name) in zip(vsyms, varnames)), info.gamma, fn)
 
         cols = Any[lvl, cx, cy, cz]; names = Symbol[:level, :cx, :cy, :cz]
         for (vi, vsym) in enumerate(vsyms); push!(cols, vcols[vi]); push!(names, vsym); end

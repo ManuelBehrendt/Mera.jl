@@ -47,6 +47,26 @@ function _cubic_cell(code::AbstractString, dx)
     return Float64(dx[1])
 end
 
+# Turn conserved columns into the quantities Mera works with, in place. `stored` says what a column
+# holds right now: `:mom` a momentum density, divided by the density to get the velocity; `:energy`
+# the total energy density E, from which the pressure follows, p = (γ-1)(E - ½ρv² - ½B²).
+function _conserved_to_primitive!(cols::AbstractDict{Symbol,Vector{Float64}}, stored::AbstractDict{Symbol,Symbol},
+                                  gamma::Real, file::AbstractString)
+    any(kind -> kind === :mom || kind === :energy, values(stored)) || return nothing
+    haskey(cols, :rho) || error("[Mera]: $(basename(file)) holds momentum or energy densities but no " *
+                                "density to turn them into velocities and a pressure.")
+    rho = cols[:rho]
+    for s in (:vx, :vy, :vz)
+        get(stored, s, :direct) === :mom && (cols[s] ./= rho)
+    end
+    if get(stored, :p, :direct) === :energy
+        square(names) = sum(cols[s] .^ 2 for s in names if haskey(cols, s); init=zeros(length(rho)))
+        cols[:p] .= (gamma - 1) .* (cols[:p] .- 0.5 .* rho .* square((:vx, :vy, :vz)) .-
+                                    0.5 .* square((:bx, :by, :bz)))
+    end
+    return nothing
+end
+
 # Where the domain of a run sits in Mera's box, when that is not simply [0, boxlen] on every axis:
 # `n` cells per axis on level `level`, and the run's own coordinates of its lower corner.
 function _domain_notice(n, level::Integer, corner)

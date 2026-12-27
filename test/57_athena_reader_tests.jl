@@ -36,8 +36,89 @@ function _write_athdf(fn; rootsize=4, nb=2, blocks=[(0,(0,0,0)),(0,(1,0,0)),(0,(
     return ll, levels, nb
 end
 
+# A run with a root grid of any shape: `n` cells of size `dx` from `corner` on, MeshBlocks of `nb`
+# cells at `(level, location)`, the edges of the blocks as Athena++ writes them (Float32), and
+# `value(name, level, x, y, z)` at the centre of each cell in the run's own coordinates. `shift` moves
+# the edges by some cells, as in a slice, whose cells lie anywhere in the block they come from.
+function _write_athdf_run(fn, names, value; n, nb, corner=(0., 0., 0.), dx, blocks, ghost=0, ratio=1.0,
+                          shift=(0, 0, 0), coordinates="cartesian")
+    m = nb .+ 2ghost
+    data = zeros(Float32, m..., length(blocks), length(names))
+    edges = [zeros(Float32, m[d] + 1, length(blocks)) for d in 1:3]
+    for (b, (L, loc)) in enumerate(blocks)
+        h = dx / 2^L; lo = corner .+ (loc .* nb .- ghost) .* h
+        for d in 1:3; edges[d][:, b] .= lo[d] .+ (shift[d] .+ (0:m[d])) .* h; end
+        for (q, name) in enumerate(names), I in CartesianIndices(m)
+            data[I, b, q] = value(name, L, (lo .+ (Tuple(I) .- 0.5) .* h)...)
+        end
+    end
+    h5open(fn, "w") do f
+        at = attributes(f)
+        at["Coordinates"] = coordinates; at["RootGridSize"] = collect(n); at["MeshBlockSize"] = collect(m)
+        at["MaxLevel"] = maximum(first, blocks); at["NumMeshBlocks"] = length(blocks); at["Time"] = 0.5
+        for d in 1:3; at["RootGridX$d"] = [corner[d], corner[d] + n[d] * dx, ratio]; end
+        at["VariableNames"] = names; at["DatasetNames"] = ["cons"]; at["NumVariables"] = [length(names)]
+        f["Levels"] = [b[1] for b in blocks]; f["cons"] = data
+        f["LogicalLocations"] = [b[2][d] for d in 1:3, b in blocks]
+        for d in 1:3; f["x$(d)f"] = edges[d]; end
+    end
+end
+
 @testset verbose=true "Athena++ reader (.athdf, data-free contract)" begin
     dir = mktempdir()
+
+    # 8×4×12 cells from (-1, 2, 10) on, one of the root blocks refined, stored as conserved variables
+    @testset "a brick away from the origin, conserved variables" begin
+        d = mktempdir()
+        root = [(0, (i, j, k)) for i in 0:3 for j in 0:1 for k in 0:5]
+        fine = [(1, (6, 0, 0) .+ (i, j, k)) for i in 0:1 for j in 0:1 for k in 0:1]      # instead of (3,0,0)
+        v = (2.0, -3.0, 0.5); E(rho) = 1.5 / 0.4 + rho * sum(abs2, v) / 2
+        value(name, L, x, y, z) = name == "dens" ? 1 + L : name == "s0" ? x + 10y + 100z :
+            name == "Etot" ? E(1 + L) : (1 + L) * v[parse(Int, name[end])]
+        _write_athdf_run(joinpath(d, "jet.out2.00007.athdf"), ["dens", "Etot", "mom1", "mom2", "mom3", "s0"], value;
+                         n=(8, 4, 12), nb=(2, 2, 2), corner=(-1., 2., 10.), dx=0.25,
+                         blocks=vcat(filter(!=((0, (3, 0, 0))), root), fine))
+        info = getinfo(7, d; gamma=1.4, verbose=false)
+        @test (info.levelmin, info.levelmax, info.boxlen) == (4, 5, 4.0)         # 16³ cells hold the brick
+        @test info.variable_list == [:rho, :p, :vx, :vy, :vz, :s0]
+        gas = gethydro(info; verbose=false)
+        @test sum(getvar(gas, :volume)) ≈ 8 * 4 * 12 * 0.25^3                    # every place exactly once
+        @test getvar(gas, :s0) ≈ (getvar(gas, :x) .- 1) .+ 10 .* (getvar(gas, :y) .+ 2) .+ 100 .* (getvar(gas, :z) .+ 10)
+        @test all(getvar(gas, :vx) .≈ 2) && all(getvar(gas, :vy) .≈ -3) && all(getvar(gas, :vz) .≈ 0.5)
+        @test all(isapprox.(getvar(gas, :p), 1.5; rtol=1e-5))                    # (γ-1)(E - ½ρv²)
+        win = gethydro(info; xrange=[0.3, 0.45], center=[0., 0., 0.], range_unit=:standard, verbose=false)
+        @test length(win.data) == count(0.3 .<= getvar(gas, :x) ./ 4 .<= 0.45) && all(getvar(win, :vx) .≈ 2)
+        text = capture_stdout(() -> getinfo(7, d))
+        @test occursin("root grid: 8×4×12 (level 4)", text) && occursin("[0, 0.5] × [0, 0.25] × [0, 0.75]", text)
+        @test occursin("(-1.0, 2.0, 10.0) in the run's own coordinates", text) && !occursin("has 2 files", text)
+    end
+
+    @testset "files Mera cannot place stop with a reason" begin
+        grid = (n=(4, 4, 4), nb=(2, 2, 2), dx=0.25, blocks=[(0, (i, j, k)) for i in 0:1 for j in 0:1 for k in 0:1])
+        file(; kw...) = (d = mktempdir(); _write_athdf_run(joinpath(d, "a.out1.00000.athdf"), ["rho"],
+                                                           (x...) -> 1.0; grid..., kw...); d)
+        @test getinfo(0, file(); verbose=false).boxlen == 1.0
+        @test_throws "ghost zones, a slice or a sum" getinfo(0, file(ghost=2); verbose=false)
+        @test_throws "is stretched" getinfo(0, file(ratio=1.1); verbose=false)
+        @test_throws "cartesian coordinates only" getinfo(0, file(coordinates="spherical_polar"); verbose=false)
+        @test_throws "3-D only" getinfo(0, file(n=(4, 4, 1)); verbose=false)
+        # a slice: blocks of one cell along x3, here the second one of the blocks at the lower edge
+        slice = file(nb=(2, 2, 1), blocks=[(0, (i, j, 0)) for i in 0:1 for j in 0:1], shift=(0, 0, 1))
+        @test_throws "do not fill their places in the grid along x3" getinfo(0, slice; verbose=false)
+    end
+
+    @testset "the file of an output" begin
+        d = mktempdir()
+        _write_athdf(joinpath(d, "blast.out1.00005.athdf"))
+        cp(joinpath(d, "blast.out1.00005.athdf"), joinpath(d, "blast.out2.00005.athdf"))
+        cp(joinpath(d, "blast.out1.00005.athdf"), joinpath(d, "blast.out1.00012.athdf"))
+        @test basename(Mera._athena_file(5, d)) == "blast.out1.00005.athdf"
+        text = capture_stdout(() -> getinfo(5, d))
+        @test occursin("output 5 has 2 files: blast.out1.00005.athdf, blast.out2.00005.athdf", text)
+        @test !occursin("2 files", capture_stdout(() -> getinfo(12, d)))
+        @test_throws "no output 6 in" getinfo(6, d; verbose=false)
+        @test Mera._athena_output_numbers(d) == [5, 12]
+    end
 
     @testset "uniform grid: exact MeshBlock → cell mapping" begin
         fn = joinpath(dir, "blast.out1.00000.athdf")

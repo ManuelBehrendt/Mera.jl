@@ -127,8 +127,8 @@ rates and `:Fmag<g>` need photon numbers and exist for RAMSES-RT only.
 - The cells must be cubes, the same size on every axis. The domain may have any shape: a brick such as
   SILCC's sits in the smallest cube of Mera's lattice that holds it, from its lower corner on; the
   rest of that cube holds no cells. `getinfo` says which part of the box is filled. This holds for
-  FLASH, AMReX, Quokka, PLUTO and Chombo.
-- Athena++: cubic root grids only. PLUTO: one uniform grid; its AMR runs are read as Chombo files.
+  FLASH, AMReX, Quokka, PLUTO, Chombo and Athena++.
+- PLUTO: one uniform grid; its AMR runs are read as Chombo files.
 - Mera reads three-dimensional data only, for every code.
 
 See also: [Multi-code overview](multicode.md), [How the Readers Are Tested](validation.md).
