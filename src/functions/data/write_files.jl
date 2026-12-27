@@ -91,9 +91,11 @@ end
 # memory map a full disk can end Julia with a bus error.)
 function _fill_jld2(path::AbstractString, mode::AbstractString, entries, compress)
     from = mode == "w" ? 0 : filesize(path)
-    f = JLD2.jldopen(path, mode; compress=compress, iotype=IOStream)
+    f = JLD2.jldopen(path, mode; compress=compress, iotype=IOStream, typemap=_writing_typemap)
     complete = false
     try
+        # JLD2 first looks through the types in the file, and warns about each one of an older version
+        Base.CoreLogging.with_logger(() -> JLD2.prewrite(f), Base.CoreLogging.NullLogger())
         for (name, value) in entries
             f[name] = value
         end

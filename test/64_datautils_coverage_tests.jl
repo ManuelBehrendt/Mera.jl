@@ -537,7 +537,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test occursin("Files that will be skipped (already exist): 4", out)
         @test occursin("... and 1 more files", out)                 # 4 existing, 3 listed
         @test occursin("SAFETY MARGIN VIOLATIONS DETECTED", out)
-        @test occursin("Reduce thread count by 50%", out)           # rate 25% > 20%
+        @test occursin("Use half as many threads", out)             # rate 25% > 20%
 
         # converted (non-skipped) files round-trip
         @test JLD2.load(joinpath(outd, "output_00005.jld2"), "x") == fill(5.0, 8)
