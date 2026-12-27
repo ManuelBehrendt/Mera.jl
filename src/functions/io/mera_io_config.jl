@@ -270,7 +270,7 @@ function benchmark_mera_io(simulation_path::String, output_num::Int;
         
         return results
     else
-        @warn "Benchmark failed - no valid results"
+        @warn "Benchmark failed, no valid results"
         return nothing
     end
 end

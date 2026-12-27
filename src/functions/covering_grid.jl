@@ -60,10 +60,10 @@ end
                          yrange=[missing,missing], zrange=[missing,missing], range_unit=:standard,
                          verbose=true) -> NamedTuple
 
-Predict the size of the [`covering_grid`](@ref) **before allocating it** — a uniform grid is dense and
+Predict the size of the [`covering_grid`](@ref) **before allocating it**: a uniform grid is dense and
 can dwarf the sparse AMR data, so size it first. Returns `(; level, dims, ncells, nvars, bytes_per_array,
 result_bytes, peak_bytes, amr_ncells, blowup)`: `result_bytes` is the returned arrays, `peak_bytes` the
-transient high-water mark during construction (`(nvars+1)` arrays — one shared geometric weight), and
+transient high-water mark during construction (`(nvars+1)` arrays, with one shared geometric weight), and
 `blowup` = output cells ÷ AMR cells. `vars` only sets `nvars` (default 1). Pass an `InfoType` to size
 without loading data (then `amr_ncells`/`blowup` are `missing`)."""
 function covering_grid_memory(obj, vars=:rho; lmax::Int=_cg_default_lmax(obj),
@@ -159,7 +159,7 @@ function _covering_core(obj, vars::Vector{Symbol}, units::Vector{Symbol}, L::Int
     if peak > max_bytes
         ncells = prod(dims); amr = length(obj.data)
         error("covering_grid would need ~$(_human_bytes(peak)) (peak) for dims $(dims) = $(ncells) cells × $(nv) var(s)" *
-              " — a ×$(round(ncells/amr, sigdigits=4)) blow-up over the $(amr) AMR cells — above max_bytes=" *
+              ", $(round(ncells/amr, sigdigits=4)) times the number of AMR cells ($(amr)). That is more than max_bytes=" *
               "$(_human_bytes(max_bytes)). Reduce lmax, narrow the range, or raise max_bytes.")
     end
     cxs = select(obj.data, :cx); cys = select(obj.data, :cy); czs = select(obj.data, :cz)
@@ -205,7 +205,7 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
     if peak > max_bytes
         ncells = prod(dims); npart = length(obj.data)
         error("covering_grid would need ~$(_human_bytes(peak)) (peak) for dims $(dims) = $(ncells) cells × $(nv) var(s)" *
-              " — a ×$(round(ncells/npart, sigdigits=4)) blow-up over the $(npart) cells — above max_bytes=" *
+              ", $(round(ncells/npart, sigdigits=4)) times the number of cells ($(npart)). That is more than max_bytes=" *
               "$(_human_bytes(max_bytes)). Reduce lmax, narrow the range, or raise max_bytes.")
     end
     bl  = obj.boxlen
@@ -268,20 +268,20 @@ const _CGCellData = Union{HydroDataType, GravDataType, RtDataType}
                   xrange=[missing,missing], yrange=[missing,missing], zrange=[missing,missing],
                   range_unit=:standard, max_bytes=4e9, pos_unit=:standard, verbose=true) -> CoveringGridResult
 
-Resample **AMR cell data** (`HydroDataType`, `GravDataType`, or `RtDataType`) — or **moving-mesh gas**
-carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`) — onto a
+Resample **AMR cell data** (`HydroDataType`, `GravDataType`, or `RtDataType`), or **moving-mesh gas**
+carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`), onto a
 **uniform Nx×Ny×Nz grid** at refinement level `lmax` over the (optional) sub-box, every output cell
 sampled (not integrated). `var` may be a `Symbol` or a vector; `unit` likewise (defaults to code units).
 
 For AMR cells, coarse leaves are replicated and fine leaves volume-averaged. For moving-mesh gas each
 output cell centre takes the value of the **nearest generator** that reaches it (KD-tree, capped at
-`(√3/2)·V^(1/3)` — the same ownership rule [`projection`](@ref)'s `weighting=:voronoi` uses, so the two
+`(√3/2)·V^(1/3)`, the same ownership rule [`projection`](@ref)'s `weighting=:voronoi` uses, so the two
 agree about which cell owns a point). Output cells that no cell reaches are `NaN` in both cases.
 
 Point particles without a `:volume` column (stars, dark matter) have no extent to resample and raise
 an `ArgumentError`; use [`projection`](@ref) for those. Clumps raise a `MethodError`.
 
-A uniform grid is dense and can be far larger than the AMR data — call [`covering_grid_memory`](@ref)
+A uniform grid is dense and can be far larger than the AMR data. Call [`covering_grid_memory`](@ref)
 first; this errors rather than allocate past `max_bytes`.
 
 `center`, in `range_unit`, is what the ranges count from, and the origin of quantities that are measured
@@ -352,7 +352,7 @@ integrated map). `slice_pos` is in `slice_unit` (`:standard` ⇒ a fraction of t
 ranges count from, and the origin of quantities such as `:r_sphere` or `:vr_cylinder`. Returns a
 `CoveringGridResult` whose `grid[var]` is a 2-D array.
 
-**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword —
+**Off-axis (cutting plane along any line of sight).** Triggered by passing any off-axis view keyword:
 `los`/`inclination`/`azimuth`/`axis`/`theta`/`phi`/`direction=:faceon`/`:edgeon`/`position_angle`/`up`,
 or the output controls `res`/`pxsize`. The field is sampled on the camera plane through `center` for an
 arbitrary orientation (the same view keywords as [`projection`](@ref)): each pixel shows the cell in
@@ -366,7 +366,7 @@ that won each pixel, so comparing it against `.pixsize` shows whether the map is
 cell owns each pixel, so a count would read 1 everywhere. One variable at a time.
 
 **Empty (NaN) pixels are expected** in off-axis mode. Without `xrange`/`yrange` the frame is the
-axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle —
+axis-aligned bounding box of the rotated view, and the plane∩box *polygon* cannot fill that rectangle:
 the corners and border are NaN. Pass a window inside the box (`xrange=…, yrange=…`) and the frame
 fills. For a mass-conserving map use [`projection`](@ref).
 

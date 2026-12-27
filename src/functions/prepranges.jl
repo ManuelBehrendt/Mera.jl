@@ -418,7 +418,7 @@ function prepboxcenter(info::InfoType, range_unit::Symbol, center::CenterType)
         bad = findall(c -> c isa Real && (c < -1.0 || c > 1.0), centerm)
         if !isempty(bad)
             @warn "center=$(centerm) with range_unit=:standard, but :standard means a BOX " *
-                  "FRACTION in [0,1] — component(s) $(bad) look like code units. This selects " *
+                  "FRACTION in [0,1]. The component(s) $(bad) look like code units. This selects " *
                   "a region outside the box and usually yields an empty result. Divide by " *
                   "info.boxlen (center = pos ./ info.boxlen), or pass the centre in a physical " *
                   "unit with a matching range_unit (e.g. range_unit=:kpc)." maxlog=3

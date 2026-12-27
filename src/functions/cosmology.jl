@@ -323,8 +323,8 @@ array). Non-star sentinels (`birth = 0`) and birth times after the snapshot
 return `NaN`, so filter with `birth .< 0` (or `isfinite`). See also
 [`formation_time`](@ref).
 
-(Note: via `getvar(particles, :zform)` these `NaN`s become `0` — getvar maps all
-`NaN`s to `0` — so there too, select stars with `birth .< 0`.)
+(Note: via `getvar(particles, :zform)` these `NaN`s become `0`, because getvar maps all
+`NaN`s to `0`, so there too, select stars with `birth .< 0`.)
 
 ```julia
 zf = formation_redshift(info, getvar(part, :birth))
@@ -352,7 +352,7 @@ formation_time(info::InfoType, birth::Real; unit::Symbol=:Gyr) = formation_time(
     critical_density(info::InfoType; unit=:g_cm3, z=redshift(info)) -> Float64
 
 Critical density at redshift `z`, `ρ_crit(z) = 3H(z)²/8πG`, with `H(z) = H0·E(a)` and the
-full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)` — the same value `cosmology(info).rho_crit_cgs`
+full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)`, the same value `cosmology(info).rho_crit_cgs`
 reports at the snapshot redshift.
 
 Note this is **not** `ρ̄_m/Ωm`. The mean matter density scales exactly as `(1+z)³` whatever
@@ -447,7 +447,7 @@ The **age of the universe** at scale factor `a`, for this run's own cosmology. A
 or any array, and is vectorised over it.
 
 [`gettime`](@ref) answers for the snapshot; this answers for any epoch, which is what tracking
-across a set of outputs needs — a catalogue-only output tells you its `a`, and `a` alone is not
+across a set of outputs needs: a catalogue-only output tells you its `a`, and `a` alone is not
 a time. Use it with [`getgroups`](@ref)`(path, snap)`, whose result carries `aexp`.
 
 ```julia
@@ -470,7 +470,7 @@ end
 """
     lookback_time(info::InfoType, a; unit=:Gyr, from=1.0)
 
-Time elapsed **between** scale factor `a` and `from` — by default `from = 1.0`, i.e. the
+Time elapsed **between** scale factor `a` and `from`, by default `from = 1.0`, i.e. the
 standard lookback time from the present day. Pass `from = info.aexp` to measure back from the
 snapshot instead. Scalar or array.
 
@@ -490,7 +490,7 @@ end
 """
     age_of_universe(info::InfoType; unit=:Gyr)
 
-The age of the universe **today** (`a = 1`) for this run's cosmology — `cosmic_time(info, 1)`.
+The age of the universe **today** (`a = 1`) for this run's cosmology, `cosmic_time(info, 1)`.
 
 A natural sanity check on a run's cosmological parameters, and one people otherwise compute by
 hand: a Planck-like ΛCDM gives ≈ 13.8 Gyr, so a value far from it means the parameters read

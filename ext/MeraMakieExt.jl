@@ -213,7 +213,7 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
     fig = Makie.Figure(; size=sz, fontsize=13, figure_padding=(16, 12, 10, 16),
                        backgroundcolor=:white)
     tag = q.sampled ? "  [coarse ≤ lvl $(q.lmax_used)]" : ""
-    Makie.Label(fig[0, 1:ncols], "Mera quicklook — output $(s.output)$(tag)";
+    Makie.Label(fig[0, 1:ncols], "Mera quicklook, output $(s.output)$(tag)";
                 fontsize=19, font=:bold, color=(:black, 0.85), padding=(0, 0, 8, 2))
     gpos(i) = (cld(i, ncols), mod1(i, ncols))                        # row-major fill of a tight grid
 
@@ -368,7 +368,7 @@ function Mera._plot_clumps(cat::Mera.ClumpCatalog; background=nothing, sizeby::S
             sizeby === :n_members ? [Float64(c.n_members) for c in cat.clumps] : mass
     smax = maximum(szval); ms = 6 .+ (max_markersize - 6) .* sqrt.(szval ./ (smax > 0 ? smax : 1))
     fig = Makie.Figure(; size=size, fontsize=13)
-    ax = Makie.Axis(fig[1, 1]; title="ClumpCatalog — $(cat.nclumps) clumps", xlabel="x [$(pu)]",
+    ax = Makie.Axis(fig[1, 1]; title="ClumpCatalog, $(cat.nclumps) clumps", xlabel="x [$(pu)]",
                     ylabel="y [$(pu)]", aspect=Makie.DataAspect())
     if background !== nothing                                    # overlay on a projection (e.g. Σ)
         bg = first(values(background.maps))
@@ -498,7 +498,7 @@ function Mera._plot_overview(gas::Mera.HydroDataType; size=(960, 720))
     nH = Mera.getvar(gas, :rho, :nH)
     T = (:p in cn || :u in cn) ? Mera.getvar(gas, :T) : nothing   # ideal-gas T when pressure/energy present
     fig = Makie.Figure(; size=size, fontsize=13)
-    Makie.Label(fig[0, 1:2], "Mera overview - hydro: $(n) cells, levels $(lmin)-$(lmax), " *
+    Makie.Label(fig[0, 1:2], "Mera overview, hydro: $(n) cells, levels $(lmin)-$(lmax), " *
                 "Mtot = $(round(sum(mass), sigdigits=4)) Msol"; fontsize=16, font=:bold)
     a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
@@ -523,7 +523,7 @@ function Mera._plot_overview(p::Mera.PartDataType; size=(960, 720))
     m = Mera.getvar(p, :mass, :Msol); x = Mera.getvar(p, :x, :kpc); y = Mera.getvar(p, :y, :kpc); v = Mera.getvar(p, :v, :km_s)
     fams = sort(unique(fam)); counts = [count(==(f), fam) for f in fams]
     fig = Makie.Figure(; size=size, fontsize=13)
-    Makie.Label(fig[0, 1:2], "Mera overview - particles: $(n), Mtot = $(round(sum(m), sigdigits=4)) Msol";
+    Makie.Label(fig[0, 1:2], "Mera overview, particles: $(n), Mtot = $(round(sum(m), sigdigits=4)) Msol";
                 fontsize=16, font=:bold)
     a1 = Makie.Axis(fig[1,1]; title="census (per family)", xlabel="family", ylabel="N", yscale=log10,
                     xticks=(Float64.(fams), string.(fams)))
@@ -551,21 +551,21 @@ function Mera._plot_overview(grav::Mera.GravDataType; size=(960, 720))
     amag = Mera.getvar(grav, :a_magnitude)     # |a| (code units)
     epot = Mera.getvar(grav, :epot)            # gravitational potential (code; negative = bound)
     fig = Makie.Figure(; size=size, fontsize=13)
-    Makie.Label(fig[0, 1:2], "Mera overview - gravity: $(n) cells, levels $(lmin)-$(lmax)"; fontsize=16, font=:bold)
+    Makie.Label(fig[0, 1:2], "Mera overview, gravity: $(n) cells, levels $(lmin)-$(lmax)"; fontsize=16, font=:bold)
     a1 = Makie.Axis(fig[1,1]; title="cells per level", xlabel="level", ylabel="N cells", yscale=log10, xticks=levs)
     Makie.barplot!(a1, levs[pop], cells[pop]; color=:steelblue)
     a2 = Makie.Axis(fig[1,2]; title="acceleration |a| (code)", xlabel="log10 |a|", ylabel="N", yscale=log10)
     c, h = _ov_hist1d(amag, nothing, 50; log=true); !isempty(c) && Makie.stairs!(a2, c, max.(h, 0.5); step=:center, color=:black)
     a3 = Makie.Axis(fig[2,1]; title="potential epot (code)", xlabel="epot", ylabel="N", yscale=log10)
     c2, h2 = _ov_hist1d(epot, nothing, 50); !isempty(c2) && Makie.stairs!(a3, c2, max.(h2, 0.5); step=:center, color=:black)
-    a4 = Makie.Axis(fig[2,2][1,1]; title="|a| - potential", xlabel="log10 |a| (code)", ylabel="epot (code)")
+    a4 = Makie.Axis(fig[2,2][1,1]; title="|a| and potential", xlabel="log10 |a| (code)", ylabel="epot (code)")
     xc, yc, H = _ov_hist2d(amag, epot, nothing, 60; log=(true, false)); hm = Makie.heatmap!(a4, xc, yc, _ov_loghm(H); colormap=:viridis)
     Makie.Colorbar(fig[2,2][1,2], hm; label="log10 N", width=10)
     return fig
 end
 
 Mera._plot_overview(d::Mera.DataSetType; kwargs...) =
-    error("overviewplot: no visual overview defined for $(typeof(d)) — supported: HydroDataType, GravDataType, PartDataType.")
+    error("overviewplot: no visual overview defined for $(typeof(d)). Supported: HydroDataType, GravDataType, PartDataType.")
 
 # ── benchmark_report figure (Mera.benchmarkplot) ─────────────────────────────────────────────
 # One picture for a whole benchmark run. Panels are added only for the stages that ran, so a

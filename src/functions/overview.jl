@@ -907,8 +907,8 @@ Visual statistics overview of a **loaded** object (needs a Makie backend: `using
   speed distribution.
 
 All panels use [`getvar`](@ref) (physical units, derived fields) and are computed in one pass over the
-cells/particles — the visual companion to [`amroverview`](@ref) / [`dataoverview`](@ref).
+cells/particles, the visual companion to [`amroverview`](@ref) / [`dataoverview`](@ref).
 """
 overviewplot(dataobject::DataSetType; kwargs...) = _plot_overview(dataobject; kwargs...)
 _plot_overview(dataobject; kwargs...) =
-    error("overviewplot needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("overviewplot needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")

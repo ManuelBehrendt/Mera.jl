@@ -115,12 +115,12 @@ function getvar()
     println("     -spherical acceleration components, gravity-")
     println(":ar_sphere, :aθ_sphere, :aϕ_sphere")
     println("----------------------------------------------------------------")
-    println(":cellsize is V^(1/3) — the side of the EQUAL-VOLUME CUBE, comparable to a")
+    println(":cellsize is V^(1/3), the side of the EQUAL-VOLUME CUBE, comparable to a")
     println("Cartesian grid spacing. A published Voronoi \"cell radius\" is usually the")
     println("sphere-equivalent (3V/4pi)^(1/3) = 0.62x this, not the same number.")
     println("----------------------------------------------------------------")
     println("Velocity-derived quantities are BOX-FRAME unless you pass vcenter=.")
-    println("center= sets the origin; vcenter= sets the frame — you need both.")
+    println("center= sets the origin, vcenter= sets the frame: you need both.")
     println("  v0 = bulk_velocity(halo)         # or vcenter=:auto")
     println("  getvar(halo, :lz; center=c, vcenter=v0)")
     println("----------------------------------------------------------------")
@@ -476,7 +476,7 @@ getvelocities(dataobject::DataSetType; unit::Symbol=:standard, kwargs...) =
 
 Map extent of a [`projection`](@ref) result in a physical `unit` (e.g. `:kpc`, `:pc`, `:Mpc`).
 
-The stored `proj.extent`/`proj.cextent` fields are in **code length** units — so when the map values
+The stored `proj.extent`/`proj.cextent` fields are in **code length** units, so when the map values
 are physical (e.g. surface density in `:Msol_pc2`) the plotting axes would otherwise be mismatched.
 This scales them: `getextent(proj, :kpc)` gives `[xmin,xmax,ymin,ymax]` in kpc. `center=true` returns
 the centre-relative extent (`proj.cextent`). Equivalent to `proj.extent .* proj.scale.<unit>`.

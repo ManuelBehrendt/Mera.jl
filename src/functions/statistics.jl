@@ -20,7 +20,7 @@ function _weighted_pdf(values::AbstractVector{<:Real}, weights::AbstractVector{<
     x  = float.(values[keep])
     ww = float.(weights[keep])
     isempty(x) && error(logbins ?
-        "pdf: no positive values to log-bin — use logbins=false for signed quantities " *
+        "pdf: no positive values to log-bin. Use logbins=false for signed quantities " *
         "(e.g. the potential :epot, velocities)." :
         "pdf: no finite, positively-weighted samples.")
     # the range by the rules of `profile`: a lower end of 0 or below becomes the smallest value on a log
@@ -128,7 +128,7 @@ end
     pdf(m::DataMapsType, var; weight=:area, norm=:density, logbins=true, bins=60, valrange=nothing)
 
 PDF of the pixel values of a projected 2D map `m.maps[var]` (a [`projection`](@ref) result).
-With `var=:sd` and the default area weighting this is the **column-density PDF (N-PDF)** — a
+With `var=:sd` and the default area weighting this is the **column-density PDF (N-PDF)**, a
 standard observational diagnostic. `weight` is `:area` (every pixel counts equally), `:value`
 (weight by the pixel value), or another map key `Symbol` in `m.maps` (weight pixel-by-pixel
 by that map). Other keywords are as for the cell/particle method.

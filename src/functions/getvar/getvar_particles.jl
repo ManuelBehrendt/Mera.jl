@@ -122,7 +122,7 @@ function get_data(dataobject::PartDataType,
         elseif i === :birth && (:aform in column_names) && !(:birth in column_names)
             throw(ArgumentError(
                 "getvar: this data stores the stellar formation SCALE FACTOR as :aform " *
-                "(GFM_StellarFormationTime), not the RAMSES super-conformal :birth — they are " *
+                "(GFM_StellarFormationTime), not the RAMSES super-conformal :birth. They are " *
                 "different quantities and must not be interchanged. Use getvar(:aform), or the " *
                 "derived getvar(:age, :Gyr) / getvar(:zform)."))
 
@@ -134,8 +134,8 @@ function get_data(dataobject::PartDataType,
                !(:u in column_names)
             throw(ArgumentError(
                 "getvar: :$i is derived from the specific internal energy :u, which this object " *
-                "does not carry. Reload including it — e.g. getparticles(info; vars=[:rho, :u, :ne]) " *
-                "— or omit `vars` to load every gas column. (:T also uses :ne for the μ correction; " *
+                "does not carry. Reload with it, e.g. getparticles(info; vars=[:rho, :u, :ne]), " *
+                "or leave out `vars` to load every gas column. (:T also uses :ne for the μ correction; " *
                 "without it a neutral-primordial μ ≈ 1.22 is assumed.)"))
 
         elseif i == :T || i == :Temp || i == :Temperature
@@ -246,8 +246,8 @@ function get_data(dataobject::PartDataType,
             throw(ArgumentError(
                 "getvar: :$i is derived from the net cooling rate :coolrate " *
                 "(GFM_CoolingRate), which this object does not carry. " *
-                (stored ? "Reload including it — e.g. getparticles(info; vars=[:rho, :u, :coolrate]) " *
-                          "— or omit `vars` to load every gas column." :
+                (stored ? "Reload with it, e.g. getparticles(info; vars=[:rho, :u, :coolrate]), " *
+                          "or leave out `vars` to load every gas column." :
                           "This snapshot does not store it, so reloading " *
                           "does not help; runs without a cooling module do not write it at all.")))
 
@@ -279,7 +279,7 @@ function get_data(dataobject::PartDataType,
         # dimensionless). :p is derived for particles, so β fetches it via getvar (not a raw column).
         elseif i == :bmag || i == :pmag || i == :beta || i == :v_alfven || i == :e_magnetic
             if !(:bx in column_names && :by in column_names && :bz in column_names)
-                error("getvar :$i needs the magnetic field :bx/:by/:bz — load an MHD gas snapshot " *
+                error("getvar :$i needs the magnetic field (:bx, :by, :bz). Load an MHD gas snapshot " *
                       "(e.g. an AREPO/IllustrisTNG run carrying a MagneticField dataset).")
             end
             selected_unit = getunit(dataobject, i, vars, units)
@@ -302,7 +302,7 @@ function get_data(dataobject::PartDataType,
         # v/√(cs²+v_A²) (fast), v/(cs·v_A/√(cs²+v_A²)) (slow); identical construction to the hydro path.
         elseif i == :mach_alfven || i == :mach_fast || i == :mach_slow
             if !(:bx in column_names && :by in column_names && :bz in column_names)
-                error("getvar :$i needs the magnetic field :bx/:by/:bz — load an MHD gas snapshot.")
+                error("getvar :$i needs the magnetic field (:bx, :by, :bz). Load an MHD gas snapshot.")
             end
             bmag = sqrt.(select(masked_data, :bx).^2 .+ select(masked_data, :by).^2 .+ select(masked_data, :bz).^2)
             rho = select(masked_data, :rho)
@@ -680,7 +680,7 @@ const _RAMSES_PARTICLE_FAMILY = Dict{Symbol,Int}(
 Boolean mask selecting a subset of particles, for use as the `mask=` argument of [`profile`](@ref),
 [`phase`](@ref) (and `projection`, `getvar`, …). `select` may be
 
-* a **named type** — `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`),
+* a **named type**: `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`),
   `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (gas tracer, family 0);
 * a **family code** `Int`, or a vector of codes (matched against the RAMSES `:family` column);
 * a **`NamedTuple`** combining `family` and/or `tag`, e.g. `(family=2,)`, `(tag=3,)`, `(family=2, tag=1)`.

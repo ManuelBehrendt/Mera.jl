@@ -59,7 +59,7 @@ const _HINT_LOCK  = ReentrantLock()   # reachable from threaded code (getvar, pr
 """
     hint_once(key::Symbol; verbose=true) -> Bool
 
-Internal. `true` the first time `key` is offered in this session, `false` afterwards — and
+Internal. `true` the first time `key` is offered in this session, `false` afterwards, and
 always `false` when output is off, either for this call (`verbose=false`) or globally
 (`verbose(false)`). Callers emit their message only when it returns true.
 """
@@ -253,7 +253,7 @@ sidecar() = println("sidecar_mode: ", sidecar_mode)
     output_mode(mode::Union{Bool,Nothing})
     output_mode()
 
-Master switch that sets **both** [`verbose`](@ref) and [`showprogress`](@ref) at once — so
+Master switch that sets **both** [`verbose`](@ref) and [`showprogress`](@ref) at once, so
 you don't toggle them separately. Same meaning as those: `output_mode(false)` silences all
 Mera text *and* progress bars globally, `output_mode(true)` forces both on, and
 `output_mode(nothing)` reverts both to each function's own `verbose=`/`show_progress=`

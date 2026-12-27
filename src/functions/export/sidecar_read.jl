@@ -141,7 +141,7 @@ end
 function _sc_snapshot_of(src)
     path = _sc_get(src, "simulation_path")
     out = _sc_get(src, "output")
-    name = path === nothing ? "?" : basename(rstrip(String(path), '/'))
+    name = path === nothing ? "?" : _folder_name(path)
     return out === nothing ? name : "$name/output_$(lpad(out, 5, '0'))"
 end
 

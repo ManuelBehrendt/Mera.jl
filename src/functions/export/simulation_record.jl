@@ -249,7 +249,7 @@ function simulationrecord(info::InfoType)
     d = OrderedDict{String,Any}(
         "schema" => SIMULATION_SCHEMA,
         "simulation" => OrderedDict{String,Any}(
-            "name" => isdefined(info, :path) ? basename(rstrip(info.path, '/')) : nothing,
+            "name" => isdefined(info, :path) ? _folder_name(info.path) : nothing,
             "path" => _defined(info, :path),
             "code" => _defined(info, :simcode),
             "compilation" => _compilation(info)),
@@ -343,7 +343,7 @@ function simulationrecord(path::AbstractString; outputs=nothing, verbose::Bool=t
         "namelist_changed_at" => changed,
         "output_list" => table)
     verbose && println("simulationrecord: ", length(outs), " output", length(outs) == 1 ? "" : "s",
-                       " of ", basename(rstrip(path, '/')))
+                       " of ", _folder_name(path))
     return rec
 end
 

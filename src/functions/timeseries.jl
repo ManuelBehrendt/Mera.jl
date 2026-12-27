@@ -11,7 +11,7 @@
     timeseries(path, reducer; kwargs...)
 
 Run `reducer` on every snapshot of a simulation and collect the results into a single
-table — one row per output, ordered by output number.
+table, one row per output, ordered by output number.
 
 `reducer` receives the loaded data object of one snapshot and returns either a scalar
 or a `NamedTuple`. The returned table always carries an `output` column and a `time`
@@ -20,7 +20,7 @@ additionally gets `redshift` and `aexp` columns). A scalar reducer value lands i
 column, a `NamedTuple` is expanded into one column per field.
 
 Snapshots are loaded **strictly one at a time** and released before the next, so memory
-stays bounded — suited to a laptop with limited RAM. Loading respects
+stays bounded, suited to a laptop with limited RAM. Loading respects
 `JULIA_NUM_THREADS` (cap it at 4 on a laptop); snapshots are processed sequentially.
 
 # Arguments
@@ -38,9 +38,9 @@ stays bounded — suited to a laptop with limited RAM. Loading respects
 - `loader = nothing` : custom `info -> data` to fully control loading (overrides
   `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
 - `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
-- `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader —
-  cutting the region is the main lever to reduce RAM per snapshot.
-- `time_unit::Symbol = :Myr` : unit for the `time` column — physical by default
+- `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader.
+  Cutting the region is the main lever to reduce RAM per snapshot.
+- `time_unit::Symbol = :Myr` : unit for the `time` column, physical by default
   (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological
   run also gets `redshift` and `aexp` columns automatically.
 - `verbose::Bool = true` : print per-snapshot progress.

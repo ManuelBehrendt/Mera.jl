@@ -49,7 +49,7 @@ end
 function run_single_reading_benchmark(path::String, output_number::Int, thread_info::Dict;
                                       runs::Int=3, lmax=missing, kwargs...)
     println("=" ^ 60)
-    println("MERA: reading RAMSES files Benchmark - Single Configuration")
+    println("Mera: benchmark of reading RAMSES files, one configuration")
     println("Compute threads: $(thread_info["compute_threads"])")
     println("GC threads: $(thread_info["gc_threads"])")
     println("Julia version: $(thread_info["julia_version"])")

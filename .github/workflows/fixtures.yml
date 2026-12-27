@@ -4,7 +4,7 @@ name: Fixtures
 # runners have no simulation data; this workflow supplies that data by downloading the public
 # fixtures published as release assets, so the reader -> getvar -> region -> projection chain and
 # the RAMSES reference solutions can be exercised on a runner too, not only on the maintainer's
-# laptop. For now it is started by hand (see `on:` below for why).
+# laptop.
 #
 # The fixtures live as assets on the `testdata-v2` tag, NOT in the git tree: Mera is a registered
 # package, so anything committed here would be downloaded by every Pkg.add("Mera") and would stay
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Skip the expensive `full` set unless this is the nightly run or a manual dispatch.
+      # Skip the expensive `full` set unless this is the weekly run or a manual dispatch.
       - name: Should this set run?
         id: gate
         run: |
@@ -66,14 +66,14 @@ jobs:
       - uses: julia-actions/julia-buildpkg@v1
         if: steps.gate.outputs.run == 'true'
 
-      # Cache the unpacked fixtures on the SHA256SUMS content: when the manifest changes the
-      # fixtures changed, so the key changes and they are re-fetched.
+      # Cache the unpacked fixtures. The release tag and the names of the fixtures stand in the fetch
+      # script, so a new release changes the key and the runner downloads the new data.
       - name: Cache fixtures
         if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: testdata/fixtures
-          key: fixtures-${{ matrix.set }}-${{ hashFiles('testdata/SHA256SUMS') }}
+          key: fixtures-${{ matrix.set }}-${{ hashFiles('testdata/fetch_fixtures.sh') }}
 
       - name: Fetch fixtures
         if: steps.gate.outputs.run == 'true'

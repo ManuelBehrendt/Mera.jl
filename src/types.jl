@@ -214,8 +214,8 @@ The current scale type, reachable as `info.scale` and as the `scale` field of ev
 object. Each field converts a code-unit value into that physical unit, e.g. `scale.kpc`.
 
 Identical to `ScalesType002` plus the `:nG` (nanogauss) magnetic unit. Versioned rather than
-extended in place so pre-existing mera/JLD2 files — which store the 133-field
-`ScalesType002` layout — still reconstruct; the JLD2 typemap upgrades them on load.
+extended in place so pre-existing mera/JLD2 files, which store the 133-field
+`ScalesType002` layout, still reconstruct; the JLD2 typemap upgrades them on load.
 """
 mutable struct ScalesType003
 # exported
@@ -989,7 +989,7 @@ end
 ```
 
 Sinks are written by RAMSES as a single CSV per output (`sink_NNNNN.csv`), not as one file per
-CPU like the AMR data — the catalogue is small and global. The file carries TWO header lines: the
+CPU like the AMR data: the catalogue is small and global. The file carries TWO header lines: the
 column names, and the dimensional formula of each column in terms of `m`, `l` and `t`
 (e.g. `l t**-1` for a velocity). Mera keeps those formulas in `used_descriptors[:units]` so the
 physical meaning of every column survives the read.
@@ -1099,34 +1099,34 @@ provenance is preserved in the `.info` field). `smallr`/`smallc` are hydro-only 
 set to 0 for RT.
 
 # Fields
-- `maps::SortedDict{Symbol,Array{Float64,2}}` — one 2D map per requested quantity, keyed by
+- `maps::SortedDict{Symbol,Array{Float64,2}}`: one 2D map per requested quantity, keyed by
   variable symbol (e.g. `:sd`, `:rho`, `:vx`, `:T`). For an intensive variable the map is the
   weighted average per pixel; for an extensive variable (`:sd`, and `:mass`/`:ekin`/`:etherm`/
   `:volume` under `mode=:sum`) it is the per-pixel column/sum. Access as `proj.maps[:sd]`.
-- `maps_unit::SortedDict{Symbol,Symbol}` — the physical unit of each map (e.g. `:Msol_pc2`,
+- `maps_unit::SortedDict{Symbol,Symbol}`: the physical unit of each map (e.g. `:Msol_pc2`,
   `:g_cm3`, `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
-- `maps_lmax::SortedDict` — **always empty.** A leftover field: both projection engines
+- `maps_lmax::SortedDict`: **always empty.** A leftover field: both projection engines
   create it and neither ever writes to it. Do not read a level from it.
-- `maps_weight::SortedDict{Symbol,Symbol}` — the weighting used per map: `:mass`, `:volume`, or
+- `maps_weight::SortedDict{Symbol,Symbol}`: the weighting used per map, `:mass`, `:volume`, or
   `:nothing` for the extensive `:sum`/`:sd` accumulations that carry no weighting.
-- `maps_mode::SortedDict{Symbol,Symbol}` — how each map was reduced: `:mass_weighted`,
+- `maps_mode::SortedDict{Symbol,Symbol}`: how each map was reduced, `:mass_weighted`,
   `:volume_weighted`, `:standard`, or `:sum`.
-- `lmax_projected::Real` — the maximum AMR level actually used in the projection.
-- `lmin::Int`, `lmax::Int` — the simulation's level range carried over for provenance.
-- `ranges::Array{Float64,1}` — the 6-element projected sub-box `[xmin,xmax,ymin,ymax,zmin,zmax]`
+- `lmax_projected::Real`: the maximum AMR level actually used in the projection.
+- `lmin::Int`, `lmax::Int`: the simulation's level range carried over for provenance.
+- `ranges::Array{Float64,1}`: the 6-element projected sub-box `[xmin,xmax,ymin,ymax,zmin,zmax]`
   in box-fraction units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices of this.)
-- `extent::Array{Float64,1}` — `[xmin,xmax,ymin,ymax]` of the map in **code length** units
+- `extent::Array{Float64,1}`: `[xmin,xmax,ymin,ymax]` of the map in **code length** units
   (multiply by `proj.scale.kpc` etc. for physical axes); the data-plane extent for plotting.
-- `cextent::Array{Float64,1}` — the same extent but **centred** on the chosen projection centre
+- `cextent::Array{Float64,1}`: the same extent but **centred** on the chosen projection centre
   (so the centre sits at 0); use for axes labelled relative to the centre.
-- `ratio::Float64` — pixel aspect ratio of the map (xspan/yspan).
-- `effres::Int` — the effective square resolution (pixels per side); `proj.res` aliases this.
-- `pixsize::Float64` — physical size of one pixel in **code length** units (× `scale` for kpc/pc).
-- `boxlen::Float64` — the simulation box length in code units.
-- `smallr::Float64`, `smallc::Float64` — hydro density/sound-speed floors (0 for RT projections).
-- `scale::ScalesType003` — unit-conversion factors (code↔physical) inherited from the dataset.
-- `info::InfoType` — the full simulation descriptor (provenance: output, paths, cosmology, …).
-- `los`, `up`, `cam_right`, `center::Vector{Float64}` — off-axis camera basis and centre; empty
+- `ratio::Float64`: pixel aspect ratio of the map (xspan/yspan).
+- `effres::Int`: the effective square resolution (pixels per side); `proj.res` aliases this.
+- `pixsize::Float64`: physical size of one pixel in **code length** units (× `scale` for kpc/pc).
+- `boxlen::Float64`: the simulation box length in code units.
+- `smallr::Float64`, `smallc::Float64`: hydro density/sound-speed floors (0 for RT projections).
+- `scale::ScalesType003`: unit-conversion factors (code↔physical) inherited from the dataset.
+- `info::InfoType`: the full simulation descriptor (provenance: output, paths, cosmology, …).
+- `los`, `up`, `cam_right`, `center::Vector{Float64}`: off-axis camera basis and centre; empty
   `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
 """
 mutable struct AMRMapsType <: DataMapsType
@@ -1182,32 +1182,32 @@ Mutable Struct: Contains the maps/units returned by a **particle** projection
 quantity onto the sky grid; provenance is preserved in the `.info` field.
 
 # Fields
-- `maps::SortedDict{Symbol,Array{Float64,2}}` — one 2D map per requested quantity, keyed by
+- `maps::SortedDict{Symbol,Array{Float64,2}}`: one 2D map per requested quantity, keyed by
   variable symbol (e.g. `:sd` surface density, `:vx`, `:age`). `:sd` is the column mass per
   pixel area; intensive variables are mass- or volume-weighted averages per pixel.
-- `maps_unit::SortedDict{Symbol,Symbol}` — the physical unit of each map (e.g. `:Msol_pc2`,
+- `maps_unit::SortedDict{Symbol,Symbol}`: the physical unit of each map (e.g. `:Msol_pc2`,
   `:km_s`, `:standard` for code units), keyed by the same symbols as `maps`.
-- `maps_lmax::SortedDict` — **always empty.** A leftover field that is created and never
+- `maps_lmax::SortedDict`: **always empty.** A leftover field that is created and never
   written, on this path as on the grid one.
-- `maps_mode::SortedDict{Symbol,Symbol}` — how each map was reduced: `:mass_weighted`,
+- `maps_mode::SortedDict{Symbol,Symbol}`: how each map was reduced, `:mass_weighted`,
   `:volume_weighted`, `:sph`, `:voronoi`, or `:sum` when `mode=:sum` was given. `weighting`
   picks the weight, `mode` picks a weighted mean against a per-pixel total.
-- `lmax_projected::Real` — the maximum grid level used.
-- `lmin::Int`, `lmax::Int` — the simulation's level range carried over for provenance.
-- `ref_time::Real` — the reference time (code units) used to convert birth times to ages for
+- `lmax_projected::Real`: the maximum grid level used.
+- `lmin::Int`, `lmax::Int`: the simulation's level range carried over for provenance.
+- `ref_time::Real`: the reference time (code units) used to convert birth times to ages for
   age-dependent quantities (e.g. `:age`); taken from `info.time` unless overridden.
-- `ranges::Array{Float64,1}` — the 6-element projected sub-box `[xmin,…,zmax]` in box-fraction
+- `ranges::Array{Float64,1}`: the 6-element projected sub-box `[xmin,…,zmax]` in box-fraction
   units `[0,1]`. (`proj.xrange`/`yrange`/`zrange` are accessor slices.)
-- `extent::Array{Float64,1}` — `[xmin,xmax,ymin,ymax]` of the map in **code length** units
+- `extent::Array{Float64,1}`: `[xmin,xmax,ymin,ymax]` of the map in **code length** units
   (× `proj.scale.kpc` etc. for physical axes).
-- `cextent::Array{Float64,1}` — the same extent **centred** on the projection centre.
-- `ratio::Float64` — pixel aspect ratio of the map (xspan/yspan).
-- `effres::Int` — effective square resolution (pixels per side); `proj.res` aliases this.
-- `pixsize::Float64` — physical size of one pixel in **code length** units (× `scale` for kpc/pc).
-- `boxlen::Float64` — the simulation box length in code units.
-- `scale::ScalesType003` — unit-conversion factors (code↔physical) inherited from the dataset.
-- `info::InfoType` — the full simulation descriptor (provenance).
-- `los`, `up`, `cam_right`, `center::Vector{Float64}` — off-axis camera basis and centre; empty
+- `cextent::Array{Float64,1}`: the same extent **centred** on the projection centre.
+- `ratio::Float64`: pixel aspect ratio of the map (xspan/yspan).
+- `effres::Int`: effective square resolution (pixels per side); `proj.res` aliases this.
+- `pixsize::Float64`: physical size of one pixel in **code length** units (× `scale` for kpc/pc).
+- `boxlen::Float64`: the simulation box length in code units.
+- `scale::ScalesType003`: unit-conversion factors (code↔physical) inherited from the dataset.
+- `info::InfoType`: the full simulation descriptor (provenance).
+- `los`, `up`, `cam_right`, `center::Vector{Float64}`: off-axis camera basis and centre; empty
   `Float64[]` for axis-aligned projections. `proj.direction` returns `:offaxis` when populated.
 """
 mutable struct PartMapsType <: DataMapsType

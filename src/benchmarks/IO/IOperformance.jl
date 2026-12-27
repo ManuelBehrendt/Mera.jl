@@ -237,7 +237,7 @@ end
     throughput_test(files; runs=1, N=5, levels=[1,2,4,8,16,24,32,48,64])
 
 Reads N files and measures the mean per-file (single-stream) read rate in MB/s
-per thread count — not summed aggregate bandwidth. Returns (samples, stats, elapsed).
+per thread count, not summed aggregate bandwidth. Returns (samples, stats, elapsed).
 """
 function throughput_test(files; runs=1, N=5,
                          levels=[1,2,4,8,16,24,32,48,64])
@@ -427,12 +427,12 @@ per-file **throughput** distribution, and file **open/close** time vs threads. N
 ```julia
 using Mera, CairoMakie
 res = run_benchmark("/path/to/output_00250/"; runs=20)   # benchmark your own data folder
-fig = plot_results(res)                                   # no download needed — built in
+fig = plot_results(res)                                   # no download needed, built in
 Makie.save("io_benchmark.png", fig)
 ```
 """
 plot_results(res; kwargs...) = _plot_io_benchmark(res; kwargs...)
 _plot_io_benchmark(res; kwargs...) =
-    error("plot_results needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("plot_results needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")
 
 

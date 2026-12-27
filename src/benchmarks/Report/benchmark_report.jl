@@ -277,7 +277,7 @@ function _write_report(io, path, output, info, files, bytes, fs,
     _fmt_bytes(Float64(Sys.total_memory())),
     isempty(fs.type) ? "unknown" : fs.type, fs.mount,
     VERSION, Threads.nthreads(), Threads.ngcthreads(), _mera_version(),
-    basename(rstrip(string(path), '/')), output, info.ncpu, info.levelmax,
+    _folder_name(path), output, info.ncpu, info.levelmax,
     ismissing(lmax) ? "" : "   (read capped at lmax=$(lmax))",
     length(files), _fmt_bytes(bytes))
     !isempty(fs.stripe) && println(io, "  Lustre stripe: ", fs.stripe)

@@ -125,7 +125,7 @@ end
 function _resolve_binsize(bs, info, axis::Symbol, axunit::Symbol, scale::Symbol)
     bs === nothing && return nothing
     if (bs isa Tuple || bs isa AbstractVector) && length(bs) == 2 && !(bs[2] isa Real)
-        scale === :log && throw(ArgumentError("a :log binsize is a dimensionless dex step — pass a scalar, not a (value,:unit) tuple"))
+        scale === :log && throw(ArgumentError("a :log binsize is a dimensionless dex step: pass a number, not a (value, :unit) tuple"))
         Float64(bs[1]) > 0 || throw(ArgumentError("binsize must be > 0 (got $(bs[1]))"))
         return Float64(bs[1]) * getunit(info, axis, axunit) / getunit(info, axis, Symbol(bs[2]))
     end
@@ -436,51 +436,51 @@ _wprov(weight) = weight isa AbstractVector ? :vector : weight
 **1D profile from 3D data.** Bin by `xvar` and reduce `yvar` (or the weight itself) per bin. Any
 `getvar` fields, for hydro / gravity / RT / particle data; the classic use is a radial profile with
 `xvar` a length (`:r_cylinder`, `:r_sphere`, `:z`, …) about a physical `center`. (Clumps expose only
-their own catalogue columns — they have no `:mass`/`:rho`/`:r_sphere` getvar field — so radial/mass
+their own catalogue columns (they have no `:mass`/`:rho`/`:r_sphere` getvar field), so radial/mass
 profiles are not available for clump data.)
 
-* `weight` — `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative**
+* `weight`: `:mass`, `:volume`, `:none` (equal weights), or any field; should be **non-negative**
   (negative summed weights make the weighted mean/std/quantiles ill-defined → `NaN`). Mass/volume
   weighting works for any data type that has that field (`:volume` is grid-only; particles use `:mass`).
-* `center`/`center_unit` — reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`).
+* `center`/`center_unit`: reference point and its unit (e.g. `center=[24,24,24], center_unit=:kpc`).
   `range_unit` is accepted as a back-compat alias of `center_unit`.
 * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is
-  `xunit`, **not** `center_unit`/`range_unit` — unlike the spatial `xrange` of `projection`). `xunit`/`unit`
+  `xunit`, **not** `center_unit`/`range_unit`, unlike the spatial `xrange` of `projection`). `xunit`/`unit`
   set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give
   each its own, and `unit` in the result is then a list in the order of the fields.
 * `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by
   default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and
   `unit` does the same.
-* `scale` — `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every
-  bin holds ~the same number of points — robust for sparse outer radii / noisy data). **`:log` is
+* `scale`: `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every
+  bin holds ~the same number of points, robust for sparse outer radii / noisy data). **`:log` is
   base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is
   clamped to the smallest positive value, and non-positive values are dropped with a warning
   (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless
   number, 0.1 = ten bins per decade), not a width in `xunit`.
-* `bootstrap=N` (>0) — also return **bootstrap confidence intervals** for the per-bin mean and median
+* `bootstrap=N` (>0): also return **bootstrap confidence intervals** for the per-bin mean and median
   by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default),
   `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed
   `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`.
-  Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife) — meant for modest counts.
-* `quantiles` — percentile levels for the per-bin weighted quantiles (default 16/50/84%).
-* `edges` — an explicit vector of bin edges (overrides `nbins`/`xrange`/`scale`); given in `xunit`.
-* `geometry` — `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`)
+  Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife), meant for modest counts.
+* `quantiles`: percentile levels for the per-bin weighted quantiles (default 16/50/84%).
+* `edges`: an explicit vector of bin edges (overrides `nbins`/`xrange`/`scale`); given in `xunit`.
+* `geometry`: `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`)
   adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density),
   in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
-* `cumulative` — `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
-* `normalize` — `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge`
+* `cumulative`: `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
+* `normalize`: `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge`
   (integral = 1).
-* `statistic` — a function applied per bin (called as `f(yview, wview)` if it accepts weights, else
+* `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else
   `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced
-in the same pass — the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`)
+in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`)
 with the order in `yvars`.
 
 Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single
 `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`,
 `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments
-`skewness` and `kurtosis` (**excess** kurtosis — 0 for a Gaussian). (`bootstrap` adds the CI fields.)
+`skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.)
 Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`,
 `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
 were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
@@ -547,9 +547,9 @@ _unit_of_map(m::DataMapsType, var::Symbol) = isdefined(m, :maps_unit) ? get(m.ma
 **1D profile from a projected 2D map** (a [`projection`](@ref) result). Bin the pixels of `m.maps[var]`
 by `xvar` and reduce per bin with the same statistics as the data method. `xvar` is
 
-* `:r` — image-plane radius from `center` (a surface-brightness / Σ(R) profile),
-* `:x` / `:y` — an image-plane coordinate, or
-* another map key — bin one map against another (any map vs any map).
+* `:r`: image-plane radius from `center` (a surface-brightness / Σ(R) profile),
+* `:x` / `:y`: an image-plane coordinate, or
+* another map key: bin one map against another (any map vs any map).
 
 `weight` is `:none`/`:area` (equal pixels) or another map key (e.g. `weight=:sd` for a column-weighted
 profile of `:vlos`). For the `:r`/`:x`/`:y` cases `center` (default: the map centre) is in `center_unit`
@@ -614,7 +614,7 @@ end
           cunit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
           mask=[false], verbose=true) -> NamedTuple
 
-**2D phase diagram** — the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted
+**2D phase diagram**: the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted
 density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`). With a third field
 `cvar`, also returns the per-bin weighted **mean** of `cvar`. `H[i,j]` is the total weight in
 x-bin `i`, y-bin `j`. Each axis scale is `:linear` or `:log`, and **`:log` is base 10** (edges
@@ -629,7 +629,7 @@ also returns a per-bin weighted `quantiles` array (`nbx × nby × length(quantil
 !!! warning "`H` is in `weight_unit`, which defaults to CODE UNITS"
     `weight_unit` is the unit the weight is summed in, and like every other `*unit` it defaults
     to `:standard` = code units. On a simulation whose code mass is not solar (e.g. 10¹⁰ M⊙/h)
-    a `weight=:mass` colour bar labelled "M⊙" is then wrong by that factor — 10.17 dex in one
+    a `weight=:mass` colour bar labelled "M⊙" is then wrong by that factor, 10.17 dex in one
     reported case. Pass the unit you want to plot in, and read it back from `.weight_unit`:
     ```julia
     ph = phase(gas, :rho, :T; xscale=:log, yscale=:log, weight_unit=:Msol)
@@ -685,7 +685,7 @@ end
 """
     phase(m::DataMapsType, xvar, yvar [, cvar]; weight=:none, nbins=(100,100), …) -> NamedTuple
 
-**2D phase diagram from a projected map** — bin two map variables against each other, weighted by
+**2D phase diagram from a projected map**: bin two map variables against each other, weighted by
 `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
 
 # Returns
@@ -812,18 +812,18 @@ end
                        thermal=false, mu=:auto, Tvar=:T_rt) -> NamedTuple
 
 **Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard
-deviation of each velocity `component` — the *rest-frame* dispersion (about the per-bin mean, so net
-rotation/streaming does NOT inflate it) — plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean.
+deviation of each velocity `component`, the *rest-frame* dispersion (about the per-bin mean, so net
+rotation/streaming does NOT inflate it), plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean.
 The default cylindrical triplet gives σ_R / σ_φ / σ_z (use `(:vr_sphere,:vθ_sphere,:vϕ_sphere)` for the
-spherical decomposition). Each σ is exactly the `std` of [`profile`](@ref) on that component — this is a
+spherical decomposition). Each σ is exactly the `std` of [`profile`](@ref) on that component. This is a
 convenience wrapper; see the profiles tutorial for the manual recipe.
 
 Returns `x` (bin centres), `edges`, `count`, `sigma` (total), `sigma_components` (`nbins × n`) and
-`mean_components` (`nbins × n`) with the `components` order, and `neff` (Kish — small ⇒ noisy σ).
+`mean_components` (`nbins × n`) with the `components` order, and `neff` (Kish, small ⇒ noisy σ).
 
-**Orbital anisotropy.** Pass the spherical triad — exactly
+**Orbital anisotropy.** Pass the spherical triad (exactly
 `(:vr_sphere, :vθ_sphere, :vϕ_sphere)`, with Greek letters, though the ASCII spellings
-`:vtheta_sphere` / `:vphi_sphere` are accepted — and the result also carries `sigma_r`,
+`:vtheta_sphere` / `:vphi_sphere` are accepted), and the result also carries `sigma_r`,
 `sigma_t = √(σ_θ² + σ_φ²)` and the anisotropy parameter `beta`:
 
 ```julia
@@ -839,7 +839,7 @@ would give a different quantity that still looks like a plausible β.
 !!! warning "β is blind to sign"
     It is built from variances, so it says *how anisotropic*, never *which way*. Inner-halo
     radial bias is feedback-driven outflow just as readily as it is infall. Read `beta`
-    together with the mean radial velocity in `mean_components` — that is what carries the sign.
+    together with the mean radial velocity in `mean_components`: that is what carries the sign.
 
 !!! warning "β depends on the aperture, and can change sign with it"
     The dispersion is taken about the mean of whatever region you bin over, so the **smoothing
@@ -850,8 +850,8 @@ would give a different quantity that still looks like a plausible β.
     | radial shells (this function) | 193.8 | 257.9 | **−0.190** | **−0.620** |
     | 13.7 ckpc/h cells, about each cell's own mean | ~39 | | **+0.438** | **+0.100** |
 
-    Opposite signs, both correct. A shell contains the full spread of large-scale motion —
-    orbiting substructure, rotation — which is tangentially biased; a small cell sees only
+    Opposite signs, both correct. A shell contains the full spread of large-scale motion
+    (orbiting substructure, rotation), which is tangentially biased; a small cell sees only
     local turbulence, which is radially biased because it is compressive. Use
     [`localdispersion`](@ref) for the small-scale variant.
 
@@ -861,7 +861,7 @@ would give a different quantity that still looks like a plausible β.
 
 !!! note "Dispersions need no rest frame; the means do"
     Subtracting a constant boost leaves a standard deviation unchanged, so `sigma`,
-    `sigma_components` and `beta` are the same in any frame — no `vcenter` is needed or
+    `sigma_components` and `beta` are the same in any frame: no `vcenter` is needed or
     accepted here. `mean_components` is *not*: for an object with bulk motion those means are
     box-frame. Get the frame from `bulk_velocity` and subtract it, or compute the means through
     [`getvar`](@ref) with `vcenter=`.
@@ -870,15 +870,15 @@ would give a different quantity that still looks like a plausible β.
 only. Set `thermal=true` to also fold in the gas thermal motion and report the quantity an observer
 measures as a line width. It adds, per bin:
 
-* `sigma_turb_1d = √(Σσ_i²/n)` — the **1-D** turbulent dispersion (the `sigma` field is the 3-D √(Σσ_i²));
-* `sigma_thermal = √(k_B⟨T⟩/(μ m_H))` — the 1-D thermal speed at mean molecular weight `mu`, from the
+* `sigma_turb_1d = √(Σσ_i²/n)`: the **1-D** turbulent dispersion (the `sigma` field is the 3-D √(Σσ_i²));
+* `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`: the 1-D thermal speed at mean molecular weight `mu`, from the
   mass-weighted ⟨T⟩. `mu=:auto` (default) follows `getvar(:mu)`: the per-cell value from the
   ionization state on an RT run, mass-weighted per bin, and the constant Mera's temperature scaling
   assumes on a run without RT. Give a number when the thermal speed should be that of an *observed
   tracer* rather than of the mean gas (`2.33` molecular, `1.0` atomic H, `0.6` ionized);
-* `sigma_total = √(sigma_turb_1d² + sigma_thermal²)` — the total (turbulent ⊕ thermal) 1-D dispersion;
-* `mach = sigma_turb_1d / ⟨c_s⟩` — the turbulent Mach number (⟨c_s⟩ the mass-weighted sound speed);
-* `cs`, `T`, `mu` — the per-bin mass-weighted sound speed / temperature and the `mu` used.
+* `sigma_total = √(sigma_turb_1d² + sigma_thermal²)`: the total (turbulent ⊕ thermal) 1-D dispersion;
+* `mach = sigma_turb_1d / ⟨c_s⟩`: the turbulent Mach number (⟨c_s⟩ the mass-weighted sound speed);
+* `cs`, `T`, `mu`: the per-bin mass-weighted sound speed / temperature and the `mu` used.
 
 `Tvar` selects the temperature field. The default `:T_rt` is the temperature computed with the local
 μ, which is the right one in ionized gas and is equal to `:T` to machine precision on a run without
@@ -890,7 +890,7 @@ per-radial-bin), see [`localdispersion`](@ref).
     This is the **3-D, per-bin** dispersion: all cells in a radial bin, variance of the velocity
     *component* about the **single per-bin mean**. The bin-mean rotation/streaming is removed, but a
     velocity **gradient across the bin** (e.g. the rotation curve varying over the annulus width, a
-    warp, or vertical structure binned only in radius) is *not* — by the law of total variance
+    warp, or vertical structure binned only in radius) is *not*: by the law of total variance
     `σ²_bin = ⟨σ²_local⟩ + Var[⟨v⟩_local]`, this σ also carries the intra-bin shear term, so it is an
     **upper bound** on the local random dispersion. Shrink the bins, or bin in 2-D/3-D
     ([`profile3d`](@ref)/[`phase`](@ref) in R and z or azimuth), to localise it.
@@ -899,7 +899,7 @@ per-radial-bin), see [`localdispersion`](@ref).
     map `projection(obj, :σlos)` and profile it (`profile(proj, :σlos; xvar=:r, weight=:sd)`). There σ = √(⟨v²⟩−⟨v⟩²) is taken about
     **each pixel's own mean** (the local bulk/rotation velocity is removed per pixel), so it is locally
     rest-frame; it still includes sub-pixel / along-the-line-of-sight ordered motion (beam smearing).
-    Note these two are also physically different quantities — a 3-D velocity *component* vs a projected
+    Note these two are also physically different quantities: a 3-D velocity *component* vs a projected
     line-of-sight dispersion.
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
@@ -1010,7 +1010,7 @@ end
                     center=[:bc], range_unit=:standard, mask=[false], min_cells_per_patch=20,
                     quantiles=[0.16,0.5,0.84]) -> NamedTuple
 
-**Local (patch-de-streamed) velocity dispersion — turbulent ⊕ thermal.** The TIGRESS/SILCC-style
+**Local (patch-de-streamed) velocity dispersion, turbulent ⊕ thermal.** The TIGRESS/SILCC-style
 turbulence measure: the field of view is tiled into square `patchsize` patches in the (x, y) plane,
 the **per-patch mass-weighted mean velocity is subtracted** from every cell (so bulk rotation, shear
 and spiral streaming on scales larger than `patchsize` are removed), and the residual dispersion is
@@ -1018,7 +1018,7 @@ the genuine small-scale turbulence below `patchsize`.
 
 This differs from [`velocitydispersion`](@ref), which removes the mean per *radial bin*: here the
 de-streaming is on a *spatial grid*, so it does not absorb non-circular streaming into "turbulence".
-Restrict the input first (e.g. [`shellregion`](@ref) to a solar annulus, and/or a midplane `mask`) —
+Restrict the input first (e.g. [`shellregion`](@ref) to a solar annulus, and/or a midplane `mask`):
 this returns **aggregate scalars over the whole supplied region**, not a radial profile.
 
 Per the supplied region it returns the mass-weighted aggregate:
@@ -1027,7 +1027,7 @@ Per the supplied region it returns the mass-weighted aggregate:
 * with `thermal=true`: `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`, `sigma_total = √(sigma_turb_1d²+sigma_thermal²)`;
 * `mach = sigma_turb_1d/⟨c_s⟩`, `anisotropy = sigma_z/σ_in-plane` (for a 3-component triplet, z last);
 * `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of σ_total / Mach /
-  anisotropy at `quantiles` (`sigma_total_q`, `mach_q`, `anisotropy_q`) — the physical region-to-region
+  anisotropy at `quantiles` (`sigma_total_q`, `mach_q`, `anisotropy_q`): the physical region-to-region
   scatter, suitable as error bars. Only patches with ≥ `min_cells_per_patch` cells enter the percentiles.
 
 `mu` is the tracer mean molecular weight in H-atom masses (`2.33` molecular, `1.0` atomic, `0.6` ionized).
@@ -1120,7 +1120,7 @@ end
     profiletimeseries(loadfn, outputs, xvar [, yvar]; field=nothing, time_unit=:Myr, kwargs...)
         -> NamedTuple
 
-**Stack a profile across snapshots** into a (`nbins` × `n_snapshots`) matrix — a radius-vs-time map
+**Stack a profile across snapshots** into a (`nbins` × `n_snapshots`) matrix, a radius-vs-time map
 (e.g. the evolution of a rotation/density/temperature profile). `loadfn(output)` returns a loaded
 data object for that snapshot, e.g. `out -> gethydro(getinfo(out, path), verbose=false)`. For each
 output, `profile(loadfn(output), xvar, yvar; kwargs...)` is computed and the field `field` (default
@@ -1131,7 +1131,7 @@ For a **vector `yvar`** (`[:rho, :T]`) the per-field statistics live under `pr.f
 pass `field=(:fieldname, :stat)` (e.g. `field=(:rho, :mean)`) to pick which field/statistic to stack;
 the default is the first field's `:mean`.
 
-Pass a **fixed radius axis** (`xrange`+`nbins` or explicit `edges`) so the columns align — otherwise
+Pass a **fixed radius axis** (`xrange`+`nbins` or explicit `edges`) so the columns align, otherwise
 the per-snapshot bin counts differ and an error is raised. Extra `kwargs` are forwarded to `profile`.
 
 Returns `x` (bin centres), `edges`, `t` (times in `time_unit`), `outputs`, `M` (`nbins` × `n_snap`
@@ -1164,7 +1164,7 @@ function profiletimeseries(loadfn, outputs, xvar::Symbol, yvar=nothing;
     end
     n = length(x)
     all(length(c) == n for c in cols) || throw(ArgumentError(
-        "profiles have differing bin counts across snapshots — fix the radius axis (pass xrange+nbins or edges)"))
+        "profiles have differing bin counts across snapshots. Fix the radius axis: pass xrange and nbins, or edges"))
     return (x=x, edges=edges, t=times, outputs=collect(outputs),
             M=reduce(hcat, cols), field=fldname, xvar=xvar, yvar=yvar)
 end
@@ -1223,7 +1223,7 @@ end
               zscale=:linear, xunit=:standard, yunit=:standard, zunit=:standard, cunit=:standard,
               center=[:bc], range_unit=:standard, normalize=:none, mask=[false]) -> NamedTuple
 
-**3D profile** — the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D
+**3D profile**: the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D
 generalization of [`phase`](@ref). `H[i,j,k]` is the total weight in the (i,j,k) cell, and
 `sum(H)` is the total weight (e.g. a ρ–T–Z mass cube). With a fourth field `cvar`, also returns
 the per-bin weighted **mean** of `cvar`. `normalize=:sum` adds `fraction = H/ΣH`; `:pdf` also adds
@@ -1234,7 +1234,7 @@ corresponding [`phase`](@ref).
 
 Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`pdf` if normalized),
 plus `weight`/`weight_unit`. As in [`phase`](@ref), `H` is the summed weight in `weight_unit`,
-which defaults to `:standard` = **code units** — pass e.g. `weight_unit=:Msol` to sum in solar
+which defaults to `:standard` = **code units**. Pass e.g. `weight_unit=:Msol` to sum in solar
 masses instead of relabelling afterwards.
 
 `xbinsize`, `ybinsize`, `zbinsize` set a bin width instead of a number of bins, in the axis unit

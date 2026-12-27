@@ -23,7 +23,7 @@ of surface-density projections: gas `x, y, z`, and with particles `stars` and `d
 `stars_x`, `stars_y`, `dm_x`, `dm_y` edge-on; a face-on magnetic-field map `bmag` on an MHD run and the
 ionised fraction `xHII` on an RT run; or `nothing`), `phase` (the ρ–T
 histogram, or `nothing`), `budget` (a `NamedTuple` global snapshot
-budget — gas/stellar/DM mass and current SFR — or `nothing`), and `summary`
+budget (gas/stellar/DM mass and current SFR) or `nothing`), and `summary`
 (a `NamedTuple` of facts + estimates).
 """
 struct QuickLookResult
@@ -252,9 +252,9 @@ end
               verbose=true) -> QuickLookResult
 
 **A first impression of a simulation output.** Reads the header for instant facts (box,
-levels, finest cell, time/redshift, and the cell & particle census) and — unless `read=false` — does a
+levels, finest cell, time/redshift, and the cell & particle census) and, unless `read=false`, does a
 single **budgeted** hydro read (only the coarse AMR levels when the full output would exceed `budget`
-cells), then builds surface-density projections along **each axis** (`.maps.x/.y/.z` — face-on plus the
+cells), then builds surface-density projections along **each axis** (`.maps.x/.y/.z`, face-on plus the
 two edge-on views), a ρ–T phase diagram, a **global snapshot budget** (gas / stellar / dark-matter mass
 and the current SFR), and prints a compact dashboard. On an **MHD run** it additionally reads the
 magnetic field and adds a face-on `|B|` map (`.maps.bmag`, μG) plus `|B|` and plasma-β ranges.
@@ -272,23 +272,23 @@ and progress is printed as it goes. `budget` and `lmax` reduce the cells taken f
 not the number of files opened; only a spatial range does that, by skipping the CPU domains that
 fall outside it (see `gethydro`'s `xrange`/`yrange`/`zrange`).
 
-* `budget` — the most cells to read. If the full output has more, only the levels that stay within it
+* `budget`: the most cells to read. If the full output has more, only the levels that stay within it
   are read (never fewer than the base grid) and the result is flagged `sampled=true` (labelled
   APPROXIMATE). The header of a RAMSES output gives the number of cells per level; for other codes
   it is estimated from the size of the files. `lmax` overrides the choice.
-* `read=false` — header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
-* `res` — pixel size of the quick map.
-* `datatypes` — which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are
+* `read=false`: header-only (sub-second): box, levels, finest cell, ncpu, fields, time/redshift.
+* `res`: pixel size of the quick map.
+* `datatypes`: which components to show, any subset of `[:hydro, :stars, :dm]` (default all that are
   present). `[:hydro]` reads gas only; `[:stars]` or `[:dm]` skip the gas read entirely (faster); the
   panels and census adapt to what was read.
-* `directions` — which projection axes, any subset of `[:z, :x, :y]` (`:z` = face-on for a disk in
+* `directions`: which projection axes, any subset of `[:z, :x, :y]` (`:z` = face-on for a disk in
   the xy-plane; `:x`, `:y` = the two edge-on views). Applies to the gas maps and to the stellar and
   dark-matter maps alike. Use `directions=[:z]` for a single, compact map per component.
   The face-on map keeps the bare key (`q.maps.stars`); edge-on views are `q.maps.stars_x` / `.stars_y`
   (and `dm_x` / `dm_y`).
-* RT — on a radiative-transfer run the temperature uses μ per cell from the tracked ionisation,
+* RT: on a radiative-transfer run the temperature uses μ per cell from the tracked ionisation,
   and the dashboard gives the ionised share of the gas mass (`summary.ionised_fraction`).
-* sinks — when the output has a sink catalogue, the dashboard gives their number and mass and the
+* sinks: when the output has a sink catalogue, the dashboard gives their number and mass and the
   plot marks them on the maps (`summary.sink_count`, `.sink_mass_Msol`, `.sink_pos_code`).
 * `particle_subsample`: for very large runs, read only this fraction of the particle files, e.g. `0.1`
   for every tenth one. That saves time and memory. The numbers of particles, their masses and the SFR
@@ -301,7 +301,7 @@ star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@r
 even when the hydro read is coarse. Returns a [`QuickLookResult`](@ref); figure/summary data is in
 `.maps`, `.phase`, `.budget`.
 
-For radial density profiles and any other composable cards, use [`report`](@ref) — the composable form
+For radial density profiles and any other composable cards, use [`report`](@ref), the composable form
 of this first look: `report(output)` runs a default card trio (map, phase, **radial profile**), and you
 can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot /
 JLD2 / file.
@@ -598,7 +598,7 @@ function _quicklook_print(s, t0)
         sub = g(:particle_subsample) !== nothing && s.particle_subsample < 1.0 ?
               "  ⚠ ×$(round(1/s.particle_subsample,digits=1)) subsample est." : ""
         gasp = get(s, :ngas_particles, 0) > 0 ? "gas $(s.ngas_particles) · " : ""
-        println("│ particles  : $(s.npart) total  —  $(gasp)stars $(s.nstars) · DM $(s.ndm)$(extra)$(sub)")
+        println("│ particles  : $(s.npart) total: $(gasp)stars $(s.nstars) · DM $(s.ndm)$(extra)$(sub)")
     end
     if g(:gas_mass_Msol) !== nothing               # gas (read)
         tag = s.sampled ? "  ⚠ coarse levels ≤ $(s.lmax_used) of $(s.levelmax)" : "  (full resolution)"
@@ -632,7 +632,7 @@ function _quicklook_print(s, t0)
                 (s.sink_count > 1 ? " (most massive $(show(s.sink_mass_max_Msol, Mu)))" : ""))
     end
     if all(k -> g(k) === nothing, (:gas_mass_Msol, :stellar_mass_Msol))
-        println("│ (header only — call quicklook(output) to read a sample)")
+        println("│ (header only, call quicklook(output) to read a sample)")
     end
     println("└─ $(_human_time(time() - t0)) ──────────────────────────────────")
 end
@@ -665,4 +665,4 @@ function quicklookplot(q::QuickLookResult; kwargs...)
     return _plot_quicklook(q; kwargs...)
 end
 _plot_quicklook(q; kwargs...) =
-    error("quicklookplot needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("quicklookplot needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")

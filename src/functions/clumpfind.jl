@@ -109,7 +109,7 @@ end
 
 Neighbour-search backend (pass as `backend=MortonGrid` to any finder). Like `CellLinkedList`, but the
 indexed points are visited in Morton (Z-order) order so spatially-near points are also near in the
-traversal — neighbour lookups then touch cache-resident coordinates and the access pattern is
+traversal: neighbour lookups then touch cache-resident coordinates and the access pattern is
 near-sequential (the locality an out-of-core path also needs). Produces exactly the same neighbour
 pairs as the `CellLinkedList`/`HashGrid` backends; only the traversal order, and hence speed on large
 selections, differs."""
@@ -681,7 +681,7 @@ end
 One node of a [`StructureTree`](@ref): `id`, `parent` (0 at a root), `children` (ids), an `is_leaf`
 flag, the `peak` field value in its subtree, the `base` level at which it forms (the saddle where it
 merges into its parent, or the threshold at a root), and member counts `n_self` (points it owns
-directly — nonzero only for leaves) and `n_subtree` (points in the whole subtree)."""
+directly, nonzero only for leaves) and `n_subtree` (points in the whole subtree)."""
 struct StructureNode
     id::Int
     parent::Int
@@ -799,7 +799,7 @@ function _make_points(obj::HydroPartType, field::Symbol; threshold::Real,
         !(:rho in propertynames(getfield(obj, :data).columns)) &&
         throw(ArgumentError("clumpfind on particles: field=:rho is a gas quantity and this object " *
                             "has no :rho column; use field=:mass (or another particle field) with a " *
-                            "matching threshold. Gas cells from AREPO/GADGET do carry :rho — load " *
+                            "matching threshold. Gas cells from AREPO/GADGET do carry :rho. Load " *
                             "them with getparticles(info; families=[0]) (and vars including :rho)."))
     f = getvar(obj, field, threshold_unit)
     pos = getvar(obj, [:x, :y, :z], pos_unit)
@@ -861,7 +861,7 @@ ThresholdFoF(field::Symbol=:rho; threshold::Real, linking_length::Real,
 Watershed finder: friends-of-friends for connectivity, then each connected group is split into
 density-descending basins (peaks separated by `peak_min_distance`), so touching cores are resolved
 along their saddles (DENMAX/SUBFIND-style). `persistence` (in `field` units) prunes shallow basins:
-a basin whose prominence — peak value minus the saddle at which it joins a deeper basin — is below
+a basin whose prominence (peak value minus the saddle at which it joins a deeper basin) is below
 `persistence` is merged into that deeper basin (topological contrast control, Rosolowsky & Leroy 2008
 `min_delta`). `persistence=0` keeps every local maximum (bare watershed)."""
 struct DensityWatershed <: AbstractFinder
@@ -906,7 +906,7 @@ GraphSegFinder(field::Symbol=:rho; threshold::Real, linking_length::Real, thresh
 
 """    HDBSCANFinder(field=:rho; threshold, linking_length, threshold_unit=:standard, min_cluster_size=5, min_samples=min_cluster_size, backend=CellLinkedList)
 
-Density-adaptive finder — a self-contained HDBSCAN\\* (Campello+2013; McInnes+2017): core distances
+Density-adaptive finder, a self-contained HDBSCAN\\* (Campello+2013; McInnes+2017): core distances
 from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning
 tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size`
 members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in
@@ -926,7 +926,7 @@ HDBSCANFinder(field::Symbol=:rho; threshold::Real, linking_length::Real, thresho
 
 6-D phase-space friends-of-friends (Rockstar-style; Behroozi+2013): points link only when within
 `linking_length_pos` in space **and** `linking_length_vel` (km/s) in velocity, so kinematically distinct
-populations that overlap spatially — streams, subhaloes, tidal debris — separate. Needs velocities (the
+populations that overlap spatially (streams, subhaloes, tidal debris) separate. Needs velocities (the
 finder loads them automatically)."""
 struct PhaseSpaceFoF <: AbstractFinder
     field::Symbol; threshold::Float64; linking_length::Float64; threshold_unit::Symbol
@@ -1056,7 +1056,7 @@ Abstract supertype of the criteria a candidate clump must satisfy to be kept.
 
 Validators passed to [`clumpfind`](@ref) combine as an AND: a clump survives only if it
 passes every one. Concrete subtypes include `MinMembers`, and membership tests such as
-unbinding are applied during the analysis while predicates are applied after — that order is
+unbinding are applied during the analysis while predicates are applied after: that order is
 enforced regardless of the order you list them in.
 """
 abstract type AbstractValidator end
@@ -1090,7 +1090,7 @@ struct MassAbove <: AbstractValidator; mass::Float64; end
 
 """    Custom(f)
 Keep clumps for which `f(clump)::Bool` is true (`clump` is the per-clump NamedTuple, with fields
-`n_members, mass, com, peak, radius` and — when bound — `e_kin, e_grav, alpha_vir, bound`).
+`n_members, mass, com, peak, radius` and, when bound, `e_kin, e_grav, alpha_vir, bound`).
 """
 struct Custom <: AbstractValidator; f::Function; end
 
@@ -1107,7 +1107,7 @@ end
 
 # per-clump predicate test (clump is the result NamedTuple). NaN/Inf alpha_vir ⇒ fails VirialBelow.
 _pass(p::VirialBelow, c) = haskey(c, :alpha_vir) ? (c.alpha_vir < p.alpha) :
-    throw(ArgumentError("VirialBelow needs `alpha_vir` — add a Bound(...) validator or boundedness=true"))
+    throw(ArgumentError("VirialBelow needs `alpha_vir`: add a Bound(...) validator or boundedness=true"))
 _pass(p::MassAbove, c)   = c.mass > p.mass
 _pass(p::Custom, c)      = p.f(c)::Bool
 
@@ -1127,7 +1127,7 @@ _pass(p::Custom, c)      = p.f(c)::Bool
 [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the
 field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`,
 centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the
-COM) — positions in `pos_unit`, mass in `mass_unit`.
+COM), positions in `pos_unit`, mass in `mass_unit`.
 
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
   (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
@@ -1151,13 +1151,13 @@ COM) — positions in `pos_unit`, mass in `mass_unit`.
 * `hierarchy=true` (for a [`Dendrogram`](@ref) finder) also returns the multi-scale merger tree in
   `cat.tree` (a [`StructureTree`](@ref)).
 * `max_threads` caps the threads used for the per-clump analysis (deterministic regardless of count).
-* `validators` — a **composable chain** of value-typed acceptance criteria
+* `validators`: a **composable chain** of value-typed acceptance criteria
   ([`MinMembers`](@ref), [`Bound`](@ref), [`VirialBelow`](@ref), [`MassAbove`](@ref), [`Custom`](@ref))
   that a clump must **all** satisfy (an AND). It is a clearer alternative to the boundedness kwargs:
   a [`Bound`](@ref) in the chain configures the boundedness pass (potential, iterative unbinding) and
   keeps only self-bound clumps; the predicate validators filter the catalog. A non-empty `validators`
   overrides `boundedness`/`bound_only`/`min_members`/`egrav`/`iterative_unbinding`. Membership-mutating
-  validators run during the analysis, predicates after — independent of the order listed.
+  validators run during the analysis, predicates after, independent of the order listed.
 
 ```julia
 gas = gethydro(getinfo(output, path))
@@ -1199,7 +1199,7 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
     # tidal truncation acts on substructure (sub-clumps); without it the request is a silent no-op and,
     # since no boundedness budget is built, `bargs` is `nothing` → a downstream merge would throw.
     tidal !== false && !substructure &&
-        throw(ArgumentError("tidal=$(repr(tidal)) truncates substructure — set substructure=true " *
+        throw(ArgumentError("tidal=$(repr(tidal)) truncates substructure, so set substructure=true " *
                             "(and pass `gravity` for tidal=:tensor)"))
     # the deblender runs on position-only sub-Points (no velocities), so a velocity-requiring finder
     # (PhaseSpaceFoF) cannot be used as `deblend=`; reject it rather than fail on empty velocity arrays.
@@ -1642,7 +1642,7 @@ end
 **2D connected-component** finder on a [`projection`](@ref) map. Pixels with `map[field] ≥ threshold`
 are grouped by `connectivity` (4 or 8). Per region it returns pixel count `n_members`, `mass`
 (area-integral `Σ value · pixel_area`, exact for a surface-density map), `com` (value-weighted
-centroid), `peak` & `peak_pos`, and `radius` — positions in the map's extent units.
+centroid), `peak` & `peak_pos`, and `radius`, positions in the map's extent units.
 """
 function clumpfind(mp::DataMapsType, field::Symbol; threshold::Real, connectivity::Int=8,
                    min_pixels::Int=1, deblend::Union{Bool,Symbol}=false, peak_min_distance::Real=3.0)
@@ -1690,12 +1690,12 @@ end
 Compare a found clump segmentation against a known ground truth, label-for-label over the same
 points. Returns `(; ari, completeness, purity, merit, n_found, n_true, n_points)`:
 
-* `ari` — **Adjusted Rand Index** (Hubert & Arabie 1985): 1 = perfect agreement, 0 = chance-level,
+* `ari`: **Adjusted Rand Index** (Hubert & Arabie 1985): 1 = perfect agreement, 0 = chance-level,
   can be slightly negative. The standard clustering-quality metric.
-* `completeness` — mass/count-weighted fraction of each *true* clump captured by its best-matching
+* `completeness`: mass/count-weighted fraction of each *true* clump captured by its best-matching
   found clump, averaged over true clumps (1 = every true clump is fully contained in one found clump).
-* `purity` — the same from the found side (1 = no found clump mixes two true clumps).
-* `merit` — mean bijective merit `Σ max_i n_ij²/(|found_i|·|true_j|)` (Srisawat+2013 "SUSSING"),
+* `purity`: the same from the found side (1 = no found clump mixes two true clumps).
+* `merit`: mean bijective merit `Σ max_i n_ij²/(|found_i|·|true_j|)` (Srisawat+2013 "SUSSING"),
   rewarding one-to-one matches.
 
 `background` (default `0`) is the label for unassigned points; those points are excluded from
@@ -1767,7 +1767,7 @@ end
         -> (mass, N)
 
 The clump mass function. Differential (default): histogram of clump masses into `nbins`
-(`scale=:log` ⇒ log-spaced bins) — returns `(bin_centres, counts)`. Cumulative
+(`scale=:log` ⇒ log-spaced bins). Returns `(bin_centres, counts)`. Cumulative
 (`cumulative=true`): returns `(sorted_mass, N(≥M))`.
 """
 function clump_massfunction(cat::ClumpCatalog; nbins::Int=20, scale::Symbol=:log,
@@ -1827,10 +1827,10 @@ end
 """
     clumptable(cat::ClumpCatalog) -> NamedTuple
 
-A columnar view of the catalog: a `NamedTuple` of equal-length vectors — `id`, `n_members`,
+A columnar view of the catalog, a `NamedTuple` of equal-length vectors (`id`, `n_members`,
 `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns
 (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts
-(`mass_gas`, `n_gas`, …). Drop straight into `DataFrame(clumptable(cat))` or `CSV.write`.
+(`mass_gas`, `n_gas`, …)). Drop straight into `DataFrame(clumptable(cat))` or `CSV.write`.
 """
 function clumptable(cat::ClumpCatalog)
     cs = cat.clumps
@@ -1862,7 +1862,7 @@ end
     save_clumps(filename, cat::ClumpCatalog; source=nothing, sidecar=true, anonymize=false,
                 note="", include_script=false) -> String
 
-Write a [`ClumpCatalog`](@ref) to `filename` as a JLD2 file (full fidelity — per-clump fields,
+Write a [`ClumpCatalog`](@ref) to `filename` as a JLD2 file (full fidelity: per-clump fields,
 boundedness, nested `subclumps`, the hierarchy `tree`, and `meta` are all preserved). A `.jld2`
 extension is appended if missing. Reload with [`load_clumps`](@ref). For a flat tabular export
 (CSV/DataFrame) use [`clumptable`](@ref) instead.
@@ -1925,11 +1925,11 @@ fig = clumpplot(cat; background=bg)
 ```
 """
 function clumpplot(cat::ClumpCatalog; kwargs...)
-    cat.nclumps == 0 && error("clumpplot: the catalog is empty (0 clumps) — nothing to plot.")
+    cat.nclumps == 0 && error("clumpplot: the catalog is empty (0 clumps), nothing to plot.")
     return _plot_clumps(cat; kwargs...)
 end
 _plot_clumps(cat; kwargs...) =
-    error("clumpplot needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("clumpplot needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")
 
 """
     massfunctionplot(cat::ClumpCatalog; cumulative=false, nbins=20, kwargs...) -> Makie.Figure
@@ -1948,4 +1948,4 @@ function massfunctionplot(cat::ClumpCatalog; kwargs...)
     return _plot_massfunction(cat; kwargs...)
 end
 _plot_massfunction(cat; kwargs...) =
-    error("massfunctionplot needs a Makie backend — load one first: `using CairoMakie` (or GLMakie).")
+    error("massfunctionplot needs a Makie backend. Load one first: `using CairoMakie` (or GLMakie).")

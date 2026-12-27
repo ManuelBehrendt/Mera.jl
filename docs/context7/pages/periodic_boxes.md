@@ -79,6 +79,10 @@ covering_grid(gas, [:rho], [:standard], lmax=6, center=[0., 0., 0.],
 `periodic` accepts `true` for all axes, or a per-axis form, because a RAMSES run can close some
 faces and leave others open.
 
+[`contamination`](@ref) is the one function that goes around the faces by itself, and only for a
+cosmological run. It has to find every boundary particle near an object, and such a run has a periodic
+box. `periodic=false` switches this off.
+
 ### Where it is not, yet
 
 These still assume a non-wrapping box. On a structure that touches a face they give an answer that

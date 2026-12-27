@@ -45,6 +45,10 @@ Two numbers make the check:
 - `distinct_masses`, the number of distinct high-resolution masses inside the radius. It must
   be 1. Anything else means a second family has entered.
 
+An object at a face of the box is checked across that face: the box of a cosmological run is
+periodic, so the particles at the opposite face are neighbours. With `getparticles(info, ...)` load the
+whole box for this, or call `contamination(info, halo_pos, r200; range_unit=:kpc)`, which reads what it needs.
+
 !!! tip "The haloes can be clean while the volume between them is not"
     On a two-protocluster zoom the nearest boundary particle sat at 2.85 and 2.35 R200c of the
     two haloes, both clean, while the inter-halo medium was contaminated. Statistics computed

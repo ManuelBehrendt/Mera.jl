@@ -58,7 +58,7 @@ function benchmark_levels(path::AbstractString, output::Int;
     mkpath(outdir)
 
     println("="^70)
-    println("Level sweep: ", basename(rstrip(string(path), '/')), " output ", output)
+    println("Level sweep: ", _folder_name(path), " output ", output)
     println("  levelmax  : ", info.levelmax)
     println("  levels    : ", join(lvls, ", "))
     println("  runs each : ", runs)

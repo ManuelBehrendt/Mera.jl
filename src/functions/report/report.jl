@@ -65,7 +65,7 @@ of a pixel, e.g. `[100., :pc]`). `pxsize` wins when both are given. `weight` is 
 line of sight is weighted by. With `:mass`, particles that carry a size of their own are smoothed over
 it, as in [`projection`](@ref); for particles `:sph` and `:voronoi` are possible as well. Because a card is built
 before the simulation is read, a `pxsize` cannot be converted to a pixel count until `report`
-runs — `estimate`/`preview` therefore resolve it against the box at that point.
+runs: `estimate`/`preview` therefore resolve it against the box at that point.
 """
 ProjectionCard(kind::Symbol, var::Symbol; unit::Symbol=:standard, weight::Symbol=:mass,
                res::Int=256, pxsize=nothing, direction::Symbol=:z, center=[:bc],
@@ -372,8 +372,8 @@ _resolve_cards(cards::AbstractVector) = isempty(cards) ? _default_cards() : coll
 
 Run a composable first-look [`ReportPlan`] and return a [`QuickReport`]. Each datatype is read
 **once** with the minimal variable set unioned across its cards (via [`getvar_requirements`](@ref)).
-`output` (the backend) is rendered immediately — `:ascii` prints a dashboard, `:jld2`/`:file`
-write the report — and the `QuickReport` is returned for re-rendering / re-analysis.
+`output` (the backend) is rendered immediately (`:ascii` prints a dashboard, `:jld2`/`:file`
+write the report), and the `QuickReport` is returned for re-rendering / re-analysis.
 
 ```julia
 report(1; path=sim, output=:ascii, cards=[
@@ -416,7 +416,7 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
         if c isa CombinedCard
             if !all(kind -> haskey(datas, _norm_dt(kind)), c.datatypes)
                 push!(results, ReportResultCard(c.label, :scalar, :combined, :skipped, nothing,
-                    (note="needs $(c.datatypes) — not all present", cost_s=0.0)))
+                    (note="needs $(c.datatypes), not all present", cost_s=0.0)))
                 continue
             end
             tc = time()

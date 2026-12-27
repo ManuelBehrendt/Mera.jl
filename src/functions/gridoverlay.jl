@@ -21,14 +21,14 @@ Cell-boundary line segments of the AMR cells **at one refinement `level`**, view
 The result is the 2-D **footprint** of that level's cells (collapsed along `direction`), so it
 suits **both** a projection and a slice:
 
-- **slice** — pass a thin `zrange` (the slice plane) → the exact in-plane cell grid there;
-- **projection** — use the full column → where that level's cells project to along the line of
+- **slice**: pass a thin `zrange` (the slice plane) → the exact in-plane cell grid there;
+- **projection**: use the full column → where that level's cells project to along the line of
   sight.
 
 (The two coincide when the refined region is a column-aligned box, and differ for irregular
 refinement.)
 
-**Off-axis** views work too: pass the same view keywords as [`projection`](@ref) — `los`/`up`,
+**Off-axis** views work too: pass the same view keywords as [`projection`](@ref), `los`/`up`,
 `inclination`/`azimuth` (or `theta`/`phi`, `position_angle`), `axis=:angmom`, or
 `direction=:faceon`/`:edgeon`. For a map made with `angmom_radius` or a `mask`, pass its own view,
 `los=p.los, up=p.up`. Each cell centre is projected through the camera basis and drawn
@@ -38,7 +38,7 @@ sub-region to keep the segment count manageable.
 
 Returns a NamedTuple: `segments` (a `Vector{NTuple{4,Float64}}` of `(x1,y1,x2,y2)` in the plane
 coordinates and `unit`), `extent` `[xmin,xmax,ymin,ymax]`, and the `level` used. Plot with
-`linesegments!` — or, after `using Makie`, the convenience `gridoverlay!(ax, go)`.
+`linesegments!`, or, after `using Makie`, the convenience `gridoverlay!(ax, go)`.
 
 ```julia
 p  = projection(gas, :sd)

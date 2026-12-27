@@ -32,7 +32,7 @@ function _sfr_star_mask(p::PartDataType)
     end
     error("sfr: this particle object has neither :birth (RAMSES) nor :aform (GADGET/AREPO), so " *
           "star particles cannot be identified. Load a snapshot that carries stellar formation " *
-          "times — e.g. getparticles(info; families=[4]) on a run with star formation.")
+          "times, e.g. getparticles(info; families=[4]) on a run with star formation.")
 end
 
 # Do these particles say when they formed? `:aform` is a scale factor in cosmological runs only.
@@ -104,7 +104,7 @@ function _sn_correct_mass!(p::PartDataType, massv::AbstractVector, mfield::Symbo
     eta_sn > 0.0 || return massv
     0.0 < eta_sn < 1.0 || error("sfr: eta_sn must be in (0,1) (got $eta_sn)")
     if mfield !== :mass
-        @warn "sfr: eta_sn ignored — an initial-mass field ($mfield) is already the birth mass" maxlog=1
+        @warn "sfr: eta_sn ignored, because an initial-mass field ($mfield) is already the birth mass" maxlog=1
         return massv
     end
     age = getvar(p, :age, :Myr)                            # age since formation, cosmology-correct
@@ -216,12 +216,12 @@ Star-formation rate from a **single snapshot**, from the star particles (`birth 
 cosmological birth times are converted to ages via `stellar_age`). Two complementary measures:
 
 * **Instantaneous (recent window).** For each look-back window `Δt` in `windows`,
-  `SFR(Δt) = M_*(age ≤ Δt) / Δt` — the standard observational "current SFR" (Hα ≈ 5–10 Myr,
+  `SFR(Δt) = M_*(age ≤ Δt) / Δt`, the standard observational "current SFR" (Hα ≈ 5–10 Myr,
   FUV ≈ 100 Myr). Returned in M⊙/yr.
 * **Lifetime mean.** total stellar mass / age of the oldest star, in M⊙/yr.
 
 `mass` selects the mass field; `:auto` (default) prefers a stored **initial-mass** column and
-falls back to current `:mass` — SFR should use the initial stellar mass (current mass is reduced
+falls back to current `:mass`. SFR should use the initial stellar mass (current mass is reduced
 by post-formation mass loss). Returns
 `(; windows, time_unit, sfr, sfr_mean, n_stars, stellar_mass_Msol, oldest_age, mass_field, eta_sn)`
 where `sfr` is the per-window vector aligned to `windows`. With no star particles every rate is `0.0`.
@@ -250,7 +250,7 @@ s.eta_sn                           # the SN mass-loss fraction applied (0.0 if n
     | Σ mass over all stars (the lifetime mean) | **+30.6 %** |
 
     So a history recomputed with `:minit` shifts a little at the young end and a lot at the old
-    end. That is physics, not a bug — `:mass` is the *present* mass, already reduced by
+    end. That is physics, not a bug: `:mass` is the *present* mass, already reduced by
     feedback and winds, and SFR is defined from the mass that actually formed.
 
     This became visible on GADGET/AREPO only once `GFM_InitialMass` was mapped to `:minit`;
@@ -292,9 +292,9 @@ end
 **Gas depletion time and star-formation efficiency per free-fall time.** Given a gas region and its
 star-formation rate `sfr_Msol_yr` [M⊙/yr], returns
 
-* `t_depl_Gyr = M_gas / SFR` — how long the present SFR would take to consume the gas;
-* `t_ff_mw_Myr` — the **mass-weighted mean free-fall time** `⟨√(3π/32Gρ)⟩` (per-cell `:freefall_time`);
-* `eps_ff = SFR · ⟨t_ff⟩ / M_gas` — the dimensionless star-formation efficiency *per free-fall time*
+* `t_depl_Gyr = M_gas / SFR`: how long the present SFR would take to consume the gas;
+* `t_ff_mw_Myr`: the **mass-weighted mean free-fall time** `⟨√(3π/32Gρ)⟩` (per-cell `:freefall_time`);
+* `eps_ff = SFR · ⟨t_ff⟩ / M_gas`: the dimensionless star-formation efficiency *per free-fall time*
   (Krumholz–McKee), typically ~0.01–0.1;
 * `M_gas_Msol`, `sfr`.
 

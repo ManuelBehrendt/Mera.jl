@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# fetch_fixtures.sh — make the public test fixtures available, wherever they already are.
+# fetch_fixtures.sh: make the public test fixtures available, wherever they already are.
 #
 # Resolution order (first hit wins, nothing is downloaded if the data is already present):
 #
-#   1. $MERA_TEST_DATA/RAMSES-PUBLIC          — an explicit override
-#   2. the maintainer's external drive         — /Volumes/FASTStorage/Simulations/Mera-Tests
-#   3. ./testdata/fixtures/RAMSES-PUBLIC       — inside this checkout (where downloads land)
-#   4. download from the GitHub release        — into (3)
+#   1. $MERA_TEST_DATA/RAMSES-PUBLIC          (an explicit override)
+#   2. the maintainer's external drive         (/Volumes/FASTStorage/Simulations/Mera-Tests)
+#   3. ./testdata/fixtures/RAMSES-PUBLIC       (inside this checkout, where downloads land)
+#   4. download from the GitHub release        (into 3)
 #
 # The script prints the resolved root as its LAST line, so a caller can do:
 #   export MERA_TEST_DATA="$(testdata/fetch_fixtures.sh --quiet)"

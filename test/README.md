@@ -1,13 +1,13 @@
 # The Mera test suite
 
 This page explains how the suite is organised, what each tier proves, and which simulation data
-backs which test — so that a reader (or a reviewer) can tell what has actually been verified
+backs which test, so that a reader (or a reviewer) can tell what has actually been verified
 without reading all of them.
 
 ## Quick start
 
 ```bash
-# 1. What everyone can run: no simulation data needed, five to ten minutes
+# 1. What everyone can run: no simulation data needed, about six minutes on a laptop
 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # 2. Same thing, forced (what CI runs on every push)
@@ -23,51 +23,54 @@ error and never a hang. `DATA_AVAILABLE` is true only when the maintainer's rese
 (`RAMSES/` under the data root) are present; the public simulations have their own flag,
 `PUBLIC_AVAILABLE`.
 
-Form 3 is run on one configuration: **Julia 1.13 on macOS (Apple Silicon)**, with the fixtures on
-an external drive. CI never runs it (`MERA_SMOKE_ONLY=1`), so a regression that appears only on
-Linux or Windows *with real data* would not be caught by either.
+Form 3 is run on one configuration: **Julia 1.13 on macOS (Apple Silicon)**, with the data on an
+external drive. GitHub Actions runs form 2 on Linux, macOS and Windows (`CI.yml`), and the tests of the
+public simulations on Linux (`fixtures.yml`). So a fault that shows only with the maintainer's research
+simulations, or only with real data on Windows, is found on no other machine.
 
-Measured on 2026-12-27 on the `master` branch, Julia 1.13 on an Apple M2 Pro:
+Measured for Mera 1.13.0, Julia 1.13 on an Apple M2 Pro:
 
 | run | tests that pass | wall time |
 |---|---|---|
-| no simulation data (form 1 or 2) | about 5900 | 5 min, one thread |
-| with the public simulations only (`download_testdata()`) | about 8000 | 9 min, one thread |
-| full local run, all data | about 12900 | 14 min, four threads |
+| no simulation data (form 1 or 2) | about 7300 | 6 min, one thread |
+| with the public simulations only (`download_testdata()`) | about 9400 | 11 min, one thread |
+| full local run, all data | about 14400 | 18 min, four threads |
 
-No test fails. Julia counts a skipped test (`@test_skip`) under "Broken": 20 without data, because
-their simulations are not there, and one in the full run.
+No test fails. Julia counts a skipped test (`@test_skip`) under "Broken": 24 without data and 8 with the
+public simulations, because their simulations are not there, and none in the full run.
 
 `MERA_SMOKE_ONLY=1` skips the data-backed tier, but several always-run files read whatever data they
 find, so the same tier takes longer on a machine where the simulations are mounted.
 
-So nearly half of the suite runs for anyone who clones the repository, and six tenths of it with the
-public simulations, which everyone can download. The first half deliberately includes every *analytic*
+So half of the suite runs for anyone who clones the repository, and two thirds of it with the public
+simulations, which everyone can download. The first half deliberately includes every *analytic*
 correctness oracle, see Tier 1 below.
 
 ## The three tiers
 
-### Tier 1 — data-free: analytic oracles, kernels and contracts
+### Tier 1, data-free: analytic oracles, kernels and contracts
 
 Runs everywhere, including CI on Julia 1.10 / 1.11 / 1.12 / 1.13 across Linux, macOS and Windows. These
-tests use **no simulation output**. They are not mocks: they build small synthetic datasets in
-memory (or synthetic HDF5 files on disk) whose correct answer is known in closed form, then check
+tests need **no simulation output** apart from a tiny one that comes with Mera
+(`assets/mini_ramses`, 512 cells and 64 particles). They are not mocks: they build small synthetic
+datasets in memory, or small files on disk, whose correct answer is known in closed form, then check
 the real code path against it.
 
 What "synthetic" means here, concretely:
 
-* **Analytic oracles** — a configuration whose answer is derivable on paper, so the test asserts a
+* **Analytic oracles**: a configuration whose answer is derivable on paper, so the test asserts a
   *value*, not a shape. Mass conservation under a partition; the surface integral ∮ρv·dA against
   the volume integral; weighted statistics against their closed-form result; Plummer / Hernquist /
   NFW profiles for the structure finder; Hill radii; ideal-gas temperature from ρ and p.
-* **Constructed data objects** — real `HydroDataType` / `PartDataType` / `GravDataType` objects
+* **Constructed data objects**: real `HydroDataType` / `PartDataType` / `GravDataType` objects
   assembled from arrays via `createscales`, with no simulation files involved. Used wherever the
   physics matters but the provenance of the numbers does not.
-* **Synthetic HDF5 fixtures** — small files written in each code's on-disk layout, so the reader
-  parses genuine bytes rather than a stubbed interface.
+* **Files written by hand**: small files in the layout of the simulation code, such as particle, clump
+  and sink files of RAMSES, so the reader parses genuine bytes rather than a stubbed interface. On the
+  `multicode` branch also the HDF5 files of the other codes.
 * **A file written by Mera 1.7** (`fixtures/mera_1.7/`, 512 cells and 64 particles): every reader of
   Mera files must take it and give the values that reading `assets/mini_ramses` gives today.
-* **Metamorphic properties** — no known answer needed, only that two routes to the same quantity
+* **Metamorphic properties**: no known answer needed, only that two routes to the same quantity
   agree (e.g. `getvar(q; mask=m) == getvar(q)[m]`, see `75_mask_equivalence_tests.jl`).
 
 Key files:
@@ -85,6 +88,11 @@ Key files:
 | `75_mask_equivalence_tests.jl` | masking commutes with per-cell evaluation, on every data type |
 | `82_loadall_tests.jl` | `loadall` and `@loadall` must return exactly what `getinfo` plus the getters do |
 | `45_sfr_tests.jl` | star-formation history: binning conserves mass at any bin width, SN mass-loss correction |
+| `102_old_mera_files_tests.jl` | every reader takes a file written by Mera 1.7 |
+| `104_documented_defaults_tests.jl` | the default values in the docstrings are those of the code |
+| `105_reader_particles_tests.jl`, `107_clump_files_tests.jl` | particle and clump files of every kind of run, written by hand |
+| `108_map_values_tests.jl` | map pixels against plain sums over particles and cells |
+| `110_si_cgs_units_tests.jl` | `:SI` and `:cgs` give what the names of their units give, in every function |
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 
@@ -119,7 +127,7 @@ Aqua.test_deps_compat(Mera, ignore=[:Dates, :LinearAlgebra, :Pkg, :Printf, :Rand
 `recursive=false` is the one to know about: ambiguities *introduced by a dependency* are not
 reported, only ambiguities among Mera's own methods.
 
-### Tier 2 — data-backed: integration against real RAMSES output
+### Tier 2, data-backed: integration against real RAMSES output
 
 Skipped unless the data root holds the maintainer's research simulations (`RAMSES/`). These are end-to-end tests:
 read a real simulation from disk, compute, and check against reference values or invariants.
@@ -136,7 +144,7 @@ RAMSES's own test configurations checked against the developers' published refer
 | `76_public_fixtures_tests.jl` | every public fixture against its oracle; the RAMSES reference solutions; baseline regression |
 | `77_sinks_tests.jl` | the sink reader, data-free (a hand-written catalogue IS the oracle) |
 
-### Tier 3 — optional extras
+### Tier 3, optional extras
 
 Guarded independently of Tier 2 so a machine with one dataset but not the other still runs what it
 can. On the `multicode` branch these are the validations on real data of other codes (AREPO, AGORA,
@@ -149,7 +157,7 @@ because the file was never loaded in CI).
 All live under `$MERA_TEST_DATA` (default `/Volumes/FASTStorage/Simulations/Mera-Tests`) and are
 declared in [`test_config.jl`](test_config.jl), which records for each one what it contains, the
 oracle it is asserted against, and any trap worth knowing. They fall into four classes by
-**provenance** — which matters, because it determines what a failure means.
+**provenance**, which matters, because it determines what a failure means.
 
 **Getting them.** Nothing needs configuring by hand: the fixtures are published as assets on the
 `testdata-v2` release. From Julia, `download_testdata()` fetches them and returns a directory that
@@ -161,7 +169,7 @@ works as `MERA_TEST_DATA`. From a shell, one script finds or fetches them.
 julia --project -e 'using Pkg; Pkg.test("Mera")'
 ```
 
-It resolves in this order and downloads only as a last resort — `$MERA_TEST_DATA`, then the
+It resolves in this order and downloads only as a last resort: `$MERA_TEST_DATA`, then the
 maintainer's external drive (override with `FIXTURE_EXTERNAL_ROOT`), then `testdata/fixtures/`
 inside this checkout, which is also where downloads land. A damaged download already stops on its
 own: `curl -f` fails on a bad response and gzip carries its own CRC, so there is no checksum file to
@@ -179,11 +187,11 @@ points at Mera. That is how the Strömgren oracle located a wrong mean molecular
 `getvar(:T, :K)`. The archive's own `README.md`, shipped with the data, sets this out in full
 under "Why these exist".
 
-### 1. Purpose-built public fixtures — generated from committed namelists
+### 1. Purpose-built public fixtures, generated from committed namelists
 
 The main tier. Each is a small RAMSES run produced from a namelist in
 [`../testdata/namelists/`](../testdata/README.md), so anyone with RAMSES can regenerate it from
-first principles. Each asserts an **analytic oracle** — something theory fixes independently of
+first principles. Each asserts an **analytic oracle**, something theory fixes independently of
 Mera, so a passing test means Mera measured the right physics, not merely a number it produced
 earlier.
 
@@ -197,6 +205,10 @@ earlier.
 | `sinks3d` | 2 | the sink catalogue (`sink_NNNNN.csv`) | one sink, mass grows 4 079 -> 110 973 between snapshots |
 | `legacy_particles3d` | 3 | the **legacy** `pversion=0` particle header (stable_17_09) | the ascii input file IS the oracle: 4x4x4 lattice, `m_i = 1e-3 * i` |
 | `sedov3d_amr_mera` | 7 | the mera-file (JLD2) path; no RAMSES needed | `loaddata` must reproduce `gethydro` exactly |
+| `sedov3d_bisection` | 7 | a box divided by bisection, not along the Hilbert curve | the RAMSES writer gives back the same files |
+| `dm_gas3d_bisection` | 1 | the same with gas, self-gravity and dark matter | 30 000 particles, none lost |
+| `sedov3d_iogroups` | 3 | output files in `group_GGGGG` folders | every reader finds the files of every rank |
+| `cosmo3d` | 1 | a cosmological run: gas, dark matter, self-gravity, AMR | 32 768 particles, expansion factor 0.1004 |
 
 ### 2. RAMSES's own test configurations, run unchanged
 
@@ -206,18 +218,18 @@ strongest tier in the suite, because the numbers being matched were published in
 
 | fixture | RAMSES test | reference quantities |
 |---|---|---|
-| `ramses_abc_flow` | `tests/mhd/abc-flow` | 22 — 3-D MHD, all six face-centred B components |
-| `ramses_rt_dirac` | `tests/rt/rt-dirac` | 25 — 3-D RT + MHD, incl. passive ionisation scalars |
-| `ramses_smbh_bondi` | `tests/sink/smbh-bondi` | 40 — Bondi accretion; **24 are `sink_*`** |
+| `ramses_abc_flow` | `tests/mhd/abc-flow` | 22: 3-D MHD, all six face-centred B components |
+| `ramses_rt_dirac` | `tests/rt/rt-dirac` | 25: 3-D RT + MHD, incl. passive ionisation scalars |
+| `ramses_smbh_bondi` | `tests/sink/smbh-bondi` | 40: Bondi accretion; **24 are `sink_*`** |
 
 Source: `github.com/ramses-organisation/ramses`, tag **2026.05**. The comparison uses RAMSES's own
-reduction from `tests/visu/visu_ramses.py :: check_solution` — snap values within 1e-14 of the mean
+reduction from `tests/visu/visu_ramses.py :: check_solution` (snap values within 1e-14 of the mean
 to the mean, `log10(|x|)` for density/pressure/total_energy/temperature and `|x|` otherwise, exact
-summation — at each test's own published tolerance. These three contribute 87 quantities; with
+summation) at each test's own published tolerance. These three contribute 87 quantities; with
 the 13 of `sedov3d_amr` (asserted in its own testset above) that is 100 checked 1:1.
 
 All of them are reproduced exactly, including nine of `smbh-bondi`'s that are published as
-bitwise `0.0` — the sink's velocity and spin, zero by symmetry. Those need care: `check_solution`
+bitwise `0.0`, the sink's velocity and spin, zero by symmetry. Those need care: `check_solution`
 zeroes such components below a threshold before summing, and that threshold is a flat absolute
 2e-14 rather than a fraction of the vector norm, because its normalisation branch tests
 `key.endswith("_x")` and these keys end in `lx`/`vx`. Porting it as a relative threshold leaves
@@ -231,14 +243,14 @@ in `test_config.jl`.
 
 | dataset | what it is | source |
 |---|---|---|
-| `yt_cosmo` | cosmological zoom, z ~ 0.143, H0 = 70.3, Om = 0.276, OL = 0.724 — the only cosmological run; exercises the cosmology accessors | yt project public sample (Turk et al. 2011) |
+| `yt_cosmo` | cosmological zoom, z ~ 0.143, H0 = 70.3, Om = 0.276, OL = 0.724; exercises the cosmology accessors at a low redshift | yt project public sample (Turk et al. 2011) |
 | `ramses_mhd_128` | 3-D MHD tube, constrained transport, no `hydro_file_descriptor` → exercises the nvar >= 11 MHD heuristic | <https://yt-project.org/data/ramses_mhd_128.tar.gz> |
 | `ramses_mhd_amr` | MHD on an AMR grid (levels 5-8), same no-descriptor path but non-uniform | <https://yt-project.org/data/ramses_mhd_amr.tar.gz> |
 
-### 4. Maintainer-local runs — being retired
+### 4. Maintainer-local runs
 
-The author's own RAMSES runs, not currently published. They predate the fixtures above and are
-progressively being replaced by them, because a reviewer cannot obtain them.
+The author's own RAMSES runs, which are not published. They are older than the fixtures above, and new
+tests use the public ones, because a reviewer cannot obtain these.
 
 | dataset | what it is | why it is still here |
 |---|---|---|
@@ -249,38 +261,40 @@ progressively being replaced by them, because a reviewer cannot obtain them.
 | `mlike` | gravity data | gravity reader / `getgravity` |
 | `manu_stable_2019` | stable disk with particles | particle physics on a settled system |
 | `rt_stromgren` | RAMSES-RT Strömgren sphere | superseded by `stromgren3d` |
+| `sinks3d_multi` | six sinks, placed so that each region shape selects a different subset | the selection of sinks on a real run; its namelist is in `testdata/namelists/` |
 | `timeseries_sedov3d` | 3-D Sedov, ~13 outputs, plus the same converted to mera `.jld2` | multi-snapshot `timeseries()` on both code paths |
 
 ## A note on unit scales
 
-Nine of the fifteen fixtures have `unit_l = unit_d = unit_t = 1`: `clumps3d`, `legacy_particles3d`,
-`mhdtube3d`, `ramses_abc_flow`, `sedov3d_amr`, `sedov3d_grav_part`, `sedov3d_bisection`,
-`dm_gas3d_bisection` and `sedov3d_iogroups`. That degeneracy is worth
+Ten of the fifteen fixtures have `unit_l = unit_d = unit_t = 1`: `clumps3d`, `legacy_particles3d`,
+`mhdtube3d`, `ramses_abc_flow`, `sedov3d_amr`, `sedov3d_amr_mera`, `sedov3d_grav_part`,
+`sedov3d_bisection`, `dm_gas3d_bisection` and `sedov3d_iogroups`. That degeneracy is worth
 naming, because a scale of 1 makes a unit-conversion bug invisible: every conversion is the
 identity, so a wrong factor and a right one agree.
 
-It is not fixable for four of them and does not need fixing for the corpus as a whole:
+It cannot be changed for some of them, and it does not need to be:
 
 - `ramses_abc_flow`, `sedov3d_amr` and `sedov3d_grav_part` take their units from RAMSES's own test
   configurations. Changing them would invalidate the published reference solutions, which is the
   entire point of those fixtures.
-- The remaining four fixtures carry real scales — `stromgren3d` and `ramses_smbh_bondi` in kpc,
-  `sinks3d` and `ramses_rt_dirac` in pc — and that is where the unit paths are actually exercised:
+- The other five fixtures carry real scales (`stromgren3d` and `ramses_smbh_bondi` in kpc, `sinks3d`
+  and `ramses_rt_dirac` in pc, `cosmo3d` in the units of a cosmological run), and that is where the
+  unit paths are actually exercised:
   - `unit_d`, `unit_l` and `unit_t` are themselves among the **published reference quantities**
     matched exactly for `rt-dirac` and `smbh-bondi`, so Mera reading a scale wrongly fails there;
   - the Strömgren oracle converts volumes to `:kpc3` and temperatures to Kelvin and then has to
     land on `r_S = 5.393 kpc` and `t_rec = 122.4 Myr`, values documented independently in the
     fixture's own namelist. A broken `scale.kpc3` or `scale.K` cannot reach them.
 
-So unit conversion is covered by construction rather than by a dedicated test, and by fixtures
-whose expected values come from outside this repository. Adding non-trivial units to the three
+Beside these, `02_unit_system.jl` and `110_si_cgs_units_tests.jl` test the unit conversion itself,
+with scales that are not 1. Adding non-trivial units to the three
 fixtures that are ours to change (`clumps3d`, `mhdtube3d`, `legacy_particles3d`) would broaden
 that, at the cost of re-running them and regenerating their baselines.
 
 ## Baselines: guarding against silent drift
 
 An analytic oracle catches a *wrong* answer. It does not catch an answer that is still inside
-tolerance but has quietly moved — a slope drifting 0.375 -> 0.361 across commits passes every
+tolerance but has quietly moved. A slope drifting 0.375 -> 0.361 across commits passes every
 `isapprox` and is invisible in a pass/fail line.
 
 So each oracle also writes what it **measured** next to what theory says, as a small CSV, and those
@@ -294,7 +308,7 @@ time,R_measured,R_powerlaw_fit,mass
 ```
 
 Numbers rather than plot images on purpose: they are dependency-free, a few KB, and **diffable**,
-which an image is not. Figures can be generated from them afterwards — see
+which an image is not. Figures can be generated from them afterwards, see
 [`../docs/make_timeseries_figures.jl`](../docs/make_timeseries_figures.jl).
 
 | variable | effect |
@@ -302,7 +316,7 @@ which an image is not. Figures can be generated from them afterwards — see
 | `MERA_UPDATE_BASELINES=1` | rewrite the baselines instead of comparing. Use only when a change is *intended*, and inspect the diff before committing |
 | `MERA_TEST_RESULTS` | where the freshly measured CSVs are written (default `test/results/`, gitignored). In CI this is what would be uploaded as an artifact |
 
-A missing baseline is reported, not failed — a new fixture does not break the suite before its
+A missing baseline is reported, not failed: a new fixture does not break the suite before its
 first baseline exists.
 
 ## Environment variables
@@ -311,17 +325,18 @@ first baseline exists.
 |---|---|
 | `MERA_TEST_DATA` | root of the simulation datasets. Tier 2 runs only when `RAMSES/` is under it; the public-fixture tests run when `RAMSES-PUBLIC/` is |
 | `MERA_SMOKE_ONLY=1` | force Tier-1-only, regardless of what data is present (this is what CI sets) |
-| `MERA_FOCUS=a.jl,b.jl` | run only the named test files, in isolation — for spot-checking one file |
+| `MERA_FOCUS=a.jl,b.jl` | run only the named test files, in isolation, for spot-checking one file |
 | `MERA_BUFFER_SIZE`, `MERA_LARGE_BUFFERS`, `MERA_CACHE_ENABLED` | exercise the IO layer's tuning paths |
 | `MERA_TEST_NOTIFICATIONS=true` | send one real message to the Zulip organisation and the mail address of your `~/.mera.toml`. Without it, the notification tests send to a small server inside the test process, and nothing leaves the computer |
-| `MERA_UPDATE_BASELINES=1` | rewrite the committed baselines instead of comparing — see [Baselines](#baselines-guarding-against-silent-drift) |
+| `MERA_UPDATE_BASELINES=1` | rewrite the committed baselines instead of comparing, see [Baselines](#baselines-guarding-against-silent-drift) |
 | `MERA_TEST_RESULTS` | where measured diagnostics are written (default `test/results/`, gitignored) |
 
 ## Coverage
 
-Coverage is measured on a full local run, not in CI — the RAMSES datasets are far too large for
-GitHub Actions — and uploaded to Codecov by `scripts/run_local_coverage.sh`. A CI-only coverage
-figure would describe Tier 1 alone and would understate the reader paths.
+The coverage of the whole suite is measured on the maintainer's machine, because the research
+simulations are far too large for GitHub Actions, and `scripts/run_local_coverage.sh` uploads it to
+Codecov (flag `local-full`). `CI.yml` uploads the coverage of the data-free tests alone (flag
+`ci-smoke`), which understates the reader paths.
 
 Note that line coverage overstates verification when fixtures are degenerate. The suite
 deliberately avoids one such trap: a fixture whose `scale.kpc == 1` cannot detect a dropped or
@@ -330,15 +345,15 @@ adding a test that asserts a *value* over one that asserts a shape.
 
 ## File numbering
 
-Files are numbered for a stable execution order, not by category, and the sequence has gaps. Most
-gaps on `master` (52, 57–61, 66, 72–73) are files that exist only on the `multicode` branch
-alongside the non-RAMSES readers. Numbers `46` and `47` are each used by two unrelated files, a
+The numbers only name the files, `runtests.jl` sets the order, and the sequence has gaps. The files 57
+to 61, 66, 72, 73 and 83 exist only on the `multicode` branch, next to the readers of the other codes.
+Some numbers are used by two unrelated files (46, 47 and 81, on `multicode` also 52 and 93 to 97), a
 historical accident with no meaning.
 
 ## Adding a test
 
 1. **Prefer Tier 1.** If the physics can be checked against a closed form or a metamorphic
-   property, it does not need simulation data — and then everyone can run it.
+   property, it does not need simulation data, and then everyone can run it.
 2. **Assert values, not shapes.** `length(result) == 25` passes for completely wrong numbers.
 3. **Do not build degenerate fixtures.** No unit scale should be exactly 1, and `boxlen ≠ 1`.
 4. Add the `include(...)` to [`runtests.jl`](runtests.jl) in the matching tier, with a one-line

@@ -251,7 +251,7 @@ If `up` is `nothing`, or (anti)parallel to `los`, the camera uses world +z as it
 down a box axis reproduce the matching `direction=` preset: `los=[0,0,1]` gives the same image
 orientation as `direction=:z`.
 
-`roll` (radians) rotates the image plane *about the line of sight* — i.e. it sets the
+`roll` (radians) rotates the image plane *about the line of sight*, i.e. it sets the
 orientation of the image on the "sky" (the astronomical position angle / camera roll).
 It leaves `w` unchanged and rotates `(right, up)` together, so it composes with any way of
 choosing `los`.
@@ -377,7 +377,7 @@ of the alternatives below (a second one raises an error, none is silently prefer
 in `angle_unit` (**`:deg`** by default, or `:rad`):
 
 1. explicit `los` 3-vector,
-2. **`inclination`/`azimuth`** — tilt the view away from a reference `axis` by `inclination`
+2. **`inclination`/`azimuth`**: tilt the view away from a reference `axis` by `inclination`
    (0 ⇒ looking straight down the axis, 90° ⇒ perpendicular to it) and rotate around the axis
    by `azimuth`. `axis` defaults to the box `:z`; use `:x`/`:y`/`:z`, a 3-vector, or `:angmom` (alias `:L`)
    (the object's angular momentum `L`, for disks). The reference axis is kept pointing "up".
@@ -608,7 +608,7 @@ end
 """
     offaxis_slice(dataobject, var [, unit]; <view & range kwargs>, res=256, pxsize=nothing)
 
-**Alias of [`slice`](@ref)** — kept so existing scripts keep working, and for when you want the
+**Alias of [`slice`](@ref)**, kept so existing scripts keep working, and for when you want the
 off-axis intent spelled out at the call site. `slice(obj, var; los=…/inclination=…/…)` dispatches
 here automatically whenever an off-axis view keyword is given, so the two are interchangeable and
 return the same `NamedTuple`.
@@ -1019,19 +1019,19 @@ about `center`. Omit `fov` (`fov=nothing`) to **auto-fit the galaxy**: the mass-
 (so the frame fits the object rather than chasing the few sparse outermost cells / a diffuse halo),
 capped so the selection stays inside the box. The aperture chooses how the sphere is framed:
 
-* `aperture=:circle` (default) — the sphere shows as a **circular aperture**; the rectangular
+* `aperture=:circle` (default): the sphere shows as a **circular aperture**; the rectangular
   frame's corners (beyond radius `fov`) are empty.
-* `aperture=:square` — a slightly larger sphere (radius `√2·fov`, enclosing the `±fov` square at
+* `aperture=:square`: a slightly larger sphere (radius `√2·fov`, enclosing the `±fov` square at
   every angle) is selected and each frame cropped to that square → a **full rectangular frame** with
   no circular aperture and no data dropped inside it.
 
 **Threading.** By default each frame's `projection` multithreads internally and the frames run
 sequentially. With `parallel_frames=true` the **frames** run concurrently (`Threads.@threads`) and
-each projection is single-threaded — this fills all cores when there are ≳ `nthreads()` frames and
+each projection is single-threaded: this fills all cores when there are ≳ `nthreads()` frames and
 is typically ~1.5–2× faster for an orbit movie (it runs that many projections at once, so it uses
 proportionally more transient memory; results are identical to round-off).
 
-Returns a `Vector` of map objects — one per angle — ready to montage or animate.
+Returns a `Vector` of map objects, one per angle, ready to montage or animate.
 
 `pxsize = [value, unit]` sets the pixel size instead of `res`. `verbose` is accepted for
 compatibility but has no effect: the frames are always made quietly.
@@ -1216,8 +1216,8 @@ end
     loadmap(filename; verbose=true) -> DataMapsType
 
 Load a projection result saved with [`savemap`](@ref) from a JLD2 file (the `.jld2`
-extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-trips — maps,
-units, geometry, camera basis, and `info` — ready to plot, re-project, or carry [`provenance`](@ref).
+extension is added if missing). The whole `AMRMapsType`/`PartMapsType` round-trips (maps,
+units, geometry, camera basis, and `info`), ready to plot, re-project, or carry [`provenance`](@ref).
 """
 function loadmap(filename::AbstractString; verbose::Bool=true)
     verbose = checkverbose(verbose)

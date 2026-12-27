@@ -44,7 +44,7 @@ _sidecar_info(x) = (hasproperty(x, :info) && getproperty(x, :info) isa InfoType)
 
 function _sidecar_simpath(path::AbstractString, anonymize::Bool)
     anonymize || return String(path)
-    parts = splitpath(rstrip(String(path), '/'))
+    parts = splitpath(String(path))
     return joinpath("...", parts[max(1, end - 1):end]...)
 end
 

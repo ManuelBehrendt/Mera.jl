@@ -27,11 +27,11 @@ function _region_corner_hint(shape::Symbol, center; shell::Bool=false, verbose::
     _center_is_corner(center) || return nothing
     call = shell ? "shellregion(:$(shape))" : "subregion(:$(shape))"
     hint(Symbol(shell ? "shellregion_" : "subregion_", shape),
-         "$(call) has no `center` — the region is placed at the box CORNER.",
-         "That is a valid region, but only the part inside the box is kept — a corner-placed",
-         "sphere keeps an octant — which is rarely the intent. Pass center=[:bc] for the box",
-         "centre, or center=[x, y, z] together with range_unit. A single 0.0 component is",
-         "fine; only an all-zero centre means \"none given\".";
+         "$(call) has no `center`, so the region is placed at the box CORNER.",
+         "That is a valid region, but only the part inside the box is kept: an eighth of a",
+         "sphere, for example. This is rarely the intent. Pass center=[:bc] for the box centre,",
+         "or center=[x, y, z] together with range_unit. A single 0.0 component is fine, only an",
+         "all-zero centre means \"none given\".";
          verbose=verbose)
     return nothing
 end
@@ -67,7 +67,7 @@ Supertype of the composable region value types passed to [`subregion`](@ref):
 `subregion(obj, region)` selects the cells it covers and, with `split=true`, attaches the
 per-cell inside-fraction. Regions compose with the boolean operators
 `∩` (intersection), `∪` (union), `\\` (difference) and `!`
-(complement) — e.g. `sphere(20) \\ cylinder(5, 30)` drills a cylindrical hole through a ball."""
+(complement), e.g. `sphere(20) \\ cylinder(5, 30)` drills a cylindrical hole through a ball."""
 abstract type AbstractRegion end
 
 """    sphere(radius; center=[:bc], range_unit=:kpc)
@@ -101,7 +101,7 @@ CylindricalShell(r_in::Real, r_out::Real, height::Real; axis=[0.,0.,1.], center=
 
 A cylinder of cylindrical `radius` spanning `±height` along `axis` (so `height` is the
 half-height, matching the existing `subregion(:cylinder)` convention). `axis` is the symmetry
-direction (any non-zero 3-vector, normalised internally) — e.g. a galaxy's spin vector for a
+direction (any non-zero 3-vector, normalised internally), e.g. a galaxy's spin vector for a
 tilted disk; the default `[0,0,1]` is the classic z-aligned cylinder."""
 struct Cylinder <: AbstractRegion
     radius::Float64; height::Float64; axis::Vector{Float64}; center::Vector{Any}; range_unit::Symbol
@@ -687,7 +687,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
             IndexedTables.select(data, :fraction) : nothing
     if prior !== nothing
         hint(:chained_split_region,
-             "this object was already split by a region — fractions are being combined.",
+             "this object was already split by a region, the fractions are being combined.",
              "f = f_previous * f_this is exact unless a cell straddles BOTH boundaries, where it",
              "approximates the overlap. For the joint cut, compose the regions instead:",
              "subregion(obj, region1 ∩ region2).";
@@ -850,7 +850,7 @@ Build a (composite) region with shared constructor defaults and named parts. Ins
 block, every `Sphere`/`Cuboid`/`Cylinder`/`SphericalShell`/`CylindricalShell` call that
 does not set `range_unit`/`center` itself receives the block's `unit`/`center`; explicit
 keywords always win. Assignments name intermediate parts; the block's last expression is
-the returned region — an ordinary [`AbstractRegion`](@ref) value, identical to writing
+the returned region, an ordinary [`AbstractRegion`](@ref) value, identical to writing
 the constructors out by hand.
 
 ```julia
