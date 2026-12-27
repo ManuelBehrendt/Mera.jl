@@ -281,23 +281,24 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    loaded with `xrange`, `yrange`, `zrange` that is narrower than two of the coarsest cells could
    miss cells. `getclumps(info, [names])` returned the first columns of the file under these names.
    `getvar(gas, [:cellsize, :volume], units)` gave a wrong volume, separate calls a right one.
-   `center_of_mass` of three or more objects in one list was wrong. So were maps of a squared
-   velocity such as `:vx2` in another unit, and particle maps of a density with `zrange` or `fov`,
-   or with `thickness` and a `center` outside the middle of the box. A unit was applied twice in
-   `getvar(gas, :vx2, :km2_s2)`, in maps of `:T_rt` in `:K` and in maps of an own field in the unit
-   it was registered with; `getvar(gas, :n_HII, :cm_3)` was far off. `loaddata` forgot the
-   composition: `:nH` and `:T` of an RT run with another X than 0.76, or after `setcomposition!`,
-   changed on the way through a Mera file. `:NH_cm2` counted all the mass as hydrogen (1/0.76 too
-   high). `stars=false` kept the stars of old cosmological outputs. `export_vtk` averaged wrongly
-   when `lmax` was two or more levels below the finest one. A map of a region cut with
-   `periodic=true` across a face held one end of it only, and the inverse of such a cuboid counted
-   cells twice. `sfr` lost the stars of the last time step when the last bin ended there; `sfr` and
-   `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial conditions 1/(1-`eta_sn`)
-   too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy. `timeseries(...;
-   mera_files=true)` ignored the region. `profile(gas, :r_sphere; unit=:Msol)` without a second
-   quantity stayed in code units. `axis=:angmom` without `inclination` showed the view along z.
-   `@where tbl :a > :b` returned an empty table. In `report`, cards for `:stars` or `:dm` took all
-   particles. `savemovie` mirrored the maps.
+   `center_of_mass` of three or more objects in one list was wrong. Gas maps of `:vr_cylinder` and
+   other cylindrical or spherical quantities ignored `data_center` and took `center`. So were maps
+   of a squared velocity such as `:vx2` in another unit, and particle maps of a density with
+   `zrange` or `fov`, or with `thickness` and a `center` outside the middle of the box. A unit was
+   applied twice in `getvar(gas, :vx2, :km2_s2)`, in maps of `:T_rt` in `:K` and in maps of an own
+   field in the unit it was registered with; `getvar(gas, :n_HII, :cm_3)` was far off. `loaddata`
+   forgot the composition: `:nH` and `:T` of an RT run with another X than 0.76, or after
+   `setcomposition!`, changed on the way through a Mera file. `:NH_cm2` counted all the mass as
+   hydrogen (1/0.76 too high). `stars=false` kept the stars of old cosmological outputs.
+   `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest one. A map of a
+   region cut with `periodic=true` across a face held one end of it only, and the inverse of such a
+   cuboid counted cells twice. `sfr` lost the stars of the last time step when the last bin ended
+   there; `sfr` and `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial conditions
+   1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy.
+   `timeseries(...; mera_files=true)` ignored the region. `profile(gas, :r_sphere; unit=:Msol)`
+   without a second quantity stayed in code units. `axis=:angmom` without `inclination` showed the
+   view along z. `@where tbl :a > :b` returned an empty table. In `report`, cards for `:stars` or
+   `:dm` took all particles. `savemovie` mirrored the maps.
 
 ## Write it so a person can read it
 
