@@ -5097,7 +5097,7 @@ The keywords of the grid method above apply, for the map grid, the region, the v
   * `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`, `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
   * `mode::Symbol = :standard`: the weighted mean per pixel; `:sum` adds up the particles, so `projection(part, :mass, :Msol; mode=:sum)` is a mass map (not with `:voronoi`).
-  * `:rho` of particles that carry no density is the mass over the volume behind the pixel: its area times the depth of the region, which `zrange`, `thickness` or `fov` set.
+  * `:rho` of particles that carry no density is `:sd` divided by the depth of the region, which `zrange`, `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region. Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with `thickness` has the same depth everywhere.
   * `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the orientation of `:faceon`/`:edgeon`.
   * `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about `center` (without one, about the middle of the box or of the ranges), moved along the line of sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no `depth`, `split`, `refine` or `nmax`.
   * `ref_time = info.time`: the time from which stellar ages are counted, in code units.

@@ -154,9 +154,11 @@ and the SFR **exact** even when the gas read is coarse.
 
 For runs where reading every particle is itself the cost, `particle_subsample` reads only that
 fraction of the particle CPU files, skipping whole files, which cuts I/O and peak memory together.
-RAMSES load-balances its domains to roughly equal particle counts, so this reads about that
-fraction of the particles; the census, masses and SFR are then scaled by `1/fraction` and flagged
-as approximate. The same `subsample` keyword exists on `getparticles`.
+The numbers of particles, their masses and the SFR are then scaled by `1/fraction` and marked as
+estimates. How good they are depends on the run. Each file holds one part of the box, and RAMSES
+shares out the work, which is mostly the number of cells, not of particles. With many files the
+estimate is useful. With few files it can be wrong by a large factor, for example when most stars sit
+in one of them. The same `subsample` keyword exists on `getparticles`.
 
 ```julia
 q_sub = quicklook(output; path=path, datatypes=[:stars], particle_subsample=0.25, verbose=false)
@@ -196,8 +198,8 @@ gone by an order of magnitude. So `nH` and `T` extrema from a budgeted read are 
 not estimates. Read at full resolution when you need the true extremes.
 
 Particle quantities behave like the mass rather than like the peaks, because particles are read in
-full. They only become approximate under `particle_subsample`, and then by roughly the sampling
-noise: the quarter-sample above estimated the star count about 9% high.
+full. They only become approximate under `particle_subsample`: the quarter-sample above estimated the star
+count about 9% high.
 
 The dashboard marks all of this: the read is flagged coarse, the gas mass is labelled
 mass-conserving, and the ranges say *peaks smoothed*. Each printed number carries how far to trust
@@ -224,9 +226,9 @@ So on a large run:
 call with ranges, or a `report` plan.
 
 A related question: can gas cells be subsampled the way particles can? Particles have a
-`subsample` keyword that skips whole CPU files, which is unbiased because RAMSES balances roughly
-equal particle counts per domain. Gas has no such switch, deliberately. Skipping files would make
-a map spatially incomplete, with holes where the skipped domains were. Coarsening the level
+`subsample` keyword that skips whole CPU files, for a quick estimate. Gas has no such switch,
+deliberately. Skipping files makes a map spatially incomplete, with holes where the skipped domains
+were. Coarsening the level
 instead keeps every part of the box and conserves mass. For gas, level is the right lever.
 
 ## Step 5: when `quicklook` is not enough
