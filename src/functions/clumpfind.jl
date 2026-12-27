@@ -229,9 +229,14 @@ function foreach_pair_within(ix::MortonGrid, ids, f!::F) where {F}
     return nothing
 end
 
+# The diagonal of the box around the points: no two of them are further apart
+_diagonal(x, y, z) = sqrt(sum(c -> abs2(maximum(c) - minimum(c)), (x, y, z)))
+
 # ---- 3D friends-of-friends: link points within `b` (pluggable neighbour index + union-find) -
 function _fof3d(x, y, z, b::Float64; backend::Type{<:AbstractNeighborIndex}=DEFAULT_BACKEND)
-    n = length(x); parent = collect(1:n)
+    n = length(x)
+    n > 0 && _diagonal(x, y, z) <= b && return ones(Int, n), 1     # one group, without visiting all pairs
+    parent = collect(1:n)
     ix = build_index(backend, x, y, z, b, 1:n)
     foreach_pair_within(ix, 1:n, (i, j, _d2) -> _uf_union!(parent, i, j))
     return _uf_labels(parent)
@@ -841,7 +846,10 @@ Supertype of the seven 3D structure-finding algorithms passed to [`clumpfind`](@
 [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref),
 [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref) and [`PersistenceFinder`](@ref). A finder is a typed
 parameter bundle (field, threshold, linking length, neighbour backend) that implements
-`_label(finder, points)`; extend it by adding a new subtype and `_label` method."""
+`_label(finder, points)`; extend it by adding a new subtype and `_label` method.
+
+The threshold counts in `threshold_unit`, code units by default. The linking length has no unit of its
+own: it counts in the `pos_unit` of [`clumpfind`](@ref), which is `:kpc` by default."""
 abstract type AbstractFinder end
 
 """    ThresholdFoF(field=:rho; threshold, linking_length, threshold_unit=:standard, backend=CellLinkedList)
@@ -1114,6 +1122,19 @@ _pass(p::Custom, c)      = p.f(c)::Bool
 # =====================================================================================
 #  3D: structure finding on hydro cells / particles above a field threshold
 # =====================================================================================
+
+# A linking length that reaches across the whole selection was mostly meant in another unit: in a run
+# without units a box of side 1 is 3e-22 kpc wide. The finders then compare every member with all others,
+# which takes very long. A few members that all lie together are nothing unusual.
+function _check_linking_length(linking_length, x, y, z, pos_unit)
+    n, width = length(x), _diagonal(x, y, z)
+    (n >= 1000 && linking_length >= width) || return
+    short(length) = "$(round(length, sigdigits=3)) $pos_unit"
+    hint(:linking_length_spans_selection, "the linking length of clumpfind reaches across the whole selection.",
+         "linking_length is $(short(linking_length)), and the $n selected members lie within $(short(width)).",
+         "It counts in `pos_unit`, which is :kpc by default. In a run without units use pos_unit=:standard.")
+end
+
 """
     clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:Msol,
               min_members=1, mask=[false], boundedness=false, bound_only=false,
@@ -1127,7 +1148,8 @@ _pass(p::Custom, c)      = p.f(c)::Bool
 [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the
 field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`,
 centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the
-COM), positions in `pos_unit`, mass in `mass_unit`.
+COM). All lengths are in `pos_unit`, those returned and the linking length of the finder; masses are in
+`mass_unit`. For a run without units use `pos_unit=:standard, mass_unit=:standard`, which are code units.
 
 * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm`
   (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy),
@@ -1219,6 +1241,7 @@ function clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit::Symbol=
             substructure=substructure, unbinding=iterative_unbinding, hierarchy=hierarchy,
             finder=nameof(typeof(finder)))
     isempty(P.idx) && return ClumpCatalog(0, NamedTuple[], meta)
+    _check_linking_length(finder.linking_length, P.x, P.y, P.z, pos_unit)
     xs, ys, zs, ms, fs, bargs = P.x, P.y, P.z, P.m, P.f, P.bargs
     if tidal === :tensor                                          # attach the gravity field for the tidal tensor
         gp = getvar(gravity, [:x, :y, :z], pos_unit)
@@ -1602,6 +1625,7 @@ function clumpfind(components::AbstractVector; linking_length::Real, pos_unit::S
             mass_unit=mass_unit, n_selected=length(ax), boundedness=boundedness,
             unbinding=iterative_unbinding)
     isempty(ax) && return ClumpCatalog(0, NamedTuple[], meta)
+    _check_linking_length(linking_length, ax, ay, az, pos_unit)
     bargs = need_b ? (mg=mg, vx=bvx, vy=bvy, vz=bvz, et=bet, em=bem, poscm=poscm, Gc=Gc,
                       egrav=egrav, direct_max=direct_max, eps2=(Float64(softening)*poscm)^2) : nothing
     labels, k = _fof3d(ax, ay, az, Float64(linking_length))

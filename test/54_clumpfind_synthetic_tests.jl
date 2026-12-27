@@ -53,6 +53,25 @@
         @test all(abs.(c1.com .- (0.25,0.25,0.5)) .< 0.03)
     end
 
+    @testset "a linking length in the wrong unit is pointed out" begin
+        function printed(f)
+            Mera.reset_hints()
+            mktemp() do file, io
+                redirect_stdout(f, io); flush(io); read(file, String)
+            end
+        end
+        wrong = "reaches across the whole selection"
+        @test !occursin(wrong, printed(() -> clumpfind(gas, fof())))
+        # 0.2 kpc, but the same box is only 1 pc wide: everything is within reach of everything
+        small = deepcopy(gas); small.info.scale.kpc /= 1000
+        for find in (o -> clumpfind(o, :rho; threshold=thr, linking_length=0.2),
+                     o -> clumpfind([(obj=o, field=:rho, threshold=thr, name=:gas)]; linking_length=0.2))
+            catalog = Ref{ClumpCatalog}()
+            @test occursin(wrong, printed(() -> catalog[] = find(small)))
+            @test length(catalog[]) == 1 && catalog[][1].n_members == count(>=(thr), getvar(gas, :rho))
+        end
+    end
+
     @testset "3-D: clumps overlapping in projection are separated by depth" begin
         # clump E (z=0.25) sits almost directly under the G1/G2 pair (z=0.75); they overlap
         # in the x-y projection (Δxy ≈ 0.02 kpc) but the 3-D finder separates them by z.
