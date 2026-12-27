@@ -1577,8 +1577,9 @@ end
         u   = Float32[100, 200, 400]; rho = Float32[0.5, 1.0, 2.0]; hsml = Float32[3, 4, 5]
         ne  = Float32[1.1, 0.5, 0.0]; nh = Float32[0.0, 0.5, 1.0]
 
-        function write_gadget2(fn, npart_file, blocks; format=1, swap=false, cooling=0,
-                               nfiles=1, npart_total=npart_file, masstable=mt,
+        # `cooling`, `stars` and `metals` are the header flags that announce optional blocks
+        function write_gadget2(fn, npart_file, blocks; format=1, swap=false, cooling=0, stars=0,
+                               metals=0, nfiles=1, npart_total=npart_file, masstable=mt,
                                time=1.0, z=0.0, om=0.0, ol=0.0)
             cv(x) = swap ? bswap(x) : x
             open(fn, "w") do io
@@ -1591,10 +1592,10 @@ end
                 end
                 h = IOBuffer(); w(x) = write(h, cv(x))
                 foreach(n -> w(Int32(n)), npart_file); foreach(m -> w(Float64(m)), masstable)
-                w(time); w(z); w(Int32(0)); w(Int32(0))                   # time, z, sfr, feedback
+                w(time); w(z); w(Int32(stars)); w(Int32(0))               # time, z, sfr, feedback
                 foreach(n -> w(UInt32(n)), npart_total)
                 w(Int32(cooling)); w(Int32(nfiles)); w(100.0); w(om); w(ol); w(1.0)
-                w(Int32(0)); w(Int32(0)); foreach(_ -> w(UInt32(0)), 1:6); w(Int32(0))
+                w(Int32(stars)); w(Int32(metals)); foreach(_ -> w(UInt32(0)), 1:6); w(Int32(0))
                 write(h, zeros(UInt8, 256 - position(h)))
                 record("HEAD", take!(h))
                 for (label, a) in blocks
@@ -1651,6 +1652,24 @@ end
         γ = 5/3; XH = 0.76; μ = 4 ./ (1 .+ 3XH .+ 4XH .* ne)            # :T uses the electron abundance
         @test getvar(g4, :T, :K) ≈ (γ - 1) .* u .* info4.scale.T_mu .* μ
 
+        # star formation adds SFR for the gas, AGE for the stars, Z for both and the potential
+        sfr = Float32[0, 2, 3]; born = Float32[0.2, 0.4]; z = Float32[0.01, 0.02, 0.03, 0.04, 0.05]
+        pot = Float32.(-1:-1:-7)
+        for format in (1, 2)
+            d = mktempdir()
+            write_gadget2(joinpath(d, "snapshot_003"), npart,
+                          Pair{String,Any}["POS" => pos, "VEL" => vel, "ID" => ids, "MASS" => mas,
+                           "U" => u, "RHO" => rho, "NE" => ne, "NH" => nh, "HSML" => hsml, "SFR" => sfr,
+                           "AGE" => born, "Z" => z, "POT" => pot];
+                          format, cooling=1, stars=1, metals=1, time=0.5, z=1.0, om=0.3, ol=0.7)
+            info = getinfo(3, d; verbose=false)
+            gas, star = (getparticles(info; families=[t], verbose=false) for t in (0, 4))
+            @test getvar(gas, :sfr) ≈ sfr && getvar(star, :aform) ≈ born
+            @test getvar(gas, :metallicity) ≈ z[1:3] && getvar(star, :metallicity) ≈ z[4:5]
+            # the file holds the potential in comoving coordinates, φ = φ_file / a
+            @test getvar(gas, :gpot) ≈ 2 .* pot[1:3] && getvar(star, :gpot) ≈ 2 .* pot[6:7]
+        end
+
         # a snapshot split over two files: snapshot_003.0 holds gas + DM, snapshot_003.1 the stars
         d5 = mkpath(joinpath(bdir, "f5"))
         write_gadget2(joinpath(d5, "snapshot_003.0"), [3, 2, 0, 0, 0, 0],
@@ -1668,6 +1687,14 @@ end
                       Pair{String,Any}["POS" => pos[:, 4:5], "VEL" => vel[:, 4:5], "ID" => ids[4:5]])
         dm = getparticles(getinfo(0, d6; verbose=false); verbose=false)
         @test getvar(dm, :mass) == [1.5, 1.5] && getvar(dm, :id) == [201, 202]
+
+        # an isolated run with more particles than one look at the positions reads: the box around
+        # its origin is found from pieces of the file
+        n7 = 5000; x7 = Float32.([1, 2, 3] .* 40 .* sin.(1:n7)')
+        write_gadget2(joinpath(mkpath(joinpath(bdir, "f7")), "snapshot_000"), [0, n7, 0, 0, 0, 0],
+                      Pair{String,Any}["POS" => x7, "VEL" => x7, "ID" => UInt32.(1:n7)]; swap=true)
+        far = getparticles(getinfo(0, joinpath(bdir, "f7"); verbose=false); verbose=false)
+        @test far.boxlen == 400 && getvar(far, :z; center=[:bc]) ≈ x7[3, :]
 
         # PartType5 in a cosmological binary run: SnapFormat 2 names a black hole block (BHMA),
         # SnapFormat 1 names nothing and type 5 is GADGET-2's boundary type
