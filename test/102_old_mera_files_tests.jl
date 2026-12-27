@@ -92,4 +92,28 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
         @test overview["hydro"]["memory"] == (1.0, "KB")
         @test overview["hydro"]["versions"]["merafile_version"] == 1.0
     end
+
+    # JLD2 stops at such a file with an error that does not name it, which is no help in a loop
+    @testset "a damaged file is named in the error" begin
+        dir = mktempdir(); file = joinpath(dir, "output_00002.jld2")
+        savedata(direct.hydro, dir; fmode=:write, verbose=false)
+        whole = read(file)
+        readers = (() -> loaddata(2, dir, :hydro; verbose=false), () -> infodata(2, dir; verbose=false),
+                   () -> viewdata(2, dir; verbose=false), () -> loadall(dir, 2; verbose=false),
+                   () -> upgrade_merafile(2, dir; verbose=false))
+        for (content, reason) in ((whole[1:end÷2], "EOFError"), (UInt8[], "EOFError"),
+                                  (vcat(whole[1:end÷2], zeros(UInt8, length(whole) - length(whole) ÷ 2)), "Invalid"))
+            write(file, content)
+            for read in readers
+                message = redirect_stderr(devnull) do                       # JLD2 warns about an empty file
+                    try read(); "" catch err sprint(showerror, err) end
+                end
+                @test occursin("cannot read $file, it may be cut off or damaged ($reason", message)
+            end
+        end
+        write(file, whole)
+        @test readers[1]().data == direct.hydro.data
+        @test_throws "$file holds no gravity data, only: hydro" loaddata(2, dir, :gravity; verbose=false)
+        @test_throws "there is no file $(joinpath(dir, "output_00003.jld2"))" infodata(3, dir; verbose=false)
+    end
 end

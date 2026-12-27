@@ -166,17 +166,10 @@ function loaddata(output::Int; path::String="./",
     ranges = prepranges(info, range_unit, verbose, xrange, yrange, zrange, center)
     #------------------
 
-    # get root-list with datatypes
-    f = jldopen(fpath)
-    froot = f.root_group
-    fkeys = keys(froot.written_links)
-    close(f)
-
-    # todo: check if request exists
     dlink = string(datatype) * "/data"
     
     # the structs of an older file are upgraded to the current ones
-    dataobject = JLD2.load(fpath, dlink; typemap=_file_typemap)
+    dataobject = _read_merafile(f -> JLD2.load(f, dlink; typemap=_file_typemap), fpath)
 
     # By default refresh constants/scale from the CURRENT Mera version (so an old file picks up the
     # current physical constants). This is the one part of load that is intentionally NOT byte-for-byte

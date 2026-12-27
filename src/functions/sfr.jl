@@ -35,6 +35,12 @@ function _sfr_star_mask(p::PartDataType)
           "times — e.g. getparticles(info; families=[4]) on a run with star formation.")
 end
 
+# Do these particles say when they formed? `:aform` is a scale factor in cosmological runs only.
+function _has_formation_times(p::PartDataType)
+    cols = propertynames(p.data.columns)
+    return :birth in cols || (:aform in cols && iscosmological(p.info))
+end
+
 # Physical cosmic formation time [Myr], for the star-history binning.
 function _sfr_formation_time_Myr(p::PartDataType)
     cols = propertynames(p.data.columns)

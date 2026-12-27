@@ -91,6 +91,31 @@
         @test getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false).part_info.age_sn * i.scale.Myr ≈ 10
     end
 
+    # AREPO and GADGET store the scale factor at which a star formed, `:aform`, negative for wind
+    @testset "formation as a scale factor (data-free)" begin
+        info  = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
+        parts = getparticles(info, verbose=false, show_progress=false)
+        info, n = parts.info, length(parts.data)
+        @test Mera._has_formation_times(parts)                              # RAMSES's :birth
+        parts.data = Mera.IndexedTables.select(parts.data, Mera.IndexedTables.Not(:birth))
+        @test !Mera._has_formation_times(parts)
+
+        aform = zeros(n); aform[1:4] = [0.4999, 0.495, 0.2, -0.3]
+        parts.data = Mera.IndexedTables.transform(parts.data, :aform => aform, :mass => ones(n), :family => fill(4, n))
+        @test !Mera._has_formation_times(parts)                             # no scale factor without cosmology
+        info.H0, info.omega_m, info.omega_l, info.omega_k, info.aexp = 70.0, 0.3, 0.7, 0.0, 0.5
+        @test Mera._has_formation_times(parts)
+        ages = age_from_aform(info, aform[1:3]; unit=:Myr)
+        @test ages[1] < 10 < ages[2] < 100 < ages[3]
+        now = sfr_snapshot(parts; windows=[10.0, 100.0])
+        @test now.n_stars == 3 && now.sfr ≈ [1, 2] .* info.scale.Msol ./ [1e7, 1e8]
+        census = Mera._quicklook_budget(1.0, parts)
+        @test (census.sfr10, census.sfr100) == (now.sfr[1], now.sfr[2])
+        t, s = sfr(parts; tbinsize=100.0)
+        @test sum(s) * 1e8 ≈ 3 * info.scale.Msol
+        @test t[1] ≈ cosmology(info).age_Gyr * 1000 - ages[3]
+    end
+
     if !DATA_AVAILABLE
         @warn "Skipping data-backed sfr tests - simulation data not available"
         @test_skip "Simulation data not available"

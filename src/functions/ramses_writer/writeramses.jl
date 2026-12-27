@@ -531,7 +531,7 @@ function upgrade_merafile(output::Integer, path::AbstractString;
                           simulation=nothing, parents::Bool=true, verbose::Bool=true)
     verbose = checkverbose(verbose)
     file = joinpath(path, "output_" * lpad(output, 5, '0') * ".jld2")
-    entries = isfile(file) ? Symbol.(jldopen(keys, file)) : Symbol[]
+    entries = isfile(file) ? Symbol.(_merafile_entries(file)) : Symbol[]
     stored = filter(in((:hydro, :gravity, :particles, :rt, :clumps, :sinks)), entries)
     upgraded = filter(in(stored), collect(Symbol, datatypes))
     isempty(upgraded) && error("[Mera]: no data found in $path for output $output")

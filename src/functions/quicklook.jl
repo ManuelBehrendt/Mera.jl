@@ -234,12 +234,8 @@ function _quicklook_budget(gas_mass_Msol, p; pscale::Real=1.0)
     p === nothing && return base
     star, dm = _star_dm_masks(p)
     m = getvar(p, :mass, :Msol)
-    # sfr_snapshot rebuilds birth masses from RAMSES's :birth column and an eta_sn from the run's
-    # namelist. Neither exists outside RAMSES, and asking for them turned quicklook into an error
-    # on every particle-based code. Masses and counts work everywhere, so report those and leave
-    # the star-formation rate empty when it cannot be computed.
-    cols = propertynames(getfield(p, :data).columns)
-    sm = (:birth in cols) ? sfr_snapshot(p; windows=[10.0, 100.0]) : nothing
+    # masses and counts work for every code, the star formation rate needs the formation times
+    sm = _has_formation_times(p) ? sfr_snapshot(p; windows=[10.0, 100.0]) : nothing
     return (gas_mass_Msol=gas_mass_Msol,
             stellar_mass_Msol=sum(m[star])*pscale, dm_mass_Msol=sum(m[dm])*pscale,
             n_stars=round(Int, count(star)*pscale), n_dm=round(Int, count(dm)*pscale),

@@ -23,8 +23,10 @@ _loadall_available(info::InfoType) = (hydro     = info.hydro,
                                       rt        = info.rt)
 
 # A Mera file may hold less than the simulation has.
-_loadall_available(merafile::AbstractString) =
-    jldopen(f -> NamedTuple(c => haskey(f, string(c)) for c in keys(_LOADALL_GETTERS)), merafile)
+function _loadall_available(merafile::AbstractString)
+    stored = _merafile_entries(merafile)
+    return NamedTuple(c => string(c) in stored for c in keys(_LOADALL_GETTERS))
+end
 
 # A converted snapshot is `output_NNNNN.jld2` in the folder; a RAMSES one is a directory.
 # Detecting it here means the same call works on either, which is the point: a script should

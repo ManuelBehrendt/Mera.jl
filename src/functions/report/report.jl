@@ -438,9 +438,9 @@ function report(plan::ReportPlan; output::Symbol=:ascii, budget_s=nothing, verbo
             push!(results, ReportResultCard(card_label(c), card_result_kind(c), dt, :skipped,
                 nothing, (note="no map of $dt data on its own", cost_s=0.0))); continue
         end
-        if c isa SFRCard && haskey(datas, dt) && !(:birth in propertynames(getfield(datas[dt], :data).columns))
+        if c isa SFRCard && haskey(datas, dt) && !_has_formation_times(datas[dt])
             push!(results, ReportResultCard(card_label(c), card_result_kind(c), dt, :skipped,
-                nothing, (note="the particles carry no birth times", cost_s=0.0))); continue
+                nothing, (note="the particles carry no formation times", cost_s=0.0))); continue
         end
         if !_card_var_available(info, c)
             push!(results, ReportResultCard(card_label(c), card_result_kind(c), dt, :skipped,
