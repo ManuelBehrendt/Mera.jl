@@ -23,11 +23,12 @@ Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`,
 
     The released 1.x line reads RAMSES only.
 
-The other readers are newer and narrower than the RAMSES one, and tested against synthetic fixtures
-rather than a broad range of real runs: see [how mature is each reader](multicode.md#How-mature-is-each-reader?)
-for what each one implements and how far it has been exercised. Widening that is mostly reader work
-rather than core work, because the analysis layer is code-blind, so
-[contributions and bug reports](multicode.md#Help-us-widen-this) move it forward quickly.
+The other readers are newer and narrower than the RAMSES one. They are tested with small files made to
+match each format and with a few real runs, not with a broad range of them.
+[Where we stand](multicode.md#Where-we-stand) lists what each one reads and what it was tested against.
+Widening that is mostly reader work rather than core work, because the analysis layer is code-blind, so
+[tests on your own simulation and bug reports](multicode.md#Testing-it-on-your-own-simulation) move it
+forward quickly.
 
 !!! tip "Need a feature for your research?"
     If your project needs an analysis method, a RAMSES variant or a reader for another code that

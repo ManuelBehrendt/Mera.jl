@@ -28,7 +28,7 @@ getgroups
 ```
 
 Coverage differs by code: only RAMSES writes gravity, RT and clumps to separate files, so
-only RAMSES has all six. See [how mature is each reader](../multicode.md#How-mature-is-each-reader?).
+only RAMSES has all six. See [Where we stand](../multicode.md#Where-we-stand).
 
 ## Code-specific entry points
 

@@ -93,9 +93,8 @@ direct columns, `getvar(gas, :xH2)` or `getvar(gas, :Np1)`, a `projection` of ei
 own descriptor-based `getvar` species; the canonical names are the shared vocabulary.
 
 A full **PDR** run (gow17 C/O chemistry + six-ray transfer) needs an implicit ODE solver, the
-stiff network overruns the forward-Euler solver, so the run is built against **CVODE** (SUNDIALS);
-the [Radiative transfer (PDR)](#Radiative-transfer-(PDR)) example below is one such run. Mera's
-reading of all 12 species and the 8 photon-group fields is independent of the solver.
+stiff network overruns the forward-Euler solver, so the run is built against **CVODE** (SUNDIALS).
+Mera's reading of all 12 species and the 8 photon-group fields is independent of the solver.
 
 **Particles** load through [`getparticles`](@ref) into a `PartDataType`, code-blind too: PLUTO
 Lagrangian particles, and the **GADGET HDF5** snapshot layout, written by GADGET, AREPO and GIZMO, with its

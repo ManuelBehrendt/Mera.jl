@@ -272,7 +272,7 @@ export MERA_QUIET=1
 - [`provenance`](@ref) reports the Mera version, output and simulation code behind a result,
   which is the first thing to include in a bug report.
 - Reader support differs by simulation code: see
-  [how mature is each reader](multicode.md#How-mature-is-each-reader?) before assuming a gap
+  [Where we stand](multicode.md#Where-we-stand) before assuming a gap
   is a bug.
 
 
