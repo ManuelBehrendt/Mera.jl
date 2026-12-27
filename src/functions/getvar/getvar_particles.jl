@@ -1,3 +1,11 @@
+# The equation of state of gas held as particles: the adiabatic index γ of the run and p/(ρu), which is
+# γ - 1. An isothermal run has γ = 1 and keeps the square of its sound speed in :u, so there p = ρu.
+# An object that does not know its index (Mera files of old versions) gets 5/3.
+function _gas_particle_eos(info)
+    γ = 1 <= info.gamma <= 3 ? info.gamma : 5/3
+    return γ, (γ == 1 ? 1.0 : γ - 1)
+end
+
 function get_data(dataobject::PartDataType,
                 vars::Array{Symbol,1},
                 units::Array{Symbol,1},
@@ -140,8 +148,8 @@ function get_data(dataobject::PartDataType,
             # branch assumes code units and multiplies by the unit itself — produced projected
             # temperature maps a factor `scale.K` (158.2 on IllustrisTNG) too hot, silently.
             selected_unit = getunit(dataobject, i, vars, units)
-            γ = 5/3; XH = 0.76
-            T_over_mu = (γ - 1) .* select(masked_data, :u) .*
+            _, factor = _gas_particle_eos(dataobject.info); XH = 0.76
+            T_over_mu = factor .* select(masked_data, :u) .*
                         (dataobject.info.scale.T_mu / dataobject.info.scale.K)
             if in(:ne, column_names)
                 ne = select(masked_data, :ne)
@@ -185,12 +193,14 @@ function get_data(dataobject::PartDataType,
         elseif i == :p || i == :pressure
             # ideal-gas pressure p = (γ-1)·ρ·u
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = (5/3 - 1) .* select(masked_data, :rho) .* select(masked_data, :u) .* selected_unit
+            _, factor = _gas_particle_eos(dataobject.info)
+            vars_dict[i] = factor .* select(masked_data, :rho) .* select(masked_data, :u) .* selected_unit
 
         elseif i == :cs || i == :sound_speed
             # adiabatic sound speed c_s = √(γ(γ-1)·u)
             selected_unit = getunit(dataobject, i, vars, units)
-            vars_dict[i] = sqrt.((5/3) * (5/3 - 1) .* select(masked_data, :u)) .* selected_unit
+            γ, factor = _gas_particle_eos(dataobject.info)
+            vars_dict[i] = sqrt.(γ * factor .* select(masked_data, :u)) .* selected_unit
 
         # --- radiative cooling: t_cool and the cooling length l_cool = c_s·t_cool -------------
         # AREPO/TNG write GFM_CoolingRate = Λ_net / n_H²  [erg cm³ s⁻¹] (Mera's :coolrate,
@@ -251,7 +261,8 @@ function get_data(dataobject::PartDataType,
             if i === :t_cool
                 vars_dict[i] = (t_s ./ sc.s) .* selected_unit
             else
-                cs_cgs = sqrt.((5/3) * (5/3 - 1) .* u) .* sc.cm_s
+                γ, factor = _gas_particle_eos(dataobject.info)
+                cs_cgs = sqrt.(γ * factor .* u) .* sc.cm_s
                 vars_dict[i] = ((cs_cgs .* t_s) ./ sc.cm) .* selected_unit
             end
 

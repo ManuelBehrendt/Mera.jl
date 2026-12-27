@@ -284,7 +284,7 @@ end
         rho, p = getvar(gas, :rho), getvar(gas, :p)
         x, y, z = getvar(gas, :x), getvar(gas, :y), getvar(gas, :z)
         mesh = (x=x, y=y, z=z, vx=getvar(gas, :vx), vy=getvar(gas, :vy), vz=getvar(gas, :vz), mass=getvar(gas, :mass),
-                rho=rho, u=p ./ (rho .* (5/3 - 1)), bx=fill(b[1], n), by=fill(b[2], n), bz=fill(b[3], n))
+                rho=rho, u=p ./ (rho .* (info.gamma - 1)), bx=fill(b[1], n), by=fill(b[2], n), bz=fill(b[3], n))
         dark = map(c -> fill(NaN, 10), mesh)
         dark = merge(dark, (x=x[1:10], y=y[1:10], z=z[1:10], vx=zeros(10), vy=zeros(10), vz=zeros(10), mass=fill(1e-9, 10)))
         moving = with(part, mesh)

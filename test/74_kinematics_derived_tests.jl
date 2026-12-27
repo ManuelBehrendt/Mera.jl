@@ -194,6 +194,23 @@ end
         @test occursin("coolrate", err) && occursin("GFM_CoolingRate", err)
     end
 
+    @testset "gas particles use the adiabatic index of their run" begin
+        info = _zoom_info(); sc = info.scale
+        rho, u = [1.0, 2.0, 5.0], [3.0, 0.5, 7.0]
+        gas = _zoom_particles(info; x=fill(0.5,3), y=fill(0.5,3), z=fill(0.5,3),
+                              rho=rho, mass=rho, u=u, coolrate=fill(-1e-23, 3))
+        # p/(ρu), c_s²/u for a monatomic, a diatomic and an isothermal gas (:u is then c_s²);
+        # an object without an index (0, as in old Mera files) counts as monatomic
+        for (γ, p_ρu, cs2_u) in ((5/3, 2/3, 10/9), (1.4, 0.4, 0.56), (1.0, 1.0, 1.0), (0.0, 2/3, 10/9))
+            info.gamma = γ
+            @test getvar(gas, :p) ≈ p_ρu .* rho .* u                    rtol=1e-14
+            @test getvar(gas, :cs) ≈ sqrt.(cs2_u .* u)                  rtol=1e-14
+            @test getvar(gas, :T, :K) ≈ p_ρu .* u .* sc.K               rtol=1e-14   # μ of the object
+            @test getvar(gas, :l_cool, :cm) ≈
+                  sqrt.(cs2_u .* u) .* sc.cm_s .* getvar(gas, :t_cool, :s)  rtol=1e-12
+        end
+    end
+
     # ==========================================================================
     # bulk_velocity + vcenter= — `center=` fixes the origin, `vcenter=` the frame
     # ==========================================================================

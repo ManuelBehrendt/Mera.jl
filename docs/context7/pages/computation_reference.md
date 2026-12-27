@@ -108,8 +108,9 @@ specific internal energy `:u`. Requesting these without `:u` raises an `Argument
     branch. See [Other Simulation Codes](other_codes.md).
 
 These codes store gas as particles rather than AMR cells, so the thermodynamics is computed
-from ``u`` instead of ``p/\rho``, with ``\gamma = 5/3``. The formulas differ from the hydro
-table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
+from ``u`` instead of ``p/\rho``, with ``\gamma`` taken from `info.gamma` (typically 5/3). The
+formulas differ from the hydro table above, in particular ``\mu`` is **not** the constant 1.32 used
+for RAMSES:
 
 | Quantity | Symbol | Formula |
 |---|---|---|
@@ -117,6 +118,9 @@ table above, in particular ``\mu`` is **not** the constant 1.32 used for RAMSES:
 | Pressure | `:p` | ``p = (\gamma-1)\,\rho\,u`` |
 | Sound speed | `:cs` | ``c_s = \sqrt{\gamma(\gamma-1)\,u}`` |
 | Volume | `:volume` | ``V = m/\rho`` (stored per particle by the reader) |
+
+An isothermal run (``\gamma = 1``) keeps the square of its sound speed in ``u``. There
+``p = \rho\,u``, ``c_s = \sqrt{u}`` and ``T = u\,\mu\,m_H/k_B``.
 
 ``X_H = 0.76``. The electron abundance ``n_e`` comes from the `:ne` column when the snapshot
 carries one; without it Mera falls back to neutral primordial gas, ``\mu = 4/(1+3X_H) \approx
