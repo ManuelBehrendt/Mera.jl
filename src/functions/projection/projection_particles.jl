@@ -1112,7 +1112,7 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
         px_scale = pxsize[1] / px_unit
         res = boxlen/px_scale
     end
-    res = ceil(Int, res) # be sure to have Integer
+    res = _pixels_along_box(res, dataobject) # be sure to have Integer
 
     # a dispersion is made from the maps of its velocity and of that velocity squared
     for σ in intersect(vars, _SIGMA_NAMES), v in _SIGMA_TO_V[σ]
@@ -1425,6 +1425,7 @@ function _particle_maps_along_axis(dataobject::PartDataType, selected_vars::Vect
     edges(k) = range(first_edge(k), stop=last_edge(k), length=last_edge(k) - first_edge(k) + 1) ./ res .* boxlen
     edges_a, edges_b = edges(a), edges(b)
     npixels = (length(edges_a) - 1, length(edges_b) - 1)
+    _check_map_size(npixels..., pixsize, dataobject)
     extent  = [first_edge(a), last_edge(a), first_edge(b), last_edge(b)] .* boxlen ./ res
     extent_center = extent .- data_centerm[[a, a, b, b]] .* boxlen
     # along the line of sight: the range, and the slab of `thickness` in it
@@ -1590,6 +1591,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         nx = max(1, round(Int, (x1 - x0) / pixsize))
         ny = max(1, round(Int, (y1 - y0) / pixsize))
     end
+    _check_map_size(nx, ny, pixsize, dataobject)
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize
     grid_extent = (x0, x1, y0, y1); grid_resolution = (nx, ny)
     extent = [x0, x1, y0, y1]

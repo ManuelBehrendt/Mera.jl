@@ -693,7 +693,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         px_scale = pxsize[1] / px_unit
         res = boxlen / px_scale              # Convert physical size to pixel count
     end
-    res = ceil(Int, res)                     # Ensure integer pixel count
+    res = _pixels_along_box(res, dataobject) # Ensure integer pixel count
 
     # Process weighting specification and unit scaling
     weight_scale = 1.0                       # Default to standard (code) units
@@ -781,6 +781,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
     pixsize = dataobject.boxlen / res # in code units
+    _check_map_size(length1, length2, pixsize, dataobject)
     if verbose
         println("Effective resolution: $res^2")
         println("Map size: $length1 x $length2")
@@ -1187,6 +1188,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         nx = 2 * max(1, ceil(Int, hx / pixsize)); ny = 2 * max(1, ceil(Int, hy / pixsize))
         x0 = -nx * pixsize / 2; y0 = -ny * pixsize / 2
     end
+    _check_map_size(nx, ny, pixsize, dataobject)
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize                # snap extent to pixel grid
     grid_extent = (x0, x1, y0, y1)
     grid_resolution = (nx, ny)

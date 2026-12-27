@@ -5,9 +5,10 @@
 #   length units     a typo in the unit of an extent, a grid or a slice is named, and own units work
 #   empty data       a clear ArgumentError instead of a BoundsError or "no finite values to bin"
 #   log axis         every call says how many values of which quantity a log axis leaves out
+#   size of the map  a map that this computer cannot hold is refused before any work
 #
 # Public fixtures only (sedov3d_amr, sedov3d_grav_part, stromgren3d); every testset skips cleanly
-# when they are absent.
+# when they are absent. The last testset needs no data.
 
 using Test
 using Mera
@@ -291,4 +292,32 @@ end
         pr = profile(gas, :vx, :rho; scale=:log)
         @test sum(pr.count) == n - kx
     end
+end
+
+@testset "a map that this computer cannot hold is refused" begin
+    s = synthetic_clumps(lmax=5)
+    kw = (verbose=false, show_progress=false)
+    slip = [1e-3, :pc]                                  # :pc for :kpc
+    calls = (
+        () -> projection(s.gas, :sd; pxsize=slip, kw...),
+        () -> projection(s.gas, :sd; pxsize=slip, inclination=30, kw...),
+        () -> projection(s.gas, :sd; pxsize=slip, inclination=30, center=[:bc], fov=1.0, fov_unit=:kpc, kw...),
+        () -> projection(s.gas, :sd; res=2^40, kw...),
+        () -> projection(s.particles, :sd; pxsize=slip, kw...),
+        () -> projection(s.particles, :sd; pxsize=slip, inclination=30, kw...),
+        () -> slice(s.gas, :rho; pxsize=slip, inclination=30, verbose=false),
+        () -> volumerender(s.gas, :rho; pxsize=slip, inclination=30, verbose=false),
+        () -> projection(s.gas, :sd; pxsize=[1e-20, :pc], kw...),        # more pixels than an Int can count
+        () -> projection(s.particles, :sd; pxsize=[1e-20, :pc], kw...),
+        () -> volumerender(s.gas, :rho; pxsize=[1e-20, :pc], inclination=30, verbose=false))
+    for call in calls
+        e = _pc_err(call)
+        @test startswith(e, "ArgumentError") && occursin("of memory", e) && occursin("unit of the pixel size", e)
+    end
+    @test occursin("The map is 1000.0 pc wide, a pixel 0.001 pc:", _pc_err(first(calls)))
+
+    # the size of the map counts, not that of the pixel: a small region with the same pixels is fine
+    w = 32 * slip[1]
+    m = projection(s.gas, :sd, :Msol_pc2; pxsize=slip, xrange=[-w, w], yrange=[-w, w], center=[:bc], range_unit=:pc, kw...)
+    @test size(m.maps[:sd]) in ((64, 64), (65, 65), (66, 66)) && all(>(0), m.maps[:sd])
 end

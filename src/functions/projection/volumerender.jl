@@ -766,9 +766,9 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
     cellsize = boxlen ./ 2.0 .^ level
 
     if pxsize !== nothing && pxsize[1] !== missing
-        pixsize = boxlen / ceil(Int, boxlen / _pixsize_code(info, boxlen, 1, pxsize))
+        pixsize = boxlen / _pixels_along_box(boxlen / _pixsize_code(info, boxlen, 1, pxsize), dataobject)
     elseif res !== nothing
-        pixsize = boxlen / ceil(Int, res)
+        pixsize = boxlen / _pixels_along_box(res, dataobject)
     else
         any(sel) || throw(ArgumentError("volumerender: no cell is selected (check mask and ranges)"))
         finest = minimum(@view cellsize[sel])
@@ -785,6 +785,7 @@ function _volume_setup(dataobject::HydroDataType, l::VolumeLook; direction=:z, l
         nx = pixels(x0, x1); ny = pixels(y0, y1)
         x0 = -nx * pixsize / 2; y0 = -ny * pixsize / 2
     end
+    _check_map_size(nx, ny, pixsize, dataobject)
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize
 
     # values, colour index and opacity per cell; fully transparent cells are dropped

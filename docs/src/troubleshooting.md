@@ -275,6 +275,17 @@ gas = gethydro(info, xrange=[-10,10], yrange=[-10,10],
 [`usedmemory`](@ref) reports what an object costs, and
 [Load by Selection](02_hydro_Load_Selections.md) covers the options in full.
 
+## "a map of 480000 x 480000 pixels needs at least 5.53 TB"
+
+The map does not fit into the memory of your computer. The usual cause is the unit of the pixel size:
+`pxsize=[0.1, :pc]` instead of `pxsize=[0.1, :kpc]`. If you do want such small pixels, choose a small
+region with them:
+
+```julia
+projection(gas, :sd, :Msol_pc2; pxsize=[0.1, :pc], center=[:bc], range_unit=:pc,
+           xrange=[-50, 50], yrange=[-50, 50])      # 1000 x 1000 pixels
+```
+
 ## My `.jld2` file won't open in Python
 
 It isn't meant to. [`savedata`](@ref) stores the Julia object and compresses with LZ4, so
