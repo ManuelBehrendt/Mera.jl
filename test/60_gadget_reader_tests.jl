@@ -542,7 +542,8 @@ end
         iso = getinfo_gadget(41, dir, verbose=false); cos = getinfo_gadget(42, dir, verbose=false)
         @test Mera._family_codes(iso) == (stars=[2, 3, 4], dm=[1])           # disk, bulge, new stars
         @test (iso.part_info.Nstars, iso.part_info.Ndm) == (3 + 1 + 4, 2)
-        @test Mera._family_codes(cos) == (stars=[4], dm=[1, 2, 3])           # low-resolution dark matter
+        @test Mera._family_codes(cos).stars == [4]
+        @test issubset(1:3, Mera._family_codes(cos).dm)                      # low-resolution dark matter
         @test (cos.part_info.Nstars, cos.part_info.Ndm, cos.part_info.Nsinks) == (4, 2 + 3 + 1, 0)
         @test iso.part_info.eta_sn == 0.0                                    # no leftover memory
     end

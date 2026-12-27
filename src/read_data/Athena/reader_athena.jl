@@ -46,11 +46,9 @@ function _athena_number(file::AbstractString)
     return m === nothing ? nothing : parse(Int, m.captures[1])
 end
 
-# Output numbers present in a directory of Athena++ snapshots, for timeseries/movies.
-function _athena_output_numbers(path::String)
-    isdir(path) || return Int[]
-    return sort(unique(Int[n for n in map(_athena_number, readdir(path)) if n !== nothing]))
-end
+# The output numbers in a folder of Athena++ snapshots, or that of one file.
+_athena_output_numbers(path::String) =
+    _numbers_in(isdir(path) ? readdir(path) : filter(isfile, [path]), _athena_number)
 
 # The files of one output in a folder. A run writes one per <output> block of its athinput file
 # (`blast.out1.00005.athdf`, `blast.out2.00005.athdf`), with different variables; the first is read.

@@ -7,14 +7,15 @@ here `getinfo` is not RAMSES-only, and Mera reads more than RAMSES. Everything e
 every code.
 
 **Codes read:** RAMSES, PLUTO (static grid), Chombo (PLUTO-AMR, ORION2 and other Chombo-format
-HDF5), Athena++ (`.athdf`), FLASH (PARAMESH HDF5), GADGET (HDF5 and GADGET-2 binary), AREPO
-(including IllustrisTNG) and AMReX/Quokka plotfiles. These readers are tested on format fixtures
-and a few real runs, far fewer than the RAMSES one: check a first result against a tool you trust.
+HDF5), Athena++ (`.athdf`), FLASH (PARAMESH HDF5), GADGET (HDF5 and GADGET-2 binary, also EAGLE),
+GIZMO, AREPO (including IllustrisTNG) and AMReX/Quokka plotfiles. SWIFT snapshots are refused.
+These readers are tested on format fixtures and a few real runs, far fewer than the RAMSES one:
+check a first result against a tool you trust.
 
     info = getinfo(5, "/path/to/run")          # the code is detected from the files; code=:pluto overrides
-    info.simcode                               # "PLUTO", "CHOMBO", "Athena++", "FLASH", "GADGET", "AREPO", ...
+    info.simcode                               # "PLUTO", "CHOMBO", "Athena++", "FLASH", "GADGET", "GIZMO", "AREPO", ...
     gas  = gethydro(info)                      # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH, AMReX
-    gas  = getparticles(info; families=[0])    # GADGET and AREPO: the gas is particle data
+    gas  = getparticles(info; families=[0])    # GADGET, GIZMO and AREPO: the gas is particle data
     capabilities(info); supports(info, :gravity)
 
 Every reader returns the same objects (`HydroDataType` for cells, `PartDataType` for particles) with
@@ -30,19 +31,30 @@ the same columns, units and cell convention, so every function and every tutoria
 2. **Most formats store no physical units.** PLUTO and Athena++ data, and a bare AMReX plotfile,
    load in code units (`unit_* = 1`). Pass the run's CGS units to `getinfo`:
    `getinfo(5, path; unit_length=3.086e21, unit_density=1.67e-24, unit_velocity=1e5)`. FLASH is
-   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, GADGET and AREPO from the
-   header, or GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s, with a printed note) when the header
-   has none. A unit symbol such as `:kpc` on code-unit data gives a number, but not a physical one.
+   read as CGS, a Quokka plotfile takes its units from `metadata.yaml`, GADGET, GIZMO and AREPO from
+   the snapshot or a parameter file beside it, or GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s,
+   with a printed note) when neither has them. A unit symbol such as `:kpc` on code-unit data gives
+   a number, but not a physical one.
 3. **No format records the composition.** `:nH` and `:T` use X = 0.76 and μ = 1.32 (the RAMSES
    convention) unless the reader knows better; `getinfo` prints what it uses. Change it with
    `setcomposition!(info; X_frac=..., mu=...)`.
-4. **GADGET and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
+4. **GADGET, GIZMO and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
    `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
    (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower).
-   `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs.
+   `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs,
+   and `getparticles(info; halo=0)` one FoF group (not for GIZMO, whose particles are not sorted).
+   A run without a box (`BoxSize = 0`) sits in a cube around its origin: `[:bc]` is that origin and
+   positions count from the lower corner of the cube.
 5. **Chombo is a format, not a code.** The file does not say which code wrote it. Mera decides it
    as yt does: `pluto.ini` next to the file means PLUTO-AMR, `orion2.ini` or a `CeilVA_mass`
    attribute means ORION2.
+6. **The output number names one file.** An output that is not in the folder is an error which lists
+   those that are. FLASH counts plot files, checkpoints and forced outputs separately, and the number
+   means the plot file; an Athena++ run may write several files per number, and the first is read.
+   Pass the path of a file to `getinfo` to read exactly that one.
+7. **A domain that is no cube** sits in the smallest cube of 2^L cells per side that holds it, from its
+   lower corner on, and the rest of that box holds no cells. So `[:bc]` is the middle of the cube, not
+   of the domain; `getinfo` prints which part is filled. Positions count from the domain's lower corner.
 
 ### Sidecars, records and citations on every code
 
@@ -66,7 +78,7 @@ work on any `info` or data object.
   and size, from the reader's own list of outputs; `timeseries` and `getmovie` use the same list.
   Codes without a grid (GADGET, AREPO) report no refinement levels.
 - **What to cite.** `citation(info)` gives Mera at its version and the code paper: PLUTO, Athena++,
-  FLASH, Quokka, AMReX, AREPO, SWIFT, GIZMO. GADGET lists both the GADGET-2 and the GADGET-4 paper,
+  FLASH, Quokka, AMReX, AREPO, GIZMO. GADGET lists both the GADGET-2 and the GADGET-4 paper,
   because the files do not say which wrote them; keep the one that applies. A Chombo file cites the
   code that wrote it (PLUTO and PLUTO-AMR, or ORION2, with its sink-particle paper when a `.sink`
   file is there), and Mera alone when nothing says which.
@@ -75,7 +87,8 @@ work on any `info` or data object.
   Chombo are taken as CGS; PLUTO, Athena++ and bare AMReX plotfiles stay in code units unless
   `unit_length=`, `unit_density=`, `unit_velocity=` (CGS) are passed, and `getinfo` says so. γ is
   read from the run where stored (Athena++ `athinput`, `pluto.ini`/`orion2.ini`, FLASH parameters,
-  RAMSES hydro header); Quokka records none, so pass `gamma=`; Mera says when it assumes 5/3.
+  RAMSES hydro header, the compile options of AREPO, GADGET-4 and newer GIZMO files); Quokka and
+  GADGET-2/3 record none, so pass `gamma=`; Mera says when it assumes 5/3.
 
 More: https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/, the reader page of each code,
 "Differences between Codes" and "How the Readers Are Tested" (AGORA four-code and Sedov five-code

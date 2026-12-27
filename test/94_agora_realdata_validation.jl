@@ -16,7 +16,7 @@ const AGORA_AVAIL = all(isdir, joinpath.(AGORA_PATH, ["RAMSES/output_00153", "AR
 
 # code folder, snapshot, the simcode Mera reports, the detected reader
 const AGORA_RUNS = [("RAMSES", 153, "RAMSES", :ramses), ("AREPO", 142, "AREPO", :gadget),
-                    ("GADGET3", 141, "GADGET", :gadget), ("GIZMO", 151, "GADGET", :gadget)]
+                    ("GADGET3", 141, "GADGET", :gadget), ("GIZMO", 151, "GIZMO", :gadget)]
 
 function _agora_halo(code, snap)
     row(file) = split(only(filter(l -> split(l)[2] == lpad(snap, 3, '0'),

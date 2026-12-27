@@ -96,10 +96,9 @@ function register_builtin_readers!()
         output_files = info -> [amrex_meta(info)[:plotfile]])
 
     register_reader!(:gadget;
-        # These are different codes. They share one HDF5 snapshot layout, which is why one reader
-        # serves them: the routing is by the `simcode` string the file reports, not by the code
-        # being the same thing. SWIFT and GIZMO stay here so a file that identifies as one still
-        # loads; the docs list only the two that are exercised.
+        # Different codes that share one snapshot layout, so one reader serves them; `simcode` is
+        # what the file says about its producer. SWIFT's own snapshots are refused with a message,
+        # its name stays for files in GADGET's layout that carry it.
         simcodes = ["GADGET", "AREPO", "SWIFT", "GIZMO"],
         name = "GADGET HDF5 snapshot layout",
         note = "Gas in this layout is particle data: load it with getparticles(info).",

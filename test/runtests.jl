@@ -143,6 +143,7 @@ if isempty(_focus)
         tinclude("58_flash_reader_tests.jl")  # data-free: FLASH HDF5 PARAMESH reader contract (synthetic HDF5)
         tinclude("59_multicode_contract_tests.jl")  # data-free: cross-reader contract (PLUTO/Athena++/FLASH satisfy the same invariants)
         tinclude("60_gadget_reader_tests.jl")  # data-free: GADGET HDF5 particle reader contract (synthetic HDF5)
+        tinclude("61_gadget_files_tests.jl")   # data-free: which file is read, what its header says, files that leave something out
         tinclude("66_chombo_reader_tests.jl")  # data-free: Chombo/PLUTO-AMR reader contract (synthetic 2-level HDF5; leaf extraction + Orion mapping)
         tinclude("72_gadget_logs_tests.jl")    # data-free: run-time logs of AREPO and GADGET (sfr.txt, info.txt, ...)
         tinclude("83_amrex_reader_tests.jl")          # data-free: AMReX/BoxLib container + Quokka layer (synthetic 2-level plotfile; geometry, leaves, temperature cascade, particles)

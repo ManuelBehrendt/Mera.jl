@@ -2,7 +2,7 @@
 # SUBFIND / FoF group catalogue (AREPO, IllustrisTNG)
 #
 # A snapshot says where the gas is; the group catalogue says which halo it belongs to. In the
-# TNG workflow, halo membership is defined by the halo FINDER, not by geometry — the reference
+# TNG workflow, halo membership is defined by the halo FINDER, not by geometry: the reference
 # reader (illustris_python) has no spatial selection at all, only `loadHalo(id)`. This file
 # provides that idiom: read the catalogue, and load exactly one group's particles.
 #
@@ -10,33 +10,15 @@
 # `postprocessing/offsets/offsets_NNN.hdf5`, which the public API does not serve. It is not
 # needed for FoF groups: the snapshot stores particles ORDERED BY GROUP, so group `i`'s offset
 # for type `t` is simply the running sum of `GroupLenType[1:i-1, t]`. Verified exactly against
-# TNG50-4 snapshot 33 — dark matter, whose mass comes from the header MassTable, reproduces the
+# TNG50-4 snapshot 33: dark matter, whose mass comes from the header MassTable, reproduces the
 # published `GroupMassType` to 1.000000, which can only happen if the offsets are right.
 #
 # WIND PARTICLES. TNG stores them in `PartType4` but counts their mass as GAS in the catalogue;
 # they are flagged by `GFM_StellarFormationTime < 0` (see :aform). Attributing them that way
 # reproduces the published gas AND stellar masses simultaneously to ~1e-8 (float32 round-off).
-# Counting them as stars instead leaves gas short and stars over by the same amount — the
+# Counting them as stars instead leaves gas short and stars over by the same amount, the
 # discrepancy that revealed the convention.
 # ====================================================================================
-
-# the group-catalogue files of `output`, in chunk order (`groups_NNN/fof_subhalo_tab_NNN.K.hdf5`)
-function _groupcat_files(output::Int, path::String)
-    tag = lpad(output, 3, '0')
-    # The usual layout is basePath/snapdir_NNN + basePath/groups_NNN, and `info.path` normally
-    # points at the snapshot — so look beside it as well as under it, rather than making the user
-    # reassign info.path by hand.
-    parent = dirname(rstrip(path, ['/']))
-    for d in (joinpath(path, "groups_$tag"), joinpath(parent, "groups_$tag"), path)
-        isdir(d) || continue
-        fs = filter(f -> endswith(lowercase(f), ".hdf5") && _is_groupcat_name(f), readdir(d))
-        isempty(fs) && continue
-        return [joinpath(d, f) for f in sort(fs, by=_gadget_chunknum)]
-    end
-    error("GADGET: no group catalogue for output $output under $path " *
-          "(looked in $path, $(joinpath(path, "groups_$tag")) and " *
-          "$(joinpath(parent, "groups_$tag")) for fof_subhalo_tab_$tag.K.hdf5).")
-end
 
 """
     getgroups_gadget(info::InfoType; fields=:all, verbose=true) -> NamedTuple
@@ -45,10 +27,10 @@ Read the **FoF group catalogue** of a SUBFIND run (AREPO / IllustrisTNG) into pl
 
 Returns a NamedTuple with one entry per catalogue field (e.g. `GroupMassType`, `GroupLenType`,
 `GroupPos`, `Group_M_Crit200`), each concatenated across all catalogue chunks, plus `:n` (the
-number of groups) — checked against the header's `Ngroups_Total`, so a partial download is an
-error rather than a silently short catalogue.
+number of groups). That number is checked against the header's `Ngroups_Total`, so a partial
+download is an error rather than a silently short catalogue.
 
-Values come back **exactly as stored** — no unit conversion is applied, unlike snapshot
+Values come back **exactly as stored**: no unit conversion is applied, unlike snapshot
 quantities read through [`getvar`](@ref). That keeps the arrays checkable against `h5dump` or
 `illustris_python`, but it means converting is yours to do.
 
@@ -63,7 +45,7 @@ gc.GroupPos                         .* info.scale.kpc
 ```
 
 Writing `.* 1e10` instead is the common mistake and it is only **half** the conversion: the
-catalogue's mass unit is 10¹⁰ M⊙/**h**, so it leaves a factor `h` behind — 1.48× at h = 0.6774.
+catalogue's mass unit is 10¹⁰ M⊙/**h**, so it leaves a factor `h` behind, 1.48× at h = 0.6774.
 `info.scale.Msol` is exactly `1e10/h` for a TNG-style run, derived from the header's own
 `UnitMass_in_g` and `HubbleParam` rather than assumed, so it is also right for a run that
 chose different base units.
@@ -103,7 +85,7 @@ function getgroups_gadget(info::InfoType; fields=:all, verbose::Bool=true)
         end
     end
     ntot >= 0 && ngroups != ntot && error(
-        "GADGET group catalogue: read $ngroups of $ntot groups — the catalogue is incomplete " *
+        "GADGET group catalogue: read $ngroups of $ntot groups, the catalogue is incomplete " *
         "($(length(fns)) chunk file(s) found). Totals computed from it would be short.")
     verbose && println("[Mera]: FoF groups = $ngroups   fields: ", join(sort(string.(keys(out))), ", "))
     return (; n = ngroups, (k => v for (k, v) in out)...)
@@ -120,17 +102,28 @@ function _group_offsets(lenType::AbstractMatrix)
     return off
 end
 
+# The units of a catalogue. Its own header often has none; then the snapshot of the same output may.
+function _groupcat_units(f, h, snap::Int, path::String)
+    units = _gadget_units(f, h, path)
+    units.length > 0 && return units
+    for place in (path, dirname(rstrip(abspath(path), '/')))
+        snapshot = try; _gadget_file(snap, place); catch; continue; end
+        return _gadget_open(s -> _gadget_units(s, attributes(s["Header"]), place), snapshot)
+    end
+    return units
+end
+
 """
     groupinfo(path::String, snap::Int; unit_length=1.0, unit_density=1.0, unit_velocity=1.0,
               verbose=true) -> InfoType
 
 Build an [`InfoType`](@ref) from a **group catalogue's own header**, without a snapshot.
 
-Group catalogues are routinely complete when particle data is not — a run may keep 37
+Group catalogues are routinely complete when particle data is not: a run may keep 37
 catalogues and only 10 snapshots, because catalogues are small and snapshots are not. Halo
 tracking and merger trees need exactly the missing case. The catalogue files carry `Time`,
 `Redshift`, `BoxSize`, `HubbleParam`, `Omega0` and `OmegaLambda` in their own `Header`, so
-nothing is actually absent — only the entry point was.
+nothing is actually absent, only the entry point was.
 
 The result carries the same unit scales [`getinfo`](@ref) would produce, so `info.scale.*`
 converts catalogue values exactly as it does for a snapshot-backed run.
@@ -145,9 +138,10 @@ Fields that describe particle data (`particles_variable_list`, `levelmax`, …) 
 defaults: there is no snapshot to describe.
 
 # Keywords
-- `unit_length`, `unit_density`, `unit_velocity`: the code units in CGS, overriding the header,
-  as for [`getinfo_gadget`](@ref). With the default `1.0` the header's units are used, or
-  GADGET's own defaults (1 kpc/h, 1e10 Msol/h, 1 km/s) when the header has none.
+- `unit_length`, `unit_density`, `unit_velocity`: the code units in CGS, overriding the files,
+  as for [`getinfo_gadget`](@ref). With the default `1.0` they come from the catalogue, else from
+  the run's parameter file or from the snapshot of the same output, else they are GADGET's own
+  defaults (1 kpc/h, 1e10 Msol/h, 1 km/s), which a line on the screen says.
 - `verbose::Bool = true`: print a summary.
 
 See also [`getgroups`](@ref).
@@ -163,10 +157,15 @@ function groupinfo(path::String, snap::Int; unit_length::Real=1.0, unit_density:
             "groupinfo: $fn has no Header group, so the cosmology and units cannot be read.")
         h = attributes(f["Header"])
         info.output = snap; info.path = abspath(path)
-        info.simcode = "AREPO"
+        # AREPO and GADGET-4 write such catalogues, and GADGET-4 always lists its options
+        info.simcode = _gadget_options(f) === nothing ? "AREPO" : _gadget_subcode(f)
         info.Narraysize = 0
-        _gadget_header_cosmology!(info, h; params=_gadget_params(f), unit_length=unit_length,
-                                  unit_density=unit_density, unit_velocity=unit_velocity)
+        _gadget_header_cosmology!(info, h; units=_groupcat_units(f, h, snap, path), params=_gadget_params(f),
+                                  unit_length=unit_length, unit_density=unit_density,
+                                  unit_velocity=unit_velocity, verbose=verbose)
+        info.gamma = first(_gadget_gamma(_gadget_options(f)))
+        boxsize = _gadget_box_size(h)
+        info.boxlen = boxsize > 0 ? boxsize : 1.0
         info.hydro = false; info.gravity = false; info.particles = false
         info.rt = false; info.clumps = false; info.sinks = false
         info.variable_list = Symbol[]; info.nvarh = 0
@@ -180,7 +179,7 @@ function groupinfo(path::String, snap::Int; unit_length::Real=1.0, unit_density:
     # object: every field is defined and info.scale converts identically
     _fill_undefined!(info); createconstants!(info); createscales!(info)
     if verbose
-        println("[Mera]: group catalogue only (no snapshot) — output ", snap,
+        println("[Mera]: group catalogue only (no snapshot), output ", snap,
                 "  a = ", round(info.aexp, sigdigits=6),
                 "  z = ", round(1/info.aexp - 1, sigdigits=6))
     end
@@ -193,8 +192,8 @@ end
 Read a group catalogue **without a snapshot**, for runs that kept more catalogues than
 snapshots. See [`groupinfo`](@ref) for why this case matters.
 
-The result additionally carries the **epoch** — `aexp`, `redshift`, `output`, and the `info`
-object itself — because this entry point exists for tracking across outputs, where the scale
+The result additionally carries the **epoch** (`aexp`, `redshift`, `output`, and the `info`
+object itself), because this entry point exists for tracking across outputs, where the scale
 factor per snapshot is exactly what you cannot do without:
 
 ```julia
@@ -203,14 +202,14 @@ gc.aexp, gc.redshift                       # when this catalogue is from
 gc.Group_R_Crit200 .* gc.info.scale.kpc    # physical kpc
 ```
 
-Values are otherwise **exactly as stored**, as with [`getgroups_gadget`](@ref) — `GroupPos` and
+Values are otherwise **exactly as stored**, as with [`getgroups_gadget`](@ref): `GroupPos` and
 `Group_R_Crit200` are comoving and carry `h`. Use `gc.info.scale.*` to convert.
 """
 function getgroups(path::String, snap::Int; verbose::Bool=true, kwargs...)
     info = groupinfo(path, snap; verbose=verbose)
     gc   = getgroups_gadget(info; verbose=verbose, kwargs...)
     # Carry the epoch on the result. Without it this entry point returns a catalogue with no
-    # way to know WHEN it is from — and its whole reason to exist is tracking across outputs,
+    # way to know WHEN it is from, and its whole reason to exist is tracking across outputs,
     # where `a` per snapshot is the one thing you cannot do without. `groupinfo` is still the
     # route to the full unit machinery; these are the three fields you would otherwise go
     # back for.
@@ -221,7 +220,7 @@ end
     getgroups(info::InfoType; kwargs...)
 
 Read the halo/group catalogue that accompanies `info`'s snapshot, dispatching to the frontend
-registered for its `simcode` — for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is
+registered for its `simcode`: for the GADGET-HDF5 family (AREPO, IllustrisTNG, …) that is
 [`getgroups_gadget`](@ref).
 
 Prefer this over the frontend-specific name: it is the generic entry point, matching

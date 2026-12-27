@@ -8,8 +8,8 @@
 #
 #      _gadget_open(fn) do f            # h5open(fn, "r") for HDF5, a _GBinFile otherwise
 #          h = attributes(f["Header"])  # header values under their HDF5 names
-#          haskey(f, "PartType0")
-#          read(f["PartType0"]["Density"])
+#          haskey(f, "PartType0"), keys(f["PartType0"])
+#          read(f["PartType0"]["Density"]), f["PartType0"]["Coordinates"][:, 1:10]
 #      end
 #
 #  so units, multi-file chunks, spatial windows and gas fields all work unchanged.
@@ -71,12 +71,17 @@ Base.getindex(f::_GBinFile, k::AbstractString) =
     k == "Header" ? _GBinGroup(f.header, Dict{String,_GBinSlice}(), f) :
                     _GBinGroup(Dict{String,Any}(), f.groups[k], f)
 Base.haskey(g::_GBinGroup, k::AbstractString) = haskey(g.sets, k)
+Base.keys(g::_GBinGroup) = collect(keys(g.sets))
 Base.getindex(g::_GBinGroup, k::AbstractString) = _GBinDataset(g.sets[k], g.file)
 HDF5.attributes(g::_GBinGroup) = _GBinAttrs(g.attrs)
 Base.haskey(a::_GBinAttrs, k::AbstractString) = haskey(a.d, k)
 Base.getindex(a::_GBinAttrs, k::AbstractString) = _GBinValue(a.d[k])
 Base.keys(a::_GBinAttrs) = keys(a.d)
 Base.read(v::_GBinValue) = v.v
+
+Base.ndims(d::_GBinDataset) = d.s.ncomp == 1 ? 1 : 2
+Base.size(d::_GBinDataset) = d.s.ncomp == 1 ? (d.s.n,) : (d.s.ncomp, d.s.n)
+Base.size(d::_GBinDataset, i::Integer) = get(size(d), i, 1)
 
 function Base.read(d::_GBinDataset)
     s = d.s
@@ -86,6 +91,16 @@ function Base.read(d::_GBinDataset)
     d.file.swap && (a .= bswap.(a))
     return a
 end
+
+# the values of the particles `rows`, d[rows] or d[:, rows] for a vector field
+function _gbin_rows(d::_GBinDataset, rows::AbstractUnitRange)
+    s = d.s
+    isempty(rows) || 1 <= first(rows) <= last(rows) <= s.n || throw(BoundsError(d, rows))
+    start = s.offset + (first(rows) - 1) * s.ncomp * sizeof(s.T)
+    return read(_GBinDataset(_GBinSlice(start, length(rows), s.ncomp, s.T), d.file))
+end
+Base.getindex(d::_GBinDataset, rows::AbstractUnitRange) = _gbin_rows(d, rows)
+Base.getindex(d::_GBinDataset, ::Colon, rows::AbstractUnitRange) = _gbin_rows(d, rows)
 
 # open a GADGET snapshot of either kind; `f` sees the same API in both cases
 function _gadget_open(f::Function, fn::AbstractString)
@@ -244,10 +259,4 @@ function _gbin_scan(fn::AbstractString)
     catch
         close(io); rethrow()
     end
-end
-
-# chunk index of a binary multi-file piece (`snapshot_005.3` → 3), -1 otherwise
-function _gadget_bin_chunknum(f::AbstractString)
-    m = match(r"_\d+\.(\d+)$", f)
-    return m === nothing ? -1 : parse(Int, m.captures[1])
 end

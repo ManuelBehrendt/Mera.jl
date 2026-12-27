@@ -26,14 +26,15 @@ It is development work, not part of any 1.x release. Install it with:
 | **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real runs (yt ORION2 IsothermalSphere, TurbBoxLowRes), format fixtures | [Chombo](chombo_reader.md) |
 | **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
 | **FLASH** | HDF5 PARAMESH | AMR | gas, MHD | real runs (yt samples, Sedov), format fixtures | [FLASH](flash_reader.md) |
-| **GADGET** | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | SPH particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
+| **GADGET**, GIZMO | HDF5 `PartType*`, GADGET-2 binary (SnapFormat 1/2) | particles | particles, SUBFIND groups | real runs (AGORA GADGET-3 and GIZMO, a GADGET-4 run, yt samples), format fixtures | [GADGET](gadget_reader.md) |
 | **AREPO** | HDF5 `PartType*` | moving mesh | gas cells (with `:volume`), particles, SUBFIND groups | real run (AGORA), format fixtures | [AREPO](arepo_reader.md) |
 | **Quokka** (AMReX/BoxLib) | AMReX plotfile | AMR | gas, particles | real run (Sedov), format fixtures | [AMReX / Quokka](amrex_reader.md) |
 
 GADGET and AREPO are different codes, one smoothed-particle, one moving-mesh, but they write the
 same HDF5 snapshot layout, so one reader serves both and each has its own page for what differs.
-GIZMO writes that layout too. Data sets produced with these codes, IllustrisTNG among them, are read
-through the same path.
+GIZMO writes that layout too, and `info.simcode` names it. Data sets produced with these codes,
+IllustrisTNG and EAGLE among them, are read through the same path. SWIFT's snapshots only look alike,
+and Mera refuses them with a message.
 
 **Only RAMSES has separate `getgravity`, `getrt` and `getclumps`**, because RAMSES writes those to
 their own files. Where another code keeps the same physics inside its snapshot, the reader maps it
@@ -164,7 +165,7 @@ None of this is a reason to avoid the non-RAMSES readers. It is a reason to chec
 result against something you already trust, and to tell us when it disagrees.
 
 **What to cite.** [`citation`](@ref)`(info)` gives the BibTeX of Mera and of the code that wrote
-the data: PLUTO, Athena++, FLASH, Quokka, AMReX, AREPO, SWIFT and GIZMO each have their paper. A
+the data: PLUTO, Athena++, FLASH, Quokka, AMReX, AREPO and GIZMO each have their paper. A
 GADGET run lists both the GADGET-2 and the GADGET-4 paper, because the files do not say which
 version wrote them; keep the one that applies. Chombo itself has no paper with a DOI, so a Chombo
 file cites the code that wrote it: PLUTO-AMR when `pluto.ini` lies next to it, ORION2 when

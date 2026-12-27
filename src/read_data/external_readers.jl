@@ -16,7 +16,7 @@ function _files_of_output(code::AbstractString, output::Integer, path::AbstractS
     isempty(files) && error("$code: no snapshot file in $path.")
     hits = [f for f in files if number(f) == output]
     isempty(hits) || return hits
-    nums = sort!(unique!(Int[n for n in map(number, files) if n !== nothing]))
+    nums = _numbers_in(files, number)
     isempty(nums) && length(files) == 1 && return collect(files)
     isempty(nums) && error("$code: the file names in $path hold no output number. Give the path of " *
                            "one file instead of the folder.")
@@ -24,6 +24,9 @@ function _files_of_output(code::AbstractString, output::Integer, path::AbstractS
           "$(length(nums)) outputs, $(first(nums)) to $(last(nums))." : "output(s) $(join(nums, ", ")).") *
           (isempty(hint) ? "" : " " * hint))
 end
+
+# The output numbers in the names `files`, sorted.
+_numbers_in(files, number) = sort!(unique!(Int[n for n in map(number, files) if n !== nothing]))
 
 # Several files with the number of one output: say which one is read, and how to read another.
 function _several_files_notice(code::AbstractString, output::Integer, hits, verbose::Bool)

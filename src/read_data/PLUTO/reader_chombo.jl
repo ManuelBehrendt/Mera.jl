@@ -53,11 +53,9 @@ function _chombo_file(output::Int, path::String)
     return joinpath(path, first(_files_of_output("Chombo", output, path, _chombo_files(path), _chombo_number)))
 end
 
-# The output numbers in a folder of Chombo files.
-function _chombo_output_numbers(path::String)
-    isdir(path) || return Int[]
-    return sort(unique(Int[n for n in map(_chombo_number, _chombo_files(path)) if n !== nothing]))
-end
+# The output numbers in a folder of Chombo files, or that of one file.
+_chombo_output_numbers(path::String) =
+    _numbers_in(isdir(path) ? _chombo_files(path) : filter(isfile, [path]), _chombo_number)
 
 _chombo_components(f) = [String(read(attributes(f)["component_$i"]))
                          for i in 0:Int(read(attributes(f)["num_components"]))-1]

@@ -46,11 +46,9 @@ end
 
 _flash_number(file::AbstractString) = (m = match(r"_(\d+)$", file); m === nothing ? nothing : parse(Int, m[1]))
 
-# Output numbers present in a directory of FLASH snapshots.
-function _flash_output_numbers(path::String)
-    isdir(path) || return Int[]
-    return sort(unique(Int[_flash_number(f) for f in _flash_files(path)[1]]))
-end
+# The output numbers in a folder of FLASH snapshots, or that of one file.
+_flash_output_numbers(path::String) =
+    _numbers_in(isdir(path) ? first(_flash_files(path)) : filter(isfile, [path]), _flash_number)
 
 const _FLASH_KINDS = "FLASH counts plot files, checkpoints and forced outputs each on their own; give " *
                      "the path of a file to read one of another kind."

@@ -312,15 +312,19 @@ end
     let d = mktempdir()
         for n in (10, 20, 5); touch(joinpath(d, "sim.out1." * lpad(n, 5, '0') * ".athdf")); end
         @test Mera._athena_output_numbers(d) == [5, 10, 20]
+        @test Mera._athena_output_numbers(joinpath(d, "sim.out1.00010.athdf")) == [10]     # one file
+        @test isempty(Mera._athena_output_numbers(joinpath(d, "sim.out1.00011.athdf")))    # not there
     end
     let d = mktempdir()
         for n in (100, 150); touch(joinpath(d, "s_hdf5_plt_cnt_" * lpad(n, 4, '0'))); end
         touch(joinpath(d, "s_hdf5_chk_0200"))                        # checkpoints count on their own
         @test Mera._flash_output_numbers(d) == [100, 150]
+        @test Mera._flash_output_numbers(joinpath(d, "s_hdf5_chk_0200")) == [200]
     end
     let d = mktempdir()
         touch(joinpath(d, "data.0003.3d.hdf5")); touch(joinpath(d, "data.0007.3d.hdf5"))
         @test Mera._chombo_output_numbers(d) == [3, 7]
+        @test Mera._chombo_output_numbers(joinpath(d, "data.0007.3d.hdf5")) == [7]
     end
     let d = mktempdir()
         # AMReX needs the real thing: a plotfile is a DIRECTORY with a HyperCLaw Header, and

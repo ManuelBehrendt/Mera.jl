@@ -547,10 +547,12 @@ include("read_data/PLUTO/reader_chombo.jl")  # Chombo / PLUTO-AMR frontend (HDF5
 include("read_data/Athena/reader_athena.jl") # Athena++ frontend (HDF5 .athdf MeshBlocks)
 include("read_data/FLASH/reader_flash.jl")   # FLASH frontend (HDF5 PARAMESH leaf blocks)
 include("read_data/AMReX/reader_quokka.jl")  # Quokka layer on top of the AMReX container
-include("read_data/GADGET/binary_gadget.jl")   # GADGET-2 binary snapshots (SnapFormat 1/2)
-include("read_data/GADGET/reader_gadget.jl")
-include("read_data/GADGET/groupcat_gadget.jl") # GADGET/GIZMO/… frontend (HDF5 particles)
-include("read_data/GADGET/logs_gadget.jl")   # run-time ASCII logs (sfr.txt, …)
+include("read_data/GADGET/binary_gadget.jl")   # GADGET frontend: binary snapshots (SnapFormat 1/2)
+include("read_data/GADGET/files_gadget.jl")    # which files belong to a snapshot
+include("read_data/GADGET/header_gadget.jl")   # code, units, cosmology and box of a run
+include("read_data/GADGET/reader_gadget.jl")   # getinfo and getparticles (GADGET, AREPO, GIZMO)
+include("read_data/GADGET/groupcat_gadget.jl") # FoF/SUBFIND group catalogues
+include("read_data/GADGET/logs_gadget.jl")     # run-time ASCII logs (sfr.txt, …)
 
 include("read_data/RAMSES/getgravity.jl")
 include("read_data/RAMSES/reader_gravity.jl")

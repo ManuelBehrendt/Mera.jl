@@ -80,9 +80,23 @@ end
 
 _truthy(v) = v isa Number ? v != 0 : nothing
 
+# How the run solves the gas. GIZMO has several methods and names the one it was compiled with; an
+# older GIZMO file does not say.
+const _GIZMO_METHODS = ("HYDRO_MESHLESS_FINITE_MASS" => "meshless finite mass",
+                        "HYDRO_MESHLESS_FINITE_VOLUME" => "meshless finite volume",
+                        "HYDRO_REGULAR_GRID" => "regular grid",
+                        "HYDRO_PRESSURE_SPH" => "SPH", "HYDRO_DENSITY_SPH" => "SPH")
+function _gadget_hydro_method(code::AbstractString, options)
+    code == "AREPO" && return "moving mesh"
+    code == "GADGET" && return "SPH"
+    i = options === nothing ? nothing : findfirst(m -> haskey(options, first(m)), _GIZMO_METHODS)
+    return i === nothing ? nothing : last(_GIZMO_METHODS[i])
+end
+
 # The SPH kernel a GADGET-4 build was compiled with, from its Config options (GADGET-4 user guide,
-# "Kernel"); `nothing` when the file does not say (GADGET-2/3 and GIZMO write no Config). projection
-# reads it for sph_kernel=:auto and falls back to the cubic spline.
+# "Kernel"); `nothing` when the file does not say (GADGET-2 and GADGET-3 write no options, GIZMO has
+# other names for its kernels). projection reads it for sph_kernel=:auto and falls back to the cubic
+# spline.
 const _GADGET_KERNEL_OPTIONS = ("CUBIC_SPLINE_KERNEL" => "cubic", "WENDLAND_C2_KERNEL" => "wendland2",
                                 "WENDLAND_C4_KERNEL" => "wendland4", "WENDLAND_C6_KERNEL" => "wendland6")
 function _gadget_kernel(cfg)
@@ -94,32 +108,35 @@ function _gadget_kernel(cfg)
 end
 
 function _gadget_physics(info::InfoType)
-    file = _gadget_file(info.output, info.path)
-    hdr, cfg, par, gasb = _gadget_open(file) do f
+    files = _gadget_files(info.output, info.path)
+    hdr, cfg, par = _gadget_open(first(files)) do f
         h = attributes(f["Header"])
         hdr = OrderedDict{String,Any}(k => read(h[k]) for k in sort!(collect(keys(h))))
         hdr["NumPart_Total"] = _gadget_npart_total(h)
-        gasb = haskey(f, "PartType0") && haskey(f["PartType0"], "MagneticField")
-        (hdr, _gadget_group_attrs(f, _AREPO_CONFIG_GROUPS), _gadget_group_attrs(f, ("Parameters",)), gasb)
+        options = _gadget_options(f)
+        cfg = options === nothing ? nothing : OrderedDict{String,Any}(k => options[k] for k in sort!(collect(keys(options))))
+        (hdr, cfg, _gadget_group_attrs(f, ("Parameters",)))
     end
+    gasb = :bx in info.particles_variable_list
     # a parameters-usedvalues file next to the snapshot stands in for a missing Parameters group
     par === nothing && (par = _ini_sections(_first_file(_snapshot_dirs(info.path), _GADGET_PARAMFILE)))
     n = hdr["NumPart_Total"]
     flag(k) = _truthy(get(hdr, k, nothing))
     param(k) = par === nothing ? nothing : _truthy(get(par, k, nothing))
     option(k...) = cfg === nothing ? nothing : any(o -> haskey(cfg, o), k)
-    method = info.simcode == "AREPO" ? "moving mesh" : info.simcode == "GADGET" ? "SPH" : nothing
+    method = _gadget_hydro_method(info.simcode, cfg)
+    selfgravity = info.simcode == "GIZMO" && cfg !== nothing ?           # GIZMO names what is off
+        !option("SELFGRAVITY_OFF", "RT_SELFGRAVITY_OFF") : option("SELFGRAVITY")
     summary = _physics_summary(
         "hydro"              => n[1] > 0 ? _on("method" => method,
                                                "kernel" => method == "SPH" ? _gadget_kernel(cfg) : nothing) : false,
-        "mhd"                => gasb || option("MHD"),
-        "gravity"            => _known(option("SELFGRAVITY") === true ? _on("pm_grid" => get(cfg, "PMGRID", nothing)) :
-                                       option("SELFGRAVITY"),
+        "mhd"                => gasb || option("MHD", "MAGNETIC"),
+        "gravity"            => _known(selfgravity === true ? _on("pm_grid" => _gadget_option(cfg, "PMGRID")) : selfgravity,
                                        info.simcode == "GADGET" ? true : nothing),   # GADGET-2 always has gravity
         "particles"          => any(>(0), n[2:end]),
         "radiative_transfer" => cfg === nothing ? nothing : any(k -> k == "MRT" || startswith(k, "RT_"), keys(cfg)),
         "cooling"            => _known(param("CoolingOn"), flag("Flag_Cooling"), option("COOLING")),
-        "star_formation"     => _known(param("StarformationOn"), flag("Flag_Sfr"), option("USE_SFR")),
+        "star_formation"     => _known(param("StarformationOn"), flag("Flag_Sfr"), option("USE_SFR", "GALSF")),
         "feedback"           => _known(flag("Flag_Feedback"), option("GFM_WINDS", "GFM_STELLAR_EVOLUTION")),
         # PartType5 holds black holes, or boundary dark matter in some zooms (see the reader)
         "sinks"              => _known(option("BLACK_HOLES", "SINK_PARTICLES"),

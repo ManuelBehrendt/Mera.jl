@@ -32,23 +32,20 @@ end
 @testset "InfoType initialization across codes" begin
     R = SIMULATION_PATH
     cases = [
-        ("RAMSES", () -> getinfo(300, joinpath(R, "RAMSES/mw_L10"), verbose=false)),
-        ("PLUTO",  () -> getinfo(joinpath(R, "PLUTO/pluto_sedov3d"), verbose=false)),
-        ("CHOMBO", () -> getinfo(joinpath(R, "CHOMBO/chombo_3d/IsothermalSphere"), verbose=false)),
-        ("ATHENA", () -> getinfo(joinpath(R, "ATHENA/athena_blast"), verbose=false)),
-        ("FLASH",  () -> getinfo(150, joinpath(R, "FLASH/flash_gassloshing/GasSloshing"), verbose=false)),
-        ("GADGET", () -> getinfo(joinpath(R, "GADGET/gadget_diskgalaxy/GadgetDiskGalaxy"), verbose=false)),
-        ("AREPO",  () -> getinfo(joinpath(R, "AREPO/ArepoBullet/ArepoBullet"), verbose=false)),
+        ("RAMSES", 300, "RAMSES/mw_L10"),
+        ("PLUTO",    1, "PLUTO/pluto_sedov3d"),
+        ("CHOMBO",   0, "CHOMBO/chombo_3d/IsothermalSphere"),
+        ("ATHENA",   1, "ATHENA/athena_blast"),
+        ("FLASH",  150, "FLASH/flash_gassloshing/GasSloshing"),
+        ("GADGET", 200, "GADGET/gadget_diskgalaxy/GadgetDiskGalaxy"),
+        ("AREPO",  150, "AREPO/ArepoBullet/ArepoBullet"),
     ]
 
-    for (code, loader) in cases
+    for (code, output, folder) in cases
+        path = joinpath(R, folder)
+        isdir(path) || (@info "$code fixture unavailable, skipping" path; continue)
         @testset "$code" begin
-            info = try
-                loader()
-            catch e
-                @info "$code fixture unavailable, skipping" exception = e
-                continue
-            end
+            info = getinfo(output, path, verbose=false)
             @test isempty(_suspect_float_fields(info))
             @test isempty(_suspect_float_fields(info.scale))
             @test isempty(_suspect_float_fields(info.constants))
