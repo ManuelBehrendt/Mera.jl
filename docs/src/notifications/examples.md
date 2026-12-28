@@ -105,6 +105,7 @@ notifyme(msg="Disk usage of the output folder:",
          capture_output=`du -sh /path/to/simulation/output_00300`)
 
 # a Julia function: anything it prints is captured
+using InteractiveUtils        # for `versioninfo` in a script; the REPL loads it by itself
 notifyme(msg="Environment for this run:", capture_output=() -> versioninfo())
 
 # combine with a result summary
