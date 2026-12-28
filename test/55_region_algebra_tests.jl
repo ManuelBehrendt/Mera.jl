@@ -218,15 +218,16 @@ using IndexedTables, Random   # used below; do not rely on another test file imp
         both = subregion(gas, sph ∩ slab, verbose=false)
         V(o) = sum(getvar(o, :volume))
 
-        # the same cells either way, up to cells the sphere only grazes: the chained product
-        # keeps them with a fraction below 1e-3, the joint cut may find no overlap there
+        # the same cells either way, up to cells where less than one of the 512 points of the
+        # joint cut lies in both: the chained product keeps them with a tiny fraction
         kab = Dict(zip(zip(Mera.select(ab.data, :cx), Mera.select(ab.data, :cy), Mera.select(ab.data, :cz)),
                        Mera.select(ab.data, :fraction)))
         kboth = Set(zip(Mera.select(both.data, :cx), Mera.select(both.data, :cy), Mera.select(both.data, :cz)))
         @test issubset(kboth, keys(kab))
-        @test all(kab[c] < 1e-3 for c in setdiff(keys(kab), kboth))
+        @test all(kab[c] < 5e-3 for c in setdiff(keys(kab), kboth))
         @test V(ab) < V(a)                                   # the second cut can only remove volume
         @test V(ab) <= V(both) * 1.02                        # no longer over-counts (was 1.09x)
+        @test V(both) ≈ 2π * (0.3^2 * 0.05 - 0.05^3 / 3) * bl^3 rtol=1e-3      # the layer of the ball
         # every combined fraction is bounded by each factor
         fab = Mera.select(ab.data, :fraction)
         @test all(0 .< fab .<= 1 .+ 1e-12)
@@ -566,5 +567,59 @@ using IndexedTables, Random   # used below; do not rely on another test file imp
         # a mask costs a few bytes for each cell
         getmask(gas, s)
         @test @allocated(getmask(gas, s)) < 20 * length(gas.data)
+    end
+
+    @testset "combinations of regions against plain geometry" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=4).gas
+        inside(r::Mera.Sphere, p) = sum(abs2, p .- r.center) <= r.radius^2
+        inside(r::Mera.Cuboid, p) = all(i -> (r.xrange, r.yrange, r.zrange)[i][1] <= p[i] - r.center[i] <=
+                                             (r.xrange, r.yrange, r.zrange)[i][2], 1:3)
+        inside(r::Mera.RegionUnion, p) = inside(r.a, p) || inside(r.b, p)
+        inside(r::Mera.RegionIntersection, p) = inside(r.a, p) && inside(r.b, p)
+        inside(r::Mera.RegionDifference, p) = inside(r.a, p) && !inside(r.b, p)
+        inside(r::Mera.RegionComplement, p) = !inside(r.a, p)
+        rng = MersenneTwister(11)
+        side() = sort(rand(rng, 2)) .- 0.5
+        shape() = rand(rng, Bool) ? sphere(0.1 + 0.3rand(rng); center=rand(rng, 3), range_unit=:standard) :
+                                    cuboid(xrange=side(), yrange=side(), zrange=side(); center=rand(rng, 3), range_unit=:standard)
+        # n shapes joined at random, with brackets on both sides and complements
+        function combined(n)
+            n == 1 && return shape()
+            m = rand(rng, 1:n-1)
+            r = rand(rng, (∪, ∩, \))(combined(m), combined(n - m))
+            return rand(rng) < 0.2 ? !r : r
+        end
+        wrong = 0; errors = Float64[]
+        for i in 1:60
+            r = combined(rand(rng, 2:7))
+            p = Mera._prepare(r, gas)
+            wrong += count(_ -> (x = rand(rng, 3); Base.invokelatest(p, x...) != inside(r, x)), 1:200)
+            for _ in 1:3                                              # cells, against 5000 random points in them
+                h = 0.05 + 0.15rand(rng); c = h .+ (1 - 2h) .* rand(rng, 3)
+                truth = count(_ -> inside(r, c .+ h .* (2 .* rand(rng, 3) .- 1)), 1:5000) / 5000
+                push!(errors, abs(Base.invokelatest(p, c..., h) - truth))
+            end
+        end
+        @test wrong == 0
+        @test maximum(errors) < 0.08 && sum(errors) / length(errors) < 0.006
+        @test count(>(0), errors) > 10                                # there are cells to split among them
+    end
+
+    # Up to 1.13.1 nothing was cut out of a disc thinner than a cell: a ring kept its hole.
+    @testset "thin regions joined with others" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas          # cells of 1/32 that fill the box
+        d = 1/32
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / gas.boxlen^3
+        for H in d .* (0.02, 0.05, 0.13, 0.4, 1.3), z in d .* (0.27, 0.5)      # half the height, and the place in a cell
+            k = (center=[0.5 + 0.37d, 0.5 + 0.41d, 0.5 + z], range_unit=:standard)
+            disc(R) = cylinder(R, H; k...)
+            V(R) = 2π * R^2 * H
+            @test vol(disc(10d) \ disc(6d)) ≈ V(10d) - V(6d) rtol=5e-3
+            @test vol(disc(10d) ∩ disc(6d)) ≈ V(6d) rtol=5e-3
+            @test vol(disc(10d) ∪ disc(6d)) ≈ V(10d) rtol=5e-3
+            wall = cuboid(xrange=[0, 0.4], yrange=[-0.4, 0.4], zrange=[-0.3, 0.3]; k...)
+            @test vol(disc(10d) ∩ wall) ≈ V(10d) / 2 rtol=0.02
+            @test vol(disc(10d) ∩ wall) + vol(disc(10d) \ wall) ≈ V(10d) rtol=1e-12
+        end
     end
 end

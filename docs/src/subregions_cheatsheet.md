@@ -119,7 +119,7 @@ region.
 
 | keyword (region values) | default | does |
 |---|---|---|
-| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; a cell cut by two combined regions is sampled with `nsub` points per axis. Boxes and cylinders along a box axis are computed exactly |
+| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; in a cell cut by two combined regions, `nsub^3` points are spread over it. Boxes and cylinders along a box axis are computed exactly |
 | `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 

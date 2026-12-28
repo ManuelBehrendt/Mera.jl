@@ -491,6 +491,14 @@ using Test, Mera, Random, Statistics
         slab(from, to) = cuboid(xrange=[from, to], yrange=[-20, 20], zrange=[-20, 20])
         parts = [msum(subregion(cut, slab(a, a + 3.3); split...)) for a in -9.9:3.3:6.6]
         @test sum(parts) ≈ msum(cut) rtol=1e-3
+        # a layer much thinner than the cells, which count as balls of radius r: the ball between its two planes
+        r = (3V / 4π)^(1/3); below(u) = π * (r^2 * u - u^3 / 3)
+        for H in (0.02, 0.1, 0.4) .* r
+            layer(z) = cuboid(xrange=[-1, 1], yrange=[-1, 1], zrange=[-H, H] ./ L; center=[0.5, 0.5, z / L], range_unit=:standard)
+            exact(z) = sum(below(clamp(z + H - at(k), -r, r)) - below(clamp(z - H - at(k), -r, r)) for k in 1:g) * g^2
+            places = 5 .+ (0:19) ./ 20 .* L ./ g                             # of the layer, all over a cell
+            @test sum(msum(subregion(cells, layer(z); split...)) for z in places) ≈ sum(exact, places) rtol=0.05
+        end
         # stars have no volume: a point is inside or not
         mixed = subregion(file, ball; split...)
         star(p) = isnan.(getvar(p, :rho))

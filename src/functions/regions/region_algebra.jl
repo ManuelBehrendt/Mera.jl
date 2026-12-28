@@ -350,23 +350,31 @@ struct RegionUnion        <: AbstractRegion; a::AbstractRegion; b::AbstractRegio
 struct RegionDifference   <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
 struct RegionComplement   <: AbstractRegion; a::AbstractRegion; end
 
-# The joint fraction of two regions that hold the parts a and b of a cell; `both` tells whether a
-# point is in both. It needs sampling only where BOTH boundaries cut the cell; the other combinators
-# follow from it by inclusion and exclusion, so A∩B and A\B add up to A, and a region and its
-# complement to the cell, whatever the regions are.
-@inline function _joint(both, a, b, nx, ny, nz, h, nsub)
+# The joint fraction of two regions A and B that hold the parts a and b of a cell. Only a cell that BOTH
+# boundaries cut needs points; the other combinators follow by inclusion and exclusion, so A∩B and
+# A\B add up to A, and a region and its complement to the cell, whatever the regions are.
+@inline function _joint(A, B, a, b, nx, ny, nz, h, points)
     a == 0.0 && return 0.0
     (b == 0.0 || a == 1.0) && return b
     b == 1.0 && return a
-    # the bounds hold for any two sets with volumes a and b
-    return clamp(_sample_joint(both, nx,ny,nz,h, nsub), max(0.0, a+b-1.0), min(a, b))
-end
-@noinline function _sample_joint(both, nx, ny, nz, h, nsub)
-    for n in (nsub, 4nsub)          # an overlap smaller than the sample spacing reads as zero: sample that cell finer
-        j = _sample_fraction(both,nx,ny,nz,h;n=n)
-        j == 0.0 || return j
+    nA = nB = both = 0
+    for (u, v, w) in points
+        x = nx + u*h; y = ny + v*h; z = nz + w*h
+        inA = A(x,y,z); inB = B(x,y,z)
+        nA += inA; nB += inB; both += inA & inB
     end
-    return 0.0
+    # the share of the smaller part that also lies in the other one, times its known size: so a thin
+    # disc keeps its height, however few points it holds
+    j = both == 0 ? 0.0 : a < b ? a * both/nA : b < a ? b * both/nB : 2a * both/(nA + nB)
+    return clamp(j, max(0.0, a+b-1.0), min(a, b))        # true for any two sets with these volumes
+end
+# n points spread evenly over a cell, as offsets from its centre in units of its half size: multiples of
+# (1/g, 1/g², 1/g³), g⁴ = g + 1, brought back into the cell. No two share a coordinate, so a disc much
+# thinner than the cell holds its part of them wherever it lies. A regular grid would have a few layers
+# only, and such a disc would miss them or hold a whole one.
+function _cell_points(n::Int)
+    g = 1.2207440846057596
+    return [ntuple(q -> 2mod(0.5 + m / g^q, 1) - 1, 3) for m in (1:n) .- (n+1)/2]
 end
 
 # A combination of regions is evaluated as a chain, from left to right: `((A ∪ B) \ C) ∩ !D`. One loop
@@ -378,7 +386,7 @@ struct _Chain{S}
     parts::Vector{Union{S,_Chain{S}}}
     joins::Vector{Symbol}                 # how each part joins what stands before it
     outside::Vector{Bool}                 # does the outside of the part count, `!D`?
-    nsub::Int
+    points::Vector{NTuple{3,Float64}}     # to count with in a cell that two boundaries cut
 end
 const _Joined = Union{RegionUnion,RegionIntersection,RegionDifference}
 _how(::RegionUnion) = :union
@@ -387,16 +395,17 @@ _how(::RegionDifference) = :difference
 
 function _prepare(r::Union{_Joined,RegionComplement}, obj; nsub::Int=8)
     shapes = Set{Type}()
-    chain = _links(r, obj, nsub, shapes)
+    chain = _links(r, obj, nsub, _cell_points(nsub^3), shapes)
     return _retype(chain, Union{shapes...})
 end
 # the parts of a region from left to right, and the types of all shapes in it
-function _links(r::AbstractRegion, obj, nsub::Int, shapes::Set{Type})
-    c = _Chain{Any}([], Symbol[], Bool[], nsub)
+function _links(r::AbstractRegion, obj, nsub::Int, points, shapes::Set{Type})
+    c = _Chain{Any}([], Symbol[], Bool[], points)
     function link!(q, how)                                # in front of the parts found so far
         out = q isa RegionComplement
         out && (q = q.a)
-        part = q isa Union{_Joined,RegionComplement} ? _links(q, obj, nsub, shapes) : _prepare(q, obj; nsub=nsub)
+        part = q isa Union{_Joined,RegionComplement} ? _links(q, obj, nsub, points, shapes) :
+                                                           _prepare(q, obj; nsub=nsub)
         part isa _Chain || push!(shapes, typeof(part))
         pushfirst!(c.parts, part); pushfirst!(c.joins, how); pushfirst!(c.outside, out)
     end
@@ -407,7 +416,7 @@ function _links(r::AbstractRegion, obj, nsub::Int, shapes::Set{Type})
     link!(r, :first)
     return c
 end
-_retype(c::_Chain, S) = _Chain{S}([p isa _Chain ? _retype(p, S) : p for p in c.parts], c.joins, c.outside, c.nsub)
+_retype(c::_Chain, S) = _Chain{S}([p isa _Chain ? _retype(p, S) : p for p in c.parts], c.joins, c.outside, c.points)
 
 # one part of a chain: is the point inside, and the fraction of the cell
 Base.@propagate_inbounds _inside(c::_Chain, k::Int, x,y,z) = (c.parts[k](x,y,z)::Bool) != c.outside[k]
@@ -433,8 +442,9 @@ function (c::_Chain)(nx,ny,nz,h)
         how = c.joins[k]
         a == 0.0 && how !== :union && continue            # there is nothing to cut
         b = _fraction(c, k, nx,ny,nz,h)
-        both(x,y,z) = _inside_first(c, k-1, x,y,z) && @inbounds(_inside(c, k, x,y,z))
-        j = _joint(both, a, b, nx,ny,nz,h, c.nsub)
+        before(x,y,z) = _inside_first(c, k-1, x,y,z)
+        next(x,y,z) = @inbounds _inside(c, k, x,y,z)
+        j = _joint(before, next, a, b, nx,ny,nz,h, c.points)
         a = how === :union ? a + b - j : how === :intersection ? j : a - j
     end
     return a
@@ -449,50 +459,18 @@ Base.:!(a::AbstractRegion)                           = RegionComplement(a)
 Base.:&(a::AbstractRegion, b::AbstractRegion)        = RegionIntersection(a, b)
 Base.:|(a::AbstractRegion, b::AbstractRegion)        = RegionUnion(a, b)
 
-# Volume fraction of a cell inside a region from its point-membership predicate `inside`:
-# an 8-corner + centre fast-path (fully in → 1, fully out → 0) then an n³ sub-sample of the
-# boundary cells. Exact in the limit; assumes region features are resolved by the cell size
-# (true of any cell-based method). Works for any predicate, so combinators reuse it directly.
-# Fraction of a PARTICLE/Voronoi cell inside the region. An AMR cell is an axis-aligned cube, so
-# _sample_fraction below samples a cube; a Voronoi cell is an irregular polyhedron we never receive
-# (the snapshot gives only a generating point and a volume), so the cell is approximated by the
-# SPHERE of the same volume, r_eff = (3V/4π)^(1/3), and sampled the same way. That is an
-# approximation, but the alternative (a binary in/out test on the generator) is first-order wrong:
-# on a CAMELS zoom, cell radii span 0.5–293 kpc, and for a 100 kpc sphere the mass in cells the
-# boundary cuts through is 167 % of the mass enclosed. Sampling reuses the region's own `inside`
-# predicate, so it works for every region type and every combinator.
-@inline function _sphere_fraction(inside, cx, cy, cz, r; n::Int=8)
-    allin = inside(cx, cy, cz); allout = !allin
-    @inbounds for (dx, dy, dz) in ((r,0.0,0.0), (-r,0.0,0.0), (0.0,r,0.0),
-                                   (0.0,-r,0.0), (0.0,0.0,r), (0.0,0.0,-r))
-        if inside(cx+dx, cy+dy, cz+dz); allout = false; else; allin = false; end
-    end
-    allin  && return 1.0
-    allout && return 0.0
-    cnt = 0; tot = 0; step = 2r/n; r2 = r*r
-    @inbounds for i in 0:n-1, j in 0:n-1, k in 0:n-1
-        px = cx - r + (i+0.5)*step; py = cy - r + (j+0.5)*step; pz = cz - r + (k+0.5)*step
-        ((px-cx)^2 + (py-cy)^2 + (pz-cz)^2) <= r2 || continue      # keep the ball, not the cube
-        tot += 1; inside(px, py, pz) && (cnt += 1)
-    end
-    return tot == 0 ? 0.0 : cnt / tot
+# The part of a moving-mesh cell inside the region. The snapshot gives only a point and a volume of
+# this irregular polyhedron, so it is taken as the ball of the same volume, r = (3V/4π)^(1/3). That is an
+# approximation, but the in/out test on the point is first-order wrong: on a CAMELS zoom, cell radii
+# span 0.5–293 kpc, and for a 100 kpc sphere the mass in cells the boundary cuts through is 167 % of the
+# mass enclosed. `ball` are the points of `_cell_points` within the ball.
+@inline function _ball_fraction(region, x, y, z, r, ball)
+    f = region(x, y, z, r)                       # of the cube around the ball: settles most of the cells
+    (f == 0.0 || f == 1.0) && return f
+    n = 0
+    for (u, v, w) in ball; n += region(x + u*r, y + v*r, z + w*r); end
+    return n / length(ball)
 end
-
-@inline function _sample_fraction(inside, nx, ny, nz, half; n::Int=8)
-    allin = true; allout = true
-    @inbounds for dz in (-half,half), dy in (-half,half), dx in (-half,half)
-        if inside(nx+dx, ny+dy, nz+dz); allout = false; else; allin = false; end
-    end
-    if inside(nx,ny,nz); allout = false; else; allin = false; end
-    allin  && return 1.0
-    allout && return 0.0
-    cnt = 0; step = 2half/n
-    @inbounds for i in 0:n-1, j in 0:n-1, k in 0:n-1
-        inside(nx-half+(i+0.5)*step, ny-half+(j+0.5)*step, nz-half+(k+0.5)*step) && (cnt += 1)
-    end
-    return cnt / (n^3)
-end
-
 
 # ---- axis-aligned bounding boxes (normalised [0,1] frame) --------------------------
 # Conservative AABB per region, used to SKIP the membership/fraction evaluation for
@@ -553,10 +531,11 @@ end
 # particle without a volume (stars, dark matter) is a point.
 function _ballfracloop!(frac::Vector{Float64}, region::P, xs, ys, zs, volume, bl::Float64,
                         inverse::Bool, nsub::Int) where {P}
+    ball = filter(p -> sum(abs2, p) <= 1, _cell_points(nsub^3))
     @inbounds for i in eachindex(frac)
         px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
         v = Float64(volume[i])
-        f = isfinite(v) && v > 0 ? _sphere_fraction(region, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl; n=nsub) :
+        f = isfinite(v) && v > 0 ? _ball_fraction(region, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl, ball) :
             region(px, py, pz) ? 1.0 : 0.0
         frac[i] = inverse ? 1.0 - f : f
     end
@@ -662,9 +641,9 @@ gravity, RT, particle, clump and sink data.
   fraction, and `split=true` is allowed only for gas cells with a `:volume` (moving-mesh and SPH
   codes), sized as a sphere of the same volume. Clumps and sinks have no `split`.
 - `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
-- `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the
-  same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a
-  cylinder or ring along a box axis, are computed exactly.
+- `nsub::Int = 8`: where the boundaries of two combined regions cut the same cell, `nsub^3` points
+  spread over it; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and
+  a cylinder or ring along a box axis, are computed exactly.
 - `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many
   levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper
   edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
@@ -820,7 +799,7 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
         "cell (AREPO/GADGET gas). Point particles have no extent, use split=false."))
     nrows = length(obj.data)
     frac = Vector{Float64}(undef, nrows)
-    _ballfracloop!(frac, _prepare(region, obj), cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
+    _ballfracloop!(frac, _prepare(region, obj; nsub=nsub), cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
     :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
     inside = frac .> 1e-12
     newdata = IndexedTables.table(merge(map(c -> c[inside], cols), (fraction = frac[inside],));

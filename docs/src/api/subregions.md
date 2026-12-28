@@ -250,7 +250,7 @@ How the inside-fraction of a boundary cell is found depends on the shape:
 | `sphere`, `sphericalshell` | columns through the cell, each with its exact length inside the sphere | about 10⁻⁵ for a radius of 10 cells, 10⁻⁶ at 40 cells; ~1 % for a sphere of a quarter cell |
 | tilted `cylinder`, `cylindricalshell` | columns along the grid axis closest to the cylinder axis, each cut exactly by the mantle and the caps | a few 10⁻⁴ or better |
 | `!A` | one minus the fraction of `A` | as `A` |
-| `A ∩ B`, `A ∪ B`, `A \ B` | inclusion and exclusion; the joint part is sampled (`nsub`) only in cells that both boundaries cut | the parts always add up: `A∩B` and `A\B` give `A`, `A` and `!A` give the whole box |
+| `A ∩ B`, `A ∪ B`, `A \ B` | inclusion and exclusion; in cells that both boundaries cut, `nsub^3` points tell which share of the smaller part lies in the other one | about 10⁻⁵ for regions of many cells, a few 10⁻³ for those of a few cells or thinner than one. The parts always add up: `A∩B` and `A\B` give `A`, `A` and `!A` give the whole box |
 
 A cell is taken as fully inside or outside from its nearest and farthest point, not from its
 corners, so a region smaller or thinner than one cell is still found. Splitting is much more
@@ -260,8 +260,8 @@ error is orders of magnitude smaller and falls smoothly as the cells shrink:
 
 ![Region splitting accuracy](../assets/regions/split_accuracy.webp)
 
-`nsub` sets the sampling of the joint part of combined regions and the least number of columns per
-axis for spheres and tilted cylinders (twice `nsub`). Only boundary cells cost more than an O(1)
+`nsub` sets the number of points for the joint part of combined regions (`nsub^3`) and the least number
+of columns per axis for spheres and tilted cylinders (twice `nsub`). Only boundary cells cost more than an O(1)
 test. The figure is made by `docs/make_region_figures.jl`; `test/55_region_algebra_tests.jl` checks
 the volumes against the analytic values.
 
