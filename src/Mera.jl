@@ -528,20 +528,16 @@ include("functions/project.jl")
 # Subregion
 include("functions/regions/subregion.jl")
 include("functions/regions/subregion_cells.jl")        # gas, gravity and radiation
-include("functions/regions/subregion_particles.jl")
-include("functions/regions/subregion_clumps.jl")
-include("functions/regions/subregion_sinks.jl")
+include("functions/regions/subregion_points.jl")       # particles, clumps and sinks
 # ============================================
 
 # Shellregion
 include("functions/regions/shellregion.jl")
 include("functions/regions/shellregion_cells.jl")      # gas, gravity and radiation
+include("functions/regions/shellregion_points.jl")     # particles, clumps and sinks
 include("functions/regions/region_algebra.jl")
 include("functions/filterdata.jl")
 include("functions/projection/volumerender.jl")   # volume rendering (needs the off-axis helpers)
-include("functions/regions/shellregion_particles.jl")
-include("functions/regions/shellregion_clumps.jl")
-include("functions/regions/shellregion_sinks.jl")
 include("functions/restframe.jl")
 include("functions/clumping.jl")
 include("functions/profile.jl")
