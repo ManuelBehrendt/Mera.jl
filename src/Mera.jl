@@ -488,14 +488,10 @@ include("read_data/RAMSES/reader_files.jl")      # which files hold the data of 
 include("read_data/RAMSES/sorted_table.jl")      # the sorted table all RAMSES readers return
 include("read_data/RAMSES/reader_cells.jl")      # the cells the hydro, gravity and rt readers keep, as columns
 include("read_data/RAMSES/reader_blocks.jl")     # how the hydro, gravity and rt readers find their blocks
+include("read_data/RAMSES/reader_amr.jl")        # the reader behind gethydro, getgravity and getrt
 include("read_data/RAMSES/gethydro.jl")
-include("read_data/RAMSES/reader_hydro.jl")
-
 include("read_data/RAMSES/getgravity.jl")
-include("read_data/RAMSES/reader_gravity.jl")
-
 include("read_data/RAMSES/getrt.jl")
-include("read_data/RAMSES/reader_rt.jl")
 
 include("read_data/RAMSES/getparticles.jl")
 include("read_data/RAMSES/reader_particles.jl")

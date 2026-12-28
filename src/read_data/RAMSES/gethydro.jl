@@ -172,8 +172,8 @@ function gethydro(dataobject::InfoType;
     # ═══════════════════════════════════════════════════════════════════════════
     
     # Read hydro data using optimized multithreaded I/O
-    cells = gethydrodata(dataobject, length(nvarh_list), nvarh_corr, lmax, ranges,
-                         print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
+    cells = read_cells(dataobject, :hydro, nvarh_corr, lmax, ranges; read_cpu, read_level=isamr,
+                       max_threads, verbose, show_progress, print_filenames)
 
     # ═══════════════════════════════════════════════════════════════════════════
     # DATA PROCESSING AND VALIDATION

@@ -121,7 +121,8 @@ function getgravity(dataobject::InfoType;
     # ═══════════════════════════════════════════════════════════════════════════
 
     # Read gravity data using optimized multithreaded I/O
-    cells = getgravitydata(dataobject, length(nvarg_list), nvarg_corr, lmax, ranges, print_filenames, show_progress, verbose, read_cpu, isamr, max_threads)
+    cells = read_cells(dataobject, :gravity, nvarg_corr, lmax, ranges; read_cpu, read_level=isamr,
+                       max_threads, verbose, show_progress, print_filenames)
 
     # ═══════════════════════════════════════════════════════════════════════════
     # DATA PROCESSING AND TABLE CREATION
