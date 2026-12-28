@@ -8,8 +8,8 @@
 
 [AREPO](https://arepo-code.org) is a **moving-mesh** code: gas lives in the cells of a Voronoi
 tessellation that moves with the flow. It writes the **GADGET HDF5** snapshot layout (shared with
-IllustrisTNG, which is AREPO), so Mera reads it through the same frontend as [GADGET](gadget_reader.md)
-, but it is **auto-detected as AREPO** (from the `Config` group AREPO writes) and reported as
+IllustrisTNG, which is AREPO), so Mera reads it through the same frontend as [GADGET](gadget_reader.md).
+It is **auto-detected as AREPO** (from the `Config` group AREPO writes) and reported as
 `Code: AREPO`, and its **gas-cell physics** is read in physical units. Everything downstream
 ([`getvar`](@ref), [`projection`](@ref), [`pdf`](@ref), [`profile`](@ref), …) then runs unchanged.
 
@@ -64,6 +64,8 @@ derived; [`getvar`](@ref) adds the thermodynamic quantities. All returned in **p
 | `SubfindDensity` | `:subfind_density` | local total density estimate (SUBFIND); scales as `:rho` |
 | `SubfindDMDensity` | `:subfind_dmdensity` | local dark-matter density estimate (SUBFIND); scales as `:rho` |
 | `SubfindHsml` | `:subfind_hsml` | smoothing length for those estimates; comoving length as `:x` |
+| `GFM_CoolingRate` | `:coolrate` | net cooling rate Λ/n_H² as stored, in erg cm³/s, below 0 where the gas cools; the input of `:t_cool` and `:l_cool` |
+| `HighResGasMass` | `:highresgasmass` | zoom runs: how much of the cell's mass comes from the high-resolution region, see [Zoom Simulations](zoom_simulations.md#Gas-has-its-own-answer) |
 | *(derived)* | `:T`, `:p`, `:cs` | `T = (γ-1)·u·μ·m_H/k_B`; μ from `:ne` (neutral-primordial fallback if absent) |
 
 !!! warning "`:mach` is not the same quantity on AREPO as on RAMSES"
@@ -212,11 +214,13 @@ temperature to sub-percent), so the values match what TNG itself reports.
 
 ## Cosmological runs
 
-A run is treated as **cosmological** when `Ω_Λ > 0`; then `Time` is the scale factor `a` and the
-comoving→physical factors are applied automatically (positions ∝ `a/h`, density ∝ `h²/a³`,
-mass ∝ `1/h`, velocities × `√a`). `H₀`, `Ω_m`, `Ω_Λ` come from the `Header`, so
-[`iscosmological`](@ref), [`redshift`](@ref) and the cosmology utilities work. A non-cosmological
-AREPO run (`Ω_Λ = 0`, e.g. an idealised cluster) is left in code units with `a = 1`.
+A run counts as **cosmological** when the file says so (`ComovingIntegrationOn`), or when its time and
+redshift fit together, `a = 1/(1+z)`. Then `Time` is the scale factor `a`, and Mera converts to
+physical quantities by itself: positions scale with `a/h`, densities with `h²/a³`, masses with `1/h`,
+velocities with `√a`. `H₀`, `Ω_m` and `Ω_Λ` come from the `Header`, so [`iscosmological`](@ref),
+[`redshift`](@ref) and the cosmology functions work. A run without cosmology, such as an isolated
+cluster, has `a = 1`. Its units come from the file, or are GADGET's defaults (1 kpc, 10¹⁰ M⊙, 1 km/s)
+when the file holds none; Mera says so.
 
 ## Maps, projecting a moving mesh
 
@@ -226,7 +230,7 @@ depositions (`weighting=`):
 - **`:mass`**: deposit each cell at its point; fast, mass-conserving, but speckly.
 - **`:sph`** (what the default `:auto` picks for gas cells, which carry `:volume`): smear each cell over an **M4 cubic-spline kernel** ([Monaghan & Lattanzio
   1985](https://ui.adsabs.harvard.edu/abs/1985A%26A...149..135M)) sized from its volume
-  (`h = (3V/4π)^⅓`); smooth and mass-conserving, and the usual way moving-mesh data is rendered.
+  (`h = 2.5·(3V/4π)^⅓`; `sph_alpha=` changes the 2.5); smooth and mass-conserving.
 - **`:voronoi`**: sample each line of sight through the **nearest cell** (KD-tree, capped at the
   cell radius): sharp, genuinely cell-respecting. **Intensive** maps (`:T`, metallicity) are exact;
   surface density is approximate (use `:sph`/`:mass` for conserving column mass).
@@ -240,10 +244,9 @@ projection(gas, :T, weighting=:voronoi)         # sharp, cell-respecting tempera
 A fully Voronoi-exact renderer (re-tessellate + analytic polyhedron–pixel integration, as in AREPO's
 `ArepoVTK`) would be more faithful still, but is rarely needed.
 
-`:mass` and `:sph` cost about the same; `:voronoi` runs roughly **10× slower** single-threaded,
-though it is also the scheme that threads best (it splits the pixels, so `max_threads=8` recovers
-much of the difference). Measured numbers and how to keep a zoom cheap are in
-[What each scheme costs](gadget_reader.md#What-each-scheme-costs).
+`:mass` and `:sph` are quick. `:voronoi` takes much longer, for a map of 513 × 513 pixels for example 9 s
+instead of 0.6 s, because it looks up the nearest cell at many points along each line of sight. The numbers,
+and how to keep a map cheap, are in [What each scheme costs](gadget_reader.md#What-each-scheme-costs).
 
 ## Resampling onto a uniform grid
 

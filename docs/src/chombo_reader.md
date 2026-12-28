@@ -1,20 +1,11 @@
 # Chombo (PLUTO-AMR HDF5)
 
-Chombo is not a simulation code. It is a block-structured adaptive-mesh-refinement framework from
-Lawrence Berkeley National Laboratory that supplies the grid hierarchy, parallel data structures and
-HDF5 output that several simulation codes are built on. Mera reads that HDF5 layout, so a code
-writing Chombo output is readable whether or not Mera knows the code itself. PLUTO's AMR mode is the
-case exercised here.
-
-!!! info "What is Chombo?"
-    **Chombo** is not a simulation code but a **block-structured adaptive-mesh-refinement (AMR)
-    framework**, a library from Lawrence Berkeley National Laboratory (the Applied Numerical Algorithms
-    Group) that supplies the grid hierarchy, parallel data structures and HDF5 I/O that many simulation
-    codes are built on. Because they share Chombo's machinery they also share its **HDF5 output format**
-    (a hierarchy of refined rectangular *boxes*): **PLUTO** in AMR mode, **Orion**, **Charm** and
-    **BISICLES**, among others, all write the same layout. So Mera's `Code: CHOMBO` labels the **file
-    format**, not a single physics code, any Chombo-format `.hdf5` is read the same way, with the
-    per-code variable-name maps (PLUTO vs Orion conventions) layered on top.
+**Chombo** is not a simulation code. It is a library for adaptive mesh refinement from Lawrence
+Berkeley National Laboratory (the Applied Numerical Algorithms Group), and several simulation codes are
+built on it. It gives them the grid of refined rectangular *boxes*, the parallel data structures and
+the HDF5 output, so **PLUTO** in AMR mode, **Orion**, **Charm**, **BISICLES** and others all write the
+same layout. Mera reads that layout: its `Code: CHOMBO` names the file format, not the code that wrote
+the file. The names of the variables differ between the codes, and Mera knows those of PLUTO and Orion.
 
 PLUTO's **AMR** output uses this Chombo format. The frontend reads it, `getinfo` auto-detects a
 `.hdf5` snapshot and loads the level hierarchy as a Mera **AMR** `HydroDataType`:

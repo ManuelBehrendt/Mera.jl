@@ -25,6 +25,7 @@ fields under names of their own: Mera refuses them with a message.
     (`PartType0`, e.g. AREPO/TNG) the cell fields present in the file are read as columns, 
     `Density→:rho`, `InternalEnergy→:u`, `ElectronAbundance→:ne`, `GFM_Metallicity→:metallicity`,
     `StarFormationRate→:sfr`, `NeutralHydrogenAbundance→:nh`, `Machnumber→:mach`,
+    `HighResGasMass→:highresgasmass` (zoom runs), `GFM_CoolingRate→:coolrate`,
     the SPH smoothing length `SmoothingLength→:hsml` (`KernelMaxRadius` in newer GIZMO files),
     `Temperature→:temp`, the temperature in K as the run itself computed it (EAGLE, OWLS),
     the SUBFIND per-particle set `SubfindVelDisp/Density/DMDensity/Hsml→:subfind_*` (note
@@ -105,17 +106,18 @@ gas = getparticles_gadget(info; families=[0], vars=[:rho, :u, :ne])   # + the ba
 
 The nine **base columns** (`:x, :y, :z, :vx, :vy, :vz, :mass, :id, :family`) always load, they
 define the object. `vars` selects among the *stored* gas fields (`:rho, :u, :ne, :metallicity,
-:sfr, :hsml, :nh, :temp, :mach, :gpot, :bx, :by, :bz`, plus `:subfind_veldisp, :subfind_density,
-:subfind_dmdensity, :subfind_hsml` where SUBFIND wrote them) plus `:volume`, which is derived from `:rho` and pulls it
-in automatically. Omit `vars` (or pass `:all`) for everything present.
+:sfr, :hsml, :nh, :temp, :mach, :highresgasmass, :coolrate, :gpot, :bx, :by, :bz`, plus
+`:subfind_veldisp, :subfind_density, :subfind_dmdensity, :subfind_hsml` where SUBFIND wrote them) plus
+`:volume`, which is derived from `:rho` and pulls it in automatically. Leave out `vars` for everything
+present.
 
-Measured on a 16-chunk CAMELS snapshot, same rows each time:
+Measured on the 17.8 million gas cells of a CAMELS snapshot in 16 files:
 
 | load | columns | memory | time |
 |---|---|---|---|
-| `vars=:all` (default) | 21 | 120.2 MB | 5.7 s |
-| `vars=[:rho]` | 11 | 60.6 MB | 2.4 s |
-| `vars=Symbol[]` | 9 | 50.6 MB | 1.5 s |
+| `vars=[:all]` (default) | 27 | 3.8 GB | 4.9 s |
+| `vars=[:rho]` | 11 | 1.5 GB | 2.2 s |
+| `vars=Symbol[]` | 9 | 1.2 GB | 1.9 s |
 
 Derived quantities need their inputs: `getvar(:T)`, `:p` and `:cs` are computed from `:u` (and
 `:T` uses `:ne` for the μ correction), so a load without `:u` raises a clear error naming what is
@@ -251,25 +253,28 @@ Both conventions are checked against the catalogue's own published masses. Recom
 | 1 | 0.99999997 | 1.00000002 | 1.00000004 |
 | 2 | 1.00000000 | 0.99999997 | 0.99999998 |
 
-i.e. exact to float32 round-off. (Masses are in `1e10 M⊙/h`; convert with
-`info.constants.Msol` and `info.H0/100`.)
+i.e. exact to float32 round-off. (The masses in the catalogue are in `1e10 M⊙/h`; `info.scale.Msol`
+converts them.)
 
-### Mass-conserving maps: pick the pixel to suit the window
+### Mass-conserving maps: the edge of the frame
 
-A projection deposits each cell over a stencil, so cells near the frame edge put part of that
-stencil outside the map and the share is not deposited. The loss is a **boundary** effect and
-shrinks as the pixel does, on a ±300 kpc window of the TNG halo:
+A smoothed map (`weighting=:sph`, the default for gas) spreads each cell over a kernel. A cell near the
+edge of the frame puts part of its mass outside the map, and that part is missing. This is the mass in
+the map over the mass in the window, for a window of ±300 kpc around the centre of a TNG halo:
 
-| pixel | map | Σ(map)·pixarea / M(window) |
-|---|---|---|
-| 20 kpc | 31 × 31 | 0.9735 |
-| 10 kpc | 61 × 61 | 0.9928 |
-| 5 kpc | 121 × 121 | 0.9959 |
+| pixel | map | `:mass` | `:sph` |
+|---|---|---|---|
+| 20 kpc | 31 × 31 | 1.0000 | 0.9922 |
+| 10 kpc | 61 × 61 | 1.0000 | 0.9839 |
+| 5 kpc | 121 × 121 | 1.0000 | 0.9805 |
+| 2 kpc | 301 × 301 | 1.0000 | 0.9739 |
 
-Nothing is wrong at 20 kpc, the missing 2.7 % is genuinely outside the frame, but if you need the
-map to account for the window's mass, either use a pixel small compared with the window, or project
-a frame **larger** than the region you care about and measure inside it. That is the same advice the
-off-axis page gives for edge pixels, and it applies to every deposit mode.
+Smaller pixels do not bring the mass back. They lose a little more, because the frame is rounded
+outwards to whole pixels and large pixels reach further beyond the window. If the map must account for
+all the mass, project a frame **larger** than the region you care about and measure inside it, or use
+`weighting=:mass`, which puts each cell into one pixel. Compute the mass from the map with its own pixel
+size: `sum(m.maps[:sd]) * (m.pixsize * m.scale.pc)^2` for a map in `:Msol_pc2`. The pixels of the box
+are a whole number, so `m.pixsize` can be slightly smaller than the `pxsize` you asked for.
 
 ### Multi-file (chunked) snapshots
 
@@ -394,17 +399,18 @@ projection(gas, :T, weighting=:voronoi)                  # sharp, cell-respectin
 ```
 
 `:sph` uses each particle's own smoothing length, so it adapts to the local density by itself.
-Three keywords tune it: `sph_kernel` sets the kernel shape (`:cubic`, `:quintic`, `:wendland2`,
+Four keywords tune it: `sph_kernel` sets the kernel shape (`:cubic`, `:quintic`, `:wendland2`,
 `:wendland4`, `:wendland6`; by default the kernel a GADGET-4 snapshot records in its Config, else
-the cubic spline of GADGET-2/3), `sph_scale` multiplies every smoothing length, and
-`sph_neighbours` sets how many neighbours define the length of particles that carry none.
+the cubic spline of GADGET-2/3), `sph_scale` multiplies every smoothing length, `sph_alpha` (2.5) is
+the length of cells that carry only a `:volume`, in units of the radius of a sphere with that volume,
+and `sph_neighbours` sets how many neighbours define the length of particles that carry neither.
 
 !!! note "Moving-mesh projection"
     AREPO is a **Voronoi moving-mesh** code, gas lives in irregular polyhedral cells, not on a grid
     and not as SPH particles. `weighting=:mass` deposits each cell at its mesh-generating point
     (fast, mass-conserving, but it ignores the cell's extent and can speckle in sparse regions).
     `weighting=:sph`, which the default picks for gas, is the **moving-mesh conversion**: it smears every cell over an **M4
-    cubic-spline kernel** sized from the cell volume (`h = α·(3V/4π)^⅓`, floored at one pixel),
+    cubic-spline kernel** sized from the cell volume (`h = 2.5·(3V/4π)^⅓`, at least one pixel),
     treating each Voronoi cell as an SPH-like blob ([Monaghan & Lattanzio
     1985](https://ui.adsabs.harvard.edu/abs/1985A%26A...149..135M)). It
     resolves each cell's footprint while staying mass-conserving to machine precision
@@ -419,24 +425,22 @@ the cubic spline of GADGET-2/3), `sph_scale` multiplies every smoothing length, 
 
 ### What each scheme costs
 
-The three schemes are not interchangeable in runtime. Measured on an AREPO zoom, 35.8 M gas
-cells projected to a 513² map, single-threaded:
+Temperature maps of the 257,000 gas cells within ±500 kpc of the centre of a public TNG halo (`halo_59`),
+made on a laptop (Apple M2 Pro) with 4 threads:
 
-| `weighting` | time | |
-|---|---:|---|
-| `:mass` | 208 s | fast point deposition |
-| `:sph` | 183 s | kernel smoothing, same cost bracket |
-| `:voronoi` | **1907 s** | ~10× slower |
+| `weighting` | 257 × 257 pixels | 513 × 513 pixels | how it works |
+|---|---:|---:|---|
+| `:mass` | 0.02 s | 0.02 s | each cell goes into one pixel |
+| `:sph` | 0.2 s | 0.6 s | each cell is spread over a kernel |
+| `:voronoi` | 1.4 s | 9 s | the nearest cell is looked up at many points along each line of sight |
 
-`:mass` and `:sph` cost about the same, so prefer `:sph` when you want a smooth map. `:voronoi`
-is the outlier because its nearest-cell lookup runs per pixel against every cell. Reach for it
-when you need a sharp, sampling-correct map of an *intensive* field (temperature, metallicity),
-and stay on `:sph` while you are still iterating on the framing.
+`:sph` is quick enough for trying out a frame. `:voronoi` takes much longer, and its time grows faster than
+the number of pixels. Use it for a sharp map of an *intensive* quantity (temperature, metallicity) once the
+frame is chosen; a smaller window or larger pixels save the most time.
 
-These were measured single-threaded. Particle projection is now threaded *inside* one map
-(see [Multi-Threading](multi-threading/multi-threading_intro.md)): `:voronoi` splits the pixels
-and scales well, while `:mass`/`:sph` split the particles and are memory-bandwidth bound, so
-they gain roughly 2–4×. `max_threads=` caps it. A sub-volume or a coarser `pxsize` still helps.
+More threads speed up a single map: `:sph` divides the cells among them, `:voronoi` the pixels. With one
+thread instead of four, both take three to four times as long. `max_threads=` limits the number, see
+[Multi-Threading](multi-threading/multi-threading_intro.md).
 
 !!! note "`:voronoi` on a cutout is not losing mass"
     Compare `sum(map) * pixsize^2` against [`msum`](@ref) on a sub-volume and `:voronoi` comes up

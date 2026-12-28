@@ -21,7 +21,7 @@ It is development work, not part of any 1.x release. Install it with:
 
 | Code | Format | Grid | What you get | Tested against | Reader page |
 |---|---|---|---|---|---|
-| **RAMSES** | native binary | AMR | gas, gravity, particles, RT, clumps | real simulations, in depth | native |
+| **RAMSES** | native binary | AMR | gas, gravity, particles, RT, clumps, sinks | real simulations, in depth | native |
 | **PLUTO** | `grid.out` + `.dbl` | uniform | gas, particles | real run (gPLUTO, Sedov), format fixtures | [PLUTO](pluto_reader.md) |
 | **Chombo** (PLUTO-AMR) | Chombo HDF5 | AMR | gas | real runs (yt ORION2 IsothermalSphere, TurbBoxLowRes), format fixtures | [Chombo](chombo_reader.md) |
 | **Athena++** | `.athdf` HDF5 | AMR | gas, MHD | real run (Sedov), format fixtures | [Athena++](athena_reader.md) |
@@ -36,8 +36,8 @@ GIZMO writes that layout too, and `info.simcode` names it. Data sets produced wi
 IllustrisTNG and EAGLE among them, are read through the same path. SWIFT's snapshots only look alike,
 and Mera refuses them with a message.
 
-**Only RAMSES has separate `getgravity`, `getrt` and `getclumps`**, because RAMSES writes those to
-their own files. Where another code keeps the same physics inside its snapshot, the reader maps it
+**Only RAMSES has separate `getgravity`, `getrt`, `getclumps` and `getsinks`**, because RAMSES writes
+those to their own files. Where another code keeps the same physics inside its snapshot, the reader maps it
 to the standard field, but there is no separate entry point.
 
 **"Format fixtures"** means files built to match each format specification exactly. They pin down
@@ -114,8 +114,8 @@ This is the most useful thing anyone outside the project can do, and it needs no
 using Mera
 info = getinfo("/path/to/your/output")   # the reader is chosen from the files it finds
 
-gas = gethydro(info)                     # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH
-gas = getparticles(info; families=[0])   # GADGET and AREPO: the gas lives in the particle file
+gas = gethydro(info)                     # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH, Quokka
+gas = getparticles(info; families=[0])   # GADGET, GIZMO, AREPO: the gas lives in the particle file
 ```
 
 From either line onwards, every tutorial on this site applies. `capabilities(info)` lists what your

@@ -35,9 +35,9 @@ you it assumed a value.
 | AREPO | Voronoi cells with `:volume` | `getparticles(info; families=[0])` | `:sph` by default, `:voronoi` for sharp cells |
 
 The particle codes keep their gas as particles, so `gethydro` refuses them and names
-`getparticles`. Only RAMSES writes gravity, radiative transfer and clumps to separate files, so
-only RAMSES has `getgravity`, `getrt` and `getclumps`. [`capabilities`](@ref) lists what a
-reader provides.
+`getparticles`. Only RAMSES writes gravity, radiative transfer, clumps and sinks to separate files,
+so only RAMSES has `getgravity`, `getrt`, `getclumps` and `getsinks`. [`capabilities`](@ref) lists what
+a reader provides.
 
 A window given while loading (`xrange`, `yrange`, `zrange`) takes every cell it touches from a RAMSES
 output. From the other grid codes it takes the cells whose centre lies in it. So compare cells of
