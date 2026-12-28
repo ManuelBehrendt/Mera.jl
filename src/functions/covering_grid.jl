@@ -257,11 +257,10 @@ function _covering_core_particles(obj, vars::Vector{Symbol}, units::Vector{Symbo
     return res
 end
 
-# covering_grid/slice operate on AMR CELL data only (these carry :cx/:cy/:cz cell indices and :level).
+# covering_grid/slice operate on AMR CELL data only (`_CellData`: these carry :cx/:cy/:cz cell indices and :level).
 # Particles (point positions :x/:y/:z, no cell indices) and clumps (no :lmax / no cells) are excluded so
 # such calls fail with a clear MethodError at the call site instead of a cryptic column/field error deep
 # inside the core (mirrors how `projection` dispatches on the data type).
-const _CGCellData = Union{HydroDataType, GravDataType, RtDataType}
 
 """
     covering_grid(obj, var, [unit]; lmax=obj.lmax, center=[0.,0.,0.],
@@ -299,10 +298,10 @@ cg  = covering_grid(gas, [:rho, :T], [:nH, :K]; lmax=8) # then build
 cg[:rho]                                                # the 3-D array
 ```
 """
-covering_grid(obj::_CGCellData, var::Symbol, unit::Symbol=:standard; kwargs...) = covering_grid(obj, [var], [unit]; kwargs...)
-covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}; kwargs...) =
+covering_grid(obj::_CellData, var::Symbol, unit::Symbol=:standard; kwargs...) = covering_grid(obj, [var], [unit]; kwargs...)
+covering_grid(obj::_CellData, vars::AbstractVector{Symbol}; kwargs...) =
     covering_grid(obj, vars, fill(:standard, length(vars)); kwargs...)
-function covering_grid(obj::_CGCellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol};
+function covering_grid(obj::_CellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol};
                        lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing],
                        yrange=[missing,missing], zrange=[missing,missing], range_unit::Symbol=:standard,
                        max_bytes::Real=4e9, pos_unit::Symbol=:standard, periodic=false, verbose::Bool=true)
@@ -381,12 +380,12 @@ oa = slice(gas, :rho, :nH; inclination=60, axis=:angmom,         # off-axis cutt
 oa.map                                                            # 2-D camera-plane array
 ```
 """
-function slice(obj::_CGCellData, var::Symbol, unit::Symbol=:standard; kwargs...)
+function slice(obj::_CellData, var::Symbol, unit::Symbol=:standard; kwargs...)
     _wants_offaxis_slice(kwargs) && return offaxis_slice(obj, var, unit; kwargs...)
     return _covering_grid_slice(obj, [var], [unit]; kwargs...)
 end
-slice(obj::_CGCellData, vars::AbstractVector{Symbol}; kwargs...) = slice(obj, vars, fill(:standard, length(vars)); kwargs...)
-function slice(obj::_CGCellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol}; kwargs...)
+slice(obj::_CellData, vars::AbstractVector{Symbol}; kwargs...) = slice(obj, vars, fill(:standard, length(vars)); kwargs...)
+function slice(obj::_CellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol}; kwargs...)
     if _wants_offaxis_slice(kwargs)
         length(vars) == 1 || throw(ArgumentError(
             "off-axis slice handles one variable at a time; call slice(obj, var; …) per field"))
@@ -394,7 +393,7 @@ function slice(obj::_CGCellData, vars::AbstractVector{Symbol}, units::AbstractVe
     end
     return _covering_grid_slice(obj, vars, units; kwargs...)
 end
-function _covering_grid_slice(obj::_CGCellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol};
+function _covering_grid_slice(obj::_CellData, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol};
                slice_axis::Symbol=:z, slice_pos::Real=0.5, slice_unit::Symbol=:standard,
                lmax::Int=obj.lmax, center=[0.,0.,0.], xrange=[missing,missing], yrange=[missing,missing],
                zrange=[missing,missing], range_unit::Symbol=:standard, max_bytes::Real=4e9,

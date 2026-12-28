@@ -327,7 +327,7 @@ end
 
     # ------------------------------------------------------------------------
     # shellregion(:cylinder) on gravity, covers the previously-uncovered
-    # cylinder + inverse paths in src/functions/regions/shellregion_gravity.jl
+    # cylinder + inverse paths in src/functions/regions/shellregion_cells.jl
     # ------------------------------------------------------------------------
     @testset "shellregion(:cylinder) on gravity" begin
         gravity = load_test_gravity(:spiral_clumps)

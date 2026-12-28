@@ -1,3 +1,15 @@
+# Data of cells. All other data are points: particles, clumps and sinks.
+const _CellData = Union{HydroDataType, GravDataType, RtDataType}
+
+# The object with the rows that are `inside`, or with `inverse` the object with all others
+function _keep_rows(dataobject, inside, inverse::Bool, ranges, verbose::Bool)
+    data = _subset_table(dataobject.data, inverse ? .!inside : inside)
+    printtablememory(data, verbose)
+    part = _copy_with_data(dataobject, data)
+    part.ranges = inverse ? dataobject.ranges : ranges
+    return part
+end
+
 """
     subregion(data, shape::Symbol=:cuboid; xrange, yrange, zrange, radius, height, center,
               range_unit=:standard, cell=true, inverse=false, periodic=false, kwargs...)
@@ -99,87 +111,25 @@ function _subregion_shape(dataobject::DataSetType, shape::Symbol=:cuboid;
 
 
     verbose = checkverbose(verbose)
-    verbose && dataobject isa Union{HydroDataType, GravDataType, RtDataType} &&
+    verbose && dataobject isa _CellData &&
         _region_value_type_hint(shape; radius=radius, height=height, xrange=xrange, yrange=yrange,
                                 zrange=zrange, center=center, range_unit=range_unit)
     # `cell` (cell-overlap vs cell-centre selection) applies only to AMR cell data; warn if a user
     # sets it on particles/clumps, where it is silently ignored.
-    if cell == false && !(typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType)
+    if cell == false && !(dataobject isa _CellData)
         @warn "subregion: `cell` only applies to AMR cell data (hydro/gravity/RT); it is ignored for $(typeof(dataobject))."
     end
     shape in (:cuboid, :cylinder, :disc, :sphere) || throw(ArgumentError(
         "subregion: unknown shape :$shape. Use :cuboid, :sphere or :cylinder, or shellregion for a shell."))
-    # subregion = wrapper over all subregion functions
+    common = (; center, range_unit, inverse, periodic, verbose)
+    dataobject isa _CellData && (common = (; common..., cell))      # points take no `cell`
     if shape == :cuboid
-        # RT is AMR cell data too: forward `cell` (was dropped, making cell=false unreachable)
-        if typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType
-            return subregioncuboid(dataobject,
-                        xrange=xrange, yrange=yrange, zrange=zrange,
-                        center=center,
-                        range_unit=range_unit,
-                        cell=cell,
-                        inverse=inverse,
-                        periodic=periodic,
-                        verbose=verbose)
-        else
-            return subregioncuboid(dataobject,
-                        xrange=xrange, yrange=yrange, zrange=zrange,
-                        center=center,
-                        range_unit=range_unit,
-                        inverse=inverse,
-                        periodic=periodic,
-                        verbose=verbose)
-        end
-
-    elseif shape == :cylinder || shape == :disc
-        # `direction` is not yet implemented in the cylinder filter (the radial test is always on x,y
-        # and the height on z). Reject :x/:y rather than silently returning a z-oriented cylinder.
-        direction === :z || error("subregion :cylinder currently supports only direction=:z; direction=:$(direction) is not implemented (it would silently return a z-oriented cylinder).")
-        if typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType ||
-           typeof(dataobject) == RtDataType
-            # AMR cell data: forward `cell`. Particles/clumps/sinks are points and take no `cell`.
-            return subregioncylinder(dataobject,
-                            radius=radius,
-                            height=height,
-                            center=center,
-                            range_unit=range_unit,
-                            direction=direction,
-                            cell=cell,
-                            inverse=inverse,
-                        periodic=periodic,
-                            verbose=verbose)
-        else
-            return subregioncylinder(dataobject,
-                            radius=radius,
-                            height=height,
-                            center=center,
-                            range_unit=range_unit,
-                            direction=direction,
-                            inverse=inverse,
-                        periodic=periodic,
-                            verbose=verbose)
-        end
-
+        return subregioncuboid(dataobject; xrange, yrange, zrange, common...)
     elseif shape == :sphere
-        # RT is AMR cell data too: forward `cell` (was dropped, making cell=false unreachable)
-        if typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType
-            return subregionsphere(dataobject,
-                            radius=radius,
-                            center=center,
-                            range_unit=range_unit,
-                            cell=cell,
-                            inverse=inverse,
-                        periodic=periodic,
-                            verbose=verbose)
-        else
-            return subregionsphere(dataobject,
-                            radius=radius,
-                            center=center,
-                            range_unit=range_unit,
-                            inverse=inverse,
-                        periodic=periodic,
-                            verbose=verbose)
-        end
+        return subregionsphere(dataobject; radius, common...)
     end
-
+    # `direction` is not yet implemented in the cylinder filter (the radial test is always on x,y
+    # and the height on z). Reject :x/:y rather than silently returning a z-oriented cylinder.
+    direction === :z || error("subregion :cylinder currently supports only direction=:z; direction=:$(direction) is not implemented (it would silently return a z-oriented cylinder).")
+    return subregioncylinder(dataobject; radius, height, direction, common...)
 end

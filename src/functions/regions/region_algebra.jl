@@ -533,7 +533,6 @@ function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
     return frac
 end
 
-# rebuild a data object of the same type with new data, copying every other (defined) field
 # Says once per session when a selection kept nothing or everything. The usual cause is a length
 # in the wrong unit: region values read lengths in :kpc by default, the symbol form in box units.
 function _coverage_hint(nsel::Integer, nrows::Integer, unit, what::AbstractString;
@@ -553,6 +552,7 @@ function _coverage_hint(nsel::Integer, nrows::Integer, unit, what::AbstractStrin
 end
 _region_unit(r::AbstractRegion) = hasproperty(r, :range_unit) ? r.range_unit : _region_unit(r.a)
 
+# rebuild a data object of the same type with new data, copying every other (defined) field
 function _copy_with_data(obj::T, newdata) where {T}
     out = T()
     @inbounds for f in fieldnames(T)
@@ -560,8 +560,6 @@ function _copy_with_data(obj::T, newdata) where {T}
     end
     return out
 end
-
-const _CellData = Union{HydroDataType, GravDataType, RtDataType}
 
 # How often a cut cell of this level is halved on each side: `refine` times, or until its children are no larger
 # than `target`, a length in units of the box

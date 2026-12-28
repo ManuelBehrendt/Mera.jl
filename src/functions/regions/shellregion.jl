@@ -50,17 +50,17 @@ julia> s = shellregion(gas, :cylinder; radius=[5, 10], height=2, center=[:bc], r
 See also [`subregion`](@ref), [`sphericalshell`](@ref), [`cylindricalshell`](@ref).
 """
 function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
-            radius::Array{<:Real,1}=[0.,0.],  # cylinder, sphere;
-            height::Real=0.,                  # cylinder
-            direction::Symbol=:z,             # cylinder
+    radius::Array{<:Real,1}=[0.,0.],        # cylinder, sphere
+    height::Real=0.,                        # cylinder
+    direction::Symbol=:z,                   # cylinder
 
-            center::CenterType=[0., 0., 0.],   # all
-            range_unit::Symbol=:standard,  # all
-            cell::Bool=true,                        # hydro and gravity
-            inverse::Bool=false,                    # all
+    center::CenterType=[0., 0., 0.],        # all
+    range_unit::Symbol=:standard,           # all
+    cell::Bool=true,                        # hydro, gravity and RT (AMR cell data)
+    inverse::Bool=false,                    # all
     periodic=false,                         # all
-            verbose::Bool=true,             # all
-            myargs::ArgumentsType=ArgumentsType() ) # all
+    verbose::Bool=true,                     # all
+    myargs::ArgumentsType=ArgumentsType() ) # all
 
     # take values from myargs if given
     if !(myargs.direction === missing) && isequal(direction, :z) direction = myargs.direction end
@@ -81,57 +81,11 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
 
     shape in (:cylinder, :disc, :sphere) || throw(ArgumentError(
         "shellregion: unknown shape :$shape. Use :cylinder or :sphere."))
-    # subregion = wrapper over all subregion shell functions
-    if shape == :cylinder || shape == :disc
-        # `direction` is not yet implemented for cylindrical shells (radial test always on x,y, height
-        # on z). Reject :x/:y rather than silently returning a z-oriented shell.
-        direction === :z || error("shellregion :cylinder currently supports only direction=:z; direction=:$(direction) is not implemented.")
-        # RT is AMR cell data too: forward `cell` (was dropped, making cell=false unreachable)
-        if typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType
-            return shellregioncylinder(dataobject,
-                                        radius=radius,
-                                        height=height,
-                                        center=center,
-                                        range_unit=range_unit,
-                                        direction=direction,
-                                        cell=cell,
-                                        inverse=inverse,
-                        periodic=periodic,
-                                        verbose=verbose)
-        else
-            return shellregioncylinder(dataobject,
-                                        radius=radius,
-                                        height=height,
-                                        center=center,
-                                        range_unit=range_unit,
-                                        direction=direction,
-                                        inverse=inverse,
-                        periodic=periodic,
-                                        verbose=verbose)
-        end
-
-    elseif shape == :sphere
-        # RT is AMR cell data too: forward `cell` (was dropped, making cell=false unreachable)
-        if typeof(dataobject) == HydroDataType || typeof(dataobject) == GravDataType || typeof(dataobject) == RtDataType
-            return shellregionsphere(  dataobject,
-                                        radius=radius,
-                                        center=center,
-                                        range_unit=range_unit,
-                                        cell=cell,
-                                        inverse=inverse,
-                        periodic=periodic,
-                                        verbose=verbose)
-        else
-            return shellregionsphere(  dataobject,
-                                        radius=radius,
-                                        center=center,
-                                        range_unit=range_unit,
-                                        inverse=inverse,
-                        periodic=periodic,
-                                        verbose=verbose)
-
-        end
-
-    end
-
+    common = (; radius, center, range_unit, inverse, periodic, verbose)
+    dataobject isa _CellData && (common = (; common..., cell))      # points take no `cell`
+    shape == :sphere && return shellregionsphere(dataobject; common...)
+    # `direction` is not yet implemented for cylindrical shells (radial test always on x,y, height
+    # on z). Reject :x/:y rather than silently returning a z-oriented shell.
+    direction === :z || error("shellregion :cylinder currently supports only direction=:z; direction=:$(direction) is not implemented.")
+    return shellregioncylinder(dataobject; height, direction, common...)
 end
