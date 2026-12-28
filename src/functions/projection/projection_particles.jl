@@ -1518,7 +1518,7 @@ function projection_offaxis_particles(dataobject, selected_vars, units, res, wei
         throw(ArgumentError("binning must be :cic, :ngp, :overlap or :exact, got :$binning"))
     end
 
-    # --- camera orientation (A1) ---
+    # --- camera orientation ---
     Lvec = nothing
     if direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L
         # The camera must be set by the SAME particles that get drawn. `parttypes` and any user

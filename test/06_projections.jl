@@ -2120,8 +2120,7 @@ end
             @test all(k -> size(sp[k].maps[:mass]) == size(seq[k].maps[:mass]), eachindex(seq))
             @test all(k -> maximum(abs.(sp[k].maps[:mass] .- seq[k].maps[:mass])) <=
                            1e-9*max(maximum(abs.(seq[k].maps[:mass])), eps()), eachindex(seq))
-            # orbit ALSO works for PARTICLES (regression: PartDataType projection has no max_threads
-            # kwarg, so the threading hook must be hydro-only), both sequential and frame-parallel
+            # orbit ALSO works for PARTICLES, both one frame after the other and side by side
             pcl = getparticles(hydro.info, verbose=false, show_progress=false)
             for pf in (false, true)
                 fpart = rotation_sequence(pcl, :sd, :Msol_pc2; sweep=:azimuth, angles=[0,90,180,270],
@@ -2133,9 +2132,9 @@ end
         end
 
         @testset "off-axis :exact ≡ :overlap per-pixel on real AMR" begin
-            # Strong engine regression: on real AMR the analytic :exact deposit and the convergent
-            # :overlap supersampler must agree pixel-for-pixel (overlap → exact as nmax grows), and
-            # conserve the same total. (NB: the off-axis path uses its own centred pixel-grid origin,
+            # Strong engine regression: on real AMR the analytic :exact deposit and the :overlap
+            # supersampler must agree in every pixel to a few percent (:overlap softens the edge of a
+            # cell by about one pixel, for any nmax), and conserve the same total. (NB: the off-axis path uses its own centred pixel-grid origin,
             # so it is NOT byte-identical to the legacy axis `direction=:z` path; they agree in
             # total, see the "reproduces direction=:z total" testset above; the per-pixel reference
             # for the off-axis engine is :overlap, which shares its grid convention.)

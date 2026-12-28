@@ -445,7 +445,8 @@ Off-axis frame:
 - `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or
   the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
 - `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels;
-  `:exact` is the reference, `:cic` and `:ngp` are fast previews.
+  `:exact` is the reference. `:cic` and `:ngp` place a cell by its centre only, which leaves holes
+  once the pixels are finer than the cells.
 
 Averaging:
 - `weighting = [:mass]`: the weight of the mean, `[:quantity]` or `[:quantity, unit]`, e.g.
@@ -990,7 +991,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis projection engine (Phase A3)
+#  Off-axis projection engine
 # -------------------------------------------------------------------------------------
 #  Self-contained off-axis path so the axis-aligned engine above stays untouched.
 #  Reuses the same per-variable value/weight semantics (getvar), the same mode
@@ -1060,10 +1061,10 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     σ_want = [v for v in selected_vars if v in σcheck]
     σ_deps = isempty(σ_want) ? Symbol[] : unique(vcat((_SIGMA_TO_V[v] for v in σ_want)...))
     if !(binning in (:cic, :ngp, :overlap, :exact))
-        throw(ArgumentError("binning must be :cic, :ngp (fast preview), :overlap (accurate) or :exact (analytic), got :$binning"))
+        throw(ArgumentError("binning must be :overlap, :exact, :cic or :ngp, got :$binning"))
     end
 
-    # --- camera orientation (A1) ---------------------------------------------------
+    # --- camera orientation --------------------------------------------------------
     Lvec = nothing
     if direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L
         # Orient on the cells that get drawn, as the particle path does: a `mask` of cold gas
@@ -1939,7 +1940,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis CIC / NGP deposit  (Phase A2, used by the off-axis projection path)
+#  Off-axis CIC / NGP deposit
 # -------------------------------------------------------------------------------------
 #  Deposit already-rotated *physical* camera-plane cell centres (x_cam, y_cam) onto the
 #  pixel grid. Mirrors the (grid, weight_grid) accumulator contract of
@@ -1949,21 +1950,21 @@ end
 #  grid fold the outside fraction onto the edge pixel (the axis binner clamps likewise),
 #  so global conservation holds regardless of placement.
 #
-#  binning = :cic  bilinear 4-pixel stencil (fast preview; :overlap is the public default)
-#          = :ngp  nearest pixel (sharp, 1-pixel)
+#  binning = :cic  bilinear 4-pixel stencil
+#          = :ngp  nearest pixel, so a cell counts in one pixel only
 #
 #  Pixel ix (1-based) is centred at x_min + (ix-0.5)*pixel_size.  No level/cell-size is
-#  needed here: the deposit acts on cell centres; coverage of cells larger than a pixel
-#  is handled by the caller via adaptive supersampling + `block_sum_reduce` (A3).
+#  needed here: the deposit acts on cell centres.  The footprint kernels below cover all the
+#  pixels of a cell that is larger than a pixel.
 # =====================================================================================
 """
     deposit_rotated_cells_to_grid!(grid, weight_grid, x_cam, y_cam, values, weights, extent, res; kwargs...)
 
 Centre-only deposit kernel for off-axis projections (`binning=:cic`/`:ngp`): each rotated
 cell centre lands on its nearest pixel (`:ngp`) or is spread bilinearly over the 4
-surrounding pixels (`:cic`). Fast preview quality: cells wider than a pixel leave
-speckle/moiré; the footprint-aware kernels below fix that. Exactly weight-conserving.
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+surrounding pixels (`:cic`). Cells wider than a pixel leave holes and moiré; the footprint
+kernels below cover them. Exactly weight-conserving.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
                                         weight_grid::AbstractMatrix{Float64},
@@ -2069,9 +2070,10 @@ end
 #  The accurate counterpart to the fast CIC/NGP centre deposit. Each AMR cell is an
 #  axis-aligned cube of side `cellsize[i]`; we split it into n³ regularly-spaced
 #  sub-points (n = ⌈cellsize/pixel⌉, capped at `nmax`), rotate each by the camera basis
-#  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  As n grows this converges
-#  to the exact projected cube-shadow footprint, so a coarse cell correctly covers the
-#  many pixels it spans, while a finest-level cell (n=1) reduces to the plain CIC deposit.
+#  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  So a coarse cell covers all the
+#  pixels it spans, while a cell smaller than a pixel (n=1) reduces to the plain CIC deposit.
+#  The CIC step softens the edge of a cell by about a pixel, for any n: a zoomed view differs from
+#  `:exact` by about 0.01 dex in a typical pixel.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
 #  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
@@ -2085,10 +2087,11 @@ Footprint deposit kernel for off-axis projections (`binning=:overlap`, the defau
 cube is split into `ns³` sub-points (`ns = ⌈cellsize/pixel⌉`, capped at `nmax`), every
 sub-point rotated into the camera frame and CIC-deposited with weight `1/ns³`; cells
 coarser than the cap deposit each sub-cube as a footprint-sized top-hat, so the camera
-plane tiles without holes at any viewing angle. Converges to the `:exact` kernel.
+plane tiles without holes at any viewing angle. Close to `:exact`, with cell edges softened by
+about one pixel.
 Per-cell contributions sum to exactly 1: the kernel is weight-conserving by construction.
 Threaded over contiguous cell chunks of similar work into per-thread grids (summed at the end).
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
         x_cam::AbstractVector, y_cam::AbstractVector, cellsize::AbstractVector,
@@ -2408,7 +2411,7 @@ cell covers, the line-of-sight **chord length** through the rotated cube is inte
 over the pixel area (polygon clipping against the six cube faces), i.e. the true column
 integral, the fidelity reference the other kernels are compared against. Sub-pixel
 cells fall back to a CIC 4-pixel stencil. Weight-conserving; threaded like `:overlap`.
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
         x_cam::AbstractVector, y_cam::AbstractVector, cellsize::AbstractVector,

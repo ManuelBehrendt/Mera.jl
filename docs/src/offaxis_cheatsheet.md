@@ -258,16 +258,16 @@ removes the bulk motion outright.
 
 | `binning=` | what it does | cost |
 |---|---|---|
-| `:ngp` | the cell's centre picks one pixel | cheapest, blockiest |
-| `:cic` | bilinear over a 2x2 stencil | cheap |
-| `:overlap` (**grid default**) | splits the cell into `n³` sub-points, `n = ⌈cell/pixel⌉`, capped by `nmax=64` | accurate |
-| `:exact` | analytic footprint | accurate, slowest |
+| `:ngp` | the cell's centre picks one pixel | cheap; for counts of cells or stars |
+| `:cic` | bilinear over a 2x2 stencil | as cheap as `:ngp`, with fewer holes |
+| `:overlap` (**grid default**) | splits the cell into `n³` sub-points, `n = ⌈cell/pixel⌉`, capped by `nmax=64` | the same, and more once the pixel is finer than the cells |
+| `:exact` | analytic footprint | the most accurate, the slowest |
 
 Each kernel hands out the whole of every cell: the shares it gives to the pixels add up to one.
 So all four keep the map total equal to the object's total, to rounding error. In tests the
-difference is a few units of the last digit (`eps`), and at most about one part in 10¹² for
-`:exact` with pixels much finer than the cells. The kernels differ in **where** the mass goes, not
-in how much there is. This holds for extensive maps, the ones that add up: `:mass` and `:sd` on
+difference is a few units of the last digit (`eps`); it grows with the number of cells, to five
+parts in 10¹⁴ for 51 million of them. The kernels differ in **where** the mass goes, not in how much
+there is. This holds for extensive maps, the ones that add up: `:mass` and `:sd` on
 cells, `:ekin`, `:etherm` and `:volume` with `mode=:sum`, `:sd` times the pixel area on particles,
 and any particle quantity with `mode=:sum`. A mean such as `:T` does not sum to anything.
 
