@@ -749,6 +749,9 @@ record(figp, "assets/offaxis/pan_movie.gif", eachindex(panseq); framerate=20) do
     empty!(axp)
     showmap!(axp, panseq[k], :sd; crange=crp)
 end
+# A record beside the movie, `pan_movie.gif.meta.json`: which snapshot it shows, which packages made it.
+writesidecar("assets/offaxis/pan_movie.gif", gas; anonymize=true, verbose=false,
+             note="gas surface density in 60 views, the centre moves along x")
 ```
 
 **What the pan is good for.** Finding things. A simulation box is mostly empty and an object you
@@ -2658,6 +2661,7 @@ function slicegif(path, stack, labels, title)
         A = log10.(replace(Float64.(stack[k]), 0.0 => NaN))
         heatmap!(ax, A; colormap=:viridis, colorrange=cr, nan_color=EMPTY_COLOUR, interpolate=false)
     end
+    writesidecar(path, gas; anonymize=true, verbose=false, note="gas density in a $(title) slice")
     println("wrote ", path, "  (", length(stack), " frames, ",
             round(filesize(path) / 1024, digits=1), " KB)")
 end
@@ -2877,6 +2881,8 @@ record(fig, "assets/offaxis/orbit_movie.gif", eachindex(smooth); framerate=30) d
     empty!(ax)
     showmap!(ax, smooth[k], :sd; crange=cr)
 end
+writesidecar("assets/offaxis/orbit_movie.gif", gas; anonymize=true, verbose=false,
+             note="gas surface density, one turn in 120 views at an inclination of 55 degrees")
 
 # THE SAME ORBIT ON THE STARS. Same sweep, same angles, same framerate, so the two GIFs are frame
 # for frame comparable: whatever differs between them is the data, not the camera.
@@ -2902,6 +2908,8 @@ record(figs, "assets/offaxis/orbit_movie_stars.gif", eachindex(sstar); framerate
     empty!(axs)
     showmap!(axs, sstar[k], :sd; crange=crs_star)
 end
+writesidecar("assets/offaxis/orbit_movie_stars.gif", part; anonymize=true, verbose=false,
+             note="surface density of the stars, the same turn as orbit_movie.gif")
 
 # What the mass does over the orbit. The circular aperture at fov=16 selects a sphere of radius
 # 16 kpc, and on this run every star is inside it, so nothing is cropped: the printed fraction is
