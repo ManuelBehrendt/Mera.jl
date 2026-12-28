@@ -117,9 +117,10 @@ it is installed by URL; the released 1.x line reads RAMSES only:
 pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
-Coverage is deepest for RAMSES, which is the only code with gravity, radiative-transfer and clump
-support. The others provide gas; AREPO and GADGET additionally provide particles and SUBFIND halo
-catalogues.
+Coverage is deepest for RAMSES, the only code with readers of their own for gravity, radiative transfer,
+clumps and sinks, because it writes these to separate files. The others provide gas. AREPO, GADGET, PLUTO
+and AMReX/Quokka also provide particles, and AREPO and GADGET the friends-of-friends groups of SUBFIND
+(`getgroups`; subhalos are not read).
 
 **Trying it on your own simulation.** The readers differ, but what they produce does not: every one
 returns the same objects, so the analysis never learns which code wrote the file. In practice that
@@ -128,8 +129,8 @@ means you can follow any tutorial and change one line.
 ```julia
 info = getinfo("/path/to/your/output")   # the reader is picked from the files it finds
 
-gas = gethydro(info)                     # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH
-gas = getparticles(info; families=[0])   # GADGET and AREPO: the gas lives in the particle file
+gas = gethydro(info)                     # grid codes: RAMSES, PLUTO, Chombo, Athena++, FLASH, AMReX/Quokka
+gas = getparticles(info; families=[0])   # GADGET, GIZMO and AREPO: the gas is stored as particles
 ```
 
 **This branch wants testers more than anything else.** The non-RAMSES readers are checked against
