@@ -29,8 +29,9 @@ same region.
 
 The registered release reads RAMSES only. Readers for GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo
 and AMReX/Quokka are in development on the `multicode` branch
-(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`). There AREPO and GADGET gas comes as
-particles, and `getvar(gas, :T)` works on it.
+(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`, 400 MB to 1 GB; about 40 MB with
+`git clone --depth 1 --branch multicode <the same address>` and `pkg> dev <the folder>`). There AREPO
+and GADGET gas comes as particles, and `getvar(gas, :T)` works on it.
 
 Selections return **objects of the same type**, so calls chain: `subregion` into `filterdata`, and
 the result goes to `getvar`, `msum`, `profile` or `projection`.
