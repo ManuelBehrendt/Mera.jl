@@ -26,7 +26,7 @@ authors:
     given-names: Manuel
     orcid: "https://orcid.org/0000-0002-8759-941X"
     email: mera@manuelbehrendt.com
-version: 1.13.1+multicode
+version: 1.13.2+multicode
 date-released: "2026-12-28"   # of the release on master that this line builds on
 license: MIT
 repository-code: "https://github.com/ManuelBehrendt/Mera.jl"
