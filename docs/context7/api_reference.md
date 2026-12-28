@@ -5609,7 +5609,7 @@ A region is a value made by [`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@re
 
   * `split::Bool = true`: store the fraction inside for cells on the boundary. `false` keeps a cell whole when its centre lies inside. For particles the default is `false`: points need no fraction, and `split=true` is allowed only for gas cells with a `:volume` (moving-mesh and SPH codes), sized as a sphere of the same volume. Clumps and sinks have no `split`.
   * `inverse::Bool = false`: select the outside instead; with `split`, the fractions are `1 - f`.
-  * `nsub::Int = 8`: sample points per axis where the boundaries of two combined regions cut the same cell; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a cylinder or ring along a box axis, are computed exactly.
+  * `nsub::Int = 8`: where the boundaries of two combined regions cut the same cell, `nsub^3` points spread over it; spheres and tilted cylinders use at least `2nsub` columns per axis. A cuboid, and a cylinder or ring along a box axis, are computed exactly.
   * `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper edges. Totals do not change. The cost grows with the boundary area, at most $8^{refine}$ per boundary cell; 2 or 3 is usually enough.
   * `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not fit into the memory, either keyword is an error before any work.
   * `verbose::Bool = true`: print what is selected.
