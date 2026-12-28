@@ -41,8 +41,8 @@ info = getinfo(150, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T15:41:45.631
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T21:13:56.842
 Code: AREPO
 output: 150  time: 1.5381  redshift: 0.0
 boxlen = 40000.0
@@ -60,7 +60,7 @@ ql = quicklook(150; path=path);
 ```
 
 ```
-[Mera]: quicklook output 150, reading particles: 2026-12-26T15:41:49.039
+[Mera]: quicklook output 150, reading particles: 2026-12-27T21:14:00.344
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 12865831 gas particles/cells
 ┌─ Mera quicklook ── output 150 (AREPO) ───────────────
 │ box        : 40 Mpc
@@ -70,8 +70,8 @@ ql = quicklook(150; path=path);
 │ n_H range  : 1.397e-8 … 0.01814 cm⁻³
 │ T range    : 9.925 … 5.164e8 K
 │ part. mass : stars 2.043e13 M⊙  ·  DM 9.049e14 M⊙
-└─ 35.7 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-12-26T15:42:24.686
+└─ 28.3 s ──────────────────────────────────
+[Mera]: quicklook output 150 finished: 2026-12-27T21:14:28.619
 ```
 
 ```julia
@@ -234,7 +234,7 @@ Mera has to **deposit** it, and you choose how. The choice is visible, not cosme
 
 ```julia
 for w in (:mass, :sph, :voronoi)
-    pr = projection(gas, :sd, :Msol_pc2; direction=:z, res=192, weighting=w,
+    pr = projection(gas, :sd, :Msol_pc2; direction=:z, pxsize=[0.2, :Mpc], weighting=w,
                     verbose=false, show_progress=false)
     m  = pr.maps[:sd]
     println(rpad(string(w), 9), "  filled pixels: ",
@@ -243,7 +243,7 @@ end
 ```
 
 ```
-mass       filled pixels: 33.0%
+mass       filled pixels: 31.9%
 sph        filled pixels: 100.0%
 voronoi    filled pixels: 100.0%
 ```
@@ -266,7 +266,7 @@ approximate with it, so it belongs on intensive quantities such as temperature i
 ```julia
 using Statistics
 
-proj = projection(gas, :sd, :Msol_pc2; direction=:z, res=512, weighting=:sph);
+proj = projection(gas, :sd, :Msol_pc2; direction=:z, pxsize=[0.08, :Mpc], weighting=:sph);
 L = log10.(proj.maps[:sd]);
 lo, hi = quantile(vec(L), 0.90), quantile(vec(L), 0.999)
 
@@ -279,20 +279,20 @@ fig
 ```
 
 ```
-[Mera]: 2026-12-26T15:42:58.672
+[Mera]: 2026-12-27T21:15:21.093
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 39.999 [Mpc]
-Effective resolution: 512^2
-Pixel size: 78.123 [kpc]
+Effective resolution: 500^2
+Pixel size: 79.998 [kpc]
 Simulation min.: 2.473 [kpc]  (smallest cell, :volume^(1/3))
 SPH kernel: cubic  (the run records none, so Mera uses cubic)
 Smoothing length h (adaptive, one per particle, at least one pixel):
-    2.5·(3V/4π)^(1/3), from each cell's :volume  [91 % below one pixel]
+    2.5·(3V/4π)^(1/3), from each cell's :volume  [92 % below one pixel]
 ```
 
-![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_4.webp)
+![](45_arepo_First_Inspection_files/45_arepo_First_Inspection_30_5.webp)
 
 ## Where to go next
 

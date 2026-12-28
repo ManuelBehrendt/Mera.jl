@@ -48,8 +48,8 @@ ql = quicklook(5; path=path, unit_length=UL, unit_density=UD, unit_velocity=UV,
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
-[Mera]: quicklook output 5, reading gas: 2026-12-26T15:53:17.344
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 5, reading gas: 2026-12-27T20:51:08.631
    1 CPU file(s), levels 6-6 of 6  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 262144 cells
 ┌─ Mera quicklook ── output 5 (PLUTO) ───────────────
@@ -60,8 +60,8 @@ Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 │ gas mass   : 5.601e15 g
 │ n_H range  : 0.001293 … 2.895 cm⁻³
 │ T range    : 0.0007382 … 4760 K
-└─ 2.9 s ──────────────────────────────────
-[Mera]: quicklook output 5 finished: 2026-12-26T15:53:19.324
+└─ 3.27 s ──────────────────────────────────
+[Mera]: quicklook output 5 finished: 2026-12-27T20:51:10.761
 ```
 
 `quicklook` prints the summary and keeps the maps it made. It does not draw them,
@@ -100,10 +100,10 @@ setcomposition!(info; X_frac=0.711, mu=0.614);
 ```
 
 ```
-[Mera]: 2026-12-26T15:53:32.187
+[Mera]: 2026-12-27T20:51:26.816
 Code: PLUTO
 output: 5  time: 0.5 [code units]
-grid: 64³ uniform Cartesian, level 6, boxlen = 1.0
+grid: 64×64×64 uniform Cartesian, level 6, boxlen = 1.0
 variables: (rho, vx, vy, vz, p)
 -------------------------------------------------------
 [Mera]: composition not recorded by this format; using X = 0.76, mu = 1.32 (RAMSES convention) for :nH and :T. Change with setcomposition!(info; X_frac=…, mu=…).
@@ -279,7 +279,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-26T15:53:32.920
+[Mera]: 2026-12-27T20:51:28.259
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [cm] :: 1.496e13 [cm]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [cm] :: 1.496e13 [cm]

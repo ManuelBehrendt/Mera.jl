@@ -69,7 +69,7 @@ runs = [(name="FLASH",    dir="flash",  outs=0:3, color="#1f77b4", kw=NamedTuple
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
 ```
 
 ## The exact solution
@@ -147,15 +147,16 @@ end
 ```
 
 ```
-[Mera] Hint: getvar(:ekin) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :ekin: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
-FLASH    γ = 1.4   12 s
-RAMSES   γ = 1.4   22 s
+FLASH    γ = 1.4   13 s
+RAMSES   γ = 1.4   21 s
 Athena++ γ = 1.4   12 s
-gPLUTO   γ = 1.4   12 s
-Quokka   γ = 1.4   20 s
+gPLUTO   γ = 1.4   11 s
+Quokka   γ = 1.4   19 s
 ```
 
 ## Mass, energy and the shock front
@@ -284,7 +285,7 @@ bib = read(joinpath(outdir, "software.bib"), String)
 
 ```
 6-element Vector{SubString{String}}:
- "Mera_1_12_1_multicode"
+ "Mera_1_13_0_multicode"
  "Fryxell2000"
  "Teyssier2002"
  "Stone2020"

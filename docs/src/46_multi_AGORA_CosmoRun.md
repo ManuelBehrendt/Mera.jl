@@ -85,7 +85,7 @@ runs = [(code="RAMSES",  name="RAMSES",   snap=154, p3=nothing, sd=nothing, inte
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
 ```
 
 ## The halo AGORA tracked
@@ -271,10 +271,10 @@ end
 ```
 
 ```
-RAMSES   23 s
-AREPO    63 s
-GADGET-3 64 s
-GIZMO    72 s
+RAMSES   62 s
+AREPO    68 s
+GADGET-3 62 s
+GIZMO    75 s
 ```
 
 ## Does Mera read every code correctly?
@@ -710,12 +710,13 @@ bib = read(joinpath(outdir, "software.bib"), String)
 ```
 
 ```
-5-element Vector{SubString{String}}:
- "Mera_1_12_1_multicode"
+6-element Vector{SubString{String}}:
+ "Mera_1_13_0_multicode"
  "Teyssier2002"
  "Springel2010"
  "Springel2005"
  "Springel2021"
+ "Hopkins2015"
 ```
 
 ```julia
@@ -728,15 +729,13 @@ s = readsidecar(joinpath(outdir, "gas_surface_density.png"))
  "RAMSES"
  "AREPO"
  "GADGET"
- "GADGET"
+ "GIZMO"
 ```
 
-!!! note "GIZMO does not name itself"
-    The GIZMO snapshot of this release writes the GADGET HDF5 layout without saying which code
-    wrote it, so its record says `GADGET`, and `software.bib` lists the GADGET papers for it.
-    Cite GIZMO yourself:
-    [Hopkins 2015](https://doi.org/10.1093/mnras/stv195), MNRAS 450, 53. RAMSES and AREPO name
-    themselves in their files, and GADGET-3 is GADGET.
+!!! note "How Mera knows GIZMO"
+    GIZMO writes the HDF5 layout of GADGET and does not name itself in these snapshots. Mera knows it
+    by datasets that only GIZMO writes, so the record says `GIZMO`, and `software.bib` lists its paper,
+    [Hopkins 2015](https://doi.org/10.1093/mnras/stv195), MNRAS 450, 53.
 
 ## What this shows
 

@@ -49,8 +49,8 @@ ql = quicklook(500; path, units..., X_frac=0.76, mu=0.59);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
-[Mera]: quicklook output 500, reading gas: 2026-12-26T15:54:15.858
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 500, reading gas: 2026-12-27T20:52:18.684
    5300 CPU file(s), levels 7-11 of 11  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 21708800 cells
 ┌─ Mera quicklook ── output 500 (Athena++) ───────────────
@@ -61,8 +61,8 @@ Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 │ gas mass   : 9.392e13 M⊙
 │ n_H range  : 1.511e-6 … 0.03555 cm⁻³
 │ T range    : 4.218e6 … 9.967e7 K
-└─ 10.2 s ──────────────────────────────────
-[Mera]: quicklook output 500 finished: 2026-12-26T15:54:24.803
+└─ 12.4 s ──────────────────────────────────
+[Mera]: quicklook output 500 finished: 2026-12-27T20:52:28.926
 ```
 
 ```julia
@@ -89,10 +89,11 @@ setcomposition!(info; X_frac=0.76, mu=0.59);
 
 ```
 [Mera]: no athinput file with <hydro> gamma beside the output; assuming gamma = 5/3. Pass gamma= to getinfo if the run used another value.
-[Mera]: 2026-12-26T15:54:37.496
+[Mera]: 2026-12-27T20:52:43.171
 Code: Athena++
 output: 500  time: 5000.0 [code units]
-root grid: 128³ (level 7), MaxLevel 4 ⇒ levels 7:11, boxlen = 4000.0
+root grid: 128×128×128 (level 7), MaxLevel 4 ⇒ levels 7:11, boxlen = 4000.0
+positions are measured from the lower corner of the domain, which is at (-2000.0, -2000.0, -2000.0) in the run's own coordinates
 MeshBlocks: 5300   variables: (rho, p, vx, vy, vz, bx, by, bz)
 -------------------------------------------------------
 [Mera]: composition not recorded by this format; using X = 0.76, mu = 1.32 (RAMSES convention) for :nH and :T. Change with setcomposition!(info; X_frac=…, mu=…).
@@ -221,7 +222,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-26T15:54:39.785
+[Mera]: 2026-12-27T20:52:48.634
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 4.0 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 4.0 [Mpc]

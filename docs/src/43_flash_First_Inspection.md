@@ -45,8 +45,8 @@ ql = quicklook(150; path=path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
-[Mera]: quicklook output 150, reading gas: 2026-12-26T15:40:21.891
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 150, reading gas: 2026-12-27T21:12:11.230
    2169 CPU file(s), levels 7-10 of 10  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 7774208 cells
 ┌─ Mera quicklook ── output 150 (FLASH) ───────────────
@@ -57,8 +57,8 @@ Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 │ gas mass   : 5.215e13 M⊙
 │ ρ range    : 3.331e-30 … 5.922e-26 g/cm³
 │ T range    : 8.136e6 … 1.043e8 K
-└─ 7.07 s ──────────────────────────────────
-[Mera]: quicklook output 150 finished: 2026-12-26T15:40:27.412
+└─ 9.03 s ──────────────────────────────────
+[Mera]: quicklook output 150 finished: 2026-12-27T21:12:17.505
 ```
 
 ```julia
@@ -74,11 +74,12 @@ info = getinfo(150, path);
 ```
 
 ```
-[Mera]: 2026-12-26T15:40:41.903
+[Mera]: 2026-12-27T21:12:32.996
 Code: FLASH
 output: 150  time: 1.1835e17 [code units]
 root grid: 16×16×16 (level 4), FLASH lrefine 4:7 ⇒ levels 7:10, boxlen = 7.40544e24
-blocks: 2169 (16³ cells each)   variables: (rho, temp, p, gpot, divb, vx, vy, vz, bx, by, bz, magp)
+positions are measured from the lower corner of the domain, which is at (-3.70272e24, -3.70272e24, -3.70272e24) in the run's own coordinates
+blocks: 2169 (16×16×16 cells each)   variables: (rho, temp, p, gpot, divb, vx, vy, vz, bx, by, bz, magp)
 -------------------------------------------------------
 [Mera]: FLASH eos_singlespeciesa = 0.5924 used as the mean molecular weight.
 [Mera]: composition in use: X = 0.76, mu = 0.5924 (X is the default; the format does not record one)
@@ -244,21 +245,21 @@ setcomposition!(info; X_frac=0.75, mu=mu)    # without `mu` it would become 1/X_
 ## 6. A projection
 
 ```julia
-proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
+proj = projection(gas, :sd, :Msol_pc2, direction=:z, pxsize=[10., :kpc]);
 size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-26T15:40:43.633
+[Mera]: 2026-12-27T21:12:37.115
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 2.4 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 2.4 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 2.4 [Mpc]
 Selected var(s)=(:sd,)
 Weighting      = :mass
-Effective resolution: 256^2
-Map size: 256 x 256
-Pixel size: 9.375 [kpc]
+Effective resolution: 240^2
+Map size: 240 x 240
+Pixel size: 10.0 [kpc]
 Simulation min.: 2.344 [kpc]
 Available threads: 4
 Requested max_threads: 4
@@ -267,7 +268,7 @@ Processing mode: Sequential (single thread)
 ```
 
 ```
-(256, 256)
+(240, 240)
 ```
 
 ```julia

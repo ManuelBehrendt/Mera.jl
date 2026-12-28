@@ -42,9 +42,9 @@ info = getinfo(200, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
 [Mera]: neither this snapshot nor a parameter file beside it records units; using GADGET's defaults (1 kpc/h, 1e10 Msol/h, 1 km/s). Override with unit_length=, unit_density= or unit_velocity= if your run used others.
-[Mera]: 2026-12-26T15:40:56.201
+[Mera]: 2026-12-27T21:12:52.809
 Code: GADGET
 output: 200  time: 0.34483  redshift: 1.9
 boxlen = 64000.0
@@ -61,7 +61,7 @@ ql = quicklook(200; path=path);
 ```
 
 ```
-[Mera]: quicklook output 200, reading particles: 2026-12-26T15:40:59.090
+[Mera]: quicklook output 200, reading particles: 2026-12-27T21:12:56.156
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 4334546 gas particles/cells
 ┌─ Mera quicklook ── output 200 (GADGET) ───────────────
 │ box        : 31.53 Mpc (91.43 Mpc comoving)
@@ -71,8 +71,9 @@ ql = quicklook(200; path=path);
 │ n_H range  : 1.882e-7 … 1902 cm⁻³
 │ T range    : 20 … 1.302e8 K
 │ part. mass : stars 1.767e12 M⊙  ·  DM 2.897e16 M⊙
-└─ 16.9 s ──────────────────────────────────
-[Mera]: quicklook output 200 finished: 2026-12-26T15:41:15.905
+│ current SFR: 1312 (10 Myr) · 1388 (100 Myr) M⊙/yr
+└─ 18.8 s ──────────────────────────────────
+[Mera]: quicklook output 200 finished: 2026-12-27T21:13:14.873
 ```
 
 ```julia
@@ -143,7 +144,7 @@ gas = getparticles(info; families=[0]);      # PartType0, the gas
 ```
 
 ```
-[Mera]: GADGET gas cells = 4334546, families 0  (x,y,z,vx,vy,vz,mass,id,family,rho,u,ne,sfr,hsml,nh,metallicity,volume)
+[Mera]: GADGET particles = 4334546, families 0  (x,y,z,vx,vy,vz,mass,id,family,rho,u,ne,sfr,hsml,nh,metallicity,volume)
 ```
 
 ```julia
@@ -240,12 +241,12 @@ The same call as on every grid code. For particles Mera deposits each one, and b
 carries `:volume` it can be smeared over its own size rather than dropped on a single pixel.
 
 ```julia
-proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
+proj = projection(gas, :sd, :Msol_pc2, direction=:z, pxsize=[0.125, :Mpc]);
 size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-26T15:41:31.157
+[Mera]: 2026-12-27T21:13:36.456
 [Mera] Hint: projection: the gas carries its own size, so it is smoothed (weighting=:sph).
              Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.
              weighting=:mass deposits each at its position, weighting=:voronoi samples the
@@ -255,8 +256,8 @@ domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 31.527 [Mpc]
-Effective resolution: 256^2
-Pixel size: 123.153 [kpc]
+Effective resolution: 253^2
+Pixel size: 124.613 [kpc]
 Simulation min.: 275.862 [pc]  (smallest :hsml)
 SPH kernel: cubic  (the run records none, so Mera uses cubic)
 Smoothing length h (adaptive, one per particle, at least one pixel):
@@ -264,7 +265,7 @@ Smoothing length h (adaptive, one per particle, at least one pixel):
 ```
 
 ```
-(256, 256)
+(253, 253)
 ```
 
 ```julia

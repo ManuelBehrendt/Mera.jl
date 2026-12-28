@@ -51,8 +51,8 @@ ql = quicklook(0; path, gamma=1.0001, X_frac=0.71, mu=2.33);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
-[Mera]: quicklook output 0, reading gas: 2026-12-26T15:53:44.813
+Mera v1.13.0+multicode | Julia 1.13.5 | 4 threads
+[Mera]: quicklook output 0, reading gas: 2026-12-27T20:51:43.596
    1 CPU file(s), levels 5-7 of 7  (full resolution)
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 646248 cells
 ┌─ Mera quicklook ── output 0 (CHOMBO) ───────────────
@@ -63,8 +63,8 @@ Mera v1.12.1+multicode | Julia 1.13.5 | 4 threads
 │ gas mass   : 1.219 M⊙
 │ ρ range    : 2.456e-20 … 2.261e-17 g/cm³
 │ T range    : 9.076 … 9.076 K
-└─ 5.22 s ──────────────────────────────────
-[Mera]: quicklook output 0 finished: 2026-12-26T15:53:48.753
+└─ 5.7 s ──────────────────────────────────
+[Mera]: quicklook output 0 finished: 2026-12-27T20:51:46.975
 ```
 
 ```julia
@@ -254,7 +254,7 @@ size(proj.maps[:sd])
 ```
 
 ```
-[Mera]: 2026-12-26T15:54:03.455
+[Mera]: 2026-12-27T20:52:03.784
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [mpc] :: 120.488 [mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [mpc] :: 120.488 [mpc]
