@@ -376,9 +376,9 @@ end
 moviefromframes("frames", "orbit.gif"; fps=25)
 ```
 
-`sweep` is `:azimuth`, `:inclination` or `:position_angle`. `parallel_frames=true` renders frames
-concurrently with one thread each, which fills the cores when there are many frames and uses more
-memory.
+`sweep` is `:azimuth`, `:inclination` or `:position_angle`. `parallel_frames=true` renders
+`max_threads` frames at the same time, each on one thread. That can save time when there are many
+frames, and it needs more memory.
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`,
 `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once for all frames.
@@ -414,16 +414,10 @@ function volumeorbit(dataobject::HydroDataType, quantity::Symbol; angles=0:2:358
     verbose && println("[Mera]: volume orbit, ", length(angles), " frames, ",
                        l, aperture === :square ? ", square aperture" : ", circular aperture")
     frames = Vector{Any}(undef, length(angles))
-    mt = parallel_frames ? 1 : clamp(max_threads, 1, Threads.nthreads())
-    render!(k) = begin
-        f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=mt,
+    _each_frame(length(angles); parallel_frames, max_threads) do k, threads
+        f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=threads,
                            viewof(angles[k])..., common...)
         frames[k] = aperture === :square ? _volume_crop_square(f, fov_code) : f
-    end
-    if parallel_frames
-        Threads.@threads for k in eachindex(angles); render!(k); end
-    else
-        for k in eachindex(angles); render!(k); end
     end
     return identity.(frames)
 end
@@ -473,8 +467,8 @@ The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opa
 `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first
 keyframe. `res` is the number of pixels across every frame. `aperture=:square` fills the frame,
 `:circle` leaves its corners empty. `supersample`, `verbose` and
-`max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders frames
-concurrently with one thread each.
+`max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders `max_threads`
+frames at the same time, each on one thread.
 
 For a plain turn around an object use [`volumeorbit`](@ref), which needs no keyframes.
 """
@@ -511,16 +505,10 @@ function volumepath(dataobject::HydroDataType, quantity::Symbol; keyframes, fram
     verbose && println("[Mera]: volume path, ", frames, " frames, ", l)
 
     out = Vector{Any}(undef, frames)
-    mt = parallel_frames ? 1 : clamp(max_threads, 1, Threads.nthreads())
-    render!(k) = begin
+    _each_frame(frames; parallel_frames, max_threads) do k, threads
         src, kw = _volume_path_frame(base, path[k], fov_unit, aperture, res, fixed_axis, viewkw)
-        f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=mt, kw...)
+        f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=threads, kw...)
         out[k] = _volume_crop_square(f, 0.0; npix=res)
-    end
-    if parallel_frames
-        Threads.@threads for k in 1:frames; render!(k); end
-    else
-        for k in 1:frames; render!(k); end
     end
     return identity.(out)
 end

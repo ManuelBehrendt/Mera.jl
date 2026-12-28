@@ -109,7 +109,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis camera kinematics  (Phase A1, shared by off-axis projection and all-sky)
+#  Off-axis camera kinematics
 # -------------------------------------------------------------------------------------
 #  Pure, data-free helpers: they turn a user-supplied line of sight (vector, angles, or
 #  a preset symbol) into a right-handed orthonormal camera basis (right, up, los).
@@ -1030,7 +1030,8 @@ end
 """
     rotation_sequence(dataobject, var, [unit]; sweep=:azimuth, angles,
                       axis=:angmom, inclination=0, fov=nothing, fov_unit=:standard,
-                      aperture=:circle, parallel_frames=false, center=[:bc], res=256, <projection kwargs>)
+                      aperture=:circle, parallel_frames=false, max_threads=Threads.nthreads(),
+                      center=[:bc], res=256, <projection kwargs>)
         -> Vector{AMRMapsType}
 
 Render `var` from a sequence of viewing angles for an **orbit movie**, all sharing ONE truly fixed
@@ -1051,11 +1052,11 @@ capped so the selection stays inside the box. The aperture chooses how the spher
   every angle) is selected and each frame cropped to that square → a **full rectangular frame** with
   no circular aperture and no data dropped inside it.
 
-**Threading.** By default each frame's `projection` multithreads internally and the frames run
-sequentially. With `parallel_frames=true` the **frames** run concurrently (`Threads.@threads`) and
-each projection is single-threaded: this fills all cores when there are ≳ `nthreads()` frames and
-is typically ~1.5–2× faster for an orbit movie (it runs that many projections at once, so it uses
-proportionally more transient memory; results are identical to round-off).
+**Threading.** By default the frames are made one after the other, each with `max_threads` threads.
+With `parallel_frames=true`, `max_threads` **frames** are made at the same time, each on one thread.
+With 4 threads this halves the time of an orbit movie of particles or of some million cells. For
+tens of millions of cells it gains little, because one projection already uses all threads well. It
+needs the memory of that many projections at once. The results are the same up to round-off.
 
 Returns a `Vector` of map objects, one per angle, ready to montage or animate.
 
@@ -1064,7 +1065,7 @@ compatibility but has no effect: the frames are always made quietly.
 """
 function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbol=:azimuth,
         angles, axis=:angmom, inclination::Real=0, fov=nothing, fov_unit::Symbol=:standard,
-        aperture::Symbol=:circle, parallel_frames::Bool=false,
+        aperture::Symbol=:circle, parallel_frames::Bool=false, max_threads::Int=Threads.nthreads(),
         center=[:bc], res::Int=256, pxsize=nothing, verbose::Bool=false, kwargs...)
     sweep in (:azimuth, :inclination, :position_angle) ||
         throw(ArgumentError("sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
@@ -1073,28 +1074,17 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
     # one sphere and one frame for every angle
     src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
                                                          get(kwargs, :mask, [false]))
-    # Two ways to use the threads. By default each frame's `projection` multithreads internally and
-    # the frames run one after another. With `parallel_frames=true` the FRAMES run concurrently
-    # (`Threads.@threads`) and each projection is single-threaded: this fills all cores when there
-    # are ≳ nthreads frames (and the internal deposit's per-frame setup/sync no longer serialises),
-    # typically ~1.5–2× faster for an orbit movie. It runs N projections at once, so it uses ~N×
-    # the transient memory; results are identical to round-off.
-    # NB: only the hydro-grid `projection` accepts `max_threads`; particle / gravity / RT projections
-    # do not, so we pass it ONLY for HydroDataType (and drop any user-supplied one). This works for
-    # every data type; for non-hydro, parallel_frames still parallelises over the frames.
-    mt = parallel_frames ? 1 : Threads.nthreads()
-    mtkw = src isa HydroDataType ? (; max_threads = mt) : (;)
-    kw = Base.structdiff((; kwargs...), (; max_threads = 0, mask = 0))
+    kw = Base.structdiff((; kwargs...), (; mask = 0))
     haskey(kwargs, :mask) && (kw = (; kw..., mask = inner_mask))
     maps = Vector{Any}(undef, length(angles))
-    frame!(k) = begin
+    _each_frame(length(angles); parallel_frames, max_threads) do k, threads
         a = angles[k]
         view = sweep === :azimuth        ? (inclination=inclination, azimuth=a, axis=axis) :
                sweep === :inclination    ? (inclination=a, axis=axis) :
                                            (inclination=inclination, axis=axis, position_angle=a)
         szkw = pxsize === nothing ? (res=res,) : (pxsize=pxsize,)   # prefer physical pxsize
         common = (; center=center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win,
-                  verbose=false, show_progress=false, mtkw..., szkw..., view..., kw...)
+                  verbose=false, show_progress=false, max_threads=threads, szkw..., view..., kw...)
         # Hold the frame at the sphere's size, as `projection(...; fov)` does, so a selection that
         # does not fill the sphere (stars, a mask) gives the same frame at every angle. Only the
         # hydro/RT and particle engines take it; other data types frame as before.
@@ -1106,12 +1096,15 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         aperture === :square && _rotseq_crop_square!(m, fov_code)
         maps[k] = m
     end
-    if parallel_frames
-        Threads.@threads for k in eachindex(angles); frame!(k); end
-    else
-        for k in eachindex(angles); frame!(k); end
-    end
     return identity.(maps)
+end
+
+# Make the frames 1 to `n` of a movie with `make(frame, threads)`: one after the other with all
+# threads, or `max_threads` frames at a time with one thread each.
+function _each_frame(make, n::Integer; parallel_frames::Bool, max_threads::Integer)
+    threads = clamp(max_threads, 1, Threads.nthreads())
+    parallel_frames || return foreach(k -> make(k, threads), 1:n)
+    return _each_in_tasks(k -> make(k, 1), 1:n, min(threads, n))
 end
 
 
