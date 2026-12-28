@@ -55,6 +55,7 @@ When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are 
 | `MERA_SMOKE_ONLY=1` | run only the always-run block: Aqua, units, types, the analytic oracles, region algebra, kernels, the reader registry, and the public-fixture oracles when that data is present. CI sets it |
 | `MERA_FOCUS=a.jl,b.jl` | run only the listed files, useful for one file or for mutation testing |
 | `MERA_QUIET_PROGRESS=1` | hide the per-file progress lines (`[suite +2m10s] (12) file.jl`) |
+| `MERA_TEST_NOTIFICATIONS=true` | send the result of the run, one message at its end, to the Zulip organisation and the mail address of your `~/.mera.toml` (see [Notifications](../notifications/setup_and_usage.md)). `all` also sends one message of each kind, to check your setup. Without it nothing is sent |
 | `JULIA_NUM_THREADS=4` | run the tests with four threads, which also checks the parallel code (Julia's own variable; the default is one thread) |
 
 ```bash
