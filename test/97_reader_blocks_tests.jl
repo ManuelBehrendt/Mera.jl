@@ -7,7 +7,9 @@
 # 1. Data-free: files written here block by block as RAMSES writes them are the oracle, with
 #    empty blocks, empty levels, boundary regions and a skipped variable. A file with a block
 #    of another size must be noticed, and read correctly record by record.
-# 2. The public RAMSES fixtures: every getter reads each of them the same both ways, and no file
+# 2. A RAMSES output in which one file is changed like that: the getter returns the same table, and an
+#    error for a file that ends too early.
+# 3. The public RAMSES fixtures: every getter reads each of them the same both ways, and no file
 #    falls back to record by record.
 
 
@@ -108,7 +110,65 @@
                 @test all(l -> slow[l][1:3] == expected(icpu, l), 1:nlev)
             end
         end
-        # that a reader undoes what a file added is tested in 98_reader_cells_tests.jl
+    end
+
+    same(a, b) = begin
+        ca, cb = Mera.IndexedTables.columns(a), Mera.IndexedTables.columns(b)
+        keys(ca) == keys(cb) && all(k -> isequal(ca[k], cb[k]), keys(ca))
+    end
+
+    # The variable file of the last domain, written again with the cells it copies from the other
+    # domains as Float32 at the finest level of the file. No reader needs them, but the domain's own
+    # block now begins earlier than computed, after the coarser levels were read.
+    function shorten_copies!(file, info, nheader, nvar)
+        record(io) = (n = read(io, Int32); x = read(io, n); read(io, Int32); x)
+        record!(io, x) = (write(io, Int32(length(x))); write(io, x); write(io, Int32(length(x))))
+        blocks = Matrix{Vector{Vector{UInt8}}}(undef, info.ncpu + info.grid_info.nboundary, info.grid_info.nlevelmax)
+        header = open(file) do io
+            records = [record(io) for _ in 1:nheader]
+            for i in eachindex(blocks)                               # level by level, domain by domain
+                level, ngrid = record(io), record(io)
+                blocks[i] = [level, ngrid, (record(io) for _ in 1:(all(iszero, ngrid) ? 0 : 8nvar))...]
+            end
+            @assert eof(io)
+            records
+        end
+        copies = view(blocks, 1:info.ncpu-1, :)
+        finest = findlast(level -> any(block -> length(block) > 2, view(copies, :, level)), axes(copies, 2))
+        for block in view(copies, :, finest), i in 3:length(block)
+            block[i] = collect(reinterpret(UInt8, Float32.(reinterpret(Float64, block[i]))))
+        end
+        open(io -> foreach(x -> record!(io, x), [header; reduce(vcat, vec(blocks))]), file, "w")
+    end
+
+    outputs = [("mini_ramses", joinpath(pkgdir(Mera), "assets", "mini_ramses"), 2, Function[gethydro])]
+    PUBLIC_AVAILABLE && push!(outputs, ("sedov3d_grav_part", PUBLIC_FIXTURES[:sedov3d_grav_part].path, 7,
+                                        [gethydro, getgravity]))
+    @testset "a file that is laid out otherwise is read again, record by record: $name" for (name, path, output, getters) in outputs
+        dir = joinpath(mktempdir(), "run"); mkpath(dir)
+        folder = "output_" * lpad(output, 5, '0')
+        cp(joinpath(path, folder), joinpath(dir, folder))
+        chmod(dir, 0o755; recursive=true)
+        quiet = (verbose=false, show_progress=false)
+        info = getinfo(output, dir; verbose=false)
+        for getter in getters
+            right = getter(info; quiet...)
+            paths = Mera.createpath(output, dir)
+            kind, nheader, nvar = getter === gethydro ? (paths.hydro, 6, info.nvarh) :
+                                                        (paths.gravity, 4, length(info.gravity_variable_list))
+            file = Mera.getproc2string(kind, info.ncpu)
+            shorten_copies!(file, info, nheader, nvar)
+            before = Mera.FILES_READ_RECORD_BY_RECORD[]
+            again = @test_logs (:warn, r"is not laid out as expected") match_mode=:any getter(info; quiet...)
+            @test Mera.FILES_READ_RECORD_BY_RECORD[] == before + 1
+            @test length(right.data) > 0 && same(again.data, right.data)
+
+            # a file that ends too early: an error that names it, never a table without its cells
+            write(file, read(file)[1:end÷2])
+            printed = joinpath(dir, "printed.txt")
+            @test_throws CompositeException open(io -> redirect_stdout(() -> getter(info; quiet...), io), printed, "w")
+            @test occursin("Error processing file $(info.ncpu): ", read(printed, String))
+        end
     end
 
     if !PUBLIC_AVAILABLE
@@ -122,10 +182,6 @@
                  (:ramses_rt_dirac, [gethydro, getrt]),
                  (:sedov3d_bisection, [gethydro]),
                  (:sedov3d_iogroups, [gethydro])]
-        same(a, b) = begin
-            ca, cb = Mera.IndexedTables.columns(a), Mera.IndexedTables.columns(b)
-            keys(ca) == keys(cb) && all(k -> isequal(ca[k], cb[k]), keys(ca))
-        end
         fallbacks = Mera.FILES_READ_RECORD_BY_RECORD[]
         @testset "fixture $name" for (name, getters) in cases
             path = PUBLIC_FIXTURES[name].path
