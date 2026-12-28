@@ -1,4 +1,4 @@
-# Mera.jl 1.13.0+multicode: every exported function, and the defaults of its keywords
+# Mera.jl 1.13.1+multicode: every exported function, and the defaults of its keywords
 
 Written by docs/function_index.jl from the source code. Look a function up here before you call it.
 An entry gives the calling forms with the keywords that must be given, what the function does, the
@@ -31,10 +31,10 @@ Above(quantity, value)
   Keep rows where `getvar(obj, quantity, unit) > value`.
   defaults: unit=:standard
 AbovePercentile(quantity, p)
-  Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`) — an adaptive threshold, e.g. the densest 10 % of cells: `AbovePercentile(:rho, 90)`.
+  Keep rows above (below) the `p`-th percentile of `quantity` over `obj` (`p ∈ [0,100]`), an adaptive threshold, e.g. the densest 10 % of cells: `AbovePercentile(:rho, 90)`.
   defaults: unit=:standard
 add_field(name::Symbol, compute::Function)
-  Register a user-defined derived field that then behaves like any built-in `getvar` quantity — it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
+  Register a user-defined derived field that then behaves like any built-in `getvar` quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
   defaults: depends_on=Symbol[], optional=Symbol[], variants="", datatypes=:hydro, unit=:standard, description=""
 add_unit(name::Symbol, factor::Real)
   Register a custom unit: a value in code units is multiplied by `factor` to convert to this unit.
@@ -42,7 +42,7 @@ age_from_aform(info::InfoType, aform)
   Stellar age(s) for data whose formation time is stored as the scale factor `a_form` (AREPO / IllustrisTNG `GFM_StellarFormationTime`, exposed by Mera as `:aform`), rather than as the RAMSES super-conformal `:birth` used by `stellar_age`.
   defaults: unit=:Gyr
 age_of_universe(info::InfoType)
-  The age of the universe today (`a = 1`) for this run's cosmology — `cosmic_time(info, 1)`.
+  The age of the universe today (`a = 1`) for this run's cosmology, `cosmic_time(info, 1)`.
   defaults: unit=:Gyr
 allocated_cpus() -> Int
   How many CPUs this process is actually entitled to, rather than how many the machine has.
@@ -106,7 +106,7 @@ batch_convert_mera(input_dir::String, output_dir::String, start_output::Int, end
   defaults: requested_threads=Threads.nthreads(), safety_margin=0.8, min_threads=1, max_threads=64, skip_existing=true, show_confirmation=true, sidecar=true
   optional: compress
 bell(sound = nothing)
-  Play a short notification sound — e.g. when a long calculation finishes.
+  Play a short notification sound, e.g. when a long calculation finishes.
 Below(quantity, value)
   Keep rows where `getvar(obj, quantity, unit) < value`.
   defaults: unit=:standard
@@ -147,7 +147,7 @@ bundle(dir=".") -> String
   defaults: keywords=String[], recursive=true, verify=true
   optional: title, description, creators, license, simulation
 calibrate!(output) -> CostModel
-  Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients.
+  Actively calibrate the cost model for this machine/output by running a small report (projection, phase, profile, scalar) and learning the timing coefficients.
   defaults: path=".", budget=200000, verbose=false
 capabilities(info::InfoType) -> Vector{Symbol}
   The entry points the reader that produced `info` provides, e.g. `[:info, :hydro, :particles]` for PLUTO data.
@@ -206,7 +206,7 @@ clumpplot(cat::ClumpCatalog) -> Makie.Figure
   optional: background
   more keywords: ?clumpplot
 clumptable(cat::ClumpCatalog) -> NamedTuple
-  A columnar view of the catalog: a `NamedTuple` of equal-length vectors — `id`, `n_members`, `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts (`mass_gas`, `n_gas`, …).
+  A columnar view of the catalog, a `NamedTuple` of equal-length vectors (`id`, `n_members`, `mass`, `com_x`, `com_y`(`, com_z`), `radius`, and (when present) `peak`, the boundedness columns (`e_kin`, `e_therm`, `e_grav`, `alpha_vir`, `bound`), and per-component masses/counts (`mass_gas`, `n_gas`, …)).
 collect_levels(dir) -> Vector
   Read every `MERA_BENCHMARK.txt` under `dir`, print one row per refinement level, and write `levels_summary.csv` beside them.
 com(data, unit::Symbol=:standard) -> (x, y, z)
@@ -235,8 +235,8 @@ configure_mera_io()
 construct_datatype(table, data) -> same type as data
   A copy of the data object `data` that holds `table`, for example a filtered `data.data`.
 contamination(dataobject::PartDataType, center, radius) | contamination(info::InfoType, center, radius)
-  Has the low-resolution boundary of a zoom reached your object? Run this before quoting any mass, profile or dynamical quantity from a zoom simulation — if heavy boundary particles have entered the region, all of them are wrong, and nothing else will tell you.
-  defaults: range_unit=:standard, lowres_families=:auto, candidate_families=:auto, ratio=2.0
+  Has the low-resolution boundary of a zoom reached your object? Run this before quoting any mass, profile or dynamical quantity from a zoom simulation: if heavy boundary particles have entered the region, all of them are wrong, and nothing else will tell you.
+  defaults: range_unit=:standard, lowres_families=:auto, candidate_families=:auto, ratio=2.0, periodic=:auto
   optional: search_radius
 convertdata(output::Int) | convertdata(output::Int, datatypes)
   Read a whole snapshot and save it as one compressed Mera file, `output_XXXXX.jld2`, which `loaddata` reads back much faster.
@@ -248,29 +248,30 @@ cosmic_time(info::InfoType, a)
 cosmology(info::InfoType) -> NamedTuple
   Return the cosmological state of the snapshot as a `NamedTuple`.
 covering_grid(obj, var, [unit]) -> CoveringGridResult
-  Resample AMR cell data (`HydroDataType`, `GravDataType`, or `RtDataType`) — or moving-mesh gas carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`) — onto a uniform Nx×Ny×Nz grid at refinement level `lmax` over the (optional) sub-box, every output cell sampled (not integrated).
+  Resample AMR cell data (`HydroDataType`, `GravDataType`, or `RtDataType`), or moving-mesh gas carried as particles (`PartDataType` with a `:volume` column, i.e. AREPO/GADGET `PartType0`), onto a uniform Nx×Ny×Nz grid at refinement level `lmax` over the (optional) sub-box, every output cell sampled (not integrated).
   defaults: lmax=obj.lmax, center=[0.0, 0.0, 0.0], range_unit=:standard, max_bytes=4.0e9, pos_unit=:standard, periodic=false
   optional: xrange, yrange, zrange
 covering_grid_memory(obj, [vars]) -> NamedTuple
-  Predict the size of the `covering_grid` before allocating it — a uniform grid is dense and can dwarf the sparse AMR data, so size it first.
+  Predict the size of the `covering_grid` before allocating it: a uniform grid is dense and can dwarf the sparse AMR data, so size it first.
   defaults: lmax=_cg_default_lmax(obj), center=[0.0, 0.0, 0.0], range_unit=:standard
   optional: xrange, yrange, zrange
 create_progress_tracker(total_items)
   Progress tracking with automatic time-based notifications
   defaults: time_interval=300, progress_interval=10, task_name="Processing", zulip_channel=_zulip_channel("progress"), zulip_topic="Task Progress"
 createconstants() -> PhysicalUnitsType
-  Return Mera's table of physical constants in CGS units — `G`, `c`, `kB`, `mH`, `Msol`, `pc`, `yr` and the rest.
+  Return Mera's table of physical constants in CGS units: `G`, `c`, `kB`, `mH`, `Msol`, `pc`, `yr` and the rest.
 createconstants!(info::InfoType) -> InfoType
   Fill `info.constants` with Mera's CGS constant table and return `info`.
-createpath(output, path)
+createpath(output::Real, path::String) -> FileNamesType
+  The names of all files of a RAMSES output, with their folder.
   defaults: namelist=""
 createscales(info::InfoType) -> ScalesType | createscales(unit_l, unit_d, unit_t, unit_m, constants) -> ScalesType
-  Build the unit-conversion table — the object behind `info.scale`.
+  Build the unit-conversion table, the object behind `info.scale`.
   defaults: X_frac=0.76, mu=1 / X_frac
-createscales!(dataobject)
-  Create an object with predefined scale factors from code to pysical units
+createscales!(info::InfoType) -> InfoType
+  Write the factors from code units to physical units into `info.scale`, computed from the units of the run in `info`, and return `info`.
 critical_density(info::InfoType) -> Float64
-  Critical density at redshift `z`, `ρ_crit(z) = 3H(z)²/8πG`, with `H(z) = H0·E(a)` and the full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)` — the same value `cosmology(info).rho_crit_cgs` reports at the snapshot redshift.
+  Critical density at redshift `z`, `ρ_crit(z) = 3H(z)²/8πG`, with `H(z) = H0·E(a)` and the full Friedmann `E(a) = √(Ωm a⁻³ + Ωk a⁻² + ΩΛ)`, the same value `cosmology(info).rho_crit_cgs` reports at the snapshot redshift.
   defaults: unit=:g_cm3, z=redshift(info)
 CubicKernel()
   The M4 cubic spline of Monaghan & Lattanzio (1985), the kernel of GADGET-2 and GADGET-3 and Mera's default for `weighting=:sph`.
@@ -279,7 +280,7 @@ cuboid()
   defaults: center=[:bc], range_unit=:kpc
   optional: xrange, yrange, zrange
 Custom(f)
-  Keep clumps for which `f(clump)::Bool` is true (`clump` is the per-clump NamedTuple, with fields `n_members, mass, com, peak, radius` and — when bound — `e_kin, e_grav, alpha_vir, bound`).
+  Keep clumps for which `f(clump)::Bool` is true (`clump` is the per-clump NamedTuple, with fields `n_members, mass, com, peak, radius` and, when bound, `e_kin, e_grav, alpha_vir, bound`).
 cylinder(radius, height)
   A cylinder of cylindrical `radius` spanning `±height` along `axis` (`height` is the half-height).
   defaults: axis=[0, 0, 1], center=[:bc], range_unit=:kpc
@@ -316,7 +317,7 @@ download_testdata([names])
   Download Mera's public RAMSES test simulations.
   defaults: dir=_testdata_default_dir(), force=false
 downsample(plan::ReportPlan, target_s) -> ReportPlan
-  Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first drop the read level (fewest cells — helps every card), then shrink projection resolution and histogram bins.
+  Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first drop the read level (fewest cells, helps every card), then shrink projection resolution and histogram bins.
 edge_on(data)
   Return a `GalaxyFrame` oriented edge-on: the line of sight lies in the disk plane (perpendicular to the spin axis) and the spin axis points up in the image.
   defaults: center=:com, range_unit=:standard
@@ -352,7 +353,7 @@ field_tree(kind::Symbol, var::Symbol)
 filesystem_info(path) -> NamedTuple
   What kind of storage `path` sits on: `type` (lustre, gpfs, nfs, ext4, xfs, apfs, ...), `mount` point, and `stripe` for Lustre.
 filterdata(obj, condition...) -> same-type Mera object | filterdata(obj, quantity, predicate) -> same-type Mera object
-  Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a new object of the same type — chainable with `projection`, `getvar`, `subregion`, … .
+  Select the rows of `obj` (hydro / gravity / RT / particles / clumps) matching a value-space `condition` and return a new object of the same type, chainable with `projection`, `getvar`, `subregion`, … .
   defaults: center_unit=:standard, unit=:standard
   optional: center, vcenter
 formation_redshift(info::InfoType, birth)
@@ -459,7 +460,7 @@ getmask(obj, region::AbstractRegion) -> BitVector
 getmass(data) -> Vector{Float64}
   The mass of every cell, particle, clump or sink of `data` in code units, the same as `getvar(data, :mass)`.
 getmovie(path, quantity) -> MeraMovie
-  Project `quantity` for every output of a simulation and collect the maps into a `MeraMovie` — the frames of a movie of the run evolving.
+  Project `quantity` for every output of a simulation and collect the maps into a `MeraMovie`, the frames of a movie of the run evolving.
   defaults: unit=:standard, datatype=:hydro, outputs=:all, mera_files=false, direction=:z, angle_unit=:deg, center=[:boxcenter], range_unit=:standard, angle_var=:azimuth, time_unit=:Myr
   optional: los, up, theta, phi, inclination, azimuth, position_angle, axis, xrange, yrange, zrange, res, lmax, pxsize, weighting, fov, fov_unit, aperture, binning, nmax, angles, sweep
 getparticlemask(dataobject::PartDataType, select) -> Vector{Bool}
@@ -507,7 +508,7 @@ getvar(data, var::Symbol, unit::Symbol=:standard) -> Vector{Float64} | getvar(da
   defaults: filtered_db=IndexedTables.table([1]), center=[0.0, 0.0, 0.0], center_unit=:standard, direction=:z, vunit=:standard, ref_time=dataobject.info.time, unit=:standard, units=fill(unit, length(vars))
   optional: vcenter, hydro_data
 getvar_optional(kind::Symbol, vars) -> Vector{Symbol}
-  The optional columns of `vars` — ones that change the *result* when present but are not needed for it to work.
+  The optional columns of `vars`, the ones that change the *result* when present but are not needed for it to work.
 getvar_requirements(kind::Symbol, vars) -> Vector{Symbol}
   The sorted set of physical stored variables that must be read to compute `vars` (a Symbol or a collection), with always-present geometry leaves (`:cx/:cy/:cz`, `:level`, `:x/:y/:z`, `:cellsize`, `:volume`, …) removed.
   defaults: include_optional=false
@@ -530,10 +531,10 @@ groupinfo(path::String, snap::Int) -> InfoType
   Build an `InfoType` from a group catalogue's own header, without a snapshot.
   defaults: unit_length=1.0, unit_density=1.0, unit_velocity=1.0
 HDBSCANFinder(field=:rho; threshold, linking_length)
-  Density-adaptive finder — a self-contained HDBSCAN\* (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted.
+  Density-adaptive finder, a self-contained `HDBSCAN*` (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted.
   defaults: threshold_unit=:standard, min_cluster_size=5, min_samples=min_cluster_size, backend=CellLinkedList
-humanize(value, scale, ndigits, quantity) | humanize(value, ndigits, quantity)
-  Convert a value to human-readable astrophysical units and round to ndigits
+humanize(value::Float64, scale, ndigits::Int, quantity::String) -> (value, unit) | humanize(value::Float64, ndigits::Int, "memory") -> (value, unit)
+  Convert a value to a unit in which it is easy to read, and round it to `ndigits` digits.
 infodata(output, datatype) | infodata(output, path, datatype) | infodata(output, path) | infodata(output)
   Get the simulation overview from RAMSES, saved in JLD2 == function getinfo
   defaults: path="./", fname="output_", datatype=:nothing
@@ -546,7 +547,7 @@ interactive_mera_converter(input_dir::String, output_dir::String)
 iscosmological(info::InfoType) -> Bool
   Return `true` if the simulation is a cosmological RAMSES run, `false` for a non-cosmological ("idealised") run.
 IsFinite(quantity)
-  Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`) — data hygiene, e.g. before a statistic.
+  Keep rows where `getvar(obj, quantity, unit)` is finite (drops `NaN`/`Inf`): data hygiene, e.g. before a statistic.
   defaults: unit=:standard
 kernel_shape(kernel::SPHKernel, q::Real) -> Real
   The 3-D shape of an SPH kernel at q = r/h, without normalisation.
@@ -582,13 +583,13 @@ loadmovie(filename) -> MeraMovie
 loadreport(filename) -> QuickReport
   Reload a [`QuickReport`] written with `render``(report, :jld2)` (or `:file`).
 localdispersion(dataobject) -> NamedTuple
-  Local (patch-de-streamed) velocity dispersion — turbulent ⊕ thermal.
+  Local (patch-de-streamed) velocity dispersion, turbulent ⊕ thermal.
   defaults: patchsize=[500.0, :pc], components=(:vr_cylinder, :vϕ_cylinder, :vz), weight=:mass, vunit=:km_s, thermal=true, mu=:auto, Tvar=:T_rt, center=[:bc], range_unit=:standard, min_cells_per_patch=20, quantiles=[0.16, 0.5, 0.84]
   optional: center_unit
 loglist(info::InfoType) -> Vector{NamedTuple}
   List the run-time log files an AREPO/GADGET run wrote beside its snapshots, without reading any of them.
 lookback_time(info::InfoType, a)
-  Time elapsed between scale factor `a` and `from` — by default `from = 1.0`, i.e. the standard lookback time from the present day.
+  Time elapsed between scale factor `a` and `from`, by default `from = 1.0`, i.e. the standard lookback time from the present day.
   defaults: unit=:Gyr, from=1.0
 makefile(object)
   Get a printout of the makefile:
@@ -636,13 +637,13 @@ msum(data, unit::Symbol=:standard) -> Float64
   Return the total mass of the cells, particles, clumps or sinks in `data`.
   defaults: unit=:standard
 namelist(object::InfoType) | namelist(object::Dict{Any,Any})
-  Pretty-print the RAMSES namelist content stored in `object`.
+  Print the parameters that a simulation was started with, as stored in `info.namelist_content`.
 notifyme(msg) | notifyme()
   Get an email and/or Zulip notification, e.g., when your calculations are finished.
   defaults: msg="done!", zulip_channel=_zulip_channel("alerts"), zulip_topic="MERA Notification", file_pattern=_IMAGE_FILES, max_attachments=10, max_file_size=25000000, include_timing=false, timing_details=false, include_stacktrace=true
   optional: image_path, attachments, attachment_folder, capture_output, start_time, exception_context
 offaxis_slice(dataobject, var [, unit])
-  Alias of `slice` — kept so existing scripts keep working, and for when you want the off-axis intent spelled out at the call site.
+  Alias of `slice`, kept so existing scripts keep working, and for when you want the off-axis intent spelled out at the call site.
   defaults: direction=:z, angle_unit=:deg, range_unit=:standard, res=256
   optional: los, theta, phi, inclination, azimuth, position_angle, axis, up, center, pxsize, xrange, yrange, offset, offset_unit
 optimize_image_for_zulip(image_path)
@@ -652,7 +653,7 @@ optimize_mera_io(simulation_path::String, output_num::Int) -> Bool
   Deprecated, without effect on how fast Mera loads data.
   defaults: benchmark=false, quiet=false
 output_mode(mode::Union{Bool,Nothing}) | output_mode()
-  Master switch that sets both `verbose` and `showprogress` at once — so you don't toggle them separately.
+  Master switch that sets both `verbose` and `showprogress` at once, so you don't toggle them separately.
 overviewplot(dataobject) -> Makie figure
   Visual statistics overview of a loaded object (needs a Makie backend: `using CairoMakie`).
   optional: size
@@ -677,18 +678,18 @@ PersistenceFinder(field=:rho; threshold, linking_length, persistence)
   Topological persistence clustering (0-dim persistent homology / ToMATo; Chazal+2013): a superlevel-set filtration of the density field where a peak is kept as a separate cluster only if its prominence (peak − merge saddle) reaches `persistence`.
   defaults: threshold_unit=:standard, backend=CellLinkedList
 phase(dataobject, xvar, yvar [, cvar]) -> NamedTuple
-  2D phase diagram — the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`).
+  2D phase diagram: the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`).
   defaults: weight=:mass, nbins=(100, 100), xscale=:linear, yscale=:linear, normalize=:none, cstat=:mean, quantiles=[0.16, 0.5, 0.84], xunit=:standard, yunit=:standard, cunit=:standard, center=[:bc], range_unit=:standard, weight_unit=:standard
   optional: xrange, yrange, xedges, yedges, center_unit, xbinsize, ybinsize
 phase(m::DataMapsType, xvar, yvar [, cvar]) -> NamedTuple
-  2D phase diagram from a projected map — bin two map variables against each other, weighted by `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
+  2D phase diagram from a projected map: bin two map variables against each other, weighted by `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
   defaults: weight=:none, nbins=(100, 100), xscale=:linear, yscale=:linear, normalize=:none, cstat=:mean, quantiles=[0.16, 0.5, 0.84]
   optional: xrange, yrange, xedges, yedges, xbinsize, ybinsize
 PhaseCard(kind, xvar, yvar)
   A `phase` (2-D histogram) card for a `ReportPlan`.
   defaults: weight=:mass, nbins=(80, 80), xscale=:log, yscale=:log, xunit=:standard, yunit=:standard, label=""
 PhaseSpaceFoF(field=:rho; threshold, linking_length_pos, linking_length_vel)
-  6-D phase-space friends-of-friends (Rockstar-style; Behroozi+2013): points link only when within `linking_length_pos` in space and `linking_length_vel` (km/s) in velocity, so kinematically distinct populations that overlap spatially — streams, subhaloes, tidal debris — separate.
+  6-D phase-space friends-of-friends (Rockstar-style; Behroozi+2013): points link only when within `linking_length_pos` in space and `linking_length_vel` (km/s) in velocity, so kinematically distinct populations that overlap spatially (streams, subhaloes, tidal debris) separate.
   defaults: threshold_unit=:standard, backend=CellLinkedList
 plot_results(res) -> Makie.Figure
   Visualise a `run_benchmark` result as a 3-panel I/O figure: IOPS scaling vs threads, the per-file throughput distribution, and file open/close time vs threads.
@@ -707,14 +708,14 @@ profile(m::DataMapsType, var) -> NamedTuple
   defaults: xvar=:r, weight=:none, nbins=50, scale=:linear, geometry=:none, cumulative=:none, normalize=:none, xunit=:standard, range_unit=:standard, quantiles=[0.16, 0.5, 0.84], bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601
   optional: xrange, edges, statistic, center, center_unit, binsize
 profile3d(dataobject, xvar, yvar, zvar [, cvar]) -> NamedTuple
-  3D profile — the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D generalization of `phase`.
+  3D profile: the summed `weight` in bins of three fields (`xvar`, `yvar`, `zvar`), the 3-D generalization of `phase`.
   defaults: weight=:mass, nbins=(50, 50, 50), xscale=:linear, yscale=:linear, zscale=:linear, xunit=:standard, yunit=:standard, zunit=:standard, cunit=:standard, center=[:bc], range_unit=:standard, normalize=:none, cstat=:mean, quantiles=[0.16, 0.5, 0.84], weight_unit=:standard
   optional: xrange, yrange, zrange, center_unit, xbinsize, ybinsize, zbinsize
 ProfileCard(kind, xvar, yvar=nothing)
   A `profile` (1-D radial/other profile) card for a `ReportPlan`.
   defaults: weight=:mass, nbins=40, geometry=:none, unit=:standard, xunit=:standard, range_unit=:standard, center=[:bc], yscale=:auto, label=""
 profiletimeseries(loadfn, outputs, xvar [, yvar]) -> NamedTuple
-  Stack a profile across snapshots into a (`nbins` × `n_snapshots`) matrix — a radius-vs-time map (e.g. the evolution of a rotation/density/temperature profile).
+  Stack a profile across snapshots into a (`nbins` × `n_snapshots`) matrix, a radius-vs-time map (e.g. the evolution of a rotation/density/temperature profile).
   defaults: time_unit=:Myr
   optional: field
   more keywords: ?profiletimeseries
@@ -821,10 +822,10 @@ safe_execute(task_description, code_block) | safe_execute(code_block, task_descr
   Enhanced exception handler with automatic notification
   defaults: zulip_channel=_zulip_channel("errors"), zulip_topic="Exception Reports", include_context=true, max_file_size=25000000
 Satisfies(quantity, f)
-  Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value — a composable arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand).
+  Keep rows where `f(value)::Bool` for each `getvar(obj, quantity, unit)` value, a composable arbitrary predicate (the value-type form of the `filterdata(obj, :q, pred)` shorthand).
   defaults: unit=:standard
 save_clumps(filename, cat::ClumpCatalog) -> String
-  Write a `ClumpCatalog` to `filename` as a JLD2 file (full fidelity — per-clump fields, boundedness, nested `subclumps`, the hierarchy `tree`, and `meta` are all preserved).
+  Write a `ClumpCatalog` to `filename` as a JLD2 file (full fidelity: per-clump fields, boundedness, nested `subclumps`, the hierarchy `tree`, and `meta` are all preserved).
   defaults: sidecar=true, anonymize=false, note="", include_script=false
   optional: source
 save_synthetic_clumps(path=".") -> String
@@ -855,7 +856,7 @@ sf_threshold(info::InfoType, data=nothing) -> (value, unit, method, note)
   The star-formation density threshold of the run, together with *how it was obtained*.
   defaults: method=:auto, unit=:nH
 sfr(p::PartDataType) -> (t_Myr, sfr)
-  Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
+  Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin in M⊙/yr (mass formed ÷ bin width).
   defaults: tbinsize=10.0, mass=:auto, mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto
   optional: trange
 sfr_snapshot(p::PartDataType) -> NamedTuple
@@ -914,7 +915,7 @@ subregion(data, region) -> same type as data
 supports(info::InfoType, what::Symbol) -> Bool
   Whether the reader that produced `info` provides the entry point `what` (one of `:info, :hydro, :particles, :gravity, :rt, :clumps`).
 synthetic_clumps() -> NamedTuple
-  Build a reproducible, data-free 3-D Mera test bench with a known clump population — no simulation files required.
+  Build a reproducible, data-free 3-D Mera test bench with a known clump population, no simulation files required.
   defaults: seed=1, lmax=7, background=:floor, noise=0.0, disk_amp=14.0, disk_hr=0.22, disk_hz=0.1
 ThresholdFoF(field=:rho; threshold, linking_length)
   Friends-of-friends finder: members with `field ≥ threshold` are linked into a clump when within `linking_length` of one another.
@@ -925,7 +926,7 @@ timed_notify(task_name, code_block) | timed_notify(code_block, task_name)
 timerfile(object)
   Get a printout of the timerfile:
 timeseries(path, reducer)
-  Run `reducer` on every snapshot of a simulation and collect the results into a single table — one row per output, ordered by output number.
+  Run `reducer` on every snapshot of a simulation and collect the results into a single table, one row per output, ordered by output number.
   defaults: datatype=:hydro, outputs=:all, mera_files=false, center=[0.0, 0.0, 0.0], range_unit=:standard, smallr=0.0, time_unit=:Myr, notify=false
   optional: loader, lmax, xrange, yrange, zrange
 update_progress!(tracker, current_item, custom_message="")
@@ -951,8 +952,8 @@ viewdata(output::Int, path::String="./") -> Dict
   defaults: fname="output_", showfull=false, path="./"
 viewfields(object)
   Get an overview of the fields from MERA composite types:
-viewmodule(modulename)
-  Get a list of all exported Mera types and functions:
+viewmodule(modulename::Module) -> Vector{Symbol}
+  Print all types and functions that a module exports, for Mera `viewmodule(Mera)`, and return their names.
 VirialBelow(alpha)
   Keep clumps with virial parameter `alpha_vir < alpha`.
 volumelook(gas, quantity) -> VolumeLook
@@ -1113,12 +1114,12 @@ related to a given center:
      -spherical acceleration components, gravity-
 :ar_sphere, :aθ_sphere, :aϕ_sphere
 ----------------------------------------------------------------
-:cellsize is V^(1/3) — the side of the EQUAL-VOLUME CUBE, comparable to a
+:cellsize is V^(1/3), the side of the EQUAL-VOLUME CUBE, comparable to a
 Cartesian grid spacing. A published Voronoi "cell radius" is usually the
 sphere-equivalent (3V/4pi)^(1/3) = 0.62x this, not the same number.
 ----------------------------------------------------------------
 Velocity-derived quantities are BOX-FRAME unless you pass vcenter=.
-center= sets the origin; vcenter= sets the frame — you need both.
+center= sets the origin, vcenter= sets the frame: you need both.
   v0 = bulk_velocity(halo)         # or vcenter=:auto
   getvar(halo, :lz; center=c, vcenter=v0)
 ----------------------------------------------------------------

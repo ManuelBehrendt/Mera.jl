@@ -20,8 +20,8 @@ println(&quot;AMR cells loaded: &quot;, length(gas.data))</code></pre><pre><code
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:53:30.327
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:53:29.916
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -62,7 +62,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T14:53:31.754
+[Mera]: Get hydro data: 2026-12-27T23:53:31.102
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -74,12 +74,12 @@ zmin::zmax: 0.0 :: 1.0  	==&gt; 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (17.83 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:24 (11.79 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 4879946 cells, 7 variables
 Creating Table from 4879946 cells with max 4 threads...
-✓ Table created in 0.442 seconds
+✓ Table created in 0.347 seconds
 Memory used for data table :409.54250621795654 MB
 -------------------------------------------------------
 AMR levels      : lmin 6 … lmax 10
@@ -152,4 +152,4 @@ ax  = Axis(fig[1,1]; title=&quot;mid-plane slice  n_H [cm^-3]&quot;, aspect=Data
            xlabel=&quot;x [kpc]&quot;, ylabel=&quot;y [kpc]&quot;)
 hm = heatmap!(ax, e[1:2], e[3:4], log10.(ifelse.(m .&gt; 0, m, NaN)); colormap=:inferno)
 Colorbar(fig[1,2], hm, label=&quot;log10 n_H&quot;)
-fig</code></pre><p><img src="../covering_grid_files/covering_grid_12_1.webp" alt/></p><p>That is the whole covering-grid workflow: size it, build the dense 3-D array (whole box or a sub-box), and take 2-D FRB slices, all volume-conservative resampling of the AMR leaves.</p></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 27 December 2026 19:51">Sunday 27 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+fig</code></pre><p><img src="../covering_grid_files/covering_grid_12_1.webp" alt/></p><p>That is the whole covering-grid workflow: size it, build the dense 3-D array (whole box or a sub-box), and take 2-D FRB slices, all volume-conservative resampling of the AMR leaves.</p></article><nav class="docs-footer"><p class="footer-message">© 2026 Manuel Behrendt. Built with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and <a href="https://julialang.org">Julia</a>. <a href="https://manuelbehrendt.github.io/Mera.jl/dev/privacy/">Privacy</a>: page views are counted without cookies or personal data.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 28 December 2026 08:08">Monday 28 December 2026</span>. Using Julia version 1.11.9.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
