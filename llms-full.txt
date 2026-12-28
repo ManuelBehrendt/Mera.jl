@@ -74,12 +74,12 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.1 | Julia 1.13.5 | 8 threads
+Mera v1.13.2 | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.1` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.2` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -1838,7 +1838,7 @@ M_\mathrm{total} = \sum_i m_i .
     |---|---|---|
     | **split, `cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
     | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
-    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub` sample points per axis | depends on how many cells two boundaries share |
+    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub^3` points spread over the cell, 512 by default, scaled to the known part of the smaller region | about 0.001 % for regions of many cells, a few 0.1 % for a few cells or less |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |
     | **whole cells** (classic API default) | keep every cell the region touches | ``+12`` % on the same sphere, a strict **upper** bound |
 
@@ -2725,7 +2725,7 @@ region.
 
 | keyword (region values) | default | does |
 |---|---|---|
-| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; a cell cut by two combined regions is sampled with `nsub` points per axis. Boxes and cylinders along a box axis are computed exactly |
+| `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; in a cell cut by two combined regions, `nsub^3` points are spread over it. Boxes and cylinders along a box axis are computed exactly |
 | `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 
