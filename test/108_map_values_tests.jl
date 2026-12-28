@@ -358,6 +358,9 @@ using Test, Mera, Random, Statistics
         @test m.maps[:npart] == total(m, ones(N))
 
         @test_throws "needs a :volume column" projection(stars, :vx; view..., weighting=:volume)
+        for along in ((;), view)                 # along a box axis this gave an empty map with a warning
+            @test_throws "needs a :volume column" projection(stars, :sd; along..., weighting=:voronoi, quiet...)
+        end
         @test_throws "mode=:sum adds up particles" projection(cellgas, :mass; weighting=:voronoi, mode=:sum, quiet...)
     end
 

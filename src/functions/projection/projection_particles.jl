@@ -1154,6 +1154,10 @@ function create_projection(   dataobject::PartDataType, vars::Array{Symbol,1};
     (weighting === :voronoi && mode === :sum) && throw(ArgumentError(
         "projection (particles): mode=:sum adds up particles, and weighting=:voronoi samples cells " *
         "along each line of sight instead. Use weighting=:sph or :mass."))
+    (weighting === :voronoi && !(:volume in colnames(dataobject.data))) && throw(ArgumentError(
+        "projection (particles): weighting=:voronoi needs a :volume column (AREPO/GADGET gas): it gives " *
+        "each point to the cell of the nearest generator, and particles without a volume own no cell. " *
+        "Use weighting=:mass or :sph."))
     if weighting === :mass
         :mass in colnames(dataobject.data) ||
             error("""[Mera]: For mass weighting variable "mass" is necessary.""")
@@ -1381,10 +1385,6 @@ end
 # median cell size samples every cell the line passes through.
 function _voronoi_columns(q, dataobject, a, b, z, column, names, edges_a, edges_b, from::Real, to::Real;
                           pixsize::Real, box=nothing, nlos, max_threads::Int, verbose::Bool)
-    :volume in names || throw(ArgumentError(
-        "projection (particles): weighting=:voronoi needs a :volume column (AREPO/GADGET gas): it gives " *
-        "each point to the cell of the nearest generator, and particles without a volume own no cell. " *
-        "Use weighting=:mass or :sph."))
     owner = _valid_length.(column(:volume))                 # stars and dark matter have no volume
     V, ρ  = column(:volume)[owner], column(:rho)[owner]
     :fraction in names && (ρ = ρ .* column(:fraction)[owner])                   # of a cut cell the part inside
