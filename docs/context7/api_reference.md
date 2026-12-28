@@ -6360,7 +6360,7 @@ The first argument of a card says what it is about: `:hydro`, `:particles`, `:st
 ReportPlan(output; path=".", cards=[], lmax=-1, budget=10_000_000)
 ```
 
-A declarative, inspectable plan of report cards. Build it, [`preview`](@ref) its cost, then run it with [`report`](@ref). `cards` is a vector of [`ReportCard`] (or `:default` for the quicklook figures, the star-formation history, and the ionised-fraction or `|B|` map of an RT or MHD run). `lmax=-1` picks a budgeted level (coarse if the full output exceeds `budget` cells), mirroring [`quicklook`](@ref).
+A declarative, inspectable plan of report cards. Build it, [`preview`](@ref) its cost, then run it with [`report`](@ref). `cards` is a vector of cards, or `:default` for the quicklook figures, the star-formation history, and the ionised-fraction or `|B|` map of an RT or MHD run. `lmax=-1` picks a budgeted level (coarse if the full output exceeds `budget` cells), mirroring [`quicklook`](@ref).
 
 ### `ReportResultCard`
 
@@ -7522,7 +7522,7 @@ sfr(p::PartDataType; tbinsize=10.0, trange=[missing, missing], mass=:auto, mask=
     mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto) -> (t_Myr, sfr)
 ```
 
-Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
+Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr` is the star-formation rate per bin in M⊙/yr (mass formed ÷ bin width).
 
 Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (non-star particles have `birth == 0`); the sign/scale of the stored birth time varies between runs, so a `birth > 0` test is *not* reliable. The **formation-time axis is physical** and RAMSES-version aware:
 

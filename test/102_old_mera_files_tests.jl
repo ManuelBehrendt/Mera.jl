@@ -15,7 +15,8 @@ Mera.JLD2.writeas(::Type{_Unreadable}) = Int
 Mera.JLD2.wconvert(::Type{Int}, u::_Unreadable) = u.x
 Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be read")
 
-# what `work()` returns, and the warnings it gives; what it prints is dropped
+# what `work()` returns, and the warnings it gives about the file. What it prints is dropped, and so are
+# the warnings of the converter that this computer has little free memory left.
 function _with_warnings(work)
     logger, result = Test.TestLogger(min_level=Base.CoreLogging.Warn), Ref{Any}()
     Base.CoreLogging.with_logger(logger) do
@@ -23,7 +24,7 @@ function _with_warnings(work)
             redirect_stderr(() -> (result[] = work()), devnull)          # progress bars
         end
     end
-    return result[], logger.logs
+    return result[], filter(w -> !occursin(r"memory|safety margin"i, string(w.message)), logger.logs)
 end
 
 @testset "files of an older Mera stay readable" begin

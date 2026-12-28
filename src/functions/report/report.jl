@@ -311,9 +311,9 @@ _withcost(rc::ReportResultCard, dt::Float64) =
 """    ReportPlan(output; path=".", cards=[], lmax=-1, budget=10_000_000)
 
 A declarative, inspectable plan of report cards. Build it, [`preview`](@ref) its cost, then
-run it with [`report`](@ref). `cards` is a vector of [`ReportCard`] (or `:default` for the
+run it with [`report`](@ref). `cards` is a vector of cards, or `:default` for the
 quicklook figures, the star-formation history, and the ionised-fraction or `|B|` map of an RT or
-MHD run). `lmax=-1` picks a budgeted level (coarse if the full output exceeds
+MHD run. `lmax=-1` picks a budgeted level (coarse if the full output exceeds
 `budget` cells), mirroring [`quicklook`](@ref)."""
 struct ReportPlan
     output::Int

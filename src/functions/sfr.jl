@@ -146,7 +146,7 @@ end
         mode=:none, closed=:left, eta_sn=:auto, t_sn_delay=:auto) -> (t_Myr, sfr)
 
 Star-formation history from the star particles: `t_Myr` are the left bin edges [Myr] and `sfr`
-is the star-formation rate per bin [M⊙/yr] (mass formed ÷ bin width).
+is the star-formation rate per bin in M⊙/yr (mass formed ÷ bin width).
 
 Star particles are selected by the universal RAMSES sentinel **`birth ≠ 0`** (non-star particles
 have `birth == 0`); the sign/scale of the stored birth time varies between runs, so a `birth > 0`

@@ -3,11 +3,12 @@
 # Markdown reads what stands between two underscores as italics. Without code marks the name
 # min_cells_per_patch loses two of its underscores, and a single underscore in the text joins with the
 # next one, even with one inside of code marks. In a table a `|` ends the cell, also in a formula, and
-# the rest of the row is lost. A line that begins with "1993)" starts a numbered list. All of this looks
-# right in the source: in December 2026 about fifty places in the pages and help texts were shown wrong.
+# the rest of the row is lost. A line that begins with "1993)" starts a numbered list. "[M⊙/yr] (per bin)"
+# is a link for Julia up to 1.11, which also builds the documentation, and it leads nowhere. All of this
+# looks right in the source: in December 2026 about fifty places in the pages and help texts were shown wrong.
 #
-# Write a name in code marks, the norm of a vector in a table with \lvert and \rvert, and break the
-# line elsewhere if it begins with a year.
+# Write a name in code marks, the norm of a vector in a table with \lvert and \rvert, a unit before a
+# bracket without square brackets, and break the line elsewhere if it begins with a year.
 
 using Markdown
 
@@ -35,6 +36,22 @@ function _cut_names(text)
                 end
             elseif piece isa AbstractString && occursin('`', piece)
                 push!(found, "a code mark in \"$(first(piece, 60))\"")
+            end
+        end
+    end
+    return found
+end
+
+# words in brackets that follow "[...]" after a space: a link up to Julia 1.11, plain text since 1.12.
+# A real target is one word, maybe with a title, or begins with "@ref".
+function _links_by_accident(text)
+    found = String[]
+    _each_run(Markdown.parse(text)) do run
+        for piece in (run isa AbstractVector ? run : [run])
+            if piece isa Markdown.Link && !occursin(r"^(@ref\b.*|\S*(\s+\"[^\"]*\")?)$"s, strip(piece.url))
+                push!(found, "a link to \"$(first(piece.url, 40))\"")
+            elseif piece isa AbstractString && occursin(r"\]\s+\(", piece)
+                push!(found, "a link for Julia up to 1.11 in \"$(match(r".{0,30}\]\s+\(.{0,30}"s, piece).match)\"")
             end
         end
     end
@@ -74,13 +91,18 @@ function _stray_lists(x::Markdown.List)
     return x.ordered > 20 ? push!(inside, "a list that begins at $(x.ordered)") : inside
 end
 
-_wrongly_shown(text) = vcat(_cut_names(text), _uneven_rows(text), _stray_lists(Markdown.parse(text)))
+_wrongly_shown(text) = vcat(_cut_names(text), _links_by_accident(text), _uneven_rows(text),
+                            _stray_lists(Markdown.parse(text)))
 
 @testset "names, formulas and tables are shown as they are written" begin
     @testset "the check itself" begin
         @test length(_cut_names("Only patches with min_cells_per_patch cells count.")) == 1
         @test length(_cut_names("the package OpenSSL_jll, or `JULIA_NUM_THREADS`")) >= 1
         @test isempty(_cut_names("Only patches with `min_cells_per_patch` cells count, _as before_."))
+        for text in ("the rate [M⊙/yr] (mass per bin)", "a vector of [`ReportCard`] (or `:default`)", "the flux [0, 1]\n(a ratio)")
+            @test length(_links_by_accident(text)) == 1
+        end
+        @test isempty(_links_by_accident("see [`profile`](@ref) (or [the page](@ref \"The Bins\")), [a](b.md \"title\"), `x[1] (a)`, in Msun (sum)"))
         table(row) = "| name | formula |\n|:--|--:|\n$row\n"
         @test isempty(_uneven_rows(table("| speed | ``\\lvert v\\rvert`` |")))
         @test length(_uneven_rows(table("| speed | ``|v|`` |"))) == 1
