@@ -293,6 +293,18 @@ using Test, Mera, Random, Statistics
         end
     end
 
+    @testset "a slab thinner than a cell" begin
+        block = deepcopy(gas)                                       # the 4³ cells in the middle, all of the same density
+        block.data = Mera.IndexedTables.filter(r -> all(in(3:6), (r.cx, r.cy, r.cz)), gas.data)
+        block.data.columns.rho .= 1.0
+        # the part of a cube between two planes at ±t/2 from its middle, t in units of its side
+        for (los, part) in ([0., 0., 1.] => t -> t, [0., 1., 1.] => t -> √2 * t - t^2 / 2, [1., 1., 1.] => t -> √3 * (3t - t^3) / 4),
+            t in (0.002, 0.03, 0.1, 0.4)
+            m = projection(block, :mass; mode=:sum, los=los, depth=t / 4, center=[0.5, 0.5, 0.5], split=true, res=32, quiet...)
+            @test sum(m.maps[:mass]) ≈ part(t) * msum(block) rtol=1e-9
+        end
+    end
+
     @testset "a tilted view is measured from `center`" begin
         # the middle of what a map holds, in the coordinates that belong to `edges`
         function middle(A, edges, px)

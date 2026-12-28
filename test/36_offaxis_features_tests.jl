@@ -1251,14 +1251,13 @@ end
         # --- the fraction kernel, against a case with an exact answer --------------------------
         # Looking down z, a plane cutting a cube at height f leaves exactly f of its volume below.
         for f in (0.0, 0.25, 0.5, 0.75, 1.0)
-            @test Mera._slab_fractions([0.0], [1.0], [0.,0,1], -10.0, -0.5 + f; nsub=64)[1] ≈ f atol=1e-9
+            @test Mera._slab_fractions([0.0], [1.0], [0.,0,1], -10.0, -0.5 + f)[1] ≈ f atol=1e-12
         end
         # and it is a fraction for any tilt
         for w in ([1.,0,0], [1.,1,0]./sqrt(2), [1.,2,3]./sqrt(14))
             fr = Mera._slab_fractions([0.0, 0.0], [1.0, 1.0], w, -10.0, 0.0)
             @test all(0 .<= fr .<= 1)
-            # exactly a half, for any tilt: a sub-point landing on the mid-plane counts half
-            # to each side, which is what keeps this unbiased AND the slabs additive
+            # exactly a half, for any tilt
             @test fr[1] ≈ 0.5 atol=1e-12
         end
 

@@ -876,56 +876,39 @@ end
 """
     _slab_fractions(z_cam, csize, cam_w, lo, hi) -> Vector{Float64}
 
-Internal. What fraction of each cell's VOLUME lies inside the camera-space slab `[lo, hi]`.
+Internal. What fraction of each cell's VOLUME lies inside the camera-space slab `[lo, hi]`; `z_cam` are
+the cell centres along the line of sight `cam_w`.
 
 The `depth` cut is a plane pair in camera coordinates, and a cell is an axis-aligned cube in world
 coordinates, so the cut crosses cubes at an angle. A bare centre test keeps a cell that is 10
 percent inside exactly as fully as one that is entirely inside, which puts a half-cell step at
-each slab face. This returns the real fraction instead.
-
-Cells that lie wholly inside or wholly outside are settled by arithmetic: the cube's half-extent
-along the line of sight is `h·(|w₁|+|w₂|+|w₃|)`, so a centre further than that from both faces
-needs no sampling. Only the cells the faces actually cross are sub-sampled, on an `nsub³` grid
-of offsets, the same way `subregion(...; split=true)` samples a cell cut by two combined regions.
+each slab face. The fraction below a plane has a closed form, so a slab thinner than a cell is
+exact too, and slabs that touch add up.
 """
-function _slab_fractions(z_cam::AbstractVector, csize::AbstractVector, cam_w, lo, hi;
-                         nsub::Int=8)
-    n = length(z_cam)
-    fr = Vector{Float64}(undef, n)
-    aw = abs(cam_w[1]) + abs(cam_w[2]) + abs(cam_w[3])
-    # offsets of the sub-sample grid, in units of the cell half-size
-    t = nsub == 1 ? [0.0] : collect(range(-1.0, 1.0, length=nsub) .* ((nsub - 1) / nsub))
-    inv = 1.0 / (nsub^3)
-    @inbounds for i in 1:n
-        h    = 0.5 * csize[i]
-        zc   = z_cam[i]
-        reach = h * aw                      # furthest a corner can sit from the centre along w
-        if zc + reach <= lo || zc - reach >= hi
-            fr[i] = 0.0                     # wholly outside
-        elseif zc - reach >= lo && zc + reach < hi
-            fr[i] = 1.0                     # wholly inside
-        else
-            # A sub-point landing exactly ON a face counts half to each side.
-            #
-            # Ties are not rare here and cannot be ignored. The sub-sample lattice is symmetric
-            # about the cell centre, so for a line of sight with equal components whole families
-            # of offsets cancel exactly: with w = [1,1,0] an eighth of the lattice lands on the
-            # mid-plane. Counting those on one side gave 0.4375 for a half-space that is exactly
-            # a half; counting them on both sides made stacked slabs double-count.
-            # Half to each side is the only rule that is both unbiased and exactly additive.
-            c2 = 0                              # twice the count, so halves stay integers
-            for a in t, b in t, cc in t
-                z = zc + h * (a * cam_w[1] + b * cam_w[2] + cc * cam_w[3])
-                if z > lo && z < hi
-                    c2 += 2
-                elseif z == lo || z == hi
-                    c2 += 1
-                end
-            end
-            fr[i] = 0.5 * c2 * inv
-        end
+function _slab_fractions(z_cam::AbstractVector, csize::AbstractVector, cam_w, lo, hi)
+    w = Tuple(filter(>(1e-5), abs.(collect(Float64, cam_w))))      # what is almost zero changes nothing
+    return _slab_fractions(z_cam, csize, w, Float64(lo), Float64(hi))
+end
+function _slab_fractions(z_cam::AbstractVector, csize::AbstractVector, w::NTuple{N,Float64},
+                         lo::Float64, hi::Float64) where {N}
+    fr = Vector{Float64}(undef, length(z_cam))
+    @inbounds for i in eachindex(fr)
+        h = 0.5 * csize[i]
+        fr[i] = _cube_below((hi - z_cam[i]) / h, w) - _cube_below((lo - z_cam[i]) / h, w)
     end
     return fr
+end
+
+# The part of the cube [-1,1]³ below the plane w·p = s, for positive w: the sum of ±(s - w·corner)₊ⁿ over
+# its corners, by 2ⁿ n! ∏w. Along a direction with w = 0 nothing changes, so n is the number of the others.
+@inline function _cube_below(s::Float64, w::NTuple{N,Float64}) where {N}
+    s <= -sum(w) && return 0.0
+    s >= sum(w) && return 1.0
+    t = 0.0
+    for corner in Iterators.product(ntuple(_ -> (-1, 1), Val(N))...)
+        t += prod(corner) * max(0.0, s + sum(corner .* w))^N
+    end
+    return clamp(t / (2^N * factorial(N) * prod(w)), 0.0, 1.0)
 end
 
 # The margin a grid frame keeps beyond `fov`: the coarsest cell inside the sphere, at its worst-case
