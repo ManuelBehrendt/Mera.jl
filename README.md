@@ -128,7 +128,8 @@ same calls work on particles and clumps.
 > Pkg.add(url="https://github.com/ManuelBehrendt/Mera.jl", rev="multicode")
 > ```
 >
-> Both download the whole history of the repository, about 1 GB. This way it is about 40 MB:
+> Both download much more than this branch: about 400 MB with Julia 1.13, about 1 GB with older versions.
+> This way it is about 40 MB:
 >
 > ```bash
 > git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
