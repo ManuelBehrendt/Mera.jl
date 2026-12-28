@@ -165,8 +165,6 @@ function getmask(obj, region::AbstractRegion)
     _blo, _bhi = _bbox(region, obj)
     blo1, blo2, blo3 = Float64(_blo[1]), Float64(_blo[2]), Float64(_blo[3])
     bhi1, bhi2, bhi3 = Float64(_bhi[1]), Float64(_bhi[2]), Float64(_bhi[3])
-    keep = Vector{Bool}(undef, length(data))
-
     if :cx in cols
         # Cells: the loop of `subregion`, so that the two can never diverge. `split=false` gives
         # the centre-inside test that a mask needs.
@@ -178,15 +176,15 @@ function getmask(obj, region::AbstractRegion)
                    isamr ? IndexedTables.select(data, :level) : nothing,
                    isamr, Int(obj.lmax), false, false,
                    blo1, blo2, blo3, bhi1, bhi2, bhi3)
-        @inbounds for i in eachindex(frac); keep[i] = frac[i] > 0.5; end
-    else
-        # Points: particles, sinks, and clumps at their peak. Positions in code units.
-        x, y, z = obj isa ClumpDataType ? (:peak_x, :peak_y, :peak_z) : (:x, :y, :z)
-        _keeploop!(keep, prepared,
-                   IndexedTables.select(data, x), IndexedTables.select(data, y),
-                   IndexedTables.select(data, z), Float64(obj.boxlen), false,
-                   blo1, blo2, blo3, bhi1, bhi2, bhi3)
+        return frac .> 0.5
     end
+    # Points: particles, sinks, and clumps at their peak. Positions in code units.
+    x, y, z = obj isa ClumpDataType ? (:peak_x, :peak_y, :peak_z) : (:x, :y, :z)
+    keep = Vector{Bool}(undef, length(data))
+    _keeploop!(keep, prepared,
+               IndexedTables.select(data, x), IndexedTables.select(data, y),
+               IndexedTables.select(data, z), Float64(obj.boxlen), false,
+               blo1, blo2, blo3, bhi1, bhi2, bhi3)
     return BitVector(keep)
 end
 

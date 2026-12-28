@@ -563,5 +563,8 @@ using IndexedTables, Random   # used below; do not rely on another test file imp
         # the loops are compiled once for these shapes, however they are combined
         s, c = balls[1], pillars[1]
         @test typeof(Mera._prepare(s ∪ c, gas)) === typeof(Mera._prepare(!(c \ s) ∩ (s ∪ (c ∪ s)), gas))
+        # a mask costs a few bytes for each cell
+        getmask(gas, s)
+        @test @allocated(getmask(gas, s)) < 20 * length(gas.data)
     end
 end
