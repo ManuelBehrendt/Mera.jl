@@ -32,8 +32,17 @@ particles and FoF group catalogues through `getgroups`; subhalos are not read.
 ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
+This downloads the whole history of the repository, about 1 GB. The following way it is about 40 MB:
+
+```bash
+git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
+```
+
+Then install the folder with `] dev ./Mera-multicode`. Later, `git pull` in this folder brings the latest
+changes.
+
 That branch is `master` plus the frontends, so everything documented on this site behaves the same
-there. It is never registered, so this URL form is the only way to install it.
+there. It is never registered, so it can only be installed from this address.
 
 !!! warning "What you are getting"
     These readers are newer and narrower than the RAMSES one, and are tested mainly against

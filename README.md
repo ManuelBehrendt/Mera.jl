@@ -128,6 +128,15 @@ same calls work on particles and clumps.
 > Pkg.add(url="https://github.com/ManuelBehrendt/Mera.jl", rev="multicode")
 > ```
 >
+> Both download the whole history of the repository, about 1 GB. This way it is about 40 MB:
+>
+> ```bash
+> git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
+> ```
+>
+> Then install the folder with `pkg> dev ./Mera-multicode`. Later, `git pull` in this folder brings the
+> latest changes.
+>
 > **What works, and how to test your own simulation:**
 > [Other Simulation Codes](https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/).
 > It says what each reader reads today, gives the two lines that load your own output, and lists the
@@ -450,7 +459,8 @@ using Pkg
 Pkg.add(url="https://github.com/ManuelBehrendt/Mera.jl", rev="multicode")
 ```
 
-To go back to the released version afterwards, `pkg> free Mera` (or `pkg> add Mera`).
+The note at the top also shows a way with a much smaller download. To go back to the released version
+afterwards, `pkg> free Mera` (or `pkg> add Mera`).
 
 **Requirements**: Julia 1.10 or newer. We recommend **Julia 1.13**, the current stable release.
 **Platforms**: macOS (incl. Apple Silicon), Linux, Windows.
