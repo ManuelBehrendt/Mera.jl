@@ -1,4 +1,4 @@
-# Mera.jl 1.13.1: every exported function, and the defaults of its keywords
+# Mera.jl 1.13.2: every exported function, and the defaults of its keywords
 
 Written by docs/function_index.jl from the source code. Look a function up here before you call it.
 An entry gives the calling forms with the keywords that must be given, what the function does, the
@@ -603,11 +603,11 @@ projection()
   Print the quantities that can be projected, for cells and for particles, and return nothing.
 projection(data, var::Symbol, unit::Symbol=:standard) -> AMRMapsType | projection(data, vars::Vector{Symbol}, units::Vector{Symbol}) -> AMRMapsType | projection(data, vars::Vector{Symbol}, unit::Symbol=:standard) -> AMRMapsType | projection(gas::HydroDataType, grav::GravDataType, var_or_vars, unit_or_units) | projection(part::PartDataType, ...) -> PartMapsType | projection()
   Project cells onto a map, along a box axis or along any line of sight.
-  defaults: unit=:standard, lmax=dataobject.lmax, direction=:z, angle_unit=:deg, binning=:overlap, fov_unit=:standard, depth_unit=:standard, split=false, refine=0, aperture=:circle, nmax=64, weighting=[:mass, missing], mode=:standard, center=[0.0, 0.0, 0.0], range_unit=:standard, data_center_unit=:standard, verbose_threads=false, units=[:standard]
+  defaults: unit=:standard, units=fill(unit, length(vars)), lmax=dataobject.lmax, direction=:z, angle_unit=:deg, binning=:overlap, fov_unit=:standard, depth_unit=:standard, split=false, refine=0, aperture=:circle, nmax=64, weighting=[:mass, missing], mode=:standard, center=[0.0, 0.0, 0.0], range_unit=:standard, data_center_unit=:standard, verbose_threads=false
   optional: res, pxsize, los, up, theta, phi, inclination, azimuth, position_angle, axis, fov, depth, angmom_radius, refine_to, xrange, yrange, zrange, data_center, gravity_data
 projection(part::PartDataType, var::Symbol, unit::Symbol=:standard) -> PartMapsType | projection(part::PartDataType, vars::Vector{Symbol}, units::Vector{Symbol}) | projection(part::PartDataType, vars::Vector{Symbol}, unit::Symbol=:standard)
   Project particles onto a map, along a box axis or along any line of sight.
-  defaults: parttypes=[:all], units=[:standard], lmax=dataobject.lmax, direction=:z, angle_unit=:deg, binning=:cic, fov_unit=:standard, aperture=:circle, weighting=:auto, sph_alpha=2.5, sph_kernel=:auto, sph_scale=1.0, sph_neighbours=32, mode=:standard, center=[0.0, 0.0, 0.0], range_unit=:standard, data_center_unit=:standard, ref_time=dataobject.info.time, unit=:standard
+  defaults: unit=:standard, units=fill(unit, length(vars)), parttypes=[:all], lmax=dataobject.lmax, direction=:z, angle_unit=:deg, binning=:cic, fov_unit=:standard, aperture=:circle, weighting=:auto, sph_alpha=2.5, sph_kernel=:auto, sph_scale=1.0, sph_neighbours=32, mode=:standard, center=[0.0, 0.0, 0.0], range_unit=:standard, data_center_unit=:standard, ref_time=dataobject.info.time
   optional: res, pxsize, los, up, theta, phi, inclination, azimuth, position_angle, axis, angmom_radius, fov, thickness, thickness_unit, offset, offset_unit, nlos, xrange, yrange, zrange, data_center
 ProjectionCard(kind, var)
   A `projection` card (surface-density / mass-weighted map) for a `ReportPlan`.
