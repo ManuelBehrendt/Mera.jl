@@ -25,7 +25,7 @@ Leaf cells of one file kind (hydro, gravity or RT): `level[i]` and integer
 cell coordinates `cells[i]` (0-based, in the coarse grid *including* boundary
 layers, i.e. the RAMSES convention used everywhere in this package), and
 `values[i, :]` in the order of the RAMSES file records, named `names`
-(the descriptor names, e.g. "density", "velocity_x", …, "pressure"). `values` is
+(the descriptor names, e.g. `"density"`, `"velocity_x"`, …, `"pressure"`). `values` is
 any matrix: a `Matrix`, or a `ColumnMatrix` over the columns of a Mera table.
 """
 struct LeafCells{M<:AbstractMatrix{Float64}}
@@ -106,7 +106,7 @@ const HEADER_DEFAULTS = Dict{Symbol,Any}(:dtold => nothing, :dtnew => nothing, :
     synthetic_header(inp, geom_box, numbtot) -> AmrHeader
 
 An `AmrHeader` as RAMSES would have written it for rank 1, from the stored
-header fields. Per-rank parts (lists, free memory, bound_key) are placeholders
+header fields. Per-rank parts (lists, free memory, `bound_key`) are placeholders
 and are replaced by the writer for every new rank.
 """
 function synthetic_header(inp::LeafInput, cmin, cmax, numbtot)
@@ -208,12 +208,12 @@ const PLAIN = Restriction(copyto!, copyto!)
 """
     hydro_restriction(names, gamma; interpol_var=0) -> Restriction
 
-Conversions of hydro/output_hydro.f90 ↔ hydro/init_hydro.f90, driven by the
+Conversions of `hydro/output_hydro.f90` ↔ `hydro/init_hydro.f90`, driven by the
 descriptor names: velocities ↔ momenta, pressure ↔ energy, mass fractions ↔
 densities. Non-thermal pressures are proportional to their energies, so they
 are averaged as they are. Files written with `write_conservative` need nothing.
 
-The energy follows RAMSES's `upl` (hydro/interpol_hydro.f90). With
+The energy follows RAMSES's `upl` (`hydro/interpol_hydro.f90`). With
 `interpol_var=0` it averages the total energy. With `interpol_var=1` or `2` it
 averages the INTERNAL energy of the children and adds the parent's own kinetic
 energy, so the parent's thermal pressure is the average of the children's.
@@ -420,7 +420,7 @@ end
 
 _rec(x) = Vector{UInt8}(reinterpret(UInt8, [x]))
 
-"Header records RAMSES writes for each file kind (hydro/output_hydro.f90, poisson/output_poisson.f90)."
+"Header records RAMSES writes for each file kind (`hydro/output_hydro.f90`, `poisson/output_poisson.f90`)."
 function cell_header(kind, nvar, nlevelmax, nboundary, gamma)
     kind == "hydro" && return [_rec(Int32(1)), _rec(Int32(nvar)), _rec(Int32(3)), _rec(Int32(nlevelmax)),
                                _rec(Int32(nboundary)), _rec(gamma)]
@@ -432,7 +432,7 @@ end
     BoundaryCellSource
 
 Where the value of one cell of a boundary grid comes from, following
-hydro/hydro_boundary.f90 (`make_boundary_hydro`) and rt/rt_hydro_boundary.f90:
+`hydro/hydro_boundary.f90` (`make_boundary_hydro`) and `rt/rt_hydro_boundary.f90`:
 the reference cell `ind` of interior grid `g`, with the normal vector
 component flipped for each reflecting wall crossed (`flip[d]`) and, for
 outflow walls with `no_inflow`, the normal velocity clamped to point out of

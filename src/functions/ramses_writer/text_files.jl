@@ -23,7 +23,7 @@ end
     write_info_file(src, dst, dec)
 
 Copies `info_XXXXX.txt` with the new `ncpu` and the new Hilbert DOMAIN table
-(`(I8,1X,E23.15,1X,E23.15)` per domain, as in amr/output_amr.f90). RAMSES only
+(`(I8,1X,E23.15,1X,E23.15)` per domain, as in `amr/output_amr.f90`). RAMSES only
 checks that this file exists on restart, but Mera, yt and others read it.
 """
 function write_info_file(src::AbstractString, dst::AbstractString, dec::Decomposition)
@@ -60,7 +60,7 @@ end
 """
     info_ordering_lines(dec) -> Vector{String}
 
-The end of `info_XXXXX.txt` (amr/output_amr.f90): the ordering, then the Hilbert domain table
+The end of `info_XXXXX.txt` (`amr/output_amr.f90`): the ordering, then the Hilbert domain table
 (`(I8,1X,E23.15,1X,E23.15)`), or for bisection each rank's box and load, one value per line.
 """
 function info_ordering_lines(dec::Decomposition)

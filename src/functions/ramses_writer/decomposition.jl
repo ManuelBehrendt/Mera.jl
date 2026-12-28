@@ -67,7 +67,7 @@ function cell_center(t::GlobalTree, l::Integer, i::Integer, ind::Integer)
             (xg[i, 3] + (o[3] - 0.5) * dx - skip[3]) * s)
 end
 
-"Centre of coarse cell number `c` (1-based, c = 1+i+j*nx+k*nx*ny) in user units."
+"Centre of coarse cell number `c` (1-based, `c = 1+i+j*nx+k*nx*ny`) in user units."
 function coarse_center(t::GlobalTree, c::Integer)
     h = t.header
     i = (c - 1) % h.nx
@@ -196,7 +196,7 @@ end
 """
     decompose(t, ncpu; overload=1, bound_key=nothing, extra_keys=Float64[]) -> Decomposition
 
-cpu_map of every cell for `ncpu` ranks, using the given walls or new balanced
+`cpu_map` of every cell for `ncpu` ranks, using the given walls or new balanced
 ones (`extra_keys`: particle keys that count towards the load, see
 [`balanced_bound_key`](@ref)).
 """

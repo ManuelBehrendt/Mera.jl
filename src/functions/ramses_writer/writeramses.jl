@@ -160,7 +160,7 @@ end
     _particle_layout(info, pc) -> (names, types, legacy)
 
 The particle fields of the files, in order, with their descriptor names and types. Legacy files
-(RAMSES before 2018, no part_file_descriptor.txt) hold x, y, z, vx, vy, vz, mass, id (Int32) and
+(RAMSES before 2018, no `part_file_descriptor.txt`) hold x, y, z, vx, vy, vz, mass, id (Int32) and
 level (Int32), then with stars the birth time and the fields after it (metallicity), all Float64.
 """
 function _particle_layout(info, pc)

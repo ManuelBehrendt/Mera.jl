@@ -159,8 +159,8 @@ end
 Legacy compatibility function for shell region functions.
 
 This function provides backward compatibility with older shell region code
-that used cell_shift calls. The newer geometry helper functions 
-(get_radius_*, get_height_*) handle cell vs point-based selection internally,
+that used `cell_shift` calls. The newer geometry helper functions
+(`get_radius_*`, `get_height_*`) handle cell vs point-based selection internally,
 so this function simply returns the input value unchanged.
 
 # Arguments

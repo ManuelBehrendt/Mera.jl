@@ -41,12 +41,12 @@ function write_sink_csv(path, columns::Vector{<:AbstractVector}, header_lines::V
     end
 end
 
-"The two comment lines RAMSES (pm/output_sink.f90) writes at the top of sink_XXXXX.csv."
+"The two comment lines RAMSES (`pm/output_sink.f90`) writes at the top of `sink_XXXXX.csv`."
 const SINK_CSV_HEADER = [
     " # id,msink,x,y,z,vx,vy,vz,lx,ly,lz,tform,acc_rate,del_mass,rho_gas,cs**2,etherm,vx_gas,vy_gas,vz_gas,mbh,dmfsink,level ",
     " # 1,m,l,l,l,l t**-1,l t**-1,l t**-1,m l**2 t**-1,m l**2 t**-1,m l**2 t**-1,t,m t**-1,m,m l**-3,l**2 t**-2,m l**2 t**-2,l t**-1,l t**-1,l t**-1,m,m,1"]
 
-"Descriptor file in RAMSES's dump_utils format (version 1)."
+"Descriptor file in RAMSES's `dump_utils` format (version 1)."
 function write_descriptor(path, names::Vector{String}, types::Vector{Char})
     _write_file(path) do io
         println(io, "# version:  1")
@@ -60,9 +60,9 @@ end
 """
     write_info_new(path, dec, meta)
 
-`info_XXXXX.txt` in RAMSES's format (amr/output_amr.f90, output_info), from
-scratch. `meta` holds levelmin, levelmax, ngridmax, nstep_coarse, boxlen
-(= scale), time, aexp, H0, omega_m/l/k/b, unit_l/d/t.
+`info_XXXXX.txt` in RAMSES's format (`amr/output_amr.f90`, `output_info`), from
+scratch. `meta` holds levelmin, levelmax, ngridmax, `nstep_coarse`, boxlen
+(= scale), time, aexp, H0, `omega_m/l/k/b`, `unit_l/d/t`.
 """
 function write_info_new(path, dec::Decomposition, m::Dict{Symbol,Any})
     E(x) = fortran_E(x)
@@ -85,12 +85,12 @@ function write_info_new(path, dec::Decomposition, m::Dict{Symbol,Any})
     end
 end
 
-"Particle-field tokens RAMSES lists in header_XXXXX.txt (amr/output_amr.f90, output_header)."
+"Particle-field tokens RAMSES lists in `header_XXXXX.txt` (`amr/output_amr.f90`, `output_header`)."
 const HEADER_TOKENS = Dict("position_x" => "pos", "velocity_x" => "vel", "mass" => "mass", "identity" => "iord",
     "levelp" => "level", "family" => "family", "tag" => "tag", "birth_time" => "tform",
     "metallicity" => "metal", "potential" => "pot", "partp" => "partp")
 
-"header_XXXXX.txt: particle count per family and the list of particle fields."
+"`header_XXXXX.txt`: particle count per family and the list of particle fields."
 function write_header_file(path, families::AbstractVector, names::Vector{String})
     fam(f) = count(==(f), families)
     rows = [("other_tracer", -5), ("debris_tracer", -4), ("cloud_tracer", -3), ("star_tracer", -2),
@@ -120,7 +120,7 @@ end
 """
     write_particles_table(outdir, iout, t, dec, pt; nstar_tot, nsink) -> counts
 
-part_ files from a particle table: each particle goes to the owner of the
+`part_` files from a particle table: each particle goes to the owner of the
 finest grid containing it; `localseed = -1` (RAMSES re-seeds); `mstar_tot` is
 the mass in stars, put on rank 1.
 """
@@ -173,7 +173,7 @@ Write a complete, restartable RAMSES output `outpath/output_XXXXX` for `ncpu`
 ranks from leaf data. `meta` holds the info-file values (see
 [`write_info_new`](@ref)); `sinks` is `(columns, header_lines)` for
 `sink_XXXXX.csv`; `copy_from` an original output directory whose files that
-leaf data cannot carry (info_rt, stellar csv, …) are copied if present.
+leaf data cannot carry (`info_rt`, stellar csv, …) are copied if present.
 """
 function write_ramses(inp::LeafInput, ncpu::Integer; outpath::AbstractString, meta::Dict{Symbol,Any},
                       sinks=nothing, copy_from::Union{Nothing,AbstractString}=nothing,

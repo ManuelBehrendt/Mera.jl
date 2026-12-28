@@ -15,7 +15,7 @@
 cells (leaf and refined) of the file kind (`"hydro"`, `"grav"`, `"rt"`),
 divided by the variable's largest magnitude `max(|a|,|b|)`, but by at least
 1e-3 × the largest magnitude of any variable of that kind. The floor keeps
-variables that are zero everywhere (v_z in a 1-D tube, say) from turning
+variables that are zero everywhere (`v_z` in a 1-D tube, say) from turning
 round-off noise into a "100 %" difference.
 `nparticles`: particle counts of both outputs, `families_a/b` per family;
 `particle_maxdiff`: largest position difference (in units of boxlen) and

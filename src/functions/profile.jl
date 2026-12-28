@@ -814,8 +814,8 @@ end
 **Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard
 deviation of each velocity `component`, the *rest-frame* dispersion (about the per-bin mean, so net
 rotation/streaming does NOT inflate it), plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean.
-The default cylindrical triplet gives σ_R / σ_φ / σ_z (use `(:vr_sphere,:vθ_sphere,:vϕ_sphere)` for the
-spherical decomposition). Each σ is exactly the `std` of [`profile`](@ref) on that component. This is a
+The default cylindrical triplet gives `σ_R`, `σ_ϕ` and `σ_z` (use `(:vr_sphere,:vθ_sphere,:vϕ_sphere)` for
+the spherical decomposition). Each σ is exactly the `std` of [`profile`](@ref) on that component. This is a
 convenience wrapper; see the profiles tutorial for the manual recipe.
 
 Returns `x` (bin centres), `edges`, `count`, `sigma` (total), `sigma_components` (`nbins × n`) and
@@ -1026,8 +1026,8 @@ Per the supplied region it returns the mass-weighted aggregate:
   `sigma_turb_1d = √(Σσ_i²/n)`;
 * with `thermal=true`: `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`, `sigma_total = √(sigma_turb_1d²+sigma_thermal²)`;
 * `mach = sigma_turb_1d/⟨c_s⟩`, `anisotropy = sigma_z/σ_in-plane` (for a 3-component triplet, z last);
-* `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of σ_total / Mach /
-  anisotropy at `quantiles` (`sigma_total_q`, `mach_q`, `anisotropy_q`): the physical region-to-region
+* `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of `sigma_total`, `mach` and
+  `anisotropy` at `quantiles` (`sigma_total_q`, `mach_q`, `anisotropy_q`): the physical region-to-region
   scatter, suitable as error bars. Only patches with ≥ `min_cells_per_patch` cells enter the percentiles.
 
 `mu` is the tracer mean molecular weight in H-atom masses (`2.33` molecular, `1.0` atomic, `0.6` ionized).

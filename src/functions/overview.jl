@@ -236,6 +236,7 @@ table = amroverview(gas)
 
 # Silent processing
 table = amroverview(gas, verbose=false)
+```
 """
 function amroverview(dataobject::HydroDataType; verbose::Bool=true)
 

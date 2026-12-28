@@ -914,7 +914,7 @@ GraphSegFinder(field::Symbol=:rho; threshold::Real, linking_length::Real, thresh
 
 """    HDBSCANFinder(field=:rho; threshold, linking_length, threshold_unit=:standard, min_cluster_size=5, min_samples=min_cluster_size, backend=CellLinkedList)
 
-Density-adaptive finder, a self-contained HDBSCAN\\* (Campello+2013; McInnes+2017): core distances
+Density-adaptive finder, a self-contained `HDBSCAN*` (Campello+2013; McInnes+2017): core distances
 from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning
 tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size`
 members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in

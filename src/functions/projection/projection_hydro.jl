@@ -1794,7 +1794,7 @@ coordinates and properly accounts for cell size, overlap, and area weighting.
 - `values::AbstractVector{Float64}`: Physical quantity values for each cell
 - `weights::AbstractVector{Float64}`: Weighting values for each cell (usually mass)
 - `level::Int`: AMR refinement level (determines cell size = boxlen/2^level)
-- `grid_extent::NTuple{4,Float64}`: (x_min, x_max, y_min, y_max) in physical units
+- `grid_extent::NTuple{4,Float64}`: `(x_min, x_max, y_min, y_max)` in physical units
 - `grid_resolution::NTuple{2,Int}`: (nx, ny) pixel dimensions of output grid
 - `boxlen::Float64`: Physical size of simulation domain
 - `data_extent::NTuple{4,Float64}`: how far the loaded data reach, at least `grid_extent`. The part of
@@ -1803,7 +1803,7 @@ coordinates and properly accounts for cell size, overlap, and area weighting.
 
 # Algorithm
 1. Transform 1-based grid indices to physical coordinates
-2. Calculate cell boundaries (center ± half_cell_size)
+2. Calculate cell boundaries (center ± half the cell size)
 3. Find overlapping grid pixels using geometric intersection
 4. Distribute cell value/weight proportionally to overlap area
 5. Handle boundary cases and ensure no gaps in coverage

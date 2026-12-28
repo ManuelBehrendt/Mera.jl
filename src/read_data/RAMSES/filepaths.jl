@@ -1,9 +1,8 @@
 """
-```julia
- createpath(output::Real, path::String; namelist::String="")
+    createpath(output::Real, path::String; namelist::String="") -> FileNamesType
 
- return  FileNamesType
- ```
+The names of all files of a RAMSES output, with their folder. `namelist` names the namelist file
+if it is not in the output folder.
 """
 function createpath(output::Real, path::String; namelist::String="")
 

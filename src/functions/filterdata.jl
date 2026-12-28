@@ -214,6 +214,7 @@ on where the object is, or on how fast it moves:
 ```julia
 filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about the box centre
 filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
+```
 """
 function filterdata(obj, c::FilterCondition; center=nothing, center_unit::Symbol=:standard,
                     vcenter=nothing, verbose::Bool=true)
