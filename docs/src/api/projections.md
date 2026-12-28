@@ -217,6 +217,7 @@ view around the object with that look fixed, and [`volumepath`](@ref) moves the 
 keyframes (angles, centre and zoom), both ready for a movie.
 
 ```julia
+using CairoMakie                       # for `save`
 img = volumerender(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), colormap=:inferno,
                    opacity_gamma=2, tau_unit_length=[300, :pc],
                    inclination=70, axis=:angmom, center=[:bc], range_unit=:kpc, pxsize=[80, :pc])

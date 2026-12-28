@@ -304,7 +304,7 @@ Asked for on an axis-aligned call, these raise. The velocity ones name the box-f
 `:r_cylinder`, `:r_sphere`, `:ϕ`. These describe the pixel's own geometry, and an off-axis pixel
 is a slanted column with no single radius.
 
-### σ against σ_LOS, v against v_LOS
+### σ against `σ_LOS`, v against `v_LOS`
 
 This distinction is the reason there are two sets.
 

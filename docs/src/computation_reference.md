@@ -237,7 +237,7 @@ detects MHD from the `hydro_file_descriptor` (any descriptor version), names the
 | Quantity | Formula |
 |---|---|
 | Thermal Mach `:mach` | ``\mathcal{M} = v/c_s`` (components `:machx,:machy,:machz` use ``v_i/c_s``) |
-| Alfvén Mach `:mach_alfven` | ``\mathcal{M}_A = v/v_A``, with ``v_A = \dfrac{|\mathbf B|}{\sqrt{4\pi\rho}}`` |
+| Alfvén Mach `:mach_alfven` | ``\mathcal{M}_A = v/v_A``, with ``v_A = \dfrac{\lvert\mathbf B\rvert}{\sqrt{4\pi\rho}}`` |
 | Fast magnetosonic `:mach_fast` | ``\mathcal{M}_f = v/v_f``, with ``v_f = \sqrt{c_s^2 + v_A^2}`` |
 | Slow magnetosonic `:mach_slow` | ``\mathcal{M}_s = v/v_s``, with ``v_s = \dfrac{c_s\,v_A}{\sqrt{c_s^2 + v_A^2}}`` (isotropic approximation) |
 
@@ -249,16 +249,16 @@ field components are absent.
 
 *Data: **hydro** (MHD). Built from the cell-centred field ``\mathbf B = (B_x,B_y,B_z)``. **Code-unit
 convention:** RAMSES-MHD absorbs the Gaussian ``4\pi`` into the field, so in code units the magnetic
-pressure is ``P_\mathrm{mag} = B^2/2`` and the Alfvén speed is ``v_A = |\mathbf B|/\sqrt{\rho}``; the
+pressure is ``P_\mathrm{mag} = B^2/2`` and the Alfvén speed is ``v_A = \lvert\mathbf B\rvert/\sqrt{\rho}``; the
 factor reappears only in the physical-unit conversion ``B_\mathrm{phys}[\mathrm{G}] = B_\mathrm{code}\cdot\texttt{scale.Gauss}``,
 ``\texttt{scale.Gauss} = \sqrt{4\pi\,\rho_0 v_0^2}``. No new unit type is required.*
 
 | Quantity | Formula | Units |
 |---|---|---|
-| Field magnitude `:bmag` | ``|\mathbf B| = \sqrt{B_x^2+B_y^2+B_z^2}`` | `:Gauss`, `:muG`, `:microG`, `:nG`, `:Tesla` |
+| Field magnitude `:bmag` | ``\lvert\mathbf B\rvert = \sqrt{B_x^2+B_y^2+B_z^2}`` | `:Gauss`, `:muG`, `:microG`, `:nG`, `:Tesla` |
 | Magnetic pressure `:pmag` | ``P_\mathrm{mag} = \dfrac{B^2}{8\pi}`` (``=B^2/2`` in code units) | `:Ba`, `:g_cm_s2` |
 | Plasma beta `:beta` | ``\beta = \dfrac{P_\mathrm{thermal}}{P_\mathrm{mag}}`` | dimensionless |
-| Alfvén speed `:v_alfven` | ``v_A = \dfrac{|\mathbf B|}{\sqrt{4\pi\rho}}`` (``=|\mathbf B|/\sqrt{\rho}`` in code units) | `:km_s`, `:cm_s` |
+| Alfvén speed `:v_alfven` | ``v_A = \dfrac{\lvert\mathbf B\rvert}{\sqrt{4\pi\rho}}`` (``=\lvert\mathbf B\rvert/\sqrt{\rho}`` in code units) | `:km_s`, `:cm_s` |
 | Magnetic energy `:e_magnetic` | ``E_\mathrm{mag} = P_\mathrm{mag}\cdot V_\mathrm{cell}`` | `:erg` |
 
 All five reuse existing unit scales, magnetic-field strengths (`:Gauss`/`:muG`/`:microG`/`:nG`/`:Tesla`),
@@ -377,7 +377,7 @@ for velocities.
 
 | Quantity | Formula |
 |---|---|
-| Accel. magnitude `:a_magnitude` | ``|\mathbf a| = \sqrt{a_x^2+a_y^2+a_z^2}`` |
+| Accel. magnitude `:a_magnitude` | ``\lvert\mathbf a\rvert = \sqrt{a_x^2+a_y^2+a_z^2}`` |
 | In-plane accel. magnitude `:a_magnitude_cylinder` | ``\sqrt{a_{r,\mathrm{cyl}}^2 + a_{\varphi,\mathrm{cyl}}^2}`` |
 | Cyl. radial accel. `:ar_cylinder` | ``a_{r,\mathrm{cyl}} = \dfrac{x\,a_x + y\,a_y}{\sqrt{x^2+y^2}}`` |
 | Cyl. azimuthal accel. `:aphi_cylinder` | ``a_{\varphi,\mathrm{cyl}} = \dfrac{x\,a_y - y\,a_x}{\sqrt{x^2+y^2}}`` |
@@ -416,7 +416,7 @@ getvar(subregion(gravity, R), subregion(hydro, R), :total_binding_energy, :erg)
 |---|---|---|
 | Potential energy `:gravitational_energy` | ``E = m\,\phi`` (negative where bound) | `:erg` |
 | Binding energy `:total_binding_energy` | ``E_\mathrm{b} = -m\,\phi`` (positive where bound) | `:erg` |
-| Force magnitude `:Fg` | ``F = m\,|\mathbf a|`` | `:dyne` |
+| Force magnitude `:Fg` | ``F = m\,\lvert\mathbf a\rvert`` | `:dyne` |
 | Force components `:Fx, :Fy, :Fz` | ``F_i = m\,a_i`` | `:dyne` |
 | Cyl. radial force `:Fr_cylinder` | ``m\,a_{r,\mathrm{cyl}}`` | `:dyne` |
 | Cyl. azimuthal force `:Fϕ_cylinder` (or `:Fphi_cylinder`) | ``m\,a_{\varphi,\mathrm{cyl}}`` | `:dyne` |
@@ -518,10 +518,10 @@ and so on; Mera averages the two faces to the cell centre for `:bx, :by, :bz`.*
 
 | Quantity | Formula |
 |---|---|
-| Field magnitude `:bmag` | ``|\mathbf B| = \sqrt{B_x^2+B_y^2+B_z^2}`` |
+| Field magnitude `:bmag` | ``\lvert\mathbf B\rvert = \sqrt{B_x^2+B_y^2+B_z^2}`` |
 | Magnetic pressure `:pmag` | ``B^2/2`` |
 | Plasma beta `:beta` | ``P_\mathrm{thermal} / (B^2/2)`` |
-| Alfven speed `:v_alfven` | ``|\mathbf B|/\sqrt{\rho}`` |
+| Alfvén speed `:v_alfven` | ``\lvert\mathbf B\rvert/\sqrt{\rho}`` |
 | Magnetic energy `:e_magnetic` | ``(B^2/2)\,V`` per cell |
 
 `B` is a vector, so it decomposes into cylindrical and spherical components the same way velocity
@@ -692,7 +692,7 @@ These operate over a whole data object (with optional `mask`), and live in `basi
 M_\mathrm{total} = \sum_i m_i .
 ```
 
-!!! note "On a split sub-region, `mᵢ` is the mass *inside the region*"
+!!! note "On a split sub-region, `mᵢ` is the mass inside the region"
     `msum` sums whatever `getvar(obj, :mass)` returns, and that is boundary-aware. A sub-region
     built from a **value-type region** (`subregion(gas, sphere(10))`, `split=true` by default)
     carries a per-cell `:fraction ∈ (0,1]`, the volume fraction of that cell lying inside the
