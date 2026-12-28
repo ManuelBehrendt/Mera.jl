@@ -2226,11 +2226,10 @@ end
 #  inside the grid, which is the normal case; only a footprint that runs off the grid takes the
 #  two-pass renormalisation over the in-grid pixels (see `inside` below).
 #
-#  Round-off note: Σ f − 1 does NOT grow with the number of pixels a cell covers (flat at a few
-#  eps from 4 to 26k pixels).  It grows with the cell's DISTANCE from the camera-plane origin,
-#  because the polygon clipping works in absolute coordinates and cancels.  Summed over a whole
-#  box this makes `:exact` slightly less bit-exact than `:overlap` (measured -225 eps against
-#  -0.5 eps on a 51.5M-cell snapshot), which is still 5e-14 and matters to no budget.
+#  Round-off note: a footprint is cut up in coordinates about the centre of its cell, so Σ f − 1
+#  stays at a few eps, however many pixels the cell covers and wherever it lies in the picture.
+#  In the coordinates of the picture the areas of the pieces cancel, the more the farther away the
+#  cell lies: a view with 5 pc pixels lost 1.6 parts in 10¹⁰ of its mass that way.
 #
 #  Degenerates correctly: ŵ ∥ a box axis ⇒ two axes become "walls" (|X_k| ≤ h) and the
 #  footprint is the axis-aligned square with L ≡ s ⇒ reproduces the exact area-overlap
@@ -2488,18 +2487,18 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                     continue
                 end
 
-                # precompute affine tmin/tmax coefficients and wall half-planes for this cell
+                # affine tmin/tmax coefficients and wall half-planes, in coordinates about the cell's centre
                 active = (cwabs[1] >= cthr, cwabs[2] >= cthr, cwabs[3] >= cthr)
-                k1 = _oa_axis_coef(a[1], b[1], c[1], h, xc, yc, active[1])
-                k2 = _oa_axis_coef(a[2], b[2], c[2], h, xc, yc, active[2])
-                k3 = _oa_axis_coef(a[3], b[3], c[3], h, xc, yc, active[3])
+                k1 = _oa_axis_coef(a[1], b[1], c[1], h, 0.0, 0.0, active[1])
+                k2 = _oa_axis_coef(a[2], b[2], c[2], h, 0.0, 0.0, active[2])
+                k3 = _oa_axis_coef(a[3], b[3], c[3], h, 0.0, 0.0, active[3])
                 qa    = (k1[1], k2[1], k3[1]); ra    = (k1[2], k2[2], k3[2])
                 pmina = (k1[3], k2[3], k3[3]); pmaxa = (k1[4], k2[4], k3[4])
                 nwall = 0
                 for k in 1:3
-                    if !active[k]   # wall: |a_k(x-xc)+b_k(y-yc)| ≤ h → two half-planes
-                        nwall += 1; wAs[nwall] = -a[k]; wBs[nwall] = -b[k]; wCs[nwall] = h + a[k]*xc + b[k]*yc
-                        nwall += 1; wAs[nwall] =  a[k]; wBs[nwall] =  b[k]; wCs[nwall] = h - a[k]*xc - b[k]*yc
+                    if !active[k]   # wall: |a_k·x + b_k·y| ≤ h → two half-planes
+                        nwall += 1; wAs[nwall] = -a[k]; wBs[nwall] = -b[k]; wCs[nwall] = h
+                        nwall += 1; wAs[nwall] =  a[k]; wBs[nwall] =  b[k]; wCs[nwall] = h
                     end
                 end
                 wallA = (wAs[1],wAs[2],wAs[3],wAs[4]); wallB = (wBs[1],wBs[2],wBs[3],wBs[4]); wallC = (wCs[1],wCs[2],wCs[3],wCs[4])
@@ -2509,6 +2508,7 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 ix1 = clamp(floor(Int, (xc + radx - x_min)*inv_px) + 1, 1, nx)
                 iy0 = clamp(floor(Int, (yc - rady - y_min)*inv_py) + 1, 1, ny)
                 iy1 = clamp(floor(Int, (yc + rady - y_min)*inv_py) + 1, 1, ny)
+                left = x_min - xc; bottom = y_min - yc      # of the picture, seen from the cell
 
                 # footprint fully inside the grid ⇒ Σ∫∫L = s³ exactly ⇒ single pass with
                 # invT = 1/s³ (skip renorm).  Otherwise two-pass renorm over in-grid pixels.
@@ -2519,9 +2519,9 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 else
                     T = 0.0
                     for ix in ix0:ix1
-                        pxl = x_min + (ix-1)*pxx; pxr = pxl + pxx
+                        pxl = left + (ix-1)*pxx; pxr = pxl + pxx
                         for iy in iy0:iy1
-                            pyl = y_min + (iy-1)*pxy; pyr = pyl + pxy
+                            pyl = bottom + (iy-1)*pxy; pyr = pyl + pxy
                             T += _oa_pixel_integral!(pxl, pxr, pyl, pyr, active, qa, ra, pmina, pmaxa,
                                                      wallA, wallB, wallC, nwall, PX, PY, PN, LA, LB)
                         end
@@ -2531,9 +2531,9 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 end
                 # deposit normalised shares (Σ f = 1 ⇒ exact conservation)
                 for ix in ix0:ix1
-                    pxl = x_min + (ix-1)*pxx; pxr = pxl + pxx
+                    pxl = left + (ix-1)*pxx; pxr = pxl + pxx
                     for iy in iy0:iy1
-                        pyl = y_min + (iy-1)*pxy; pyr = pyl + pxy
+                        pyl = bottom + (iy-1)*pxy; pyr = pyl + pxy
                         vol = _oa_pixel_integral!(pxl, pxr, pyl, pyr, active, qa, ra, pmina, pmaxa,
                                                   wallA, wallB, wallC, nwall, PX, PY, PN, LA, LB)
                         if vol > 0.0
