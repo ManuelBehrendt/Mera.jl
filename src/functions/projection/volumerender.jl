@@ -284,6 +284,8 @@ Volume rendering of one quantity: every cell gets a colour and an opacity from i
 line of sight is composited front to back, so dense gas in front hides what is behind it.
 
 ```julia
+using CairoMakie                       # for `save`
+
 img = volumerender(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), colormap=:inferno,
                    tau_unit_length=[100, :pc], inclination=70, axis=:angmom,
                    center=[:bc], range_unit=:kpc, pxsize=[50, :pc])
@@ -363,6 +365,8 @@ is resolved once from the first angle (or taken from `look=`), so colours and op
 square of ±`fov`.
 
 ```julia
+using CairoMakie                       # for `save`
+
 frames = volumeorbit(gas, :rho; unit=:nH, angles=0:2:358, inclination=70,
                      center=[:bc], fov=20, fov_unit=:kpc, pxsize=[80, :pc])
 mkpath("frames")
@@ -447,6 +451,8 @@ the first keyframe at the end, for a movie that repeats without a jump. `axis=:a
 spin axis of the gas in the first frame and keeps it for the whole path.
 
 ```julia
+using CairoMakie                       # for `save`
+
 frames = volumepath(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), tau_unit_length=[300, :pc],
     keyframes = [(inclination=0,  azimuth=0,   fov=20),      # face on, wide
                  (inclination=80, azimuth=180, fov=20),      # tilt and turn

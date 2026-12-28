@@ -262,6 +262,7 @@ Keywords pass straight through, so off-axis works the same way:
 The full object is bound as `proj`, so the extent, units and everything else stay reachable:
 
 ```julia
+using CairoMakie
 heatmap(proj.extent[1:2], proj.extent[3:4], sd)
 ```
 

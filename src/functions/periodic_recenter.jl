@@ -45,6 +45,8 @@ shift of its pixels corresponds to a periodic translation, and the result would 
 wrong rather than merely approximate.
 
 ```julia
+using CairoMakie
+
 p = projection(gas, :sd, :Msol_pc2)
 q = periodic_recenter(p, center=[0., 0., 0.])   # the blast at the origin, made whole
 heatmap(q.extent[1:2], q.extent[3:4], q.maps[:sd])
