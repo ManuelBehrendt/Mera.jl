@@ -14,6 +14,15 @@ It is development work, not part of any 1.x release. Install it with:
 ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
+This downloads the whole history of the repository, about 1 GB. The following way it is about 40 MB:
+
+```bash
+git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
+```
+
+Then install the folder with `] dev ./Mera-multicode`. Later, `git pull` in this folder brings the latest
+changes.
+
 ## Where we stand
 
 `getinfo` detects the code from the files it finds, and stores it in `info.simcode`. Override with

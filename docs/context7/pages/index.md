@@ -21,7 +21,8 @@ Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`,
     ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
     ```
 
-    The released 1.x line reads RAMSES only.
+    [Multi-code support](multicode.md) shows a way with a much smaller download. The released 1.x line
+    reads RAMSES only.
 
 The other readers are newer and narrower than the RAMSES one. They are tested with small files made to
 match each format and with a few real runs, not with a broad range of them.
