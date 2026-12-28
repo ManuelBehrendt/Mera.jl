@@ -14,7 +14,8 @@ It is development work, not part of any 1.x release. Install it with:
 ] add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
-This downloads the whole history of the repository, about 1 GB. The following way it is about 40 MB:
+This downloads much more than the branch: about 400 MB with Julia 1.13, about 1 GB with older versions.
+The following way it is about 40 MB:
 
 ```bash
 git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
