@@ -23,7 +23,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ## Load data from a sequence of snapshots
@@ -117,6 +117,18 @@ its physical time and collects a quantity. You give it
 a *reducer* (`data -> scalar | NamedTuple`); it loads one snapshot at a time (RAM-safe) and
 returns one table with an `output` column and a physical **`time` column in Myr** (the same
 `gettime(:Myr)` shown above), plus `redshift`/`aexp` columns for a cosmological run.
+
+```julia
+# the gas mass and the number of cells of every output, read up to level 8
+timeseries(path, d -> (mass_Msol = msum(d, :Msol), cells = length(d.data)); lmax=8, verbose=false)
+```
+
+```
+Table with 1 rows, 4 columns:
+output  time     mass_Msol  cells
+───────────────────────────────────
+300     445.886  7.06072e9  9959076
+```
 
 Use the manual loop when you want full control per snapshot; reach for `timeseries` when
 you just want X(t) as a table. See **[Time Series](../timeseries.md)** for output selection,

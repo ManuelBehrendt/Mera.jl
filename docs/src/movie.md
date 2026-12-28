@@ -19,7 +19,7 @@ axis it is not, and `fov` is what makes it so (see below).
 
 ![A 3-D Sedov blast over its first 36 outputs, each frame tagged with its output number (tags=:output): the column-density frames produced by getmovie, encoded to a GIF by savemovie.](assets/movie/sedov_density.webp)
 
-This notebook runs on the `timeseries_sedov3d` test run (a 3-D Sedov blast, 13 outputs). All
+This notebook runs on the `timeseries_sedov3d` test run (a 3-D Sedov blast, 43 outputs). All
 file outputs are written to a temporary directory.
 
 !!! note "What you are looking at"
@@ -39,7 +39,8 @@ println("temp output dir : ", tmp)
 
 # one column-density frame per output (numeric maps, no files written).
 # `outputs` picks a subset; leave it out and every output in the run is used.
-m = getmovie(run, :sd; outputs=1:36, res=256)
+# This small run is over in less than a second, so the times are wanted in seconds.
+m = getmovie(run, :sd; outputs=1:36, pxsize=[0.002, :cm], time_unit=:s)
 println("frames          : ", length(m.frames))
 println("frame size      : ", size(m.frames[1]))
 println("output numbers  : ", m.outputs)
@@ -53,8 +54,8 @@ println("output numbers  : ", m.outputs)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-temp output dir : /tmp/jl_qyr1R7
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+temp output dir : /tmp/jl_kQiWFd
 getmovie: 36 frame(s) of :sd from "/path/to/simulations/RAMSES/timeseries_sedov3d"
   [1/36] output 00001
   [2/36] output 00002
@@ -93,7 +94,7 @@ getmovie: 36 frame(s) of :sd from "/path/to/simulations/RAMSES/timeseries_sedov3
   [35/36] output 00035
   [36/36] output 00036
 frames          : 36
-frame size      : (256, 256)
+frame size      : (250, 250)
 output numbers  : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
 ```
 
@@ -106,12 +107,11 @@ write a folder of PNGs and stitch them, and it does *not* read existing image fi
    next, like `timeseries`), and `projection`s each into an in-memory 2-D numeric array
    (`Matrix{Float64}`). These accumulate in `m.frames`, no files are written.
 2. `savemovie` takes those numeric frames, applies the log/colormap/normalisation, and
-   writes a **single** animated GIF in one `FileIO.save` call (using the bundled
-   FileIO/Images, no extra package). No per-frame temp files.
+   writes a **single** animated GIF. That needs no extra package and no temporary files.
 
 The frames stay numeric, so you can post-process them or render them yourself. If you *do*
 want the individual images on disk, ask for them, `savemovie(...; save_frames="dir/")` writes
-each rendered frame as a PNG (see [Scratch frames](#Scratch-frames-—-keep-the-PNGs)), and
+each rendered frame as a PNG (see [Scratch frames](#Scratch-frames,-keep-the-PNGs)), and
 [`moviefromframes`](@ref) goes the other way, building a movie from images already on disk.
 
 ## Orientation: off-axis movies
@@ -173,14 +173,14 @@ override.
 
 ```julia
 # orbit, then step time: a turn at every snapshot
-orbit = getmovie(run, :sd; angles=0:120:240, fov=0.3, fov_unit=:standard,
-                 aperture=:square, inclination=50, res=64, verbose=false)
+orbit = getmovie(run, :sd; angles=0:120:240, fov=0.15, fov_unit=:cm,
+                 aperture=:square, inclination=50, pxsize=[0.005, :cm], verbose=false)
 println("angles : ", length(orbit.frames), " frames from ",
         length(unique(orbit.outputs)), " outputs")
 
 # orbit while time passes: one frame per snapshot, at a moving angle
-turning = getmovie(run, :sd; sweep=(0, 180), fov=0.3, fov_unit=:standard,
-                   aperture=:square, inclination=50, res=64, verbose=false)
+turning = getmovie(run, :sd; sweep=(0, 180), fov=0.15, fov_unit=:cm,
+                   aperture=:square, inclination=50, pxsize=[0.005, :cm], verbose=false)
 println("sweep  : ", length(turning.frames), " frames, each a different time and angle")
 println("every frame the same size: ",
         all(size(f) == size(orbit.frames[1]) for f in orbit.frames))
@@ -200,13 +200,13 @@ gravity-plus-particle series.
 
 ```julia
 prun = joinpath(MERA_EXAMPLES, "RAMSES-PUBLIC/sedov3d_grav_part")
-pm   = getmovie(prun, :sd; datatype=:particles, res=64, verbose=false)
+pm   = getmovie(prun, :sd; datatype=:particles, pxsize=[0.01, :cm], verbose=false)
 println("particle frames : ", length(pm.frames), "  size ", size(pm.frames[1]))
 println("outputs         : ", pm.outputs)
 ```
 
 ```
-particle frames : 7  size (64, 64)
+particle frames : 7  size (50, 50)
 outputs         : [1, 2, 3, 4, 5, 6, 7]
 ```
 
@@ -261,8 +261,8 @@ println("wrote GIF       : ", gif, "  (", filesize(gif), " bytes)")
 [Mera] Hint: density.gif.meta.json records where density.gif came from.
              readsidecar("density.gif") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
-savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density.gif
-wrote GIF       : /tmp/jl_qyr1R7/density.gif  (466105 bytes)
+savemovie: wrote 36 frames → /tmp/jl_kQiWFd/density.gif
+wrote GIF       : /tmp/jl_kQiWFd/density.gif  (581918 bytes)
 ```
 
 ## Saving: colormap, scaling, steady brightness
@@ -274,58 +274,57 @@ savemovie(m, gif2;
           log        = true,
           colorrange = :global,
           clip       = (0.0, 0.999),
-          tags       = :time,        # "t = … Myr" on each frame
+          tags       = :time,        # "t = … s" on each frame
           fps        = 8)
 println("wrote          : ", gif2, "  (", filesize(gif2), " bytes)")
 ```
 
 ```
-  frame 1: t=0.0 Myr
-  frame 2: t=6.025e-17 Myr
-  frame 3: t=1.212e-16 Myr
-  frame 4: t=1.845e-16 Myr
-  frame 5: t=2.415e-16 Myr
-  frame 6: t=3.03e-16 Myr
-  frame 7: t=3.633e-16 Myr
-  frame 8: t=4.268e-16 Myr
-  frame 9: t=4.82e-16 Myr
-  frame 10: t=5.448e-16 Myr
-  frame 11: t=6.039e-16 Myr
-  frame 12: t=6.646e-16 Myr
-  frame 13: t=7.27e-16 Myr
-  frame 14: t=7.845e-16 Myr
-  frame 15: t=8.432e-16 Myr
-  frame 16: t=9.031e-16 Myr
-  frame 17: t=9.642e-16 Myr
-  frame 18: t=1.026e-15 Myr
-  frame 19: t=1.09e-15 Myr
-  frame 20: t=1.147e-15 Myr
-  frame 21: t=1.204e-15 Myr
-  frame 22: t=1.27e-15 Myr
-  frame 23: t=1.33e-15 Myr
-  frame 24: t=1.39e-15 Myr
-  frame 25: t=1.451e-15 Myr
-  frame 26: t=1.513e-15 Myr
-  frame 27: t=1.567e-15 Myr
-  frame 28: t=1.63e-15 Myr
-  frame 29: t=1.686e-15 Myr
-  frame 30: t=1.75e-15 Myr
-  frame 31: t=1.807e-15 Myr
-  frame 32: t=1.872e-15 Myr
-  frame 33: t=1.93e-15 Myr
-  frame 34: t=1.988e-15 Myr
-  frame 35: t=2.055e-15 Myr
-  frame 36: t=2.115e-15 Myr
-savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_gray.gif
-wrote          : /tmp/jl_qyr1R7/density_gray.gif  (437733 bytes)
+  frame 1: t=0.0 s
+  frame 2: t=0.001901 s
+  frame 3: t=0.003826 s
+  frame 4: t=0.005823 s
+  frame 5: t=0.007622 s
+  frame 6: t=0.009562 s
+  frame 7: t=0.01147 s
+  frame 8: t=0.01347 s
+  frame 9: t=0.01521 s
+  frame 10: t=0.01719 s
+  frame 11: t=0.01906 s
+  frame 12: t=0.02097 s
+  frame 13: t=0.02294 s
+  frame 14: t=0.02476 s
+  frame 15: t=0.02661 s
+  frame 16: t=0.0285 s
+  frame 17: t=0.03043 s
+  frame 18: t=0.03239 s
+  frame 19: t=0.03438 s
+  frame 20: t=0.03618 s
+  frame 21: t=0.03801 s
+  frame 22: t=0.04009 s
+  frame 23: t=0.04197 s
+  frame 24: t=0.04387 s
+  frame 25: t=0.0458 s
+  frame 26: t=0.04774 s
+  frame 27: t=0.04946 s
+  frame 28: t=0.05145 s
+  frame 29: t=0.05321 s
+  frame 30: t=0.05523 s
+  frame 31: t=0.05702 s
+  frame 32: t=0.05909 s
+  frame 33: t=0.06091 s
+  frame 34: t=0.06275 s
+  frame 35: t=0.06486 s
+  frame 36: t=0.06673 s
+savemovie: wrote 36 frames → /tmp/jl_kQiWFd/density_gray.gif
+wrote          : /tmp/jl_kQiWFd/density_gray.gif  (623997 bytes)
 ```
 
 - **`colorrange=:global`** (default) computes a single range over *all* frames, so the movie
   doesn't flicker as the peak grows. Use `:perframe` to stretch each frame independently, or
   pass an explicit `(lo, hi)` (in log space when `log=true`).
-- **`colormap`** is `:fire` or `:gray` out of the box (no colour-package dependency), or any
-  function mapping `t∈[0,1]` to an `(r, g, b)` tuple, e.g. plug in a `ColorSchemes`/Makie
-  colormap if you have one loaded.
+- **`colormap`** is `:fire`, `:gray`, the name of a colour map from ColorSchemes such as `:inferno`
+  or `:viridis`, or any function that turns `t∈[0,1]` into an `(r, g, b)` tuple.
 
 ## Tags: a timestamp or label on each frame
 
@@ -363,43 +362,43 @@ println("custom tags    : ", basename(gif4))
 ```
 
 ```
-  frame 1: output 00001 | t=0.0 Myr
-  frame 2: output 00002 | t=6.025e-17 Myr
-  frame 3: output 00003 | t=1.212e-16 Myr
-  frame 4: output 00004 | t=1.845e-16 Myr
-  frame 5: output 00005 | t=2.415e-16 Myr
-  frame 6: output 00006 | t=3.03e-16 Myr
-  frame 7: output 00007 | t=3.633e-16 Myr
-  frame 8: output 00008 | t=4.268e-16 Myr
-  frame 9: output 00009 | t=4.82e-16 Myr
-  frame 10: output 00010 | t=5.448e-16 Myr
-  frame 11: output 00011 | t=6.039e-16 Myr
-  frame 12: output 00012 | t=6.646e-16 Myr
-  frame 13: output 00013 | t=7.27e-16 Myr
-  frame 14: output 00014 | t=7.845e-16 Myr
-  frame 15: output 00015 | t=8.432e-16 Myr
-  frame 16: output 00016 | t=9.031e-16 Myr
-  frame 17: output 00017 | t=9.642e-16 Myr
-  frame 18: output 00018 | t=1.026e-15 Myr
-  frame 19: output 00019 | t=1.09e-15 Myr
-  frame 20: output 00020 | t=1.147e-15 Myr
-  frame 21: output 00021 | t=1.204e-15 Myr
-  frame 22: output 00022 | t=1.27e-15 Myr
-  frame 23: output 00023 | t=1.33e-15 Myr
-  frame 24: output 00024 | t=1.39e-15 Myr
-  frame 25: output 00025 | t=1.451e-15 Myr
-  frame 26: output 00026 | t=1.513e-15 Myr
-  frame 27: output 00027 | t=1.567e-15 Myr
-  frame 28: output 00028 | t=1.63e-15 Myr
-  frame 29: output 00029 | t=1.686e-15 Myr
-  frame 30: output 00030 | t=1.75e-15 Myr
-  frame 31: output 00031 | t=1.807e-15 Myr
-  frame 32: output 00032 | t=1.872e-15 Myr
-  frame 33: output 00033 | t=1.93e-15 Myr
-  frame 34: output 00034 | t=1.988e-15 Myr
-  frame 35: output 00035 | t=2.055e-15 Myr
-  frame 36: output 00036 | t=2.115e-15 Myr
-savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_tagged.gif
+  frame 1: output 00001 | t=0.0 s
+  frame 2: output 00002 | t=0.001901 s
+  frame 3: output 00003 | t=0.003826 s
+  frame 4: output 00004 | t=0.005823 s
+  frame 5: output 00005 | t=0.007622 s
+  frame 6: output 00006 | t=0.009562 s
+  frame 7: output 00007 | t=0.01147 s
+  frame 8: output 00008 | t=0.01347 s
+  frame 9: output 00009 | t=0.01521 s
+  frame 10: output 00010 | t=0.01719 s
+  frame 11: output 00011 | t=0.01906 s
+  frame 12: output 00012 | t=0.02097 s
+  frame 13: output 00013 | t=0.02294 s
+  frame 14: output 00014 | t=0.02476 s
+  frame 15: output 00015 | t=0.02661 s
+  frame 16: output 00016 | t=0.0285 s
+  frame 17: output 00017 | t=0.03043 s
+  frame 18: output 00018 | t=0.03239 s
+  frame 19: output 00019 | t=0.03438 s
+  frame 20: output 00020 | t=0.03618 s
+  frame 21: output 00021 | t=0.03801 s
+  frame 22: output 00022 | t=0.04009 s
+  frame 23: output 00023 | t=0.04197 s
+  frame 24: output 00024 | t=0.04387 s
+  frame 25: output 00025 | t=0.0458 s
+  frame 26: output 00026 | t=0.04774 s
+  frame 27: output 00027 | t=0.04946 s
+  frame 28: output 00028 | t=0.05145 s
+  frame 29: output 00029 | t=0.05321 s
+  frame 30: output 00030 | t=0.05523 s
+  frame 31: output 00031 | t=0.05702 s
+  frame 32: output 00032 | t=0.05909 s
+  frame 33: output 00033 | t=0.06091 s
+  frame 34: output 00034 | t=0.06275 s
+  frame 35: output 00035 | t=0.06486 s
+  frame 36: output 00036 | t=0.06673 s
+savemovie: wrote 36 frames → /tmp/jl_kQiWFd/density_tagged.gif
 two-line tags  : density_tagged.gif
   frame 1: frame 1/36
   frame 2: frame 2/36
@@ -437,7 +436,7 @@ two-line tags  : density_tagged.gif
   frame 34: frame 34/36
   frame 35: frame 35/36
   frame 36: frame 36/36
-savemovie: wrote 36 frames → /tmp/jl_qyr1R7/density_custom.gif
+savemovie: wrote 36 frames → /tmp/jl_kQiWFd/density_custom.gif
 custom tags    : density_custom.gif
 ```
 
@@ -458,8 +457,8 @@ println("reloaded frames: ", length(m2.frames), "  (identical: ", length(m2.fram
 ```
 
 ```
-Saved MeraMovie (36 frames) → /tmp/jl_qyr1R7/density.jld2
-Loaded MeraMovie (36 frames) ← /tmp/jl_qyr1R7/density.jld2
+Saved MeraMovie (36 frames) → /tmp/jl_kQiWFd/density.jld2
+Loaded MeraMovie (36 frames) ← /tmp/jl_kQiWFd/density.jld2
 reloaded frames: 36  (identical: true)
 ```
 
@@ -472,7 +471,7 @@ Set `save_frames` to a directory and `savemovie` also writes every rendered fram
 
 ```julia
 savemovie(m, "density.gif"; tags=:output, save_frames="frames/")
-# frames/frame_00001.png … frames/frame_00013.png
+# frames/frame_00001.png … frames/frame_00036.png
 ```
 
 ## Build a movie from existing images
@@ -494,7 +493,7 @@ framedir = joinpath(tmp, "frames"); mkpath(framedir)
 for (k, A) in enumerate(m.frames)
     f = Figure(size = (320, 300))
     ax = Axis(f[1,1]; aspect = DataAspect(),
-              title = "t = $(round(m.times[k], digits=3))")
+              title = "t = $(round(m.times[k], digits=3)) s")
     hidedecorations!(ax)
     heatmap!(ax, log10.(max.(A, 1e-30)); colormap = :inferno)
     save(joinpath(framedir, "frame_$(lpad(k,4,'0')).png"), f)
@@ -505,8 +504,8 @@ println("assembled      : ", out_gif, "  (", filesize(out_gif), " bytes)")
 ```
 
 ```
-moviefromframes: 36 image(s) from /tmp/jl_qyr1R7/frames → /tmp/jl_qyr1R7/from_frames.gif
-assembled      : /tmp/jl_qyr1R7/from_frames.gif  (1059995 bytes)
+moviefromframes: 36 image(s) from /tmp/jl_kQiWFd/frames → /tmp/jl_kQiWFd/from_frames.gif
+assembled      : /tmp/jl_kQiWFd/from_frames.gif  (1586068 bytes)
 ```
 
 …or feed the PNGs to `ffmpeg` for an MP4:
@@ -523,14 +522,14 @@ For the notebook output we show the last frame (the strongest shock) as one Cair
 A = m.frames[end]
 fig = Figure(size = (480, 440))
 ax  = Axis(fig[1,1]; aspect = DataAspect(),
-           title = "Sedov column density — output $(m.outputs[end])")
+           title = "Sedov column density, output $(m.outputs[end])")
 hidedecorations!(ax)
 hm = heatmap!(ax, log10.(max.(A, 1e-30)); colormap = :fire)
 Colorbar(fig[1,2], hm; label = "log10 Sigma")
 fig
 ```
 
-![](movie_files/movie_25_1.png)
+![](movie_files/movie_25_1.webp)
 
 ## See also
 

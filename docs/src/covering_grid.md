@@ -48,8 +48,8 @@ println("AMR cells loaded: ", length(gas.data))
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:53:30.327
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:53:29.916
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -90,7 +90,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T14:53:31.754
+[Mera]: Get hydro data: 2026-12-27T23:53:31.102
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -102,12 +102,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:36 (17.83 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:24 (11.79 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 4879946 cells, 7 variables
 Creating Table from 4879946 cells with max 4 threads...
-✓ Table created in 0.442 seconds
+✓ Table created in 0.347 seconds
 Memory used for data table :409.54250621795654 MB
 -------------------------------------------------------
 AMR levels      : lmin 6 … lmax 10

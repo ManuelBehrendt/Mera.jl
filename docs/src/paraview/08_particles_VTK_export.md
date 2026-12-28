@@ -44,7 +44,7 @@ export_vtk(particles, "particles_kpc",
 - **`scalars`** - Array of particle property symbols: `[:age, :mass, :metallicity]`
 - **`scalars_unit`** - Corresponding units: `[:Myr, :Msol, :standard]`
 - **`vector`** - Vector components: `[:vx, :vy, :vz]`
-- **`vector_unit`** - Vector units: `:km_s, :m_s, :pc_Myr`
+- **`vector_unit`** - Vector units: `:km_s, :m_s, :cm_s`
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
 - **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
@@ -97,8 +97,8 @@ particles = loaddata(600, path, :particles); # load full box
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:54:34.968
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:09:36.887
 Use datatype: hydro
 Code: RAMSES
 output [600] summary:
@@ -130,7 +130,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       true
@@ -138,7 +138,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: 2026-12-26T14:54:41.546
+[Mera]: 2026-12-27T23:09:43.349
 Open Mera-file output_00600.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -166,17 +166,9 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-12-26T14:54:45.178
-Available Threads: 4
-Total particles in dataset: 1353087
-Extracting particle positions...
-Extracting scalar data...
-Writing particle VTU file...
-  wrote 0600_galaxy.vtu (Size: 73.55 MB)
-Memory cleaned
-=== Export Summary ===
-Particles exported: 1353087
-Particle VTU file: 0600_galaxy.vtu
+[Mera]: 2026-12-27T23:09:45.619
+Particles: 1353087
+  wrote 0600_galaxy.vtu (Size: 73.554 MiB)
 Available scalars: mass, age
 [Mera] Hint: 0600_galaxy.vtu.meta.json records where 0600_galaxy.vtu came from.
              readsidecar("0600_galaxy.vtu") shows it; sidecar(false) stops writing them.
@@ -195,7 +187,7 @@ readdir("output_part01")
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open the vtu file to load all particles
 ```
 
 ### Export Maximum Number of Particles
@@ -217,18 +209,9 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-12-26T14:54:48.575
-Available Threads: 4
-Total particles in dataset: 1353087
-Limiting export to 1000 particles (from 1353087)
-Extracting particle positions...
-Extracting scalar data...
-Writing particle VTU file...
-  wrote 0600_galaxy.vtu (Size: 0.05 MB)
-Memory cleaned
-=== Export Summary ===
-Particles exported: 1000
-Particle VTU file: 0600_galaxy.vtu
+[Mera]: 2026-12-27T23:09:49.680
+Particles: 1000 of 1353087 (max_particles)
+  wrote 0600_galaxy.vtu (Size: 48.796 KiB)
 Available scalars: age
 Sidecars: 1 files <file>.meta.json
 ```
@@ -244,7 +227,7 @@ readdir("output_part03")
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open the vtu file to load all particles
 ```
 
 ## Export Scalars and Vector
@@ -267,21 +250,11 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-12-26T14:54:48.827
-Available Threads: 4
-Total particles in dataset: 1353087
-Extracting particle positions...
-Extracting scalar data...
-Extracting vector data...
-Vector matrix dimensions: (3, 1353087) (should be 3×1353087)
-Writing particle VTU file...
-  wrote 0600_galaxy.vtu (Size: 94.2 MB)
-Memory cleaned
-=== Export Summary ===
-Particles exported: 1353087
-Particle VTU file: 0600_galaxy.vtu
+[Mera]: 2026-12-27T23:09:49.779
+Particles: 1353087
+  wrote 0600_galaxy.vtu (Size: 94.201 MiB)
 Available scalars: age
-Available vector: velocity
+Available vector, named: velocity
 Sidecars: 1 files <file>.meta.json
 ```
 
@@ -309,7 +282,7 @@ readdir("output_part04")
 
 export_vtk(
     particles,                      # loaded data
-    "output_part05/0600_galaxy";    # prefix for outputfiles; creates folder output05 (if not existing)
+    "output_part05/0600_galaxy";    # prefix for outputfiles; creates folder output_part05 (if not existing)
     scalars=[:id, :age],            # load the identity and the age of the particles
     scalars_unit=[:standard, :Myr],
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)
@@ -321,21 +294,11 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-12-26T14:54:50.497
-Available Threads: 4
-Total particles in dataset: 1353087
-Extracting particle positions...
-Extracting scalar data...
-Extracting vector data...
-Vector matrix dimensions: (3, 1353087) (should be 3×1353087)
-Writing particle VTU file...
-  wrote 0600_galaxy.vtu (Size: 104.52 MB)
-Memory cleaned
-=== Export Summary ===
-Particles exported: 1353087
-Particle VTU file: 0600_galaxy.vtu
+[Mera]: 2026-12-27T23:09:50.431
+Particles: 1353087
+  wrote 0600_galaxy.vtu (Size: 104.524 MiB)
 Available scalars: id, age
-Available vector: velocity
+Available vector, named: velocity
 Sidecars: 1 files <file>.meta.json
 ```
 

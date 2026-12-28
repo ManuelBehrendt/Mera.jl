@@ -120,8 +120,8 @@ info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:57:40.184
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T21:49:35.604
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -183,11 +183,10 @@ Mera automatically reads clump file headers to identify available properties. Un
 | **Kinematics** | `:vx`, `:vy`, `:vz` | Velocity components |
 
 **Key Features:**
-- Variable order must match clump file headers
-- Automatic header parsing and column identification
-- Extensible beyond default header length
+- Names in any order, the table keeps the order of the file
+- The names come from the header of the clump files
+- Columns that the header does not name can be read too, see below
 - Consistent naming across all Mera clump functions
-- Future support for descriptor file variable names
 
 ### Loading All Variables (Default Behavior)
 
@@ -198,12 +197,12 @@ clumps = getclumps(info);
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:42.281
+[Mera]: Get clump data: 2026-12-27T21:49:37.929
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -245,12 +244,12 @@ clumps = getclumps(info, vars=[ :index, :lev, :parent, :ncell, :peak_x, :peak_y,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:43.863
+[Mera]: Get clump data: 2026-12-27T21:49:39.013
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Read 7 colums:
+Read 7 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z]
 Memory used for data table :35.9912109375 KB
 -------------------------------------------------------
@@ -263,12 +262,12 @@ clumps = getclumps(info, [ :index, :lev, :parent, :ncell, :peak_x, :peak_y, :pea
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:44.073
+[Mera]: Get clump data: 2026-12-27T21:49:39.201
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Read 7 colums:
+Read 7 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z]
 Memory used for data table :35.9912109375 KB
 -------------------------------------------------------
@@ -315,12 +314,12 @@ clumps = getclumps(info, vars=[  :index, :lev, :parent, :ncell, :peak_x, :peak_y
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:44.317
+[Mera]: Get clump data: 2026-12-27T21:49:39.530
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Read 15 colums:
+Read 15 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance, :vx, :vy, :vz]
 Memory used for data table :76.9365234375 KB
 -------------------------------------------------------
@@ -384,12 +383,12 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:44.817
+[Mera]: Get clump data: 2026-12-27T21:49:39.987
 domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -424,13 +423,13 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.289
+[Mera]: Get clump data: 2026-12-27T21:49:40.362
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -457,12 +456,12 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.376
+[Mera]: Get clump data: 2026-12-27T21:49:40.590
 domain:
 xmin::xmax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 ymin::ymax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :12.64453125 KB
 -------------------------------------------------------
@@ -535,7 +534,7 @@ erg_K	= 1.9885499720830952e42
 J_K	= 1.988549972083095e35
 erg_cm3_K	= 6.76838218451376e-23
 J_m3_K	= 6.76838218451376e-24
-kB_per_particle	= 1.380649e-16
+kB_per_particle	= 7.24297051603992e15
 J_s	= 4.023715412864333e63
 g_cm2_s	= 4.023715412864333e70
 kg_m2_s	= 4.023715412864333e63
@@ -560,7 +559,7 @@ Jy	= 8.98081650805659e35
 mJy	= 8.980816508056591e38
 microJy	= 8.98081650805659e41
 atoms_cm2	= 1.2581352511025663e23
-NH_cm2	= 1.2581352511025663e23
+NH_cm2	= 9.561827908379504e22
 cm_s2	= 1.3935734353956443e-8
 m_s2	= 1.3935734353956443e-10
 km_s2	= 1.3935734353956443e-13
@@ -611,6 +610,28 @@ r_sphere	= 3.085677581282e21
 dimensionless	= 1.0
 rad	= 1.0
 deg	= 57.29577951308232
+kg	= 1.9885499720830952e39
+kg_m3	= 6.768382184513761e-20
+kg_m2	= 2.0885045168302603
+m_3	= 3.403677191689368e-59
+m2_s	= 2.0234419397815337e24
+m2_s2	= 4.30011830747048e9
+Pa	= 2.910484414358466e-10
+J	= 8.551000140274429e48
+J_m3	= 2.910484414358466e-10
+J_kg_K	= 0.0001
+N	= 2.7711904160517515e29
+W	= 1.8172160775884044e34
+cm2_s	= 2.023441939781534e28
+cm2_s2	= 4.30011830747048e13
+erg_cm3	= 2.910484414358466e-9
+s_1	= 2.125150330695801e-15
+cm_2_s_1	= 2.231971097991615e-58
+m_2_s_1	= 2.2319710979916152e-54
+cm_3_s_1	= 7.233325709500416e-80
+m_3_s_1	= 7.233325709500416e-74
+cm_6	= 1.158501842522642e-129
+m_6	= 1.1585018425226422e-117
 ```
 
 **Center-Relative with Physical Units:** Combine center-relative positioning with physical unit specifications for precise clump analysis:
@@ -625,13 +646,13 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.485
+[Mera]: Get clump data: 2026-12-27T21:49:40.775
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -664,13 +685,13 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.583
+[Mera]: Get clump data: 2026-12-27T21:49:40.911
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -686,13 +707,13 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.643
+[Mera]: Get clump data: 2026-12-27T21:49:40.968
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -710,13 +731,13 @@ clumps = getclumps(info,
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:57:45.752
+[Mera]: Get clump data: 2026-12-27T21:49:41.112
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------

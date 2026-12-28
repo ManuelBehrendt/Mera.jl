@@ -54,8 +54,8 @@ info = getinfo(2, path);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:57:25.045
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:58:53.559
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T15:25:07.216
@@ -87,7 +87,7 @@ photon group energies [eV]: [18.08, 30.96, 60.1]
 -------------------------------------------------------
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&RT_GROUPS", "&REFINE_PARAMS", "&COOLING_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&UNITS_PARAMS                   ! Unit conversion to cgs. We work in kpc-mp-Myr.", "&RT_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&COOLING_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&REFINE_PARAMS", "&RT_GROUPS", "&RT_PARAMS", "&RUN_PARAMS", "&UNITS_PARAMS")
 -------------------------------------------------------
 boundaries:       periodic in x, y, z
 timer-file:       true
@@ -129,7 +129,7 @@ rt = getrt(info);
 ```
 
 ```
-[Mera]: Get RT data: 2026-12-26T13:57:27.766
+[Mera]: Get RT data: 2026-12-27T22:58:55.749
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) = (:Np1, :Fx1, :Fy1, :Fz1, :Np2, :Fx2, :Fy2, :Fz2, :Np3, :Fx3, :Fy3, :Fz3)
 domain:
@@ -141,7 +141,7 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [pc] :: 5.0 [pc]
    Files to be processed: 8
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.11  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (74.70 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 25040 cells, 12 variables
@@ -220,17 +220,17 @@ using Printf
 Np1 = getvar(rt, :Np1)
 @printf("Np1  : %d values, range %.4e to %.4e\n", length(Np1), minimum(Np1), maximum(Np1))
 
-x = getvar(rt, :x, :kpc)
-@printf("x    : %.4f to %.4f kpc  (derived from cx and level, not stored)\n", minimum(x), maximum(x))
+x = getvar(rt, :x, :pc)
+@printf("x    : %.4f to %.4f pc  (derived from cx and level, not stored)\n", minimum(x), maximum(x))
 
-cs = getvar(rt, :cellsize, :kpc)
-@printf("cell : %.4f kpc at the finest level, %.4f at the coarsest\n", minimum(cs), maximum(cs))
+cs = getvar(rt, :cellsize, :pc)
+@printf("cell : %.4f pc at the finest level, %.4f at the coarsest\n", minimum(cs), maximum(cs))
 ```
 
 ```
 Np1  : 25040 values, range 3.0659e-47 to 1.5725e+07
-x    : 0.0002 to 0.0048 kpc  (derived from cx and level, not stored)
-cell : 0.0001 kpc at the finest level, 0.0003 at the coarsest
+x    : 0.1562 to 4.8437 pc  (derived from cx and level, not stored)
+cell : 0.0781 pc at the finest level, 0.3125 at the coarsest
 ```
 
 The grid quantities are available because RT is cell data: `:level`, `:cellsize`, `:volume`, and

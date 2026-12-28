@@ -39,12 +39,13 @@ gas = gethydro(info, [:rho, :p])                      # Multiple variables
 gas = gethydro(info, :vx)                             # Single variable
 
 # Common variable names and numbers
-# :varn1 or :cpu  → CPU number (= -1)
+# :cpu or :varn1  → Number of the file that holds the cell
 # :var1 or :rho   → Density
 # :var2 or :vx    → X-velocity
 # :var3 or :vy    → Y-velocity
 # :var4 or :vz    → Z-velocity
 # :var5 or :p     → Pressure
+# :var6, :var7... → Further variables, also by name (info.variable_list)
 ```
 
 ### Spatial Range Selection
@@ -124,8 +125,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:01:09.478
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:13:50.066
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -156,7 +157,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -178,18 +179,18 @@ Mera provides flexible ways to reference hydrodynamic variables. Understanding t
 
 | Variable | Symbol Format | Number Format | Description |
 |----------|---------------|---------------|-------------|
-| CPU Number | `:cpu` | `:varn1` | Processor identification (= -1) |
+| File number | `:cpu` | `:varn1` | Number of the file that holds the cell, one per process |
 | Density | `:rho` | `:var1` | Mass density |
 | X-Velocity | `:vx` | `:var2` | Velocity component in x-direction |
 | Y-Velocity | `:vy` | `:var3` | Velocity component in y-direction |
 | Z-Velocity | `:vz` | `:var4` | Velocity component in z-direction |
 | Pressure | `:p` | `:var5` | Gas pressure |
-| Additional | - | `:var6`, `:var7`, ... | Extended variables |
+| Further variables | their name in the descriptor file, here `:scalar_00`, `:scalar_01` | `:var6`, `:var7`, ... | What else the run wrote |
 
 **Key Features:**
 - Variable order is flexible in function calls
 - Both symbolic (`:rho`) and numeric (`:var1`) formats supported
-- Future updates will support descriptor file variable names
+- `info.variable_list` shows the names of all variables of the run
 - Consistent naming across all Mera hydro functions
 
 ### Loading All Variables (Default Behavior)
@@ -201,7 +202,7 @@ gas = gethydro(info);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:01:11.835
+[Mera]: Get hydro data: 2026-12-27T22:13:52.691
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -213,12 +214,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (28.68 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (31.98 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.625 seconds
+✓ Table created in 2.578 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -254,7 +255,7 @@ gas_a = gethydro(info, vars=[:rho, :p]);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:01:33.547
+[Mera]: Get hydro data: 2026-12-27T22:14:16.408
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 5) = (:rho, :p)
 domain:
@@ -266,12 +267,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (34.00 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (32.93 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.176 seconds
+✓ Table created in 1.682 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -283,7 +284,7 @@ gas_a = gethydro(info, vars=[:var1, :var5]);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:01:57.562
+[Mera]: Get hydro data: 2026-12-27T22:14:39.186
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 5) = (:rho, :p)
 domain:
@@ -295,12 +296,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.21 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.62 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.807 seconds
+✓ Table created in 1.581 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -312,7 +313,7 @@ gas_a = gethydro(info, [:rho, :p]);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:02:20.682
+[Mera]: Get hydro data: 2026-12-27T22:15:02.300
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 5) = (:rho, :p)
 domain:
@@ -324,12 +325,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:22 (34.63 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.44 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.755 seconds
+✓ Table created in 1.917 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -377,7 +378,7 @@ gas_c = gethydro(info, :vx );
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:02:44.850
+[Mera]: Get hydro data: 2026-12-27T22:15:25.971
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(2,) = (:vx,)
 domain:
@@ -389,12 +390,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.81 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (33.41 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 1 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.684 seconds
+✓ Table created in 1.806 seconds
 Memory used for data table :1.0550392987206578 GB
 -------------------------------------------------------
 ```
@@ -465,7 +466,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:08.529
+[Mera]: Get hydro data: 2026-12-27T22:15:49.430
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -474,15 +475,16 @@ ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 499
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:10 (17.04 ms/it)
+   📍 Spatial filtering active: 141 files skipped
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:05 (10.12 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 7 variables
 Creating Table from 1233232 cells with max 4 threads...
-✓ Table created in 0.087 seconds
+✓ Table created in 0.058 seconds
 Memory used for data table :103.4980878829956 MB
 -------------------------------------------------------
 ```
@@ -516,7 +518,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:20.051
+[Mera]: Get hydro data: 2026-12-27T22:15:54.848
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -526,10 +528,11 @@ ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 499
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 2.29 ms/it)
+   📍 Spatial filtering active: 141 files skipped
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.35 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 7 variables
@@ -560,7 +563,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:21.612
+[Mera]: Get hydro data: 2026-12-27T22:15:55.294
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -569,15 +572,15 @@ ymin::ymax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 92
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.24 ms/it)
+   📍 Spatial filtering active: 548 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 229992 cells, 7 variables
 Creating Table from 229992 cells with max 4 threads...
-✓ Table created in 0.008 seconds
+✓ Table created in 0.009 seconds
 Memory used for data table :19.302836418151855 MB
 -------------------------------------------------------
 ```
@@ -649,7 +652,7 @@ erg_K	= 1.9885499720830952e42
 J_K	= 1.988549972083095e35
 erg_cm3_K	= 6.76838218451376e-23
 J_m3_K	= 6.76838218451376e-24
-kB_per_particle	= 1.380649e-16
+kB_per_particle	= 7.24297051603992e15
 J_s	= 4.023715412864333e63
 g_cm2_s	= 4.023715412864333e70
 kg_m2_s	= 4.023715412864333e63
@@ -674,7 +677,7 @@ Jy	= 8.98081650805659e35
 mJy	= 8.980816508056591e38
 microJy	= 8.98081650805659e41
 atoms_cm2	= 1.2581352511025663e23
-NH_cm2	= 1.2581352511025663e23
+NH_cm2	= 9.561827908379504e22
 cm_s2	= 1.3935734353956443e-8
 m_s2	= 1.3935734353956443e-10
 km_s2	= 1.3935734353956443e-13
@@ -725,6 +728,28 @@ r_sphere	= 3.085677581282e21
 dimensionless	= 1.0
 rad	= 1.0
 deg	= 57.29577951308232
+kg	= 1.9885499720830952e39
+kg_m3	= 6.768382184513761e-20
+kg_m2	= 2.0885045168302603
+m_3	= 3.403677191689368e-59
+m2_s	= 2.0234419397815337e24
+m2_s2	= 4.30011830747048e9
+Pa	= 2.910484414358466e-10
+J	= 8.551000140274429e48
+J_m3	= 2.910484414358466e-10
+J_kg_K	= 0.0001
+N	= 2.7711904160517515e29
+W	= 1.8172160775884044e34
+cm2_s	= 2.023441939781534e28
+cm2_s2	= 4.30011830747048e13
+erg_cm3	= 2.910484414358466e-9
+s_1	= 2.125150330695801e-15
+cm_2_s_1	= 2.231971097991615e-58
+m_2_s_1	= 2.2319710979916152e-54
+cm_3_s_1	= 7.233325709500416e-80
+m_3_s_1	= 7.233325709500416e-74
+cm_6	= 1.158501842522642e-129
+m_6	= 1.1585018425226422e-117
 ```
 
 **Center-Relative with Physical Units:** Combine center-relative positioning with physical unit specifications for precise regional analysis:
@@ -739,7 +764,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:21.890
+[Mera]: Get hydro data: 2026-12-27T22:15:55.541
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -749,15 +774,16 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.24 ms/it)
+   📍 Spatial filtering active: 191 files skipped
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.35 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 7 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.029 seconds
+✓ Table created in 0.026 seconds
 Memory used for data table :54.622477531433105 MB
 -------------------------------------------------------
 ```
@@ -788,7 +814,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:22.191
+[Mera]: Get hydro data: 2026-12-27T22:15:55.810
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -798,15 +824,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.23 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 7 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.027 seconds
+✓ Table created in 0.023 seconds
 Memory used for data table :54.622477531433105 MB
 -------------------------------------------------------
 ```
@@ -821,7 +847,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:22.407
+[Mera]: Get hydro data: 2026-12-27T22:15:55.924
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -831,15 +857,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.24 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 7 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.033 seconds
+✓ Table created in 0.019 seconds
 Memory used for data table :54.622477531433105 MB
 -------------------------------------------------------
 ```
@@ -856,7 +882,7 @@ gas = gethydro(info, lmax=8,
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:03:22.775
+[Mera]: Get hydro data: 2026-12-27T22:15:56.116
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -866,15 +892,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.39 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 7 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.045 seconds
+✓ Table created in 0.025 seconds
 Memory used for data table :54.622477531433105 MB
 -------------------------------------------------------
 ```

@@ -50,7 +50,7 @@ output = 300;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ## Step 1: what you get for free
@@ -67,16 +67,17 @@ q0 = quicklook(output; path=path, read=false);
 ┌─ Mera quicklook ── output 300 (RAMSES) ───────────────
 │ box        : 48 kpc      levels 6–10  (finest 46.88 pc)
 │ grid       : ndim 3 · ncpu 640 · nvarh 7
+│ cells      : 28320979 in all levels
 │ time       : 445.9 Myr
-│ particles  : 544515 total  —  stars 544515 · DM 0
-│ (header only — call quicklook(output) to read a sample)
-└─ 0.33 s ──────────────────────────────────
+│ particles  : 544515 total: stars 544515 · DM 0
+│ (header only, call quicklook(output) to read a sample)
+└─ 0.37 s ──────────────────────────────────
 ```
 
 Note what is already known: the box size, the AMR level range and therefore the finest cell, the
-time or redshift, the number of CPU domains, and the particle census by family. The cell count is
-*not* there, because RAMSES does not record a leaf-cell total in the header; `grid_info.ngrid_current`
-is not it. Cells are reported only after a read.
+number of cells in all levels, the time or redshift, the number of CPU domains, and the particle
+census by family. RAMSES does not write the number of cells anywhere. Mera works it out from the
+number of grids per level, which stands at the start of the AMR file.
 
 The `ncpu` line is the number to look at before a big read. It is the count of per-CPU files Mera
 will have to open, and on large runs it dominates everything else.
@@ -98,26 +99,27 @@ q = quicklook(output; path=path);
 ```
 
 ```
-[Mera]: quicklook output 300, reading gas: 2026-12-26T14:35:25.171
-   640 CPU file(s), levels 6-8 of 10  (budgeted to ~2000000 cells)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 (29.53 ms/it)
+[Mera]: quicklook output 300, reading gas: 2026-12-27T22:01:37.756
+   640 CPU file(s), levels 6-8 of 10  (budgeted to ~10000000 cells)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:10 (16.67 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 9959076 cells
-[Mera]: quicklook output 300, reading particles: 2026-12-26T14:35:48.065
-[ Info: sfr_snapshot: using eta_sn=0.2 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 5.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
+[Mera]: quicklook output 300, reading particles: 2026-12-27T22:01:51.907
+[ Info: sfr_snapshot: using eta_sn=0.2 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 10.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
 ┌─ Mera quicklook ── output 300 (RAMSES) ───────────────
 │ box        : 48 kpc      levels 6–10  (finest 46.88 pc)
 │ grid       : ndim 3 · ncpu 640 · nvarh 7 · nonperiodic box
+│ cells      : 28320979 in all levels
 │ time       : 445.9 Myr
-│ particles  : 544515 total  —  stars 544515 · DM 0
+│ particles  : 544515 total: stars 544515 · DM 0
 │ read       : 9959076 cells  ⚠ coarse levels ≤ 8 of 10
 │ gas mass   : 7.061e9 M⊙  (mass-conserving)
 │ n_H range  : 8.112e-8 … 19.47 cm⁻³  ⚠ peaks smoothed (lower bound)
 │ T range    : 30.22 … 2.41e7 K  ⚠ peaks smoothed (lower bound)
 │ part. mass : stars 4.385e8 M⊙
-│ current SFR: 1.55 (10 Myr) · 1.418 (100 Myr) M⊙/yr
-└─ 33.5 s ──────────────────────────────────
-[Mera]: quicklook output 300 finished: 2026-12-26T14:35:58.633
+│ current SFR: 1.377 (10 Myr) · 1.4 (100 Myr) M⊙/yr
+└─ 23.0 s ──────────────────────────────────
+[Mera]: quicklook output 300 finished: 2026-12-27T22:02:00.787
 ```
 
 ### What came back
@@ -139,7 +141,7 @@ q.summary
 ```
 
 ```
-(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.54955, sfr100 = 1.417555, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 33.41988396644592)
+(output = 300, simcode = "RAMSES", units = (length = (:kpc, "kpc", 1.0), finest = (:pc, "pc", 1.0), time = (:Myr, "Myr", 1.0), mass = (:Msol, "M⊙", 1.0), density = (:nH, "cm⁻³", "n_H", 1.0), sigma = (:Msol_pc2, "M⊙/pc²"), bfield = (:muG, "μG", 1.0)), box_kpc = 48.00000000003111, levelmin = 6, levelmax = 10, finest_cell_pc = 46.87500000003038, ncpu = 640, ndim = 3, nvarh = 7, has_grid = true, ncells_total = 28320979, time_Myr = 445.8861174695, redshift = nothing, box_comoving_Mpc = nothing, npart = 544515, nstars = 544515, ndm = 0, nsinks = 0, ncells = 9959076, lmax_used = 8, sampled = true, gas_mass_Msol = 7.060719565110762e9, ntracers = 0, ngas_particles = 0, particle_subsample = 1.0, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, sfr10 = 1.377, sfr100 = 1.4003, nH_range = (8.111842617338044e-8, 19.474166141696692), T_range_K = (30.216649542865262, 2.4096147641221385e7), bmag_range_muG = nothing, beta_range = nothing, T_mu_from_ionisation = false, xHII_range = nothing, ionised_fraction = nothing, sink_count = 0, sink_mass_Msol = nothing, sink_mass_max_Msol = nothing, sink_pos_code = nothing, boundaries = :nonperiodic, map_center_code = nothing, seconds = 22.96359419822693)
 ```
 
 ```julia
@@ -157,7 +159,7 @@ q.budget
 ```
 
 ```
-(gas_mass_Msol = 7.060719565110762e9, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, n_stars = 544515, n_dm = 0, n_tracers = 0, sfr10 = 1.54955, sfr100 = 1.417555, sfr_mean = 1.2292556033118338, has_particles = true)
+(gas_mass_Msol = 7.060719565110762e9, stellar_mass_Msol = 4.38466e8, dm_mass_Msol = 0.0, n_stars = 544515, n_dm = 0, n_tracers = 0, sfr10 = 1.377, sfr100 = 1.4003, sfr_mean = 1.2253734249754065, has_particles = true)
 ```
 
 ### Plotting it
@@ -247,7 +249,7 @@ q_sub.budget
 ```
 
 ```
-(gas_mass_Msol = nothing, stellar_mass_Msol = 4.7834e8, dm_mass_Msol = 0.0, n_stars = 594020, n_dm = 0, n_tracers = 0, sfr10 = 1.6883, sfr100 = 1.55615, sfr_mean = 1.3437966627699716, has_particles = true)
+(gas_mass_Msol = nothing, stellar_mass_Msol = 4.7834e8, dm_mass_Msol = 0.0, n_stars = 594020, n_dm = 0, n_tracers = 0, sfr10 = 1.4944, sfr100 = 1.53676, sfr_mean = 1.3394257162889416, has_particles = true)
 ```
 
 ### How far to trust a coarse read
@@ -301,8 +303,8 @@ it, which is the point.
 Here is the part worth understanding before you wait ten minutes for something.
 
 A budgeted read cuts how many **cells** come out of each file. It does not cut how many **files**
-get opened. Mera still walks every CPU domain, and on a run with thousands of them that fixed
-per-file cost is most of the wall clock.
+get opened. Mera still walks every CPU domain, and on a run with thousands of them this fixed
+cost per file can be most of the waiting time, above all on a slow or shared disk.
 
 What does cut the file count is a **spatial range**. RAMSES orders its domains along a Hilbert
 curve, so a sub-box maps to a contiguous set of CPU files and Mera opens only those. It reports
@@ -335,21 +337,17 @@ choose them, and it comes with a cost model.
 plan = ReportPlan(output; path=path,
                   cards = [ProjectionCard(:hydro, :sd; unit=:Msol_pc2, direction=:z),
                            PhaseCard(:hydro, :rho, :T; weight=:mass, xunit=:nH, yunit=:K)])
-preview(plan)
+preview(plan);
 ```
 
 ```
-┌─ Mera report PLAN ── output 300 (RAMSES) ── 2 cards ──  (uncalibrated ±2×)
-│ level 8 of 10  ⚠ APPROXIMATE (coarse, budget 2000000 cells)   ~1.36e6 hydro cells
+┌─ Mera report PLAN ── output 300 (RAMSES) ── 2 cards ──  (not calibrated: a rough guess)
+│ level 8 of 10  ⚠ APPROXIMATE (coarse, budget 10000000 cells)   ~9.96e6 hydro cells
 ├─ card                         kind        datatype     cells     est.t
-│  hydro_sd_map                map         hydro       1.36e6    0.08 s
-│  rho_T_phase                 phase       hydro       1.36e6    0.01 s
-├─ TOTAL  read 4.02 s + compute 0.09 s = 4.1 s  (uncalibrated ±2×)
+│  hydro_sd_map                map         hydro       9.96e6    0.13 s
+│  rho_T_phase                 phase       hydro       9.96e6    1.29 s
+├─ TOTAL  read 1.12 s + compute 1.43 s = 2.55 s  (not calibrated: a rough guess)
 └─ run: report(plan; output=:ascii|:jld2|:file [, budget_s=…]) ───────
-```
-
-```
-ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
 ```
 
 `preview` prints what the plan will do and what it is expected to cost. The estimate comes from a
@@ -362,36 +360,65 @@ read_time ≈ β_open · ncpu  +  β_io · ncells · nvars
 The first term is the per-file cost, scaled by the number of CPU domains, which is why the
 estimate reacts to a run with thousands of files rather than only to its cell count.
 
-Those coefficients start from defaults measured on another machine, so treat an uncalibrated
-estimate as within a factor of two. `calibrate!` runs one tiny report and fits them to *your*
-disk:
+The coefficients start from values measured on a laptop, so on your machine the first estimate is
+only a rough guess. `calibrate!` runs a small report on two levels and fits both terms to your
+machine. No estimate can know whether the files are already in memory, so the first read of new data
+can take several times as long:
 
 ```julia
-calibrate!(output; path=path)
-```
-
-```
-CostModel(0.005, 3.0e-7, 1.0e-6, 1.0e-8, 5.0e-9, 5.0e-8, 1.0e-6, Dict(:map => 16.08127093365352, :phase => 14.020541878443574, :read => 0.5846678980084047, :profile => 67.59731954337599, :scalar => 1.0421208440338106), true)
+calibrate!(output; path=path);
 ```
 
 ```julia
-# same plan, now with coefficients measured on this machine
-estimate(plan)
+# the same plan, now with coefficients measured on this machine
+e = estimate(plan)
+println("reading   ", round(e.read_s, digits=2), " s")
+println("computing ", round(e.compute_s, digits=2), " s")
 ```
 
 ```
-(per_card = [("hydro_sd_map", :map, :hydro, 1.36352e6, 1.2731735173424696), ("rho_T_phase", :phase, :hydro, 1.36352e6, 0.10007301971157885)], read_s = 2.3492610970023473, compute_s = 1.3732465370540485, total_s = 3.722507634056396, level = 8, cells = 1363520, sampled = true, calibrated = true)
+reading   1.17 s
+computing 1.55 s
+```
+
+Now run the plan. It prints a text dashboard and returns the cards, with the time that each part took:
+
+```julia
+rep = report(plan)
+println()
+println("reading   ", round(sum(last, rep.cost.reads), digits=2), " s")
+println("computing ", round(sum(last, rep.cost.per_card), digits=2), " s")
+```
+
+```
+┌─ Mera report ── output 300 (RAMSES) ─────────────────────────
+│ box      : 48 kpc    levels 6–10  (finest 46.88 pc)
+│ time     : 445.9 Myr
+│ read     : level 8  ⚠ APPROXIMATE (coarse levels ≤ 8 of 10)
+├─ 2 cards ───────────────────────────────────────────────────────
+│ • hydro_sd_map              [map sd]  256×256  range 0.000598 … 132.5 M⊙/pc²   (0.09 s)
+│ • rho_T_phase               [phase rho–T]  80×80 bins  (cm⁻³, K)   (1.59 s)
+└─ total 3.15 s ───────────────────────────────────────────────────────
+reading   1.46 s
+computing 1.68 s
 ```
 
 If the estimate is larger than you want to wait, `downsample` reduces the plan to fit a target
-time, and tells you what it gave up.
+time. It lowers the level that is read first, and then the number of pixels and bins. `preview`
+shows what is left:
 
 ```julia
-downsample(plan, 20.0)
+preview(downsample(plan, 1.0));      # at most about one second
 ```
 
 ```
-ReportPlan(300, "/path/to/simulations/RAMSES/mw_L10", ReportCard[ProjectionCard(:hydro, :sd, :Msol_pc2, :mass, 256, :z, Any[:bc], :standard, "hydro_sd_map", nothing), PhaseCard(:hydro, :rho, :T, :mass, (80, 80), :log, :log, :nH, :K, "rho_T_phase")], -1, 2000000)
+┌─ Mera report PLAN ── output 300 (RAMSES) ── 2 cards ──
+│ level 7 of 10  ⚠ APPROXIMATE (coarse, budget 10000000 cells)   ~1.63e6 hydro cells
+├─ card                         kind        datatype     cells     est.t
+│  hydro_sd_map                map         hydro       1.63e6    0.02 s
+│  rho_T_phase                 phase       hydro       1.63e6    0.25 s
+├─ TOTAL  read 0.27 s + compute 0.27 s = 0.54 s
+└─ run: report(plan; output=:ascii|:jld2|:file [, budget_s=…]) ───────
 ```
 
 ## Which one do I want?

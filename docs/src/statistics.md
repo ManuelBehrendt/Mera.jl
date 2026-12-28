@@ -36,8 +36,8 @@ gas  = gethydro(info, verbose=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:14:25.942
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:57:44.451
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -68,7 +68,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -76,7 +76,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.62 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 2.06 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -177,7 +177,7 @@ println("map N-PDF bins        : ", length(N.pdf))
 
 ```
 particle vx PDF bins  : 60
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.16 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:09 (14.95 ms/it)
 ✓ File processing complete! Combining results...
 epot PDF bins         : 60
 map N-PDF bins        : 60
@@ -307,13 +307,11 @@ the section above sets up.
 `wstat` is the general tool here, and takes any array with `weight` and `mask`. See
 [Basic Calculations](04_multi_Basic_Calculations.md).
 
-## Planned
+## Power spectra and structure functions
 
-Density/velocity **power spectra** and **structure functions** are planned as a follow-up;
-they need an FFT backend and will ship as a package extension (`using FFTW`), the same way
-a FITS exporter uses FITSIO. Many derived quantities are already available through
-[`getvar`](@ref), e.g. `:freefall_time`, `:jeanslength`/`:jeansmass`,
-`:virial_parameter_local`, the sound speed `:cs`, and the Mach numbers `:mach*`.
+Mera has no function for them. They need the data on a uniform grid, which
+[`covering_grid`](@ref) makes from a region of the simulation, see [Covering Grid](covering_grid.md).
+A package such as FFTW.jl then does the Fourier transform.
 
 ## See also
 

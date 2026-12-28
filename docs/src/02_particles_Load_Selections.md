@@ -128,8 +128,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:57:51.325
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:59:14.228
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -160,7 +160,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -223,7 +223,7 @@ particles = getparticles(info);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:53.766
+[Mera]: Get particle data: 2026-12-27T22:59:16.039
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -232,8 +232,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -271,7 +269,7 @@ particles_a = getparticles(info, vars=[:mass, :birth]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:55.130
+[Mera]: Get particle data: 2026-12-27T22:59:17.612
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -280,8 +278,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :25.965506553649902 MB
 -------------------------------------------------------
@@ -294,7 +290,7 @@ particles_a = getparticles(info, vars=[:var4, :var7]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:55.408
+[Mera]: Get particle data: 2026-12-27T22:59:17.877
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -303,8 +299,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :25.965506553649902 MB
 -------------------------------------------------------
@@ -317,7 +311,7 @@ particles_a = getparticles(info, [:mass, :birth]);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:55.574
+[Mera]: Get particle data: 2026-12-27T22:59:18.005
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(4, 7) = (:mass, :birth)
@@ -326,8 +320,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :25.965506553649902 MB
 -------------------------------------------------------
@@ -376,7 +368,7 @@ particles_c = getparticles(info, :vx );
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:55.914
+[Mera]: Get particle data: 2026-12-27T22:59:18.313
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1,) = (:vx,)
@@ -385,8 +377,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :21.81110191345215 MB
 -------------------------------------------------------
@@ -458,7 +448,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:56.618
+[Mera]: Get particle data: 2026-12-27T22:59:18.879
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -466,9 +456,7 @@ domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 587 CPU files using 4 threads
 Found 5.444850e+05 particles
 Memory used for data table :38.42660331726074 MB
 -------------------------------------------------------
@@ -503,7 +491,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:57.138
+[Mera]: Get particle data: 2026-12-27T22:59:19.288
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -512,9 +500,7 @@ domain:
 xmin::xmax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 587 CPU files using 4 threads
 Found 5.444850e+05 particles
 Memory used for data table :38.42660331726074 MB
 -------------------------------------------------------
@@ -541,7 +527,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:57.351
+[Mera]: Get particle data: 2026-12-27T22:59:19.597
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -549,9 +535,7 @@ domain:
 xmin::xmax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 ymin::ymax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 116 CPU files using 4 threads
 Found 3.091600e+04 particles
 Memory used for data table :2.183063507080078 MB
 -------------------------------------------------------
@@ -624,7 +608,7 @@ erg_K	= 1.9885499720830952e42
 J_K	= 1.988549972083095e35
 erg_cm3_K	= 6.76838218451376e-23
 J_m3_K	= 6.76838218451376e-24
-kB_per_particle	= 1.380649e-16
+kB_per_particle	= 7.24297051603992e15
 J_s	= 4.023715412864333e63
 g_cm2_s	= 4.023715412864333e70
 kg_m2_s	= 4.023715412864333e63
@@ -649,7 +633,7 @@ Jy	= 8.98081650805659e35
 mJy	= 8.980816508056591e38
 microJy	= 8.98081650805659e41
 atoms_cm2	= 1.2581352511025663e23
-NH_cm2	= 1.2581352511025663e23
+NH_cm2	= 9.561827908379504e22
 cm_s2	= 1.3935734353956443e-8
 m_s2	= 1.3935734353956443e-10
 km_s2	= 1.3935734353956443e-13
@@ -700,6 +684,28 @@ r_sphere	= 3.085677581282e21
 dimensionless	= 1.0
 rad	= 1.0
 deg	= 57.29577951308232
+kg	= 1.9885499720830952e39
+kg_m3	= 6.768382184513761e-20
+kg_m2	= 2.0885045168302603
+m_3	= 3.403677191689368e-59
+m2_s	= 2.0234419397815337e24
+m2_s2	= 4.30011830747048e9
+Pa	= 2.910484414358466e-10
+J	= 8.551000140274429e48
+J_m3	= 2.910484414358466e-10
+J_kg_K	= 0.0001
+N	= 2.7711904160517515e29
+W	= 1.8172160775884044e34
+cm2_s	= 2.023441939781534e28
+cm2_s2	= 4.30011830747048e13
+erg_cm3	= 2.910484414358466e-9
+s_1	= 2.125150330695801e-15
+cm_2_s_1	= 2.231971097991615e-58
+m_2_s_1	= 2.2319710979916152e-54
+cm_3_s_1	= 7.233325709500416e-80
+m_3_s_1	= 7.233325709500416e-74
+cm_6	= 1.158501842522642e-129
+m_6	= 1.1585018425226422e-117
 ```
 
 **Center-Relative with Physical Units:** Combine center-relative positioning with physical unit specifications for precise particle population analysis:
@@ -714,7 +720,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:57.429
+[Mera]: Get particle data: 2026-12-27T22:59:19.730
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -723,9 +729,7 @@ domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 502 CPU files using 4 threads
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -758,7 +762,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:57.899
+[Mera]: Get particle data: 2026-12-27T22:59:19.867
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -767,9 +771,7 @@ domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 502 CPU files using 4 threads
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -785,7 +787,7 @@ particles = getparticles(  info,
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:58.036
+[Mera]: Get particle data: 2026-12-27T22:59:19.986
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -794,42 +796,36 @@ domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 502 CPU files using 4 threads
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
 ```
 
-**Selective Dimension Centering:** Apply box center notation to specific dimensions while maintaining explicit coordinates for others. This example centers x and z dimensions while fixing y at 50 kpc:
+**Selective Dimension Centering:** Apply box center notation to specific dimensions while maintaining explicit coordinates for others. This example centers x and z dimensions while fixing y at 24 kpc:
 
 ```julia
 particles = getparticles(  info,
                             xrange=[-16.,16.],
                             yrange=[-16.,16.],
                             zrange=[-2.,2.],
-                            center=[:bc, 50., :bc],
+                            center=[:bc, 24., :bc],
                             range_unit=:kpc);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T13:57:58.469
+[Mera]: Get particle data: 2026-12-27T22:59:20.177
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
-┌ Warning: [Mera]: requested range extends outside the simulation box; clamped to the box bounds.
-└ @ Mera src/functions/prepranges.jl:110
-center: [0.5, 1.0416667, 0.5] ==> [24.0 [kpc] :: 50.0 [kpc] :: 24.0 [kpc]]
+center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
-ymin::ymax: 0.7083333 :: 1.0  	==> 34.0 [kpc] :: 48.0 [kpc]
+ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
-Found 2.078000e+03 particles
-Memory used for data table :151.4609375 KB
+Processing 502 CPU files using 4 threads
+Found 5.445150e+05 particles
+Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
 ```
 

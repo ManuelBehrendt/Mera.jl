@@ -52,14 +52,14 @@ viewfields(info.descriptor)                           # View descriptor properti
 propertynames(gas)                                     # List all available fields
 ```
 
-### Variable and Descriptor Management
+### Variable Names
 ```julia
-# Access and modify variable descriptors
-info.descriptor.hydro                                  # Current hydro variable names
-propertynames(info.descriptor)                        # All descriptor properties
+info.variable_list                                     # The names to use in Mera
+info.descriptor.hydro                                  # The names in the descriptor file of the run
 
-# Access predefined variables (always available)
-# :rho, :vx, :vy, :vz, :p, :var6, :var7, ...
+# :rho, :vx, :vy, :vz, :p                              # In every run
+# :scalar_00, :metallicity, ...                        # Further variables, named by the descriptor file
+# :var6, :var7, ...                                    # Further variables without a descriptor file
 ```
 
 ### IndexedTables Operations
@@ -75,8 +75,8 @@ select(data_overview, (:level, :mass, :rho_min, :rho_max)) # Statistical summary
 column(data_overview, :mass)                          # Extract mass column as array
 column(data_overview, :mass) * info.scale.Msol       # Convert to solar masses
 
-# Transform data in-place
-transform(data_overview, :mass => :mass => value->value * info.scale.Msol)
+# Convert a column (returns a new table, the old one stays as it is)
+data_overview = transform(data_overview, :mass => :mass => value->value * info.scale.Msol)
 ```
 
 ### Unit Conversion
@@ -158,8 +158,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:29:11.438
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:07:12.716
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -190,7 +190,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -233,14 +233,15 @@ info.descriptor.hydro
  :scalar_01
 ```
 
-!!! note "Renaming is not wired up yet"
-    You can assign into `info.descriptor.hydro`, but nothing reads it: `usehydro` is set to
-    `false` when the simulation is read, and the branch that would honour custom names is not
-    active. Use the canonical names; descriptor-driven naming is reserved for a future release.
+!!! note "The names of further variables"
+    Density, velocity and pressure always have the names above. Every further variable keeps the
+    name that the descriptor file gives it, here `:scalar_00` and `:scalar_01`. A run without a
+    descriptor file has `:var6`, `:var7` and so on instead. `info.variable_list` shows the names
+    to use. Changing `info.descriptor.hydro` has no effect.
 
 ### Exploring Descriptor Properties
 
-Let's examine the complete structure of the descriptor object to understand all available configuration options:
+`info.descriptor` keeps what the files say about the variables of all data types:
 
 ```julia
 viewfields(info.descriptor)
@@ -297,14 +298,6 @@ The `gethydro()` function is the primary tool for loading hydrodynamic data from
 - **AMR level control** - Select refinement levels
 - **Physical constraints** - Set minimum values (e.g., density floors)
 
-### Resetting Simulation Information
-
-First, let's reload the simulation information to reset any changes we made to the descriptor:
-
-```julia
-info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10", verbose=false); # here, used to overwrite the previous changes
-```
-
 ## What AMR means for your analysis
 
 RAMSES does not use one uniform grid. Where the flow demands resolution it splits a cell into
@@ -358,7 +351,7 @@ gas = gethydro(info);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:29:14.404
+[Mera]: Get hydro data: 2026-12-27T22:07:15.967
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -370,12 +363,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:22 (35.81 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:19 (31.11 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.532 seconds
+✓ Table created in 2.45 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -406,19 +399,10 @@ HydroDataType
 
 ### Type Hierarchy
 
-`HydroDataType` is part of a well-organized type hierarchy. It's a sub-type of `ContainMassDataSetType`:
+`HydroDataType` is part of a type hierarchy. The next cells climb it, one step at a time:
 
 ```julia
-# Which in turn is a subtype of the general `DataSetType`.
-supertype( ContainMassDataSetType )
-```
-
-```
-DataSetType
-```
-
-```julia
-# HydroDataType is a subtype of the combined HydroPartType, useful for functions that can handle hydro and particle data
+# HydroPartType: gas and particle data, for functions that take both
 supertype( HydroDataType )
 ```
 
@@ -427,11 +411,21 @@ HydroPartType
 ```
 
 ```julia
+# ContainMassDataSetType: all data that have a mass, also clumps and sinks
 supertype( HydroPartType )
 ```
 
 ```
 ContainMassDataSetType
+```
+
+```julia
+# DataSetType: all data, also gravity and radiation
+supertype( ContainMassDataSetType )
+```
+
+```
+DataSetType
 ```
 
 ![TypeHierarchy](./assets/TypeHierarchy.webp)
@@ -454,7 +448,7 @@ ranges	= [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
 selected_hydrovars	= [1, 2, 3, 4, 5, 6, 7]
 smallr	= 0.0
 smallc	= 0.0
-scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
+scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg, :kg, :kg_m3, :kg_m2, :m_3, :m2_s, :m2_s2, :Pa, :J, :J_m3, :J_kg_K, :N, :W, :cm2_s, :cm2_s2, :erg_cm3, :s_1, :cm_2_s_1, :m_2_s_1, :cm_3_s_1, :m_3_s_1, :cm_6, :m_6)
 ```
 
 ### Convenient Data Access
@@ -483,7 +477,7 @@ gas = gethydro(info, smallr=1e-11);
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:29:40.842
+[Mera]: Get hydro data: 2026-12-27T22:07:39.448
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -495,12 +489,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.75 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:19 (30.87 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.089 seconds
+✓ Table created in 2.598 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 ```
@@ -559,7 +553,7 @@ level  cells     cellsize
 #### Visual overview
 
 `overviewplot` is the visual companion to `amroverview`/`dataoverview`: a one-figure summary computed in
-a single pass, cells and mass per AMR level, the mass-weighted density PDF, and the ρ to T phase diagram.
+a single pass, cells and mass per AMR level, the mass-weighted density PDF, and the ρ-T phase diagram.
 It needs a Makie backend (`using CairoMakie`).
 
 ```julia
@@ -567,7 +561,7 @@ using CairoMakie
 overviewplot(gas)
 ```
 
-![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_39_1.webp)
+![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_37_1.webp)
 
 #### Before loading: the structure from the file headers
 
@@ -596,7 +590,7 @@ leaf cells in total: 28320979
 amrplot(ov, unit=:pc)
 ```
 
-![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_43_1.webp)
+![](01_hydro_First_Inspection_files/01_hydro_First_Inspection_41_1.webp)
 
 ### Statistical Data Analysis
 
@@ -685,9 +679,9 @@ column(data_overview, :mass) * info.scale.Msol
       6.834288803451587e9
 ```
 
-### In-Place Unit Conversion
+### Converting a Column of the Table
 
-Alternatively, you can directly convert the data within the table using the `transform()` function. This modifies the table in-place, converting the `:mass` column to solar mass units:
+Alternatively, convert the column with the `transform()` function. It returns a new table with the `:mass` column in solar mass units; the old table stays as it is. Here the new table takes the name of the old one:
 
 ```julia
 data_overview = transform(data_overview, :mass => :mass => value->value * info.scale.Msol);

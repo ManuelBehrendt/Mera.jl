@@ -34,8 +34,8 @@ gas  = gethydro(info, verbose=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:10:53.185
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T21:33:33.005
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -66,7 +66,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -74,7 +74,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.24 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:30 (47.75 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -125,9 +125,10 @@ println("requirements [:sd,:T] : ", getvar_requirements(:hydro, [:sd, :T]))
 
 ```
 T [K] range           : (10.195354771220304, 2.3032126579487386e8)
-[Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :v: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
 Mach range            : (0.0015019848658968961, 790.5001832586903)
 ekin [erg] (sum)      : 3.445146674042365e57
@@ -227,16 +228,17 @@ delete_field(:vmag2)                # remove it (delete_field(name; datatypes=:a
 ```
 
 `list_fields(kind; builtin=true)` is the quickest way to discover what you can ask `getvar` for on a
-given data type, it returns the dependency-registry built-ins together with any fields you registered.
-It covers most but not every built-in quantity (a few specialised fields are computed directly in
-`getvar`); for the complete human-readable catalogue call `getvar()` with no arguments.
+given data type. It returns the derived fields of Mera together with the fields you registered.
+Some fields depend on the run, such as the photon groups and the ionization fractions of a run with
+radiation. `list_fields(data)` with a loaded object names them as well, and `getvar()` without
+arguments prints a catalogue of everything.
 
 The **default** (`builtin=false`) lists only the fields *you* registered, so it starts empty and grows
 as you `add_field` (and shrinks again on `delete_field`):
 
 ```@example listdefault
 using Mera          # hide
-list_fields(:hydro)                 # builtin=false (default): custom fields only — none yet
+list_fields(:hydro)                 # builtin=false (default): only your own fields, none yet
 ```
 
 ```@example listdefault

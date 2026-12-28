@@ -31,7 +31,7 @@ particles did this region actually catch, and what does that let me claim*.
 **Reading convention.** Longer code cells are cut in two by a banner line:
 
 ```
-# ── figure code from here: panels, overlays, colorbars — no new Mera concepts ──
+# ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 ```
 
 Everything above the banner is the Mera part; everything below is Makie
@@ -90,7 +90,7 @@ println("box            : ", round(stars.boxlen * kpc, sigdigits=4), " kpc")
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 particles      : 508939   columns: (:level, :x, :y, :z, :id, :vx, :vy, :vz, :mass, :birth, :metals)
 with birth = 0 : 0 (dark matter, if any)
 total mass     : 5.8044e9 Msol
@@ -153,13 +153,13 @@ p_edge = sproj(stars; direction=:x)
 
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(1000, 460))
-axf = Axis(fig[1, 1], title="face-on — stellar surface density",
+axf = Axis(fig[1, 1], title="face-on: stellar surface density",
            xlabel="x − x꜀ [kpc]", ylabel="y − y꜀ [kpc]")
 show_sd!(axf, p_face; decorate=true)
 arc!(axf, Point2f(0, 0), 10., 0, 2π; color=:cyan, linewidth=1.5, linestyle=:dash)
 text!(axf, 7.4, 7.4; text="sphere(10)", color=:cyan, fontsize=11)
 
-axe = Axis(fig[1, 2], title="edge-on — a thin disc and a thicker envelope",
+axe = Axis(fig[1, 2], title="edge-on: a thin disc and a thicker envelope",
            xlabel="y − y꜀ [kpc]", ylabel="z − z꜀ [kpc]")
 show_sd!(axe, p_edge; decorate=true)
 lines!(axe, [-12., 12., 12., -12., -12.], [-2., -2., 2., 2., -2.];
@@ -239,7 +239,7 @@ println("-"^46)
 for t in rows[1:2:end]
     println(rpad(string(t.r - 0.5, " – ", t.r + 0.5), 14), rpad(t.n, 9),
             rpad(round(t.m, sigdigits=4), 13),
-            isnan(t.err) ? "—" : string(round(t.err, digits=1), " %"))
+            isnan(t.err) ? "n/a" : string(round(t.err, digits=1), " %"))
 end
 println()
 println("thinnest bin, 1.00 kpc shells : N = ", minimum(rows[i].n for i in 1:length(rows)),
@@ -292,7 +292,7 @@ particles carry no volume, so on this page there is nothing to split.
 
 ```julia
 gallery = [
-    ("Cuboid — a slab",            cuboid(xrange=[-12, 12], yrange=[-12, 12], zrange=[-1, 1])),
+    ("Cuboid, a slab",             cuboid(xrange=[-12, 12], yrange=[-12, 12], zrange=[-1, 1])),
     ("cylinder(8, 2)",             cylinder(8., 2.)),
     ("sphere(6)",                  sphere(6.)),
     ("sphericalshell(6, 10)",      sphericalshell(6., 10.)),
@@ -325,7 +325,7 @@ fig
 ```
 
 ```
-Cuboid — a slab               413099   81.2 % of the stellar mass
+Cuboid, a slab                413099   81.2 % of the stellar mass
 cylinder(8, 2)                358054   70.3 % of the stellar mass
 sphere(6)                     268097   52.6 % of the stellar mass
 sphericalshell(6, 10)         151432   29.8 % of the stellar mass

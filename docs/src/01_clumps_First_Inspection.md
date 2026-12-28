@@ -45,20 +45,20 @@ usedmemory(clumps)                                    # Memory usage analysis
 
 # Explore object structure
 viewfields(clumps)                                    # View ClumpDataType structure
-viewfields(info.clumps_info)                         # View clump file information
+info.clumps                                          # true if the output has a clump catalogue
 propertynames(clumps)                                 # List all available fields
 ```
 
 ### Variable and Data Management
 ```julia
 # Access clump information
-info.clumps_info                                      # Clump file information
+info.clumps_variable_list                             # Names of the columns in the clump files
 clumps.data                                           # Raw clump data table
 clumps.info.scale                                     # Scaling factors
 
-# Common clump variables (depend on clump finder output)
-# :index, :peak_x, :peak_y, :peak_z, :mass_cl, :rho_max, :rho_saddle
-# Variable names are read from clump file headers automatically
+# Common clump variables (read from the headers of the clump files, they depend on your RAMSES version)
+# :index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, :rho_av, :mass_cl, :relevance
+# Symbol("rho-") and Symbol("rho+"): lowest and highest density in the clump
 ```
 
 ### IndexedTables Operations
@@ -74,8 +74,8 @@ select(data_overview, (:extrema, :index, :mass_cl))   # Statistical summary
 column(data_overview, :mass_cl)                      # Extract mass column as array
 column(data_overview, :mass_cl) * info.scale.Msol    # Convert to solar masses
 
-# Transform data in-place
-transform(data_overview, :mass_cl => :mass_cl => value->value * info.scale.Msol)
+# Convert a column (returns a new table, the old one stays as it is)
+data_overview = transform(data_overview, :mass_cl => :mass_cl => value->value * info.scale.Msol)
 ```
 
 ### Unit Conversion
@@ -84,11 +84,13 @@ transform(data_overview, :mass_cl => :mass_cl => value->value * info.scale.Msol)
 scale = clumps.scale                                  # Shortcut to scaling factors
 constants = clumps.info.constants                    # Physical constants
 
-# Common unit conversions for clump data
-mass_msol = clumps.data.mass_cl * scale.Msol         # Mass to solar masses
-position_kpc = clumps.data.peak_x * scale.kpc        # Position to kpc
-density_gcm3 = clumps.data.rho_max * scale.g_cm3     # Density to g/cm³
-size_pc = clumps.data.size * scale.pc                # Size to parsecs (if available)
+# getvar returns a column in the unit you ask for
+mass_msol    = getvar(clumps, :mass_cl, :Msol)       # Mass in solar masses
+position_kpc = getvar(clumps, :peak_x, :kpc)         # Position in kpc
+density_gcm3 = getvar(clumps, :rho_av, :g_cm3)       # Mean density in g/cm³
+
+# The same by hand: a column of the table (code units) times the scaling factor
+mass_msol = select(clumps.data, :mass_cl) * scale.Msol
 ```
 
 ### Memory Management
@@ -112,20 +114,21 @@ viewfields(clumps)                                    # Explore data structure
 # Convert units and extract specific data
 scale = clumps.scale                                  # Create scaling shortcut
 mass_msol = select(clumps.data, :mass_cl) * scale.Msol # Physical masses
-position_kpc = select(clumps.data, (:peak_x, :peak_y, :peak_z)) * scale.kpc
+x, y, z = getpositions(clumps, :kpc)                  # Positions of the peaks
 ```
 
 ### Clump Analysis Functions
 ```julia
-# Work with clump properties
-# Filter clumps by mass
-massive_clumps = filter(c -> c.mass_cl > 1e5, clumps.data)
+# Clumps above 10⁶ solar masses, as a new clump object
+massive = filterdata(clumps, Above(:mass_cl, 1e6, unit=:Msol))
 
+# The same on the table, in code units
+massive_table = filter(c -> c.mass_cl > 1e6 / scale.Msol, clumps.data)
 ```
 
 ### Package Import and Initial Setup
 
-Let's start by importing Mera.jl and loading simulation information for output 300:
+Let's start by importing Mera.jl and loading simulation information for output 400:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
@@ -144,8 +147,8 @@ info = getinfo(400, "$MERA_EXAMPLES/RAMSES/manu_sim_sf_L14");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:56:33.895
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:06:51.368
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -224,12 +227,12 @@ clumps = getclumps(info);
 ```
 
 ```
-[Mera]: Get clump data: 2026-12-26T13:56:36.003
+[Mera]: Get clump data: 2026-12-27T22:06:53.667
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Read 12 colums:
+Read 12 columns:
 [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
 Memory used for data table :61.58203125 KB
 -------------------------------------------------------
@@ -261,18 +264,7 @@ ClumpDataType
 
 ### Type Hierarchy
 
-`ClumpDataType` is part of a well-organized type hierarchy. It's a sub-type of `ContainMassDataSetType`:
-
-```julia
-# Which in turn is a subtype of the general `DataSetType`.
-supertype( ContainMassDataSetType )
-```
-
-```
-DataSetType
-```
-
-Which in turn is a sub-type of the general `DataSetType`:
+`ClumpDataType` is part of a type hierarchy. It is a sub-type of `ContainMassDataSetType`, the group of all data that have a mass:
 
 ```julia
 supertype( ClumpDataType )
@@ -280,6 +272,16 @@ supertype( ClumpDataType )
 
 ```
 ContainMassDataSetType
+```
+
+This in turn is a sub-type of the general `DataSetType`:
+
+```julia
+supertype( ContainMassDataSetType )
+```
+
+```
+DataSetType
 ```
 
 ![TypeHierarchy](./assets/TypeHierarchy.webp)
@@ -298,7 +300,7 @@ info ==> subfields: (:output, :path, :fnames, :simcode, :mtime, :ctime, :ncpu, :
 boxlen	= 48.0
 ranges	= [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
 selected_clumpvars	= [:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance]
-scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
+scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg, :kg, :kg_m3, :kg_m2, :m_3, :m2_s, :m2_s2, :Pa, :J, :J_m3, :J_kg_K, :N, :W, :cm2_s, :cm2_s2, :erg_cm3, :s_1, :cm_2_s_1, :m_2_s_1, :cm_3_s_1, :m_3_s_1, :cm_6, :m_6)
 ```
 
 ### Convenient Data Access
@@ -409,9 +411,9 @@ select(data_overview, :mass_cl) * info.scale.Msol
       8.605166312657958e8
 ```
 
-### In-Place Unit Conversion
+### Converting a Column of the Table
 
-Alternatively, you can directly convert the data within the table using the `transform()` function. This modifies the table in-place, converting the `:mass_cl` column to solar mass units:
+Alternatively, convert the column with the `transform()` function. It returns a new table with the `:mass_cl` column in solar mass units; the old table stays as it is. Here the new table takes the name of the old one:
 
 ```julia
 data_overview = transform(data_overview, :mass_cl => :mass_cl => value->value * info.scale.Msol);
@@ -453,7 +455,7 @@ For comprehensive information on working with this data structure:
 The table structure reflects the clump catalog organization:
 
 **Clump Identification and Properties**
-- **Peak positions** (peak_x, peak_y, peak_z) represent clump centers in code units
+- **Peak positions** (`:peak_x`, `:peak_y`, `:peak_z`) represent clump centers in code units
 - **Index values** provide unique identifiers for each clump
 - **Mass and density** properties characterize clump physical properties
 - **Spatial relationships** maintain clump hierarchies and associations
@@ -543,7 +545,7 @@ In this tutorial, you've mastered the fundamentals of working with clump data in
 ### Key Takeaways
 
 - Clump data is stored in IndexedTables format for efficient access and manipulation
-- Peak positions (peak_x, peak_y, peak_z) are critical for spatial relationships and should not be modified
+- Peak positions (`:peak_x`, `:peak_y`, `:peak_z`) are critical for spatial relationships and should not be modified
 - Always be conscious of units - raw data is in code units
 - Memory management is important for large clump catalogs
 - Variable names are automatically parsed from clump file headers
