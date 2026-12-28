@@ -59,12 +59,12 @@ derived; [`getvar`](@ref) adds the thermodynamic quantities. All returned in **p
 | `MagneticField` | `:bx`, `:by`, `:bz` | MHD field; comoving→physical `a⁻²` and cgs→Gauss baked in, `getvar(:bx, :muG)` / `:Gauss` / `:nG` |
 | `Potential` | `:gpot` | gravitational potential (peculiar, `a⁻¹`); present on all particle types |
 | `NeutralHydrogenAbundance` | `:nh` | neutral-hydrogen fraction (dimensionless) |
-| `Machnumber` | `:mach` | shock Mach number from AREPO's shock finder, **not** \|v\|/c_s, see below |
+| `Machnumber` | `:mach` | shock Mach number from AREPO's shock finder, **not** `v/c_s`, see below |
 | `SubfindVelDisp` | `:subfind_veldisp` | local **dark-matter** dispersion (SUBFIND), km/s, not the gas dispersion, see below |
 | `SubfindDensity` | `:subfind_density` | local total density estimate (SUBFIND); scales as `:rho` |
 | `SubfindDMDensity` | `:subfind_dmdensity` | local dark-matter density estimate (SUBFIND); scales as `:rho` |
 | `SubfindHsml` | `:subfind_hsml` | smoothing length for those estimates; comoving length as `:x` |
-| `GFM_CoolingRate` | `:coolrate` | net cooling rate Λ/n_H² as stored, in erg cm³/s, below 0 where the gas cools; the input of `:t_cool` and `:l_cool` |
+| `GFM_CoolingRate` | `:coolrate` | net cooling rate `Λ/n_H²` as stored, in erg cm³/s, below 0 where the gas cools; the input of `:t_cool` and `:l_cool` |
 | `HighResGasMass` | `:highresgasmass` | zoom runs: how much of the cell's mass comes from the high-resolution region, see [Zoom Simulations](zoom_simulations.md#Gas-has-its-own-answer) |
 | *(derived)* | `:T`, `:p`, `:cs` | `T = (γ-1)·u·μ·m_H/k_B`; μ from `:ne` (neutral-primordial fallback if absent) |
 
@@ -105,7 +105,7 @@ derived; [`getvar`](@ref) adds the thermodynamic quantities. All returned in **p
     So it does **not** belong in a σ-vs-ρ or σ-vs-T turbulence plot. For gas turbulence use
     [`localdispersion`](@ref) or [`velocitydispersion`](@ref), which decompose into turbulent
     and thermal parts and make the scale dependence explicit. On the same haloes those give
-    σ_turb ≈ 159 → 181 km/s as the patch grows from 30 to 200 kpc, a rising cascade, while
+    `σ_turb` ≈ 159 → 181 km/s as the patch grows from 30 to 200 kpc, a rising cascade, while
     `:subfind_veldisp` sits at ~297 km/s *despite* the smallest kernel, because it is measuring
     a different population.
 
