@@ -1,7 +1,3 @@
-# todo: skip not assigned fields
-
-
-
 """Get an overview of the fields from MERA composite types:
 ```julia
 viewfields(object)
@@ -61,9 +57,8 @@ function viewfields(object::ArgumentsType)
     printstyled("[Mera]: Fields to use as arguments in functions\n", bold=true, color=:normal)
     printstyled("=======================================================================\n", bold=true, color=:normal)
     for (j,i)=enumerate(list_field)
-        #fname = fieldname(field, i)
         if isdefined(object, j)
-            println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+            println(i, "\t= ", getfield(object, i))
         else
             println(i, "\t= #undef")
         end
@@ -95,8 +90,7 @@ function viewfields(object::ScalesType001)
     printstyled("[Mera]: Fields to scale from user/code units to selected units\n", bold=true, color=:normal)
     printstyled("=======================================================================\n", bold=true, color=:normal)
     for i=list_field
-        #fname = fieldname(field, i)
-        println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+        println(i, "\t= ", getfield(object, i))
     end
     println()
     return
@@ -111,8 +105,7 @@ function viewfields(object::PartInfoType)
     printstyled("[Mera]: Particle overview\n", bold=true, color=:normal)
     printstyled("===============================\n", bold=true, color=:normal)
     for i=list_field
-        #fname = fieldname(field, i)
-        println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+        println(i, "\t= ", getfield(object, i))
     end
     println()
     return
@@ -154,8 +147,7 @@ function viewfields(object::CompilationInfoType)
     printstyled("[Mera]: Compilation file overview\n", bold=true, color=:normal)
     printstyled("========================================\n", bold=true, color=:normal)
     for i=list_field
-        #fname = fieldname(field, i)
-        println(i, "\t= ", getfield(object, i)) #, "\t\t", "[",typeof(getfield(object, i)),"]")
+        println(i, "\t= ", getfield(object, i))
     end
     println()
     return
@@ -243,7 +235,6 @@ function viewfields(object::PhysicalUnitsType001)
 end
 
 
-# todo: check
 function viewfields(object::DataSetType)
     list_field = propertynames(object)
     println()

@@ -43,11 +43,8 @@ function projection()
     println("squared => :vr_cylinder2, :vϕ_cylinder2")
     println("velocity dispersion => :σr_cylinder, :σϕ_cylinder")
     println("velocity dispersion => :σr_sphere, :σθ_sphere, :σϕ_sphere")
-    #println(":l, :lx, :ly, :lz :lr, :lϕ, :lθ")
     println()
     println("2d maps (not projected) => :r_cylinder, :ϕ")
-    #println(":r_cylinder") #, :r_sphere")
-    #println(":ϕ") # :θ
     println()
     println("==============[off-axis views]:==================")
     println("project along ANY line of sight (degrees by default):")
@@ -92,20 +89,6 @@ function checkformaps(selected_vars::Array{Symbol,1}, reference_vars::Array{Symb
     Ndiff = Nvars-cw
     return Ndiff != 0
 end
-
-
-# function checkformaps(dataobject::DataMapsType, reference_vars::Array{Symbol,1})
-#     Nvars =0
-#     cw = 0
-#     for iw in keys(dataobject.maps)
-#         Nvars +=1
-#         if in(iw,reference_vars)
-#             cw +=1
-#         end
-#     end
-#     Ndiff = Nvars-cw
-#     return Ndiff != 0
-# end
 
 
 # =====================================================================================

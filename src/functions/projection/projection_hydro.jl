@@ -40,7 +40,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol
                         refine_to=nothing,
                         aperture::Symbol=:circle,
                         nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
                         weighting::Array{<:Any,1}=[:mass, missing],
                         mode::Symbol=:standard,
                         xrange::Array{<:Any,1}=[missing, missing],
@@ -74,7 +73,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol
                             angle_unit=angle_unit,
                             binning=binning, nmax=nmax,
                             fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                            #plane_orientation=plane_orientation,
                             weighting=weighting,
                             mode=mode,
                             xrange=xrange,
@@ -119,7 +117,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol
                         refine_to=nothing,
                         aperture::Symbol=:circle,
                         nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
                         weighting::Array{<:Any,1}=[:mass, missing],
                         mode::Symbol=:standard,
                         xrange::Array{<:Any,1}=[missing, missing],
@@ -153,7 +150,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol
                             angle_unit=angle_unit,
                             binning=binning, nmax=nmax,
                             fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                            #plane_orientation=plane_orientation,
                             weighting=weighting,
                             mode=mode,
                             xrange=xrange,
@@ -198,7 +194,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                         refine_to=nothing,
                         aperture::Symbol=:circle,
                         nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
                         weighting::Array{<:Any,1}=[:mass, missing],
                         mode::Symbol=:standard,
                         xrange::Array{<:Any,1}=[missing, missing],
@@ -231,7 +226,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                                 angle_unit=angle_unit,
                                                 binning=binning, nmax=nmax,
                             fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                                                #plane_orientation=plane_orientation,
                                                 weighting=weighting,
                                                 mode=mode,
                                                 xrange=xrange,
@@ -278,7 +272,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                         refine_to=nothing,
                         aperture::Symbol=:circle,
                         nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
                         weighting::Array{<:Any,1}=[:mass, missing],
                         mode::Symbol=:standard,
                         xrange::Array{<:Any,1}=[missing, missing],
@@ -311,7 +304,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
                                                 angle_unit=angle_unit,
                                                 binning=binning, nmax=nmax,
                             fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                                                #plane_orientation=plane_orientation,
                                                 weighting=weighting,
                                                 mode=mode,
                                                 xrange=xrange,
@@ -714,9 +706,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     nvarh = dataobject.info.nvarh           # Number of hydro variables
     lmax_projected = lmax                    # Maximum level to include in projection
     isamr = Mera.checkuniformgrid(dataobject, dataobject.lmax)
-    selected_vars = deepcopy(vars) #unique(vars)
+    selected_vars = deepcopy(vars)
 
-    #sd_names = [:sd, :Σ, :surfacedensity]
     density_names = [:density, :rho, :ρ]
     rcheck = [:r_cylinder, :r_sphere]
     anglecheck = [:ϕ]
@@ -985,8 +976,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
     return AMRMapsType(imaps, maps_unit, maps_lmax, maps_weight, maps_mode, lmax_projected, lmin, simlmax, ranges, extent, extent_center, ratio, res, pixsize, boxlen, _smallr, _smallc, dataobject.scale, dataobject.info)
-
-    #return maps, maps_unit, extent_center, ranges
 end
 
 
@@ -1485,9 +1474,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
 
     if direction == :z
-        #x_coord = :cx
-        #y_coord = :cy
-        #z_coord = :cz
         rangez = [zmin, zmax]
 
         # get range for given resolution
@@ -1545,8 +1531,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
     # prepare maps
     length1=length( newrange1) -1
     length2=length( newrange2) -1
-    #map = zeros(Float64, length1, length2, length(selected_vars)  ) # 2d map vor each variable
-    #map_weight = zeros(Float64, length1 , length2, length(selected_vars) );
 
     return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez
 end

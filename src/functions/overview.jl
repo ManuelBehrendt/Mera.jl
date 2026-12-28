@@ -477,8 +477,6 @@ function dataoverview(dataobject::HydroDataType; verbose::Bool=true)
             if !in(ifn, skip_vars)
                 if ifn == density_var
                     cells_msum = sum(select(filtered_level , density_var)) * (dataobject.boxlen / 2^ilevel)^3
-                    #todo: introduce humanize for mass
-                    #cells_masstot = cells_masstot + cells_msum
                     cells[Int(ilevel-lmin+1),cell_iterator] = cells_msum
                     cell_iterator= cell_iterator + 1
                     if length(select(filtered_level, density_var)) != 0
@@ -582,8 +580,6 @@ function dataoverview(dataobject::GravDataType; verbose::Bool=true)
                 if ifn == epot_var
                     # the stored potential is short by boxlen, see `potential` in getvar_gravity.jl
                     cells_msum = sum(select(filtered_level , epot_var)) * dataobject.boxlen
-                    #todo: introduce humanize for mass
-                    #cells_masstot = cells_masstot + cells_msum
                     cells[Int(ilevel-lmin+1),cell_iterator] = cells_msum
                     cell_iterator= cell_iterator + 1
                     if length(select(filtered_level, epot_var)) != 0
@@ -674,7 +670,6 @@ function dataoverview(dataobject::PartDataType; verbose::Bool=true)
     parts_masstot = 0
     skip_vars = [:cpu, :level]
     fn = propertynames(dataobject.data.columns)
-    #fn = convert(Array{String,1}, fn) #todo delte
     names_constr = [Symbol("level")]
     if verbose println("Calculating...") end
     for i in fn
@@ -687,7 +682,6 @@ function dataoverview(dataobject::PartDataType; verbose::Bool=true)
 
 
     parts = Array{Any,2}(undef, (dataobject.lmax - dataobject.lmin + 1,length(names_constr) ) )
-    #@showprogress 1 "Searching..."
     for ilevel=lmin:lmax
         part_iterator = 1
 

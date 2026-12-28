@@ -548,8 +548,6 @@ Mutable Struct: Contains the physical constants in cgs units
      Mjupiter::Float64 #g: Jupiter mass
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
-    # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
@@ -558,8 +556,6 @@ Mutable Struct: Contains the physical constants in cgs units
      amu::Float64 #g: atomic mass unit
      NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
-    # h = #erg s: Planck constant
-    # hbar = #erg s
      G::Float64 # cm3 g-1 g-2 Gravitational constant
      kB::Float64 #erg k-1 Boltzmann constant
      k_B::Float64 #erg k-1 Boltzmann constant (alternative notation)
@@ -618,8 +614,6 @@ mutable struct PhysicalUnitsType001
      Mjupiter::Float64 #g: Jupiter mass
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
-    # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
@@ -628,8 +622,6 @@ mutable struct PhysicalUnitsType001
      amu::Float64 #g: atomic mass unit
      NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
-    # h = #erg s: Planck constant
-    # hbar = #erg s
      G::Float64 # cm3 g-1 g-2 Gravitational constant
      kB::Float64 #erg k-1 Boltzmann constant
      Gyr::Float64 #sec: defined as 365.25 days
@@ -843,9 +835,6 @@ mutable struct InfoType
     part_info::PartInfoType
     compilation::CompilationInfoType
     constants::PhysicalUnitsType002
-    #overview::simulation_overview
-    #cpu_overview::cpu_overview_type
-    #boxcenter::Array{Float64,1}
     InfoType() = _zero_plain_fields!(new())
 end
 
@@ -1067,7 +1056,6 @@ The looser form accepted by functions that take masks for several objects at onc
 the combined `center_of_mass` method.
 """
 MaskArrayAbstractType = Union{ MaskArrayType, Array{AbstractArray{Bool,1},1} } # exported
-#HydroPartType = Union{HydroDataType, PartDataType}
 
 """
 Mutable Struct: Contains the output statistics returned by wstat

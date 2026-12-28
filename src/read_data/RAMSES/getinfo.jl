@@ -200,7 +200,6 @@ function readinfofile!(dataobject::InfoType)
     close(f)
 
     dataobject.ndim       = ndim
-    #dataobject.grid_info  = grid_info
     dataobject.mtime      = mtime
     dataobject.ctime      = ctime
     dataobject.ncpu       = ncpu
@@ -230,14 +229,10 @@ function readamrfile1!(dataobject::InfoType)
 
     if  !isfile(dataobject.fnames.amr * "out00001")
       dataobject.amr = false
-      #println()
-      #error("""[Mera]:  File or folder does not exist: $(dataobject.fnames.amr * "out00001")!""")
     else
 
         f = FortranFile(dataobject.fnames.amr * "out00001")
-        #read(f) # ncpu    = read(f, Int32)
-        #read(f) # ndim    = read(f, Int32)
-        skiplines(f, 2)
+        skiplines(f, 2)                         # ncpu, ndim
         dataobject.grid_info.nx, dataobject.grid_info.ny, dataobject.grid_info.nz = read(f, Int32,Int32,Int32 )
         dataobject.grid_info.nlevelmax = read(f, Int32)
         dataobject.grid_info.ngridmax  = read(f, Int32)
@@ -403,7 +398,6 @@ function readhydrofile1!(dataobject::InfoType)
         skiplines(f_hydro, 1)
         nvarh = read(f_hydro, Int32)
         skiplines(f_hydro, 3)
-        ###skiplines(f_hydro, 3)
         dataobject.gamma = read(f_hydro, Float64)
         close(f_hydro)
 
@@ -593,8 +587,6 @@ function readrtfile1!(dataobject::InfoType)
         skiplines(f_rt, 1)
         nvarrt = read(f_rt, Int32)
         skiplines(f_rt, 3)
-        #println(read(f_rt, Float64)) # gamma
-
         close(f_rt)
     end
 
@@ -672,7 +664,6 @@ function isgravityfile1!(dataobject::InfoType)
     return dataobject
 end
 
-# todo: introduce new RAMSES version
 # Map a RAMSES particle Family-header "Particle fields" line (e.g.
 # "pos vel mass iord level family tag tform metal") to the descriptor-style variable list, so a
 # new-format output WITHOUT a part_file_descriptor.txt can still be read with the correct layout
@@ -792,10 +783,6 @@ function readparticlesfile1!(dataobject::InfoType)
                 end
             end
             close(f)
-
-            #if Npart != 0
-            #    part_files = true
-            #end
         end
     end
     header_version = version          # Family-header signature (1 = new format, 0 = legacy, -1 = unknown)
@@ -873,15 +860,6 @@ function readparticlesfile1!(dataobject::InfoType)
         :metals in fields && push!(list, :metals)
         dataobject.particles_variable_list = union(list, setdiff(fields, (:x, :y, :z, :id, :level)))
         dataobject.nvarp = length(dataobject.particles_variable_list)
-
-        # todo: automatic detection of more variables
-        #if (dnvar-3) > dataobject.nvarp + 7  # variables + (id,x,y,z,level,family,tag)
-        #    for invar = (dataobject.nvarp+7):(dnvar-3)
-        #        icount = invar - 3
-        #        append!(dataobject.particles_variable_list, [Symbol("var$icount")])
-        #        dataobject.nvarp = dataobject.nvarp + 1
-        #    end
-        #end
     end
 
 
@@ -1382,9 +1360,6 @@ function printsimoverview(info::InfoType, verbose::Bool)
         println("compilation-file: ", info.compilationfile)
         println("makefile:         ", info.makefile)
         println("patchfile:        ", info.patchfile)
-        #println("nx, ny, nz: ", overview.nx, ", ", overview.ny,  ", ",overview.nz)
-        #println("infofile creation-time: ", DateTime(ctime) ) #todo: format
-        #println("infofile modification-time: ", DateTime(mtime) )  #todo: format
         printstyled("=======================================================\n", bold=true, color=:normal)
         println()
     end

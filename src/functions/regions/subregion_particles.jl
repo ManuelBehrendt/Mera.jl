@@ -36,9 +36,6 @@ function subregioncuboid(dataobject::PartDataType;
 
     xmin, xmax, ymin, ymax, zmin, zmax = any(bflags) ? ranges_raw : ranges
 
-    #if !(xrange == [dataobject.ranges[1], dataobject.ranges[2]] &&
-    #   yrange == [dataobject.ranges[3], dataobject.ranges[4]] &&
-    #   zrange == [dataobject.ranges[5], dataobject.ranges[6]])
     if !(xrange[1] === missing && xrange[2] === missing &&
          yrange[1] === missing && yrange[2] === missing &&
          zrange[1] === missing && zrange[2] === missing)
@@ -72,8 +69,6 @@ function subregioncuboid(dataobject::PartDataType;
 
    else
        return dataobject
-   #   println("[Mera]: Nothing to do! Given ranges match data ranges!")
-   #   println()
    end
 end
 

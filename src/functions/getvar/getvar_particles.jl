@@ -14,7 +14,6 @@ function get_data(dataobject::PartDataType,
                 ref_time::Real)
 
     vars_dict = Dict()
-    #vars = unique(vars)
     boxlen = dataobject.boxlen
 
     # Early mask application for performance optimization
@@ -61,13 +60,10 @@ function get_data(dataobject::PartDataType,
             selected_unit = getunit(dataobject, i, vars, units)
 
             if i == :x
-                #selected_unit = (dataobject, :x, vars, units)
                 vars_dict[:x] =  (select(masked_data, :x) .-  boxlen * center[1] )  .* selected_unit
             elseif i == :y
-                #selected_unit = (dataobject, :y, vars, units)
                 vars_dict[:y] =  (select(masked_data, :y) .- boxlen * center[2] )  .* selected_unit
             elseif i == :z
-                #selected_unit = (dataobject, :z, vars, units)
                 vars_dict[:z] =  (select(masked_data, :z)  .- boxlen * center[3] )  .* selected_unit
             elseif i in (:id, :family, :tag) && selected_unit == 1
                 # labels, not measurements: keep the integer type, so an id above 2^53 stays exact
@@ -643,15 +639,6 @@ function get_data(dataobject::PartDataType,
         eltype(vars_dict[i]) <: AbstractFloat || continue
         vars_dict[i][isnan.(vars_dict[i])] .= 0
     end
-
-
-    # Mask is already applied early in the process, so no need to apply it again
-    # if length(mask) > 1
-    #     for i in keys(vars_dict)
-    #         vars_dict[i]=vars_dict[i][mask]
-    #     end
-    # end
-
 
     # A name nothing matched used to surface as a bare `KeyError` from this line, naming the
     # symbol and nothing else. Say what is valid instead.
