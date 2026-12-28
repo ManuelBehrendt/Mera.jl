@@ -6,7 +6,7 @@
 # analytic volumes on a full uniform grid built by synthetic_clumps (no simulation data).
 # ==============================================================================
 
-using IndexedTables   # used below; do not rely on another test file importing it
+using IndexedTables, Random   # used below; do not rely on another test file importing them
 @testset verbose=true "region algebra and cell splitting (data-free)" begin
     # full uniform 32³ grid in a 1 kpc box (background=:galaxy populates every cell; the
     # density field is irrelevant for the geometric volume tests).
@@ -539,5 +539,29 @@ using IndexedTables   # used below; do not rely on another test file importing i
         # a cuboid and its complement give the whole mass
         @test msum(subregion(gas, cu; verbose=false), :Msol) +
               msum(subregion(gas, !cu; verbose=false), :Msol) ≈ msum(gas, :Msol) rtol=1e-12
+    end
+
+    # From 1.12.0 to 1.13.1 each further region doubled the work, and 17 of them ended in an error.
+    @testset "long lists of regions" begin
+        gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box, cells of 1/32
+        k = (center=[0., 0., 0.], range_unit=:standard)
+        vol(r) = sum(getvar(subregion(gas, r; verbose=false), :volume)) / gas.boxlen^3
+        box(x, y, z) = cuboid(xrange=x, yrange=y, zrange=z; k...)
+        # 25 pillars, further apart than a cell: their volumes add up
+        pillars = [box([i-0.8, i-0.2]/5, [j-0.8, j-0.2]/5, [0.13, 0.83]) for i in 1:5 for j in 1:5]
+        V = 25 * 0.12^2 * 0.7
+        @test vol(reduce(∪, pillars)) ≈ V rtol=1e-12
+        @test vol(foldr(∪, pillars)) ≈ V rtol=1e-12                  # A ∪ (B ∪ (C ∪ ...))
+        cube = box([0, 1], [0, 1], [0, 1])
+        @test vol(foldl(\, pillars; init=cube)) ≈ 1 - V rtol=1e-12    # cut out one after the other
+        @test vol(cube ∩ !reduce(∪, pillars)) ≈ 1 - V rtol=1e-12
+        # a mask of many spheres holds the cells of each of them
+        rng = MersenneTwister(7)
+        balls = [sphere(0.03 + 0.1rand(rng); center=rand(rng, 3), range_unit=:standard) for _ in 1:30]
+        @test getmask(gas, reduce(∪, balls)) == reduce(.|, [getmask(gas, b) for b in balls])
+        @test getmask(gas, foldl(\, balls; init=cube)) == .!reduce(.|, [getmask(gas, b) for b in balls])
+        # the loops are compiled once for these shapes, however they are combined
+        s, c = balls[1], pillars[1]
+        @test typeof(Mera._prepare(s ∪ c, gas)) === typeof(Mera._prepare(!(c \ s) ∩ (s ∪ (c ∪ s)), gas))
     end
 end

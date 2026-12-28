@@ -210,9 +210,17 @@ function _disc_rect_area(x1, x2, y1, y2, R)
     return max(0.0, area)
 end
 
-# `_prepare(region, obj) -> (cellfrac, contains)` in the normalised frame:
-#   cellfrac(nx,ny,nz,half) -> exact volume fraction of the cell in the region (0..1)
-#   contains(nx,ny,nz)      -> Bool, cell-centre-inside test (for split=false)
+# `_prepare(region, obj)` makes a region ready for the loops over cells and points, in the
+# normalised frame. The result `p` answers two questions:
+#   p(x,y,z)         -> Bool, is this point inside?
+#   p(nx,ny,nz,half) -> which part of the volume of this cell is inside, 0..1?
+struct _Prepared{F,C}
+    cellfrac::F
+    inside::C
+end
+@inline (p::_Prepared)(x,y,z) = p.inside(x,y,z)
+@inline (p::_Prepared)(nx,ny,nz,half) = p.cellfrac(nx,ny,nz,half)
+
 function _prepare(r::Sphere, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius)
     c1, c2, c3 = c
@@ -235,7 +243,7 @@ function _prepare(r::Sphere, obj; nsub::Int=8)
         end
         return s / n^2
     end
-    return cellfrac, inside
+    return _Prepared(cellfrac, inside)
 end
 function _prepare(r::Cylinder, obj; nsub::Int=8)
     c, tonorm = _norm_frame(obj, r.center, r.range_unit); R = tonorm(r.radius); H = tonorm(r.height)
@@ -258,7 +266,7 @@ function _prepare(r::Cylinder, obj; nsub::Int=8)
             max(abs(u)-h,0.0)^2 + max(abs(v)-h,0.0)^2 >= R*R && return 0.0
             return fa * min(1.0, _disc_rect_area(u-h, u+h, v-h, v+h, R) / (4h*h))
         end
-        return cellfrac, inside
+        return _Prepared(cellfrac, inside)
     end
     # any other axis: columns through a boundary cell, each with its exact length inside the
     # cylinder (a quadratic for the mantle, a linear condition for the caps). The columns run along
@@ -293,7 +301,7 @@ function _prepare(r::Cylinder, obj; nsub::Int=8)
         end
         return s / (n * n * 2h)
     end
-    return cellfrac_tilted, inside
+    return _Prepared(cellfrac_tilted, inside)
 end
 
 # The t where A t² + B t + C <= 0, as an interval (A >= 0; ±Inf for a half line or all t).
@@ -318,28 +326,23 @@ function _prepare(r::Cuboid, obj; nsub::Int=8)
     inside(x,y,z) = xlo<=x<=xhi && ylo<=y<=yhi && zlo<=z<=zhi
     # axis-aligned ∩ axis-aligned is exact: product of per-axis overlap fractions
     cellfrac(nx,ny,nz,h) = _overlap(xlo,xhi,nx,h) * _overlap(ylo,yhi,ny,h) * _overlap(zlo,zhi,nz,h)
-    return cellfrac, inside
+    return _Prepared(cellfrac, inside)
 end
-function _prepare(r::SphericalShell, obj; nsub::Int=8)
-    cf_out, in_out = _prepare(sphere(r.r_out; center=r.center, range_unit=r.range_unit), obj; nsub=nsub)
-    cf_in,  in_in  = _prepare(sphere(r.r_in;  center=r.center, range_unit=r.range_unit), obj; nsub=nsub)
-    cellfrac(nx,ny,nz,h) = cf_out(nx,ny,nz,h) - cf_in(nx,ny,nz,h)   # both convex → exact difference
-    contains(x,y,z) = in_out(x,y,z) && !in_in(x,y,z)
-    return cellfrac, contains
-end
-function _prepare(r::CylindricalShell, obj; nsub::Int=8)
-    cf_out, in_out = _prepare(cylinder(r.r_out, r.height; axis=r.axis, center=r.center, range_unit=r.range_unit), obj; nsub=nsub)
-    cf_in,  in_in  = _prepare(cylinder(r.r_in,  r.height; axis=r.axis, center=r.center, range_unit=r.range_unit), obj; nsub=nsub)
-    cellfrac(nx,ny,nz,h) = cf_out(nx,ny,nz,h) - cf_in(nx,ny,nz,h)   # both convex → exact difference
-    contains(x,y,z) = in_out(x,y,z) && !in_in(x,y,z)
-    return cellfrac, contains
-end
+# A shell is its outer shape without the inner one, which lies wholly inside it: the difference is exact.
+_shell(outer, inner) = _Prepared((nx,ny,nz,h) -> outer(nx,ny,nz,h) - inner(nx,ny,nz,h),
+                                 (x,y,z) -> outer(x,y,z) && !inner(x,y,z))
+_prepare(r::SphericalShell, obj; nsub::Int=8) =
+    _shell(_prepare(sphere(r.r_out; center=r.center, range_unit=r.range_unit), obj; nsub=nsub),
+           _prepare(sphere(r.r_in;  center=r.center, range_unit=r.range_unit), obj; nsub=nsub))
+_prepare(r::CylindricalShell, obj; nsub::Int=8) =
+    _shell(_prepare(cylinder(r.r_out, r.height; axis=r.axis, center=r.center, range_unit=r.range_unit), obj; nsub=nsub),
+           _prepare(cylinder(r.r_in,  r.height; axis=r.axis, center=r.center, range_unit=r.range_unit), obj; nsub=nsub))
 
 # ---- boolean combinators -----------------------------------------------------------
-# Each composes its children: the complement is one minus the child's fraction, and union and
-# difference follow from the joint fraction of the two children (`_joint`), which is sampled
-# only in cells that both boundaries cut. Children resolve in the same normalised frame, so they
-# may even have different centres. Build via the operators below.
+# The complement is one minus the fraction of its region. Union and difference follow from the
+# joint fraction of two regions (`_joint`), which is sampled only in cells that both boundaries
+# cut. All regions resolve in the same normalised frame, so they may even have different centres.
+# Build via the operators below.
 # (`Union` is a core Julia builtin, so the combinator types take a `Region` prefix; users
 #  build them through the operators below, not by name.)
 struct RegionIntersection <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
@@ -347,44 +350,94 @@ struct RegionUnion        <: AbstractRegion; a::AbstractRegion; b::AbstractRegio
 struct RegionDifference   <: AbstractRegion; a::AbstractRegion; b::AbstractRegion; end
 struct RegionComplement   <: AbstractRegion; a::AbstractRegion; end
 
-# The joint fraction of two regions in one cell. It needs sampling only where BOTH boundaries cut
-# the cell; the other combinators follow from it by inclusion and exclusion, so A∩B and A\B add up
-# to A, and a region and its complement to the cell, whatever the children are.
-function _joint(fa, fb, ca, cb, nsub)
-    both(x,y,z) = ca(x,y,z) && cb(x,y,z)
-    return function (nx,ny,nz,h)
-        a = fa(nx,ny,nz,h); a == 0.0 && return 0.0
-        b = fb(nx,ny,nz,h)
-        (b == 0.0 || a == 1.0) && return b
-        b == 1.0 && return a
-        # the bounds hold for any two sets with volumes a and b
-        j = _sample_fraction(both,nx,ny,nz,h;n=nsub)
-        # an overlap smaller than the sample spacing reads as zero: sample that cell finer
-        j == 0.0 && (j = _sample_fraction(both,nx,ny,nz,h;n=4nsub))
-        return clamp(j, max(0.0, a+b-1.0), min(a, b))
+# The joint fraction of two regions that hold the parts a and b of a cell; `both` tells whether a
+# point is in both. It needs sampling only where BOTH boundaries cut the cell; the other combinators
+# follow from it by inclusion and exclusion, so A∩B and A\B add up to A, and a region and its
+# complement to the cell, whatever the regions are.
+@inline function _joint(both, a, b, nx, ny, nz, h, nsub)
+    a == 0.0 && return 0.0
+    (b == 0.0 || a == 1.0) && return b
+    b == 1.0 && return a
+    # the bounds hold for any two sets with volumes a and b
+    return clamp(_sample_joint(both, nx,ny,nz,h, nsub), max(0.0, a+b-1.0), min(a, b))
+end
+@noinline function _sample_joint(both, nx, ny, nz, h, nsub)
+    for n in (nsub, 4nsub)          # an overlap smaller than the sample spacing reads as zero: sample that cell finer
+        j = _sample_fraction(both,nx,ny,nz,h;n=n)
+        j == 0.0 || return j
     end
+    return 0.0
 end
-function _prepare(r::RegionIntersection, obj; nsub::Int=8)
-    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
-    contains(x,y,z) = ca(x,y,z) && cb(x,y,z)
-    return _joint(fa, fb, ca, cb, nsub), contains
+
+# A combination of regions is evaluated as a chain, from left to right: `((A ∪ B) \ C) ∩ !D`. One loop
+# goes through its parts, so the cost grows with their number and a long list, `reduce(∪, spheres)`,
+# is no problem. What stands in brackets further right is a chain of its own. All chains of an
+# expression have the same type, given by the kinds of shapes `S` in it, so the loops are compiled
+# once for these shapes, however they are combined.
+struct _Chain{S}
+    parts::Vector{Union{S,_Chain{S}}}
+    joins::Vector{Symbol}                 # how each part joins what stands before it
+    outside::Vector{Bool}                 # does the outside of the part count, `!D`?
+    nsub::Int
 end
-function _prepare(r::RegionUnion, obj; nsub::Int=8)
-    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
-    contains(x,y,z) = ca(x,y,z) || cb(x,y,z)
-    fj = _joint(fa, fb, ca, cb, nsub)
-    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) + fb(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
+const _Joined = Union{RegionUnion,RegionIntersection,RegionDifference}
+_how(::RegionUnion) = :union
+_how(::RegionIntersection) = :intersection
+_how(::RegionDifference) = :difference
+
+function _prepare(r::Union{_Joined,RegionComplement}, obj; nsub::Int=8)
+    shapes = Set{Type}()
+    chain = _links(r, obj, nsub, shapes)
+    return _retype(chain, Union{shapes...})
 end
-function _prepare(r::RegionDifference, obj; nsub::Int=8)
-    fa, ca = _prepare(r.a, obj; nsub=nsub); fb, cb = _prepare(r.b, obj; nsub=nsub)
-    contains(x,y,z) = ca(x,y,z) && !cb(x,y,z)
-    fj = _joint(fa, fb, ca, cb, nsub)
-    return ((nx,ny,nz,h) -> fa(nx,ny,nz,h) - fj(nx,ny,nz,h)), contains
+# the parts of a region from left to right, and the types of all shapes in it
+function _links(r::AbstractRegion, obj, nsub::Int, shapes::Set{Type})
+    c = _Chain{Any}([], Symbol[], Bool[], nsub)
+    function link!(q, how)                                # in front of the parts found so far
+        out = q isa RegionComplement
+        out && (q = q.a)
+        part = q isa Union{_Joined,RegionComplement} ? _links(q, obj, nsub, shapes) : _prepare(q, obj; nsub=nsub)
+        part isa _Chain || push!(shapes, typeof(part))
+        pushfirst!(c.parts, part); pushfirst!(c.joins, how); pushfirst!(c.outside, out)
+    end
+    while r isa _Joined
+        link!(r.b, _how(r))
+        r = r.a
+    end
+    link!(r, :first)
+    return c
 end
-function _prepare(r::RegionComplement, obj; nsub::Int=8)
-    fa, ca = _prepare(r.a, obj; nsub=nsub)
-    contains(x,y,z) = !ca(x,y,z)
-    return ((nx,ny,nz,h) -> 1.0 - fa(nx,ny,nz,h)), contains
+_retype(c::_Chain, S) = _Chain{S}([p isa _Chain ? _retype(p, S) : p for p in c.parts], c.joins, c.outside, c.nsub)
+
+# one part of a chain: is the point inside, and the fraction of the cell
+Base.@propagate_inbounds _inside(c::_Chain, k::Int, x,y,z) = (c.parts[k](x,y,z)::Bool) != c.outside[k]
+Base.@propagate_inbounds function _fraction(c::_Chain, k::Int, nx,ny,nz,h)
+    f = c.parts[k](nx,ny,nz,h)::Float64
+    return c.outside[k] ? 1.0 - f : f
+end
+# is the point inside the first n parts, joined?
+@inline function _inside_first(c::_Chain, n::Int, x,y,z)
+    @inbounds ins = _inside(c, 1, x,y,z)
+    @inbounds for k in 2:n
+        how = c.joins[k]
+        ins = how === :union        ? ins || _inside(c, k, x,y,z) :
+              how === :intersection ? ins && _inside(c, k, x,y,z) :
+                                      ins && !_inside(c, k, x,y,z)
+    end
+    return ins
+end
+(c::_Chain)(x,y,z) = _inside_first(c, length(c.parts), x,y,z)
+function (c::_Chain)(nx,ny,nz,h)
+    @inbounds a = _fraction(c, 1, nx,ny,nz,h)             # the part of the cell inside, so far
+    @inbounds for k in 2:length(c.parts)
+        how = c.joins[k]
+        a == 0.0 && how !== :union && continue            # there is nothing to cut
+        b = _fraction(c, k, nx,ny,nz,h)
+        both(x,y,z) = _inside_first(c, k-1, x,y,z) && @inbounds(_inside(c, k, x,y,z))
+        j = _joint(both, a, b, nx,ny,nz,h, c.nsub)
+        a = how === :union ? a + b - j : how === :intersection ? j : a - j
+    end
+    return a
 end
 
 # region algebra: `A ∩ B`, `A ∪ B`, `A \ B`, `!A` (also ASCII `A & B`, `A | B`)
@@ -483,14 +536,14 @@ _bbox(r::RegionComplement, obj) = (-Inf, -Inf, -Inf), (Inf, Inf, Inf)
 
 
 
-# point-membership hot loop (particles / clumps), specialized on the predicate type
-function _keeploop!(keep::Vector{Bool}, contains::C, xs, ys, zs, bl::Float64, inverse::Bool,
+# point-membership hot loop (particles / clumps), specialized on the type of the prepared region
+function _keeploop!(keep::Vector{Bool}, region::P, xs, ys, zs, bl::Float64, inverse::Bool,
                     blo1::Float64, blo2::Float64, blo3::Float64,
-                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {C}
+                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {P}
     @inbounds for i in eachindex(keep)
         px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
         ins = blo1 <= px <= bhi1 && blo2 <= py <= bhi2 && blo3 <= pz <= bhi3 &&
-              contains(px, py, pz)
+              region(px, py, pz)
         keep[i] = inverse ? !ins : ins
     end
     return keep
@@ -498,25 +551,25 @@ end
 
 # The part of each cell of a moving mesh that lies inside, the cell taken as a ball of its volume. A
 # particle without a volume (stars, dark matter) is a point.
-function _ballfracloop!(frac::Vector{Float64}, contains::C, xs, ys, zs, volume, bl::Float64,
-                        inverse::Bool, nsub::Int) where {C}
+function _ballfracloop!(frac::Vector{Float64}, region::P, xs, ys, zs, volume, bl::Float64,
+                        inverse::Bool, nsub::Int) where {P}
     @inbounds for i in eachindex(frac)
         px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
         v = Float64(volume[i])
-        f = isfinite(v) && v > 0 ? _sphere_fraction(contains, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl; n=nsub) :
-            contains(px, py, pz) ? 1.0 : 0.0
+        f = isfinite(v) && v > 0 ? _sphere_fraction(region, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl; n=nsub) :
+            region(px, py, pz) ? 1.0 : 0.0
         frac[i] = inverse ? 1.0 - f : f
     end
     return frac
 end
 
-# Hot loop behind a FUNCTION BARRIER: `cellfrac`/`contains` come out of `_prepare` as
-# non-concrete closures; passing them as parametric arguments lets Julia compile one
-# specialized loop per region type (≈10× over the dynamic-dispatch loop).
-function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
+# Hot loop behind a FUNCTION BARRIER: the type of a prepared region is known only at run time;
+# passing it as a parametric argument lets Julia compile one specialized loop per region type
+# (≈10× over the dynamic-dispatch loop).
+function _fracloop!(frac::Vector{Float64}, region::P,
                     cxv, cyv, czv, lvl, isamr::Bool, lmax::Int, split::Bool, inverse::Bool,
                     blo1::Float64, blo2::Float64, blo3::Float64,
-                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {F, C}
+                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {P}
     @inbounds for idx in eachindex(frac)
         f = 1.0 / 2^(isamr ? Int(lvl[idx]) : lmax)
         # the physical cell centre is (cx-0.5)·Δ (1-based level-lattice index; a cell spans
@@ -526,7 +579,7 @@ function _fracloop!(frac::Vector{Float64}, cellfrac::F, contains::C,
         if nx+half >= blo1 && nx-half <= bhi1 &&
            ny+half >= blo2 && ny-half <= bhi2 &&
            nz+half >= blo3 && nz-half <= bhi3
-            fr = split ? cellfrac(nx,ny,nz,half) : (contains(nx,ny,nz) ? 1.0 : 0.0)
+            fr = split ? region(nx,ny,nz,half) : (region(nx,ny,nz) ? 1.0 : 0.0)
         end
         frac[idx] = inverse ? 1.0 - fr : fr
     end
@@ -656,7 +709,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                 Float64(refine_to[1]) / getunit(obj.info, :length, Symbol(refine_to[2])) / obj.boxlen :
                 Float64(refine_to) / obj.boxlen
     tnorm !== nothing && tnorm <= 0 && error("subregion: `refine_to` must be a positive length.")
-    cellfrac, contains = _prepare(region, obj; nsub=nsub)
+    prepared = _prepare(region, obj; nsub=nsub)
     data = obj.data
     cxv = IndexedTables.select(data, :cx); cyv = IndexedTables.select(data, :cy); czv = IndexedTables.select(data, :cz)
     # AMR carries a per-cell :level; a uniform grid has none → every cell is at lmax
@@ -673,7 +726,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
     bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
     nrows = length(data); frac = Vector{Float64}(undef, nrows)
-    _fracloop!(frac, cellfrac, contains, cxv, cyv, czv, lvl, isamr, Int(obj.lmax),
+    _fracloop!(frac, prepared, cxv, cyv, czv, lvl, isamr, Int(obj.lmax),
                split, inverse, blo1, blo2, blo3, bhi1, bhi2, bhi3)
     cols = IndexedTables.columns(data)
     # The object may ALREADY carry a `:fraction` from an earlier split cut. Combine with it
@@ -727,7 +780,7 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
         Lc = L + 1; f = 1.0 / 2^Lc; halfc = 0.5f
         for kk in 0:1, jj in 0:1, ii in 0:1
             ccx = 2cx - 1 + ii; ccy = 2cy - 1 + jj; ccz = 2cz - 1 + kk
-            frc = cellfrac((ccx-0.5)*f, (ccy-0.5)*f, (ccz-0.5)*f, halfc)
+            frc = prepared((ccx-0.5)*f, (ccy-0.5)*f, (ccz-0.5)*f, halfc)
             inverse && (frc = 1.0 - frc)
             emit!(i, ccx, ccy, ccz, Lc, frc, depth - 1, pscale)
         end
@@ -765,10 +818,9 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
     :volume in propertynames(cols) || throw(ArgumentError(
         "subregion(particles; split=true) needs a :volume column to size each " *
         "cell (AREPO/GADGET gas). Point particles have no extent, use split=false."))
-    _, contains = _prepare(region, obj)
     nrows = length(obj.data)
     frac = Vector{Float64}(undef, nrows)
-    _ballfracloop!(frac, contains, cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
+    _ballfracloop!(frac, _prepare(region, obj), cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
     :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
     inside = frac .> 1e-12
     newdata = IndexedTables.table(merge(map(c -> c[inside], cols), (fraction = frac[inside],));
