@@ -37,7 +37,7 @@ export_vtk(particles, "particles_kpc",
 - **`scalars`** - Array of particle property symbols: `[:age, :mass, :metallicity]`
 - **`scalars_unit`** - Corresponding units: `[:Myr, :Msol, :standard]`
 - **`vector`** - Vector components: `[:vx, :vy, :vz]`
-- **`vector_unit`** - Vector units: `:km_s, :m_s, :pc_Myr`
+- **`vector_unit`** - Vector units: `:km_s, :m_s, :cm_s`
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
 - **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
@@ -100,7 +100,7 @@ readdir("output_part01")
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open the vtu file to load all particles
 ```
 
 ### Export Maximum Number of Particles
@@ -126,7 +126,7 @@ readdir("output_part03")
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open the vtu file to load all particles
 ```
 
 ## Export Scalars and Vector
@@ -166,7 +166,7 @@ readdir("output_part04")
 
 export_vtk(
     particles,                      # loaded data
-    "output_part05/0600_galaxy";    # prefix for outputfiles; creates folder output05 (if not existing)
+    "output_part05/0600_galaxy";    # prefix for outputfiles; creates folder output_part05 (if not existing)
     scalars=[:id, :age],            # load the identity and the age of the particles
     scalars_unit=[:standard, :Myr],
     positions_unit=:kpc,            # particle positions in kpc (useful in Paraview for region selection)

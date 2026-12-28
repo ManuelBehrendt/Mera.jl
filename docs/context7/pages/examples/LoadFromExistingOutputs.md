@@ -70,6 +70,11 @@ a *reducer* (`data -> scalar | NamedTuple`); it loads one snapshot at a time (RA
 returns one table with an `output` column and a physical **`time` column in Myr** (the same
 `gettime(:Myr)` shown above), plus `redshift`/`aexp` columns for a cosmological run.
 
+```julia
+# the gas mass and the number of cells of every output, read up to level 8
+timeseries(path, d -> (mass_Msol = msum(d, :Msol), cells = length(d.data)); lmax=8, verbose=false)
+```
+
 Use the manual loop when you want full control per snapshot; reach for `timeseries` when
 you just want X(t) as a table. See **[Time Series](../timeseries.md)** for output selection,
 memory control, mera-file and cosmological runs, projections-over-time, and plotting.

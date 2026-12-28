@@ -75,7 +75,7 @@ origin up to level 6, but the parts across the box edges only to levels 4 and 5,
 is coarser and weaker.
 
 - **Known answer.** **Analytic:** the Sedov–Taylor law R ∝ t^(2/5) across seven snapshots. **Published:** the 13 numbers of RAMSES's own `hydro/sedov3d` reference solution. **Periodic geometry:** regions, profiles and covering grids that wrap across the box faces.
-- **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 82](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/82_loadall_tests.jl): loading every data type at once; [test 47](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/47_benchmark_tests.jl): the benchmark tools; [test 78](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/78_download_testdata_tests.jl): download_testdata; [test 19](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/19_vtk_export_tests.jl): export to VTK files; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data
+- **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 82](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/82_loadall_tests.jl): loading every data type at once; [test 47](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/47_benchmark_tests.jl): the benchmark tools; [test 78](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/78_download_testdata_tests.jl): `download_testdata`; [test 19](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/19_vtk_export_tests.jl): export to VTK files; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data
 - **Docs.** [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md), [Run Your Own Benchmarks](benchmarks/run_your_own.md)
 
 ```julia
@@ -171,8 +171,8 @@ quicklookplot(look(2, "sinks3d"))
 ### `ramses_smbh_bondi`: Bondi accretion
 
 RAMSES's own test of a black hole accreting from the surrounding gas, run unchanged. It is the
-largest of the set, so `quicklook` reads it one level coarser to stay within its cell budget, and
-says so. A density profile around the sink shows the gas falling in.
+largest of the set, with two million cells. A density profile around the sink shows the gas falling
+in.
 
 - **Known answer.** **Published:** the 40 numbers of RAMSES's own `sink/smbh-bondi` reference solution, 24 of them on the sink.
 - **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry
@@ -232,16 +232,16 @@ quicklookplot(look(2, "ramses_abc_flow"))
 
 ### `stromgren3d`: an ionised sphere
 
-A source in the box corner ionises uniform hydrogen gas (n_H = 10⁻³ cm⁻³, set in the run). The
+A source in the box corner ionises uniform hydrogen gas (`n_H = 10⁻³ cm⁻³`, set in the run). The
 ionised region grows towards the Strömgren radius, and its front follows
-r(t) = r_S (1 − e^(−t/t_rec))^(1/3). The gas density does not change, so the gas maps are uniform;
+`r(t) = r_S (1 − e^(−t/t_rec))^(1/3)`. The gas density does not change, so the gas maps are uniform;
 the ionised-fraction map shows the sphere.
 
 On an RT run Mera uses the run's own composition: the hydrogen fraction from its RT header
 (here X = 1, pure hydrogen) and the mean molecular weight of each cell from its ionisation. The
 temperature is therefore physical in both the neutral and the ionised gas.
 
-- **Known answer.** **Analytic:** the ionisation front follows r(t) = r_S (1 − e^(−t/t_rec))^(1/3). **Composition:** n_H and the temperature use X = 1 and μ from the run.
+- **Known answer.** **Analytic:** the ionisation front follows `r(t) = r_S (1 − e^(−t/t_rec))^(1/3)`. **Composition:** `n_H` and the temperature use X = 1 and μ from the run.
 - **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data; [test 106](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/106_files_of_a_region_tests.jl): a region holds the same cells and particles as the full output cut to it
 - **Docs.** [Radiative Transfer](10_multi_RadiativeTransfer.md), [Pipelines](pipelines.md), [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md)
 
@@ -273,8 +273,8 @@ quicklookplot(look(2, "ramses_rt_dirac"))
 
 ```julia
 rep = report(2; path=sim("ramses_rt_dirac"), output=:none, cards=[
-    ProjectionCard(:rt, :Np1; res=128),
-    ProjectionCard(:hydro, :xHII; res=128)])
+    ProjectionCard(:rt, :Np1; pxsize=[0.04, :pc]),
+    ProjectionCard(:hydro, :xHII; pxsize=[0.04, :pc])])
 render(rep, :plot; ncols=2)
 ```
 
@@ -300,7 +300,7 @@ quicklookplot(look(3, "cosmo3d"))
 
 ## How long each first look took
 
-Measured on the machine that built this page, with 8 threads. The first call includes compiling
+Measured on the machine that built this page, a laptop, with 4 threads. The first call includes compiling
 the reader and the plots, which happens once per Julia session.
 
 ```julia

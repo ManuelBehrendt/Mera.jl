@@ -278,7 +278,7 @@ for e in crate["@graph"]
     haskey(e, "sha256") || continue
     f = string(e["@id"])
     same = bytes2hex(open(Mera.SHA.sha256, f)) == e["sha256"]
-    println(rpad(f, 22), same ? "matches its record" : "CHANGED after it was written")
+    println(rpad(f, 32), same ? "matches its record" : "CHANGED after it was written")
 end
 ```
 

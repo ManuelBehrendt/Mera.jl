@@ -97,7 +97,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `mean_ci`, `median_ci`, `median_se`, `ci_level`, `ci_method`, `nboot` | `nbins×2` / `nbins` | `bootstrap=N` |
 | `custom` | `nbins` | `statistic=f` |
 | `fields[:name]`, `yvars` | per field | vector `yvar` (each field nests the per-bin stats above) |
-| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` |, | provenance (`weight=:vector` for a raw-vector weight) |
+| `weight`, `weight_unit`, `xvar`, `yvar`, `xunit`, `unit`, `source` | | provenance (`weight=:vector` for a raw-vector weight) |
 
 ### Choosing the tool
 
@@ -106,7 +106,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `profile(obj, x[, y])` | 1 | `nbins` | Σweight, or stats of `y` | radial ρ(r), rotation curve, ⟨T⟩(r), PDFs |
 | `phase(obj, x, y[, c])` | 2 | `nbins²` (`H`) | joint Σweight; `cstat` of `c` | ρ-T diagram, joint PDF |
 | `profile3d(obj, x, y, z[, c])` | 3 | `nbins³` (`H`) | joint Σweight; `cstat` of `c` | ρ-T-Z cube; marginal ≡ `phase` |
-| `velocitydispersion(obj)` | 1 (radius) | `nbins` | σ_R/σ_φ/σ_z + total σ | kinematic dispersion profile |
+| `velocitydispersion(obj)` | 1 (radius) | `nbins` | `σ_R`, `σ_ϕ`, `σ_z` and the total σ | kinematic dispersion profile |
 | `profiletimeseries(loadfn, outs, …)` | 1 × snapshots | `nbins×nsnap` | a profile per snapshot | radius-vs-time evolution |
 
 !!! note "Conditional vs joint, `profile` vs `phase`"
@@ -118,9 +118,9 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 
 The per-bin `std` of a velocity *component* is already its **rest-frame** kinematic dispersion
 (weighted variance about the per-bin mean, net rotation/streaming does **not** inflate it), so
-`profile(gas, :r_cylinder, :vz).std` is σ_z(R), `…, :vϕ_cylinder).std` is σ_φ(R), etc.
-[`velocitydispersion`](@ref) is a convenience wrapper that returns σ_R / σ_φ / σ_z (cylindrical by
-default) and the total σ = √(σ_R²+σ_φ²+σ_z²) in one call.
+`profile(gas, :r_cylinder, :vz).std` is `σ_z(R)`, `profile(gas, :r_cylinder, :vϕ_cylinder).std` is
+`σ_ϕ(R)`, and so on. [`velocitydispersion`](@ref) is a convenience wrapper that returns `σ_R`, `σ_ϕ`
+and `σ_z` (cylindrical by default) and the total `σ = √(σ_R² + σ_ϕ² + σ_z²)` in one call.
 *(Worked example: the tutorial's "More features" section.)*
 
 #### Turbulent ⊕ thermal = total line width
@@ -155,7 +155,7 @@ ld.sigma_total, ld.mach, ld.anisotropy, ld.sigma_total_q   # scalars + (16,50,84
 
 !!! note "A rotation curve carries a sign"
     The binned mean azimuthal velocity, `profile(gas, :r_cylinder, :vϕ_cylinder)`, keeps the disk's
-    **rotation sense**, so it can be **negative** (this galaxy's ⟨v_ϕ⟩ ≈ −230…−100 km/s). Plot
+    **rotation sense**, so it can be **negative** (this galaxy's `⟨v_ϕ⟩` ≈ −230…−100 km/s). Plot
     `abs.(mean)` if you want a positive curve. For the curve set by the mass rather than by the gas
     motion, take it from the solved gravity field: `v = √(R·|a_R|)` with
     `getvar(grav, :ar_cylinder)`, which needs no assumption about how the mass is arranged.

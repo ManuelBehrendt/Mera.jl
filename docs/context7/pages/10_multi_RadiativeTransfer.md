@@ -5,8 +5,8 @@
     This page is also an executable **Jupyter notebook**: [open / download `10_multi_RadiativeTransfer.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/10_multi_RadiativeTransfer.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
 RAMSES can run with **radiative transfer** (`RT=1`): on top of the gas it transports, per
-photon group `g`, a photon number density `Np`g` and the photon flux `Fx`g`/`Fy`g`/`Fz`g`
-(an **M1 moment** field, so `nvarrt = 4·nGroups`). Mera reads it with **`getrt`**, exactly
+photon group, a photon number density (`:Np1` for group 1) and the photon flux (`:Fx1`, `:Fy1`, `:Fz1`),
+an **M1 moment** field with `nvarrt = 4·nGroups`. Mera reads it with **`getrt`**, exactly
 like `gethydro`.
 
 **The whole tutorial is one pipeline:** `getinfo → getrt / gethydro → getvar → projection`.
@@ -178,8 +178,8 @@ the **ionization thresholds** of H and He, so each band ionizes a species:
 
 | group | band [eV] | ionizes (threshold) |
 |---|---|---|
-| 1 | 13.6, 24.59 | H I → H II (13.6 eV) |
-| 2 | 24.59, 54.42 | He I → He II (24.59 eV) |
+| 1 | 13.6 to 24.59 | H I → H II (13.6 eV) |
+| 2 | 24.59 to 54.42 | He I → He II (24.59 eV) |
 | 3 | > 54.42 | He II → He III (54.42 eV) |
 
 *These are the generic RAMSES-RT band definitions. This run is **pure hydrogen** (`X=1`, `Y=0`), so
@@ -235,9 +235,9 @@ col = projection(gas, :xHII, xrange=[0,6], yrange=[0,6],
                  center=[0.,0.,0.], range_unit=:kpc, verbose=false, show_progress=false)
 figure(figsize=(9,4))
 subplot(1,2,1); imshow(permutedims(slc.maps[:xHII]), origin="lower", cmap="cividis", vmin=0, vmax=1)
-title("xHII — thin slice at the source plane"); xlabel("x [pixel]"); ylabel("y [pixel]"); colorbar(label="xHII")
+title("xHII: thin slice at the source plane"); xlabel("x [pixel]"); ylabel("y [pixel]"); colorbar(label="xHII")
 subplot(1,2,2); pc = imshow(permutedims(col.maps[:xHII]), origin="lower", cmap="cividis")
-title("xHII — full-column average (diluted)"); xlabel("x [pixel]"); colorbar(pc, label="xHII (column avg)"); tight_layout();
+title("xHII: full-column average (diluted)"); xlabel("x [pixel]"); colorbar(pc, label="xHII (column avg)"); tight_layout();
 ```
 
 ## Ionization-state number densities
@@ -364,7 +364,7 @@ Two ways to physical units: **dedicated cgs symbols** (`:Np1_cgs`, `:Fmag1_cgs`,
 general `getvar(obj, :var, :unit)` route for plain quantities (as we used for radius in kpc). We lead
 with the radiation energy density, the photon density of each group times its mean photon energy,
 here a few `10⁻¹⁴ erg cm⁻³` at most. RAMSES-RT stores the photon density times the reduced light
-speed, `c̃·N`, so `:Np1_cgs` divides the stored `:Np1` by `c̃`: in this run it is a third of it.
+speed, `c̃·N`, so `:Np1_cgs` divides the stored `:Np1` by `c̃`: in this run it is about a third of it.
 
 ```julia
 @show info.descriptor.rt[:group_egy]
@@ -414,7 +414,7 @@ r_I  = R_S * (1 - exp(-t / t_rec))^(1/3)                      # time-dependent I
 | `getvar(gas, [:n_HII,:n_HI,:n_e])` | ionization-state densities [cm⁻³] |
 | `getvar(rt, :Gamma_HI)`, `:photoheating_HI` | photoionization / photoheating rate |
 | `getvar(gas, :recomb_rate)` | case-B recombination rate [cm⁻³ s⁻¹] |
-| `getvar(rt, :ionization_balance, hydro_data=gas)` | radiation to gas coupling (Γ·n_HI − α·nₑ·n_HII) |
+| `getvar(rt, :ionization_balance, hydro_data=gas)` | radiation to gas coupling (`Γ·n_HI − α·n_e·n_HII`) |
 | `getvar(gas, :em_recomb)` | recombination-emission proxy `n_HII²` |
 | `getvar(gas, [:mu,:T],[…])` | μ per cell and the temperature that uses it [K] |
 | `getvar(rt, :Np1_cgs)`, `:rad_energy_density` | physical (cgs) photon density / energy density |

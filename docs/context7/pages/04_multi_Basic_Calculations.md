@@ -4,7 +4,7 @@
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `04_multi_Basic_Calculations.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/04_multi_Basic_Calculations.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-This comprehensive tutorial demonstrates essential computational methods for analyzing multi-physics simulation data using MERA.jl. Learn to calculate fundamental quantities, statistical measures, and derived properties across hydro, particle, and clump datasets with proper unit handling and weighting schemes.
+This comprehensive tutorial demonstrates essential computational methods for analyzing multi-physics simulation data using Mera.jl. Learn to calculate fundamental quantities, statistical measures, and derived properties across hydro, particle, and clump datasets with proper unit handling and weighting schemes.
 
 ## Learning Objectives
 
@@ -20,16 +20,17 @@ By the end of this tutorial, you will be able to:
 
 ## Technical Foundation
 
-### MERA Data Type Hierarchy
+### Data Type Hierarchy
 
-MERA organizes simulation data through a sophisticated type system that enables unified computational methods across different physics components:
+Mera gives each kind of simulation data its own type, and sorts the types into groups. A function written for a group works for every type in it:
 
 **Core Data Types:**
-- `ContainMassDataSetType` - Abstract supertype for mass-containing datasets
-- `HydroDataType` - Hydrodynamic data with fluid properties (density, velocity, pressure)
-- `PartDataType` - Particle data with discrete mass elements and positions
-- `ClumpDataType` - Clump catalog data
-- `HydroPartType` - Combined hydro-particle data for mixed-physics analysis
+- `ContainMassDataSetType` - The group of all data that have a mass: gas, particles, clumps and sinks
+- `HydroPartType` - The group of gas and particle data
+- `HydroDataType` - Gas cells with density, velocity and pressure
+- `PartDataType` - Particles with mass, position and velocity
+- `ClumpDataType` - Clump catalogue
+
 **Unified Interface Benefits:**
 - **Consistent function signatures** - Same functions work across all data types
 - **Automatic unit handling** - Built-in scaling between code and physical units
@@ -44,13 +45,13 @@ MERA organizes simulation data through a sophisticated type system that enables 
 - `bulk_velocity(data, unit)` - Mass-weighted average velocity calculation
 - `angmom(data; center, range_unit, radius, mask)` returns the net angular-momentum vector;
   `angmom([gas, stars, dm])` adds several components
-- `average_mweighted(data, var, unit)` - General mass-weighted averaging
+- `average_mweighted(data, var)` - Mass-weighted mean of any variable, in code units
 
 **Statistical Analysis Functions:**
 - `wstat(values, weights)` - Comprehensive weighted statistical analysis
 - `getvar(data, vars, units)` - Variable extraction with unit conversion
-- `getpositions(data, unit, center)` - Position extraction with coordinate transformation
-- `getextent(data, unit, center)` - Domain boundary calculation
+- `getpositions(data, unit; center)` - Positions relative to a center
+- `getextent(data, unit; center)` - Boundaries of the region that was read
 
 ### Unit System Architecture
 
@@ -67,11 +68,11 @@ MERA organizes simulation data through a sophisticated type system that enables 
 
 **Conversion Hierarchy:**
 ```julia
-# Manual scaling (explicit)
-result_physical = result_code * info.scale.unit
+# By hand: the result in code units times the scaling factor
+msum(gas) * info.scale.Msol
 
-# Automatic scaling (recommended)
-result_physical = function(data, :unit)
+# Recommended: name the unit in the call
+msum(gas, :Msol)
 ```
 
 ### Weighting Schemes
@@ -96,7 +97,7 @@ result_physical = function(data, :unit)
 ```julia
 # Basic mass calculations
 msum(gas, :Msol)                    # Total gas mass
-msum([gas, particles], :Msol)       # Combined mass
+msum(gas, :Msol) + msum(particles, :Msol)  # Combined mass
 
 # Center-of-mass calculations
 com(gas, :kpc)                      # Gas center-of-mass
@@ -141,7 +142,7 @@ clumps    = getclumps(info);
 
 ### Unit Conversion System
 
-MERA provides comprehensive unit conversion capabilities through the `info.scale` object, which contains conversion factors between code units and physical units. Understanding this system is crucial for accurate scientific analysis.
+Mera provides comprehensive unit conversion capabilities through the `info.scale` object, which contains conversion factors between code units and physical units. Understanding this system is crucial for accurate scientific analysis.
 
 **Core Conversion Principles:**
 - **Code units** - Internal simulation units optimized for numerical stability
@@ -157,12 +158,12 @@ viewfields(info.scale)
 
 ## Total Mass Calculations
 
-Mass calculations form the foundation of astrophysical analysis, providing essential information about the distribution of matter across different simulation components. MERA's `msum()` function offers sophisticated mass calculation capabilities with automatic unit conversion and support for multi-physics datasets.
+Mass calculations form the foundation of astrophysical analysis, providing essential information about the distribution of matter across different simulation components. Mera's `msum()` function offers sophisticated mass calculation capabilities with automatic unit conversion and support for multi-physics datasets.
 
 ### Key Features:
 - **Universal data type support** - Works with hydro, particle, and clump data
 - **Automatic unit conversion** - Built-in scaling to physical units
-- **Multi-dataset combinations** - Joint mass calculations across data types
+- **Selections** - With a `mask`, the mass of a part of the data
 - **Precision handling** - Optimized algorithms for numerical accuracy
 
 ### Physical Basis:
@@ -172,7 +173,7 @@ Mass calculations form the foundation of astrophysical analysis, providing essen
 
 ### Basic Mass Calculation
 
-The `msum()` function calculates the total mass of data assigned to any MERA object. For hydrodynamic data, mass is derived from density and cell-size (level) of all elements, while particle data uses direct mass summation.
+The `msum()` function calculates the total mass of data assigned to any Mera object. For hydrodynamic data, mass is derived from density and cell-size (level) of all elements, while particle data uses direct mass summation.
 
 **Manual Unit Conversion:**
 The traditional approach requires manual scaling using `info.scale.Msol` (or equivalent):
@@ -192,10 +193,10 @@ methods(msum)
 
 ```julia
 # 2 methods for generic function "msum" from Mera:
- [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:66
- [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:70
+ [1] msum(dataobject::ContainMassDataSetType; unit, mask)
+     @ src/functions/basic_calc.jl:34
+ [2] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
+     @ src/functions/basic_calc.jl:38
 ```
 
 ## Center-Of-Mass
@@ -227,14 +228,14 @@ methods(center_of_mass)
 
 ```julia
 # 4 methods for generic function "center_of_mass" from Mera:
- [1] center_of_mass(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:277
- [2] center_of_mass(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:281
+ [1] center_of_mass(dataobject::ContainMassDataSetType; unit, mask, periodic)
+     @ src/functions/basic_calc.jl:100
+ [2] center_of_mass(dataobjects::AbstractVector{<:ContainMassDataSetType}; unit, mask)
+     @ src/functions/basic_calc.jl:113
  [3] center_of_mass(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
-     @ src/functions/basic_calc.jl:185
- [4] center_of_mass(dataobject::ContainMassDataSetType; unit, mask, periodic)
-     @ src/functions/basic_calc.jl:189
+     @ src/functions/basic_calc.jl:129
+ [4] center_of_mass(dataobjects::AbstractVector{<:ContainMassDataSetType}, unit::Symbol; mask)
+     @ src/functions/basic_calc.jl:131
 ```
 
 ```julia
@@ -244,15 +245,9 @@ methods(com)
 **Available methods for `com`:**
 
 ```julia
-# 4 methods for generic function "com" from Mera:
- [1] com(dataobject::Vector{HydroPartType}, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:291
- [2] com(dataobject::Vector{HydroPartType}; unit, mask)
-     @ src/functions/basic_calc.jl:295
- [3] com(dataobject::ContainMassDataSetType, unit::Symbol; mask, periodic)
-     @ src/functions/basic_calc.jl:210
- [4] com(dataobject::ContainMassDataSetType; unit, mask, periodic)
-     @ src/functions/basic_calc.jl:214
+# 1 method for generic function "com" from Mera:
+ [1] com(dataobject::Union{ContainMassDataSetType, AbstractVector{<:ContainMassDataSetType}}, args...; kwargs...)
+     @ src/functions/basic_calc.jl:140
 ```
 
 ## Bulk Velocity
@@ -271,10 +266,10 @@ methods(bulk_velocity)
 
 ```julia
 # 2 methods for generic function "bulk_velocity" from Mera:
- [1] bulk_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:448
- [2] bulk_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:453
+ [1] bulk_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
+     @ src/functions/basic_calc.jl:196
+ [2] bulk_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
+     @ src/functions/basic_calc.jl:210
 ```
 
 ```julia
@@ -284,15 +279,13 @@ methods(average_velocity)
 **Available methods for `average_velocity`:**
 
 ```julia
-# 2 methods for generic function "average_velocity" from Mera:
- [1] average_velocity(dataobject::ContainMassDataSetType, unit::Symbol; weighting, mask)
-     @ src/functions/basic_calc.jl:468
- [2] average_velocity(dataobject::ContainMassDataSetType; unit, weighting, mask)
-     @ src/functions/basic_calc.jl:472
+# 1 method for generic function "average_velocity" from Mera:
+ [1] average_velocity(dataobject::ContainMassDataSetType, args...; kwargs...)
+     @ src/functions/basic_calc.jl:219
 ```
 
 ## Mass Weighted Average
-The functions `center_of_mass` and `bulk_velocity` use the function `average_mweighted` (average_mass-weighted) in the backend which can be feeded with any kind of variable that is pre-defined for the `getvar()` function or exists in the datatable. See the defined method and at getvar() below:
+The functions `center_of_mass` and `bulk_velocity` use the function `average_mweighted` (average_mass-weighted) internally. It takes every variable that `getvar()` knows (see below) or that is a column of the data table. Its methods:
 
 ```julia
 methods( average_mweighted )
@@ -303,10 +296,8 @@ methods( average_mweighted )
 ```julia
 # 1 method for generic function "average_mweighted" from Mera:
  [1] average_mweighted(dataobject::ContainMassDataSetType, var::Symbol; mask)
-     @ src/functions/basic_calc.jl:333
+     @ src/functions/basic_calc.jl:161
 ```
-
-<a id="Statistics"></a>
 
 ## Get Predefined Quantities
 Here, we only show the examples with the hydro-data:
@@ -326,7 +317,7 @@ getvar()
 ### Get a Single Quantity
 In the following example, we calculate the mass for each cell of the hydro data.
 - The output is a 1dim array in code units by default (mass1).
-- Each element/cell can be scaled to Msol units by the elementwise multiplikation **gas.scale.Msol** (mass2).
+- Each element/cell can be scaled to Msol units by the elementwise multiplication with **gas.scale.Msol** (mass2).
 - The `getvar` function supports intrinsic scaling to a selected unit (mass3).
 - The selected unit does not need a keyword argument if the following order is maintained: dataobject, variable, unit
 
@@ -358,10 +349,10 @@ methods(msum)
 
 ```julia
 # 2 methods for generic function "msum" from Mera:
- [1] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
-     @ src/functions/basic_calc.jl:66
- [2] msum(dataobject::ContainMassDataSetType; unit, mask)
-     @ src/functions/basic_calc.jl:70
+ [1] msum(dataobject::ContainMassDataSetType; unit, mask)
+     @ src/functions/basic_calc.jl:34
+ [2] msum(dataobject::ContainMassDataSetType, unit::Symbol; mask)
+     @ src/functions/basic_calc.jl:38
 ```
 
 ### Get Multiple Quantities
@@ -373,7 +364,7 @@ Get several quantities with one function call by passing an array containing the
 quantities = getvar(gas, [:mass, :ekin])
 ```
 
-The units for each quantity can by passed as an array to the keyword argument "units" (plural, compare with single quantitiy call above) by preserving the order of the vars argument:
+The units for each quantity can be passed as an array to the keyword argument "units" (plural, compare with the call for a single quantity above), in the order of the vars argument:
 
 ```julia
 # units (plural) takes one unit per requested quantity
@@ -439,7 +430,7 @@ Use the box center notation for individual dimensions, here x,z. The keyword `ce
 quantities = getvar(gas, [:mass, :r_cylinder, :v], units=[:Msol, :kpc, :km_s], center=[:bc, 24., :bc], center_unit=:kpc)
 ```
 
-## Create Costum Quantities
+## Create Custom Quantities
 
 **Example1:** Represent the positions of the data as the radius for a disk, centred in the simulation box (cylindrical coordinates):
 
@@ -471,8 +462,7 @@ see <https://juliadb.juliadata.org/stable/>
 using Mera.IndexedTables
 ```
 
-Example: Get the mass for each gas cell:
-m_i  = ρ_i * cell_volume_i = ρ_i * (boxlen / 2^level)^3
+Example: get the mass of each gas cell, `m_i = ρ_i * cell_volume_i = ρ_i * (boxlen / 2^level)^3`:
 
 #### Version 1
 Use the `select` function and calculate the mass for each cell:
@@ -506,15 +496,15 @@ Comparison of the results:
 
 ## Statistical Analysis
 
-Statistical analysis provides essential insights into the distribution and characteristics of simulation data. MERA's `wstat` function offers comprehensive statistical calculations with support for both unweighted and mass-weighted analysis across all data types.
+Statistical analysis provides essential insights into the distribution and characteristics of simulation data. Mera's `wstat` function takes a vector of values, for example from `getvar`, and returns its statistics, with or without weights.
 
 ### Key Features
 
-- **Comprehensive Statistics**: Mean, median, standard deviation, min/max, quartiles, and more
+- **Comprehensive Statistics**: Mean, median, standard deviation, skewness, kurtosis, min/max
 - **Weighted Analysis**: Mass-weighted, volume-weighted, or custom weighting schemes
 - **Multi-Physics Support**: Consistent interface across hydro, particle, and clump data
 - **Memory Efficient**: Optimized calculations for large datasets
-- **Physical Units**: Automatic unit conversion for all statistical quantities
+- **Physical Units**: The results are in the unit of the values you pass
 
 ### Statistical Quantities Available
 
@@ -522,18 +512,17 @@ The `wstat` function returns a structured object containing:
 - **mean**: Arithmetic or weighted mean
 - **median**: 50th percentile value
 - **std**: Standard deviation
+- **skewness/kurtosis**: Asymmetry and tails of the distribution
 - **min/max**: Extreme values
-- **q25/q75**: 25th and 75th percentiles
-- **count**: Number of data points
 
 ### Quick Reference
 
 ```julia
 # Unweighted statistics
-stats = wstat(getvar(data, :variable, :unit))
+stats = wstat(getvar(gas, :vx, :km_s))
 
 # Weighted statistics
-stats = wstat(getvar(data, :variable, :unit), weight=getvar(data, :mass))
+stats = wstat(getvar(gas, :vx, :km_s), weight=getvar(gas, :mass))
 
 # Access results
 ```
@@ -616,7 +605,7 @@ Get the extent relative to a given center:
 getextent(gas, center=[:boxcenter])
 ```
 
-Get simulation time in code unit oder physical unit
+Get the simulation time in code units or in a physical unit:
 
 ```julia
 gettime(info)
@@ -632,7 +621,7 @@ gettime(gas, :Myr)
 
 ## Summary
 
-This tutorial demonstrated MERA's powerful capabilities for basic calculations and statistical analysis across multi-physics simulation data. The unified interface enables seamless analysis of hydro, particle, and clump data with consistent syntax and automatic unit handling.
+This tutorial demonstrated Mera's powerful capabilities for basic calculations and statistical analysis across multi-physics simulation data. The unified interface enables seamless analysis of hydro, particle, and clump data with consistent syntax and automatic unit handling.
 
 ### Key Takeaways
 

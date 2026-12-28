@@ -222,6 +222,8 @@ appended to the message:
 
 ```julia
 notifyme(msg="Directory listing:", capture_output=`ls -la`)
+
+using InteractiveUtils        # for `versioninfo` in a script; the REPL loads it by itself
 notifyme(msg="Status:", capture_output=() -> versioninfo())
 ```
 

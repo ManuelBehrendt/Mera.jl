@@ -991,13 +991,13 @@ See also [`createscales!`](@ref), [`createconstants`](@ref), [`getunit`](@ref).
 
 ### `createscales!`
 
-**Create an object with predefined scale factors from code to pysical units**
-
 ```julia
-function createscales!(dataobject::InfoType)
-
-return ScalesType003
+createscales!(info::InfoType) -> InfoType
 ```
+
+Write the factors from code units to physical units into `info.scale`, computed from the units of the run in `info`, and return `info`.
+
+See also [`createscales`](@ref).
 
 ### `setcomposition!`
 
@@ -1265,9 +1265,9 @@ namelist(object::InfoType)
 namelist(object::Dict{Any,Any})
 ```
 
-Pretty-print the RAMSES namelist content stored in `object`.
+Print the parameters that a simulation was started with, as stored in `info.namelist_content`.
 
-For an `InfoType`, the namelist is read from the simulation's `namelist.txt` and stored in `object.namelist_content`.  Each namelist block header and its parameters are printed to stdout, in alphabetical order.
+For RAMSES they come from the file `namelist.txt` of the output. Its groups and the parameters in them are printed in alphabetical order. Parameters that stand outside a group come first.
 
 **Examples**
 
@@ -1345,14 +1345,13 @@ Generate an overview table showing the distribution of cells/particles across AM
 **Examples**
 
 ```julia
-
 # Basic AMR overview for hydro data
-
-gas = gethydro(info, verbose=false) table = amroverview(gas)
+gas = gethydro(info, verbose=false)
+table = amroverview(gas)
 
 # Silent processing
-
 table = amroverview(gas, verbose=false)
+```
 
 ```julia
 amroverview(dataobject::GravDataType; verbose::Bool=true)
@@ -1484,24 +1483,31 @@ All panels use [`getvar`](@ref) (physical units, derived fields) and are compute
 
 ### `viewmodule`
 
-**Get a list of all exported Mera types and functions:**
-
 ```julia
-function viewmodule(modulename::Module)
+viewmodule(modulename::Module) -> Vector{Symbol}
 ```
 
-Returns the names, as a `Vector{Symbol}`.
+Print all types and functions that a module exports, for Mera `viewmodule(Mera)`, and return their names.
 
 ### `humanize`
 
-**Convert a value to human-readable astrophysical units and round to ndigits**
+```julia
+humanize(value::Float64, scale, ndigits::Int, quantity::String) -> (value, unit)
+humanize(value::Float64, ndigits::Int, "memory") -> (value, unit)
+```
 
-(pass the value in code units and the quantity specification (length, time) )
+Convert a value to a unit in which it is easy to read, and round it to `ndigits` digits.
+
+`value` is a length or a time in code units, `quantity` says which of them it is, `"length"` or `"time"`, and `scale` is `info.scale`. The second form takes a number of bytes.
+
+**Examples**
 
 ```julia
-function humanize(value::Float64, scale::ScalesType003, ndigits::Int, quantity::String)
+julia> humanize(0.5, gas.scale, 2, "length")       # with a code unit of 1 kpc
+(500.0, "pc")
 
-return value, value_unit
+julia> humanize(3.2e9, 1, "memory")
+(3.0, "GB")
 ```
 
 ### `usedmemory`
@@ -1540,9 +1546,11 @@ value, unit = usedmemory(1048576, false)  # Returns (1.0, "MB")
 
 ### `createpath`
 
-```julia  createpath(output::Real, path::String; namelist::String="")
+```julia
+createpath(output::Real, path::String; namelist::String="") -> FileNamesType
+```
 
-return  FileNamesType  ```
+The names of all files of a RAMSES output, with their folder. `namelist` names the namelist file if it is not in the output folder.
 
 ### `getextent`
 
@@ -1948,7 +1956,7 @@ quicklook(output; path=".", budget=10_000_000, read=true, res=256, lmax=nothing,
 
 When a particle file is present, the budget includes the stellar and dark-matter mass and the current star-formation rate (10/100 Myr windows + lifetime mean, see [`sfr_snapshot`](@ref)); these are exact even when the hydro read is coarse. Returns a [`QuickLookResult`](@ref); figure/summary data is in `.maps`, `.phase`, `.budget`.
 
-For radial density profiles and any other composable cards, use [`report`](@ref), the composable form of this first look: `report(output)` runs a default card trio (map, phase, **radial profile**), and you can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot / JLD2 / file.
+For radial density profiles and any other composable cards, use [`report`](@ref), the composable form of this first look: `report(output)` runs four default cards (map, phase, **radial profile**, star formation), and you can add/replace cards (projections, phases, profiles, SFR, scalars, …) and render to ascii / plot / JLD2 / file.
 
 Not a replacement for [`getinfo`](@ref). With `read=false` the two report much the same header facts, but `getinfo` returns the `InfoType` that `gethydro`, `getparticles` and the other readers require, so it is what a script calls. `quicklook` returns a `QuickLookResult` and is what you call on a directory you have not seen before.
 
@@ -2548,7 +2556,10 @@ disc  = filterdata(gas, InRange(:r_cylinder, 0, 15; unit=:kpc), center=[:bc])
 
 `center`, `center_unit` and `vcenter` are passed straight to [`getvar`](@ref) and default to its defaults, which means a radius is measured from the box corner and a velocity-derived quantity is in the box frame. Give them whenever the condition names a quantity that depends on where the object is, or on how fast it moves:
 
-```julia filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about the box centre filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
+```julia
+filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about the box centre
+filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
+```
 
 ### `getmask`
 
@@ -2909,8 +2920,8 @@ return InfoType
 
   * **`output`:** timestep number
   * **`path`:** the path to the output JLD2 file relative to the current folder or absolute path
-  * **`fname`:** "output*"-> filename = "output****.jld2" by default, can be changed to "myname***.jld2"
-  * **`verbose:`:** informations are printed on the screen by default
+  * **`fname`:** the file is called `output_*****.jld2` by default; `fname="myname"` looks for `myname*****.jld2`
+  * **`verbose`:** the overview is printed by default; `verbose=false` prints nothing
 
 **Examples**
 
@@ -3326,7 +3337,7 @@ This function coordinates the entire conversion process including:
 **Performance Tuning Parameters**
 
   * `requested_threads`: Desired number of conversion threads (default: all available)
-  * `safety_margin`: Memory usage threshold as decimal 0.0-1.0 (default: 0.8 = 80%)
+  * `safety_margin`: the part of the memory that may be in use, 0 to 1 (default: 0.8, i.e. 80%). A lower value warns earlier and starts fewer threads
   * `min_threads`: Minimum thread count even under resource constraints (default: 1)
   * `max_threads`: Maximum thread count regardless of system capacity (default: 64)
 
@@ -3334,12 +3345,12 @@ This function coordinates the entire conversion process including:
 
   * `skip_existing`: Skip files that already exist in output directory (default: true)
   * `show_confirmation`: Display user confirmation prompt before starting (default: true)
-  * `compress`: Compression codec for the output files, matching `savedata`'s API (default: `nothing` → `LZ4FrameCompressor()`). Pass `false` to write uncompressed files, or a specific codec instance (`LZ4FrameCompressor()`, `ZlibCompressor()`, `Bzip2Compressor()`) for finer control.
+  * `compress`: the compression of the new files, as in `savedata`: LZ4 by default, `false` for none. LZ4 also replaces `ZlibCompressor()` and `Bzip2Compressor()`, with a warning.
   * `sidecar`: also write `<file>.meta.json` next to each converted file, as `savedata` does: the data types it holds, the provenance of the snapshot, the environment, and the file it was converted from (default: `true`). The global switch [`sidecar`](@ref) overrides it.
 
 **Safety Margin System**
 
-The safety_margin parameter is now actively used throughout the process:
+The converter looks at the memory during the whole process:
 
 **Pre-Conversion Phase**
 
@@ -3382,11 +3393,18 @@ The function handles errors gracefully:
 
 **Example Usage**
 
-Basic conversion with default safety settings: results = batch*convert*mera("/data/old", "/data/new", 100, 200)
+```julia
+# the default settings
+results = batch_convert_mera("/data/old", "/data/new", 100, 200)
 
-Conservative conversion for large files: results = batch*convert*mera("/data/old", "/data/new", 100, 200; requested*threads=4, safety*margin=0.9)
+# large files: few threads and an early warning
+results = batch_convert_mera("/data/old", "/data/new", 100, 200;
+                             requested_threads=2, safety_margin=0.6)
 
-High-performance conversion with monitoring: results = batch*convert*mera("/data/old", "/data/new", 100, 200; requested*threads=16, safety*margin=0.7, skip_existing=false)
+# a machine with much free memory; existing files are written again
+results = batch_convert_mera("/data/old", "/data/new", 100, 200;
+                             requested_threads=16, safety_margin=0.9, skip_existing=false)
+```
 
 ### `interactive_mera_converter`
 
@@ -3440,15 +3458,18 @@ This function provides a user-friendly interface that:
 
   * `input_dir`: Source directory containing old JLD2 files
   * `output_dir`: Destination directory for converted files
-  * `safety_margin`: Memory usage threshold (default: 0.8 = 80%)
+  * `safety_margin`: the part of the memory that may be in use (default: 0.8, i.e. 80%)
   * `min_threads`: Minimum thread count (default: 1)
   * `max_threads`: Maximum thread count (default: 64)
 
 **Example Usage**
 
-Basic interactive mode interactive*mera*converter("/data/old", "/data/new")
+```julia
+interactive_mera_converter("/data/old", "/data/new")
 
-Conservative interactive mode for large files interactive*mera*converter("/data/old", "/data/new"; safety*margin=0.9, max*threads=8)
+# large files: few threads and an early warning
+interactive_mera_converter("/data/old", "/data/new"; safety_margin=0.6, max_threads=4)
+```
 
 ### `optimize_mera_io`
 
@@ -4278,28 +4299,28 @@ Every value can also come from an environment variable (`MERA_EMAIL_TO`, `MERA_Z
 
 Output Capture (optional):
 
-  * capture_output: Can be a Cmd, Function, or String to capture terminal/function output
+  * `capture_output`: a command, a function or a text whose output is captured
   * The captured output will be appended to your message
 
 File Attachments (optional):
 
-  * image_path: Single image file to attach
-  * attachments: Vector of file paths to attach (multiple files)
-  * attachment_folder: Path to folder - all image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
-  * file*pattern: Regular expression for the files of attachment*folder, if you want others than the images
-  * max*attachments: Maximum number of files to attach when using attachment*folder (default: 10)
-  * max*file*size: Maximum file size in bytes for non-image attachments (default: 25*000*000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits – typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
+  * `image_path`: Single image file to attach
+  * `attachments`: Vector of file paths to attach (multiple files)
+  * `attachment_folder`: Path to a folder, all its image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
+  * `file_pattern`: Regular expression for the files of `attachment_folder`, if you want others than the images
+  * `max_attachments`: Maximum number of files to attach when using `attachment_folder` (default: 10)
+  * `max_file_size`: Maximum file size in bytes for non-image attachments (default: `25_000_000` ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits, typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
 
 Time Tracking (optional):
 
-  * start_time: Start time for execution tracking (use time() or now())
-  * include_timing: Boolean to include automatic timing information (default: false)
-  * timing_details: Include the memory allocated, the GC time and the GC pauses of this session
+  * `start_time`: Start time for execution tracking (use `time()` or `now()`)
+  * `include_timing`: Boolean to include automatic timing information (default: false)
+  * `timing_details`: Include the memory allocated, the GC time and the GC pauses of this session
 
 Exception Handling (optional):
 
-  * exception_context: Exception object to include stack trace and error details
-  * include*stacktrace: Boolean to include full stack trace (default: true when exception*context provided)
+  * `exception_context`: Exception object to include stack trace and error details
+  * `include_stacktrace`: Boolean to include the full stack trace (default: true, when `exception_context` is given)
 
 ```julia
 julia> notifyme()
@@ -4401,11 +4422,11 @@ Convenience function that automatically tracks execution time of a code block an
 
 **Parameters:**
 
-  * task_name: Description of the task being timed
-  * code_block: Function or code to execute and time
-  * zulip_channel: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
-  * zulip_topic: Zulip topic for notification (default: "Execution Times")
-  * include_details: Include detailed performance metrics (default: false)
+  * `task_name`: Description of the task being timed
+  * `code_block`: Function or code to execute and time
+  * `zulip_channel`: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
+  * `zulip_topic`: Zulip topic for notification (default: "Execution Times")
+  * `include_details`: Include detailed performance metrics (default: false)
 
 **Examples:**
 
@@ -4439,12 +4460,12 @@ Convenience function for common research workflows where you want to share multi
 
 **Parameters:**
 
-  * msg: Message to send
-  * source: Folder with the files to attach, or a list of files
-  * file_pattern: Regular expression for the files of the folder (default: images only)
-  * max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
-  * zulip_channel: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
-  * zulip_topic: Zulip topic name (default: "Analysis Results")
+  * `msg`: Message to send
+  * `source`: Folder with the files to attach, or a list of files
+  * `file_pattern`: Regular expression for the files of the folder (default: images only)
+  * `max_files`: Maximum number of files of the folder to attach, the newest ones (default: 10)
+  * `zulip_channel`: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
+  * `zulip_topic`: Zulip topic name (default: "Analysis Results")
 
 **Examples:**
 
@@ -4472,14 +4493,14 @@ Creates a progress tracker that automatically sends notifications at specified t
 
 **Parameters:**
 
-  * total_items: Total number of items to process
-  * time_interval: Send notification every N seconds (default: 300 = 5 minutes)
-  * progress_interval: Send notification every N% progress (default: 10%)
-  * task_name: Name of the task for notifications
-  * zulip_channel: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
-  * zulip_topic: Zulip topic (default: "Task Progress")
+  * `total_items`: Total number of items to process
+  * `time_interval`: Send notification every N seconds (default: 300 = 5 minutes)
+  * `progress_interval`: Send notification every N% progress (default: 10%)
+  * `task_name`: Name of the task for notifications
+  * `zulip_channel`: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
+  * `zulip_topic`: Zulip topic (default: "Task Progress")
 
-**Returns:** ProgressTracker object with update!() method
+**Returns:** a `Dict` with the state of the work, for `update_progress!` and `complete_progress!`
 
 **Examples:**
 
@@ -4505,9 +4526,9 @@ complete_progress!(tracker)
 
 **Parameters:**
 
-  * tracker: Progress tracker created by create*progress*tracker()
-  * current_item: Current item number being processed
-  * custom_message: Optional custom message for this update
+  * `tracker`: Progress tracker made by `create_progress_tracker()`
+  * `current_item`: Current item number being processed
+  * `custom_message`: Optional custom message for this update
 
 **Examples:**
 
@@ -4552,9 +4573,9 @@ Thread-safe function to update progress bar with current file information. Uses 
 
 **Parameters:**
 
-  * tracker: Progress tracker to complete
-  * final_message: Optional final message
-  * include_summary: Include full execution summary (default: true)
+  * `tracker`: Progress tracker to complete
+  * `final_message`: Optional final message
+  * `include_summary`: Include full execution summary (default: true)
 
 **Examples:**
 
@@ -4574,11 +4595,11 @@ Wraps risky code with automatic exception notification including full context.
 
 **Parameters:**
 
-  * code_block: Function to execute with exception handling
-  * task_description: Description of what the code is doing
-  * zulip_channel: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
-  * zulip_topic: Topic for error notifications (default: "Exception Reports")
-  * include_context: Include system context in error report (default: true)
+  * `code_block`: Function to execute with exception handling
+  * `task_description`: Description of what the code is doing
+  * `zulip_channel`: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
+  * `zulip_topic`: Topic for error notifications (default: "Exception Reports")
+  * `include_context`: Include system context in error report (default: true)
 
 **Examples:**
 
@@ -4680,7 +4701,8 @@ Returns a copy of `m` with the maps, `extent`, `cextent` and `ratio` of the `ref
 ```julia
 rotation_sequence(dataobject, var, [unit]; sweep=:azimuth, angles,
                   axis=:angmom, inclination=0, fov=nothing, fov_unit=:standard,
-                  aperture=:circle, parallel_frames=false, center=[:bc], res=256, <projection kwargs>)
+                  aperture=:circle, parallel_frames=false, max_threads=Threads.nthreads(),
+                  center=[:bc], res=256, <projection kwargs>)
     -> Vector{AMRMapsType}
 ```
 
@@ -4691,7 +4713,7 @@ Because the off-axis camera is **orthographic** (parallel rays, observer at infi
   * `aperture=:circle` (default): the sphere shows as a **circular aperture**; the rectangular frame's corners (beyond radius `fov`) are empty.
   * `aperture=:square`: a slightly larger sphere (radius `√2·fov`, enclosing the `±fov` square at every angle) is selected and each frame cropped to that square → a **full rectangular frame** with no circular aperture and no data dropped inside it.
 
-**Threading.** By default each frame's `projection` multithreads internally and the frames run sequentially. With `parallel_frames=true` the **frames** run concurrently (`Threads.@threads`) and each projection is single-threaded: this fills all cores when there are ≳ `nthreads()` frames and is typically ~1.5–2× faster for an orbit movie (it runs that many projections at once, so it uses proportionally more transient memory; results are identical to round-off).
+**Threading.** By default the frames are made one after the other, each with `max_threads` threads. With `parallel_frames=true`, `max_threads` **frames** are made at the same time, each on one thread. With 4 threads this halves the time of an orbit movie of particles or of some million cells. For tens of millions of cells it gains little, because one projection already uses all threads well. It needs the memory of that many projections at once. The results are the same up to round-off.
 
 Returns a `Vector` of map objects, one per angle, ready to montage or animate.
 
@@ -4766,6 +4788,7 @@ Keywords pass straight through, so off-axis works the same way:
 The full object is bound as `proj`, so the extent, units and everything else stay reachable:
 
 ```julia
+using CairoMakie
 heatmap(proj.extent[1:2], proj.extent[3:4], sd)
 ```
 
@@ -4792,6 +4815,8 @@ Pass the same `direction` you gave `projection`. A projection does not record wh
 **Off-axis projections are not supported and are refused.** Rolling only works because a whole-pixel shift of an axis-aligned map is the same thing as translating the box by a lattice vector. An off-axis camera plane is tilted with respect to the box, so no shift of its pixels corresponds to a periodic translation, and the result would be wrong rather than merely approximate.
 
 ```julia
+using CairoMakie
+
 p = projection(gas, :sd, :Msol_pc2)
 q = periodic_recenter(p, center=[0., 0., 0.])   # the blast at the origin, made whole
 heatmap(q.extent[1:2], q.extent[3:4], q.maps[:sd])
@@ -4811,6 +4836,8 @@ volumerender(gas, quantity; look=nothing, supersample=:auto, <look keywords>, <v
 Volume rendering of one quantity: every cell gets a colour and an opacity from its value, and the line of sight is composited front to back, so dense gas in front hides what is behind it.
 
 ```julia
+using CairoMakie                       # for `save`
+
 img = volumerender(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), colormap=:inferno,
                    tau_unit_length=[100, :pc], inclination=70, axis=:angmom,
                    center=[:bc], range_unit=:kpc, pxsize=[50, :pc])
@@ -4874,6 +4901,8 @@ Render a turning sequence with one fixed look and one fixed frame, ready for a m
 Like [`rotation_sequence`](@ref) it selects a **sphere** around `center`, so every frame shares the same field of view, every frame has the same size, and the object does not appear to zoom. The look is resolved once from the first angle (or taken from `look=`), so colours and opacity do not flicker. `aperture=:circle` shows the sphere as a disc with empty corners; `aperture=:square` fills the square of ±`fov`.
 
 ```julia
+using CairoMakie                       # for `save`
+
 frames = volumeorbit(gas, :rho; unit=:nH, angles=0:2:358, inclination=70,
                      center=[:bc], fov=20, fov_unit=:kpc, pxsize=[80, :pc])
 mkpath("frames")
@@ -4883,7 +4912,7 @@ end
 moviefromframes("frames", "orbit.gif"; fps=25)
 ```
 
-`sweep` is `:azimuth`, `:inclination` or `:position_angle`. `parallel_frames=true` renders frames concurrently with one thread each, which fills the cores when there are many frames and uses more memory.
+`sweep` is `:azimuth`, `:inclination` or `:position_angle`. `parallel_frames=true` renders `max_threads` frames at the same time, each on one thread. That can save time when there are many frames, and it needs more memory.
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once for all frames. `supersample`, `verbose` and `max_threads` work as in [`volumerender`](@ref); other keywords go to the view.
 
@@ -4909,6 +4938,8 @@ Each keyframe is a named tuple; anything you leave out keeps its previous value:
 Angles and centres are interpolated in a straight line, the field of view geometrically (so a zoom runs at a constant rate), and `smooth=true` eases each segment in and out. `loop=true` returns to the first keyframe at the end, for a movie that repeats without a jump. `axis=:angmom` takes the spin axis of the gas in the first frame and keeps it for the whole path.
 
 ```julia
+using CairoMakie                       # for `save`
+
 frames = volumepath(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), tau_unit_length=[300, :pc],
     keyframes = [(inclination=0,  azimuth=0,   fov=20),      # face on, wide
                  (inclination=80, azimuth=180, fov=20),      # tilt and turn
@@ -4924,7 +4955,7 @@ moviefromframes("frames", "path.gif"; fps=30)
 
 The camera is orthographic: it looks at the object from outside and cannot fly through it. For a camera inside the gas you need a perspective renderer.
 
-The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first keyframe. `res` is the number of pixels across every frame. `aperture=:square` fills the frame, `:circle` leaves its corners empty. `supersample`, `verbose` and `max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders frames concurrently with one thread each.
+The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref), resolved once from the first keyframe. `res` is the number of pixels across every frame. `aperture=:square` fills the frame, `:circle` leaves its corners empty. `supersample`, `verbose` and `max_threads` work as in [`volumerender`](@ref), and `parallel_frames=true` renders `max_threads` frames at the same time, each on one thread.
 
 For a plain turn around an object use [`volumeorbit`](@ref), which needs no keyframes.
 
@@ -5025,7 +5056,7 @@ Project cells onto a map, along a box axis or along any line of sight.
 
 Map grid:
 
-  * `pxsize = [value, unit]`: the size of a pixel, e.g. `[50, :pc]`; the preferred way to set the resolution. The pixel is `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
+  * `pxsize = [value, unit]`: the size of a pixel, e.g. `[50, :pc]`; the preferred way to set the resolution. `:standard` counts in code units, not in fractions of the box. The pixel is `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
   * `res`: the number of pixels across the **whole box**, so a window of a tenth of the box gives a tenth of `res` pixels. Default `2^lmax`.
   * `lmax = data.lmax`: sets the default `res`; it does not coarsen the data.
 
@@ -5049,7 +5080,7 @@ Off-axis frame:
   * `fov`, `fov_unit = :standard`, `aperture = :circle`: a frame of half-width `fov` fixed in the camera plane, the same at every angle; `aperture=:square` fills the rectangle, and `fov=[wx, wy]` makes it rectangular.
   * `depth`, `depth_unit = :standard`: keep a slab of this half-thickness along the line of sight, about `center` (without one, about the middle of the box or of the ranges).
   * `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
-  * `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels; `:exact` is the reference, `:cic` and `:ngp` are fast previews.
+  * `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels; `:exact` is the reference. `:cic` and `:ngp` place a cell by its centre only, which leaves holes once the pixels are finer than the cells.
 
 Averaging:
 
@@ -5107,7 +5138,7 @@ Project particles onto a map, along a box axis or along any line of sight.
 The keywords of the grid method above apply, for the map grid, the region, the view, `fov` and the output, with these differences:
 
   * `binning::Symbol = :cic`: in an off-axis view a particle is shared among the four nearest pixels (`:cic`) or counted in one (`:ngp`); `:overlap` and `:exact` fall back to `:cic`. In a view along a box axis each particle counts in the pixel it lies in.
-  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position and weight the mean with that column; `:volume` needs particles that have one. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also works for collisionless particles with a `:subfind_hsml` column.
+  * `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its position and weight the mean with that column; `:volume` needs particles that have one. For gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of sight through the nearest cell, with `nlos` samples. `:sph` also smooths stars, dark matter and tracers: over the length in their `:subfind_hsml` column, or else over the distance to their neighbours (`sph_neighbours`).
   * `sph_kernel = :auto`: the kernel of `:sph`, a name (`:cubic`, the M4 spline of GADGET-2/3, `:quintic`, `:wendland2`, `:wendland4`, `:wendland6`) or an [`SPHKernel`](@ref), also one you define. `:auto` takes the kernel the run recorded (GADGET-4 writes it in its Config) and `:cubic` otherwise. Each particle is spread as the column through its kernel along the line of sight. Every kernel has the same support, so a stored smoothing length keeps its meaning, and the map keeps the mass with any of them.
   * `sph_scale::Real = 1.0`: multiplies every smoothing length, whatever its source (`:hsml`, `:volume`, `:subfind_hsml` or the neighbours): above 1 a smoother map, below 1 a sharper one.
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
@@ -5293,7 +5324,7 @@ clumpfind(obj::HydroPartType, finder::AbstractFinder; pos_unit=:kpc, mass_unit=:
           max_threads=Threads.nthreads()) -> ClumpCatalog
 ```
 
-**3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM), positions in `pos_unit`, mass in `mass_unit`.
+**3D structure finder** driven by any [`AbstractFinder`](@ref) `finder` value (one of the seven: [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref), [`PersistenceFinder`](@ref); it carries the field/threshold/linking-length and selects the algorithm). Per clump it returns member count, `mass`, centre of mass `com`, `peak` field value and `peak_pos`, and `radius` (max member distance from the COM). All lengths are in `pos_unit`, those returned and the linking length of the finder; masses are in `mass_unit`. For a run without units use `pos_unit=:standard, mass_unit=:standard`, which are code units.
 
   * `boundedness=true` adds per-clump energetics (cgs): `e_kin` (COM-frame kinetic), `e_therm` (thermal motion of the gas, 3/2·p·V), `e_mag` (magnetic, 0 without a magnetic field), `e_grav` (binding energy), `alpha_vir = 2·e_kin/|e_grav|`, and a `bound` flag (`e_kin + e_therm + e_mag < |e_grav|`). `bound_only=true` does the same and keeps only the self-bound clumps. The potential is set by `egrav`: `:approx` ⇒ `3/5·GM²/R` (biased, fast); `:direct` ⇒ exact pairwise sum up to `direct_max` members; `:tree` ⇒ Barnes–Hut octree, **O(N log N)**, accurate at any N (Barnes & Hut 1986). `softening` (in `pos_unit`) softens the kernel `1/√(r²+ε²)`.
   * `iterative_unbinding=true` runs SUBFIND-style unbinding (Springel+2001): members with positive total energy in the bulk-velocity frame are stripped iteratively until convergence, so each clump's reported membership/mass is its self-bound subset. Implies the boundedness analysis.
@@ -5814,6 +5845,8 @@ AbstractFinder
 
 Supertype of the seven 3D structure-finding algorithms passed to [`clumpfind`](@ref): [`ThresholdFoF`](@ref), [`DensityWatershed`](@ref), [`Dendrogram`](@ref), [`GraphSegFinder`](@ref), [`HDBSCANFinder`](@ref), [`PhaseSpaceFoF`](@ref) and [`PersistenceFinder`](@ref). A finder is a typed parameter bundle (field, threshold, linking length, neighbour backend) that implements `_label(finder, points)`; extend it by adding a new subtype and `_label` method.
 
+The threshold counts in `threshold_unit`, code units by default. The linking length has no unit of its own: it counts in the `pos_unit` of [`clumpfind`](@ref), which is `:kpc` by default.
+
 ### `AbstractRegion`
 
 ```julia
@@ -5960,7 +5993,7 @@ Mutable Struct: Contains the collected information about grid
 HDBSCANFinder(field=:rho; threshold, linking_length, threshold_unit=:standard, min_cluster_size=5, min_samples=min_cluster_size, backend=CellLinkedList)
 ```
 
-Density-adaptive finder, a self-contained HDBSCAN* (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in any stable cluster are labelled noise (dropped). `linking_length` only bounds the neighbour search (set it generously).
+Density-adaptive finder, a self-contained `HDBSCAN*` (Campello+2013; McInnes+2017): core distances from the `min_samples`-nearest neighbours define a mutual-reachability metric whose minimum spanning tree is condensed into a cluster hierarchy, and the most stable clusters (each with ≥ `min_cluster_size` members) are extracted. Finds clumps across a wide density range with almost no tuning; points not in any stable cluster are labelled noise (dropped). `linking_length` only bounds the neighbour search (set it generously).
 
 ### `Histogram2DMapType`
 
@@ -6277,7 +6310,9 @@ Returns a `CombinedCard`, to pass to [`report`](@ref).
 calibrate!(output; path=".", budget=200_000) -> CostModel
 ```
 
-Actively calibrate the cost model for this machine/output by running a tiny report (one coarse level + small projection/phase/profile/scalar) and learning the timing coefficients. The report runs twice, and only the second run counts: the first one includes the time to compile. A few seconds, once. (The model also self-calibrates passively after every real [`report`](@ref).)
+Actively calibrate the cost model for this machine/output by running a small report (projection, phase, profile, scalar) and learning the timing coefficients. It runs on two levels, one with at most `budget` cells and one with at most ten times as many, so that the time to open the files and the time to read the cells can be told apart. A first run is not counted, because it includes the time to compile. A few seconds, once. (The model also self-calibrates passively after every real [`report`](@ref).)
+
+No estimate can know whether the files are already in the memory of the system. The first read of new data can take several times as long as the next one.
 
 `verbose=true` prints the report runs and the calibrated correction.
 
@@ -6370,7 +6405,7 @@ Return a new plan trimmed to an estimated wall-time of `target_s` seconds: first
 estimate(plan::ReportPlan) -> NamedTuple
 ```
 
-Zero-I/O runtime estimate for a [`ReportPlan`]: returns `(per_card, read_s, compute_s, total_s, level, cells, sampled, calibrated)` where `per_card` is a vector of `(label, kind, datatype, cells, seconds)`. Absolute times are advisory until the cost model is [`calibrate!`](@ref)d (`calibrated=false` ⇒ treat as ±2×).
+Zero-I/O runtime estimate for a [`ReportPlan`]: returns `(per_card, read_s, compute_s, total_s, level, cells, sampled, calibrated)` where `per_card` is a vector of `(label, kind, datatype, cells, seconds)`. Absolute times are advisory until the cost model is [`calibrate!`](@ref)d (`calibrated=false`: a rough guess, made on another machine).
 
 ### `field_dependencies`
 
@@ -6518,7 +6553,7 @@ Per the supplied region it returns the mass-weighted aggregate:
   * `sigma_r`,`sigma_phi`,`sigma_z` (the `components` order), `sigma_turb_3d = √(Σσ_i²)`, `sigma_turb_1d = √(Σσ_i²/n)`;
   * with `thermal=true`: `sigma_thermal = √(k_B⟨T⟩/(μ m_H))`, `sigma_total = √(sigma_turb_1d²+sigma_thermal²)`;
   * `mach = sigma_turb_1d/⟨c_s⟩`, `anisotropy = sigma_z/σ_in-plane` (for a 3-component triplet, z last);
-  * `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of σ*total / Mach / anisotropy at `quantiles` (`sigma*total*q`,`mach*q`,`anisotropy*q`): the physical region-to-region scatter, suitable as error bars. Only patches with ≥`min*cells*per*patch` cells enter the percentiles.
+  * `n_cell`, `n_eff` (Kish), `n_patch`, and the patch-to-patch weighted percentiles of `sigma_total`, `mach` and `anisotropy` at `quantiles` (`sigma_total_q`, `mach_q`, `anisotropy_q`): the physical region-to-region scatter, suitable as error bars. Only patches with ≥ `min_cells_per_patch` cells enter the percentiles.
 
 `mu` is the tracer mean molecular weight in H-atom masses (`2.33` molecular, `1.0` atomic, `0.6` ionized).
 
@@ -6750,7 +6785,7 @@ velocitydispersion(dataobject; rvar=:r_cylinder, components=(:vr_cylinder,:vϕ_c
                    thermal=false, mu=:auto, Tvar=:T_rt) -> NamedTuple
 ```
 
-**Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard deviation of each velocity `component`, the *rest-frame* dispersion (about the per-bin mean, so net rotation/streaming does NOT inflate it), plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean. The default cylindrical triplet gives σ*R / σ*φ / σ*z (use `(:vr*sphere,:vθ*sphere,:vϕ*sphere)`for the spherical decomposition). Each σ is exactly the`std`of [`profile`](@ref) on that component. This is a convenience wrapper; see the profiles tutorial for the manual recipe.
+**Radial velocity-dispersion profile.** Bins by `rvar` and returns the per-bin weighted standard deviation of each velocity `component`, the *rest-frame* dispersion (about the per-bin mean, so net rotation/streaming does NOT inflate it), plus the total σ = √(σ₁²+σ₂²+σ₃²) and each component's mean. The default cylindrical triplet gives `σ_R`, `σ_ϕ` and `σ_z` (use `(:vr_sphere,:vθ_sphere,:vϕ_sphere)` for the spherical decomposition). Each σ is exactly the `std` of [`profile`](@ref) on that component. This is a convenience wrapper; see the profiles tutorial for the manual recipe.
 
 Returns `x` (bin centres), `edges`, `count`, `sigma` (total), `sigma_components` (`nbins × n`) and `mean_components` (`nbins × n`) with the `components` order, and `neff` (Kish, small ⇒ noisy σ).
 

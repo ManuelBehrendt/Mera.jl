@@ -356,8 +356,8 @@ merge [`StructureTree`](@ref), the level at which leaves join into branches and 
 (Rosolowsky & Leroy 2008):
 
 ```julia
-cat  = clumpfind(gas, Dendrogram(:rho; threshold=1e2, threshold_unit=:nH,
-                                 linking_length=0.5, min_delta=0.3); hierarchy=true)
+cat  = clumpfind(gas, Mera.Dendrogram(:rho; threshold=1e2, threshold_unit=:nH,
+                                      linking_length=0.5, min_delta=0.3); hierarchy=true)
 tree = cat.tree
 length(Mera.leaves(tree))               # finest structures (= the catalog clumps)
 r = Mera.roots(tree)[1]                  # a top-level structure
@@ -369,7 +369,7 @@ r.n_subtree                              # members in the whole subtree
 
 Two further finders handle variable-density fields without a single hard threshold:
 
-* [`HDBSCANFinder`](@ref), a self-contained HDBSCAN\\* (Campello+2013; McInnes+2017): core distances
+* [`HDBSCANFinder`](@ref), a self-contained `HDBSCAN*` (Campello+2013; McInnes+2017): core distances
   define a mutual-reachability metric whose MST is condensed into a cluster hierarchy, and the most
   *stable* clusters (≥ `min_cluster_size`) are extracted. Near parameter-free; points outside any
   stable cluster are labelled noise (dropped).
@@ -452,7 +452,7 @@ hierarchy from the surrounding driver:
    ~O(N·α(N)) and relabels roots to dense ids `1…k`. FoF, graph-segmentation, phase-space FoF and
    HDBSCAN's spanning tree all reuse it.
 3. **Finder layer.** Each [`AbstractFinder`](@ref) value type implements `_label(finder, points) →
-   (labels, k)` — the *only* algorithm-specific code. The `clumpfind` driver applies the threshold
+   (labels, k)`, the *only* algorithm-specific code. The `clumpfind` driver applies the threshold
    pre-cut, runs `_label`, then computes per-clump statistics, boundedness, deblending and the optional
    hierarchy identically for every finder.
 

@@ -135,15 +135,16 @@ delete_field(:vmag2)                # remove it (delete_field(name; datatypes=:a
 ```
 
 `list_fields(kind; builtin=true)` is the quickest way to discover what you can ask `getvar` for on a
-given data type, it returns the dependency-registry built-ins together with any fields you registered.
-It covers most but not every built-in quantity (a few specialised fields are computed directly in
-`getvar`); for the complete human-readable catalogue call `getvar()` with no arguments.
+given data type. It returns the derived fields of Mera together with the fields you registered.
+Some fields depend on the run, such as the photon groups and the ionization fractions of a run with
+radiation. `list_fields(data)` with a loaded object names them as well, and `getvar()` without
+arguments prints a catalogue of everything.
 
 The **default** (`builtin=false`) lists only the fields *you* registered, so it starts empty and grows
 as you `add_field` (and shrinks again on `delete_field`):
 
 ```julia
-list_fields(:hydro)                 # builtin=false (default): custom fields only — none yet
+list_fields(:hydro)                 # builtin=false (default): only your own fields, none yet
 ```
 
 ```julia

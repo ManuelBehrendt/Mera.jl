@@ -38,14 +38,14 @@ export_vtk(data, "output_prefix",
 ```
 
 ### Key Parameters
-- **`scalars`** - Array of scalar field symbols: `[:rho, :T, :P]`
+- **`scalars`** - Array of scalar field symbols: `[:rho, :T, :p]`
 - **`scalars_unit`** - Corresponding units: `[:nH, :K, :Pa]`
 - **`scalars_log10`** - Apply log₁₀ transformation: `true/false`
 - **`vector`** - Vector components: `[:vx, :vy, :vz]`
-- **`vector_unit`** - Vector units: `:km_s, :m_s, :pc_Myr`
+- **`vector_unit`** - Vector units: `:km_s, :m_s, :cm_s`
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
 - **`lmax`** - Maximum AMR level for export
-- **`max_cells`** - Cell count limit (prioritizes high-density regions)
+- **`max_cells`** - Limit for the number of averaged cells at `lmax`; above it, those that cover the most fine cells stay
 - **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
 ### File Output Types
@@ -56,7 +56,7 @@ export_vtk(data, "output_prefix",
 ### Common Scalar Variables
 - **`:rho`** - Gas density (use with `:nH` for number density)
 - **`:T`** - Temperature (use with `:K` for Kelvin)
-- **`:P`** - Gas pressure
+- **`:p`** - Gas pressure (use with `:Pa` or `:Ba`)
 - **`:cs`** - Sound speed
 - **`:metallicity`** - Metal abundance
 
@@ -105,7 +105,7 @@ readdir("output01")
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open 0600_galaxy_scalar.vtm to load the data of all levels
 ```
 
 ### Export Maximum Number of Cells
@@ -123,7 +123,7 @@ export_vtk(
     positions_unit=:kpc,       # cell positions in kpc (useful in Paraview for region selection)
 
     lmax=10,
-    max_cells=100_000          # (caps output if exceeded, prioritizing denser regions)
+    max_cells=100_000          # (above it, the cells that cover the most fine cells stay)
 );
 ```
 
@@ -132,7 +132,7 @@ readdir("output03")
 ```
 
 ```julia
-# => in Paraview open the vtm file to load all level data
+# => in Paraview open 0600_galaxy_scalar.vtm to load the data of all levels
 ```
 
 ## Export Scalars and Vector
@@ -163,10 +163,9 @@ readdir("output04")
 
 ```julia
 # => in Paraview open
-# - the vtm file to load all level data
-# - open "0350_galaxy_scalar.vtm" to load multi-level scalar data
-# - open  "0350_galaxy_vector.vtm"to load mjulti-level vector data
-# - or open both vtm files together
+# - "0600_galaxy_scalar.vtm" for the scalars of all levels
+# - "0600_galaxy_vector.vtm" for the vectors of all levels
+# - or both vtm files together
 ```
 
 ## Visualisation in Paraview
@@ -208,7 +207,7 @@ readdir("output05")
 
 **Choose a suitable colormap**
 
-**Select value range, opazity and visualize data histogram**
+**Select value range, opacity and visualize data histogram**
 
 **Change orientation, value range**
 

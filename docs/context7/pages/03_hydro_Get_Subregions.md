@@ -951,7 +951,7 @@ cut keeps the inside part of each cut cell and the centre test keeps or drops th
 p3 = proj(disc;       direction=:x, yrange=[-14, 14], zrange=[-4, 4], pxsize=[0.1, :kpc])
 p4 = proj(disc_whole; direction=:x, yrange=[-14, 14], zrange=[-4, 4], pxsize=[0.1, :kpc])
 
-# The two maps differ by 0.06 % in mass: far too little to see against a six-decade
+# The two maps differ by 0.05 % in mass: far too little to see against a six-decade
 # colour scale. Subtracting them puts the disagreement where it actually lives.
 dif  = p3.maps[:sd] .- p4.maps[:sd]
 vals = sort!(abs.(filter(isfinite, vec(dif))))
@@ -1350,9 +1350,9 @@ fig
 ```
 
 The crosses mark the sites the *particles* chose; the holes are where the *gas* was cut. The
-three spheres hold a few per cent of the disc volume but a much larger share of its mass,
-because star clusters sit on the densest gas. Two more shapes close the gallery: a **plate cut
-into bows** by four corner spheres, and a **filament tube**, three tilted cylinders joined along
+three spheres fill only 1.5 % of the disc volume but hold 30 % of its gas mass, because star
+clusters sit on the densest gas. Two more shapes close the gallery: a **plate cut
+into bows** by four corner spheres, and a **filament tube**, two tilted cylinders joined along
 a path, the shape you would use to follow an accretion stream or a piece of a spiral arm:
 
 ```julia
@@ -1379,7 +1379,7 @@ pfl = proj(fil;  xrange=[-11, 9], yrange=[-6, 8], pxsize=[0.05, :kpc])
 fig = Figure(size=(920, 440))
 ax1 = Axis(fig[1, 1], title="plate \\ four corner spheres: bows")
 show_sd!(ax1, pbw, (-8, 8, -8, 8))
-ax2 = Axis(fig[1, 2], title="filament tube: three stitched tilted cylinders")
+ax2 = Axis(fig[1, 2], title="filament tube: two stitched tilted cylinders")
 show_sd!(ax2, pfl, (-11, 9, -6, 8))
 lines!(ax2, [w[1] for w in waypoints], [w[2] for w in waypoints];
        color=:cyan, linewidth=1, linestyle=:dash)

@@ -1,3 +1,4 @@
+# API Reference
 
 *MERA.jl's comprehensive API for high-performance astrophysical data analysis and computational workflows*
 

@@ -46,9 +46,9 @@ q0 = quicklook(output; path=path, read=false);
 ```
 
 Note what is already known: the box size, the AMR level range and therefore the finest cell, the
-time or redshift, the number of CPU domains, and the particle census by family. The cell count is
-*not* there, because RAMSES does not record a leaf-cell total in the header; `grid_info.ngrid_current`
-is not it. Cells are reported only after a read.
+number of cells in all levels, the time or redshift, the number of CPU domains, and the particle
+census by family. RAMSES does not write the number of cells anywhere. Mera works it out from the
+number of grids per level, which stands at the start of the AMR file.
 
 The `ncpu` line is the number to look at before a big read. It is the count of per-CPU files Mera
 will have to open, and on large runs it dominates everything else.
@@ -210,8 +210,8 @@ it, which is the point.
 Here is the part worth understanding before you wait ten minutes for something.
 
 A budgeted read cuts how many **cells** come out of each file. It does not cut how many **files**
-get opened. Mera still walks every CPU domain, and on a run with thousands of them that fixed
-per-file cost is most of the wall clock.
+get opened. Mera still walks every CPU domain, and on a run with thousands of them this fixed
+cost per file can be most of the waiting time, above all on a slow or shared disk.
 
 What does cut the file count is a **spatial range**. RAMSES orders its domains along a Hilbert
 curve, so a sub-box maps to a contiguous set of CPU files and Mera opens only those. It reports
@@ -240,7 +240,7 @@ choose them, and it comes with a cost model.
 plan = ReportPlan(output; path=path,
                   cards = [ProjectionCard(:hydro, :sd; unit=:Msol_pc2, direction=:z),
                            PhaseCard(:hydro, :rho, :T; weight=:mass, xunit=:nH, yunit=:K)])
-preview(plan)
+preview(plan);
 ```
 
 `preview` prints what the plan will do and what it is expected to cost. The estimate comes from a
@@ -249,24 +249,32 @@ model of the form
 The first term is the per-file cost, scaled by the number of CPU domains, which is why the
 estimate reacts to a run with thousands of files rather than only to its cell count.
 
-Those coefficients start from defaults measured on another machine, so treat an uncalibrated
-estimate as within a factor of two. `calibrate!` runs one tiny report and fits them to *your*
-disk:
+The coefficients start from values measured on a laptop, so on your machine the first estimate is
+only a rough guess. `calibrate!` runs a small report on two levels and fits both terms to your
+machine. No estimate can know whether the files are already in memory, so the first read of new data
+can take several times as long:
 
 ```julia
-calibrate!(output; path=path)
+calibrate!(output; path=path);
 ```
 
 ```julia
-# same plan, now with coefficients measured on this machine
-estimate(plan)
+# the same plan, now with coefficients measured on this machine
+e = estimate(plan)
+```
+
+Now run the plan. It prints a text dashboard and returns the cards, with the time that each part took:
+
+```julia
+rep = report(plan)
 ```
 
 If the estimate is larger than you want to wait, `downsample` reduces the plan to fit a target
-time, and tells you what it gave up.
+time. It lowers the level that is read first, and then the number of pixels and bins. `preview`
+shows what is left:
 
 ```julia
-downsample(plan, 20.0)
+preview(downsample(plan, 1.0));      # at most about one second
 ```
 
 ## Which one do I want?

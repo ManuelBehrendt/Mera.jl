@@ -24,7 +24,7 @@ automatically across RAMSES versions:
 - **With a `hydro_file_descriptor.txt`** (post-2019 and 2025 outputs) Mera reads the variable names
   directly and maps them to its canonical symbols (`density→:rho`, `velocity_*→:vx/:vy/:vz`,
   `pressure→:p` at its true index, `B_*_{left,right}→:b*_{left,right}`).
-- **Without a descriptor** (older outputs) Mera uses the community heuristic (matching `yt`): a 3-D run
+- **Without a descriptor** (older outputs) Mera goes by the number of variables: a 3-D run
   with `nvar ≥ 11` is treated as MHD (the constrained-transport module adds the three `B_right`
   components). A short `@info` line is printed when this heuristic is applied.
 

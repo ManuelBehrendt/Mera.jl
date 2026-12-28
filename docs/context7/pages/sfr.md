@@ -47,14 +47,20 @@ t, s = sfr(parts; tbinsize=20.0)     # t = left bin edges [Myr], s = SFR [M☉/y
 
 ### SN mass-loss correction
 
-A star older than `t_sn_delay` Myr (default 5) has already returned a fraction `eta_sn` of its mass to
-the gas, so the mass stored today is smaller than the mass that formed. Rescaling by `1/(1-eta_sn)`
-recovers the birth mass.
+A star gives the fraction `eta_sn` of its mass back to the gas when its supernovae explode, so the
+mass stored today is smaller than the mass that formed. Dividing by `1-eta_sn` gives the birth mass.
 
-RAMSES writes that fraction into its namelist and `getinfo` reads it into `info.part_info.eta_sn`, so
-the default `eta_sn=:auto` uses the run's own value. Give a number to override it, or `eta_sn=0` to
-integrate the current mass exactly as stored. It is ignored, with a warning, when an initial-mass
-column is in use, since that is already the birth mass.
+Mera takes both numbers from the namelist, which RAMSES stores with the output:
+
+- `eta_sn=:auto` (the default) is the fraction that the run used, `info.part_info.eta_sn`.
+- `t_sn_delay=:auto` (the default) is the age at which the run lets a star explode: `t_sne`, or 10 Myr
+  if the namelist does not set it. With mass loading (`f_w` above 0) a star loses the mass at its
+  birth, so the age is 0.
+
+Stars of the initial conditions that were older than this age from the start never explode in the
+run, and they keep their mass. A number for either keyword replaces the value of the run, and
+`eta_sn=0` adds up the masses exactly as stored. If the run stores the initial mass of its stars, Mera
+uses that instead and ignores `eta_sn` with a warning.
 
 ```julia
 
@@ -82,7 +88,7 @@ snap2 = sfr_snapshot(parts; windows=[5.0, 10.0, 50.0, 100.0])
 
 `depletion_time(gas, SFR)` combines a gas region with an SFR estimate to return the gas depletion time
 `t_depl = M_gas/SFR`, the mass-weighted free-fall time `⟨t_ff⟩`, and the efficiency per free-fall time
-`ε_ff = SFR·⟨t_ff⟩/M_gas` (Krumholz to McKee). Mask to the star-forming gas to measure its efficiency.
+`ε_ff = SFR·⟨t_ff⟩/M_gas` (Krumholz & McKee 2005). Mask to the star-forming gas to measure its efficiency.
 
 ```julia
 sfr_now = snap.sfr[2]                                  # current SFR from the 10 Myr window [M☉/yr]

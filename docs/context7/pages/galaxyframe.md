@@ -95,14 +95,12 @@ fr     = face_on(gas)
 ```
 
 Two things move the answer, and the cell separates them. **What you sum over**: a whole-box L
-is dominated by whatever carries the most angular momentum times lever arm, usually the
+is dominated by the gas with the longest lever arms, usually the
 outskirts rather than the disc you meant. **What you measure about**: `center` is the origin of
 the lever arm, so the box centre and the centre of mass give different vectors. `face_on`
 defaults to the centre of mass, which is why its axis matches the third line and not the first.
 
-The angle is the number that decides whether any of this matters for you. A
-whole-box L is dominated by whatever carries the most angular momentum times lever arm, which is
-usually the outskirts rather than the disc you meant.
+The angle is the number that decides whether any of this matters for you.
 
 **The vector belongs to the object you measured.** Gas and stars each have their own, so
 `face_on(gas)` and `face_on(stars)` are two different cameras. To compare them, compute one

@@ -290,21 +290,23 @@ tells such pixels apart.
 
 ### How a rotated cell is shared among pixels: `binning`
 
-The default `:overlap` is already the accurate choice; use `:cic` or `:ngp` only for a fast
-preview. All four conserve the total; they differ in where they put it.
+The default `:overlap` is the right choice for nearly every map. All four conserve the total; they
+differ in where they put it. As long as the pixel is larger than the cells, `:ngp`, `:cic` and
+`:overlap` take the same time.
 
 | `binning` | use | method |
 |---|---|---|
-| `:overlap` | default | the cell footprint sampled with `ceil(cellsize/pixel)` points per axis, at most `nmax`; follows the AMR cells without moiré, and converges to `:exact` |
+| `:overlap` | default | the cell footprint sampled with `ceil(cellsize/pixel)` points per axis, at most `nmax`; follows the AMR cells without moiré, close to `:exact` with cell edges softened by about a pixel |
 | `:exact` | reference | the analytic column through the cube, integrated over each pixel |
-| `:cic` | preview | bilinear deposit of the cell centre; speckles or moiré on coarse cells |
-| `:ngp` | fastest | nearest-pixel deposit of the cell centre |
+| `:cic` | quick look at a zoomed view | bilinear deposit of the cell centre; speckles or moiré on coarse cells |
+| `:ngp` | counts of cells or stars | nearest-pixel deposit of the cell centre |
 
 Cells coarser than the `nmax` limit deposit each sub-cell as a footprint-sized top-hat, so they
-still cover the image without gaps. Raise `nmax` for fewer artefacts on very coarse cells (the
-cost grows as ``n_\mathrm{max}^3``). For point particles only `:cic` (the default) and `:ngp`
-apply; `:overlap` and `:exact` fall back to `:cic`. The deposits follow the nearest-grid-point
-and cloud-in-cell schemes of Hockney & Eastwood (1988), *Computer Simulation Using Particles*.
+still cover the image without gaps. There is rarely a reason to change `nmax`; the cost grows as
+``n_\mathrm{max}^3``. For the exact footprint of cells much larger than a pixel take `:exact`. For
+point particles only `:cic` (the default) and `:ngp` apply; `:overlap` and `:exact` fall back to
+`:cic`. The deposits follow the nearest-grid-point and cloud-in-cell schemes of Hockney & Eastwood
+(1988), *Computer Simulation Using Particles*.
 
 ## Line-of-sight maps
 
@@ -322,10 +324,10 @@ for an overlay or a ratio. With `aperture=:square` the two maps are already the 
 
 ```julia
 view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-gas   = projection(hydro, :sd, :Msol_pc2; view...)
-stars = projection(part,  :sd, :Msol_pc2; view...)
-s = matchframe(stars, gas)              # the star map on the gas frame
-ratio = s.maps[:sd] ./ gas.maps[:sd]
+mgas   = projection(gas,  :sd, :Msol_pc2; view...)
+mstars = projection(part, :sd, :Msol_pc2; view...)
+s = matchframe(mstars, mgas)            # the star map on the gas frame
+ratio = s.maps[:sd] ./ mgas.maps[:sd]
 ```
 
 ## Sequences, storage & export
@@ -343,7 +345,10 @@ savemap(p, "maps.jld2")     # all maps + units + geometry + provenance
 p2 = loadmap("maps.jld2")   # → AMRMapsType, ready to plot/re-project
 ```
 
-JLD2 files use the HDF5 container, but they store the Julia object rather than plain arrays and are LZ4-compressed by default, so `h5py` cannot reconstruct a map from one. Reload with Mera; to hand a map to Python, write the array out yourself or use `export_vtk`.
+JLD2 files use the HDF5 container, but they store the Julia object rather than plain arrays and are
+LZ4-compressed by default, so `h5py` cannot reconstruct a map from one. Reload it with Mera. For Python
+write the map with [`exportdata`](@ref), for example `exportdata(p, "map.h5")`, see
+[Exporting Data](../exporting_data.md).
 
 ## Camera kinematics (internal helpers)
 

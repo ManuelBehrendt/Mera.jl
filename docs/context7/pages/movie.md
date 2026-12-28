@@ -10,7 +10,7 @@ builds on the same machinery as [`timeseries`](@ref) (one snapshot resident at a
 RAM-safe) and the [`projection`](@ref) engine. Down a box axis the view is fixed by construction; off
 axis it is not, and `fov` is what makes it so (see below).
 
-This notebook runs on the `timeseries_sedov3d` test run (a 3-D Sedov blast, 13 outputs). All
+This notebook runs on the `timeseries_sedov3d` test run (a 3-D Sedov blast, 43 outputs). All
 file outputs are written to a temporary directory.
 
 !!! note "What you are looking at"
@@ -29,7 +29,8 @@ tmp  = mktempdir()
 
 # one column-density frame per output (numeric maps, no files written).
 # `outputs` picks a subset; leave it out and every output in the run is used.
-m = getmovie(run, :sd; outputs=1:36, res=256)
+# This small run is over in less than a second, so the times are wanted in seconds.
+m = getmovie(run, :sd; outputs=1:36, pxsize=[0.002, :cm], time_unit=:s)
 ```
 
 ## How it works (no scratch images)
@@ -41,12 +42,11 @@ write a folder of PNGs and stitch them, and it does *not* read existing image fi
    next, like `timeseries`), and `projection`s each into an in-memory 2-D numeric array
    (`Matrix{Float64}`). These accumulate in `m.frames`, no files are written.
 2. `savemovie` takes those numeric frames, applies the log/colormap/normalisation, and
-   writes a **single** animated GIF in one `FileIO.save` call (using the bundled
-   FileIO/Images, no extra package). No per-frame temp files.
+   writes a **single** animated GIF. That needs no extra package and no temporary files.
 
 The frames stay numeric, so you can post-process them or render them yourself. If you *do*
 want the individual images on disk, ask for them, `savemovie(...; save_frames="dir/")` writes
-each rendered frame as a PNG (see [Scratch frames](#Scratch-frames-—-keep-the-PNGs)), and
+each rendered frame as a PNG (see [Scratch frames](#Scratch-frames,-keep-the-PNGs)), and
 [`moviefromframes`](@ref) goes the other way, building a movie from images already on disk.
 
 ## Orientation: off-axis movies
@@ -108,12 +108,12 @@ override.
 
 ```julia
 # orbit, then step time: a turn at every snapshot
-orbit = getmovie(run, :sd; angles=0:120:240, fov=0.3, fov_unit=:standard,
-                 aperture=:square, inclination=50, res=64, verbose=false)
+orbit = getmovie(run, :sd; angles=0:120:240, fov=0.15, fov_unit=:cm,
+                 aperture=:square, inclination=50, pxsize=[0.005, :cm], verbose=false)
 
 # orbit while time passes: one frame per snapshot, at a moving angle
-turning = getmovie(run, :sd; sweep=(0, 180), fov=0.3, fov_unit=:standard,
-                   aperture=:square, inclination=50, res=64, verbose=false)
+turning = getmovie(run, :sd; sweep=(0, 180), fov=0.15, fov_unit=:cm,
+                   aperture=:square, inclination=50, pxsize=[0.005, :cm], verbose=false)
 ```
 
 The same call works on particles. The weighting differs between the two paths (particles take a
@@ -124,7 +124,7 @@ gravity-plus-particle series.
 
 ```julia
 prun = joinpath(MERA_EXAMPLES, "RAMSES-PUBLIC/sedov3d_grav_part")
-pm   = getmovie(prun, :sd; datatype=:particles, res=64, verbose=false)
+pm   = getmovie(prun, :sd; datatype=:particles, pxsize=[0.01, :cm], verbose=false)
 ```
 
 ## Save to a GIF
@@ -146,16 +146,15 @@ savemovie(m, gif2;
           log        = true,
           colorrange = :global,
           clip       = (0.0, 0.999),
-          tags       = :time,        # "t = … Myr" on each frame
+          tags       = :time,        # "t = … s" on each frame
           fps        = 8)
 ```
 
 - **`colorrange=:global`** (default) computes a single range over *all* frames, so the movie
   doesn't flicker as the peak grows. Use `:perframe` to stretch each frame independently, or
   pass an explicit `(lo, hi)` (in log space when `log=true`).
-- **`colormap`** is `:fire` or `:gray` out of the box (no colour-package dependency), or any
-  function mapping `t∈[0,1]` to an `(r, g, b)` tuple, e.g. plug in a `ColorSchemes`/Makie
-  colormap if you have one loaded.
+- **`colormap`** is `:fire`, `:gray`, the name of a colour map from ColorSchemes such as `:inferno`
+  or `:viridis`, or any function that turns `t∈[0,1]` into an `(r, g, b)` tuple.
 
 ## Tags: a timestamp or label on each frame
 
@@ -214,7 +213,7 @@ Set `save_frames` to a directory and `savemovie` also writes every rendered fram
 
 ```julia
 savemovie(m, "density.gif"; tags=:output, save_frames="frames/")
-# frames/frame_00001.png … frames/frame_00013.png
+# frames/frame_00001.png … frames/frame_00036.png
 ```
 
 ## Build a movie from existing images
@@ -236,7 +235,7 @@ framedir = joinpath(tmp, "frames"); mkpath(framedir)
 for (k, A) in enumerate(m.frames)
     f = Figure(size = (320, 300))
     ax = Axis(f[1,1]; aspect = DataAspect(),
-              title = "t = $(round(m.times[k], digits=3))")
+              title = "t = $(round(m.times[k], digits=3)) s")
     hidedecorations!(ax)
     heatmap!(ax, log10.(max.(A, 1e-30)); colormap = :inferno)
     save(joinpath(framedir, "frame_$(lpad(k,4,'0')).png"), f)
@@ -255,7 +254,7 @@ For the notebook output we show the last frame (the strongest shock) as one Cair
 A = m.frames[end]
 fig = Figure(size = (480, 440))
 ax  = Axis(fig[1,1]; aspect = DataAspect(),
-           title = "Sedov column density — output $(m.outputs[end])")
+           title = "Sedov column density, output $(m.outputs[end])")
 hidedecorations!(ax)
 hm = heatmap!(ax, log10.(max.(A, 1e-30)); colormap = :fire)
 Colorbar(fig[1,2], hm; label = "log10 Sigma")

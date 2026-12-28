@@ -198,13 +198,11 @@ the section above sets up.
 `wstat` is the general tool here, and takes any array with `weight` and `mask`. See
 [Basic Calculations](04_multi_Basic_Calculations.md).
 
-## Planned
+## Power spectra and structure functions
 
-Density/velocity **power spectra** and **structure functions** are planned as a follow-up;
-they need an FFT backend and will ship as a package extension (`using FFTW`), the same way
-a FITS exporter uses FITSIO. Many derived quantities are already available through
-[`getvar`](@ref), e.g. `:freefall_time`, `:jeanslength`/`:jeansmass`,
-`:virial_parameter_local`, the sound speed `:cs`, and the Mach numbers `:mach*`.
+Mera has no function for them. They need the data on a uniform grid, which
+[`covering_grid`](@ref) makes from a region of the simulation, see [Covering Grid](covering_grid.md).
+A package such as FFTW.jl then does the Fourier transform.
 
 ## See also
 

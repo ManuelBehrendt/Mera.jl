@@ -314,11 +314,11 @@ fig
 **What this density is.** With `weight=:mass`, `density` is the mass in a shell divided by the
 volume of the shell: the mean density of the shell. It is not a median, and not a mass-weighted
 mean. It matches the **volume-weighted** mean of the cell densities (section 4), which the left
-panel shows as open circles. The stars and the dark matter use the same call with `mask=`; their
-density is the particle mass in a shell divided by its volume. The grey shading is the gas cells:
-the shell density is a summary of a spread of more than five decades. The two differ slightly where the cells of a shell do not fill it
+panel shows as open circles. The two differ slightly where the cells of a shell do not fill it
 exactly, because a cell counts in the shell that holds its centre. The shells here are 1 kpc
-wide, no narrower than the smallest cells. Section 4 compares the enclosed mass of the gas, the
+wide, no narrower than the smallest cells. The stars and the dark matter use the same call with `mask=`; their
+density is the particle mass in a shell divided by its volume. The grey shading is the gas cells:
+the shell density is a summary of a spread of more than five decades. Section 4 compares the enclosed mass of the gas, the
 stars and the dark matter.
 
 ```julia
@@ -670,7 +670,7 @@ p.fields[:T].mean
 
 In a profile of a component, `mean` is the mean motion ⟨v⟩(R), and `std` is the velocity dispersion
 σ(R). σ is measured about the bin's own mean, so rotation does not add to it. Velocities are in the
-box frame. [`velocitydispersion`](@ref) returns σ_R, σ_ϕ, σ_z and the total σ in one call.
+box frame. [`velocitydispersion`](@ref) returns `σ_R`, `σ_ϕ`, `σ_z` and the total σ in one call.
 
 ```julia
 pv = profile(gas, :r_cylinder, :vϕ_cylinder; weight=:mass, unit=:km_s, nbins=20, xrange=(0,20),

@@ -1,10 +1,10 @@
 
-# Save/Convert/Load MERA-Files
+# Save/Convert/Load Mera Files
 
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `07_multi_Mera_Files.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/07_multi_Mera_Files.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-The RAMSES simulation data is stored in JLD2 file format and can be accessed from these files. Our high-resolution galaxy simulations, run on over 5,000 cores, show that using compressed Mera files greatly decreases storage requirements and accelerates data loading compared to standard RAMSES files. Refer to the Benchmarks section.
+Mera stores simulation data in compressed files of the JLD2 format, the Mera files, and loads them again. For our galaxy simulations with high resolution, run on more than 5,000 cores, they take much less disk space than the RAMSES output and load faster. The timings on this page show it for one run.
 
 ## Quick Reference
 
@@ -38,8 +38,8 @@ infodata(output_num, "jld2_path", :hydro)           # Data type info
 - `:append` - Add data types to existing file (safe for additional data)
 
 ### Data Types
-- `:hydro` - Gas density, velocity, pressure, temperature
-- `:particles` - Stellar/DM particles: position, velocity, mass, age
+- `:hydro` - Gas density, velocity, pressure and the further variables of the run
+- `:particles` - Stars, dark matter and tracers: position, velocity, mass, birth time
 - `:gravity` - Gravitational potential and force fields
 - `:clumps` - Structure identification data
 - `:rt` - Radiative-transfer photon densities and fluxes
@@ -71,9 +71,9 @@ The running number is taken from the original RAMSES outputs.
 savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The hydro data was not written into the file to prevent overwriting existing files.
-
-The following argument is mandatory: **fmode=:write** </div>
+!!! note
+    Nothing was written. Without `fmode`, `savedata` only shows what it would store, so an existing
+    file is safe. `fmode=:write` writes the file:
 
 ```julia
 savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:write);
@@ -91,7 +91,9 @@ savedata(part, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:append);
 savedata(grav, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:append);
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> It is not possible to exchange stored data; only writing into a new file or appending is supported. </div>
+!!! note
+    Data in a file cannot be replaced. `fmode=:write` writes a new file, `fmode=:append` adds another
+    data type to it.
 
 ## Overview of Stored Data
 
@@ -108,13 +110,13 @@ vd = viewdata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", showfull=true)
 ```
 
 ## Get Info
-The following function **infodata** is comparable to **getinfo()** used for the RAMSES files and loads detailed information about the simulation output:
+`infodata` is the counterpart of `getinfo` for Mera files. It loads the information about the simulation output:
 
 ```julia
 info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
-In this case, it loaded the **InfoDataType** from the **hydro** data. Choose a different stored **datatype** to get the info from:
+Here it took the `InfoType` that is stored with the hydro data. Name another data type to take it from there:
 
 ```julia
 info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
@@ -152,7 +154,7 @@ gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro,
 ```
 
 ## Convert RAMSES Output Into JLD2
-Existing AMR, hydro, gravity, particle, and clump data is sequentially stored in a JLD2 file. The individual loading/writing processes are timed, and the memory usage is returned in a dictionary:
+`convertdata` reads every data type of an output (hydro, gravity, particles, clumps, RT and sinks) and stores them one after the other in one file. It returns the times and the memory of each step in a dictionary:
 
 ### Full Data
 
@@ -181,7 +183,10 @@ cvd["TimerOutputs"]["writing"]
 @time part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The reading from JLD2 files is multiple times faster than from the original RAMSES files. </div>
+!!! note
+    Compare these times with the reading times above. Here the gas comes from the Mera file about four times
+    faster than from the RAMSES output, and the particles about ten times faster. All files were already in
+    the memory of the system. From a slow disk, the smaller size of the Mera file counts as well.
 
 #### Used Memory
 
@@ -189,7 +194,8 @@ cvd["TimerOutputs"]["writing"]
 cvd["size"]
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The compressed JLD2 file takes a significantly smaller disk space than the original RAMSES folder.</div>
+!!! note
+    The compressed Mera file takes much less disk space than the original RAMSES folder.
 
 ```julia
 factor = cvd["size"]["folder"][1] / cvd["size"]["ondisc"][1]
@@ -224,15 +230,11 @@ asserts on every snapshot of a public fixture.
 
 ## Compression
 
-Mera files are LZ4-compressed. This build runs on JLD2 0.6, whose compression is provided by
-JLD2Lz4, **LZ4 is the only codec available**. Passing `compress=true` (or leaving it out)
-gives you LZ4; passing `compress=false` writes uncompressed.
+Mera files are compressed with LZ4, the only method that Mera offers. `compress=false` writes a file without compression.
 
-!!! note "Other compressors are accepted but substituted"
-    For backwards compatibility, `ZlibCompressor` and `Bzip2Compressor` are still accepted as
-    arguments, but Mera warns and writes LZ4 instead, so do not choose one expecting a
-    smaller file. The cells below demonstrate exactly that: watch for the warning in the
-    output.
+!!! note "Other compressors"
+    Scripts for older versions may pass `ZlibCompressor()` or `Bzip2Compressor()`. Mera accepts both, but
+    writes LZ4 instead and prints a warning. The file does not become smaller with them.
 
 | Argument | What you get |
 |---|---|
@@ -241,25 +243,12 @@ gives you LZ4; passing `compress=false` writes uncompressed.
 | `ZlibCompressor()` / `Bzip2Compressor()` | accepted, but **substituted with LZ4** and a warning |
 | any other JLD2-accepted filter | passed through to JLD2 unchanged |
 
-Passing a compressor Mera cannot use shows what happens, the call succeeds, the file is
-written, and the warning tells you the codec was swapped:
+A compressor that Mera cannot use does not stop the call. The file is written with LZ4, and a warning says so:
 
 ```julia
 using Mera.CodecZlib
-cvd = convertdata(300, [:hydro, :particles], compress=ZlibCompressor(),
-                  path="$MERA_EXAMPLES/RAMSES/mw_L10",
-                  fpath="$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
-```
-
-```julia
 savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/",
             fmode=:write, compress=ZlibCompressor());
-```
-
-Get more information about the parameters of the compressor:
-
-```julia
-?ZlibCompressor
 ```
 
 ## Comments
