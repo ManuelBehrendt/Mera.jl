@@ -12,7 +12,7 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.13.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.13.1 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
 illustrations. Everything below holds for Mera 1.13. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
@@ -187,8 +187,9 @@ not the exact `msum(subregion(gas, reg))`.
     clumpfind(gas, :rho; threshold=1e2, threshold_unit=:nH, linking_length=0.2)   # 7 finders
     timeseries(...)                                         # one snapshot in memory at a time
 
-Use `pxsize=[value, :unit]` rather than `res=`. `:sd`, `:vlos` and `:σlos` are not in `getvar`:
-they need a camera, so they exist in `projection` (and `:vlos` in `volumerender`).
+Use `pxsize=[value, :unit]` rather than `res=`; `:standard` there is code units, not a fraction of the
+box. `:sd`, `:vlos` and `:σlos` are not in `getvar`: they need a camera, so they exist in `projection`
+(and `:vlos` in `volumerender`).
 
 Single numbers: `msum`, `center_of_mass`, `bulk_velocity`, `getextent`,
 `wstat` (mean, median, std, skewness, kurtosis, extrema, optionally weighted and masked).
@@ -213,6 +214,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when
    the centre sits in the middle of the window. Plot with `cextent` when the axis is centred. In a
    tilted view `extent` counts from the middle of the window; `cextent` from `center` (1.13).
+   A pixel without data holds `0`, also in the map of a mean such as `:T` or `:vx`: leave out the
+   pixels where `:sd` is 0 before you take a median. Only the means of particles along a box axis
+   hold `NaN` there.
 5. **`fov` fixes the frame; `aperture=:square` then crops it.** The frame is ±`fov` about `center`
    at every angle, also for sparse data such as a star disc. The square keeps only what lies
    inside it, so never read a total off a `:square` map. For a total, use `aperture=:circle`
