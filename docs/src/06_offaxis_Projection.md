@@ -80,10 +80,10 @@ is not one of the box axes x, y or z.
 |---|---|
 | `direction=:x`, `:y`, `:z` | **axis-aligned.** No camera is built, and `m.los` comes back empty |
 | `direction=:faceon`, `:edgeon` | off-axis |
-| `los=`, `inclination=`, `azimuth=`, `theta=`/`phi=`, `position_angle=` | off-axis |
+| `los=`, `inclination=`, `azimuth=`, `axis=`, `theta=`/`phi=`, `position_angle=` | off-axis |
 
-Some quantities exist on only one of the two paths (Chapter 8), and the error message does not
-say which path a call took. Check `m.los`: it is empty on the axis-aligned path.
+Some quantities exist on only one of the two paths (Chapter 8). `m.los` shows which path a call
+took: it is empty on the axis-aligned path.
 
 ### Two kinds of aim
 
@@ -125,7 +125,7 @@ println("threads      : ", Threads.nthreads())
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.0 | Julia 1.12.7 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 cells loaded : 51500562
 stars loaded : 627896
 box length   : 48.0 kpc
@@ -305,16 +305,16 @@ Bottrell et al. 2017).
 ### How fine to make the pixels
 
 `pxsize` sets the pixel size, and it is the keyword that decides the run time. Measured on the
-machine that renders this page, at `fov=16`, with 4 threads and the default `:overlap` (with 8
-threads the fine end runs 30 to 40 % faster):
+laptop that renders this page, for the 51 million cells of this run at `fov=16`, with the default
+`:overlap`:
 
-| `pxsize` | map | time |
-|---|---|---|
-| 300 pc | 107² | 12.5 s |
-| 100 pc | 321² | 13.7 s |
-| 50 pc | 641² | 17.9 s |
-| 20 pc | 1601² | 103 s |
-| 11.7 pc, the finest cell in the run | 2731² | 452 s, 60 MB |
+| `pxsize` | map | 4 threads | 8 threads |
+|---|---|---|---|
+| 300 pc | 108² | 7 s | 6 s |
+| 100 pc | 322² | 6 s | 6 s |
+| 50 pc | 642² | 7 s | 7 s |
+| 20 pc | 1602² | 21 s | 14 s |
+| 11.7 pc, the finest cell in the run | 2732², 60 MB | 64 s | 38 s |
 
 **The rule: compare the pixel with the cells.** While a pixel is larger than the cells it covers,
 a finer pixel costs almost nothing, because most of the time goes into reading every cell once.
@@ -322,8 +322,9 @@ Once the pixel is smaller than the cells, the cost rises fast. On this mesh that
 50 pc. On another mesh it happens elsewhere, so estimate it from your own `lmax`.
 
 **Why.** `:overlap` spreads each cell over `n³` sample points, with `n = ⌈cell size / pixel⌉`.
-While the pixel is larger than the cell, `n` is 1. Below that, the cost grows with the cube of the
-ratio: in the table, 300 to 100 pc costs 10 % more time, 100 to 20 pc eight times more.
+While the pixel is larger than the cell, `n` is 1. Below that, the work for a cell grows with the
+cube of the ratio: in the table, 300 pc and 50 pc cost the same, 20 pc three times as much and
+11.7 pc nine times.
 
 Two chapters choose their own pixel on purpose: Chapter 7, where the ratio of pixel to cell is the
 experiment, and Chapter 11, where a star map is limited by the number of stars per pixel.
@@ -334,8 +335,8 @@ measures it. Choose `pxsize` for the image you want, and state it.
 
 ```julia
 # The one native-resolution figure on this page. The pixel is the finest cell in the run, so
-# nothing is averaged away. It costs about 450 s and 60 MB for the map, against 12 to 20 s for
-# every other figure here. Coarsen it if you are only re-running the page.
+# nothing is averaged away. It takes about a minute and 60 MB for the map, against a few seconds
+# for a map at 100 pc. Coarsen it if you are only re-running the page.
 native = projection(gas, :sd, :Msol_pc2; direction=:faceon, center=[:bc],
                     fov=16, fov_unit=:kpc, aperture=:square,
                     pxsize=[gas.boxlen * gas.scale.kpc / 2^gas.lmax, :kpc],
@@ -347,7 +348,7 @@ println("map          : ", size(native.maps[:sd]))
 # The stars at the SAME pixel, which is the one place the comparison is unkind to them on purpose.
 # A cell has a size, so "native resolution" means something for gas: stop at the finest cell and
 # nothing is averaged away. A particle is a point and has no size, so there is no pixel at which a
-# star map stops improving. At 11.7 pc this frame holds about one star per twenty pixels, so what
+# star map stops improving. At 11.7 pc this frame holds about one star per twelve pixels, so what
 # the right-hand panel shows is shot noise with a galaxy behind it, not structure.
 snative = projection(part, :sd, :Msol_pc2; direction=:faceon, center=[:bc],
                      fov=16, fov_unit=:kpc, aperture=:square,
@@ -395,8 +396,8 @@ Give **exactly one** line-of-sight specifier. If you give two, Mera raises an er
 Modifiers, which combine with any of the above: `up=`, `position_angle=`, `angle_unit=:deg`
 (default) or `:rad`.
 
-`axis=` takes `:x`, `:y`, `:z`, a 3-vector, or `:angmom` (alias `:L`). Combining it with
-`direction=:faceon`/`:edgeon` is an error, because those already use `L`.
+`axis=` takes `:x`, `:y`, `:z`, a 3-vector, or `:angmom` (alias `:L`). Alone, it looks straight down
+that axis. Combining it with `direction=:faceon`/`:edgeon` is an error, because those already use `L`.
 
 ### How `los` becomes an image
 
@@ -490,7 +491,7 @@ maprow(sladder, :sd, ["stars, i = 0°", "stars, i = 30°", "stars, i = 60°", "s
 max |ŵ_faceon − ŵ_inc0|     = 0.0
 angle(û_faceon, û_inc0)     = 0.0°
 max |Σ_faceon − Σ_inc0|     = 0.0
-max |Σ_faceon − Σ_inc0,PA=-90| = 171.2556376113621
+max |Σ_faceon − Σ_inc0,PA=-90| = 171.25563761136206
 inclination + los         → ArgumentError
 direction=:faceon + axis  → ArgumentError
 ```
@@ -514,7 +515,7 @@ face-on view, `inclination=90` the edge-on view, and `face_on(gas)` passed to `p
 the same camera again.
 
 The last printed line shows why one rule matters: turning the image by 90° changes the map by up
-to about 195 M⊙/pc². Two ways of asking for "face-on" that turned the image differently would
+to about 171 M⊙/pc². Two ways of asking for "face-on" that turned the image differently would
 disagree by that much.
 
 **In general:** to compare two views, compare the camera vectors `m.los` and `m.up`, not the
@@ -581,12 +582,12 @@ frame breathes with the viewing angle.
     `sum(m.maps[:sd]) * (m.pixsize * m.scale.pc)^2` against `msum(obj, :Msol)`.
 
 **Without `fov`, a fitted frame is not a centred frame.** The frame is then fitted to the
-**extent** of the selected data, not to its centre of mass. The gas fills the box, so the two agree. The stars do not: their
-centre of mass sits 8 pc from the box centre, but their extent runs −14.00 to +13.61 kpc across
-and −0.47 to +1.02 kpc vertically, set by a handful of outliers. 99.9 % of the stellar mass lies
-inside |z| < 0.21 kpc, so an edge-on star frame is set by about one star in a thousand and the
-disc sits visibly off centre in it. Nothing is wrong; pass `fov`, which centres the frame on
-`center`, or fix the axes yourself.
+**extent** of the selected data, not to its centre of mass. The gas fills the box, so the two
+agree. The stars do not: their centre of mass lies within 10 pc of the box centre along every axis,
+but their extent runs −14.00 to +13.61 kpc across and −0.47 to +1.02 kpc vertically, set by a
+handful of outliers. 99.9 % of the stellar mass lies inside |z| < 0.21 kpc, so an edge-on star frame
+is set by about one star in a thousand and the disc sits visibly off centre in it. Nothing is wrong;
+pass `fov`, which centres the frame on `center`, or fix the axes yourself.
 
 **The cap is silent.** `fov` is clamped to `0.49·boxlen` for `:circle` and `0.49/√2·boxlen` for
 `:square`: on this 48 kpc box, 23.52 and 16.63 kpc. Ask for 20 kpc with `:square` and you get
@@ -635,7 +636,7 @@ end
              These are WORLD-space bounds, so after rotation the full box depth folds into
              the image. Pass `zrange`, or `fov=<half-width>` for a fixed camera frame.
              (shown once per session; verbose(false) silences Mera's messages)
-[Mera]: 2026-11-26T15:47:20.291
+[Mera]: 2026-12-28T02:50:52.102
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
@@ -766,9 +767,9 @@ gas. Chapter 4 is how you make the depth even.
 **Rule:** make `fov` comfortably larger than the structure you are measuring, and never read a
 diffuse column, profile or scale height out to the frame boundary.
 
-**Picking one.** Take the radius holding the mass fraction you care about and leave room. The gas
-disc here is about 23 kpc across with nine tenths of its mass inside 11.4 kpc, so `fov=16` leaves
-it where the depth is nearly flat.
+**Picking one.** Take the radius holding the mass fraction you care about and leave room. Nine
+tenths of the gas mass here lie within 12 kpc of the disc axis. With `fov=16, :square` the depth
+there is still 85 % of the depth in the middle of the frame.
 
 **Changing it deliberately.** A smaller `fov` is also a shallower column, so it removes
 foreground and background, and it buys resolution because the same pixels cover less sky. A
@@ -805,7 +806,7 @@ fov asked  delivered  frame [px]   extent [kpc]        central depth [kpc]
 23         16.66      (134, 134)   33.33 x 33.33       47.1
 ```
 
-![](06_offaxis_Projection_files/06_offaxis_Projection_23_3.webp)
+![](06_offaxis_Projection_files/06_offaxis_Projection_23_2.webp)
 
 Four widths, one camera. The frame shrinks in pixels as `fov` shrinks, because the pixel size
 is held fixed, and the **column gets shallower** with it: the selection is a sphere, so halving
@@ -824,7 +825,7 @@ with no rotation and no manual re-selection.
 - **The axis numbers do not change.** `getextent` is measured from the centre, so every panel
   reads ±10 kpc wherever it points. Read `m.center` for where the frame sits.
 - **Panning off the object is cheaper**, because a projection is priced by the cells it touches:
-  about 6 s on the disc here against about 1 s out in the corner, for the same call.
+  about 5 s on the disc here against about 1 s out in the corner, for the same call.
 
 ```julia
 # ONE camera direction, four places to point it. Nothing about the view changes between panels:
@@ -860,13 +861,13 @@ maprow([p.map for p in panmaps], :sd,
 
 ```
 center                t [s]   extent [kpc]                  mass in frame [Msol]
-centre                6.5     [-10.3, 10.3, -10.3, 10.3]    5.453e9
-8 kpc along x         4.4     [-10.5, 10.5, -10.5, 10.5]    3.699e9
-8 kpc along y         3.8     [-10.5, 10.5, -10.5, 10.5]    3.692e9
-12 kpc out, corner    1.1     [-10.8, 10.8, -10.8, 10.8]    5.032e8
+centre                4.9     [-10.3, 10.3, -10.3, 10.3]    5.453e9
+8 kpc along x         3.1     [-10.5, 10.5, -10.5, 10.5]    3.699e9
+8 kpc along y         3.4     [-10.5, 10.5, -10.5, 10.5]    3.692e9
+12 kpc out, corner    0.9     [-10.8, 10.8, -10.8, 10.8]    5.032e8
 ```
 
-![](06_offaxis_Projection_files/06_offaxis_Projection_26_3.webp)
+![](06_offaxis_Projection_files/06_offaxis_Projection_26_2.webp)
 
 The same idea as a movie. The camera keeps one direction and one field of view, and the centre
 walks across the box, so the galaxy drifts through the frame and out the other side. This is the
@@ -1012,9 +1013,9 @@ depth = ±2 kpc            3.34081e9             0.4776
 
 ## 5. Whole cells or partial ones
 
-A cut has to decide what to do with a cell it passes through. By default every off-axis cut keeps
-the cell **whole** if its centre is inside, and drops it whole otherwise. `split=true` weights it
-by the fraction of its volume that is really inside.
+A cut has to decide what to do with a cell it passes through. By default an off-axis cut takes
+each cell **whole** or not at all. `split=true` weights a cell by the fraction of its volume that
+is really inside.
 
 | | `split=false` (default) | `split=true` |
 |---|---|---|
@@ -1033,7 +1034,7 @@ too: `subregion(gas, sphere(10; center=[:bc], range_unit=:kpc); split=true)` att
 
 ```julia
 # Two questions, both answered by a total, so `binning` is irrelevant here: every kernel is a
-# partition of unity and conserves the total exactly (to rounding error). `:ngp` is the cheapest.
+# partition of unity and conserves the total exactly (to rounding error). `:ngp` is the simplest.
 using Printf
 skw = (los=[1.,2,3], center=[:bc], pxsize=[0.5,:kpc], binning=:ngp,
        verbose=false, show_progress=false)
@@ -1082,9 +1083,9 @@ ADDITIVITY: a [-20,20] kpc slab cut into N pieces, error of the summed pieces
   split         +0.0e+00    +0.0e+00
 APERTURE: error of the map's mass against the sphere it selected
   fov [kpc] whole cells   split         sphere mass (msum) [Msol]
-  1         +1.7e-02      +4.9e-15      1.50849e8
-  3         +4.5e-03      +5.9e-16      1.20219e9
-  6         +2.4e-03      +2.9e-16      3.24183e9
+  1         +1.7e-02      +3.8e-15      1.5085e8
+  3         +4.5e-03      +7.9e-16      1.20219e9
+  6         +2.4e-03      +4.4e-16      3.24182e9
   12        +2.2e-03      +3.0e-16      6.32512e9
 ```
 
@@ -1271,8 +1272,8 @@ This explains three things: a projection keeps the total mass, `zrange` matters 
 
 **Why the footprint is a hexagon.** Look at a cube from a general direction and you see the
 three faces meeting at the nearest corner; their outline is a circuit of six cube edges. It
-collapses to a rectangle only when the line of sight lies in a coordinate plane, which is exactly
-the axis-aligned, face-on and edge-on cases. Off-axis you are generically hexagonal.
+collapses to a rectangle only when the line of sight lies in a coordinate plane: the views along a
+box axis, and the edge-on view of a disc that lies in the x-y plane. In general it is a hexagon.
 
 Every cell is an axis-aligned cube, so for one camera every cell casts the same hexagon at a
 different scale: one footprint rule serves the whole AMR hierarchy.
@@ -1296,14 +1297,15 @@ they differ in where it lands.
 
 | `binning` | what it does | use it for |
 |---|---|---|
-| `:ngp` | all weight to the pixel holding the cell centre (Hockney & Eastwood 1988) | fastest preview; holes and moiré when pixels are finer than cells |
-| `:cic` | bilinear over the 2x2 neighbours (Hockney & Eastwood 1988) | fast preview; smoother, still no footprint |
+| `:ngp` | all weight to the pixel holding the cell centre (Hockney & Eastwood 1988) | counting cells or stars per pixel; holes and moiré when pixels are finer than cells |
+| `:cic` | bilinear over the 2x2 neighbours (Hockney & Eastwood 1988) | stars, and a quick look at gas; smoother, still no footprint |
 | `:overlap` **(default)** | supersampled over the true footprint (Westover 1990): `n³` sub-points, `n = ⌈cellsize/pixel⌉`, capped at `nmax=64`; past the cap a footprint-sized top-hat, which keeps coarse cells hole-free | **everything you publish** |
 | `:exact` | the analytic footprint integral, a box-spline chord field over the hexagon | the reference the others are checked against; no cap, slower |
 
 `:overlap` and `:exact` are threaded, `:ngp` and `:cic` are serial. The analytic case works
-because the projected shadow of a uniform cube is a box spline (de Boor, Höllig & Riemenschneider
-1993) and box splines are closed under the Radon transform (Entezari, Nilchian & Unser 2012).
+because the projected shadow of a uniform cube is a box spline
+(de Boor, Höllig & Riemenschneider 1993), and box splines are closed under the Radon transform
+(Entezari, Nilchian & Unser 2012).
 
 Points have no footprint, so on particles `:overlap` and `:exact` fall back to `:cic` and say so.
 
@@ -1346,7 +1348,7 @@ end
 # can be read straight down the columns. Only two of the four kernels exist here: `:overlap` and
 # `:exact` integrate a cell's FOOTPRINT, and a point has none, so Mera falls back to `:cic`.
 #
-# This window holds 150 thousand stars (printed below), so the fine pixel is not empty, it is
+# This window holds 184 thousand stars (printed below), so the fine pixel is not empty, it is
 # SPARSE: 600x600 is 360 thousand pixels, about one star for every two. That is the point of
 # running it at the gas pixel rather than at a comfortable one. The cell-versus-pixel question the
 # gas row asks becomes a stars-per-pixel question, and the preview panel shows what a usable
@@ -1391,10 +1393,10 @@ level 10.0:  cell 0.0469  kpc  →  9.4 pixels per cell at pxsize = 0.005 kpc
 level 11.0:  cell 0.0234  kpc  →  4.7 pixels per cell at pxsize = 0.005 kpc
 level 12.0:  cell 0.0117  kpc  →  2.3 pixels per cell at pxsize = 0.005 kpc
 binning   empty px   time [s]  median |Δ| vs :exact [dex]
-ngp       35.0 %     1.395     0.4154
-cic       12.8 %     1.087     0.2669
-overlap   0.0 %      2.934     0.0128
-exact     0.0 %      15.028    0.0
+ngp       35.0 %     1.172     0.4154
+cic       12.8 %     1.09      0.2669
+overlap   0.0 %      1.875     0.0128
+exact     0.0 %      11.326    0.0
 stars     empty px   time [s]  what it does
 ngp       65.7 %     0.01      whole star in the nearest pixel
 cic       38.5 %     0.01      bilinear over 2x2
@@ -1444,33 +1446,33 @@ bright  (>10% of peak)    90606   0.02019   0.04856   0.079
     value above.
 
 The **shape** of the result does carry over, and it follows from how the kernels work. `:exact`
-integrates the footprint analytically; `:overlap` samples it with `n³` sub-points, so a pixel is
-exact in the limit of many sub-points and noisy when few land in it.
+integrates the footprint analytically; `:overlap` samples it with `n³` points and spreads each of
+them over 2x2 pixels.
 
-- **The total is conserved either way**, because both share out every cell completely. The one
-  part in 10⁵ here is the crop of this `fov` frame, not a conservation floor; on an uncropped frame
-  the floor is a few machine epsilon, and the test suite checks it.
-- **The worst per-pixel disagreement is in the BRIGHT pixels**: median 0.0017 dex faint, 0.0162
-  mid, 0.0205 bright. Bright pixels are where the structure is, so that is where the two kernels
+- **The total is conserved either way**, because both share out every cell completely. The four
+  parts in 10⁵ here come from the crop of this `fov` frame, where the kernels differ in what falls
+  outside. On an uncropped frame only rounding error is left, and the test suite checks it.
+- **The typical disagreement is largest in the BRIGHT pixels**: median 0.0017 dex faint, 0.0140
+  mid, 0.0202 bright. Bright pixels are where the structure is, so that is where the two kernels
   place mass differently.
-- **`:overlap` is weakest on cells much coarser than the pixel**, because it caps supersampling
-  at `nmax` and `:exact` has no cap.
+- **More sample points do not close the gap.** Spreading each point over 2x2 pixels softens the
+  edge of a cell by about one pixel, however many points there are: with `nmax` between 8 and 256
+  the median stays at 0.0128 dex here.
 
 ### Which kernel, for which job
 
 | what you are doing | use | why |
 |---|---|---|
-| looking, framing, iterating | `:cic` | a good preview at about one pixel per cell, and the cheapest thing that is not `:ngp` |
-| any total or budget | `:cic` or `:overlap` | both hold one machine epsilon at every pixel size tested; take the cheaper |
-| a figure for a paper | `:overlap` (default) | 0.013 dex from `:exact`, no empty pixels at any pixel size |
-| a figure whose bright structure you will measure | `:exact` | `:overlap` differs from it most in the bright pixels (0.021 dex against 0.0017 faint) |
-| zooming so cells span many pixels | `:exact`, or `:overlap` with `nmax` raised | `:overlap` stops supersampling at `nmax` |
-| a total while zoomed below the cell size | `:cic` or `:overlap`, **not** `:exact` | `:exact` loses a few more bits once cells take its analytic path, still below one part in 10¹² |
+| a figure, a map to work with | `:overlap` (default) | 0.013 dex from `:exact` in this zoom, no empty pixels at any pixel size |
+| any total or budget | any of the four | all of them keep the total, to rounding error |
+| cells that span many pixels, and you measure their bright structure | `:exact` | `:overlap` differs from it most in the bright pixels (0.020 dex against 0.0017 faint) |
+| a quick look at a zoomed view | `:cic` | about half the time of `:overlap` here, as fast as `:ngp` and with fewer holes |
+| cells or stars per pixel | `:ngp` | each one counts in a single pixel, so `:ncell` and `:npart` are whole numbers |
 | point data | `:cic` | only `:cic` and `:ngp` exist there |
-| speed above all | `:ngp` | fastest, and the only one that leaves large holes: 39 % of pixels empty here |
 
-**The trap:** `:exact` is the most accurate per pixel and the least reliable for a total once the
-pixel is much finer than the cells. Different questions, different answers.
+**At a normal pixel size the kernel hardly costs anything.** For the whole disc at 100 pc, `:ngp`,
+`:cic` and `:overlap` all take 6 s and `:exact` takes 11 s, because most of the time goes into
+reading the cells.
 
 ```julia
 # ── figure code from here: drawing only, nothing new about Mera ──
@@ -1538,8 +1540,7 @@ column shows what that costs. The numbers are printed rather than quoted, becaus
 the data. `:exact` is the last panel, so you can also check by eye that it looks like `:overlap`.
 
 **Rule of thumb:** divide the local cell size (the level table above) by your `pxsize`. Below
-about one pixel per cell any kernel works; above it, use `:overlap` or `:exact`. Use `:cic` or
-`:ngp` for a fast look at a sensible pixel size.
+about one pixel per cell any kernel works; above it, use `:overlap` or `:exact`.
 
 ## 8. What you can ask for
 
@@ -1590,9 +1591,10 @@ println("Σ(map) / msum(gas) − 1  =  ", sum(mtot.maps[:mass]) / msum(gas, :Mso
 # trust it: the dispersions must WORK, the pixel-geometry maps must refuse and say why.
 gkw = (inclination=35, axis=:angmom, center=[:bc], xrange=[-15,15], yrange=[-15,15],
        zrange=[-15,15], range_unit=:kpc, pxsize=[1.0,:kpc], verbose=false, show_progress=false)
-for v in (:σx, :σz, :σ, :σlos, :σcamx, :r_cylinder, :r_sphere, :ϕ)
+for (v, unit) in (:σx => :km_s, :σz => :km_s, :σ => :km_s, :σlos => :km_s, :σcamx => :km_s,
+                  :r_cylinder => :kpc, :r_sphere => :kpc, :ϕ => :standard)
     msg = try
-        m = projection(gas, v, :km_s; gkw...)
+        m = projection(gas, v, unit; gkw...)
         "ok, median " * string(round(median(filter(>(0), m.maps[v])), digits=1)) * " km/s"
     catch e
         first(replace(sprint(showerror, e), "\n" => " "), 60) * "…"
@@ -1616,10 +1618,11 @@ end
 ```
 maps returned : Any[:T, :mass, :sd]
 units         : DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering}(:T => :K, :mass => :Msol, :sd => :standard)
-Σ(map) / msum(gas) − 1  =  2.220446049250313e-16
-[Mera] Hint: getvar(:vx2) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+Σ(map) / msum(gas) − 1  =  0.0
+[Mera] Hint: :vx2: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
 σx          ok, median 12.8 km/s
 σz          ok, median 10.0 km/s
@@ -1635,8 +1638,8 @@ vlos on :z  ArgumentError: :vlos is a CAMERA-frame quantity and needs an…
 
 That relative error is at the floating-point limit, at any viewing angle, pixel size and
 `binning`. Its exact value is rounding error from adding many numbers, so it changes a little with
-the number of pixels and with the number of threads: on this snapshot it was −0.5 machine epsilon
-at a 372 pc pixel and −70 at a 5.3 kpc pixel, which is one part in 10¹⁴.
+the number of pixels and with the number of threads: on this snapshot it was below 10 machine
+epsilon for pixels from 100 to 370 pc, and 220 at a 5.3 kpc pixel, which is 5 parts in 10¹⁴.
 
 **Run this one line on your own data before you quote a total from a map.** The test suite runs
 the same check on gas and on stars, over viewing angle, pixel size, all four kernels and the
@@ -1814,7 +1817,8 @@ end
 sig_eo = projection(gas, [:σz, :σlos], :km_s; axis=L, inclination=90,
                     merge(dkw, (; binning=:overlap, pxsize=[0.1, :kpc]))...)
 println("\nmedian km/s over pixels fed by more than one cell.")
-println(":σz is the SIMULATION z in both rows, so it barely moves when the camera does.")
+println(":σz is the spread along the SIMULATION z in both rows. Its median still changes, because")
+println("each pixel collects other cells when the camera turns.")
 println(":σlos follows the camera, which is what a spectrum would see.")
 ```
 
@@ -1822,7 +1826,8 @@ println(":σlos follows the camera, which is what a spectrum would see.")
 face-on   σz 9.4            σlos 9.4          σcamx 14.1        σcamy 13.9
 edge-on   σz 21.9           σlos 19.2         σcamx 19.0        σcamy 21.9
 median km/s over pixels fed by more than one cell.
-:σz is the SIMULATION z in both rows, so it barely moves when the camera does.
+:σz is the spread along the SIMULATION z in both rows. Its median still changes, because
+each pixel collects other cells when the camera turns.
 :σlos follows the camera, which is what a spectrum would see.
 ```
 
@@ -1869,17 +1874,23 @@ binning     pixels used   median rel. diff    p99
 :ngp        10404         4.19e-14            2.16e-12
 :cic        10404         9.37e-14            3.76e-12
 :overlap    10404         6.74e-14            2.68e-12
-:exact      10404         6.73e-14            2.67e-12
+:exact      10404         8.45e-14            3.18e-12
 `:ncell` is how the single-cell pixels are excluded: their spread is exactly zero,
 so the ratio of two round-off values there says nothing about the identity.
 ```
 
 ![](06_offaxis_Projection_files/06_offaxis_Projection_58_6.webp)
 
-Read the two rows of the first table against each other. `:σz` hardly moves between face-on
-and edge-on, because it is the spread along the **simulation** z and the camera has nothing to do
-with it. `:σlos` changes completely, because it is the spread along the **line of sight**, which
-is the quantity a spectrograph integrates.
+Read the two rows of the first table against each other. `:σz` is always the spread along the
+**simulation** z. `:σlos` is the spread along the **line of sight**, the quantity a spectrograph
+integrates.
+
+- **Face-on**, the camera looks along the simulation z, so the two are the same number.
+- **Edge-on**, the simulation z is image up. Now `:σcamy` equals `:σz`, and `:σlos` is the spread
+  along a line through the disc.
+
+The median of `:σz` changes between the rows although its axis does not: a pixel collects the cells
+along its own line of sight, and the edge-on frame shows mostly gas above and below the disc.
 
 The second table is the check that the two frames describe one tensor: its trace is invariant
 under rotation, so the camera triple and the box triple must agree in every pixel. They do, to
@@ -1902,10 +1913,8 @@ it holds at any pixel size.
 kin = (center=[:bc], fov=15, fov_unit=:kpc, aperture=:square,
        pxsize=[0.1, :kpc], verbose=false, show_progress=false)
 
-# ask for :sd alongside, used below only to SET THE COLOUR RANGE from where the mass is;
-# every pixel is still plotted
-keo = projection(gas, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:edgeon, kin...)
-kfo = projection(gas, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:faceon, kin...)
+keo = projection(gas, [:vlos, :σlos], :km_s; direction=:edgeon, kin...)
+kfo = projection(gas, [:vlos, :σlos], :km_s; direction=:faceon, kin...)
 
 finite(A) = filter(isfinite, vec(Float64.(A)))
 println("edge-on   max |v_LOS| = ", round(maximum(abs, finite(keo.maps[:vlos])), digits=1), " km/s")
@@ -1917,9 +1926,9 @@ println("median σ_LOS edge-on  = ", round(median(finite(keo.maps[:σlos])), dig
 # pixel instead of over the cells. The same call, with `part` where `gas` was.
 #
 # The number to compare is σ_LOS, and on points it needs care. σ is the spread of velocities INSIDE
-# a pixel, so a pixel holding exactly one star has no spread and reports exactly 0. At this pixel
-# size most star pixels hold one star or none, so a median over every pixel would come back 0.0
-# km/s and would be measuring the sampling, not the stars. Measure it where it is defined instead,
+# a pixel, so a pixel holding exactly one star has no spread and reports exactly 0. The star disc is
+# thin and most pixels of this frame hold no star at all, so a median over every pixel would come
+# back 0.0 km/s and would say nothing about the stars. Measure it where it is defined instead,
 # over the pixels that hold more than one star, which is what σ > 0 selects. The gas is measured
 # the same way so the two numbers are comparable.
 #
@@ -1929,8 +1938,8 @@ println("median σ_LOS edge-on  = ", round(median(finite(keo.maps[:σlos])), dig
 # `aperture=:circle` (Chapter 3), so the numbers below cover the whole disc and not a square crop.
 star_kin = (center=[:bc], fov=15, fov_unit=:kpc, aperture=:circle,
             pxsize=[0.1, :kpc], verbose=false, show_progress=false)
-skeo = projection(part, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:edgeon, star_kin...)
-skfo = projection(part, [:vlos, :σlos, :sd], [:km_s, :km_s, :Msol_pc2]; direction=:faceon, star_kin...)
+skeo = projection(part, [:vlos, :σlos], :km_s; direction=:edgeon, star_kin...)
+skfo = projection(part, [:vlos, :σlos], :km_s; direction=:faceon, star_kin...)
 
 println()
 println("stars edge-on   max |v_LOS| = ", round(maximum(abs, finite(skeo.maps[:vlos])), digits=1), " km/s")
@@ -1956,10 +1965,8 @@ stars median σ_LOS edge-on  = 22.5 km/s   (over those pixels)
 
 ```julia
 # ── figure code from here: drawing only, nothing new about Mera ──
-# Every pixel is shown. The colour range is set from the bright pixels (98th percentile), so the
-# disc's rotation is legible and the faint outskirts SATURATE rather than being hidden, a reader
-# can see there is signal there and that it is off the end of the scale, which a black mask would
-# have concealed.
+# Every pixel is shown. A value beyond the ends of the colour range gets the colour of that end, so
+# a reader sees that there is gas and that it is off the scale. A mask would hide it.
 kinvals(m, key) = Float64.(m.maps[key])
 
 function kinpanel!(ax, m, key, cmap, crange; logscale=false)
@@ -2021,8 +2028,8 @@ fig2
 
 ```julia
 # Does σ_LOS depend on how finely you pixelate? Measure it rather than assume.
-# (cells here run from 48/2^12 = 0.012 kpc at lmax to 48/2^6 = 0.75 kpc at lmin, so this
-#  sweep sits at and above the coarse end of the hierarchy)
+# (cells here run from 48/2^12 = 0.012 kpc at lmax to 48/2^6 = 0.75 kpc at lmin: the finest pixel
+#  is larger than the cells of the disc, the coarsest one is larger than every cell)
 med(A) = median(filter(x -> isfinite(x) && x > 0, vec(Float64.(A))))
 println(rpad("pxsize [kpc]", 15), rpad("median σ_LOS", 16), "mean σ_LOS")
 for px in (0.15, 0.6, 2.4)
@@ -2193,8 +2200,8 @@ println("equals cs/√γ       : ", isapprox(th, getvar(gas, :cs, :km_s) ./ sqrt
 
 # Combine with the bulk dispersion. Two rules, both easy to break:
 #   1. BOTH numbers have to come from the SAME gas. The bulk figure above is the disc cutout, so
-#      the thermal one must be too. A median over the whole box is dominated by the 10^6 K halo,
-#      which is not in the measurement at all.
+#      the thermal one must be too. A median over the whole box counts many cells of the warm and
+#      hot gas around the disc, which is not in the measurement at all.
 #   2. It is the VARIANCE that adds, so the thermal number is a mass-weighted rms of the width,
 #      not a median of widths.
 thd = getvar(gdisc, :σ_thermal, :km_s)          # SAME cutout as the bulk number
@@ -2276,7 +2283,7 @@ or use `:sd` times the pixel area.
 
 !!! warning "The default sum drifts with pixel size, and passes through 1"
     Do not read that drift as an undercount converging on the right answer. Measured at
-    `los=[1,2,3]` with `:cic`, `sum(:mass)/M` runs from 0.000156 at a 2.8 kpc pixel to
+    `los=[1,2,3]` with `:cic`, `sum(:mass)/M` runs from 0.00017 at a 2.8 kpc pixel to
     **1.514** at 10 pc, straight through 1. A star split over four pixels makes all four report
     its full mass, so with one particle mass `:cic` could overshoot by 4; this run carries two,
     800 and 1600 Msol, which lifts the bound to about `4·m_max/m_min`, so 8. `:ngp` stays below
@@ -2372,7 +2379,7 @@ T > 1e4 K       30442895      2.87379e8               (166, 166)
 the two parts add back to the whole: 100.0 %
 ```
 
-![](06_offaxis_Projection_files/06_offaxis_Projection_74_4.webp)
+![](06_offaxis_Projection_files/06_offaxis_Projection_74_3.webp)
 
 The three frames are identical because `fov` pinned them, and the two parts add back to the
 whole because a mask only decides which cells are deposited, never how much of one.
@@ -2391,9 +2398,8 @@ The view keywords are the same everywhere. What differs is a short list of defau
 | `weighting` | Array, `[:mass, missing]` | Symbol: `:mass`, `:volume`, `:sph`, `:voronoi`. `:sph` takes the smoothing length from the neighbours if there is none; `:voronoi` needs a volume, which RAMSES stars lack, so it raises here |
 | `mode` | `:standard` / `:sum` | `:standard` / `:sum` |
 | `fov` / `aperture` | yes | yes, the same sphere and the same fixed frame |
-| `split`, `depth`, `refine`, `nmax` | grid only | **absent**: passing one is a `MethodError`, not a no-op |
+| `split`, `depth`, `refine`, `nmax`, `gravity_data` | grid only | **absent**: passing one is a `MethodError`, not a no-op |
 | `angmom_radius` | yes | yes |
-| `nmax`, `gravity_data` | yes | absent |
 | `data_center` | the origin of the map axes, radii and velocity components | the same |
 | `slice` | yes, with `offset` | no, by design: a plane through points is empty. Use `thickness`/`offset` on `projection` |
 
@@ -2487,7 +2493,7 @@ the centre is wrong or the object is not where you think.
 # 100 pc pixels, the page standard for a comparison grid. The star panel is not the limiting
 # tracer here, even though stars are points: this view is EDGE-ON, so the sight line runs the
 # length of the disc and a pixel holds tens of times more stars than the same pixel would face-on.
-# Chapter 11 does that arithmetic, and draws the face-on case coarser for exactly that reason.
+# A later section does that arithmetic, and draws the face-on case coarser for exactly that reason.
 shot = (direction=:edgeon, center=[:bc], fov=16, fov_unit=:kpc, aperture=:square,
         pxsize=[0.1, :kpc], verbose=false, show_progress=false)
 gas_eo  = projection(gas,  :sd, :Msol_pc2; shot...)
@@ -2521,14 +2527,13 @@ Colorbar(fig[1,5], h2, label="log10 Σ_★ [M⊙/pc²]")
 # value, no log, and a sequential map so "deeper" reads as one direction.
 #
 # The map is REVERSED on purpose. φ is most negative at the centre, so a plain sequential ramp
-# puts the bottom of the well at the dark end, which on this page is the colour of an empty
-# pixel: the most interesting part of the panel would be the part that looks like nothing is
-# there. Reversed, the well glows and the shallow outskirts recede.
+# makes the bottom of the well the darkest part of the panel. Reversed, the well glows and the
+# shallow outskirts recede.
 ax3 = Axis(fig[1,7], title="gravitational potential φ", xlabel="x' [kpc]")
 h3 = showmap!(ax3, pot_eo, :epot; logscale=false, cmap=Reverse(:magma))
 Colorbar(fig[1,8], h3, label="φ [km²/s²]")
 
-# Same square axes on all three, and no vertical zoom here. Chapter 11 zooms its edge-on star
+# Same square axes on all three, and no vertical zoom here. A later figure zooms its edge-on star
 # panel to show the structure inside the disc; this figure is doing the opposite job, holding one
 # frame for three tracers, and the sliver IS the result: the stars are far thinner than the gas.
 for a in (ax1, ax2, ax3); limits!(a, -16, 16, -16, 16); end
@@ -2737,8 +2742,9 @@ smallest scale below which the map stops changing.
 - **`binning` keeps two of its four values, and only off-axis.** Along a box axis the particle
   path is a plain histogram, which is `:ngp`, and `binning` is not read at all. Write
   `los=[0,0,1]` if you want CIC along z.
-- **`weighting` is a plain `Symbol`**, and on star particles `:mass` is the only value that means
-  anything.
+- **`weighting` is a plain `Symbol`**. On star particles the default is `:mass`, which puts each
+  star where it is. `:sph` spreads each star over the region of its 32 nearest neighbours, for a smooth
+  picture; `:volume` and `:voronoi` need a volume, which a star does not have.
 - **`:sd` is the map that conserves mass**, or `:mass` with `mode=:sum` (Chapter 9).
 - **The peak surface density has no converged value**, because a point mass is a delta function.
 
@@ -2932,12 +2938,10 @@ end
 
 vmx = quantile(abs.(alive(blanked(skin, :vlos))), 0.98)
 
-# A diverging map for velocity needs ENDS THAT ARE NOT BLACK, because black is already taken: it
-# is how every panel on this page marks a pixel with no stars in it. The usual dark-ended
-# diverging maps put the fastest approaching and receding gas at almost exactly the colour of the
-# empty sky, so the disc appears to fade out where it is in fact moving quickest. This ramp keeps
-# both ends bright and puts a light grey, not white, at zero.
-vmap = cgrad([RGBf(0.23, 0.36, 0.86), RGBf(0.82, 0.82, 0.84), RGBf(0.85, 0.16, 0.18)])
+# A diverging map for velocity needs a MIDDLE THAT IS NOT THE COLOUR OF THE EMPTY SKY. Empty pixels
+# are light grey on this page, and with a grey or white middle the stars near zero velocity would
+# look like pixels without stars. This ramp puts a pale yellow at zero.
+vmap = cgrad([RGBf(0.23, 0.36, 0.86), RGBf(0.98, 0.94, 0.70), RGBf(0.85, 0.16, 0.18)])
 
 fig = Figure(size=(980, 1180), backgroundcolor=EMPTY_COLOUR)
 ax1 = Axis(fig[1,1], backgroundcolor=EMPTY_COLOUR, title="stars, mean age (face-on, 200 pc)",
@@ -3061,8 +3065,10 @@ The test suite checks that recipe over viewing angle, pixel size and both kernel
 without help. Use `:circle` when you need a total, because `:square` crops what lies outside the
 square.
 
-`:rho` on particles divides the pixel mass by the **whole box length**, not by the depth you
-selected, so a slab's `:rho` is not a slab mean density. Use `:sd`.
+`:rho` on particles is the mean density along the line of sight: the mass in a column divided by
+its depth. The depth is that of your selection: the slab of a `zrange`, the diameter of the `fov`
+sphere, or the whole box without a cut. A map of `:rho` therefore depends on the depth, a map of
+`:sd` of an object that lies inside the selection does not.
 
 Empty pixels are `0.0` almost everywhere, and `NaN` in one place. Every off-axis map writes `0.0`,
 and so does an axis-aligned hydro map. The exception is the axis-aligned **particle** path, which
@@ -3114,7 +3120,7 @@ view = (inclination=60, azimuth=30, axis=:angmom, center=[:bc])
 # 100 pc pixels, the page standard. The mesh here runs from 0.75 kpc at level 6 down to 0.012 kpc
 # at level 12, so a 100 pc pixel sits at about level 9: finer than the cells in the disc, coarser
 # than the cells in the outskirts. Wherever a cell is coarser than the pixel, both panels paint it
-# as a flat block. On the slice that is exactly what a nearest-cell sample is; on the
+# as a flat block. On the slice the block is the cell itself, cut by the plane; on the
 # projection it is the cell's own shadow. Chapter 7 treats pixel-versus-cell size properly.
 sl = slice(gas, :rho, :nH; view..., xrange=[-15,15], yrange=[-15,15],
            range_unit=:kpc, pxsize=[0.1,:kpc], verbose=false)
@@ -3159,11 +3165,11 @@ end
 
 ```
 offset [kpc]  filled px   median nH [cm^-3]
--15.0         89668       6.559e-6
--5.0          90000       3.132e-5
-0.0           90000       3.893e-5
-5.0           90000       3.046e-5
-15.0          89668       6.93e-6
+-15.0         89668       6.551e-6
+-5.0          90000       3.131e-5
+0.0           90000       3.891e-5
+5.0           90000       3.039e-5
+15.0          89668       6.935e-6
 ```
 
 Every offset fills the frame except the two extremes, where the plane runs past the selected
@@ -3267,24 +3273,24 @@ slicegif("assets/offaxis/slice_rotating.gif",   rotating,   ["i = $(a)°" for a 
 ```
 travelling: 21 frames, all the same size
 rotating  : 30 frames, all the same size
-wrote assets/offaxis/slice_travelling.gif  (21 frames, 2429.9 KB)
-wrote assets/offaxis/slice_rotating.gif  (30 frames, 4062.9 KB)
+wrote assets/offaxis/slice_travelling.gif  (21 frames, 2690.2 KB)
+wrote assets/offaxis/slice_rotating.gif  (30 frames, 4207.1 KB)
 ```
 
 The two movies, both of log n_H on the plane. On the left the plane moves along the line of
 sight through the disc at a fixed inclination of 60°; on the right it stays at the centre and
-turns from face-on (i = 0°) towards edge-on.
+turns from face-on (i = 0°) through edge-on (90°) until the disc is seen from the other side (174°).
 
 ```@raw html
 <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-start;">
   <figure style="margin:0; flex:1 1 300px;">
-    <img src="assets/offaxis/slice_travelling.webp" style="width:100%;"
+    <img src="../assets/offaxis/slice_travelling.webp" style="width:100%;"
          alt="Travelling slice: the plane moves along the line of sight through the disc at a fixed orientation.">
     <figcaption style="font-size:0.85em; opacity:0.8;">travelling: <code>offset</code> from −10 to +10 kpc</figcaption>
   </figure>
   <figure style="margin:0; flex:1 1 300px;">
-    <img src="assets/offaxis/slice_rotating.webp" style="width:100%;"
-         alt="Rotating slice: the plane stays at the centre and turns from face-on towards edge-on.">
+    <img src="../assets/offaxis/slice_rotating.webp" style="width:100%;"
+         alt="Rotating slice: the plane stays at the centre and turns from face-on through edge-on to the other side.">
     <figcaption style="font-size:0.85em; opacity:0.8;">rotating: inclination from 0° to 174°</figcaption>
   </figure>
 </div>
@@ -3310,7 +3316,7 @@ ax1 = Axis(fig[1,1], aspect=DataAspect(), title="projection: column integral",
 h1 = showmap!(ax1, pr, :rho; crange=rng(Ap), cmap=:viridis)
 Colorbar(fig[1,2], h1, label="log10 n_H  [cm⁻³]")
 
-ax2 = Axis(fig[1,3], aspect=DataAspect(), title="slice: nearest-cell sample", xlabel="x' [kpc]")
+ax2 = Axis(fig[1,3], aspect=DataAspect(), title="slice: one cell per pixel", xlabel="x' [kpc]")
 h2 = heatmap!(ax2, range(es[1], es[2], length=size(As,1)),
               range(es[3], es[4], length=size(As,2)), As;
               colormap=:viridis, colorrange=rng(As), nan_color=EMPTY_COLOUR, interpolate=false)
@@ -3430,9 +3436,10 @@ frame by frame and the movie breathes.
     the object rather than the sparse outermost cells. `projection` has no auto-fit: omit `fov`
     there and you are back on world ranges. Pass `fov` explicitly whenever it matters.
 
-`parallel_frames=true` runs frames concurrently with single-threaded projections, typically 1.5
-to 2 times faster when there are at least as many frames as threads, at proportionally more
-transient memory. Keep the total at or below 8 threads on a laptop.
+`parallel_frames=true` draws several frames at the same time, each on one thread. With 4 threads this
+took half the time for the stars here and for gas with 10 million cells. For this galaxy of 51 million
+cells it saved only 7 %: one projection of so many cells already uses all threads well. It needs more
+memory, because every frame in the making has its own arrays.
 
 ```julia
 frames = rotation_sequence(gas, :sd, :Msol_pc2; sweep=:azimuth, angles=0:90:270,
@@ -3500,9 +3507,8 @@ movie below has 120 frames at 100 pc pixels, about as fine as its 300 px canvas 
 # at framerate 30 that revolution takes 4 seconds. Same camera, same fixed FOV, so nothing else
 # about the sequence changes.
 #
-# Cost, since this is the slowest cell on the page: of order 10 s per frame at 4 threads, so 120
-# frames is tens of minutes, and `parallel_frames=true` brings that down by rendering frames
-# concurrently. On the page's own run this chapter takes most of the hour.
+# Cost, since this is the slowest cell on the page: about 6 s per gas frame, so 120 frames
+# take about 12 minutes.
 smooth = rotation_sequence(gas, :sd, :Msol_pc2; sweep=:azimuth, angles=0:3:357,
                            inclination=55, axis=:angmom, center=[:bc],
                            fov=16, fov_unit=:kpc, aperture=:square,
@@ -3510,7 +3516,7 @@ smooth = rotation_sequence(gas, :sd, :Msol_pc2; sweep=:azimuth, angles=0:3:357,
 
 cr  = sharedrange(smooth, :sd)          # one colour range across the whole orbit
 fig = Figure(size=(300, 300))
-                                        # at 100 pc the map is 321 px across against a 300 px
+                                        # at 100 pc the map is 322 px across against a 300 px
                                         # canvas, so the GIF shows essentially every map pixel
 ax  = Axis(fig[1, 1], aspect=DataAspect(), title="orbit movie (fixed FOV, square)")
 hidedecorations!(ax)
@@ -3529,8 +3535,8 @@ println("map size: ", size(smooth[1].maps[:sd]), "   every frame the same size: 
 # for frame comparable: whatever differs between them is the data, not the camera.
 #
 # This one is cheap: `rotation_sequence` is not hydro-only, it just calls `projection` per angle,
-# and 628 thousand points against 51.5 million cells is why the gas movie above takes tens of
-# minutes and this one takes a couple.
+# and 628 thousand points against 51.5 million cells is why the gas movie above takes minutes and
+# this one takes seconds.
 # One change from the gas call: `aperture=:circle`, so the in-frame mass printed below is the
 # whole sphere and not a square crop of it. The stars do not fill the fov=16 sphere, but `fov`
 # fixes the frame, so every star frame is the same size at every angle, just as for the gas.
@@ -3580,12 +3586,12 @@ handed to it changed.
 ```@raw html
 <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:flex-start;">
   <figure style="margin:0; flex:1 1 300px;">
-    <img src="assets/offaxis/orbit_movie.webp" style="width:100%;"
+    <img src="../assets/offaxis/orbit_movie.webp" style="width:100%;"
          alt="Gas orbit movie: the camera sweeps azimuth at fixed inclination and the frame does not breathe.">
     <figcaption style="font-size:0.85em; opacity:0.8;">gas, Σ</figcaption>
   </figure>
   <figure style="margin:0; flex:1 1 300px;">
-    <img src="assets/offaxis/orbit_movie_stars.webp" style="width:100%;"
+    <img src="../assets/offaxis/orbit_movie_stars.webp" style="width:100%;"
          alt="Star orbit movie: the same sweep on the star particles, in the same fixed frame.">
     <figcaption style="font-size:0.85em; opacity:0.8;">stars, Σ</figcaption>
   </figure>
@@ -3650,7 +3656,7 @@ camera survives the round trip : true
 | "face-on" is off by 10 to 30 degrees for a warped or fountain-rich disc | L over the full box is dominated by slow, high-lever-arm CGM gas | take `:angmom` on an inner-disc `subregion`, then project the full data with that explicit `los=` (the recipe at the end of the page) |
 | straight edges cut across the map; the frame is bigger than requested | world-space `xrange`/`yrange` | `fov` + `fov_unit` + `aperture=:square` (Chapter 3) |
 | the galaxy is a dot in a huge frame | `fov` without `fov_unit`, 16 *box lengths*, clamped | always pair them (Chapter 3) |
-| `projection(gas, :vlos; direction=:z)` errors in `getvar` | `:vlos`/`:σlos` exist only in the off-axis engine | write `los=[0,0,1]` (Chapter 8) |
+| `projection(gas, :vlos; direction=:z)` is an error | `:vlos`/`:σlos` need a camera, and a view along a box axis has none | write `los=[0,0,1]` (Chapter 8) |
 | holes or moiré in a zoomed map | `:cic`/`:ngp` with pixels finer than cells | `binning=:overlap` (Chapter 7) |
 | an orbit movie tumbles across snapshots | `direction=:faceon` recomputed per snapshot; L drifts | freeze one `los=` (the recipe at the end of the page) |
 | a gas map and a star map with the same `fov` differ in size by a few pixels | with `aperture=:circle` the gas frame keeps room for its edge cells | `matchframe(stars, gas)` puts the star map on the gas frame, or use `aperture=:square` (Chapter 11) |
@@ -3662,8 +3668,8 @@ And when re-plotting is the slow part, do not re-project: `savemap` / `loadmap` 
 ### Limitations, in one place
 
 What the chapters above establish, one line each. One thing that is **not** a limitation, because
-the test suite pins it: the map total is the object's total to a few machine epsilon at any
-angle, pixel size, kernel and `nmax`.
+the test suite pins it: the map total is the object's total to rounding error at any angle, pixel
+size, kernel and `nmax`.
 
 | | |
 |---|---|
@@ -3674,8 +3680,8 @@ angle, pixel size, kernel and `nmax`.
 | **Border fold-back** | a deposit that crosses the map edge is added to the edge pixel. It rarely happens off-axis, because the frame is padded so border cells fit. A square crop or the face of a world-range box does reach the edge, so the outermost row is still not a clean measurement |
 | **`fov` traps** | `fov_unit` defaults to a box fraction; `fov` replaces `xrange`/`yrange`/`zrange`; `center` is then read in `fov_unit` |
 | **A mask changes the frame without `fov`** | the extent fits the selected cells, so masked and unmasked maps do not share a pixel grid. With `fov` they do (Chapter 10) |
-| **Frames match, but not bit-exactly** | `aperture=:square` gives identical pixel dimensions and physical scale at every angle; co-registration is good to the auto-fit rounding |
-| **`nmax=64`** | zoom far enough into a coarse region and `:overlap` deposits a top-hat rather than a 64³ lattice. It costs placement, not mass: measured on this snapshot, a 43.7-fold change in per-pixel agreement with `:exact` while the total never leaves ±2 machine epsilon. Raise `nmax`, or use `:exact` |
+| **Frames match only with `fov`** | with `fov` every angle gives the same number of pixels, the same pixel size and the same extent. Without it the frame is fitted to the turned data, so it changes with the angle (Chapter 3) |
+| **`nmax=64`** | `:overlap` divides a cell into at most 64³ pieces. Of a cell wider than 64 pixels, each piece is spread over the area of its own shadow, so no holes appear and the total stays the same. For the exact footprint use `:exact` |
 | **Off-axis ≠ axis-aligned pixel grids** | differencing `los=[0,0,1]` against `direction=:z` shows a sub-pixel origin offset. A grid convention, not an error |
 | **Axis-aligned only** | `:r_cylinder`, `:r_sphere`, `:ϕ`. They describe the pixel's own geometry, and an off-axis pixel is a slanted column |
 | **`:mass` is a mean on particles** | unless you pass `mode=:sum`. On cell data it is the summed column (Chapter 9) |
