@@ -164,7 +164,7 @@ end
 Ideal-gas temperature from P = ρ kB T / (μ mH):
     T = μ * mH * P / (ρ * kB)         [CGS inputs]
 
-Note: no (γ-1) factor — that belongs to specific internal energy
+Note: no (γ-1) factor, that belongs to specific internal energy
 `u = kB T / ((γ-1) μ mH)`, not to T itself.
 """
 function theoretical_temperature(pressure, density, mu, mH, kB)
@@ -414,7 +414,7 @@ end
 # ============================================================================
 # Build a fully-controlled HydroDataType with a 3D uniform grid of cells
 # at one AMR level.  All metadata (info, scale, boxlen) is borrowed from
-# a real template hydro load -- info/ScalesType002 are heavyweight
+# a real template hydro load: info/ScalesType002 are heavyweight
 # constructed-from-disk structs that are not worth synthesising from
 # scratch when projection() only reads simple metadata fields.  Only
 # `data` is replaced with synthetic cells.

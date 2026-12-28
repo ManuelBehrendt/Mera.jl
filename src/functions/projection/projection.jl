@@ -109,11 +109,11 @@ end
 
 
 # =====================================================================================
-#  Off-axis camera kinematics  (Phase A1 — shared by off-axis projection and all-sky)
+#  Off-axis camera kinematics  (Phase A1, shared by off-axis projection and all-sky)
 # -------------------------------------------------------------------------------------
 #  Pure, data-free helpers: they turn a user-supplied line of sight (vector, angles, or
 #  a preset symbol) into a right-handed orthonormal camera basis (right, up, los).
-#  No simulation data is touched here — the disk presets :faceon/:edgeon receive the
+#  No simulation data is touched here: the disk presets :faceon/:edgeon receive the
 #  pre-computed angular-momentum vector `L` from the caller (the projection wiring fetches
 #  it via getvar(obj,[:lx,:ly,:lz])).  Kept deterministic (no randomness) so projection
 #  results are reproducible.
@@ -165,10 +165,15 @@ _axes_origin(data_center, resolved, cut_center) = isequal(data_center, [missing,
 
 # The edges of a tilted map, measured from `origin` instead of the `pivot` in the middle of the frame. The
 # two are one point when a window or `fov` is given about `center`. Both are fractions of the box.
+#
+# Julia cannot infer the types that the callers pass, so they are fixed first. Arithmetic with unknown types
+# would tie the precompiled code of every map to all methods of `*`: loading CairoMakie, which brings
+# methods of its own, then made Julia compile the first map again.
 function _centred_extent(extent, origin, pivot, boxlen, cam_right, cam_up)
-    away = (origin .- pivot) .* boxlen
-    x, y = sum(away .* cam_right), sum(away .* cam_up)
-    return extent .- [x, x, y, y]
+    floats(v) = convert(Vector{Float64}, v)::Vector{Float64}
+    away = (floats(origin) .- floats(pivot)) .* convert(Float64, boxlen)::Float64
+    x, y = sum(away .* floats(cam_right)), sum(away .* floats(cam_up))
+    return floats(extent) .- [x, x, y, y]
 end
 
 # Maps that need no data: the distance of each pixel centre from the origin of the map axes, and its
@@ -516,11 +521,31 @@ function _pixsize_code(info, boxlen, res, pxsize)
     return float(pxsize[1]) / un
 end
 
+# A map that this computer cannot hold is nearly always a slip in the unit of the pixel ([0.1, :pc] for
+# [0.1, :kpc]). It is refused before any work: the system may grant the memory all the same and then
+# swap until nothing responds. One quantity takes three arrays of the size of the map: the sum, the
+# weights and the result.
+function _check_map_size(nx::Real, ny::Real, pixsize::Real, dataobject)
+    need, have = 3 * 8.0 * nx * ny, Float64(Sys.total_memory())
+    need <= have && return nothing
+    width, unit = humanize(Float64(nx * pixsize), dataobject.scale, 3, "length")
+    throw(ArgumentError(
+        "a map of $nx x $ny pixels needs at least $(_human_bytes(need)), and this computer has " *
+        "$(_human_bytes(have)) of memory. The map is $width $unit wide, a pixel $(round(width / nx, sigdigits=3)) $unit: " *
+        "is the unit of the pixel size right? Take larger pixels or a smaller region."))
+end
+
+# `res`, the number of pixels along the whole box, as an integer. A number too large for one is refused here.
+function _pixels_along_box(res::Real, dataobject)
+    res < 2.0^53 || _check_map_size(res, res, dataobject.boxlen / res, dataobject)
+    return ceil(Int, res)
+end
+
 # deposit already-rotated cells with the chosen binning. The footprint modes (:overlap/:exact)
 # fill each cell's projected shadow (hole-free) and need the per-cell `csize` (and ŵ for :exact);
 # :cic/:ngp deposit the cell centre. Shared by los_cube/velocity_cube and los_component so their
 # maps can be hole-free too (not just the main `projection`).
-# Off-axis camera-plane extent + final selection — shared by the main `projection` off-axis engine
+# Off-axis camera-plane extent + final selection, shared by the main `projection` off-axis engine
 # and the cube / los_component / slice / emission paths so they all FRAME IDENTICALLY. The frame is
 # the AABB of the (windowed) selected cell centres, expanded by half the coarsest *relevant* cell's
 # projected shadow per camera axis (AMR-aware, binning-INDEPENDENT) so footprint deposits don't
@@ -557,12 +582,12 @@ end
 # Resolve the off-axis spatial sub-box the SAME way `projection` does (via `prepranges`), so the
 # out-of-tree modules under dev/ frame the IDENTICAL region as `projection` for matching xrange/yrange/
 # zrange/center/range_unit. These are WORLD-space spatial bounds relative to `center` (box-fraction
-# aware, box-clamped) — exactly like the axis-aligned path and a `subregion`'s ranges, NOT a rotated
+# aware, box-clamped), exactly like the axis-aligned path and a `subregion`'s ranges, NOT a rotated
 # camera-plane window. Returns the box-centre `pivot` (standard code-fraction units for
 # `getvar(center_unit=:standard)`), the per-axis world half-extents `half` (code units), and a
 # `full` flag per axis (true ⇒ that axis spans the whole box → no selection clip on it). The caller
 # clips cells on their WORLD coords (`_offaxis_boxmask!`) and auto-fits the camera frame to the kept
-# cells' rotated footprint — clipping a rotated camera coord against an axis-aligned half-extent
+# cells' rotated footprint: clipping a rotated camera coord against an axis-aligned half-extent
 # would drop in-box corner cells and lose mass.
 function _offaxis_view(info, boxlen, xrange, yrange, zrange, center, range_unit, dataranges)
     ranges = prepranges(info, range_unit, false, collect(xrange), collect(yrange),
@@ -678,7 +703,7 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
     rx,ry,rz = cr[1],cr[2],cr[3]; ux,uy,uz = uc[1],uc[2],uc[3]
     shadow_x = abs(rx) + abs(ry) + abs(rz); shadow_y = abs(ux) + abs(uy) + abs(uz)   # of a cube with edge 1
     # point sample on the plane (NOT a conservative footprint deposit): unlike the cube/projection
-    # paths it deliberately uses a TIGHT frame — a requested xrange/yrange becomes the exact
+    # paths it deliberately uses a TIGHT frame: a requested xrange/yrange becomes the exact
     # camera-plane window so every pixel inside it is sampled with no fold-rim; without a window it
     # auto-fits the painted cells. An empty selection (mask / plane misses every cell) spans the box
     # instead of crashing on min/max of an empty view.
@@ -691,14 +716,15 @@ function offaxis_slice(dataobject, var::Symbol, unit::Symbol=:standard;
         x0, x1 = minimum(xc .- shadow_x/2 .* cs), maximum(xc .+ shadow_x/2 .* cs)
         y0, y1 = minimum(yc .- shadow_y/2 .* cs), maximum(yc .+ shadow_y/2 .* cs)
     end
+    _check_map_size((x1-x0)/pixsize, (y1-y0)/pixsize, pixsize, dataobject)
     nx=max(1,round(Int,(x1-x0)/pixsize)); ny=max(1,round(Int,(y1-y0)/pixsize))
     x1=x0+nx*pixsize; y1=y0+ny*pixsize
     invpx=nx/(x1-x0); invpy=ny/(y1-y0)
     # Each cell is scanned over its axis-aligned camera-plane bounding box (its projected shadow), but
-    # it only paints a pixel that it holds — the pixel's world point on the slice plane, X·r̂ + Y·û
+    # it only paints a pixel that it holds: the pixel's world point on the slice plane, X·r̂ + Y·û
     # (about the origin), must lie inside the cell's axis-aligned cube |·| ≤ h on all three world
     # axes. This paints the TRUE plane∩cell cross-section (a rotated quadrilateral for a tilted view),
-    # not the oversized projected rectangle — so cells keep their real shape and large border cells
+    # not the oversized projected rectangle, so cells keep their real shape and large border cells
     # no longer bleed a low-value frame outward.
     # The pixel's world point lies ON THE PLANE, which `offset` moves along the line of sight:
     # X*r + Y*u + offset*w. Without this term the piercing test below still describes the plane
@@ -935,7 +961,7 @@ function _fov_margin(obj, sphere_src, masked::Bool, rsel, fov_unit, center)
 end
 
 # Apply the SAME sphere to a companion object (gravity data projected on the hydro grid). Both
-# carry the same cells in the same order, so selecting both keeps the two row-aligned — without
+# carry the same cells in the same order, so selecting both keeps the two row-aligned, without
 # this the hydro object is cut and the companion is not, and the deposit indexes past its end.
 _fov_companion(obj, rsel, fov_unit, center, split::Bool=false; refine::Int=0, refine_to=nothing) =
     _fov_sphere(obj, rsel, fov_unit, center, split; refine=refine, refine_to=refine_to)
@@ -1049,11 +1075,11 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
                                                          get(kwargs, :mask, [false]))
     # Two ways to use the threads. By default each frame's `projection` multithreads internally and
     # the frames run one after another. With `parallel_frames=true` the FRAMES run concurrently
-    # (`Threads.@threads`) and each projection is single-threaded — this fills all cores when there
+    # (`Threads.@threads`) and each projection is single-threaded: this fills all cores when there
     # are ≳ nthreads frames (and the internal deposit's per-frame setup/sync no longer serialises),
     # typically ~1.5–2× faster for an orbit movie. It runs N projections at once, so it uses ~N×
     # the transient memory; results are identical to round-off.
-    # NB: only the hydro-grid `projection` accepts `max_threads` — particle / gravity / RT projections
+    # NB: only the hydro-grid `projection` accepts `max_threads`; particle / gravity / RT projections
     # do not, so we pass it ONLY for HydroDataType (and drop any user-supplied one). This works for
     # every data type; for non-hydro, parallel_frames still parallelises over the frames.
     mt = parallel_frames ? 1 : Threads.nthreads()
@@ -1237,11 +1263,14 @@ end
 # density, and mode=:sum of :mass is a mass. A density unit for :sd or a velocity for :T used to
 # give numbers without meaning and no warning. Same rule and same message as getvar
 # (`_check_unit_dimension`); quantities outside its table, fields of the user, :standard and USER_UNITS pass.
+# A name that is no unit stops here as well. Without this check a gas map stopped after all the work, and a
+# particle map was filled with NaN.
 # Returns one unit for each quantity.
 function _check_projection_units(dataobject, vars::AbstractVector{Symbol}, units::AbstractVector{Symbol})
     units = _one_unit_each(vars, units, "projection")
     for (v, u) in zip(vars, units)
         u === :standard || _user_field(dataobject, v) !== nothing || _check_unit_dimension(_canon_var(v), u)
+        getunit(dataobject.info, u)
     end
     return units
 end

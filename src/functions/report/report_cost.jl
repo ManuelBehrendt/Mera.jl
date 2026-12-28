@@ -1,10 +1,10 @@
 # =====================================================================================
-#  Report cost / runtime model — Phase 2
+#  Report cost / runtime model, Phase 2
 # -------------------------------------------------------------------------------------
 #  A zero-I/O time estimate for a ReportPlan: read cost (once per datatype) + per-card
 #  compute cost, from a calibratable linear model. The β coefficients set the *shape*
 #  (what scales with cells / res² / bins); per-kind multiplicative corrections are learned
-#  — passively from every real `report` run, or actively via `calibrate!` — so the absolute
+#  (passively from every real `report` run, or actively via `calibrate!`), so the absolute
 #  numbers track this machine. `preview` prints the dry-run; `downsample` shrinks a plan to a
 #  wall-time target (the budget mode behind `report(...; budget_s=…)`).
 # =====================================================================================
@@ -22,23 +22,24 @@ actively via `calibrate!`.
 which is the mechanism behind `report(...; budget_s=…)`.
 """
 mutable struct CostModel
-    β_open::Float64    # per-read fixed (× ncpu)
+    β_open::Float64    # per file read (× ncpu)
     β_io::Float64      # per cell × variable read
     β_pix::Float64     # per projection pixel (res²)
     β_dep::Float64     # per cell deposited (projection)
-    β_cell::Float64    # per cell scanned (phase/profile/scalar)
+    β_cell::Float64    # per cell sorted into bins (phase/profile)
     β_bin::Float64     # per histogram bin
     β_star::Float64    # per particle (sfr)
-    corr::Dict{Symbol,Float64}   # learned multiplicative corrections per cost class (+ :read)
+    corr::Dict{Symbol,Float64}   # learned multiplicative corrections per cost class, for reading :read, :open, :io
     calibrated::Bool
 end
-const COST = Ref(CostModel(5e-3, 3e-7, 1e-6, 1e-8, 5e-9, 5e-8, 1e-6,
+# The start values were measured with Mera 1.13 on a laptop (Apple M2 Pro, 2 threads, files already in memory).
+const COST = Ref(CostModel(2e-4, 5e-8, 5e-8, 1.3e-8, 1.3e-7, 5e-8, 1e-6,
                            Dict{Symbol,Float64}(), false))
 
 _corr(k::Symbol) = get(COST[].corr, k, 1.0)
 
 # cost-relevant parameters per card kind (for the model)
-# A card's pixel count. With `pxsize` the count depends on the box, so `info` is required —
+# A card's pixel count. With `pxsize` the count depends on the box, so `info` is required:
 # `_estimate_core` has it. Falls back to `res` when the card carries no pxsize, and when the
 # unit cannot be resolved (then the estimate is simply the res the card was built with).
 function _card_res(c::ProjectionCard, info=nothing)
@@ -71,11 +72,20 @@ function _raw_compute(kind::Symbol, p, N::Real)
     kind === :map     ? c.β_pix * get(p, :res, 256)^2 + c.β_dep * N :
     kind === :phase   ? c.β_cell * N + c.β_bin * get(p, :nbins, 6400) :
     kind === :profile ? c.β_cell * N + c.β_bin * get(p, :nbins, 40) :
-    kind === :scalar  ? c.β_cell * N :
+    kind === :scalar  ? c.β_cell * N / 50 :      # adds up one column
     kind === :sfr     ? c.β_open + c.β_star * N + c.β_bin * get(p, :nbins, 50) :
     0.0
 end
-_raw_read(N::Real, nvars::Int, ncpu::Int) = COST[].β_open * ncpu + COST[].β_io * N * max(nvars, 1)
+# A read has two parts, opening the files and taking the values from them. A small read costs mostly the
+# first, a large one mostly the second, so `calibrate!` corrects each by itself.
+_read_parts(N::Real, nvars::Int, ncpu::Int) = (COST[].β_open * ncpu, COST[].β_io * N * max(nvars, 1))
+_raw_read(N::Real, nvars::Int, ncpu::Int) = sum(_read_parts(N, nvars, ncpu) .* (_corr(:open), _corr(:io)))
+
+# how many hydro variables a group of cards makes the reader read
+function _hydro_nvars(info, cards)
+    needed = _can_select_columns(info) ? _hydro_readset(info, cards) : nothing
+    return needed === nothing ? info.nvarh : length(needed)
+end
 
 # ---- the estimate (zero I/O) -----------------------------------------------------------
 """    estimate(plan::ReportPlan) -> NamedTuple
@@ -83,7 +93,7 @@ _raw_read(N::Real, nvars::Int, ncpu::Int) = COST[].β_open * ncpu + COST[].β_io
 Zero-I/O runtime estimate for a [`ReportPlan`]: returns `(per_card, read_s, compute_s,
 total_s, level, cells, sampled, calibrated)` where `per_card` is a vector of
 `(label, kind, datatype, cells, seconds)`. Absolute times are advisory until the cost model
-is [`calibrate!`](@ref)d (`calibrated=false` ⇒ treat as ±2×)."""
+is [`calibrate!`](@ref)d (`calibrated=false`: a rough guess, made on another machine)."""
 function estimate(plan::ReportPlan)
     info = getinfo(plan.output, plan.path, verbose=false)
     luse = plan.lmax < 0 ? _quicklook_level(info, plan.budget)[1] :
@@ -104,7 +114,7 @@ function _estimate_core(info, cards, luse::Int)
         # gravity and radiation sit on the cells of the gas
         N = dt in (:hydro, :gravity, :rt) ? Float64(Nhydro) : dt === :particles ? Float64(Npart) : 0.0
         if avail
-            nvars = dt === :hydro ? (r = _hydro_readset(info, group); r === nothing ? info.nvarh : length(r)) :
+            nvars = dt === :hydro ? _hydro_nvars(info, group) :
                     dt === :particles ? info.nvarp : length(_datatype_varlist(info, dt))
             read_s += _raw_read(N, nvars, info.ncpu) * _corr(:read)
         end
@@ -149,12 +159,27 @@ function _calibrate_from_run!(readtimes, ncells::Dict{Symbol,Int}, nvars::Dict{S
     return COST[]
 end
 
+# The corrections of the two parts of a read, from a small and a large read: `files` and `values` are their
+# model times, `t` the measured ones. Nothing is changed when the two reads cannot tell the parts apart.
+function _fit_read_parts!(files, values, t)
+    values[2] > 1.5 * values[1] && t[2] > t[1] || return
+    io = (t[2] - t[1]) / (values[2] - values[1])
+    open = (t[1] - io * values[1]) / files[1]
+    open > 0 || ((open, io) = (0.0, t[2] / values[2]))     # the files cost next to nothing
+    merge!(COST[].corr, Dict(:open => open, :io => io, :read => 1.0))
+    return
+end
+
 """    calibrate!(output; path=".", budget=200_000) -> CostModel
 
-Actively calibrate the cost model for this machine/output by running a tiny report (one coarse
-level + small projection/phase/profile/scalar) and learning the timing coefficients. The report runs
-twice, and only the second run counts: the first one includes the time to compile. A few seconds,
-once. (The model also self-calibrates passively after every real [`report`](@ref).)
+Actively calibrate the cost model for this machine/output by running a small report (projection, phase,
+profile, scalar) and learning the timing coefficients. It runs on two levels, one with at most `budget`
+cells and one with at most ten times as many, so that the time to open the files and the time to read the
+cells can be told apart. A first run is not counted, because it includes the time to compile. A few
+seconds, once. (The model also self-calibrates passively after every real [`report`](@ref).)
+
+No estimate can know whether the files are already in the memory of the system. The first read of new data
+can take several times as long as the next one.
 
 `verbose=true` prints the report runs and the calibrated correction.
 """
@@ -167,10 +192,17 @@ function calibrate!(output::Int; path::String=".", budget::Int=200_000, verbose:
                     range_unit=:kpc, xunit=:kpc, unit=:nH),
         ScalarCard(:hydro, :mass; reduce=:sum, unit=:Msol),
     ]
-    plan = ReportPlan(output; path=path, cards=cards, budget=budget)
-    report(plan; output=:none, verbose=verbose)
-    empty!(COST[].corr)
-    report(plan; output=:none, verbose=verbose)
+    info = getinfo(output, path, verbose=false)
+    levels = unique(_quicklook_level(info, b)[1] for b in (budget, 10 * budget))
+    plans = [ReportPlan(output; path=path, cards=cards, lmax=level) for level in levels]
+    report(first(plans); output=:none, verbose=verbose)       # compiles
+    runs = map(plans) do plan
+        empty!(COST[].corr)                                   # so the cards are learned from the larger run
+        report(plan; output=:none, verbose=verbose)
+    end
+
+    parts = [_read_parts(run.cost.ncells[:hydro], _hydro_nvars(info, cards), info.ncpu) for run in runs]
+    length(runs) == 2 && _fit_read_parts!(first.(parts), last.(parts), [only(run.cost.reads)[2] for run in runs])
     verbose && println("cost model calibrated: $(COST[].corr)")
     return COST[]
 end
@@ -179,7 +211,7 @@ end
 # shrink a card's resolution/bins by ρ>1 (cheaper); scalars/sfr are already cheap → unchanged
 _shrink(c::ProjectionCard, ρ) = ProjectionCard(c.kind, c.var; unit=c.unit, weight=c.weight,
     res=max(64, round(Int, c.res / sqrt(ρ))),
-    # a physical pixel gets LARGER to get cheaper — the inverse of shrinking a pixel count
+    # a physical pixel gets LARGER to get cheaper, the inverse of shrinking a pixel count
     pxsize=c.pxsize === nothing ? nothing : Any[c.pxsize[1] * sqrt(ρ), c.pxsize[2:end]...],
     direction=c.direction, center=c.center, range_unit=c.range_unit, label=c.label)
 _shrink(c::PhaseCard, ρ) = PhaseCard(c.kind, c.xvar, c.yvar; weight=c.weight,
@@ -228,7 +260,7 @@ total runtime, without reading any data. Returns the plan unchanged so it can be
 function preview(plan::ReportPlan; io::IO=stdout)
     info = getinfo(plan.output, plan.path, verbose=false)
     e = estimate(plan)
-    flag = e.calibrated ? "" : "  (uncalibrated ±2×)"
+    flag = e.calibrated ? "" : "  (not calibrated: a rough guess)"
     println(io, "┌─ Mera report PLAN ── output $(info.output) ($(info.simcode)) ── $(length(plan.cards)) cards ──$(flag)")
     println(io, "│ level $(e.level) of $(info.levelmax)" *
                 (e.sampled ? "  ⚠ APPROXIMATE (coarse, budget $(plan.budget) cells)" : "  (full resolution)") *

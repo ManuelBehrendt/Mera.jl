@@ -1,8 +1,8 @@
 # ====================================================================================
 # Automatic object frame: centering + orientation
 #
-#   center_of(data; method=…)         — find an object's centre (CoM / densest cell)
-#   face_on(data; …) / edge_on(data)  — orientation from the net angular momentum,
+#   center_of(data; method=…)         : find an object's centre (CoM / densest cell)
+#   face_on(data; …) / edge_on(data)  : orientation from the net angular momentum,
 #                                       ready to feed projection(...; los, up, center)
 #
 # Angular momentum measured about the centre of mass cancels the bulk velocity
@@ -31,7 +31,7 @@ struct GalaxyFrame
     los::Vector{Float64}
     up::Vector{Float64}
     angmom::Vector{Float64}
-    info::InfoType        # source snapshot — carries provenance (see `provenance`)
+    info::InfoType        # source snapshot, carries provenance (see `provenance`)
 end
 
 function Base.show(io::IO, f::GalaxyFrame)
@@ -203,7 +203,7 @@ function _galaxy_frame(dataobject; center=:com, aperture=nothing,
     if aperture !== nothing
         # isolate one object around the seed, then re-centre on the LOCAL CoM inside the
         # aperture. Measuring L about that local CoM cancels the object's bulk motion
-        # (Σ mᵢ rᵢ = 0) and the Hubble flow (rᵢ × H rᵢ = 0) — so this is the path to use
+        # (Σ mᵢ rᵢ = 0) and the Hubble flow (rᵢ × H rᵢ = 0), so this is the path to use
         # for a crowded box, a merger progenitor, or a galaxy in a cosmological run.
         region = subregion(dataobject, :sphere; center=cen, radius=aperture,
                            range_unit=range_unit, verbose=false)

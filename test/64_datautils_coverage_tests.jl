@@ -1,4 +1,4 @@
-# 64_datautils_coverage_tests.jl  --  data-free coverage for the data-utils layer
+# 64_datautils_coverage_tests.jl: data-free coverage for the data-utils layer
 # ==============================================================================
 #
 # Targets the under-tested branches of four source files WITHOUT any simulation
@@ -71,7 +71,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     @test isfile(merafile)
 
     # ========================================================================
-    # data_view.jl — viewdata
+    # data_view.jl: viewdata
     # ========================================================================
     @testset "viewdata" begin
         # silent keyword path returns the overview dictionary
@@ -134,7 +134,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
     end
 
     # ========================================================================
-    # data_info.jl — infodata
+    # data_info.jl: infodata
     # ========================================================================
     @testset "infodata" begin
         i1 = infodata(const_out, path=merap, datatype=:hydro, verbose=false)
@@ -226,7 +226,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         v0, u0 = Mera.humanize(0.0, sc, 2, "length")
         @test v0 == 0.0 && u0 == "x"
 
-        # length ladder: Mpc, pc, mpc, cm, μm — plus sign restoration
+        # length ladder: Mpc, pc, mpc, cm, μm, plus sign restoration
         v, u = Mera.humanize(2000.0, sc, 4, "length")
         @test u == "Mpc" && v ≈ round(2000.0 * sc.Mpc, digits=4)
         v, u = Mera.humanize(0.5, sc, 4, "length")
@@ -240,7 +240,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         v, u = Mera.humanize(1e-24, sc, 4, "length")
         @test u == "μm" && isapprox(v, 1e-24 * sc.μm; rtol=1e-3)
 
-        # time ladder: Gyr, Myr, yr, s, ms — plus negative time
+        # time ladder: Gyr, Myr, yr, s, ms, plus negative time
         v, u = Mera.humanize(2.0, sc, 4, "time")
         @test u == "Gyr" && v ≈ round(2.0 * sc.Gyr, digits=4)
         v, u = Mera.humanize(0.5, sc, 4, "time")
@@ -254,7 +254,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         v, u = Mera.humanize(-0.5, sc, 4, "time")
         @test u == "Myr" && v ≈ -round(0.5 * sc.Myr, digits=4)
 
-        # memory ladder top end (TB) — 13 stops at GB
+        # memory ladder top end (TB), 13 stops at GB
         v, u = Mera.humanize(2.0e12, 3, "memory")
         @test u == "TB" && v ≈ round(2.0e12 / 1024.0^4, digits=3)
     end
@@ -537,7 +537,7 @@ _du64_quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger()
         @test occursin("Files that will be skipped (already exist): 4", out)
         @test occursin("... and 1 more files", out)                 # 4 existing, 3 listed
         @test occursin("SAFETY MARGIN VIOLATIONS DETECTED", out)
-        @test occursin("Reduce thread count by 50%", out)           # rate 25% > 20%
+        @test occursin("Use half as many threads", out)             # rate 25% > 20%
 
         # converted (non-skipped) files round-trip
         @test JLD2.load(joinpath(outd, "output_00005.jld2"), "x") == fill(5.0, 8)

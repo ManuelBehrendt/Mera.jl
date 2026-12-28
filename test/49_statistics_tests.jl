@@ -2,8 +2,8 @@
 # 49_statistics_tests.jl
 #
 # pdf (probability distribution functions).
-#   PART A (data-free) — the weighted-histogram kernel: normalisation, flatness.
-#   PART B (data-backed) — density PDF of spiral_clumps (mass vs volume weighting).
+#   PART A (data-free): the weighted-histogram kernel: normalisation, flatness.
+#   PART B (data-backed): density PDF of spiral_clumps (mass vs volume weighting).
 # ============================================================================
 
 const ST_PATH = joinpath(SIMULATION_PATH, "RAMSES/spiral_clumps")
@@ -70,7 +70,7 @@ end
     end
 end
 
-# The default `norm=:density` with `logbins` is a density per dex, so `sum(pdf) != 1` — it is
+# The default `norm=:density` with `logbins` is a density per dex, so `sum(pdf) != 1`; it is
 # `sum(pdf .* Δlog10)` that is 1. Easy to misread as a normalization bug; pin it, including the
 # bin-count independence that is the whole point of the density form.
 @testset "log-density normalization: sum(pdf)·Δlog10 == 1, not sum(pdf) (data-free)" begin
@@ -133,7 +133,7 @@ else
     end
 end
 
-# pdf is generic over data types — particles and RT live in other fixtures
+# pdf is generic over data types: particles and RT live in other fixtures
 let pp = joinpath(SIMULATION_PATH, "RAMSES/spiral_ugrid")
     if DATA_AVAILABLE && isdir(pp)
         @testset "particles" begin

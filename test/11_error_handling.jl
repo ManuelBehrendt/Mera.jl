@@ -1,4 +1,4 @@
-# 11_error_handling.jl  --  Error Handling & API Misuse Tests
+# 11_error_handling.jl: Error Handling & API Misuse Tests
 # ===========================================================
 #
 # Scope
@@ -10,18 +10,18 @@
 #     crashing on degenerate-but-valid input).
 #
 # This file is the authoritative reference for "what error does Mera
-# throw when ..." -- look here before adding new error-mode tests
+# throw when ...", look here before adding new error-mode tests
 # elsewhere.
 #
 # What is INTENTIONALLY NOT here
 # ------------------------------
 #   * Data integrity (NaN / Inf / positivity / level bounds / in-box
-#     coordinates) -- see 08_physics_and_contracts.jl ("Physical
+#     coordinates), see 08_physics_and_contracts.jl ("Physical
 #     Validity" testset).  These are about *valid* data being correctly
 #     read, not about Mera handling *invalid input*.
-#   * Type-correctness sanity (`isa HydroDataType` etc.) -- already
+#   * Type-correctness sanity (`isa HydroDataType` etc.), already
 #     implicitly exercised by every other testset that uses the type.
-#   * Successful-call sanity (`@test_nowarn getvar(:rho)`) -- a non-
+#   * Successful-call sanity (`@test_nowarn getvar(:rho)`): a non-
 #     erroring call is the baseline for everything else.
 #
 # Required simulation datasets
@@ -146,7 +146,7 @@
 
         @testset "Projection: unsupported weighting" begin
             # weighting=[:foo] currently raises a "variable foo not found"
-            # error inside the value lookup -- not the most informative
+            # error inside the value lookup, not the most informative
             # error message but it does fail loudly.
             outcome = try
                 projection(hydro, :vx, weighting=[:bogus_weight_xyz],
@@ -206,7 +206,7 @@
         @testset "Zero-width range: thin slab only, no crash" begin
             # xrange=[0.5, 0.5] selects a single plane in standard units.
             # In AMR Mera returns the SLAB of cells whose centres lie on
-            # that plane -- ~N²-ish cells for an N-per-dim grid, so on
+            # that plane, ~N²-ish cells for an N-per-dim grid, so on
             # the spiral_clumps test load this is a small fraction (~3%)
             # of the full dataset, not zero.  A bug that returned the
             # FULL dataset (e.g. silently ignoring xrange) would pass the

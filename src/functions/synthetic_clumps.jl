@@ -1,5 +1,5 @@
 # =====================================================================================
-#  synthetic_clumps.jl — a fully synthetic, data-free test bench for the structure
+#  synthetic_clumps.jl: a fully synthetic, data-free test bench for the structure
 #  finder (`clumpfind`), shipped as part of Mera.
 # -------------------------------------------------------------------------------------
 #  Builds a reproducible Mera hydro + particle object whose 3-D clump population is KNOWN
@@ -7,7 +7,7 @@
 #  deblending/substructure, and a phase-space stream), so every finder and feature can be
 #  exercised AND scored against ground truth. No simulation files required: a
 #  self-consistent unit system is built from `createconstants()` / `createscales()`,
-#  exactly as a real RAMSES read would produce — so `getvar`, `projection`, boundedness
+#  exactly as a real RAMSES read would produce, so `getvar`, `projection`, boundedness
 #  and all seven finders run unchanged.
 #
 #  Exported API: `synthetic_clumps`, `save_synthetic_clumps`, `load_synthetic_clumps`.
@@ -92,8 +92,8 @@ end
     cl[5] * exp(-((x-cl[2])^2 + (y-cl[3])^2 + (z-cl[4])^2) / (2*cl[6]^2))
 
 # smooth background ISM field at (x,y,z), in code density (before per-cell noise):
-#   :floor  — uniform floor (the default; clumps sit on a flat background)
-#   :galaxy — an exponential disk (radial scale hr, vertical scale hz) centred in the box,
+#   :floor    uniform floor (the default; clumps sit on a flat background)
+#   :galaxy   an exponential disk (radial scale hr, vertical scale hz) centred in the box,
 #             i.e. clumps embedded in a structured ISM whose inner region is itself elevated.
 @inline function _bg(x, y, z, mode, floor, amp, hr, hz)
     mode === :floor && return floor

@@ -1,4 +1,4 @@
-# 39_clumpfind_tests.jl  --  Density-threshold clumpfinder (v1)
+# 39_clumpfind_tests.jl: Density-threshold clumpfinder (v1)
 # ==============================================================================
 # The FoF (3D) and connected-component (2D) kernels are tested on synthetic data
 # (no simulation needed); the public clumpfind methods are exercised on :spiral_ugrid.

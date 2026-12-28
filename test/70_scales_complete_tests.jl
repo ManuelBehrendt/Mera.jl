@@ -1,7 +1,7 @@
 # Every scale field must carry a real conversion factor.
 #
 # 16 of ScalesType003's 134 fields were declared but never assigned, so they held whatever
-# memory was there — subnormals near 1e-314 that differed between processes. Nothing in Mera
+# memory was there: subnormals near 1e-314 that differed between processes. Nothing in Mera
 # read them, but `getunit` finds a unit by its name: an unknown one is an error, while
 # these existed and returned garbage SILENTLY. A user converting a
 # potential with `info.scale.epot` got plausible-looking numbers that were meaningless.
@@ -147,12 +147,12 @@ end
 # allocations PER ROW. Measured: 10 cols -> 0.001/row, 11 -> 50.8, 16 -> 68.8.
 #
 # This is invisible on the :spiral_clumps fixture, which has exactly 10 columns and sits
-# just under the cliff — so the region tests cannot catch a regression here. Real data
+# just under the cliff, so the region tests cannot catch a regression here. Real data
 # does: a RAMSES MHD run carries ~16 columns (level, cx/cy/cz, rho, v, p, metallicity and
 # six B faces), and AREPO gas 12. Hence a synthetic wide table, checked directly.
 # ---------------------------------------------------------------------------------
 @testset "X_N means X^-N, and equals 1/X^N" begin
-    # `scale.pc_3` was `cm_3 / pc^3` — divided where it must multiply — leaving it wrong by
+    # `scale.pc_3` was `cm_3 / pc^3`, divided where it must multiply, leaving it wrong by
     # pc^6 ~ 8.6e110. Nothing caught it because the result is finite and positive:
     # getvar(gas, :volume, :pc_3) returned 5.5e-119 for cells of ~6.6e7 pc^3 and plotted
     # without complaint. This property covers every such pair at once.
@@ -201,7 +201,7 @@ _dimcheck_stub(info) = _DimCheckStub(info)
     # canonical unit instead of raw exponents.
     d = Mera._unit_dims()
     @test length(d) > 120                         # essentially the whole scale struct
-    # lengths, volumes and their inverse must come out distinct — this is the pc3/pc_3 case
+    # lengths, volumes and their inverse must come out distinct; this is the pc3/pc_3 case
     @test d[:pc] == d[:kpc] == d[:cm]
     @test d[:pc3] == d[:cm3] == d[:kpc3]
     @test d[:pc] != d[:pc3] != d[:pc_3]
@@ -230,7 +230,7 @@ _dimcheck_stub(info) = _DimCheckStub(info)
         @test Mera._check_unit_dimension(q, u) === nothing
     end
     # FAILS OPEN: an untagged quantity, or a unit outside the struct, is allowed through as
-    # before — so the table can grow without ever breaking a call that works today
+    # before, so the table can grow without ever breaking a call that works today
     @test Mera._check_unit_dimension(:some_untagged_quantity, :pc3) === nothing
     @test Mera._check_unit_dimension(nothing, :pc3) === nothing
     @test Mera._check_unit_dimension(:volume, :a_unit_that_does_not_exist) === nothing
@@ -258,7 +258,7 @@ end
         pred_row(p) = p.c1 > 10 && p.c2 > 10
         want = filter(pred_row, d)          # the reference: what the row-wise form gives
         got  = Mera._subset_table(d, Mera._mask_rows(d, (c, i) -> c.c1[i] > 10 && c.c2[i] > 10))
-        # same rows, same order, same type — this is the correctness half
+        # same rows, same order, same type; this is the correctness half
         @test length(got) == length(want)
         @test typeof(got) == typeof(want)
         for col in propertynames(IT.columns(want))

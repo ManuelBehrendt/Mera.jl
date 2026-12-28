@@ -5,7 +5,7 @@
 # with the entry functions it provides. The public entry points (getinfo, gethydro,
 # getparticles, getgravity, getrt, getclumps) route through this registry instead of
 # hand-written per-code branches, and a code's capabilities are DERIVED from what its
-# reader registered — so error messages and the docs capability matrix cannot drift
+# reader registered, so error messages and the docs capability matrix cannot drift
 # from the code.
 #
 # The RAMSES frontend is special: it is registered for capability queries, but the
@@ -248,7 +248,7 @@ function capabilities(info::InfoType)
 end
 
 # Markdown capability matrix, generated from the registry (used by the docs build;
-# internal — call as Mera.capability_matrix()).
+# internal, call as Mera.capability_matrix()).
 function capability_matrix()
     readers = sort!(collect(values(_READERS)), by=r -> (r.code === :ramses ? 0 : 1, r.code))
     io = IOBuffer()

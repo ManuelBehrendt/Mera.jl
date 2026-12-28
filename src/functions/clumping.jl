@@ -3,11 +3,11 @@
 #
 # The standard IGM/IPM convergence statistic. It is also a statistic that two people can
 # compute from the same snapshot and disagree on by a factor of several, without either being
-# wrong — because C is not a property of the gas alone, it is a property of the gas AND the
+# wrong, because C is not a property of the gas alone, it is a property of the gas AND the
 # scale it was averaged on.
 #
 # Measured on one IPM box: C = 12 800 cell-by-cell over a Voronoi mesh spanning six decades in
-# density, but 2 276 restricted to well-resolved cells — a factor 5.6 from the resolution cut
+# density, but 2 276 restricted to well-resolved cells: a factor 5.6 from the resolution cut
 # alone. Papers quote the FIXED-GRID value. Reporting a cell-by-cell number against them is
 # comparing different quantities.
 # ====================================================================================
@@ -120,12 +120,12 @@ function clumping(dataobject::DataSetType;
     x0, x1 = extrema(x); y0, y1 = extrema(y); z0, z1 = extrema(z)
     # floor(span/L) + 1, NOT ceil(span/L): the grid is anchored at the minimum, so a point at
     # exactly x0 + kL belongs in bin k+1. With ceil, a span that is an exact multiple of L came
-    # out one bin short and the outermost points were clamped into their neighbours — which
+    # out one bin short and the outermost points were clamped into their neighbours, which
     # silently piles extra mass into the edge bins and inflates C.
     nbin(lo, hi) = max(1, floor(Int, (hi - lo) / L) + 1)
     nx = nbin(x0, x1); ny = nbin(y0, y1); nz = nbin(z0, z1)
     # Refuse before allocating. A grid a few orders below the box spans an array no machine can
-    # hold, and finding that out via OutOfMemoryError — after the read — is a poor way to learn
+    # hold, and finding that out via OutOfMemoryError after the read is a poor way to learn
     # that the grid was mis-specified (a unit slip is the usual cause).
     nbins = Float64(nx) * Float64(ny) * Float64(nz)
     nbins <= max_bins || throw(ArgumentError(
@@ -140,7 +140,7 @@ function clumping(dataobject::DataSetType;
         iz = clamp(floor(Int, (z[i] - z0) / L) + 1, 1, nz)
         M[ix, iy, iz] += m[i]
     end
-    # deposition must not lose mass — that would bias C directly
+    # deposition must not lose mass; that would bias C directly
     @assert isapprox(sum(M), sum(m); rtol=1e-10) "clumping: grid deposition lost mass"
 
     ng   = vec(M) ./ (L^3) .* dataobject.scale.nH        # cm⁻³, equal-volume bins

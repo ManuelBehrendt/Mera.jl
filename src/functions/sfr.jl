@@ -1,28 +1,28 @@
 # =====================================================================================
-#  sfr — star-formation history of a particle dataset
+#  sfr: star-formation history of a particle dataset
 # -------------------------------------------------------------------------------------
 #  Histogram stellar mass (birth > 0) by formation time, divided by the bin width, to give
 #  SFR(t). A small, public building block (used directly and by the report `SFRCard`).
 # =====================================================================================
 
-# Star-formation rate should integrate the INITIAL (birth) mass of star particles — their
+# Star-formation rate should integrate the INITIAL (birth) mass of star particles: their
 # current `:mass` is reduced by stellar mass loss / feedback. RAMSES outputs that store the
 # initial mass expose it under a descriptor name; we auto-detect common spellings, else fall
 # back to :mass. Pass `mass=` explicitly to force a field.
 const _INITMASS_CANDIDATES = (:minit, :mass_init, :massini, :mass_initial, :initial_mass,
                               :imass, :mass0, :mp0, :m0, :birth_mass)
 
-# Which particles are stars, and when did they form — for either stellar-time convention.
+# Which particles are stars, and when did they form, for either stellar-time convention.
 #
 # RAMSES stores a super-conformal birth time in `:birth`, with 0 marking a non-star.
 # GADGET/AREPO stores the formation SCALE FACTOR in `:aform` (GFM_StellarFormationTime) and has
-# no `:birth` at all, so `getvar(p, :birth)` throws — correctly, since the two are different
+# no `:birth` at all, so `getvar(p, :birth)` throws, correctly, since the two are different
 # quantities. That made `sfr` and `sfr_snapshot` unusable on AREPO even though everything else
 # they need (`:age`, `:zform`) is derived from `:aform` exactly.
 #
 # On the AREPO side `:aform > 0` is also STRICTLY better than a non-zero test: IllustrisTNG marks
 # WIND particles with a negative formation time, and they are not stars. On one R200c cube that
-# is 630 504 of 8 044 495 PartType4 entries — 7.8 % that a `!= 0` test would count as stellar.
+# is 630 504 of 8 044 495 PartType4 entries, 7.8 % that a `!= 0` test would count as stellar.
 function _sfr_star_mask(p::PartDataType)
     cols = propertynames(p.data.columns)
     if :birth in cols
@@ -98,7 +98,7 @@ end
 # a star that reached the age `delay` [Myr] during the run has shed a fraction `eta_sn` of its birth mass,
 # so m_birth = m_current / (1 - eta_sn). Younger stars have not yet had SNe → unchanged, and neither have
 # stars of the initial conditions that were older from the start. Applied only when integrating the
-# *current* `:mass` (an initial-mass column is already the birth mass — leaving it untouched, with a
+# *current* `:mass` (an initial-mass column is already the birth mass, leaving it untouched, with a
 # warning, avoids a double correction). `eta_sn ≤ 0` is a no-op (backward compatible).
 function _sn_correct_mass!(p::PartDataType, massv::AbstractVector, mfield::Symbol, eta_sn::Real, delay::Real)
     eta_sn > 0.0 || return massv

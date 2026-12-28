@@ -1,4 +1,4 @@
-# periodic_recenter.jl — move a finished projection to a chosen origin.
+# periodic_recenter.jl: move a finished projection to a chosen origin.
 #
 # `projection` shows the box as it is stored, from 0 to boxlen. On a periodic run a
 # structure sitting on a face is therefore split across opposite edges of the map,

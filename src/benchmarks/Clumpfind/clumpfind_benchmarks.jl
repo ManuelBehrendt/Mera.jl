@@ -3,7 +3,7 @@
 #
 #  Benchmarking + scaling harness for the Mera structure finder (`clumpfind`, v2).
 #  Times each finder and the threaded per-clump stats path on a real hydro snapshot,
-#  and reports a thread-scaling table. Not run in CI — it needs simulation data and is
+#  and reports a thread-scaling table. Not run in CI: it needs simulation data and is
 #  meant for local performance regression tracking (mirrors src/benchmarks/Projections/).
 #
 #  Usage (from a Julia session with Mera + a RAMSES output available):

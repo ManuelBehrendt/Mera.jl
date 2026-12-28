@@ -5,7 +5,7 @@
     working this way. Nothing here is required, none of it is part of the package, and the shape of
     it may well change. Treat it as an experiment, and tell us if it helps or gets in the way.
 
-Mera is large: about ninety-five documentation pages and a few hundred exported functions. Someone
+Mera is large: about a hundred documentation pages and a few hundred exported functions. Someone
 starting a thesis does not have a week to read it before touching their own simulation, and a
 perfectly reasonable response is to ask an assistant. That works better with a little preparation,
 and worse than people expect without it.
@@ -58,9 +58,9 @@ the docs version you are reading:
 
 | file | what it is |
 |---|---|
-| [`llms.txt`](llms.txt) | A compact grounding, about 4200 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
-| [`llms-functions.txt`](llms-functions.txt) | Every exported function in a few lines, about 8300 words: how to call it, what it does and the defaults of its keywords, then all quantities and units. Written from the source code with every version, so it matches the code. For looking up. |
-| [`llms-full.txt`](llms-full.txt) | The conceptual documentation concatenated into one file, about 37 000 words. Attach it when the question needs depth. |
+| [`llms.txt`](llms.txt) | A compact grounding, about 5000 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
+| [`llms-functions.txt`](llms-functions.txt) | Every exported function in a few lines, about 8500 words: how to call it, what it does and the defaults of its keywords, then all quantities and units. Written from the source code with every version, so it matches the code. For looking up. |
+| [`llms-full.txt`](llms-full.txt) | The conceptual documentation concatenated into one file, about 40 000 words. Attach it when the question needs depth. |
 
 !!! note "Working with a code other than RAMSES"
     On these multicode docs, both files also cover the other readers: which codes are read and how

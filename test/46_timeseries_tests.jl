@@ -2,10 +2,10 @@
 # 46_timeseries_tests.jl
 #
 # timeseries(path, reducer): multi-snapshot automation over a simulation.
-#   PART A  (data-backed) — runs against the 3D sedov time-series sim
+#   PART A  (data-backed): runs against the 3D sedov time-series sim
 #           `timeseries_sedov3d` (RAMSES) and its mera-file conversion
 #           `timeseries_sedov3d_mera`, when present.
-#   PART B  (data-free)   — discovery / selection / table-assembly logic.
+#   PART B  (data-free): discovery / selection / table-assembly logic.
 #
 # Mera reads 3D data only, so the time-series fixtures are 3D (a small
 # levelmin=5/levelmax=6 Sedov blast, ~13 outputs).
@@ -110,7 +110,7 @@ if DATA_AVAILABLE && isdir(TS_RAMSES) && !isempty(checkoutputs(TS_RAMSES, verbos
         @test c.m_dense[end] > 0.0                         # blast compresses gas later
     end
 
-    # mera-file path — equivalence with the RAMSES path
+    # mera-file path: equivalence with the RAMSES path
     if isdir(TS_MERA) && !isempty(Mera._mera_output_numbers(TS_MERA))
         @testset "mera files reproduce RAMSES results" begin
             red = d -> (mass = msum(d, :Msol), rho_max = maximum(getvar(d, :rho)))
@@ -136,7 +136,7 @@ else
     end
 end
 
-# ---- RT (:rt) — first-class datatype, RAMSES + mera, on the Strömgren sphere ----
+# ---- RT (:rt), first-class datatype, RAMSES + mera, on the Strömgren sphere ----
 if DATA_AVAILABLE && isdir(RT_RAMSES) && !isempty(checkoutputs(RT_RAMSES, verbose=false).outputs)
     @testset "RT (:rt) time-series" begin
         rtavail = sort(checkoutputs(RT_RAMSES, verbose=false).outputs)

@@ -1,16 +1,16 @@
-# 29_parallel_execution_tests.jl  --  Parallel Execution Tests
+# 29_parallel_execution_tests.jl: Parallel Execution Tests
 # =============================================================
 #
 # What is tested
 # --------------
-# Multi-threaded data loading, projection, and conversion -- the
+# Multi-threaded data loading, projection, and conversion, the
 # AUTHORITATIVE test that `max_threads=N` produces the same answer as
 # `max_threads=1`:
 #
-#   - gethydro / getgravity / getparticles -- full column-by-column
+#   - gethydro / getgravity / getparticles: full column-by-column
 #     equality between serial (max_threads=1) and parallel runs
-#   - projection -- cell-by-cell map equality across thread counts
-#   - convertdata -- full round-trip equivalence at parallel
+#   - projection: cell-by-cell map equality across thread counts
+#   - convertdata: full round-trip equivalence at parallel
 #   - gethydro + subregion + parallel  (column-by-column equality)
 #   - gethydro + lmax + parallel       (column-by-column equality)
 #
@@ -33,7 +33,7 @@
 #   # or
 #   JULIA_NUM_THREADS=4 julia --project ...
 #
-# Single-threaded runs cleanly @test_skip the whole block -- the
+# Single-threaded runs cleanly @test_skip the whole block: the
 # parallel-vs-serial comparison is undefined when nthreads < 2.
 #
 # Circularity note

@@ -1,4 +1,4 @@
-# 78_download_testdata_tests.jl — data-free tests for the test-simulation fetcher.
+# 78_download_testdata_tests.jl: data-free tests for the test-simulation fetcher.
 #
 # Everything here runs WITHOUT network access. The one thing that genuinely needs
 # the network, transferring bytes from the release, is exercised by fixtures.yml,

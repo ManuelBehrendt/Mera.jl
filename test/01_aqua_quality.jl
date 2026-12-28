@@ -1,8 +1,8 @@
-# 01_aqua_quality.jl - Package Quality Tests
+# 01_aqua_quality.jl: Package Quality Tests
 # ==========================================
 # Tests using Aqua.jl for Julia package quality assurance.
 # Aqua checks structural package quality (exports, deps, compat, piracy).
-# These are static checks — they don't execute Mera code paths.
+# These are static checks: they don't execute Mera code paths.
 
 using Aqua
 
@@ -14,7 +14,7 @@ checks = [
     # ImageIO (PNG) and ImageMagick (GIF) are never imported: FileIO loads them on load/save.
     "Stale Dependencies"    => () -> Aqua.test_stale_deps(Mera, ignore=[:Aqua, :ImageIO, :ImageMagick]),
     "Deps Compat"           => () -> Aqua.test_deps_compat(Mera, ignore=[:Dates, :LinearAlgebra,
-                                         :Pkg, :Printf, :Random, :SparseArrays, :Statistics]),
+                                         :Pkg, :Printf, :Random, :Statistics]),
     "Type Piracy"           => () -> Aqua.test_piracies(Mera),
 ]
 
@@ -22,7 +22,7 @@ checks = [
     # One @testset per check so the test report shows which Aqua check
     # failed without forcing the reader to scan the verbose Aqua output.
     # Aqua's `test_*` functions use `@test` internally (no throw on
-    # failure), so we don't need our own try/catch — failures surface
+    # failure), so we don't need our own try/catch: failures surface
     # through the inner @testset's normal reporting.
     for (name, test_fn) in checks
         @testset "$name" begin

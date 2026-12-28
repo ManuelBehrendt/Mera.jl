@@ -1,4 +1,4 @@
-# 21_untested_surfaces_tests.jl  --  Untested Public-API Surfaces
+# 21_untested_surfaces_tests.jl: Untested Public-API Surfaces
 # ===============================================================
 #
 # Scope
@@ -10,7 +10,7 @@
 # --------------
 #   1. Gravity derived getvar variants:
 #       * :a_magnitude   ≈ sqrt(ax² + ay² + az²)
-#       * :ar_cylinder / :ar_sphere  -- finite + bulk-inward sign on
+#       * :ar_cylinder / :ar_sphere: finite + bulk-inward sign on
 #                                       a bound disk-galaxy fixture
 #
 #   2. Particle spherical / cylindrical kinematics:
@@ -31,7 +31,7 @@
 #         containment shell ⊆ outer_sphere
 #       * shellregion(:cylinder) on gravity, with inverse=true partition
 #
-# All assertions use the "Mera-on-LHS, hand-formula-on-RHS" pattern --
+# All assertions use the "Mera-on-LHS, hand-formula-on-RHS" pattern:
 # no Mera function appears on both sides.
 #
 # Latent Mera bug worked around in this file
@@ -51,7 +51,7 @@
 # If DATA_AVAILABLE is false the whole file is skipped via @test_skip.
 
 if !DATA_AVAILABLE
-    @warn "Skipping untested-surfaces tests — simulation data not available"
+    @warn "Skipping untested-surfaces tests: simulation data not available"
     @test_skip "Simulation data not available"
     return
 end
@@ -167,7 +167,7 @@ end
             # decomposing the SAME velocity field about two different
             # centres must produce DIFFERENT per-particle vr/vθ/vϕ.
             # The energy identity v² = vr² + vθ² + vϕ² must STILL hold
-            # at each centre individually -- it's a coordinate-system
+            # at each centre individually: it's a coordinate-system
             # identity, independent of which centre is chosen.
             #
             # Catches:
@@ -191,7 +191,7 @@ end
                 # (catches silent ignore of center= kwarg).
                 @test vr_bc != vr_other
 
-                # Energy identity at both centres -- the decomposition
+                # Energy identity at both centres: the decomposition
                 # is unitary at any origin, so v² is preserved.
                 vx = getvar(particles, :vx)
                 vy = getvar(particles, :vy)
@@ -326,7 +326,7 @@ end
     end
 
     # ------------------------------------------------------------------------
-    # shellregion(:cylinder) on gravity — covers the previously-uncovered
+    # shellregion(:cylinder) on gravity, covers the previously-uncovered
     # cylinder + inverse paths in src/functions/regions/shellregion_gravity.jl
     # ------------------------------------------------------------------------
     @testset "shellregion(:cylinder) on gravity" begin
@@ -345,7 +345,7 @@ end
             @test length(shell.data) < length(gravity.data)
         end
 
-        @testset "Inverse (inverse=true) — partitions the parent" begin
+        @testset "Inverse (inverse=true) partitions the parent" begin
             shell_fwd = shellregion(gravity, :cylinder,
                 center=[:boxcenter],
                 radius=[r_in, r_out],

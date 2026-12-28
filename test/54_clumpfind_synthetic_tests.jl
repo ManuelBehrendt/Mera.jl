@@ -1,9 +1,9 @@
-# 54_clumpfind_synthetic_tests.jl  --  Structure finder on a synthetic ground-truth field
+# 54_clumpfind_synthetic_tests.jl: Structure finder on a synthetic ground-truth field
 # ==============================================================================
 # Builds the fully synthetic, data-free clump field from examples/synthetic_clumps.jl
 # (a real Mera HydroDataType + PartDataType, no simulation files) whose clump population
 # is known exactly, and scores every finder + feature against that ground truth. Runs in
-# CI everywhere — no MERA_TEST_DATA required. This is the accuracy harness behind the
+# CI everywhere, no MERA_TEST_DATA required. This is the accuracy harness behind the
 # documentation example (docs/src/clumpfind_synthetic.md).
 # ==============================================================================
 
@@ -51,6 +51,25 @@
         # the most massive recovered clump sits on truth clump A (0.25,0.25,0.5)
         c1 = cat[1]
         @test all(abs.(c1.com .- (0.25,0.25,0.5)) .< 0.03)
+    end
+
+    @testset "a linking length in the wrong unit is pointed out" begin
+        function printed(f)
+            Mera.reset_hints()
+            mktemp() do file, io
+                redirect_stdout(f, io); flush(io); read(file, String)
+            end
+        end
+        wrong = "reaches across the whole selection"
+        @test !occursin(wrong, printed(() -> clumpfind(gas, fof())))
+        # 0.2 kpc, but the same box is only 1 pc wide: everything is within reach of everything
+        small = deepcopy(gas); small.info.scale.kpc /= 1000
+        for find in (o -> clumpfind(o, :rho; threshold=thr, linking_length=0.2),
+                     o -> clumpfind([(obj=o, field=:rho, threshold=thr, name=:gas)]; linking_length=0.2))
+            catalog = Ref{ClumpCatalog}()
+            @test occursin(wrong, printed(() -> catalog[] = find(small)))
+            @test length(catalog[]) == 1 && catalog[][1].n_members == count(>=(thr), getvar(gas, :rho))
+        end
     end
 
     @testset "3-D: clumps overlapping in projection are separated by depth" begin
@@ -220,7 +239,7 @@
 
     @testset "HDBSCAN runs with noise labels (no out-of-bounds)" begin
         # HDBSCAN is the only finder that emits noise labels (== 0). The main labelling loop must
-        # skip them — otherwise `members[0]` was an out-of-bounds write masked by `@inbounds`,
+        # skip them; otherwise `members[0]` was an out-of-bounds write masked by `@inbounds`,
         # corrupting an adjacent array → a cryptic ConcurrencyViolationError. Guard the regression.
         cat = clumpfind(gas, HDBSCANFinder(:rho; threshold=thr, linking_length=ll, min_cluster_size=8))
         @test cat isa ClumpCatalog                           # returns a catalog instead of throwing

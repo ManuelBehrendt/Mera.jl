@@ -1,5 +1,5 @@
 # ====================================================================================
-# getmovie / savemovie — turn a projection-over-outputs into movie frames
+# getmovie / savemovie: turn a projection-over-outputs into movie frames
 #
 #   getmovie(path, quantity; <view kwargs>)   -> MeraMovie  (a stack of 2D maps + metadata)
 #   savemovie(movie, "out.gif"; …)            -> animated GIF (FileIO with ImageMagick)
@@ -196,8 +196,8 @@ function getmovie(path::String, quantity::Symbol;
     return MeraMovie(frames, outs, times, extent, quantity, unit, time_unit)
 end
 
-# Forward the projection view/region kwargs that are set — including the full off-axis set
-# (los/up, theta/phi, inclination/azimuth, position_angle, axis) — so getmovie can make an
+# Forward the projection view/region kwargs that are set, including the full off-axis set
+# (los/up, theta/phi, inclination/azimuth, position_angle, axis), so getmovie can make an
 # off-axis movie exactly as `projection` would (res/lmax default to projection's own).
 function _movie_project(data, quantity, unit; direction, los, up, theta, phi, inclination,
                         azimuth, position_angle, axis, angle_unit, center, range_unit,

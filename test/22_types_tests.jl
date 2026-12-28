@@ -1,4 +1,4 @@
-# 22_types_tests.jl — Type-system unit tests (data-independent)
+# 22_types_tests.jl: Type-system unit tests (data-independent)
 # =============================================================
 #
 # Pure unit tests for the Mera type definitions in src/types.jl. These
@@ -8,11 +8,11 @@
 #   * `Base.getproperty` aliases on HydroMapsType / PartMapsType
 #     (xrange / yrange / zrange / res / pxsize / unit / direction)
 #   * `Base.convert` from the old (ScalesType001 / PhysicalUnitsType001)
-#     types to the current ones — the backward-compat code path that fires
+#     types to the current ones, the backward-compat code path that fires
 #     when loading historical JLD2 files.
-#   * `JLD2.rconvert` from NamedTuple → current types — used during
+#   * `JLD2.rconvert` from NamedTuple → current types, used during
 #     JLD2.load when struct layouts have drifted.
-#   * Real JLD2 round-trip on a populated ScalesType002 — exercises the
+#   * Real JLD2 round-trip on a populated ScalesType002, exercises the
 #     `jldsave / jldopen` path that the synthetic-NamedTuple rconvert
 #     tests can't reach.  Catches struct-layout drift on real files.
 #
@@ -96,7 +96,7 @@ using DataStructures: SortedDict
     # property fallbacks defined in src/types.jl:764-814.
     @testset "HydroMapsType / PartMapsType getproperty aliases" begin
         # The aliases only touch `ranges`, `effres`, `pixsize`,
-        # `maps_unit`.  Build minimal structs inline -- the helper
+        # `maps_unit`.  Build minimal structs inline; the helper
         # function that used to live here was removed as unused.
         h = Mera.HydroMapsType(
             SortedDict{Any,Any}(),
@@ -269,7 +269,7 @@ using DataStructures: SortedDict
     end
 
     @testset "rconvert PhysicalUnitsType002 ← NamedTuple fills defaults" begin
-        # Pass only legacy fields — every other constant must be that of
+        # Pass only legacy fields; every other constant must be that of
         # today rather than being missing or 1.
         nt = (G = 6.6743e-8, kB = 1.38e-16, Msol = 1.989e33, mH = 1.6726e-24)
         u = JLD2.rconvert(Mera.PhysicalUnitsType002, nt)
@@ -287,7 +287,7 @@ using DataStructures: SortedDict
     end
 
     # --------------------------------------------------------------------
-    # CheckOutputNumberType, Histogram2DMapType — positional ctors
+    # CheckOutputNumberType, Histogram2DMapType: positional ctors
     # --------------------------------------------------------------------
     @testset "CheckOutputNumberType positional constructor" begin
         c = Mera.CheckOutputNumberType([1, 2, 3], Int[], "/some/path")
@@ -339,7 +339,7 @@ using DataStructures: SortedDict
     end
 
     # ====================================================================
-    # ScalesType003 versioning — adding :nG must NOT break old mera files.
+    # ScalesType003 versioning: adding :nG must NOT break old mera files.
     # 003 = frozen 002 + :nG; old files upgrade through convert/rconvert and
     # the JLD2 typemap. Covers every path that has to care about the different
     # ScalesType versions: the structs, convert (in-memory upgrade),
@@ -348,7 +348,7 @@ using DataStructures: SortedDict
     # ====================================================================
     @testset "ScalesType003: struct stays additive over a frozen 002" begin
         @test Mera.ScalesType003() isa Mera.ScalesType003
-        @test fieldcount(Mera.ScalesType002) == 133            # frozen — old files match this layout
+        @test fieldcount(Mera.ScalesType002) == 133            # frozen: old files match this layout
         @test fieldcount(Mera.ScalesType003) == 134            # 002 + :nG
         @test :nG in fieldnames(Mera.ScalesType003)
         @test :nG ∉ fieldnames(Mera.ScalesType002)             # never add to the frozen version

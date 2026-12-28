@@ -3,7 +3,7 @@
 #     getvar(obj, q, unit; mask=m)  ==  getvar(obj, q, unit)[m]
 #
 # This is a metamorphic property: it needs no known answer for `q`, only that the two ways of
-# getting there agree. That matters because they are genuinely different code paths — the masked
+# getting there agree. That matters because they are genuinely different code paths: the masked
 # call SUBSETS the table and re-enters the evaluation on the subset, so the two can drift while
 # both keep returning plausible numbers. Shape assertions (`length(...) == n`) cannot see that.
 #
@@ -12,10 +12,10 @@
 # differently from a `Vector`, so an evaluation that is subtly index- or type-sensitive would show
 # up here and nowhere else.
 #
-# SCOPE — the property holds for per-cell quantities against a FIXED origin. It does NOT hold for
+# SCOPE: the property holds for per-cell quantities against a FIXED origin. It does NOT hold for
 # anything derived from an aggregate of the SELECTED rows: `center=:com` and `vcenter=:auto`
 # recompute that aggregate from the subset, so masking changes the answer by design, not by bug.
-# Those are excluded on purpose, and the last testset pins that they really do differ — otherwise
+# Those are excluded on purpose, and the last testset pins that they really do differ; otherwise
 # an accidental "fix" making them agree would silently break the frame semantics.
 
 using IndexedTables   # used below; do not rely on another test file importing it

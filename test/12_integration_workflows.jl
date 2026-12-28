@@ -1,9 +1,9 @@
-# 12_integration_workflows.jl  --  Cross-Step Integration Tests
+# 12_integration_workflows.jl: Cross-Step Integration Tests
 # =============================================================
 #
 # Scope
 # -----
-# This file tests SEQUENCES of Mera operations -- the chains a real
+# This file tests SEQUENCES of Mera operations, the chains a real
 # user assembles into a script.  Every assertion verifies that two or
 # more code paths agree on the same physical quantity, OR that a
 # multi-step pipeline preserves a known invariant from input to output.
@@ -57,10 +57,10 @@
     # Mera offers (at least) three independent code paths that produce
     # the total simulation mass:
     #
-    #   A.  msum(hydro)                               -- aggregation function
-    #   B.  sum(getvar(hydro, :mass))                 -- per-cell read + sum
-    #   C.  Σ projection(:sd, ...).maps[:sd] · dA     -- via surface density
-    #   D.  Σ projection(:mass, mode=:sum, ...)       -- via mass-sum mode
+    #   A.  msum(hydro)                                  aggregation function
+    #   B.  sum(getvar(hydro, :mass))                    per-cell read + sum
+    #   C.  Σ projection(:sd, ...).maps[:sd] · dA        via surface density
+    #   D.  Σ projection(:mass, mode=:sum, ...)          via mass-sum mode
     #
     # All four must agree.  If any pair diverges by more than the
     # projection-discretisation tolerance, there's an integration bug
@@ -99,7 +99,7 @@
     #   - Integrate to recover the total mass in Msol
     #
     # Cross-check: the integrated projection in physical units must
-    # equal msum(subregion, :Msol) -- i.e. the unit kwargs on
+    # equal msum(subregion, :Msol), i.e. the unit kwargs on
     # projection and msum must produce values that scale consistently.
     @testset "Subregion → projection(:Msol_pc2) → integrate" begin
         boxlen_kpc = hydro.boxlen * hydro.info.scale.kpc
@@ -153,7 +153,7 @@
     # cell layout, then run the entire load → subregion → projection
     # → integrate pipeline.  Every step has an ANALYTICAL expected
     # value (ρ · volume), so the test verifies that NO step introduces
-    # an error -- if any of msum / subregion / projection / unit
+    # an error: if any of msum / subregion / projection / unit
     # handling drifted from the contract, the analytical comparison
     # would fail.
     @testset "Synthetic uniform → pipeline → analytical totals" begin
@@ -180,7 +180,7 @@
         # contributes ~10% drift between msum(sub) and the projection-
         # integrated mass.  Real-data subregion+projection conservation
         # (tighter, rtol=RTOL_CONSERVATION) is exercised in 07_regions.jl
-        # "Subregion → projection mass consistency" -- here we just lock
+        # "Subregion → projection mass consistency"; here we just lock
         # in that the FULL synthetic pipeline still produces a result in
         # the right ballpark.
         boxlen_kpc = gas.boxlen * gas.info.scale.kpc
@@ -201,7 +201,7 @@
     # 5.  Direction-invariant full pipeline
     # ========================================================================
     # Projecting the same hydro along :x, :y, :z must all integrate to
-    # the same total mass -- the projection direction is a viewing
+    # the same total mass: the projection direction is a viewing
     # choice, not a physical filter.  Tests the full load → project →
     # integrate chain three times against msum(hydro).
     @testset "Direction sweep: full pipeline conserves total mass" begin
@@ -228,7 +228,7 @@
         @test length(clumps.data) > 0
         @test clumps.boxlen      == hydro.boxlen
         @test clumps.info.output == hydro.info.output
-        # Unit system must come from the same info file as hydro -- a
+        # Unit system must come from the same info file as hydro; a
         # reader-mismatch bug could leave clumps with a different unit_l
         # while still passing the boxlen / output checks above.
         @test clumps.info.unit_l == hydro.info.unit_l
@@ -241,7 +241,7 @@
     # ========================================================================
     # getextent reports the bounding box of the data.  Every cell
     # centre (in code units) must lie inside that bounding box within
-    # half-cellsize tolerance -- otherwise getextent disagrees with
+    # half-cellsize tolerance; otherwise getextent disagrees with
     # what getvar(:x), getvar(:y), getvar(:z) report.
     @testset "getextent contains all cells" begin
         extent = getextent(hydro)
@@ -265,7 +265,7 @@
     # These exercise DIFFERENT unit-conversion paths (msum applies
     # scale.Msol directly, projection applies Msol_pc2 → involves
     # both the Msol AND pc length scales).  They must agree to within
-    # projection discretisation -- catches mismatched unit tables.
+    # projection discretisation, which catches mismatched unit tables.
     @testset "Unit round trip: msum(:Msol) == Σ projection(:Msol_pc2)·dA" begin
         m_via_msum = msum(hydro, :Msol)
 
@@ -289,7 +289,7 @@
     #     same number, modulo accidental fixture symmetry)
     #   * the centre-test shells (cell=false) tile, so their sum is bounded
     #     above by msum(hydro) (shells do
-    #     not cover the full box -- there are cells inside the innermost
+    #     not cover the full box: there are cells inside the innermost
     #     edge and outside the outermost edge)
     #
     # Note: previously in 16_profile_tests.jl which was deleted after
@@ -314,7 +314,7 @@
                   for i in 1:length(edges)-1]
         @test sum(centre) < msum(hydro)
         @test all(masses .>= centre)
-        # Distinct mass values -- the header comment promises "shells
+        # Distinct mass values: the header comment promises "shells
         # produce distinct mass values".  Each shell covers a different
         # radial range so the masses should differ to machine precision
         # for any real simulation; collisions indicate either an

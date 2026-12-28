@@ -159,7 +159,7 @@ function storageoverview(dataobject::InfoType; verbose::Bool=true)
     end
     fnames = dataobject.fnames
 
-    # External (non-RAMSES) snapshots have no per-datatype RAMSES output directory — those codes pack
+    # External (non-RAMSES) snapshots have no per-datatype RAMSES output directory: those codes pack
     # every quantity into one file (HDF5) or folder. Report the snapshot's disc footprint instead of
     # nothing: the file size for a single-file snapshot (GADGET/AREPO/…), else the folder total.
     if !isdefined(fnames, :output) || isempty(fnames.output) || !isdir(fnames.output)

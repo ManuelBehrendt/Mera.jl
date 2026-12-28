@@ -1,4 +1,4 @@
-# 03_data_readers.jl  --  RAMSES Data Reader Tests
+# 03_data_readers.jl: RAMSES Data Reader Tests
 # ================================================
 #
 # What is tested
@@ -8,25 +8,25 @@
 # structure, physical validity of the loaded values, and behaviour of
 # the spatial / refinement-level selection arguments.
 #
-#   getinfo()        -- metadata: ncpu, levelmin/max, boxlen, time, unit
+#   getinfo()           metadata: ncpu, levelmin/max, boxlen, time, unit
 #                       system, file presence flags, descriptors
-#   gethydro()       -- AMR cell data; basic load, lmax restriction,
+#   gethydro()          AMR cell data; basic load, lmax restriction,
 #                       variable subset, spatial range selection in
 #                       BOTH standard ([0,1]) and kpc units, with
 #                       extent validation that returned cells actually
 #                       lie inside the requested box
-#   getgravity()     -- gravitational potential epot, accelerations
+#   getgravity()        gravitational potential epot, accelerations
 #                       (ax, ay, az), spatial structure
-#   getparticles()   -- positions, velocities, masses, particle family
+#   getparticles()      positions, velocities, masses, particle family
 #                       column (new format); stars= filter, presorted=
 #                       toggle, single-variable vs vector-variable
 #                       overloads, lmax restriction
 #   getparticles()
-#     (legacy format) -- the pversion == 0 code path of
+#     (legacy format), the pversion == 0 code path of
 #                       reader_particles.jl: legacy RAMSES outputs
 #                       WITHOUT a part_file_descriptor.txt, missing
 #                       :family / :tag columns
-#   getclumps()      -- peak positions, masses
+#   getclumps()         peak positions, masses
 #
 # Required simulation datasets  (configured in test_config.jl)
 # ------------------------------------------------------------
@@ -49,7 +49,7 @@
 #       LEGACY particle format (pversion == 0).  Distinct from
 #       :spiral_ugrid so the pversion == 0 code path in
 #       src/read_data/RAMSES/reader_particles.jl is genuinely
-#       exercised -- no other dataset in DATASETS provides it.
+#       exercised: no other dataset in DATASETS provides it.
 #       Used by: the "getparticles() legacy format" testset only.
 #
 # If DATA_AVAILABLE is false (no simulation data mounted at all), the
@@ -62,7 +62,7 @@
 @testset "MHD descriptor naming (data-free)" begin
     cn = Mera._canonical_hydro_name
     ismhd = Mera._is_mhd_descriptor
-    # canonical name normalisation (same for descriptor v0 and v1 — both parse to these names)
+    # canonical name normalisation (same for descriptor v0 and v1, both parse to these names)
     @test cn("density") == :rho
     @test cn("velocity_x") == :vx && cn("velocity_y") == :vy && cn("velocity_z") == :vz
     @test cn("pressure") == :p && cn("thermal_pressure") == :p
@@ -328,7 +328,7 @@ end
             # Acceleration magnitude should be finite and at least some
             # cells must have non-zero acceleration (otherwise gravity
             # wasn't computed at all).  (Removed the trivial `>= 0`
-            # assertion -- sqrt of a sum of squares is non-negative by
+            # assertion: sqrt of a sum of squares is non-negative by
             # definition, so the test could not fail.)
             a_mag = sqrt.(ax.^2 .+ ay.^2 .+ az.^2)
             @test all(isfinite.(a_mag))
@@ -363,7 +363,7 @@ end
 
         @testset "Spatial Range Selection (standard + kpc)" begin
             boxlen = gravity.info.boxlen
-            # reference full-box load at the same (default) lmax — the fixture may be lmax-capped,
+            # reference full-box load at the same (default) lmax; the fixture may be lmax-capped,
             # so compare the sub-box against a full read with identical settings.
             g_full = getgravity(gravity.info, verbose=false, show_progress=false)
             g_std = getgravity(gravity.info, xrange=[0.25,0.75], yrange=[0.25,0.75], zrange=[0.25,0.75],
@@ -551,7 +551,7 @@ end
     end
 
     # ========================================================================
-    # getparticles() — stars=, presorted=, single-variable, family column
+    # getparticles(): stars=, presorted=, single-variable, family column
     # ========================================================================
     # These exercise code paths in src/read_data/RAMSES/reader_particles.jl
     # that no other test file touches: the `stars` filter, the `presorted`
@@ -580,7 +580,7 @@ end
                 @test length(part_no_stars.data) <= n_all
 
                 # If the new-format :family column is present we can prove
-                # the filter actually ran -- otherwise the test above would
+                # the filter actually ran; otherwise the test above would
                 # pass even if `stars=` were silently ignored (no-stars
                 # would just equal full).  In RAMSES convention family == 2
                 # means star particles.
@@ -677,7 +677,7 @@ end
     # Legacy-format particles (pversion == 0)
     # ========================================================================
     # The `manu_sim_sf_L14` snapshot is a RAMSES output WITHOUT a
-    # part_file_descriptor.txt — i.e. the legacy pre-family/tag particle
+    # part_file_descriptor.txt, i.e. the legacy pre-family/tag particle
     # format, which no other dataset in DATASETS has. Small hand-made files
     # of both formats are read in 105_reader_particles_tests.jl.
     @testset "getparticles() legacy format (pversion == 0)" begin
@@ -728,7 +728,7 @@ end
             @testset "stars=false on legacy format" begin
                 # Legacy format has no :family column to verify against,
                 # but RAMSES convention puts a non-zero birth time on
-                # stars and zero on dark-matter particles -- so :birth
+                # stars and zero on dark-matter particles, so :birth
                 # gives us the same kind of independent cross-check.
                 part_nostar = getparticles(info_sf, stars=false,
                                            verbose=false, show_progress=false)

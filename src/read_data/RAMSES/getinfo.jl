@@ -434,7 +434,7 @@ function readhydrofile1!(dataobject::InfoType)
     if descriptor_file && length(variable_descriptor_list) == nvarh
         variable_list = [_canonical_hydro_name(n) for n in variable_descriptor_list]
     elseif !descriptor_file && dataobject.ndim == 3 && nvarh >= 11
-        # No hydro descriptor (older RAMSES MHD): match yt's heuristic — a 3D run with
+        # No hydro descriptor (older RAMSES MHD): match yt's heuristic, a 3D run with
         # nvar ≥ 11 is MHD (the CT module silently adds 3 to nvar). B faces at 5–10,
         # thermal pressure at 11. (Regression-safe: non-MHD test runs all have nvarh ≤ 8.)
         @info "Mera: no hydro descriptor and nvarh=$nvarh (≥11) on a 3D run, assuming a RAMSES " *
@@ -477,7 +477,7 @@ function readrtfile1!(dataobject::InfoType)
 
     # The RT *parameters* (nRTvar, nIons, nGroups, iIons, group properties) live in
     # info_rt_NNNNN.txt (rt_descriptor_v0). rt_file_descriptor.txt (rt_descriptor)
-    # only lists the photon-flux variable names — it has no parameter keys. Parse
+    # only lists the photon-flux variable names; it has no parameter keys. Parse
     # the parameter file, preferring info_rt.
     param_file = ""
     if isfile(dataobject.fnames.rt_descriptor_v0)
@@ -705,7 +705,7 @@ function _particle_header_varlist(tokens)
         elseif tl in ("metal", "metals", "metallicity")
             push!(vl, :metallicity)
         else
-            push!(vl, Symbol(t))           # unknown extra field — keep its name
+            push!(vl, Symbol(t))           # unknown extra field: keep its name
         end
     end
     return vl
@@ -849,7 +849,7 @@ function readparticlesfile1!(dataobject::InfoType)
     else
         # No particle descriptor file: reconstruct the layout from the Family-header so a NEW-format
         # output that simply lacks part_file_descriptor.txt is NOT misread as the legacy 5-var layout
-        # (:vx,:vy,:vz,:mass,:birth) — reading a longer record against a 5-var layout crashes
+        # (:vx,:vy,:vz,:mass,:birth); reading a longer record against a 5-var layout crashes
         # (FortranFilesError: read beyond record end). If the header listed its "Particle fields", use
         # them (gives the exact nvarp incl. metals); otherwise fall back to the new-format signature.
         version = header_version == 1 ? 1 : 0
@@ -1226,7 +1226,7 @@ function printsimoverview(info::InfoType, verbose::Bool)
         println("ncpu: ",     info.ncpu)
         println("ndim: ",     info.ndim)
 
-        # Cosmology section — like the other optional sections, prefixed with a
+        # Cosmology section, like the other optional sections, prefixed with a
         # separator line only when it applies (i.e. for a cosmological run).
         if is_cosmological
             println("-------------------------------------------------------")

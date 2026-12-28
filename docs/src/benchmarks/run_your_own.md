@@ -168,7 +168,7 @@ To leave headroom on a busy node, cap it yourself:
 benchmark_report(path, 250; max_threads=8, merapath="...")
 ```
 
-## The four measurements
+## The five measurements
 
 ```julia
 using Mera
@@ -240,7 +240,7 @@ which matters more than it sounds: unwarmed, this same fixture reports 750x and 
 break-even of 68, almost all of it Julia compiling rather than anything about the file
 format.
 
-There is a fifth, `clumpfind_benchmarks(gas; threshold=1e2, threshold_unit=:nH)`, which
+There is one more, `clumpfind_benchmarks(gas; threshold=1e2, threshold_unit=:nH)`, which
 times each structure finder, the three boundedness potentials (`:approx`, `:direct`,
 `:tree`) and the per-clump statistics path. No reference run has been recorded for it,
 so it is a tool here rather than a published result.
@@ -347,7 +347,7 @@ Same machine and data as the [Performance](performance.md) page: AVALON output 3
 IOPS keeps climbing all the way to 24 threads on this filesystem, which is the shape you
 want to find on your own storage: the point where it stops climbing is the thread count
 your storage rewards. Note that this is **not** the same as the thread count worth giving
-a read, which the [reading sweep](#The-break-even) settles separately and which turned out
+a read, which the [reading sweep](#Which-stages-sweep,-and-which-do-not) settles separately and which turned out
 to be lower.
 
 The report now records throughput and open/close latency beside IOPS. The table above

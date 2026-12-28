@@ -9,12 +9,12 @@
 
 # What one read costs in memory. Three different things, reported separately because
 # they answer different questions:
-#   retained  - what the result holds afterwards. Both paths end with the SAME data in
+#   retained  : what the result holds afterwards. Both paths end with the SAME data in
 #               memory, so this is a check that the comparison is fair, not a saving.
-#   allocated - total bytes churned through during the read. This is where the two
+#   allocated : total bytes churned through during the read. This is where the two
 #               differ: RAMSES parsing needs per-file buffers for every one of the
 #               (often thousands of) Fortran files, the MERA path deserialises one table.
-#   gctime    - garbage collection the read provoked, which is the cost of that churn.
+#   gctime    : garbage collection the read provoked, which is the cost of that churn.
 # Resident set size right now, in bytes. Sys.maxrss() is a high-water mark that never
 # falls, so it cannot compare two operations inside one process: the second always
 # inherits the first one's peak. Current RSS does fall after a collection, so sampling

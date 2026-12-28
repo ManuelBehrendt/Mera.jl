@@ -1,4 +1,4 @@
-# 55_region_algebra_tests.jl  --  Composable regions with exact edge-cell splitting
+# 55_region_algebra_tests.jl: Composable regions with exact edge-cell splitting
 # ==============================================================================
 # Phase 1 of the region-algebra work: AbstractRegion value types (Sphere/Cuboid/
 # Cylinder/SphericalShell) selected by subregion(obj, region; split), with an exact
@@ -61,7 +61,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
         s = subregion(gas, sphere(R; range_unit=:kpc); split=true,  verbose=false)
         w = subregion(gas, sphere(R; range_unit=:kpc); split=false, verbose=false)
         # the centre test keeps whole cells, so its volume misses the analytic value by more
-        # than the split does — but its SIGN is not guaranteed (kept straddlers over-count,
+        # than the split does, but its SIGN is not guaranteed (kept straddlers over-count,
         # discarded ones under-count, and the two nearly cancel); assert only what holds:
         @test abs(vol(w)/((4/3)*pi*R^3) - 1) >= abs(vol(s)/((4/3)*pi*R^3) - 1)
         @test length(w.data) <= length(s.data)                  # centre-inside cells ⊆ touched cells
@@ -77,7 +77,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
         # :mass == ρ · cellsize³ · fraction
         @test getvar(s, :mass, :Msol) ≈ getvar(s, :rho, :Msol_pc3) .* getvar(s, :cellsize, :pc).^3 .* fr
         # the centre test carries whole-cell masses, so it disagrees with the split value
-        # at the boundary-cell level (sign not guaranteed — see the centre-test testset)
+        # at the boundary-cell level (sign not guaranteed, see the centre-test testset)
         w = subregion(gas, sphere(R; range_unit=:kpc); split=false, verbose=false)
         @test !isapprox(msum(s, :Msol), msum(w, :Msol); rtol=1e-6)
         @test isapprox(msum(s, :Msol), msum(w, :Msol); rtol=5e-2)
@@ -146,7 +146,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
     end
 
     @testset "projection honours :fraction (exact region-clipped maps)" begin
-        # projection routes mass through getvar(:mass), which honours :fraction — so a projection
+        # projection routes mass through getvar(:mass), which honours :fraction, so a projection
         # of a split subregion is region-clipped, and its :sd map integrates to the EXACT enclosed mass.
         pixmass(g) = begin
             p = projection(g, :sd, :Msol_pc2; res=128, center=[:bc], verbose=false, show_progress=false)
@@ -206,7 +206,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
 
     @testset "chained split cuts COMBINE fractions (do not overwrite)" begin
         # A second split cut used to replace the first cut's :fraction, so a cell half inside the
-        # sphere but wholly inside the slab came back as 1.0 and was counted whole — a silent
+        # sphere but wholly inside the slab came back as 1.0 and was counted whole, a silent
         # over-count (measured +9 % here before the fix).
         bl = gas.boxlen
         sph  = Mera.Sphere(0.3bl; center=[:bc], range_unit=:standard)
@@ -329,7 +329,7 @@ using IndexedTables   # used below; do not rely on another test file importing i
     @testset "mixed AMR levels: physical cell-centre convention (half-cell regression)" begin
         # Refine the x > 0.5 half of the uniform level-5 grid to level 6 (each cell
         # replaced by its 8 octree children carrying the parent's fields). A
-        # single-level grid CANNOT detect a half-cell convention error — there it
+        # single-level grid CANNOT detect a half-cell convention error: there it
         # acts as a pure translation of the region, which preserves volumes. On
         # mixed levels the per-level shifts differ, so Σ fraction·volume misses
         # the analytic truth. The cuboid case is decisive: its fractions are

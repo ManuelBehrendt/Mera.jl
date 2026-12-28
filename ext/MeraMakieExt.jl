@@ -1,7 +1,7 @@
 module MeraMakieExt
 
 # Makie rendering for the composable report system. Loaded automatically when a Makie backend
-# is present (`using CairoMakie` / `GLMakie` / `WGLMakie`) — declared as a weak dependency on
+# is present (`using CairoMakie` / `GLMakie` / `WGLMakie`), declared as a weak dependency on
 # `Makie` + an extension in Project.toml. Provides:
 #
 #   render(report, :plot; ncols=2)      → a Makie Figure with one panel per drawable card
@@ -12,7 +12,7 @@ module MeraMakieExt
 #   :phase   data=(H, xedges, yedges)           → heatmap
 #   :profile data=(x, y, count)                 → line
 #   :sfr     data=(t, sfr)                       → stairs
-#   :scalar  (not drawn — shown as text in the ascii dashboard)
+#   :scalar  (not drawn, shown as text in the ascii dashboard)
 
 using Mera
 using Makie
@@ -36,7 +36,7 @@ _pixel_edges(ex, z) = range(ex[1], ex[2], length=Base.size(z, 1) + 1), range(ex[
 
 # log10 heatmap that never throws on an all-NaN / all-non-positive field: maps positive values to
 # log10 and supplies an explicit finite colorrange when nothing is finite (Makie's automatic
-# colorrange errors on an all-NaN array — e.g. an empty selection or a degenerate coarse read).
+# colorrange errors on an all-NaN array, e.g. an empty selection or a degenerate coarse read).
 function _loghm!(ax, xs, ys, A; colormap)
     L = map(v -> (isfinite(v) && v > 0) ? log10(v) : NaN, A)
     fin = filter(isfinite, vec(L))
@@ -259,7 +259,7 @@ function Mera._plot_quicklook(q::Mera.QuickLookResult; size=nothing, colormap=no
         cb(fig[r, c][1, 2], hm2; label="log₁₀ mass fraction")
     end
 
-    # text census (not a bar plot) — adapts to which components were read; kept short per line so it
+    # text census (not a bar plot): adapts to which components were read; kept short per line so it
     # never overflows the panel, and rendered in a light "info card" for a cleaner look.
     rt, ct = gpos(npanels); L = String[]
     inmass(v) = nf(v * u.mass[3])

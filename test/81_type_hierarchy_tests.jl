@@ -1,4 +1,4 @@
-# 81_type_hierarchy_tests.jl — the type diagrams must match the actual type tree.
+# 81_type_hierarchy_tests.jl: the type diagrams must match the actual type tree.
 #
 # docs/src/assets/TypeHierarchy.png is embedded on six pages and in five notebooks,
 # and it is generated from docs/type_hierarchy.dot by hand. It drifted badly: the

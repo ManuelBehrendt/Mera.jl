@@ -13,7 +13,7 @@
 #   * All other tiers are skipped if simulation data is not available
 #     (no /Volumes/FASTStorage/... mount and MERA_TEST_DATA not set).
 #   * To run the same suite via Pkg.test (recommended for CI / Codecov),
-#     use `Pkg.test("Mera"; coverage=true)` — that drives `runtests.jl`
+#     use `Pkg.test("Mera"; coverage=true)`; that drives `runtests.jl`
 #     which respects MERA_SMOKE_ONLY.
 
 using Mera, Test, Statistics
@@ -23,7 +23,7 @@ include("test_config.jl")
 include("test_utilities.jl")
 
 # Data-dependent files in the order runtests.jl loads them.
-# Keep in sync with runtests.jl -- the isfile() guard below silently
+# Keep in sync with runtests.jl: the isfile() guard below silently
 # skips missing entries, so a stale name here would not error out but
 # would silently drop the file from coverage.
 const DATA_FILES = String[
@@ -53,7 +53,7 @@ const DATA_FILES = String[
 ]
 
 @testset "Mera.jl (local full)" begin
-    @testset "Tier 1 — Quality & Fundamentals" begin
+    @testset "Tier 1: Quality & Fundamentals" begin
         include("01_aqua_quality.jl")
         include("02_unit_system.jl")
         include("22_types_tests.jl")
@@ -63,7 +63,7 @@ const DATA_FILES = String[
     end
 
     if !DATA_AVAILABLE
-        @warn "Simulation data not available — stopping after Tier 1."
+        @warn "Simulation data not available, stopping after Tier 1."
     else
         @testset "Data-dependent tiers" begin
             for f in DATA_FILES

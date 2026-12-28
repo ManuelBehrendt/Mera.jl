@@ -125,7 +125,7 @@ function viewdata(output::Int;
         for i in keys(viewoutput)
             iroot = viewoutput[i]
             println("Datatype: ", i)
-            # a corrupt/skipped datatype may lack versions/compression/memory —
+            # a corrupt/skipped datatype may lack versions/compression/memory:
             # guard every lookup instead of KeyError-ing mid-report
             vers = get(iroot, "versions", Dict{String,Any}())
             haskey(vers, "merafile_version") &&
@@ -195,7 +195,7 @@ function _read_convertstat(fpath)
             JLD2.jldopen(f -> f["convertstat"], fpath, "r")
         end
     catch e
-        @warn "viewdata: the conversion statistics in this file cannot be read with the installed " *
+        @warn "The conversion statistics in $(basename(fpath)) cannot be read with the installed " *
               "packages (stored by Mera before 1.8.1). The data itself is unaffected." maxlog=1
         return Dict{String,Any}("unreadable" => sprint(showerror, e))
     end

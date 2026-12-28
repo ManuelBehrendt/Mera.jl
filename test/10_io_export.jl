@@ -1,4 +1,4 @@
-# 10_io_export.jl  --  I/O and Export Tests
+# 10_io_export.jl: I/O and Export Tests
 # ==========================================
 #
 # What is tested
@@ -47,19 +47,19 @@
 # 10 owns the savedata/loaddata + VTK export coverage.  Two adjacent
 # files handle related-but-distinct surface area:
 #
-#   * 11_error_handling.jl   -- broad I/O error path coverage (bad
+#   * 11_error_handling.jl: broad I/O error path coverage (bad
 #       paths, malformed kwargs, missing-feature errors).  10's
 #       "I/O Error Handling" section is a smoke check at the
 #       save/load boundary only; deeper error paths live in 11.
 #
-#   * 19_vtk_export_tests.jl -- authoritative VTK coverage with
+#   * 19_vtk_export_tests.jl: authoritative VTK coverage with
 #       per-kwarg effect verification (compress, scalars_log10,
 #       positions_unit, lmin/lmax, max_particles, NumberOfCells,
 #       Name= XML grep).  10's VTK section is a sanity check that
 #       export_vtk works in the context of the rest of 10's setup;
 #       19 is where new VTK tests belong.
 #
-#   * 27_data_conversion_tests.jl -- convertdata + batch_convert_mera
+#   * 27_data_conversion_tests.jl: convertdata + batch_convert_mera
 #       entry points.  Overlaps intentionally with 10's round-trip
 #       coverage to cross-check that both entry points produce
 #       equivalent JLD2 files.
@@ -94,7 +94,7 @@ using JLD2
     # readable, schema is preserved, cell values round-trip at
     # rtol=1e-12, msum is invariant, info metadata survives.
     # Previously this was split into three testsets ("Save", "Load",
-    # "Round-Trip") -- the first two were strictly weaker than the
+    # "Round-Trip"); the first two were strictly weaker than the
     # third and re-ran the same savedata, so they were merged here.
     @testset "Data Save/Load (JLD2) round-trip" begin
         mktempdir() do test_dir
@@ -206,7 +206,7 @@ using JLD2
                 @test length(hydro_orig.data)   == length(hydro_loaded.data)
                 @test length(gravity_orig.data) == length(gravity_loaded.data)
 
-                # Statistical agreement on a random sample -- catches a
+                # Statistical agreement on a random sample, which catches a
                 # corruption that wouldn't show up on individual cell checks.
                 n_samples  = min(100, length(hydro_orig.data))
                 orig_rho   = [row.rho for row in hydro_orig.data[1:n_samples]]
@@ -299,7 +299,7 @@ using JLD2
     # save/load setup.  AUTHORITATIVE VTK coverage (per-kwarg effect
     # verification: compress, scalars_log10, positions_unit, lmin/lmax,
     # max_particles, NumberOfCells / NumberOfPoints / Name= XML grep)
-    # lives in 19_vtk_export_tests.jl -- add new VTK tests there.
+    # lives in 19_vtk_export_tests.jl; add new VTK tests there.
     @testset "VTK Export" begin
 
         @testset "Export Hydro to VTK" begin
@@ -333,7 +333,7 @@ using JLD2
     # ========================================================================
     # Smoke check at the save/load boundary.  Broader I/O error path
     # coverage (bad paths, malformed kwargs, missing-feature errors,
-    # latent-gap silent-pass tests) lives in 11_error_handling.jl --
+    # latent-gap silent-pass tests) lives in 11_error_handling.jl,
     # add new error-path tests there.
     @testset "I/O Error Handling" begin
 

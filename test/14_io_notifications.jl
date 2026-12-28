@@ -1,4 +1,4 @@
-# 14_io_notifications.jl  --  I/O Helpers & Notification Stack
+# 14_io_notifications.jl: I/O Helpers & Notification Stack
 # =============================================================
 #
 # Scope
@@ -6,10 +6,10 @@
 # Two clearly separated groups of tests:
 #
 #   PART A (data-dependent, inside `if DATA_AVAILABLE`)
-#     * bell()                         -- audio helper with documented audio-failure fallback
-#     * Mera.simple_base64encode()          -- basic + empty-string sanity
-#     * checkoutputs / checksimulations -- output-numbering helpers
-#     * printtime()                    -- verbose/silent mode via capture_stdout
+#     * bell()                            audio helper with documented audio-failure fallback
+#     * Mera.simple_base64encode()             basic + empty-string sanity
+#     * checkoutputs / checksimulations    output-numbering helpers
+#     * printtime()                       verbose/silent mode via capture_stdout
 #
 #   PART B (data-free, always runs)
 #     * System info command helpers (5 OS-aware command-string functions)
@@ -47,7 +47,7 @@ using HTTP      # loads MeraHTTPExt, which sends the Zulip messages
 @testset "I/O and Notifications" begin
 
 # ============================================================================
-# PART A -- data-dependent tests
+# PART A: data-dependent tests
 # ============================================================================
 if DATA_AVAILABLE
 
@@ -108,11 +108,11 @@ else
 end
 
 # ============================================================================
-# PART B -- data-free tests (always run)
+# PART B: data-free tests (always run)
 # ============================================================================
 
 # ----------------------------------------------------------------------------
-# B.0  bell() sound selection — bundled sounds, ~/bell.txt default, list (data-free)
+# B.0  bell() sound selection: bundled sounds, ~/bell.txt default, list (data-free)
 # ----------------------------------------------------------------------------
 @testset "bell() sound selection" begin
     sounddir = joinpath(pkgdir(Mera), "src", "sounds")
@@ -132,7 +132,7 @@ end
     @test Mera._bell_resolve(0, avail)      === nothing           # out of range
     @test Mera._bell_resolve(99, avail)     === nothing
     @test Mera._bell_resolve("nope", avail) === nothing           # unknown name
-    # default resolution from the configured `[bell] sound` — a name OR a number
+    # default resolution from the configured `[bell] sound`, a name OR a number
     @test Mera._bell_default_sound(avail; raw="chime")    == "chime"
     @test Mera._bell_default_sound(avail; raw="  gong ")  == "gong"      # whitespace-tolerant
     @test Mera._bell_default_sound(avail; raw="2")        == avail[2]    # by number
@@ -193,7 +193,7 @@ end
 # B.2  Mera.simple_base64encode RFC 4648 test vectors
 # ----------------------------------------------------------------------------
 # Standard test vectors from RFC 4648 § 10.  These uniquely identify
-# the encoding -- any deviation (wrong padding, wrong alphabet) breaks
+# the encoding; any deviation (wrong padding, wrong alphabet) breaks
 # them.
 @testset "Mera.simple_base64encode RFC 4648 vectors" begin
     @test Mera.simple_base64encode("f")      == "Zg=="
@@ -593,7 +593,7 @@ end
 end
 
 # ============================================================================
-# PART C -- a real message, on request only
+# PART C: a real message, on request only
 # ============================================================================
 # MERA_TEST_NOTIFICATIONS=true sends one message with one attachment to the Zulip organisation and
 # the mail address of your ~/.mera.toml. A mail that the computer accepts may still not arrive, see

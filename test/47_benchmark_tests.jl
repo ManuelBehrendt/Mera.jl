@@ -1,14 +1,14 @@
 # ============================================================================
-# 47_benchmark_tests.jl — file-I/O benchmark (run_benchmark / plot_results)
+# 47_benchmark_tests.jl: file-I/O benchmark (run_benchmark / plot_results)
 # ============================================================================
 # Data-free: runs the I/O benchmark on a throwaway folder of dummy files (it times raw file
 # open/read, so no simulation data is needed). Guards two things that previously had no coverage:
 #   * run_benchmark used Distributions.TDist (not a Mera dep) → it always crashed when actually
 #     called; now mean_ci uses the in-package _norm_invcdf, so the benchmark runs.
-#   * plot_results is built into Mera (Makie extension) — no separate download.
+#   * plot_results is built into Mera (Makie extension), no separate download.
 
 @testset "I/O benchmark (run_benchmark / plot_results)" begin
-    # standard-normal quantile (Acklam) — the no-dependency replacement for the t critical value
+    # standard-normal quantile (Acklam), the no-dependency replacement for the t critical value
     @test isapprox(Mera._norm_invcdf(0.975), 1.959963984540054; atol=1e-6)   # z_{0.975} ≈ 1.96
     @test abs(Mera._norm_invcdf(0.5)) < 1e-9                                  # median → 0
     @test isapprox(Mera._norm_invcdf(0.975), -Mera._norm_invcdf(0.025); atol=1e-6)  # symmetry
@@ -36,7 +36,7 @@
 end
 
 @testset "clumpfind benchmark (data-free smoke)" begin
-    # runs on the synthetic generator — no simulation data; a high threshold keeps the
+    # runs on the synthetic generator, no simulation data; a high threshold keeps the
     # selection (and therefore the finder/boundedness timings) small and CI-friendly
     F = synthetic_clumps(lmax=6)
     rho = getvar(F.gas, :rho, :nH)
@@ -51,7 +51,7 @@ end
 end
 
 # ============================================================================
-# benchmark_conversion — the break-even behind "convert any snapshot you re-read"
+# benchmark_conversion: the break-even behind "convert any snapshot you re-read"
 # ============================================================================
 # Needs a real RAMSES output, so it runs only when the test data is present. The
 # helpers below are data-free and always run.
@@ -127,7 +127,7 @@ end
 end
 
 # ============================================================================
-# benchmark_report — the single entry point a server user runs
+# benchmark_report: the single entry point a server user runs
 # ============================================================================
 @testset "benchmark_report" begin
     datadir = SIMULATION_PATH
@@ -191,7 +191,7 @@ end
 end
 
 # ============================================================================
-# benchmark_projection_hydro — one variable and ten, at several thread counts
+# benchmark_projection_hydro: one variable and ten, at several thread counts
 # ============================================================================
 @testset "benchmark_projection_hydro (data-free)" begin
     gas = synthetic_clumps(lmax=5).gas
@@ -225,7 +225,7 @@ end
 end
 
 # ============================================================================
-# thread budgeting — a shared node must not be oversubscribed
+# thread budgeting: a shared node must not be oversubscribed
 # ============================================================================
 @testset "thread allocation" begin
     # allocated_cpus reads the scheduler before trusting the machine's core count
@@ -263,7 +263,7 @@ end
 end
 
 # ============================================================================
-# reading_sweep — the "how many threads should I read with" answer
+# reading_sweep: the "how many threads should I read with" answer
 # ============================================================================
 @testset "reading_sweep" begin
     datadir = SIMULATION_PATH
@@ -295,7 +295,7 @@ end
 end
 
 # ============================================================================
-# memory accounting — the other half of what a MERA file buys
+# memory accounting: the other half of what a MERA file buys
 # ============================================================================
 @testset "conversion memory figures" begin
     # _read_cost must use the monotonic allocation counter. gc_num().allocd resets at
@@ -330,7 +330,7 @@ end
 end
 
 # ============================================================================
-# benchmarkplot — graphs are optional, and their absence must not break a run
+# benchmarkplot: graphs are optional, and their absence must not break a run
 # ============================================================================
 @testset "benchmarkplot" begin
     # benchmarkplot dispatches on BenchmarkReport, so the Makie extension adds a method

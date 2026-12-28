@@ -1,4 +1,4 @@
-# 26_io_config_tests.jl  --  I/O Configuration & Optimisation Tests
+# 26_io_config_tests.jl: I/O Configuration & Optimisation Tests
 # ==================================================================
 #
 # Purpose of the subsystem under test
@@ -40,7 +40,7 @@
 #   - get_simulation_characteristics  heuristic dataset size / shape report
 #   - recommend_buffer_size  auto-recommendation for a given sim
 #   - configure_adaptive_io / ensure_optimal_io! / reset_auto_optimization! /
-#     show_auto_optimization_status  -- adaptive-optimisation lifecycle
+#     show_auto_optimization_status: adaptive-optimisation lifecycle
 #   - benchmark_mera_io / smart_io_setup (data-driven)
 #
 # Many testsets here are data-free (configuration calls only); a few

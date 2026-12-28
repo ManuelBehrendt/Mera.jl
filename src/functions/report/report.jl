@@ -1,5 +1,5 @@
 # =====================================================================================
-#  Composable report system — Phase 1 (cards + read-once engine + plan)
+#  Composable report system, Phase 1 (cards + read-once engine + plan)
 # -------------------------------------------------------------------------------------
 #  Compose which quantities/functions to combine into ONE first-look output. You declare a
 #  ReportPlan of typed *cards* (projection / phase / profile / scalar) across data types
@@ -51,7 +51,7 @@ struct ProjectionCard <: ReportCard
     kind::Symbol; var::Symbol; unit::Symbol; weight::Symbol
     res::Int; direction::Symbol; center::Vector{Any}; range_unit::Symbol; label::String
     # `pxsize` is `nothing` unless the card was built with one. Cards are constructed before any
-    # data is loaded, so a physical pixel size cannot be turned into a pixel count here — it is
+    # data is loaded, so a physical pixel size cannot be turned into a pixel count here; it is
     # passed to `projection` as-is, and the cost model resolves it against `boxlen` once `info`
     # is known. `res` remains the data-independent fallback.
     pxsize::Union{Nothing,Vector{Any}}
@@ -192,7 +192,7 @@ card_label(c::ReportCard) = c.label
 # logical getvar symbols a card needs (fed to getvar_requirements to get the raw read set)
 function card_vars(c::ProjectionCard)
     # RT carries no mass: an RT projection auto-falls back to volume weighting (geometry, always
-    # present), so don't demand the mass weight for an :rt card — otherwise it is wrongly skipped.
+    # present), so don't demand the mass weight for an :rt card; otherwise it is wrongly skipped.
     needs_weight = c.weight isa Symbol && !(c.kind === :rt && c.weight === :mass)
     v = needs_weight ? Symbol[c.var, c.weight] : Symbol[c.var]
     # face-on / edge-on orient the disk by angular momentum → also need the velocities
@@ -206,7 +206,7 @@ card_vars(c::ScalarCard)     = c.relative_to === nothing ? [c.var] : [c.var, c.r
 card_vars(::SFRCard)         = [:mass, :birth]
 
 # which cards are computable for a given datatype. projection() works standalone on hydro, particles
-# and RT (an RtDataType projects its photon fields, e.g. :Np1 — mass-weighting auto-falls back to
+# and RT (an RtDataType projects its photon fields, e.g. :Np1; mass-weighting auto-falls back to
 # volume since RT carries no mass); gravity projection needs hydro pairing and clumps has no projection.
 _card_supported(c::ReportCard) = true
 _card_supported(c::ProjectionCard) = card_datatype(c) in (:hydro, :particles, :rt)
@@ -335,7 +335,7 @@ end
 _plan_info(output, path) = try getinfo(output, path; verbose=false) catch; nothing end
 
 # default card set: the quicklook figures (gas Σ map, ρ–T phase, disk density profile) PLUS the
-# star-formation history — so report's default matches the star formation that quicklook headlines in
+# star-formation history, so report's default matches the star formation that quicklook headlines in
 # its census. The SFR card skips gracefully on an output without star particles. (Stellar/DM masses
 # live in the quicklook census; we don't add a particle-mass scalar here because a plain :particles
 # sum would conflate stars and dark matter on multi-family runs.)

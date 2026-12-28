@@ -172,7 +172,7 @@ GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
   known clumps to check a finder against.
   [Clump finding](https://manuelbehrendt.github.io/Mera.jl/stable/clumpfind/)
 - **Read a snapshot once, then re-read it fast.** Save it in Mera's own format and it comes back
-  much faster, from a much smaller file.
+  faster, on a single thread and from a much smaller file.
   [Benchmarks, and where they may not hold](https://manuelbehrendt.github.io/Mera.jl/stable/benchmarks/performance/)
 - **Use your cores without writing parallel code.** Reading and projection are threaded already.
   Start Julia with more threads and Mera uses them. The guide also shows patterns for threading
@@ -285,8 +285,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 ### Projections and grids
 - **`projection`**: mass-conserving 2-D maps of any quantity, on- or off-axis (arbitrary line of
   sight, face-on/edge-on, angular-momentum-aligned). The default kernel spreads each cell over the
-  area its shadow covers, so no pixel is left empty at any pixel size, and it tracks the analytic
-  footprint integral to a median 0.0005 dex per pixel at about a third of the cost. With
+  area its shadow covers, so no pixel is left empty at any pixel size. It follows the exact
+  integral over the cells to about 0.01 dex per pixel (median), at a fraction of the cost. With
   `split=true`, cells cut by the `fov` window or a `depth` slab count by the fraction inside
 - **`volumerender` / `volumelook` / `volumeorbit` / `volumepath`**: volume rendering in Julia, with
   isosurfaces, tone curves and camera paths for movies
@@ -358,8 +358,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   several look-back windows, gas depletion time and efficiency per free-fall time
 
 ### Saving and exporting
-- **`savedata` / `loaddata`**: compressed Mera file archive (LZ4/Zlib/Bzip2): smaller and faster to
-  read than raw RAMSES. `convertdata` and `batch_convert_mera` convert a whole run
+- **`savedata` / `loaddata`**: compressed Mera files (LZ4), smaller and faster to read than raw
+  RAMSES. `convertdata` writes one straight from an output, `batch_convert_mera` brings a folder of
+  older Mera files up to date
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
 - **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt
@@ -465,12 +466,11 @@ To go back to the released version afterwards, `pkg> free Mera` (or `pkg> add Me
 
 **Tested on every push**: Julia 1.10 (the minimum supported), 1.11, 1.12 and 1.13 on Linux and
 Windows, 1.10 and 1.13 on macOS. Once a week and before each release, macOS runs all four too, so
-every supported version is tested on every supported platform. CI runners have no access to
-simulation data, so they run the data-free
-tiers: the analytic conservation oracles, the reader registry, the IO layer, the derived-field
-registry and the mera-file round-trips. The full suite runs against real snapshots locally, on
-one configuration: **Julia 1.13 on macOS (Apple Silicon)**. So CI covers the
-data-free tiers everywhere, while the data-backed tier is verified on a single platform.
+every supported version is tested on every supported platform. These runs need no simulation data:
+the analytic conservation oracles, the reader registry, the IO layer, the derived-field registry and
+the mera-file round-trips. The tests of the public test simulations run on every push too, on Linux
+with Julia 1.13. The full suite, which also reads larger simulations that are not public, runs before
+each release on one configuration: **Julia 1.13 on macOS (Apple Silicon)**.
 
 ## One name, many types: multiple dispatch
 
@@ -572,7 +572,8 @@ To discuss an extension for your own project in private, write to
 > coverage is measured.
 
 Mera ships a tiered suite: data-free **smoke/oracle** tests that run on the full CI Julia matrix
-(1.10 / 1.11 / 1.12 / 1.13), and **data-backed** integration tests run locally against real RAMSES output.
+(1.10 / 1.11 / 1.12 / 1.13), and **data-backed** integration tests against real RAMSES output, which run
+on GitHub with the public test simulations and in full on the maintainer's machine.
 
 The data-free tier needs **no simulation data at all**, and includes every analytic correctness
 oracle: conservation on-axis and off-axis, weighted statistics and structure-finder
@@ -612,10 +613,10 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured on 2026-12-27: the full suite covers **94.6%**, meaning 18 021 of 19 051 lines across 124
-source files, while the CI tests alone cover **68.2%**. The tutorial notebooks add about one percentage
-point to the full suite. The data-free tier that CI runs is about 6 500 tests in six minutes on a laptop, 7 to
-16 minutes on GitHub Actions.
+Measured for Mera 1.13.0: the full suite covers **94.8%**, meaning 18 155 of 19 157 lines across 124
+source files, while the CI tests alone cover **70.6%**. The tutorial notebooks add about one percentage
+point to the full suite. The data-free tier that CI runs is about 7 300 tests in six minutes on a laptop, 10 to
+25 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
 a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that

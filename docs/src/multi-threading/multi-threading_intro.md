@@ -86,7 +86,7 @@ BLAS.set_num_threads(min(4, nthreads()))
 | shared HPC node | an explicit count matching your allocation, never `auto` |
 
 These are starting points, not recommendations: measure on your own data, see
-[Measuring](#5-Measuring,-memory-and-the-GC).
+[Measuring](#4-Measuring).
 
 ### The three patterns
 
@@ -128,11 +128,14 @@ Everything later on this page is one of these:
 | Function      | Threading Strategy                                        | Default Threads        | `max_threads` |
 |---------------|-----------------------------------------------------------|------------------------|---------------|
 | `gethydro`    | Parallel across files/levels with dynamic load balancing; final table creation parallel by column | `Threads.nthreads()`   | ✓             |
-| `getgravity`  | Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
+| `getgravity`, `getrt` | Same strategy as `gethydro`                      | `Threads.nthreads()`   | ✓             |
 | `getparticles`| Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
 | `projection` (cells) | One task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
-| `export_vtk`  | Internally threaded (hydro and particles); thread count auto-managed | `Threads.nthreads()`   | ✗             |
+| `export_vtk` (cells) | Only the corners of the cells; the file is written on one thread | `Threads.nthreads()`   | ✗             |
+
+`volumerender`, `clumpfind`, `batch_convert_mera` and the RAMSES writer (`writeramses`, `repartition`)
+use threads as well.
 
 ### What to expect from more threads
 
@@ -145,7 +148,6 @@ differs per operation, so the same thread count pays off differently:
 | `projection` on cells | the **variables you request** | you ask for several variables in one call |
 | `projection` on particles | pixels (`:voronoi`) or particle chunks | the map is large, or there are many particles |
 | `clumpfind` | candidate chunks | there are many candidates |
-| `export_vtk` | particles / cells | the export is large |
 
 The cell-projection case has a practical consequence worth internalising:
 
@@ -160,21 +162,21 @@ projection(gas, vars, units)
 [projection(gas, v, u) for (v, u) in zip(vars, units)]
 ```
 
-Measured on an M2 Pro (12 cores) with `mw_L10` output 300, 28.3M cells, the numbers behind
-this are in [Performance](../benchmarks/performance.md):
+Measured on an M2 Pro (12 cores) with `mw_L10` output 300, 28.3M cells, as on the page
+[Performance](../benchmarks/performance.md):
 
 | Threads | single-var `:sd` | 10 vars |
 |---:|---:|---:|
-| 1 | 0.257 s | 7.27 s |
-| 2 | 0.258 s | 6.77 s |
-| 4 | 0.254 s | 5.13 s |
-| 8 | 0.253 s | 4.97 s |
+| 1 | 0.285 s | 6.70 s |
+| 2 | 0.271 s | 5.70 s |
+| 4 | 0.268 s | 5.27 s |
+| 8 | 0.262 s | 5.01 s |
 
 A single variable **stays flat by construction**, not through misconfiguration and not
 because the work is too light. An axis-aligned projection divides its work across the
 variables you ask for, taking `min(max_threads, nthreads(), number_of_variables)` threads,
 so one variable runs on one thread whatever you offer it. The ten-variable case has ten
-ways to split and gains about 1.5x, most of it by 4 threads.
+ways to split and gains about a third, most of it by 4 threads.
 
 Off-axis and `:exact` projections divide by cell instead, so there a single variable does
 use every thread. See [Performance](../benchmarks/performance.md) for both measured.
@@ -201,7 +203,7 @@ already the limit.
 | many snapshots or parameter sets | thread the **outer** loop, and pass `max_threads=1` inside |
 | one large dataset, several variables | let Mera thread it: `projection(gas, [:rho, :T, :vx])` |
 | one small array | do not thread it; the overhead exceeds the work |
-| unsure | measure both, see [Measuring](#5-Measuring,-memory-and-the-GC) |
+| unsure | measure both, see [Measuring](#4-Measuring) |
 
 ### Do not thread a threaded function without a budget
 
@@ -212,7 +214,8 @@ parallelism, and the inner level still defaults to every thread you have.
 ```julia
 # 8 outer tasks, each reading with all 8 threads: 64 concurrent readers on one disk
 @threads for i in eachindex(snapshots)
-    gas = gethydro(info; lmax=10)
+    info = getinfo(snapshots[i], path, verbose=false)
+    gas  = gethydro(info; lmax=10)
     projection(gas, [:rho, :T, :vx, :vy])
 end
 ```
@@ -245,7 +248,8 @@ of that product is something you can work out rather than guess. On eight thread
 ```julia
 # many items: the outer loop owns the threads
 @threads for i in eachindex(snapshots)
-    gas = gethydro(info; lmax=10, max_threads=1)
+    info = getinfo(snapshots[i], path, verbose=false)
+    gas  = gethydro(info; lmax=10, max_threads=1)
     projection(gas, [:rho, :T]; max_threads=1)
 end
 
@@ -338,11 +342,12 @@ and it scales to about 16 threads. Allocation is still the reason to give the co
 its own threads:
 
 ```bash
-julia -t 16                      # 16 compute threads, and 16 GC threads by default
+julia -t 16                      # 16 compute threads, and as many for the GC
 julia -t 16 --gcthreads=8        # 16 compute, 8 for the GC mark phase
 ```
 
-GC threads default to the compute thread count, so you already have them. Note that
+The GC gets as many threads as the computation (half as many in Julia 1.10 and 1.11), so you already
+have them. Note that
 `-t N,M` does **not** set them: the second number there is the interactive thread pool.
 The flag is `--gcthreads`, or `JULIA_NUM_GC_THREADS`, and `Threads.ngcthreads()` reports
 what you actually got. The reference benchmarks ran 24 compute and 24 GC, the default. It

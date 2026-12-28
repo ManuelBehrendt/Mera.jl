@@ -277,11 +277,10 @@ end
     namelist(object::InfoType)
     namelist(object::Dict{Any,Any})
 
-Pretty-print the RAMSES namelist content stored in `object`.
+Print the parameters that a simulation was started with, as stored in `info.namelist_content`.
 
-For an `InfoType`, the namelist is read from the simulation's `namelist.txt`
-and stored in `object.namelist_content`.  Each namelist block header and its
-parameters are printed to stdout, in alphabetical order.
+For RAMSES they come from the file `namelist.txt` of the output. Its groups and the parameters in
+them are printed in alphabetical order. Parameters that stand outside a group come first.
 
 # Examples
 ```julia
@@ -298,15 +297,23 @@ function namelist(object::Dict{Any,Any})
     println()
     printstyled("[Mera]: Namelist file content\n", bold=true, color=:normal)
     printstyled("=================================\n", bold=true, color=:normal)
-    for group in sort!(collect(keys(object)))
+    # RAMSES sorts its parameters into groups, the parameter files of other codes are one list
+    is_group(entry) = last(entry) isa AbstractDict
+    ungrouped = filter(!is_group, object)
+    isempty(ungrouped) || _print_parameters(ungrouped)
+    for (group, parameters) in sort!(collect(filter(is_group, object)); by=first)
         println(group)
-        for (key, value) in sort!(collect(object[group]); by=first)
-            println(key, "  \t=", value)
-        end
-        println()
+        _print_parameters(parameters)
     end
     println()
     return
+end
+
+function _print_parameters(parameters)
+    for (key, value) in sort!(collect(parameters); by=first)
+        println(key, "  \t=", value)
+    end
+    println()
 end
 
 

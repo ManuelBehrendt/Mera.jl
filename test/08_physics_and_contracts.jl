@@ -1,4 +1,4 @@
-# 08_physics_and_contracts.jl  --  Reference values, getvar physics, unit contracts
+# 08_physics_and_contracts.jl: Reference values, getvar physics, unit contracts
 # =================================================================================
 #
 # NOTE on the rename
@@ -7,13 +7,13 @@
 # trimming the duplicated subregion-/projection-mass-conservation
 # blocks (now owned by 07 and 06 respectively), the remaining content
 # is about reference values, per-cell getvar formulas, and Mera function
-# API contracts -- NOT conservation laws.  Renamed to match reality.
+# API contracts, NOT conservation laws.  Renamed to match reality.
 #
 # Actual conservation-law tests live in:
-#   * test/06_projections.jl  -- Projection Mass Conservation matrix
+#   * test/06_projections.jl: Projection Mass Conservation matrix
 #     (mass / volume / energy across resolution / pxsize / direction /
 #      lmax / uniform-grid / particles, 70 assertions)
-#   * test/07_regions.jl      -- "inside + outside == total" testsets
+#   * test/07_regions.jl: "inside + outside == total" testsets
 #     (cuboid / sphere / cylinder / particle path, ID-tag preservation)
 #
 # What is tested here AND NOT in 06 / 07
@@ -28,7 +28,7 @@
 #         consistent.
 #       - Physical constants (G, kB, mH, Msol) agree with CODATA 2018.
 #       These catch data-reader bugs and unit-table corruption.  RHS
-#       values come from external sources -- NOT from Mera itself --
+#       values come from external sources, NOT from Mera itself,
 #       so the assertions are not circular.
 #
 #   2.  Per-cell getvar() formulas
@@ -57,7 +57,7 @@
 #       - center_of_mass(:kpc)    == center_of_mass() · scale.kpc
 #       - bulk_velocity(:km_s)    == bulk_velocity()  · scale.km_s
 #       Mildly self-consistency (both sides go through Mera) but locks
-#       in the unit-kwarg API contract -- no other file covers this.
+#       in the unit-kwarg API contract; no other file covers this.
 #
 # Mera function shape contract
 # ----------------------------
@@ -79,7 +79,7 @@
 # ----------------------------
 #   :spiral_clumps  (spiral_clumps/output_00100)
 #       Sole fixture (hydro).  Reference values below are tied to this
-#       output specifically -- update them if the fixture changes.
+#       output specifically; update them if the fixture changes.
 #
 # If DATA_AVAILABLE is false the whole file is skipped via @test_skip.
 
@@ -100,7 +100,7 @@
     @testset "Reference Value Tests" begin
 
         @testset "Simulation Parameters Match Info File" begin
-            # These values come from info_00100.txt -- regression locks.
+            # These values come from info_00100.txt: regression locks.
             @test info.ncpu     == 4
             @test info.ndim     == 3
             @test info.levelmin == 3
@@ -236,8 +236,8 @@
         @testset "Temperature: T ∝ P/ρ (constant ratio across cells)" begin
             # Mera's :T applies a (μ·mH/kB) conversion factor that depends
             # on assumed mean molecular weight; we don't know μ for this
-            # fixture.  So we test PROPORTIONALITY -- T/(P/ρ) must be the
-            # SAME constant for every cell -- rather than the absolute
+            # fixture.  So we test PROPORTIONALITY (T/(P/ρ) must be the
+            # SAME constant for every cell) rather than the absolute
             # value.  Catches any per-cell-dependent error in the formula.
             T   = getvar(hydro, :T)
             p   = getvar(hydro, :p)
@@ -250,7 +250,7 @@
             # CONSISTENCY test, not independent validation: both :jeansmass
             # and :jeanslength are Mera-derived.  We assert the textbook
             # relationship between them.  If Mera defines either in a way
-            # that violates this identity, this catches it -- but we are
+            # that violates this identity, this catches it, but we are
             # not validating either against a third-party Jeans formula.
             # rtol=0.05 absorbs sound-speed isothermal-vs-adiabatic
             # convention differences that may differ between the two
@@ -265,7 +265,7 @@
         @testset "Free-Fall Time: tff ∝ 1/sqrt(ρ)" begin
             # tff = √(3π / 32Gρ) for a uniform sphere, so tff·√ρ is a
             # universal constant (≈ √(3π/32G)).  We test that tff·√ρ has
-            # negligible spread across the fixture's cells -- this is
+            # negligible spread across the fixture's cells; this is
             # only a meaningful test on data where ρ actually varies
             # (it does in spiral_clumps).  On a perfectly uniform fixture
             # this would degenerate to a trivial single-value check.
@@ -292,7 +292,7 @@
 
         @testset "Finite Values" begin
             # A column with an Inf passes the positive-definite check
-            # above (Inf > 0) but fails here -- so this testset must
+            # above (Inf > 0) but fails here, so this testset must
             # cover the SAME columns the positive-definite block covers,
             # plus the velocities (which can be negative).  Previously
             # only ρ, p, vx/vy/vz were listed, leaving T, cs, volume,
@@ -318,7 +318,7 @@
     # ========================================================================
     # Energy positivity & finiteness (data-integrity layer for ekin/etherm)
     # ========================================================================
-    # NOT a conservation/budget test -- detailed per-cell formulas for
+    # NOT a conservation/budget test; detailed per-cell formulas for
     # :ekin and :etherm are already verified in "Physics Formula
     # Implementation" above.  Here we only assert positivity and
     # finiteness at the aggregate and per-cell level.  Catches NaN /
@@ -346,7 +346,7 @@
     # ========================================================================
     # Verify that the `unit=` kwarg multiplies by the documented
     # scale factor.  Mildly self-consistent (both sides go through
-    # Mera) but locks in the API contract -- no other file covers
+    # Mera) but locks in the API contract; no other file covers
     # this.
     @testset "Unit Conversions" begin
 

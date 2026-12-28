@@ -1,4 +1,4 @@
-# 65_io_coverage_tests.jl  --  I/O optimization layer: data-free coverage
+# 65_io_coverage_tests.jl: I/O optimization layer: data-free coverage
 # =========================================================================
 #
 # Targets the under-tested parts of:
@@ -62,7 +62,7 @@ end
 
     try
         # ====================================================================
-        # adaptive_io.jl -- get_simulation_characteristics
+        # adaptive_io.jl: get_simulation_characteristics
         # ====================================================================
         @testset "get_simulation_characteristics (synthetic dir)" begin
             mktempdir() do dir
@@ -100,7 +100,7 @@ end
         end
 
         # ====================================================================
-        # adaptive_io.jl -- recommend_buffer_size heuristics (all tiers)
+        # adaptive_io.jl: recommend_buffer_size heuristics (all tiers)
         # ====================================================================
         @testset "recommend_buffer_size tiers and adjustments" begin
             tiers = [(10, 32768), (100, 65536), (300, 131072),
@@ -145,7 +145,7 @@ end
         end
 
         # ====================================================================
-        # adaptive_io.jl -- configure_adaptive_io / smart_io_setup
+        # adaptive_io.jl: configure_adaptive_io / smart_io_setup
         # ====================================================================
         @testset "configure_adaptive_io applies recommendation" begin
             mktempdir() do dir
@@ -185,7 +185,7 @@ end
         end
 
         # ====================================================================
-        # adaptive_io.jl / mera_io_config.jl -- benchmark failure paths
+        # adaptive_io.jl / mera_io_config.jl: benchmark failure paths
         # (synthetic dir has no readable RAMSES payload, so every buffer-size
         #  trial fails -> "all tests failed" branch, data-free)
         # ====================================================================
@@ -210,7 +210,7 @@ end
         end
 
         # ====================================================================
-        # enhanced_io.jl -- cache hit/miss/invalidation semantics
+        # enhanced_io.jl: cache hit/miss/invalidation semantics
         # ====================================================================
         @testset "Mera.enhanced_fortran_read cache semantics" begin
             redirect_stdout(devnull) do
@@ -278,7 +278,7 @@ end
         end
 
         # ====================================================================
-        # mera_io_config.jl -- buffer parsing extremes + status branches
+        # mera_io_config.jl: buffer parsing extremes + status branches
         # ====================================================================
         @testset "configure_mera_io: 16KB / 1MB / 2MB map entries" begin
             for (label, expected) in [("16KB", "16384"), ("1MB", "1048576"),
@@ -326,7 +326,7 @@ end
         end
 
         # ====================================================================
-        # auto_io_optimization.jl -- ensure_optimal_io! with synthetic InfoType
+        # auto_io_optimization.jl: ensure_optimal_io! with synthetic InfoType
         # ====================================================================
         @testset "ensure_optimal_io! tiers + memoization (data-free)" begin
             mkinfo(ncpu) = begin
@@ -404,7 +404,7 @@ end  # @testset "I/O optimization layer coverage (65)"
 # --- regressions for the 2026-07-02 bug fixes -------------------------------------
 @testset "IO bug-fix regressions" begin
     # runtime cache toggle: ENV["MERA_CACHE_ENABLED"]=false now actually disables
-    # caching (used to be a const frozen at package load — the toggle was inert)
+    # caching (used to be a const frozen at package load, the toggle was inert)
     d = mktempdir(); fn = joinpath(d, "reg.bin"); write(fn, "payload")
     calls = Ref(0)
     rdr = p -> (calls[] += 1; "data")

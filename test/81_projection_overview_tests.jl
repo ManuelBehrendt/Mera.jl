@@ -1,4 +1,4 @@
-# 81_projection_overview_tests.jl — the projection() overview must not fall behind the code.
+# 81_projection_overview_tests.jl: the projection() overview must not fall behind the code.
 #
 # `projection()` with no arguments prints the list of variables you can ask a projection for,
 # and the docs treat it as the current list. It is hand-written, so it drifts: it once omitted

@@ -1,4 +1,4 @@
-# 41_covering_grid_tests.jl  --  covering_grid / slice (fixed-resolution buffer)
+# 41_covering_grid_tests.jl: covering_grid / slice (fixed-resolution buffer)
 # ==============================================================================
 # The paint kernel (_cg_paint!) and dims math (_grid_dims) are pure array ops → tested
 # data-free for volume-conservation and replication/downsample correctness. The public
@@ -73,7 +73,7 @@
             # estimated dims == the actual grid's dims
             cg = covering_grid(gas, :rho; lmax=6, verbose=false)
             @test size(cg[:rho]) == est.dims
-            # estimator also works from an InfoType (no data) — blow-up unknown
+            # estimator also works from an InfoType (no data), blow-up unknown
             einfo = covering_grid_memory(info; lmax=6, verbose=false)
             @test einfo.dims == (64, 64, 64) && einfo.amr_ncells === missing
         end

@@ -1,10 +1,5 @@
 # 74_zoom_kinematics_tests.jl: Zoom-simulation and rest-frame kinematics helpers (data-free)
-# ==============================================================================
-# Everything here is built from synthetic objects, no simulation files, no MERA_TEST_DATA.
-# The features exist because a real AREPO zoom analysis produced WRONG-BUT-PLAUSIBLE numbers
-# without them (box-frame angular momentum off by 33.8 %, low-resolution boundary particles
-# reaching 2.35 R200c). The data-backed counterparts live in 73_arepo_realdata_validation.jl.
-# ==============================================================================
+# =======================================================================# ==============================================================================
 
 using IndexedTables, Random   # used below; do not rely on another test file importing it
 
@@ -47,7 +42,7 @@ end
 @testset verbose=true "zoom + rest-frame kinematics (data-free)" begin
 
     # ==========================================================================
-    # :cellsize: for a moving mesh the resolution IS the cell size
+    # :cellsize (for a moving mesh the resolution IS the cell size)
     # ==========================================================================
     @testset ":cellsize = volume^(1/3), unit-aware" begin
         info = _zoom_info()

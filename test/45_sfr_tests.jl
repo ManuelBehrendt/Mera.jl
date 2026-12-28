@@ -1,4 +1,4 @@
-# 45_sfr_tests.jl  --  sfr / sfr_snapshot (star-formation history & current SFR)
+# 45_sfr_tests.jl: sfr / sfr_snapshot (star-formation history & current SFR)
 # ==============================================================================
 # The binning kernel is a pure array op → tested data-free. The public sfr is then
 # checked for RAMSES-version robustness on real data: a non-cosmological run whose

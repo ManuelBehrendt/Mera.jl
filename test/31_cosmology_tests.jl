@@ -1,5 +1,5 @@
 # ============================================================================
-# 31_cosmology_tests.jl — cosmological-run support
+# 31_cosmology_tests.jl: cosmological-run support
 # ============================================================================
 # Covers the full cosmology layer built on getinfo/InfoType:
 #   * iscosmological, redshift, cosmology (NamedTuple)
@@ -11,7 +11,7 @@
 #     (particles) and :overdensity / :delta (hydro), incl. their non-cosmo guards
 #
 # Validation strategy (to avoid circular "tests the code against itself"):
-#   * INDEPENDENT anchors — values not produced by the code under test: the
+#   * INDEPENDENT anchors: values not produced by the code under test: the
 #     Friedmann self-check τ(a_snap) == RAMSES-stored info.time; hand-computed
 #     Hubble time 977.8/H0, ρ_crit ≈ 9.2e-30·E²; the known yt_cosmo numbers
 #     (z≈0.143, age≈11.9 Gyr); and hard physical bounds (0 ≤ age < age-of-universe,
@@ -243,7 +243,7 @@ if @isdefined(DATA_AVAILABLE) && DATA_AVAILABLE &&
         @test getvar(gas, :delta) == od                 # :delta is an alias
     end
 else
-    @info "31_cosmology_tests: real cosmological dataset not present — data block skipped (synthetic core still ran)."
+    @info "31_cosmology_tests: real cosmological dataset not present, data block skipped (synthetic core still ran)."
 end
 
 # The overdensity compares with the mean density of the gas, which needs omega_b. A run that records

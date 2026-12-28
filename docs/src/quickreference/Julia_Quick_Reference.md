@@ -10,8 +10,8 @@ For performance in the context of real analysis, see
 [Julia for Simulation Analysis](../julia_for_simulation_analysis.md) and
 [Multi-threading](../multi-threading/multi-threading_intro.md).
 
-**[base]** ships with Julia. **[mera]** is already a Mera dependency, so `using Mera`
-is enough. **[extra]** needs `] add` first.
+**[base]** ships with Julia. Every other package needs `] add` first, also the ones that Mera
+uses itself.
 
 ## 1. Install and start
 
@@ -84,7 +84,7 @@ produced it: see [Provenance](../provenance.md).
 | `np.zeros((2,3))` | `zeros(2, 3)` | [base] |
 | `np.linspace(0,1,10)` | `range(0, 1, length=10)` | [base] |
 | `np.arange(0,10,2)` | `0:2:9` | [base] |
-| `np.random.randn(100)` | `randn(100)` | Random |
+| `np.random.randn(100)` | `randn(100)` | [base] |
 | `A.T`, `A.reshape(3,4)` | `A'`, `reshape(A, 3, 4)` | [base] |
 | `np.where(a > 0)` | `findall(>(0), a)` | [base] |
 | `a[a > 0]` | `a[a .> 0]` | [base] |
@@ -158,8 +158,8 @@ Prefer `A \ b` over `inv(A) * b`: it is faster and more accurate.
 | mean, spread | `mean(x)`, `std(x)`, `var(x)`, `median(x)` | Statistics |
 | quantiles | `quantile(x, [0.25, 0.5, 0.75])` | Statistics |
 | correlation, covariance | `cor(x, y)`, `cov(x, y)` | Statistics |
-| weighted mean | `mean(x, weights(w))` | StatsBase [mera] |
-| histogram, ECDF | `fit(Histogram, x, nbins=10)`, `ecdf(x)` | StatsBase [mera] |
+| weighted mean | `mean(x, weights(w))` | StatsBase |
+| histogram, ECDF | `fit(Histogram, x, nbins=10)`, `ecdf(x)` | StatsBase |
 | fit a distribution | `fit(Normal, x)` | Distributions |
 | draw from one | `rand(Normal(0, 1), 100)` | Distributions |
 | statistical tests | `OneSampleTTest(x)`, `ApproximateTwoSampleKSTest(x, y)` | HypothesisTests |
@@ -309,7 +309,7 @@ end
 
 | tool | what it is for | package |
 |---|---|---|
-| `@btime f(x)` | honest timing, runs it many times | BenchmarkTools [extra] |
+| `@btime f(x)` | honest timing, runs it many times | BenchmarkTools |
 | `@time f(x)` | one run, includes compilation | [base] |
 | `@profview f(x)` | where the time goes | ProfileView |
 | `@code_warntype f(x)` | find type instability | [base] |
@@ -360,8 +360,7 @@ functions ending in `!` add to an existing axis, those without create a new figu
 | NumPy `.npy` | `npzwrite("d.npy", A)` | `npzread("d.npy")` |
 | MATLAB `.mat` | `matwrite("d.mat", Dict("A"=>A))` | `matread("d.mat")` |
 
-Save named variables, not a whole workspace. JLD2, HDF5 and CSV are Mera dependencies,
-so they need no install. Mera's own format is JLD2: see
+Save named variables, not a whole workspace. Mera's own format is JLD2: see
 [Export and import](../examples/ExportImportData.md).
 
 ## 15. Calling other languages

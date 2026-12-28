@@ -18,7 +18,7 @@ function shellregioncylinder(dataobject::ClumpDataType;
     # a centre was never given -> the region lands at the box corner: say so once
     _region_corner_hint(:cylinder, center; shell=true, verbose=verbose)
     # face like [24., 24., 0.]) is a legitimate center
-    # reject only an all-zero (unset) center — a single 0.0 component is legitimate
+    # reject only an all-zero (unset) center; a single 0.0 component is legitimate
     if radius_in == 0. || radius_out == 0. || height == 0. || all(==(0.), _as_center(center))
         error("[Mera]: shellregion(:cylinder) needs nonzero inner and outer radii and `height`, got " *
               "radius = [$(radius_in), $(radius_out)], height = $(height).")

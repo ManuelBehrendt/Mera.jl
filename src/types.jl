@@ -3,7 +3,7 @@
 # Type-organization convention:
 #   This file holds the shared CORE data-model types (units/scales, InfoType, the *DataType
 #   containers, map types, …) used across the whole package. Feature-local *value* types that are
-#   tightly coupled to one subsystem may live with that subsystem instead of here — e.g. the
+#   tightly coupled to one subsystem may live with that subsystem instead of here, e.g. the
 #   clumpfind finder/neighbour-index/catalog/tree types in functions/clumpfind.jl, the report card
 #   types in functions/report/report.jl, and
 #   QuickLookResult in functions/quicklook.jl. (Co-locating a struct with its constructor and
@@ -549,14 +549,14 @@ Mutable Struct: Contains the physical constants in cgs units
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
     # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earh mass
+    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
      mn::Float64 #g: neutron mass
      mH::Float64 #g: hydrogen mass
      amu::Float64 #g: atomic mass unit
-     NA::Float64 # Avagadro's number
+     NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
     # h = #erg s: Planck constant
     # hbar = #erg s
@@ -619,14 +619,14 @@ mutable struct PhysicalUnitsType001
      Rsol::Float64 #cm: Solar radius
      Rsun::Float64
     # Lsol = #erg s-2: Solar luminosity
-    # Mearth = #g: Earh mass
+    # Mearth = #g: Earth mass
 
      me::Float64 #g: electron mass
      mp::Float64 #g: proton mass
      mn::Float64 #g: neutron mass
      mH::Float64 #g: hydrogen mass
      amu::Float64 #g: atomic mass unit
-     NA::Float64 # Avagadro's number
+     NA::Float64 # Avogadro's number
      c::Float64 #cm s-1: speed of light in a vacuum
     # h = #erg s: Planck constant
     # hbar = #erg s
@@ -1473,14 +1473,19 @@ for T in (FileNamesType, GridInfoType, PartInfoType, CompilationInfoType, Descri
     _CURRENT_TYPES["Mera.$(nameof(T))"] = JLD2.Upgrade(T)
 end
 
-# The `typemap` for JLD2 in every function that reads Mera files (loaddata, infodata, viewdata,
-# batch_convert_mera). JLD2 calls it with the name of each type it finds in the file.
+# JLD2 calls a `typemap` with the name of each type it finds in a file, and gets the type to use for it.
 #
-# Files up to Mera 1.7 hold their LZ4 compressor as an object of CodecLz4. It only tells how the file
-# was written, and its types differ between versions of CodecLz4: JLD2 fails when it fills those of
-# 0.4.7 with the fields of an older one. So they are read as they are stored.
-function _file_typemap(file, name::String, params)
-    haskey(_CURRENT_TYPES, name) && return _CURRENT_TYPES[name]
-    startswith(name, "CodecLz4.") && return JLD2.UnknownType{Symbol(name), Tuple{params...}}
-    return JLD2.default_typemap(file, name, params)
-end
+# Two kinds of objects in older files belong to other packages: the LZ4 compressor of CodecLz4 (up to
+# Mera 1.7) and the timers of TimerOutputs in the statistics of `convertdata` (up to 1.8.0). They only
+# tell how the file was written. Mera no longer loads TimerOutputs, and JLD2 fails when it fills a type
+# of CodecLz4 0.4.7 with the fields of an older one. So these types are taken as they are stored.
+_of_other_package(name) = startswith(name, "CodecLz4.") || startswith(name, "TimerOutputs.")
+
+_writing_typemap(file, name::String, params) =
+    _of_other_package(name) ? JLD2.UnknownType{Symbol(name), Tuple{params...}} :
+                              JLD2.default_typemap(file, name, params)
+
+# For every function that reads Mera files (loaddata, infodata, viewdata, batch_convert_mera). When data
+# are added to a file (_fill_jld2), its stored types must stay what they are: `_writing_typemap`.
+_file_typemap(file, name::String, params) =
+    haskey(_CURRENT_TYPES, name) ? _CURRENT_TYPES[name] : _writing_typemap(file, name, params)

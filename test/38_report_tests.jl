@@ -1,4 +1,4 @@
-# 38_report_tests.jl  --  Composable report system (Phase 1)
+# 38_report_tests.jl: Composable report system (Phase 1)
 # ==============================================================================
 # Covers the card recipes + read-once engine + QuickReport + ascii/jld2 backends.
 # The card/trait testset is data-free; the engine tests need :spiral_ugrid
@@ -75,7 +75,7 @@
 
     @testset "ProjectionCard pxsize (data-free)" begin
         # A card is built before any data is read, so a physical pixel size cannot become a
-        # pixel count at construction — it is resolved against boxlen when the report runs.
+        # pixel count at construction: it is resolved against boxlen when the report runs.
         cres = ProjectionCard(:hydro, :sd; unit=:Msol_pc2, res=512)
         cpx  = ProjectionCard(:hydro, :sd; unit=:Msol_pc2, pxsize=[100., :pc])
         @test cres.pxsize === nothing
@@ -102,6 +102,33 @@
         # a malformed pxsize must degrade to res rather than error
         @test Mera._card_res(ProjectionCard(:hydro, :sd; pxsize=[0., :pc]), info) == 256
         @test Mera._card_res(ProjectionCard(:hydro, :sd; pxsize=[10., :not_a_unit]), info) == 256
+    end
+
+    @testset "time estimate: files and cells are told apart (data-free)" begin
+        model = Mera.COST[]
+        try
+            fresh() = (Mera.COST[] = Mera.CostModel(1e-3, 1e-7, 1e-6, 1e-8, 1e-7, 1e-8, 1e-6, Dict(:read => 0.5), false))
+            # 600 files, 5 variables: this machine opens files 3 times and reads values 0.2 times as fast as the model
+            seconds(cells) = 600 * 1e-3 / 3 + cells * 5 * 1e-7 / 0.2
+            cells = [2e5, 2e6]
+            fresh()
+            parts = [Mera._read_parts(n, 5, 600) for n in cells]
+            Mera._fit_read_parts!(first.(parts), last.(parts), seconds.(cells))
+            @test Mera.COST[].corr[:open] ≈ 1/3 && Mera.COST[].corr[:io] ≈ 5
+            for n in (1e3, 2e5, 2e6, 1e8)            # also far away from the two reads it learned from
+                @test Mera._raw_read(n, 5, 600) * Mera._corr(:read) ≈ seconds(n)
+            end
+            # the large read takes more than its share: the files are taken as free, never as negative
+            fresh(); Mera._fit_read_parts!([0.6, 0.6], [0.1, 1.0], [0.01, 2.0])
+            @test Mera.COST[].corr[:open] == 0 && Mera.COST[].corr[:io] ≈ 2
+            # two reads that say nothing about the parts leave the model as it is
+            for (values, t) in (([1.0, 1.0], [0.3, 0.4]), ([0.1, 1.0], [0.4, 0.3]))
+                fresh(); Mera._fit_read_parts!([0.6, 0.6], values, t)
+                @test Mera.COST[].corr == Dict(:read => 0.5)
+            end
+        finally
+            Mera.COST[] = model
+        end
     end
 
     @testset "colormap policy (_seq_cmap, data-free)" begin
@@ -151,7 +178,7 @@
             @test q.summary.npart > 0 && q.summary.nstars > 0 && q.summary.ndm >= 0
             @test q.summary.npart == q.summary.nstars + q.summary.ndm + q.summary.nsinks
             # the global budget carries the gas mass and (spiral_ugrid has particles) stellar/DM mass + SFR
-            # (radial profiles live in the report system — see SFRCard / ProfileCard, not quicklook)
+            # (radial profiles live in the report system, see SFRCard / ProfileCard, not quicklook)
             @test q.budget.gas_mass_Msol > 0
             @test q.budget.has_particles && q.budget.stellar_mass_Msol > 0 && q.budget.n_stars > 0
             @test q.budget.sfr10 >= 0.0 && q.budget.sfr_mean >= 0.0
@@ -384,7 +411,7 @@
         end
 
         @testset "component & direction selection" begin
-            # one gas projection (compact) — only :z map, no :x/:y
+            # one gas projection (compact): only :z map, no :x/:y
             q1 = quicklook(dc.output; path=dc.path, directions=[:z], verbose=false)
             @test haskey(q1.maps, :z) && !haskey(q1.maps, :x) && !haskey(q1.maps, :y)
             # only hydro: gas maps + phase, no particle maps
@@ -400,7 +427,7 @@
 
         @testset "coarse/sampled APPROXIMATE path + hydro-less output" begin
             # Force the budgeted coarse read on an AMR output (spiral_clumps) by capping lmax below
-            # levelmax — exercises the sampled=true branch that the default (full-fitting) tests skip.
+            # levelmax, which exercises the sampled=true branch that the default (full-fitting) tests skip.
             ac = DATASETS[:spiral_clumps]
             info = getinfo(ac.output, ac.path, verbose=false)
             if info.levelmax > info.levelmin
@@ -420,14 +447,14 @@
                 finer = gethydro(info, [:rho], lmax=qb.lmax_used + 1, verbose=false, show_progress=false)
                 @test qb.sampled && qb.ncells <= budget < length(finer.data)
             else
-                @test_skip "spiral_clumps is not AMR (levelmax == levelmin) — cannot force coarse read"
+                @test_skip "spiral_clumps is not AMR (levelmax == levelmin), cannot force coarse read"
             end
 
             # Hydro-less guard: the gas block is gated on `want.hydro && info.hydro`, so a request that
             # excludes hydro must skip gethydro entirely and never error. (`datatypes=[:stars]` exercises
             # the want.hydro=false branch; the info.hydro=false branch mirrors the proven info.particles
-            # guard — every dataset in the suite has hydro, so it can't be exercised with real data here.)
-            qg = quicklook(ac.output; path=ac.path, datatypes=[:dm], verbose=false)   # skip hydro — must not throw
+            # guard: every dataset in the suite has hydro, so it can't be exercised with real data here.)
+            qg = quicklook(ac.output; path=ac.path, datatypes=[:dm], verbose=false)   # skip hydro, must not throw
             @test qg isa QuickLookResult && qg.summary.gas_mass_Msol === nothing
         end
 
@@ -515,7 +542,10 @@
             @test report(plan; output=:none, budget_s=0.001, verbose=false) isa QuickReport
 
             # active calibration helper runs
-            @test calibrate!(dc.output; path=dc.path, verbose=false) isa Mera.CostModel
+            cost = calibrate!(dc.output; path=dc.path, verbose=false)
+            @test cost isa Mera.CostModel && cost.calibrated
+            @test all(isfinite(f) && f >= 0 for f in values(cost.corr))
+            @test issubset((:map, :phase, :profile, :scalar), keys(cost.corr))
 
             # the estimate knows how much there is to read, so a budget leaves the resolution alone
             # when there is time enough
@@ -668,7 +698,7 @@
                 dr = report(rt.output; path=rt.path, output=:none, verbose=false)
                 @test count(c -> c.kind === :map, dr.cards) == 2
             else
-                @test_skip "rt_stromgren not available — skipping RT report/quicklook test"
+                @test_skip "rt_stromgren not available, skipping RT report/quicklook test"
             end
         end
 

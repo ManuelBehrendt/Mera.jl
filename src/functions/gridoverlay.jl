@@ -1,10 +1,10 @@
 # ====================================================================================
-# gridoverlay — AMR cell / level boundaries as line segments, to draw over a map
+# gridoverlay: AMR cell / level boundaries as line segments, to draw over a map
 #
 #   gridoverlay(data; level=:max, direction=:z, …) -> (segments, extent, level)
 #
 # Returns the cell-edge line segments of the AMR cells at a chosen `level`, viewed along an
-# axis (`:x`/`:y`/`:z`), so they can be overlaid on a `projection`/`slice` map — the analogue
+# axis (`:x`/`:y`/`:z`), so they can be overlaid on a `projection`/`slice` map, the analogue
 # of yt's annotate_grids / pyPLUTO's oplotbox. Mera returns the segments (data); plot them with
 # `linesegments!` (or the `using Makie` helper `gridoverlay!`).
 # ====================================================================================
@@ -85,7 +85,7 @@ function gridoverlay(dataobject; level=:max, direction::Symbol=:z,
         end
     else
         # off-axis: project each cell centre through the camera basis, draw a cell-size square
-        # in camera (right/up) coordinates — an approximate grid indicator aligned with an
+        # in camera (right/up) coordinates, an approximate grid indicator aligned with an
         # off-axis projection (the true tilted-cube silhouette is a hexagon).
         Lvec = (direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L) ?
             angmom(dataobject; center=center, range_unit=range_unit) : nothing   # the view of the map

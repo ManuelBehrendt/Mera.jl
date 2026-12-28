@@ -18,10 +18,10 @@ Everything here works the same on hydro and, unless noted, on particles.
 
 ## Selecting a region first
 
-`subregion` and `shellregion` work on **all six** data types, including RT and sinks, which have no
-tutorial page of their own. One trap, documented in the
-[Subregions API](api/subregions.md): neither function wraps at a periodic boundary, so a region
-near a box face is silently clipped rather than wrapped.
+`subregion` and `shellregion` work on **all six** data types: gas, particles, gravity, radiative
+transfer, clumps and sinks. One trap in a periodic box: a region that touches a box face is clipped
+there and says nothing. The classic calls wrap around the face with `periodic=true`, region values
+such as `sphere(10.)` never do, see the [Subregions API](api/subregions.md).
 
 ## A cutting plane
 

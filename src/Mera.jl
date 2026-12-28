@@ -31,28 +31,24 @@ using Pkg
 using Base.Threads
 using Base: Semaphore, acquire, release
 using LinearAlgebra
-using SparseArrays
 import NearestNeighbors: KDTree, nn, knn   # Voronoi projection; neighbour-based smoothing lengths
 
 # External libraries
 using FortranFiles
 using IndexedTables
 using DataStructures
-using ElasticArrays
 using StructArrays
 using ProgressMeter
 using StatsBase
-using ImageTransformations
-using ImageTransformations.Interpolations
-using Colors           # RGB/parse/Colorant for the immersive ray-caster (image assembly)
-using ColorSchemes     # named colormaps for the immersive ray-caster
+using ImageTransformations   # imresize, for thumbnails and for pictures in messages
+using Colors           # the colours of movies and volume renderings
+using ColorSchemes     # colormaps by name
 using FileIO
-using HDF5            # Chombo / PLUTO-AMR reader (read_data/PLUTO/reader_chombo.jl)
+using HDF5             # exportdata, and the readers of other codes on the branch multicode
 using JSON3
 import SHA            # SHA-256 of saved files and run inputs, in the sidecars
-using MacroTools
 using JLD2, CodecZlib, CodecBzip2, CodecLz4
-using JLD2Lz4   # provides Lz4Filter — registers JLD2's LZ4 filter so loaddata can READ and savedata can WRITE LZ4 on JLD2 0.6
+using JLD2Lz4   # provides Lz4Filter: registers JLD2's LZ4 filter so loaddata can READ and savedata can WRITE LZ4 on JLD2 0.6
 using TranscodingStreams
 using WAV
 using WriteVTK
@@ -432,7 +428,7 @@ export
     restart_completeness,
     upgrade_merafile,
 
-# macro MacroTools
+# selections in a chain
     @filter, @apply, @where,
 
 # types
@@ -656,7 +652,7 @@ include("functions/ramses_writer/RamsesWriter.jl")
 include("functions/ramses_writer/ramses_api.jl")
 include("functions/ramses_writer/writeramses.jl")
 
-# MacroTools
+# the macros @filter, @where and @apply
 include("macros/filter_data.jl")
 
 # Benchmarks
@@ -680,7 +676,7 @@ end
 # ============================================
 
 # Precompile the hot numerical kernels (off-axis deposit, binning, weighted reductions, camera basis)
-# on small SYNTHETIC arrays — these take plain vectors, so no simulation files are needed at build time.
+# on small SYNTHETIC arrays. These take plain vectors, so no simulation files are needed at build time.
 # This caches the native code for the math users hit first in projection / profile / phase. Guarded so a
 # workload hiccup can never break precompilation.
 
@@ -806,7 +802,7 @@ function __init__()
     haskey(USER_UNITS, :Zsun) || add_unit(:Zsun, 1 / MERA_ZSUN_GFM)
     # no load message while Julia only compiles a package or an extension that uses Mera
     ccall(:jl_generating_output, Cint, ()) == 1 && return nothing
-    # MERA_QUIET=1 silences the load message entirely — for scripts, pipelines, and anyone who
+    # MERA_QUIET=1 silences the load message entirely, for scripts, pipelines, and anyone who
     # has Mera as a dependency and does not want another package's banner in their session.
     lowercase(get(ENV, "MERA_QUIET", "false")) in ("1", "true", "yes") && return nothing
     if isinteractive()
@@ -819,7 +815,7 @@ function __init__()
         println( "| ||_|| |   |___|   |  | |   _   |")
         println( "|_|   |_|_______|___|  |_|__| |__|")
         # Thread count is the one piece of state that is invisible, has to be chosen before Julia
-        # starts, and is the usual reason a run is slower than expected — worth one line at the
+        # starts, and is the usual reason a run is slower than expected, worth one line at the
         # REPL. Deliberately NOT added to the non-interactive branch below: that line ends up in
         # scripts, CI logs and the sessions of anyone who has Mera as a dependency, where a
         # script author already knows their own thread count.

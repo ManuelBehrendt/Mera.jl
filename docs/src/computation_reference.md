@@ -152,8 +152,9 @@ quantities measured about another, and **they default differently**, for histori
 
 | Default `center` | Functions |
 |---|---|
-| **box corner**, `[0., 0., 0.]` | `getvar`, `projection`, the classic symbol `subregion`/`shellregion`, `covering_grid` |
-| **box centre**, `[:bc]` | the region values (`sphere`, `cuboid`, `cylinder`, the shells), `profile` and its family, `flux` and its family, `gridoverlay`, `movie` |
+| **box corner**, `[0., 0., 0.]` | `getvar`, `projection`, the loaders (`gethydro`, …), the classic symbol `subregion`/`shellregion`, `covering_grid`, `timeseries` |
+| **box centre**, `[:bc]` | the region values (`sphere`, `cuboid`, `cylinder`, the shells), `profile`, `profile3d`, `phase`, `velocitydispersion`, `localdispersion`, `angmom`, `rotation_sequence`, `getmovie`, `gridoverlay`, `volumeorbit` |
+| **centre of mass**, `:com` | `face_on`, `edge_on` |
 
 The rule of thumb: **pass `center` explicitly whenever a quantity's name contains a geometry**,
 and pass the same origin you gave the region.
@@ -721,7 +722,7 @@ M_\mathrm{total} = \sum_i m_i .
 
     | Treatment | How the boundary is handled | Measured error |
     |---|---|---|
-    | **split, axis-aligned `Cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
+    | **split, `cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
     | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
     | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub` sample points per axis | depends on how many cells two boundaries share |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |

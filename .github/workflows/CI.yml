@@ -89,6 +89,6 @@ jobs:
 
 # Docs are built + deployed by the dedicated `documentation.yml` workflow
 # (which has `permissions: contents: write`, and builds on PRs too). A second
-# docs/deploy job here raced it to push gh-pages — whichever lost got a
+# docs/deploy job here raced it to push gh-pages, and whichever lost got a
 # non-fast-forward rejection, so master pushes failed intermittently. Removed
 # to leave a single deployer.

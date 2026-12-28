@@ -56,11 +56,11 @@ write `:SI` or `:cgs` instead: each quantity then comes in its own unit of that 
 | I want to … | start with | read |
 |:---|:---|:---|
 | a sphere, a box, a cylinder, a shell | `subregion` with `sphere`, `cuboid`, `cylinder`, `sphericalshell`, `cylindricalshell` | [Get Subregions](03_hydro_Get_Subregions.md) |
-| a ring, or one region minus another | `∩` `∪` `\` `!` between regions | [Get Subregions §5](03_hydro_Get_Subregions.md#5.-Region-Algebra:-Composing-Regions) |
+| a ring, or one region minus another | `∩` `∪` `\` `!` between regions | [Get Subregions, step 6](03_hydro_Get_Subregions.md#Step-6.-Combining-regions) |
 | everything above 10⁴ K, or between two densities | `filterdata` with `Above`, `Below`, `InRange` | [Masking & Filtering](05_multi_Masking_Filtering.md) |
 | to keep the whole object but mark rows | `getmask`, then pass `mask=` | [Masking & Filtering](05_multi_Masking_Filtering.md) |
 | to reuse one selection across a whole script | `ArgumentsType`, passed as `myargs=`; `withargs` | [Bundling Arguments](bundled_arguments.md) |
-| a region boundary that looks sharp in a figure | `subregion(..., refine_to=[px, :kpc])` | [Get Subregions §7](03_hydro_Get_Subregions.md#7.-How-Exact-Is-Exact?) |
+| a region boundary that looks sharp in a figure | `subregion(..., refine_to=[px, :kpc])` | [Get Subregions, step 9](03_hydro_Get_Subregions.md#Step-9.-Sharp-edges-for-figures) |
 
 The operators are set **intersection**, **union**, **difference** and **complement**. Type `∩` as
 `\cap` then TAB and `∪` as `\cup` then TAB, or avoid Unicode entirely: `A & B`, `A | B`,

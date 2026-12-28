@@ -104,7 +104,7 @@ result, so you are not left guessing what the machine was doing:
 notifyme(msg="Disk usage of the output folder:",
          capture_output=`du -sh /path/to/simulation/output_00300`)
 
-# a Julia function — anything it prints is captured
+# a Julia function: anything it prints is captured
 notifyme(msg="Environment for this run:", capture_output=() -> versioninfo())
 
 # combine with a result summary
@@ -151,7 +151,7 @@ You can invoke it directly to see what would happen:
 
 ```julia
 path, was_compressed = optimize_image_for_zulip("big_figure.png")
-# ("/tmp/…/optimized.png", true)  — or the original path and `false` if it did not help
+# ("/tmp/…/optimized.png", true), or the original path and `false` if it did not help
 
 # stricter target
 optimize_image_for_zulip("big_figure.png"; max_dimension=800, max_file_size=500_000)
@@ -234,7 +234,7 @@ tracker = create_progress_tracker(1000;
 for i in 1:1000
     analyse_galaxy(i)
     update_progress!(tracker, i)
-    i == 500 && update_progress!(tracker, i, "halfway — results look sane")
+    i == 500 && update_progress!(tracker, i, "halfway, results look sane")
 end
 
 complete_progress!(tracker, "all galaxies processed")

@@ -72,12 +72,12 @@ end
 
 # Full suite runs only when MERA_FOCUS is not set. (A bare `return` at file
 # scope is a no-op, so the focused branch above cannot simply `return` to
-# skip this — the guard is required for MERA_FOCUS to truly isolate.)
+# skip this: the guard is required for MERA_FOCUS to truly isolate.)
 if isempty(_focus)
 @testset "Mera.jl" begin
 
     # ========================================================================
-    # Quality & Fundamentals (data-independent — always runs)
+    # Quality & Fundamentals (data-independent, always runs)
     # ========================================================================
     @testset "Quality & Fundamentals" begin
         try
@@ -157,7 +157,7 @@ if isempty(_focus)
         tinclude("38_report_tests.jl")           # report cards, units, colormaps; the engine tests self-gate on data
 
         # The analytic correctness oracles. These were included in the data-dependent tier below,
-        # so CI — which sets MERA_SMOKE_ONLY=1 — never ran them, even though README.md and
+        # so CI, which sets MERA_SMOKE_ONLY=1, never ran them, even though README.md and
         # paper/paper.md both claim they run "on every release". They were WRITTEN to be data-free:
         # 40 has no DATA_AVAILABLE gate at all, and 41/43 gate only their later AMR-backed blocks,
         # which skip cleanly when no data is present. Nothing about them needed changing.
@@ -166,7 +166,7 @@ if isempty(_focus)
     end
 
     # ========================================================================
-    # Data-dependent tiers — skipped in smoke mode or when data missing
+    # Data-dependent tiers, skipped in smoke mode or when data missing
     # ========================================================================
     if SMOKE_ONLY
         @info "MERA_SMOKE_ONLY=1: skipping data-dependent tiers."
@@ -195,7 +195,7 @@ if isempty(_focus)
         # 38 moved to the data-free tier above: its card, unit and colormap tests need no data,
         # and its engine tests self-gate on DATA_AVAILABLE.
         tinclude("39_clumpfind_tests.jl")           # density-threshold clumpfinder (FoF 3D + connected-components 2D)
-        # 40 / 41 / 43 moved to the data-free tier above — their analytic oracles are the
+        # 40 / 41 / 43 moved to the data-free tier above; their analytic oracles are the
         # package's correctness anchors and must run in CI; their AMR-backed blocks self-gate.
         tinclude("45_sfr_tests.jl")                  # sfr / sfr_snapshot (SFH + current SFR): data-free kernel + version-robust (neg-birth & cosmological) AMR-backed
         tinclude("46_timeseries_tests.jl")           # timeseries (multi-snapshot reducer→table): data-free discovery/assembly + 3D Sedov RAMSES & mera-file fixtures
@@ -207,7 +207,7 @@ if isempty(_focus)
         tinclude("53_overlay_absorption_tests.jl")    # gridoverlay (AMR cell boundaries)
         tinclude("07_regions.jl")
         tinclude("63_region_coverage_tests.jl")       # RT/gravity/particle sub- & shellregion paths (cell modes, inverse partitions, uniform-grid branch)
-        tinclude("71_info_initialization_tests.jl")   # every reader fills InfoType/scale/constants — no field left holding uninitialized memory
+        tinclude("71_info_initialization_tests.jl")   # every reader fills InfoType/scale/constants: no field left holding uninitialized memory
     end
 
     # ------------------------------------------------------------------------
@@ -298,13 +298,13 @@ if isempty(_focus)
     # DATA_AVAILABLE = isdir(SIMULATION_PATH), which tracks the RAMSES corpus
     # (MERA_TEST_DATA) and says nothing about whether the AREPO data is present.
     # Inside it, the machine that HAS the AREPO data but not the RAMSES corpus
-    # silently skipped the one file that most needed to run there — it only ever
+    # silently skipped the one file that most needed to run there: it only ever
     # ran via MERA_FOCUS, which bypasses the gate.
     #
     # It is also outside SMOKE_ONLY, on purpose. The file guards itself on
     # MERA_IPM_DATA and costs a fraction of a second to skip, and including it means
     # CI actually PARSES it. Inside the gate CI never loaded it at all, so a syntax
-    # error or an undeclared import could reach master unnoticed — which is exactly
+    # error or an undeclared import could reach master unnoticed, which is exactly
     # what happened with `using Printf` (caught only by a full local run, not by CI).
     # ------------------------------------------------------------------------
     @testset "AREPO Real-Data Validation" begin

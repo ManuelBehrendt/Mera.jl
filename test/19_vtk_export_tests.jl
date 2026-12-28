@@ -1,4 +1,4 @@
-# 19_vtk_export_tests.jl  --  VTK Export Function Tests
+# 19_vtk_export_tests.jl: VTK Export Function Tests
 # ======================================================
 #
 # What is tested
@@ -12,7 +12,7 @@
 #
 #  2. Kwarg-effect verification (the kwarg actually does something).
 #     For each kwarg, we ensure the OUTPUT changes in a measurable way
-#     compared to a baseline -- catching silent-ignore bugs:
+#     compared to a baseline, catching silent-ignore bugs:
 #
 #     Hydro path:
 #       * scalars=[:rho,:p]    -> XML contains Name="rho" AND Name="p"
@@ -262,7 +262,7 @@ using Random
 
             # scalars_log10 must change the OUTPUT, not just be a no-op
             # kwarg.  Compare bytes of the first per-level VTU file
-            # between the linear and log10 exports -- they must differ.
+            # between the linear and log10 exports: they must differ.
             @test read(res_lin[1][1]) != read(res_log[1][1])
         end
 
@@ -309,7 +309,7 @@ using Random
 
             @test length(res_kpc[1]) > 0
             # positions_unit=:kpc must change the OUTPUT (coordinate
-            # values written to the VTU differ) -- otherwise the kwarg
+            # values written to the VTU differ); otherwise the kwarg
             # is being silently ignored.
             @test read(res_code[1][1]) != read(res_kpc[1][1])
         end
@@ -549,7 +549,7 @@ using Random
             @test occursin("VTKFile", vtm_content)
             @test occursin("vtkMultiBlockDataSet", vtm_content)
             @test occursin("Block", vtm_content)
-            # VTM block indices must be 0-based (VTK convention) — was 1-based, which can make
+            # VTM block indices must be 0-based (VTK convention); they were 1-based, which can make
             # ParaView skip/misalign the first block.
             idxs = [parse(Int, m.captures[1]) for m in eachmatch(r"<Block index=\"(\d+)\"", vtm_content)]
             @test !isempty(idxs) && minimum(idxs) == 0 && idxs == collect(0:length(idxs)-1)

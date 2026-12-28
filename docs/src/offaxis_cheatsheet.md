@@ -20,8 +20,8 @@ the box axes x, y or z.
 | `direction=:faceon`, `:edgeon` | off-axis |
 | `los=`, `inclination=`, `azimuth=`, `axis=`, `theta=`/`phi=`, `position_angle=` | off-axis |
 
-Some variables exist only on one path, so a call that silently took the other one gives a
-confusing error. Check `m.los`: if it is empty, the camera was never built.
+Some variables exist only on one path. `m.los` shows which one a call took: if it is empty, no
+camera was built.
 
 ## Pointing the camera
 

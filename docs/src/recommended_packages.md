@@ -1,7 +1,7 @@
 # Recommended Julia Packages for Mera Workflows
 
-Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older
-projection pages use **PyPlot**, neither is a Mera dependency:
+Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older pages (projection,
+cosmology, radiative transfer) use **PyPlot**. Neither is a Mera dependency:
 
 ```julia
 using Pkg
@@ -32,7 +32,7 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 ## More ways to look at the data
 
 - **GLMakie.jl**: the same figures as CairoMakie in a window you can rotate and zoom
-- **PyPlot.jl**: Matplotlib from Julia, used by the older projection pages here
+- **PyPlot.jl**: Matplotlib from Julia, used by a few older pages here
 - **PlotlyJS.jl**: plots in a browser, for a figure someone else can pan and zoom
 - **AlgebraOfGraphics.jl**: builds Makie figures from a table and a formula, good for panel grids
 
@@ -40,7 +40,7 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 
 - **JLD2.jl** (in Mera): Julia's binary format, what `savedata` writes
 - **HDF5.jl** (in Mera): the format most other simulation codes write
-- **CSV.jl** (in Mera): reads and writes CSV, the format collaborators usually send
+- **CSV.jl**: reads and writes CSV, the format collaborators usually send
 - **FITSIO.jl**: FITS images and tables, for comparing a map with observations
 - **Arrow.jl**: column-oriented files that Python and R read without a converter
 - **NPZ.jl**: NumPy `.npy` and `.npz` files

@@ -181,26 +181,26 @@ function createconstants()
     constants.Mearth = 5.9722e27       # [g]  Earth mass -> from IAU
     constants.Mjupiter = 1.89813e30    # [g]  Jupiter -> from IAU
 
-    constants.me = 9.1093837015e-28    # [g] electron mass - CODATA 2018
-    constants.mp = 1.67262192369e-24   # [g] proton mass - CODATA 2018
-    constants.mn = 1.67492749804e-24   # [g] neutron mass - CODATA 2018
+    constants.me = 9.1093837015e-28    # [g] electron mass, CODATA 2018
+    constants.mp = 1.67262192369e-24   # [g] proton mass, CODATA 2018
+    constants.mn = 1.67492749804e-24   # [g] neutron mass, CODATA 2018
     constants.mH = 1.66e-24            # [g]   H-Atom mass -> from RAMSES
-    constants.amu = 1.66053906660e-24  # [g] atomic mass unit - CODATA 2018
+    constants.amu = 1.66053906660e-24  # [g] atomic mass unit, CODATA 2018
     constants.m_u = constants.amu      # Alternative notation
-    constants.NA = 6.02214076e23       # Avogadro's number - CODATA 2018
-    constants.c = 2.99792458e10        # [cm/s] speed of light in vacuum - exact
-    constants.h = 6.62607015e-27       # [erg·s] Planck constant - CODATA 2018 exact
+    constants.NA = 6.02214076e23       # Avogadro's number, CODATA 2018
+    constants.c = 2.99792458e10        # [cm/s] speed of light in vacuum, exact
+    constants.h = 6.62607015e-27       # [erg·s] Planck constant, CODATA 2018 exact
     constants.hbar = constants.h / (2 * pi) # [erg·s] Reduced Planck constant
-    constants.G  = 6.67430e-8          # [cm³/(g·s²)] Gravitational constant - CODATA 2018
-    constants.kB = 1.380649e-16        # [erg/K] Boltzmann constant - CODATA 2018 exact
+    constants.G  = 6.67430e-8          # [cm³/(g·s²)] Gravitational constant, CODATA 2018
+    constants.kB = 1.380649e-16        # [erg/K] Boltzmann constant, CODATA 2018 exact
     constants.k_B = constants.kB       # Alternative notation
     
     # Additional astrophysical constants
-    constants.sigma_SB = 5.670374419e-5   # [erg/(cm²·s·K⁴)] Stefan-Boltzmann constant - CODATA 2018
-    constants.sigma_T = 6.6524587321e-25  # [cm²] Thomson scattering cross-section - CODATA 2018
-    constants.alpha_fs = 7.2973525693e-3  # Fine structure constant (dimensionless) - CODATA 2018
-    constants.R_gas = 8.314462618e7       # [erg/(mol·K)] Universal gas constant - CODATA 2018
-    constants.eV = 1.602176634e-12        # [erg] Electron volt - CODATA 2018 exact
+    constants.sigma_SB = 5.670374419e-5   # [erg/(cm²·s·K⁴)] Stefan-Boltzmann constant, CODATA 2018
+    constants.sigma_T = 6.6524587321e-25  # [cm²] Thomson scattering cross-section, CODATA 2018
+    constants.alpha_fs = 7.2973525693e-3  # Fine structure constant (dimensionless), CODATA 2018
+    constants.R_gas = 8.314462618e7       # [erg/(mol·K)] Universal gas constant, CODATA 2018
+    constants.eV = 1.602176634e-12        # [erg] Electron volt, CODATA 2018 exact
     constants.keV = constants.eV * 1e3 # [erg] Kilo electron volt
     constants.MeV = constants.eV * 1e6 # [erg] Mega electron volt
     constants.GeV = constants.eV * 1e9 # [erg] Giga electron volt
@@ -221,7 +221,7 @@ end
 
 
 """
-### Create an object with predefined scale factors from code to pysical units
+### Create an object with predefined scale factors from code to physical units
 ```julia
 function createscales!(dataobject::InfoType)
 
@@ -467,13 +467,13 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
     
     # Particle number densities.
     #
-    # `X_3` means X⁻³ here (an inverse volume), NOT "per X³" — the underscore carries a negative
+    # `X_3` means X⁻³ here (an inverse volume), NOT "per X³": the underscore carries a negative
     # exponent, unlike `Msol_pc3` where it means "per". The invariant is `scale.X_3 == 1/scale.X3`,
     # which is now asserted in the scales tests for every such pair.
     #
     # pc_3 was `cm_3 / pc^3`, i.e. divided where it must multiply, leaving it wrong by pc⁶ ≈
     # 8.6e110. It was found because `getvar(gas, :volume, :pc_3)` returned 5.5e-119 pc³ for cells
-    # whose real volume is 6.6e7 pc³ — finite, positive, and it plotted without complaint.
+    # whose real volume is 6.6e7 pc³: finite, positive, and it plotted without complaint.
     scale.cm_3      = 1. / (unit_l^3)                                            # [cm⁻³] Number density
     scale.pc_3      = scale.cm_3 * (pc^3)                                        # [pc⁻³] Number density
     scale.n_e       = scale.nH                                                   # [e⁻/cm³] Electron density (assuming full ionization)
@@ -815,15 +815,15 @@ end
 # the factor was wrong there, but even with it correct, applying an inverse-volume unit to a
 # volume is nonsense the code happily performed.
 #
-# The dimension of each unit is DERIVED, not declared. Build the scale table four times —
-# once nominal, then with unit_l, unit_d and unit_t each doubled — and read off how every field
+# The dimension of each unit is DERIVED, not declared. Build the scale table four times,
+# once nominal, then with unit_l, unit_d and unit_t each doubled, and read off how every field
 # responds. A field scaling as 2^n in unit_l carries length^n. Exponents are stored DOUBLED so
 # the half-integer ones (Gauss ~ L^-1/2) stay exact integers. This cannot be mistagged, and a
 # unit added to `createscales` later is classified with no further work. The mass unit is d·l³ in
 # all four, as in every run: with a mass of its own, an energy (:erg) had the kind of a temperature.
 #
 # A quantity's dimension is given by naming a CANONICAL UNIT for it rather than writing
-# exponents by hand — `:volume => :cm3` is checkable at a glance in a way that `(6,0,0)` is not.
+# exponents by hand: `:volume => :cm3` is checkable at a glance in a way that `(6,0,0)` is not.
 #
 # IT FAILS OPEN. A quantity that is not in the table, or a unit outside the scale struct, is
 # allowed through exactly as before. Only a pair where BOTH sides are known and DISAGREE is
@@ -841,7 +841,7 @@ end
 # output 7). The surface density is :sd.
 #
 # KNOWN LIMITATION: temperature and specific energy share a signature, because kT/m is a
-# velocity squared in code units — :K and :J_kg are indistinguishable here. This catches the
+# velocity squared in code units, so :K and :J_kg are indistinguishable here. This catches the
 # gross confusions (a volume unit on a mass), not that one.
 # ------------------------------------------------------------------------------------
 const _UNIT_DIMS_CACHE = Ref{Union{Nothing,Dict{Symbol,NTuple{3,Int}}}}(nothing)
@@ -1027,7 +1027,7 @@ function _check_unit_dimension(quantity::Union{Nothing,Symbol}, unit::Symbol)
     throw(ArgumentError(
         "getunit: :$unit has the wrong dimension for :$quantity.\n" *
         "  :$quantity is measured in the same units as :$ref; :$unit is not one of those.\n" *
-        "  Valid here: " * join(":" .* first(ok, 10), ", ") *
+        "  Valid here: " * _list_names(first(ok, 10)) *
         (length(ok) > 10 ? ", … (" * string(length(ok)) * " in total)" : "") * ", :standard, :SI, :cgs.\n" *
         "  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³."))
 end
@@ -1048,7 +1048,7 @@ function _resolve_unit(scale, unit::Symbol)
     distance(k) = _editdist(su, lowercase(String(k)))
     near = sort!([k for k in (:SI, :cgs, known...) if distance(k) <= 3], by=distance)
     msg = "getunit: :$unit is not a known unit."
-    isempty(near) || (msg *= "\n  Did you mean: " * join(":" .* string.(first(near, 6)), ", ") * "?")
+    isempty(near) || (msg *= "\n  Did you mean: " * _list_names(first(near, 6)) * "?")
     msg *= "\n  Mind the naming: :pc3 is pc³ but :pc_3 is pc⁻³, and :Msol_pc3 is M⊙ per pc³." *
            "\n  viewfields(info.scale) lists every unit, add_unit defines one of your own."
     throw(ArgumentError(msg))

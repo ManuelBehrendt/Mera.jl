@@ -84,7 +84,7 @@ BLAS.set_num_threads(min(4, nthreads()))
 | shared HPC node | an explicit count matching your allocation, never `auto` |
 
 These are starting points, not recommendations: measure on your own data, see
-[Measuring](#5-Measuring,-memory-and-the-GC).
+[Measuring](#4-Measuring).
 
 ### The three patterns
 
@@ -178,7 +178,7 @@ already the limit.
 | many snapshots or parameter sets | thread the **outer** loop, and pass `max_threads=1` inside |
 | one large dataset, several variables | let Mera thread it: `projection(gas, [:rho, :T, :vx])` |
 | one small array | do not thread it; the overhead exceeds the work |
-| unsure | measure both, see [Measuring](#5-Measuring,-memory-and-the-GC) |
+| unsure | measure both, see [Measuring](#4-Measuring) |
 
 ### Do not thread a threaded function without a budget
 

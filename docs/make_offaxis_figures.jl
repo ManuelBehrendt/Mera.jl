@@ -1,4 +1,4 @@
-# make_offaxis_figures.jl — schematics for the off-axis documentation.
+# make_offaxis_figures.jl: schematics for the off-axis documentation.
 #
 # Data-free: these are *explanatory diagrams*, not renders of a simulation, so they are drawn
 # from scratch and stay stable when the fixtures change. Run from the repo root:
@@ -14,7 +14,7 @@ const OUT = joinpath(@__DIR__, "src", "assets", "offaxis")
 mkpath(OUT)
 
 # ─────────────────────────────────────────────────────────────────────────────
-# :vlos / :σlos — what "velocity along the line of sight" means, and why it is
+# :vlos / :σlos: what "velocity along the line of sight" means, and why it is
 # not the same as the axis-tied :σx/:σy/:σz.
 # ─────────────────────────────────────────────────────────────────────────────
 function vlos_schematic()

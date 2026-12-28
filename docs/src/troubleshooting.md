@@ -26,22 +26,21 @@ Without a number, `getinfo(path)` reads output 1, or the only one of a folder wi
 **Is the path the parent folder?** It should contain the `output_XXXXX` directories, not be
 one of them. The message says so when it is.
 
-**Are you pointing at non-RAMSES data?** Code detection falls back to RAMSES when it
-recognises nothing, so a PLUTO/Athena++/FLASH/GADGET folder that isn't detected produces this
-same RAMSES-shaped message about a missing `info_XXXXX.txt`, which is confusing, because your
-data has no such file and never should. Name the code explicitly to find out:
+**Is it the data of another code?** Mera recognises the code from the files in the folder, and takes
+RAMSES when it recognises nothing. A folder of PLUTO, Athena++, FLASH, AMReX or GADGET that it does not
+recognise therefore gives the same message about a missing `info_XXXXX.txt`. Name the code to find out:
 
 ```julia
-info = getinfo(path, code=:pluto)     # :pluto, :chombo, :athena, :flash, :gadget, :ramses
+info = getinfo(path, code=:pluto)     # :pluto, :chombo, :athena, :flash, :quokka, :amrex, :gadget, :ramses
 ```
 
-Those six are the whole list. `code=` names the reader, so an AREPO snapshot takes `code=:gadget`,
-there is no `:arepo`. Mera still reports the real producer: `info.simcode` reads `"AREPO"`.
+`code=` names the reader, so an AREPO snapshot takes `code=:gadget`, there is no `:arepo`. Mera still
+reports the real producer: `info.simcode` reads `"AREPO"`.
 
-If that works, detection failed rather than the file being missing, please
-[report it](https://github.com/ManuelBehrendt/Mera.jl/issues) with your directory listing,
-since detection is meant to handle it. See [Multi-code support](multicode.md) for what each
-reader looks for.
+If the call works with `code=`, please [report it](https://github.com/ManuelBehrendt/Mera.jl/issues) with
+the list of the files in your folder, because Mera should have recognised them. See
+[Multi-code support](multicode.md) for what each reader looks for.
+
 
 ## "3 of the 12 files needed here are missing"
 
@@ -110,8 +109,8 @@ everything downstream works exactly as on a real snapshot.
 
 ## `UndefVarError: Figure not defined` (or `heatmap`, `Axis`, `plot`)
 
-Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older projection
-pages use **PyPlot**; neither is a Mera dependency:
+Mera draws nothing itself. The tutorials plot with **CairoMakie**, and a few older pages (projection,
+cosmology, radiative transfer) use **PyPlot**. Neither is a Mera dependency:
 
 ```julia
 using Pkg
@@ -275,6 +274,17 @@ gas = gethydro(info, xrange=[-10,10], yrange=[-10,10],
 [`usedmemory`](@ref) reports what an object costs, and
 [Load by Selection](02_hydro_Load_Selections.md) covers the options in full.
 
+## "a map of 480000 x 480000 pixels needs at least 5.53 TB"
+
+The map does not fit into the memory of your computer. The usual cause is the unit of the pixel size:
+`pxsize=[0.1, :pc]` instead of `pxsize=[0.1, :kpc]`. If you do want such small pixels, choose a small
+region with them:
+
+```julia
+projection(gas, :sd, :Msol_pc2; pxsize=[0.1, :pc], center=[:bc], range_unit=:pc,
+           xrange=[-50, 50], yrange=[-50, 50])      # 1000 x 1000 pixels
+```
+
 ## My `.jld2` file won't open in Python
 
 It isn't meant to. [`savedata`](@ref) stores the Julia object and compresses with LZ4, so
@@ -284,8 +294,10 @@ call Mera from Python via JuliaCall.
 
 ## The first call is slow
 
-Julia compiles as it runs, so expect several seconds on the first call in a session and
-near-instant afterwards. This is normal and not a sign anything is wrong, see
+Julia compiles a function when it runs for the first time. For the usual first steps (reading,
+[`getvar`](@ref), [`projection`](@ref), [`subregion`](@ref)) this already happened when Mera was
+installed, so they take a fraction of a second in a new session. Another function, or a rarely used
+keyword, can take several seconds the first time and is fast afterwards. This is normal, see
 [Julia for Simulation Analysis](julia_for_simulation_analysis.md).
 
 ## Mera's load message is in my way

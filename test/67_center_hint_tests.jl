@@ -1,11 +1,11 @@
-# 67_center_hint_tests.jl  --  the `center` reminders and the one-off hint policy (data-free)
+# 67_center_hint_tests.jl: the `center` reminders and the one-off hint policy (data-free)
 # ==============================================================================
 # `center` in getvar is the ORIGIN of the derived coordinate frame; in a region it PLACES the
 # shape. Both default to the box CORNER on the older API. For absolute positions that is the
 # right default; for a radius, an azimuthal velocity or a sphere's placement it is well defined
 # but almost never intended, and it fails SILENTLY (a plausible number, no error).
 #
-# Mera therefore mentions it — once per quantity, once per region shape — through the same
+# Mera therefore mentions it, once per quantity, once per region shape, through the same
 # `hint` renderer as every other one-off hint. These tests pin the contract: nothing is
 # forbidden, no default changed, values untouched, one house format, silenced by verbose(false)
 # or by a per-call verbose=false where the call has one.
@@ -74,7 +74,7 @@
     end
 
     @testset "classic region API: only an ALL-zero centre counts as unset" begin
-        # The guard used to be `in(0., center)` — any single zero component was rejected, so a
+        # The guard used to be `in(0., center)`: any single zero component was rejected, so a
         # sphere sitting on the x = 0 face could not be expressed at all. Only a centre that is
         # zero in every component means "none was given".
         part = F.particles
@@ -152,7 +152,7 @@
         end)
         verbose(nothing)
 
-        # :cuboid is exempt — its ranges are absolute box coordinates
+        # :cuboid is exempt: its ranges are absolute box coordinates
         Mera.reset_hints()
         out6 = capture_stdout() do
             subregion(gas, :cuboid; xrange=[0.2bl, 0.4bl], yrange=[0.2bl, 0.4bl],
@@ -162,8 +162,8 @@
     end
 
     @testset "one policy for every one-off hint" begin
-        # All three reminders — the getvar quantity note, the region-placement note and the
-        # value-type tip — share `hint_once`/`hint`: once per key per session, one house
+        # All three reminders (the getvar quantity note, the region-placement note and the
+        # value-type tip) share `hint_once`/`hint`: once per key per session, one house
         # format, silent when output is off, all cleared by one reset.
         Mera.reset_hints()
         @test Mera.hint_once(:a_test_key)          # first offer is taken

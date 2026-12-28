@@ -327,10 +327,10 @@ for an overlay or a ratio. With `aperture=:square` the two maps are already the 
 
 ```julia
 view  = (inclination=60, center=[:bc], fov=10, fov_unit=:kpc, pxsize=[50, :pc])
-gas   = projection(hydro, :sd, :Msol_pc2; view...)
-stars = projection(part,  :sd, :Msol_pc2; view...)
-s = matchframe(stars, gas)              # the star map on the gas frame
-ratio = s.maps[:sd] ./ gas.maps[:sd]
+mgas   = projection(gas,  :sd, :Msol_pc2; view...)
+mstars = projection(part, :sd, :Msol_pc2; view...)
+s = matchframe(mstars, mgas)            # the star map on the gas frame
+ratio = s.maps[:sd] ./ mgas.maps[:sd]
 ```
 
 ```@docs; canonical=false
@@ -358,7 +358,10 @@ savemap(p, "maps.jld2")     # all maps + units + geometry + provenance
 p2 = loadmap("maps.jld2")   # → AMRMapsType, ready to plot/re-project
 ```
 
-JLD2 files use the HDF5 container, but they store the Julia object rather than plain arrays and are LZ4-compressed by default, so `h5py` cannot reconstruct a map from one. Reload with Mera; to hand a map to Python, write the array out yourself or use `export_vtk`.
+JLD2 files use the HDF5 container, but they store the Julia object rather than plain arrays and are
+LZ4-compressed by default, so `h5py` cannot reconstruct a map from one. Reload it with Mera. For Python
+write the map with [`exportdata`](@ref), for example `exportdata(p, "map.h5")`, see
+[Exporting Data](../exporting_data.md).
 
 ## Camera kinematics (internal helpers)
 

@@ -404,7 +404,8 @@ be projected.
 # Keywords
 Map grid:
 - `pxsize = [value, unit]`: the size of a pixel, e.g. `[50, :pc]`; the preferred way to set the
-  resolution. The pixel is `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
+  resolution. `:standard` counts in code units, not in fractions of the box. The pixel is
+  `boxlen/ceil(boxlen/pxsize)`, exactly `pxsize` when it divides the box.
 - `res`: the number of pixels across the **whole box**, so a window of a tenth of the box gives a
   tenth of `res` pixels. Default `2^lmax`.
 - `lmax = data.lmax`: sets the default `res`; it does not coarsen the data.
@@ -582,7 +583,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     # An off-axis view with a windowed x/y but an UNBOUNDED depth is the classic surprise: the
     # frame is the bounding box of the rotated world region, so the full box depth folds into the
     # image height (at i=60 a +/-22 kpc window came out +/-55 kpc), and the window's own faces
-    # appear as straight edges across the map. Say so once — nothing is wrong with the result.
+    # appear as straight edges across the map. Say so once: nothing is wrong with the result.
     if fov === nothing
         _offaxis = is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth,
                               axis=axis, direction=direction)
@@ -693,7 +694,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         px_scale = pxsize[1] / px_unit
         res = boxlen / px_scale              # Convert physical size to pixel count
     end
-    res = ceil(Int, res)                     # Ensure integer pixel count
+    res = _pixels_along_box(res, dataobject) # Ensure integer pixel count
 
     # Process weighting specification and unit scaling
     weight_scale = 1.0                       # Default to standard (code) units
@@ -781,6 +782,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez  = prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
     pixsize = dataobject.boxlen / res # in code units
+    _check_map_size(length1, length2, pixsize, dataobject)
     if verbose
         println("Effective resolution: $res^2")
         println("Map size: $length1 x $length2")
@@ -806,9 +808,10 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
         # one pair of grids for each variable: Σ value·weight and Σ weight
-        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
-        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in keys(data_dict))
-        for var in keys(data_dict)
+        variables = Symbol[var::Symbol for var in keys(data_dict)]
+        final_grids   = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in variables)
+        final_weights = Dict{Symbol, Matrix{Float64}}(v => zeros(Float64, length1, length2) for v in variables)
+        for var in variables
             imaps[var] = zeros(Float64, length1, length2)
         end
 
@@ -823,7 +826,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         @assert length(yval) == n_coords "Y coordinates length mismatch: $(length(yval)) != $n_coords"
         @assert length(leveldata) == n_coords "Level data length mismatch: $(length(leveldata)) != $n_coords"  
         @assert length(weightval) == n_coords "Weight data length mismatch: $(length(weightval)) != $n_coords"
-        for var in keys(data_dict)
+        for var in variables
             @assert length(data_dict[var]) == n_coords "Data for $var length mismatch: $(length(data_dict[var])) != $n_coords"
         end
 
@@ -843,7 +846,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
 
         # Each task fills the grids of its own variables, so nothing has to be combined afterwards. For a
         # single variable or few cells there is nothing to gain.
-        variables = collect(keys(data_dict))
         n_tasks = n_coords < 50_000 ? 1 : clamp(max_threads, 1, length(variables))
         if verbose
             println("Available threads: $(Threads.nthreads())")
@@ -872,7 +874,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         # Finalize the maps by dividing by weights where appropriate
         pixel_area = (boxlen/res)^2  # Physical area of each pixel in code units
         
-        for var in keys(data_dict)
+        for var in variables
             if var == :sd
                 # Surface density: sum mass directly and divide by pixel area
                 # No weighted average needed since we accumulated mass without weighting
@@ -999,7 +1001,7 @@ end
 #    3. rotate by the A1 camera basis (right, up, w),
 #    4. deposit (x_cam, y_cam) onto the camera plane with the A2 CIC/NGP kernel,
 #    5. xrange/yrange/zrange select a WORLD-space sub-box (relative to center, like the axis path
-#       and a subregion) — cells are clipped on their world coords (NOT the rotated camera coords,
+#       and a subregion): cells are clipped on their world coords (NOT the rotated camera coords,
 #       which would drop in-box corner cells and lose mass), then the camera frame auto-fits the
 #       rotated footprint of the kept cells so every one lands on the grid.
 #  Conservative: the deposit preserves Σ value·weight to machine precision (subregions included).
@@ -1090,7 +1092,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     skipmask = check_mask(dataobject, mask, verbose)
     sel = skipmask ? trues(ncells) : collect(Bool.(mask))
 
-    # per-cell physical size (code units) — for the footprint deposits, the AMR-aware extent padding,
+    # per-cell physical size (code units), for the footprint deposits, the AMR-aware extent padding,
     # AND the half-cell margin on the world-box clip below. Computed for ALL binnings so the map
     # extent (and size) is binning-INDEPENDENT: the frame reflects where the data's projected cell
     # footprints lie, not how they are deposited.
@@ -1187,6 +1189,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
         nx = 2 * max(1, ceil(Int, hx / pixsize)); ny = 2 * max(1, ceil(Int, hy / pixsize))
         x0 = -nx * pixsize / 2; y0 = -ny * pixsize / 2
     end
+    _check_map_size(nx, ny, pixsize, dataobject)
     x1 = x0 + nx * pixsize; y1 = y0 + ny * pixsize                # snap extent to pixel grid
     grid_extent = (x0, x1, y0, y1)
     grid_resolution = (nx, ny)
@@ -1217,7 +1220,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     dfsel = depth_frac === nothing ? nothing : Float64.(depth_frac[sel])
     dfsel === nothing || (wsel = wsel .* dfsel)
 
-    # per-cell physical size (code units) for the footprint deposits — slice the sizes computed
+    # per-cell physical size (code units) for the footprint deposits: slice the sizes computed
     # above by the final selection (the world-space sub-box may have narrowed `sel`).
     footprint = (binning === :overlap || binning === :exact)
     csize = footprint ? Float64.(cellsize_all[sel]) : Float64[]
@@ -1393,7 +1396,7 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
     # Camera metadata: los = viewing direction (cam_w), up, cam_right. `center` stores the user's
-    # resolved centre (fractional, all 3 components) for faithful provenance — not the FOV pivot,
+    # resolved centre (fractional, all 3 components) for faithful provenance, not the FOV pivot,
     # whose LOS component defaults to the box centre when no zrange is given. The image itself is
     # built about `pivot`, and so is `extent`; `cextent` is measured from it or from `data_center`.
     center_frac = _cut_center(dataobject.info, center, range_unit, ranges)
@@ -1655,7 +1658,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             xval = select(dataobject.data, x_coord)
             yval = select(dataobject.data, y_coord)
             # Get weight data using appropriate getvar call. NB: weighting via getvar(:mass)/(:volume)
-            # means a split subregion's per-cell `:fraction` is honoured automatically — projections
+            # means a split subregion's per-cell `:fraction` is honoured automatically; projections
             # of `subregion(obj, ::AbstractRegion)` are region-clipped (see region_algebra.jl).
             if gravity_data !== nothing
                 weightval = getvar(gravity_data, dataobject, weighting, center=center, center_unit=range_unit)
@@ -1693,7 +1696,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
             if !in(ivar, anglecheck) && !in(ivar, rcheck)  && !in(ivar, σcheck)
                 imaps[ivar] =  zeros(Float64, (length1, length2) )
                 if ivar !== :sd && !(ivar in σcheck)
-                    # Regular variables - get data and apply same masking as coordinates
+                    # Regular variables: get data and apply same masking as coordinates
                     if use_mask
                         if gravity_data !== nothing
                             data_full = getvar(gravity_data, dataobject, ivar, center=center, center_unit=range_unit)
@@ -1709,7 +1712,7 @@ function prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weightin
                         end
                     end
                 elseif ivar == :sd || ivar == :mass
-                    # Surface density and mass variables - always use hydro mass data with consistent masking
+                    # Surface density and mass variables: always use hydro mass data with consistent masking
                     if weighting === :mass && gravity_data === nothing
                         data_dict[ivar] = weightval          # the weights are these masses already
                     elseif use_mask
@@ -1764,7 +1767,8 @@ _adds_up(var::Symbol, mode::Symbol) =
     var === :sd || var === :mass || (mode === :sum && var in (:ekin, :etherm, :volume))
 
 # The rows of one level: a range where the table is sorted by level, else the matching rows.
-_level_rows(leveldata, level, sorted::Bool) = sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
+_level_rows(leveldata::AbstractVector{<:Real}, level, sorted::Bool) =
+    sorted ? searchsorted(leveldata, level) : findall(==(level), leveldata)
 
 # Weights of one for every cell, without storing them.
 struct _UnitWeights <: AbstractVector{Float64}
@@ -1823,7 +1827,7 @@ function map_amr_cells_to_grid!(grid::AbstractMatrix{Float64}, weight_grid::Abst
     # overlap fractions. Sum them along the line of sight first and deposit each column once: the
     # map is the same up to rounding, and the number of deposits falls from cells to columns.
     # Only where cells share columns often enough to pay for the two extra arrays.
-    if eltype(x_coords) <: Integer && eltype(y_coords) <: Integer
+    if x_coords isa AbstractVector{<:Integer} && y_coords isa AbstractVector{<:Integer}
         x_lo, x_hi = extrema(x_coords)
         y_lo, y_hi = extrema(y_coords)
         nx = Int(x_hi - x_lo) + 1
@@ -1935,7 +1939,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis CIC / NGP deposit  (Phase A2 — used by the off-axis projection path)
+#  Off-axis CIC / NGP deposit  (Phase A2, used by the off-axis projection path)
 # -------------------------------------------------------------------------------------
 #  Deposit already-rotated *physical* camera-plane cell centres (x_cam, y_cam) onto the
 #  pixel grid. Mirrors the (grid, weight_grid) accumulator contract of
@@ -2060,14 +2064,14 @@ end
 
 
 # =====================================================================================
-#  Off-axis accurate deposit  (binning=:overlap — cell-footprint supersampling)
+#  Off-axis accurate deposit  (binning=:overlap, cell-footprint supersampling)
 # -------------------------------------------------------------------------------------
 #  The accurate counterpart to the fast CIC/NGP centre deposit. Each AMR cell is an
 #  axis-aligned cube of side `cellsize[i]`; we split it into n³ regularly-spaced
 #  sub-points (n = ⌈cellsize/pixel⌉, capped at `nmax`), rotate each by the camera basis
 #  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  As n grows this converges
 #  to the exact projected cube-shadow footprint, so a coarse cell correctly covers the
-#  many pixels it spans — while a finest-level cell (n=1) reduces to the plain CIC deposit.
+#  many pixels it spans, while a finest-level cell (n=1) reduces to the plain CIC deposit.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
 #  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
@@ -2136,7 +2140,7 @@ function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matr
                 inv_ns = 1.0 / ns
                 # Capped (coarse) cells deposit each sub-cell as a top-hat over the camera-plane bounding
                 # box of the ROTATED sub-cube (half-extents along cam_right/cam_up), so the ns³ tiles
-                # overlap — hole-free at any view angle, fixing the moiré/holes the old fixed-±1px CIC
+                # overlap, hole-free at any view angle, fixing the moiré/holes the old fixed-±1px CIC
                 # left on coarse AMR cells. Fine (un-capped) cells keep the sharp ±1px CIC (already
                 # hole-free, since their sub-points are ≤1px apart). Weight 1/ns³ ⇒ conservation kept.
                 ss = s * inv_ns
@@ -2204,13 +2208,13 @@ end
 
 
 # =====================================================================================
-#  Off-axis EXACT deposit  (binning=:exact — analytic box-spline / chord-integral footprint)
+#  Off-axis EXACT deposit  (binning=:exact, analytic box-spline / chord-integral footprint)
 # -------------------------------------------------------------------------------------
 #  The orthographic line-of-sight column of a uniform AMR cube is the X-ray transform of
 #  the cube: contribution(cell → pixel) = value · ∫∫_pixel L(x,y) dx dy, where L(x,y) is
 #  the chord length of the sightline (direction ŵ = cam_w) through the axis-aligned cube
 #  of side `cellsize`.  This footprint is exactly a box spline (convolution of three 1-D
-#  boxes along the projected cell edges) — a continuous, piecewise-linear height field over
+#  boxes along the projected cell edges), a continuous, piecewise-linear height field over
 #  the hexagonal cube shadow, integrating to the cell volume s³ (⇒ conservation).
 #
 #  We integrate L over each pixel EXACTLY: L = min_k tmax_k − max_k tmin_k (slab method),
@@ -2290,7 +2294,7 @@ end
 
 # exact ∫∫_pixel L over one pixel rectangle [px0,px1]×[py0,py1].  The footprint is cut by
 # all kink lines of the box spline (tmin_i = tmin_j and tmax_i = tmax_j for active axis
-# pairs — at most 6 lines for a cube) into convex cells; on each the entering/exiting face
+# pairs, at most 6 lines for a cube) into convex cells; on each the entering/exiting face
 # is fixed, so L is affine and ∫∫ = area·L(centroid) is exact.  Uses a pre-allocated pool
 # (PX/PY/PN) and two ping-pong slot lists (LA/LB).  Deterministic, terminates in ≤6 splits.
 function _oa_pixel_integral!(px0::Float64, px1::Float64, py0::Float64, py1::Float64,

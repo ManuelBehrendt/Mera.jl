@@ -1,5 +1,5 @@
 # ============================================================================
-# 82_loadall_tests.jl — loadall / @loadall
+# 82_loadall_tests.jl: loadall / @loadall
 # ============================================================================
 # The point of loadall is that it replaces getinfo plus one getter per component
 # WITHOUT changing what those getters return. These tests pin that equivalence, so

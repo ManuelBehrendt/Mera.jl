@@ -91,10 +91,14 @@ const _J91 = Mera.JSON3
         @test cool == Dict("cooling" => true) && sf == Dict("T2_star" => 1e4, "t_star" => 8.0) && fb == Dict("eta_sn" => 0.1)
         write(info.fnames.namelist, text)
         Mera.readnamelistfile!(info)
-        shown = mktemp() do file, io
-            redirect_stdout(() -> namelist(info), io); flush(io); read(file, String)
+        printed(content) = mktemp() do file, io
+            redirect_stdout(() -> namelist(content), io); flush(io); read(file, String)
         end
+        shown = printed(info)
         @test issorted(first.(findfirst.(["&FEEDBACK_PARAMS", "&RUN_PARAMS", "!pic", "hydro", "&SF_PARAMS"], shown)))
+        # a parameter file without groups: one list, before the groups if there are any
+        shown = printed(Dict{Any,Any}("Softening" => "0.5", "BoxSize" => 50.0, "&RUN" => Dict("hydro" => ".true.")))
+        @test issorted(first.(findfirst.(["BoxSize  \t=50.0", "Softening  \t=0.5", "&RUN\nhydro  \t=.true."], shown)))
         write(info.fnames.namelist, "\0\0&RUN\0")                      # a broken copy is no namelist
         Mera.readnamelistfile!(info)
         @test !info.namelist && isempty(info.namelist_content) && info.boundaries === :unknown
@@ -194,7 +198,7 @@ const _J91 = Mera.JSON3
     @testset "citation: Mera at its version, from a file's sidecar (data-free)" begin
         v = string(pkgversion(Mera))
         c = citation()
-        @test c isa Text
+        @test c isa Base.Text          # Makie, loaded by other tests, exports the name as well
         bib = string(c)
         @test occursin("@software{Mera_$(replace(v, r"[^0-9A-Za-z]" => "_"))", bib)
         @test occursin("version = {$v}", bib) && occursin("doi     = {10.5281/zenodo.3675254}", bib)
@@ -261,6 +265,10 @@ const _J91 = Mera.JSON3
             @test run["output"]["number"] == 43                         # the record of the last output
             sub = simulationrecord(path; outputs=[3, 1, 2], verbose=false)
             @test [o["output"] for o in sub["run"]["output_list"]] == [1, 2, 3]
+            runline(outputs) = only(filter(startswith("  run "), split(sprint(show, MIME"text/plain"(),
+                                    simulationrecord(path; outputs=outputs, verbose=false)), '\n')))
+            @test occursin("3 outputs (1..3), ", runline(1:3))
+            @test occursin("1 output (3), ", runline([3])) && !occursin("..", runline([3]))
             m = datacite(run; creators=["Doe, Jane"], title="Sedov", toml=nothing)
             @test m["sizes"][1] == "43 outputs"
             @test any(d -> d["descriptionType"] == "TechnicalInfo" && occursin("43 outputs", d["description"]),

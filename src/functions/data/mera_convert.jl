@@ -12,7 +12,7 @@
 # INTEGRATION: Designed for inclusion in Mera.jl package
 
 # ================================================================================
-# GLOBAL CONSTANTS - Default values for safety and performance parameters
+# GLOBAL CONSTANTS: Default values for safety and performance parameters
 # These can be overridden via function arguments for different use cases
 # ================================================================================
 
@@ -354,7 +354,7 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         # The structs of an older file are upgraded to the current ones
         # ============================================================================
         
-        data = JLD2.load(old_path; typemap=_file_typemap)
+        data = _entries_to_convert(old_path)
         
         # ============================================================================
         # POST-LOADING SAFETY CHECK
@@ -370,9 +370,8 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         # FILE SAVING OPERATION
         # Write the converted data using current package versions.
         # Compression resolves via check_compression(compress, true):
-        #   compress=nothing (default) → LZ4FrameCompressor() — matches savedata
+        #   compress=nothing (default) → LZ4, as savedata
         #   compress=false             → no compression
-        #   compress=<Codec>           → use that codec
         # ============================================================================
 
         ctype = check_compression(compress, true)
@@ -404,14 +403,38 @@ function convert_single_file_safe(old_path::String, new_path::String, file_index
         # ============================================================================
         
         if isa(e, OutOfMemoryError)
-            # Critical memory error - system is in dangerous state
+            # Critical memory error: system is in dangerous state
             safe_println("  ✗ OUT OF MEMORY: $(basename(old_path)). Consider fewer threads or smaller batches")
         else
-            # General conversion error - log for debugging
+            # General conversion error: log for debugging
             safe_println("  ✗ FAILED to convert $(basename(old_path)): $(sprint(showerror, e))")
         end
         return false  # Signal conversion failure
     end
+end
+
+# All entries of a Mera file, by their full names. Two of them can hold objects of a package that is
+# not there any more: the compressor, which the new file names anew, and the statistics of
+# `convertdata`. They are read without JLD2's page of warnings, and left out when they are unreadable.
+function _entries_to_convert(path::AbstractString)
+    entries = Dict{String,Any}()
+    function collect!(group, prefix)
+        for name in keys(group)
+            entry = prefix * name
+            if entry == "convertstat" || endswith(entry, "/information/compression")
+                entries[entry] = nothing
+                continue
+            end
+            value = group[name]
+            value isa JLD2.Group ? collect!(value, entry * "/") : (entries[entry] = value)
+        end
+    end
+    jldopen(file -> collect!(file, ""), path; typemap=_file_typemap)
+    if haskey(entries, "convertstat")
+        stat = _read_convertstat(path)
+        haskey(stat, "unreadable") ? delete!(entries, "convertstat") : (entries["convertstat"] = stat)
+    end
+    return entries
 end
 
 # The converted file gets the sidecar that savedata writes: every data type in the file with the
@@ -541,24 +564,23 @@ This function coordinates the entire conversion process including:
 
 ## Performance Tuning Parameters
 - `requested_threads`: Desired number of conversion threads (default: all available)
-- `safety_margin`: Memory usage threshold as decimal 0.0-1.0 (default: 0.8 = 80%)
+- `safety_margin`: the part of the memory that may be in use, 0 to 1 (default: 0.8, i.e. 80%). A lower
+  value warns earlier and starts fewer threads
 - `min_threads`: Minimum thread count even under resource constraints (default: 1)
 - `max_threads`: Maximum thread count regardless of system capacity (default: 64)
 
 ## Behavior Control Parameters
 - `skip_existing`: Skip files that already exist in output directory (default: true)
 - `show_confirmation`: Display user confirmation prompt before starting (default: true)
-- `compress`: Compression codec for the output files, matching `savedata`'s API
-  (default: `nothing` → `LZ4FrameCompressor()`). Pass `false` to write
-  uncompressed files, or a specific codec instance (`LZ4FrameCompressor()`,
-  `ZlibCompressor()`, `Bzip2Compressor()`) for finer control.
+- `compress`: the compression of the new files, as in `savedata`: LZ4 by default, `false` for none.
+  LZ4 also replaces `ZlibCompressor()` and `Bzip2Compressor()`, with a warning.
 - `sidecar`: also write `<file>.meta.json` next to each converted file, as `savedata` does: the
   data types it holds, the provenance of the snapshot, the environment, and the file it was
   converted from (default: `true`). The global switch [`sidecar`](@ref) overrides it.
 
 # Safety Margin System
 
-The safety_margin parameter is now actively used throughout the process:
+The converter looks at the memory during the whole process:
 
 ## Pre-Conversion Phase
 - Validates current system memory usage
@@ -599,13 +621,13 @@ The function handles errors gracefully:
 Basic conversion with default safety settings:
 results = batch_convert_mera("/data/old", "/data/new", 100, 200)
 
-Conservative conversion for large files:
+Careful conversion of large files, with few threads and an early warning:
 results = batch_convert_mera("/data/old", "/data/new", 100, 200;
-requested_threads=4, safety_margin=0.9)
+requested_threads=2, safety_margin=0.6)
 
-High-performance conversion with monitoring:
+Fast conversion on a machine with much free memory, existing files are written again:
 results = batch_convert_mera("/data/old", "/data/new", 100, 200;
-requested_threads=16, safety_margin=0.7,
+requested_threads=16, safety_margin=0.9,
 skip_existing=false)
 
 """
@@ -794,7 +816,7 @@ function batch_convert_mera(input_dir::String, output_dir::String,
     start_time = time()  # Record start time for performance measurement
     
     # Worker pool honouring `safe_threads`: exactly that many concurrent tasks consume
-    # the file queue. (The previous `@threads` always used ALL Julia threads — the
+    # the file queue. (The previous `@threads` always used ALL Julia threads, the
     # requested/calculated thread cap only changed the REPORTED count, not the real
     # concurrency, which defeated the safety-margin machinery on RAM-limited machines.)
     work_queue = Channel{Int}(length(target_files))
@@ -891,11 +913,11 @@ function batch_convert_mera(input_dir::String, output_dir::String,
         # Provide specific recommendations based on violation frequency
         violation_rate = safety_violations[] / length(target_files) * 100
         if violation_rate > 20
-            safe_println("Recommendation: Reduce thread count by 50% and increase safety margin to 0.9")
+            safe_println("Recommendation: Use half as many threads")
         elseif violation_rate > 10
-            safe_println("Recommendation: Reduce thread count by 25% or increase safety margin to 0.85")
+            safe_println("Recommendation: Use a quarter fewer threads")
         else
-            safe_println("Recommendation: Minor adjustment, consider reducing thread count by 1 or 2")
+            safe_println("Recommendation: Use one or two threads fewer")
         end
     else
         safe_println("\n✅ No safety margin violations detected during conversion.")
@@ -970,7 +992,7 @@ This function provides a user-friendly interface that:
 # Parameters
 - `input_dir`: Source directory containing old JLD2 files
 - `output_dir`: Destination directory for converted files
-- `safety_margin`: Memory usage threshold (default: 0.8 = 80%)
+- `safety_margin`: the part of the memory that may be in use (default: 0.8, i.e. 80%)
 - `min_threads`: Minimum thread count (default: 1)  
 - `max_threads`: Maximum thread count (default: 64)
 
@@ -978,9 +1000,9 @@ This function provides a user-friendly interface that:
 Basic interactive mode
 interactive_mera_converter("/data/old", "/data/new")
 
-Conservative interactive mode for large files
+Careful interactive mode for large files
 interactive_mera_converter("/data/old", "/data/new";
-safety_margin=0.9, max_threads=8)
+safety_margin=0.6, max_threads=4)
 
 """
 function interactive_mera_converter(input_dir::String, output_dir::String;

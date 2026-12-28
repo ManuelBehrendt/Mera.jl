@@ -1,4 +1,4 @@
-# 56_filterdata_tests.jl  --  value-space filtering on derived quantities (data-free)
+# 56_filterdata_tests.jl: value-space filtering on derived quantities (data-free)
 # ==============================================================================
 # FilterCondition value types (Above/Below/InRange + &/|/!) and the getmask / filterdata
 # verbs, validated on the synthetic_clumps field (no simulation data). The key feature over

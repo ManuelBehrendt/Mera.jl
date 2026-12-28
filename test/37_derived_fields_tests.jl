@@ -1,8 +1,8 @@
-# 37_derived_fields_tests.jl  --  Derived-field dependency registry & add_field
+# 37_derived_fields_tests.jl: Derived-field dependency registry & add_field
 # ==============================================================================
 # Covers the field registry layered alongside getvar:
-#   * getvar_requirements — transitive raw-variable resolver (no data needed)
-#   * add_field / delete_field / list_fields — user-extensible fields flowing
+#   * getvar_requirements: transitive raw-variable resolver (no data needed)
+#   * add_field / delete_field / list_fields: user-extensible fields flowing
 #     through getvar, projection and profile
 #   * needs-based reading in project (auto-selects the minimal hydro var set,
 #     producing maps identical to a full read)
@@ -172,7 +172,7 @@
             # Guards against registry↔implementation drift: a field listed in FIELD_DEPS but missing a
             # get_data branch (the :ϕ bug) or whose deps are under-reported (the magnetic-Mach bug)
             # would surface here. Each registered field must compute on real data EXCEPT those that
-            # legitimately need data this fixture lacks (cosmology / magnetic field) — listed explicitly
+            # legitimately need data this fixture lacks (cosmology / magnetic field), listed explicitly
             # so a genuinely-unimplemented new field cannot hide behind the skip-set.
             grav = getgravity(info, verbose=false, show_progress=false)
             part = getparticles(info, verbose=false, show_progress=false)
@@ -188,7 +188,7 @@
                           :t_cool, :l_cool,                # + need GFM_CoolingRate (:coolrate)
                                   # ^ these need the gas columns :u/:rho that PartType0 carries.
                                   #   A RAMSES particle file is stars/DM and has neither, so
-                                  #   getvar correctly refuses — that is a missing column, not
+                                  #   getvar correctly refuses; that is a missing column, not
                                   #   registry drift. 72_gadget_logs_tests.jl exercises them on a
                                   #   synthetic gas object where the columns ARE present.
                                   :formation_redshift, :formation_time, :zform,    # cosmological only

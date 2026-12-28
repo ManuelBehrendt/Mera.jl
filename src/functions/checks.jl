@@ -47,7 +47,7 @@ end
 # Mera occasionally points something out that is NOT an error: a call that will succeed but
 # probably does not mean what was intended (a quantity measured about the box corner, a region
 # placed there), or a newer API worth knowing about. Those are shown ONCE per session, keyed by
-# what they are about — per quantity, per region shape, per tip — so a session says each thing
+# what they are about (per quantity, per region shape, per tip), so a session says each thing
 # exactly once and then stays out of the way.
 #
 # The presentation deliberately differs by severity: a likely mistake is an `@warn`, a mere

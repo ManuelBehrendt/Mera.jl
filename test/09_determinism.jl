@@ -1,4 +1,4 @@
-# 09_determinism.jl  --  Determinism Test (parallel-table guard)
+# 09_determinism.jl: Determinism Test (parallel-table guard)
 # ==============================================================
 #
 # Scope
@@ -15,15 +15,15 @@
 # This file was previously named 09_parallelization.jl and contained
 # ~30 assertions that called Mera functions twice and verified the
 # answer was identical.  That pattern tests IDEMPOTENCY of pure
-# functions -- trivially true by Julia's semantics -- not actual
+# functions, trivially true by Julia's semantics, not actual
 # parallelization behaviour.  All but one of those assertions were
 # either tautological or duplicated coverage in 06 / 08:
 #
-#   * "Thread Environment" -- `nthreads() >= 1`, trivially true.
-#   * "Data Loading Consistency" -- gethydro / getgravity called
+#   * "Thread Environment": `nthreads() >= 1`, trivially true.
+#   * "Data Loading Consistency": gethydro / getgravity called
 #     twice and compared.  Pure-function idempotency.
-#   * "AMR Level Consistency" -- AMR refinement sanity, not parallel.
-#   * "Calculation / Derived / Sequential / Subset Consistency" --
+#   * "AMR Level Consistency": AMR refinement sanity, not parallel.
+#   * "Calculation / Derived / Sequential / Subset Consistency":
 #     positivity + idempotency.  Duplicates 08 "Physical Validity".
 #
 # The one kept assertion is the projection idempotency check, which
@@ -41,20 +41,20 @@
 # bugs; 09's repeated-call check only catches the subset of those
 # bugs that surface even at the default thread count.
 #
-# 29 is also gated on `nthreads >= 2` -- it only runs when Julia was
+# 29 is also gated on `nthreads >= 2`: it only runs when Julia was
 # started with multiple threads.  09 runs unconditionally and is
 # therefore the only parallelization-relevant test that fires in a
 # single-thread CI environment.
 #
 # What a STILL-STRONGER test would look like
 # ------------------------------------------
-# Neither 09 nor 29 catches all classes of races -- both compare
+# Neither 09 nor 29 catches all classes of races: both compare
 # results of SEQUENTIAL function calls (at one or two thread counts).
 # Truly CONCURRENT execution (multiple Mera calls in flight at once
 # via `Threads.@spawn`) is not tested anywhere in the suite.  If you
 # discover a concurrency bug in Mera that only surfaces under
 # concurrent access, write the regression test using `@spawn` and put
-# it HERE -- this and 29 are the only files in the suite that own
+# it HERE: this and 29 are the only files in the suite that own
 # concurrency-related testing.
 #
 # Required simulation datasets

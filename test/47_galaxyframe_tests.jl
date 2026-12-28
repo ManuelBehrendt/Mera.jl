@@ -3,8 +3,8 @@
 #
 # center_of / face_on / edge_on (auto-frame): centring + orientation from the
 # gas angular momentum.
-#   PART A (data-backed) — the rotating spiral disk `spiral_clumps`.
-#   PART B (data-free)   — vector helpers + GalaxyFrame.
+#   PART A (data-backed): the rotating spiral disk `spiral_clumps`.
+#   PART B (data-free): vector helpers + GalaxyFrame.
 # ============================================================================
 
 const GF_PATH = joinpath(SIMULATION_PATH, "RAMSES/spiral_clumps")

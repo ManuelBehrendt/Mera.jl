@@ -1,4 +1,4 @@
-# 13_additional_coverage.jl  --  Helper, Overview & Global-State Functions
+# 13_additional_coverage.jl: Helper, Overview & Global-State Functions
 # ========================================================================
 #
 # Scope
@@ -19,16 +19,17 @@
 #   * gettime() with :Myr / :Gyr units
 #   * dataoverview / amroverview / storageoverview / namelist /
 #     makefile / timerfile / patchfile / usedmemory
+#   * the precompiled first steps of a session, alone and next to other packages
 #
 # What is INTENTIONALLY NOT here
 # ------------------------------
 # Per-feature tests live in their focused tier file:
-#   * 04 -- msum / bulk_velocity / center_of_mass numerics
-#   * 06 -- projection contract + conservation + units
-#   * 07 -- subregion / shellregion contract + inside/outside
-#   * 08 -- getvar formulas + finiteness + reference values
-#   * 11 -- error / API misuse paths
-#   * 12 -- cross-step integration pipelines
+#   * 04: msum / bulk_velocity / center_of_mass numerics
+#   * 06: projection contract + conservation + units
+#   * 07: subregion / shellregion contract + inside/outside
+#   * 08: getvar formulas + finiteness + reference values
+#   * 11: error / API misuse paths
+#   * 12: cross-step integration pipelines
 #
 # Earlier this file duplicated many of those (subregion type checks,
 # getvar finiteness, projection size checks, etc.); those duplicates
@@ -39,7 +40,7 @@
 # Julia 1.12 / IndexedTables compatibility
 # ----------------------------------------
 # dataoverview() on hydro/gravity/particles formerly used IndexedTables.nicename
-# which accesses `Core.TypeName.mt` -- removed in Julia 1.12.  Fixed in
+# which accesses `Core.TypeName.mt`, removed in Julia 1.12.  Fixed in
 # src/functions/overview.jl by passing named reducers
 # reduce((min = min, max = max), ...) that bypass nicename, so dataoverview now
 # works on all supported Julia versions and these cases run as real assertions.
@@ -185,7 +186,7 @@ end
         proj_full   = projection(hydro, :rho, res=32,
                                  verbose=false, show_progress=false)
         @test proj_masked isa Mera.HydroMapsType
-        # The masked projection MUST differ from the unmasked one --
+        # The masked projection MUST differ from the unmasked one:
         # otherwise the mask= kwarg is being silently ignored.
         @test proj_masked.maps[:rho] != proj_full.maps[:rho]
     end
@@ -275,7 +276,7 @@ end
     # mask= kwarg restricts the calculation; output must still be finite
     # and 3-component.  A bug that silently ignored mask= would return
     # the unmasked COM, which the previous length+isfinite checks would
-    # not catch -- assert the masked result actually differs.
+    # not catch; assert the masked result actually differs.
     ncells = length(hydro.data)
     mask_half = [i <= ncells ÷ 2 for i in 1:ncells]
     com_masked = center_of_mass(hydro, mask=mask_half)
@@ -538,7 +539,7 @@ end
             @test haskey(d, k)
             @test d[k] > 0
         end
-        # the per-datatype tallies are disjoint and fit inside the folder total — guards against the
+        # the per-datatype tallies are disjoint and fit inside the folder total, which guards against the
         # prefix-collision bug where "rt" ⊂ "part" made the RT tally double-count the particle files.
         @test d[:amr] + d[:hydro] + d[:gravity] + d[:particle] + d[:clump] + d[:rt] + d[:sink] <= d[:folder]
     end
@@ -610,6 +611,29 @@ end
     @test all(==(1), getvar(part, :family))
     @test sum(getvar(part, :mass)) ≈ 0.01
     @test Mera._first_steps_workload() === nothing
+end
+
+# Other packages add methods to functions of Julia: `*` (Graphics, loaded by CairoMakie), `convert` and `lastindex`
+# (JSON). Where Mera calls such a function with a type that Julia cannot infer, its prepared code is thrown away
+# and the first map of a session takes seconds. Both orders of loading are tested, each in a process of its own.
+if VERSION >= v"1.11" && Base.JLOptions().use_pkgimages == 1 && Base.JLOptions().code_coverage == 0
+    @testset "the prepared code stays valid when other packages are loaded" begin
+        others = """
+            struct Other end
+            struct OtherVector <: AbstractVector{Any} end
+            Base.:*(::Other, ::Float64) = Other()
+            Base.convert(::Type{Symbol}, ::Other) = :other
+            Base.lastindex(::OtherVector) = 0
+            """
+        measure = "print(stdout, (@timed Mera._first_steps_workload()).recompile_time)"
+        script = joinpath(mktempdir(), "first_steps.jl")
+        for code in ("$others\nusing Mera\n$measure", "using Mera\n$others\n$measure")
+            write(script, code)
+            julia = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) $script`
+            seconds = parse(Float64, read(pipeline(julia; stderr=devnull), String))
+            @test seconds < 1                                  # 5 s where a type is not fixed, else about 0
+        end
+    end
 end
 
 end  # @testset "Helper & Overview Functions"

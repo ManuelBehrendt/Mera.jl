@@ -15,6 +15,17 @@ Mera.JLD2.writeas(::Type{_Unreadable}) = Int
 Mera.JLD2.wconvert(::Type{Int}, u::_Unreadable) = u.x
 Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be read")
 
+# what `work()` returns, and the warnings it gives; what it prints is dropped
+function _with_warnings(work)
+    logger, result = Test.TestLogger(min_level=Base.CoreLogging.Warn), Ref{Any}()
+    Base.CoreLogging.with_logger(logger) do
+        capture_stdout() do
+            redirect_stderr(() -> (result[] = work()), devnull)          # progress bars
+        end
+    end
+    return result[], logger.logs
+end
+
 @testset "files of an older Mera stay readable" begin
     olddir = joinpath(@__DIR__, "fixtures", "mera_1.7")
     info   = getinfo(2, joinpath(pkgdir(Mera), "assets", "mini_ramses"), verbose=false)
@@ -63,19 +74,63 @@ Mera.JLD2.rconvert(::Type{_Unreadable}, ::Int) = error("this entry cannot be rea
 
     @testset "batch_convert_mera writes it in the current format" begin
         newdir = mktempdir()
-        local stats
-        capture_stdout() do
-            redirect_stderr(devnull) do                              # progress bar
-                stats = batch_convert_mera(olddir, newdir, 2, 2; requested_threads=1,
-                                           show_confirmation=false)
-            end
-        end
+        stats, warnings = _with_warnings(() -> batch_convert_mera(olddir, newdir, 2, 2; requested_threads=1,
+                                                                  show_confirmation=false))
         @test stats["success"] == 1 && stats["failed"] == 0
+        @test isempty(warnings)                                      # up to 1.13.0 a page of them
         overview = viewdata(2, path=newdir, verbose=false)
         for dt in keys(direct)
             @test loaddata(2, newdir, dt, verbose=false).data == direct[dt].data
             @test overview[string(dt)]["compression"] isa Mera.Lz4Filter
         end
+    end
+
+    # JLD2 looks through all types of a file before it adds to it. Up to 1.13.0 it failed at the compressor
+    # in a file of Mera 1.7, with an error that did not tell why.
+    @testset "savedata adds to it" begin
+        dir = mktempdir()
+        chmod(cp(joinpath(olddir, "output_00002.jld2"), joinpath(dir, "output_00002.jld2")), 0o644)
+        gravity = Mera.GravDataType()
+        gas = direct.hydro
+        for field in (:info, :lmin, :lmax, :boxlen, :ranges, :scale)
+            setfield!(gravity, field, getfield(gas, field))
+        end
+        cells = Mera.IndexedTables.columns(gas.data)
+        gravity.data = Mera.IndexedTables.table(cells.level, cells.cx, cells.cy, cells.cz, 2 .* cells.rho;
+                                                names=[:level, :cx, :cy, :cz, :epot], pkey=[:level, :cx, :cy, :cz])
+        gravity.selected_gravvars, gravity.used_descriptors = [1], Dict{Any,Any}()
+        _, warnings = _with_warnings(() -> savedata(gravity, dir; fmode=:append))
+        @test isempty(warnings)
+        @test loaddata(2, dir, :gravity; verbose=false).data == gravity.data
+        for dt in keys(direct)
+            @test loaddata(2, dir, dt; verbose=false).data == direct[dt].data
+        end
+    end
+
+    # `convertdata` adds its statistics to a file. Up to 1.8.0 they held objects of TimerOutputs, which
+    # Mera no longer loads.
+    @testset "batch_convert_mera leaves out statistics that it cannot read" begin
+        dir, newdir = mktempdir(), mktempdir()
+        old = chmod(cp(joinpath(olddir, "output_00002.jld2"), joinpath(dir, "output_00002.jld2")), 0o644)
+        Mera._write_jld2(old, ("convertstat" => Dict("TimerOutputs" => _Unreadable(1)),); mode="a+")
+        stats, warnings = _with_warnings(() -> batch_convert_mera(dir, newdir, 2, 2; requested_threads=1,
+                                                                  show_confirmation=false))
+        @test stats["success"] == 1 && stats["failed"] == 0
+        @test !haskey(viewdata(2, newdir; verbose=false), "convertstat")
+        for dt in keys(direct)
+            @test loaddata(2, newdir, dt, verbose=false).data == direct[dt].data
+        end
+        @test all(w -> occursin("statistics in output_00002.jld2 cannot be read", w.message), warnings)
+    end
+
+    @testset "batch_convert_mera keeps the statistics of convertdata" begin
+        dir, newdir = mktempdir(), mktempdir()
+        _with_warnings() do
+            convertdata(2; path=joinpath(pkgdir(Mera), "assets", "mini_ramses"), fpath=dir, verbose=false, show_progress=false)
+            batch_convert_mera(dir, newdir, 2, 2; requested_threads=1, show_confirmation=false)
+        end
+        before, after = (viewdata(2, d; verbose=false)["convertstat"] for d in (dir, newdir))
+        @test keys(before) == keys(after) && before["size"] == after["size"]
     end
 
     @testset "viewdata: an unreadable entry costs only itself" begin

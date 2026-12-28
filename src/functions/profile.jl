@@ -1,5 +1,5 @@
 # =====================================================================================
-#  Profiles (1D) and phase diagrams (2D) — general weighted reductions with per-bin statistics
+#  Profiles (1D) and phase diagrams (2D): general weighted reductions with per-bin statistics
 # -------------------------------------------------------------------------------------
 #  Bin by one quantity (profile) or two (phase) and reduce with per-bin statistics. Multipurpose:
 #  any quantity vs any other, for 3D data (hydro / gravity / RT / particles / clumps) OR for a
@@ -148,7 +148,7 @@ function _wquantile(y::AbstractVector, w::AbstractVector, q::Real)
 end
 
 # apply a user statistic per bin: f(yview, wview) if it accepts weights, else f(yview). We try the
-# weighted 2-arg form first and fall back on a MethodError — `applicable` mis-reports stdlib reducers
+# weighted 2-arg form first and fall back on a MethodError: `applicable` mis-reports stdlib reducers
 # (sum/mean/maximum/…) as 2-arg-capable (they have an f(mapfunc, itr) method), which then crashes.
 function _apply_stat(f, yb, wb)
     try
@@ -163,7 +163,7 @@ function _apply_stat(f, yb, wb)
     end
 end
 
-# --- standard-normal CDF / inverse-CDF (self-contained, no extra deps) — used only by the BCa
+# --- standard-normal CDF / inverse-CDF (self-contained, no extra deps), used only by the BCa
 # bootstrap interval. erf: Abramowitz–Stegun 7.1.26 (|err| ≤ 1.5e-7); invcdf: Acklam (|err| ≲ 1.2e-9).
 function _erf(x::Float64)
     s = sign(x); ax = abs(x); t = 1.0 / (1.0 + 0.3275911ax)
@@ -193,7 +193,7 @@ end
 
 # Bootstrap confidence interval (+ bootstrap SE) for a weighted statistic θ=θfun(y,w) over one bin.
 # `method` ∈ (:percentile, :basic, :bca). Resamples (y,w) pairs uniformly with replacement `nboot`
-# times. NOTE: cost is O(nboot·N) per bin (and :bca adds an O(N²) jackknife) — intended for modest
+# times. NOTE: cost is O(nboot·N) per bin (and :bca adds an O(N²) jackknife), intended for modest
 # per-bin counts; for very populous bins the analytic `sem` is already accurate.
 function _bootstrap_ci(y::Vector{Float64}, w::Vector{Float64}, θfun, θhat::Float64,
                        nboot::Int, level::Float64, method::Symbol, rng)
@@ -269,7 +269,7 @@ function _profile_extra(edges, count, sumw, geometry::Symbol, cumulative::Symbol
 end
 
 # median + the requested weighted quantiles of bin members `m` of (y,w) from a SINGLE sort (lower
-# convention, non-finite dropped) — replaces the N separate per-bin `_wquantile` sorts (the dominant
+# convention, non-finite dropped). Replaces the N separate per-bin `_wquantile` sorts (the dominant
 # profile cost). Identical result to calling `_wquantile` per level.
 function _bin_quantiles(y, w, m, qs)
     nm = length(m); nq = length(qs)
@@ -314,9 +314,9 @@ function _reduce_one(members, nb::Int, y, w, sumw, sumw2, qs, statistic;
         sw = sumw[b]
         if sw > 0
             s1 = 0.0
-            for i in m; s1 += w[i] * y[i]; end                     # weighted mean — single pass, no temporaries
+            for i in m; s1 += w[i] * y[i]; end                     # weighted mean, single pass, no temporaries
             mu = s1 / sw; mean[b] = mu
-            m2 = 0.0; m3 = 0.0; m4 = 0.0                           # central moments — one fused pass
+            m2 = 0.0; m3 = 0.0; m4 = 0.0                           # central moments, one fused pass
             for i in m
                 d = y[i] - mu; wi = w[i]; d2 = d * d
                 m2 += wi * d2; m3 += wi * d2 * d; m4 += wi * d2 * d2
@@ -398,7 +398,7 @@ function _profileNd(x, w, ys, yvars, nbins::Int, xrange, scale::Symbol, quantile
 end
 
 # `unit` defaults to :standard = CODE UNITS, which is what this always did. Passing e.g. :Msol
-# makes the accumulated histogram come back in that unit instead — without it, phase(weight=:mass)
+# makes the accumulated histogram come back in that unit instead; without it, phase(weight=:mass)
 # returns H in code mass (1e10 Msol/h on a TNG-style run), which is a colour bar mislabelled by
 # ~10 dex if you assume Msol.
 _weights(dataobject, weight::Symbol, n, unit::Symbol=:standard) =
@@ -577,7 +577,7 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
     A = m.maps[var]; nx, ny = size(A); yv = vec(Float64.(A))
     if xvar in (:r, :x, :y)
         # Use the OBJECT-centred frame `cextent`, measured from the `center` of the map. The reference
-        # centre then defaults to the object centre [0,0] — NOT the FOV midpoint, which is the object
+        # centre then defaults to the object centre [0,0], NOT the FOV midpoint, which is the object
         # centre only for a symmetric FOV.
         px = m.pixsize; ce = m.cextent; x0 = ce[1]; y0 = ce[3]
         cu = getunit(m.info, :length, ru)
@@ -724,7 +724,7 @@ function phase(m::DataMapsType, xvar::Symbol, yvar::Symbol, cvar=nothing; weight
     return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, source=:map, info=m.info))
 end
 
-# per-bin statistics of a colour field `cv` over precomputed FLAT member-index lists — dimension-
+# per-bin statistics of a colour field `cv` over precomputed FLAT member-index lists, dimension-
 # agnostic (shared by phase 2-D and profile3d). `Hflat` is the summed weight per bin (linear order,
 # matching `members`). Used when cstat ≠ :mean. min/max/custom follow the 1-D contract (computed for
 # any non-empty bin; weight-dependent stats are NaN where the summed weight is non-positive).

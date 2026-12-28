@@ -144,8 +144,8 @@ function get_data(dataobject::PartDataType,
             #
             # Return CODE units and let `selected_unit` scale them, exactly as :p, :cs and RAMSES
             # hydro :T do. This branch used to return Kelvin outright and ignore its unit argument,
-            # which made `getvar(:T)` == `getvar(:T,:K)` and — because `projection`'s intensive
-            # branch assumes code units and multiplies by the unit itself — produced projected
+            # which made `getvar(:T)` == `getvar(:T,:K)` and, because `projection`'s intensive
+            # branch assumes code units and multiplies by the unit itself, produced projected
             # temperature maps a factor `scale.K` (158.2 on IllustrisTNG) too hot, silently.
             selected_unit = getunit(dataobject, i, vars, units)
             _, factor = _gas_particle_eos(dataobject.info); XH = 0.76
@@ -167,7 +167,7 @@ function get_data(dataobject::PartDataType,
 
         elseif i == :cellsize
             # For a moving mesh the RESOLUTION is the cell size, and it varies by orders of
-            # magnitude within one snapshot — so this is the natural x-axis of any convergence
+            # magnitude within one snapshot, so this is the natural x-axis of any convergence
             # argument. It is V^(1/3) of the Voronoi cell, unit-aware like any other length, so
             # the comoving→physical conversion happens once here instead of in every notebook.
             #
@@ -180,7 +180,7 @@ function get_data(dataobject::PartDataType,
             # AREPO papers often quote the SPHERE-equivalent radius (3V/4π)^(1/3) = 0.620·V^(1/3)
             # instead, so a published "cell radius" is 0.62× this number, not equal to it.
             #
-            # Take the median OF THIS FIELD — `phase(gas, :rho, :T, :cellsize; cstat=:median)` —
+            # Take the median OF THIS FIELD, `phase(gas, :rho, :T, :cellsize; cstat=:median)`,
             # rather than cube-rooting a median volume. The two are not identical: the cube root
             # is monotonic, so it commutes with order statistics (odd-sized bins), but the median
             # of an even-sized bin AVERAGES the two middle values, and averaging does not commute
@@ -216,8 +216,8 @@ function get_data(dataobject::PartDataType,
         #     t_cool = (ρ u) / (|Λ| n_H²)          [s]
         #     l_cool = c_s · t_cool                [cm]
         #
-        # l_cool is the scale on which thermal instability fragments gas — of order 100 pc in
-        # IGM conditions — so comparing it against :cellsize is what turns "we ran at higher
+        # l_cool is the scale on which thermal instability fragments gas, of order 100 pc in
+        # IGM conditions, so comparing it against :cellsize is what turns "we ran at higher
         # resolution" into a measurement.
         #
         # THE SIGN CONVENTION IS NEGATIVE = NET COOLING, measured rather than assumed: on a real
@@ -225,13 +225,13 @@ function get_data(dataobject::PartDataType,
         # (99.98 % negative inside a halo).
         #
         # So a net-HEATED cell has no cooling time, and gets Inf. An earlier version used |Λ|,
-        # which handed those cells a finite, entirely plausible number — measured median
-        # 19.35 Myr at T = 1.27e4 K — i.e. a heating time wearing a cooling time's label.
+        # which handed those cells a finite, entirely plausible number (measured median
+        # 19.35 Myr at T = 1.27e4 K), i.e. a heating time wearing a cooling time's label.
         #
         # THE POPULATION IS NOT SMALL WHERE IT MATTERS. Measured over 121.8 M cells of a real
         # inter-halo medium: 20.4 % of cells and 46.4 % of the MASS are net heated (diffuse gas
         # held up by the UV background). With |Λ| they passed `cellsize < l_cool` 98.4 % of the
-        # time, which roughly DOUBLED the apparent resolved fraction in the cold phase — 65 %
+        # time, which roughly DOUBLED the apparent resolved fraction in the cold phase: 65 %
         # against a true 31 %. A flattering bias in the one statistic the convergence argument
         # rests on.
         #
@@ -273,7 +273,7 @@ function get_data(dataobject::PartDataType,
             end
 
         # Derived magnetic quantities from the gas field :bx/:by/:bz (AREPO/TNG MHD). The columns are
-        # stored so B_phys = B_code·scale.Gauss — the same code convention as RAMSES-MHD — so the code
+        # stored so B_phys = B_code·scale.Gauss, the same code convention as RAMSES-MHD, so the code
         # forms carry over verbatim: P_mag = B²/2, v_A = |B|/√ρ, E_mag = (B²/2)·V. Each reuses an
         # existing unit (:bmag→:Gauss/:muG, :pmag→:Ba, :v_alfven→:km_s, :e_magnetic→:erg; :beta is
         # dimensionless). :p is derived for particles, so β fetches it via getvar (not a raw column).
@@ -298,7 +298,7 @@ function get_data(dataobject::PartDataType,
                 vars_dict[:e_magnetic] = 0.5 .* bmag.^2 .* vol .* selected_unit
             end
 
-        # Magnetosonic Mach numbers — physical Alfvén speed v_A = |B|/√(4πρ), then v/v_A (Alfvén),
+        # Magnetosonic Mach numbers: physical Alfvén speed v_A = |B|/√(4πρ), then v/v_A (Alfvén),
         # v/√(cs²+v_A²) (fast), v/(cs·v_A/√(cs²+v_A²)) (slow); identical construction to the hydro path.
         elseif i == :mach_alfven || i == :mach_fast || i == :mach_slow
             if !(:bx in column_names && :by in column_names && :bz in column_names)
@@ -468,7 +468,7 @@ function get_data(dataobject::PartDataType,
             birth_vals = getvar(filtered_dataobject, :birth, mask=use_mask_in_recursion)
             if iscosmological(dataobject.info)
                 # Cosmological run: :birth is super-conformal time. Convert to a
-                # physical age via the Friedmann table (ref_time is ignored — the
+                # physical age via the Friedmann table (ref_time is ignored: the
                 # snapshot conformal time info.time is used). :standard ⇒ seconds.
                 vars_dict[:age] = stellar_age(dataobject.info, birth_vals, unit=unit_symbol)
             else

@@ -150,7 +150,7 @@ function get_data(  dataobject::HydroDataType,
             selected_unit = getunit(dataobject, i, vars, units)
             if i == :cx
                 if isamr
-                    # For AMR, we need level information - but now using pre-filtered data
+                    # For AMR, we need level information, but now using pre-filtered data
                     vars_dict[i] = select(masked_data, :cx) .- 2 .^select(masked_data, :level) .* center[1]
                 else # if uniform grid
                     vars_dict[i] = select(masked_data, :cx) .- 2^lmax .* center[1]
@@ -174,7 +174,7 @@ function get_data(  dataobject::HydroDataType,
 
         # quantities that are derived from the variables in the data table
         # :level is a STORED column on AMR output only. On a uniform grid every cell sits at
-        # levelmin, so RAMSES writes no level information and the column is absent — getvar then
+        # levelmin, so RAMSES writes no level information and the column is absent; getvar then
         # failed with "no rule computes it", which breaks code written against AMR data when it is
         # handed uniform output. Supply the constant instead. Guarded on !isamr so that a genuinely
         # missing level on AMR data still raises rather than being silently invented.
@@ -247,7 +247,7 @@ function get_data(  dataobject::HydroDataType,
         elseif i == :freefall_time
             selected_unit = getunit(dataobject, :freefall_time, vars, units)
             # √(3π/32Gρ) with G[cgs], ρ[g/cm³] is in physical SECONDS; divide by scale.s (seconds per
-            # code-time) so the field is in CODE time units — then `selected_unit` (code→requested) makes
+            # code-time) so the field is in CODE time units; then `selected_unit` (code→requested) makes
             # every time unit correct (:Myr, :yr, :s, …) and :standard returns code units, as for all
             # other fields. (Previously the raw seconds were multiplied by code→unit, double-converting.)
             vars_dict[:freefall_time] = sqrt.( 3. * pi / (32. * dataobject.info.constants.G) ./ getvar(filtered_dataobject, :rho, unit=:g_cm3, mask=use_mask_in_recursion)  ) ./ dataobject.info.scale.s .* selected_unit
@@ -257,10 +257,10 @@ function get_data(  dataobject::HydroDataType,
             # Virial parameter: α_vir = 5σ²R/(GM) where σ = cs (sound speed), R = cellsize.
             #
             # α_vir is DIMENSIONLESS, so every input must be in the same system as `G`, which
-            # `constants.G` gives in CGS. Ask for CGS explicitly — exactly as :jeanslength and
+            # `constants.G` gives in CGS. Ask for CGS explicitly, exactly as :jeanslength and
             # :freefall_time above do. Taking :cs/:mass/:cellsize in CODE units and dividing by a
-            # CGS G (as this line did until now) inflates the result by unit_d·unit_t² — 1.5e7 on
-            # the spiral_clumps fixture — with no error and a plausible-looking number.
+            # CGS G (as this line did until now) inflates the result by unit_d·unit_t², 1.5e7 on
+            # the spiral_clumps fixture, with no error and a plausible-looking number.
             cs = getvar(filtered_dataobject, :cs, unit=:cm_s, mask=use_mask_in_recursion)
             mass = getvar(filtered_dataobject, :mass, unit=:g, mask=use_mask_in_recursion)
             cellsize = getvar(filtered_dataobject, :cellsize, unit=:cm, mask=use_mask_in_recursion)
@@ -336,7 +336,7 @@ function get_data(  dataobject::HydroDataType,
             selected_unit = getunit(dataobject, i, vars, units)
             vars_dict[i] = (select(masked_data, :rho) .* dataobject.info.scale.g_cm3 ./ rho_mean .- 1.0) .* selected_unit
 
-        # RT ionization fractions (semantic names) — passive hydro scalars whose
+        # RT ionization fractions (semantic names): passive hydro scalars whose
         # position is given by the RT descriptor (iIons), in RAMSES order
         # HII, HeII, HeIII. So :xHII = variable iIons, :xHeII = iIons+1, etc.
         elseif i == :xHII || i == :xHeII || i == :xHeIII
@@ -383,7 +383,7 @@ function get_data(  dataobject::HydroDataType,
                 # atomic neutral H: the stored xHI with H2 chemistry, else the closure 1 − xHII
                 xHI = sp.isH2 ? select(masked_data, vlist[sp.iHI]) : (1.0 .- xHII)
                 vars_dict[i] = @. nH * xHI
-            else  # :n_e — free electrons from H (H2 is neutral), plus He if it is tracked
+            else  # :n_e, the free electrons from H (H2 is neutral), plus He if it is tracked
                 ne = nH .* xHII
                 # Same X/Y fallback convention as _rt_mu (default X=0.76, Y=1-X) so the
                 # two paths agree when the descriptor omits the fractions.
@@ -412,7 +412,7 @@ function get_data(  dataobject::HydroDataType,
             vars_dict[:xHI] = xHI .* selected_unit
 
         # Molecular-hydrogen fraction (H2 chemistry only): xH2 = (1 − xHI − xHII)/2, the
-        # RAMSES-RT closure — H *molecules* per H nucleus (½ ⇒ fully molecular).
+        # RAMSES-RT closure: H *molecules* per H nucleus (½ ⇒ fully molecular).
         elseif i == :xH2
             rtd = _rt_descriptor(dataobject.info)
             haskey(rtd, :iIons) || error("getvar :xH2 needs an RT run with H2 chemistry (descriptor :iIons).")
@@ -438,11 +438,11 @@ function get_data(  dataobject::HydroDataType,
 
         # Mean molecular weight μ.
         #  • RT run (descriptor :iIons present): ionization- and metallicity-dependent
-        #    μ from the tracked fractions — varies ≈1/X (≈1.32, neutral) → ≈0.5
+        #    μ from the tracked fractions, varies ≈1/X (≈1.32, neutral) → ≈0.5
         #    (ionized pure-H) → ≈0.6 (ionized H+He).
         #  • Non-RT run: the ionization state is not tracked, so μ is the CONSTANT
         #    value Mera's temperature scaling assumes (μ = scale.K / scale.T_mu,
-        #    = 1/X_frac for neutral primordial gas) — returned per cell for consistency
+        #    = 1/X_frac for neutral primordial gas), returned per cell for consistency
         #    with getvar(:T, :K).
         elseif i == :mu
             selected_unit = getunit(dataobject, :mu, vars, units)
@@ -842,7 +842,7 @@ function get_data(  dataobject::HydroDataType,
                       ":$(faces[1])/:$(faces[2])); the default gethydro(info) (:all) reads them.")
             end
 
-        # Magnetic Mach numbers (Alfvén / fast / slow) — use the cell-centred B above.
+        # Magnetic Mach numbers (Alfvén / fast / slow): use the cell-centred B above.
         elseif i == :mach_alfven || i == :mach_fast || i == :mach_slow
             has_faces = (:bx_left in column_names && :by_left in column_names && :bz_left in column_names)
             has_cc    = (:bx in column_names && :by in column_names && :bz in column_names)
@@ -867,7 +867,7 @@ function get_data(  dataobject::HydroDataType,
                 cs = getvar(filtered_dataobject, :cs, mask=use_mask_in_recursion)
                 if i === :mach_fast
                     vars_dict[i] = v ./ sqrt.(cs.^2 .+ v_alfven.^2)              # v_f = √(cs²+v_A²)
-                else  # :mach_slow — isotropic approximation v_s = cs·v_A/√(cs²+v_A²)
+                else  # :mach_slow, isotropic approximation v_s = cs·v_A/√(cs²+v_A²)
                     vars_dict[i] = v ./ ((cs .* v_alfven) ./ sqrt.(cs.^2 .+ v_alfven.^2))
                 end
             end
@@ -975,7 +975,7 @@ function get_data(  dataobject::HydroDataType,
         # from `center`; RAMSES boxes are periodic, so for a centre within half a box of a face
         # the true nearest separation wraps around and the direct one is the long way round.
         # These variants wrap each component into [-boxlen/2, +boxlen/2] first. Use them when the
-        # centre sits near a boundary — e.g. an explosion at the origin, which is where several of
+        # centre sits near a boundary, e.g. an explosion at the origin, which is where several of
         # RAMSES's own test problems put it.
         elseif i == :r_sphere_periodic
             selected_unit = getunit(dataobject, :r_sphere_periodic, vars, units)

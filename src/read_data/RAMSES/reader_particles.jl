@@ -96,7 +96,7 @@ function _read_particle_file(file, icpu, records, columns, box)
         end
         # older versions, which know no family, have birth times only in runs with stars
         has_birth = nstar > 0 || :family in first.(records)
-        for (col, T) in (isempty(rows) ? [] : records[4:end])
+        for (col, T) in (isempty(rows) ? empty(records) : records[4:end])
             bytes = _next_record_bytes(f)
             (bytes === nothing || (col === :birth && !has_birth)) && break
             if col in columns

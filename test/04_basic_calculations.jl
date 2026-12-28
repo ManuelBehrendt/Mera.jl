@@ -1,4 +1,4 @@
-# 04_basic_calculations.jl  --  Basic Calculation Tests
+# 04_basic_calculations.jl: Basic Calculation Tests
 # ======================================================
 #
 # What is tested
@@ -40,14 +40,14 @@ end
     # Some testsets in this file are CORRECTNESS tests that compare Mera's
     # result against an independent code path (Julia stdlib mean/min/max in
     # wstat, the algebraic combined-COM invariant, mass vs. msum filter
-    # effects, dimensional bounds on bulk velocity, etc.) — those bite if
+    # effects, dimensional bounds on bulk velocity, etc.); those bite if
     # Mera produces a wrong answer.
     #
     # Other testsets are REGRESSION LOCKS that recompute the same formula
     # Mera uses internally (e.g. `msum(hydro) ≈ sum(rho .* volume)`,
     # `center_of_mass ≈ Σ(m·r)/Σ(m)`).  Those catch refactor breakage and
-    # serialization/dispatch bugs, but they CANNOT catch a wrong formula
-    # — if the source and the test both use the same wrong expression they
+    # serialization/dispatch bugs, but they CANNOT catch a wrong formula:
+    # if the source and the test both use the same wrong expression they
     # will agree and pass.  Where this pattern is in play, the testset
     # comment is explicit so a reviewer can tell at a glance.
     #
@@ -64,7 +64,7 @@ end
     scale = hydro.info.scale
 
     # ========================================================================
-    # msum() - Total Mass Calculation
+    # msum(): Total Mass Calculation
     # ========================================================================
     @testset "msum()" begin
 
@@ -88,7 +88,7 @@ end
     end
 
     # ========================================================================
-    # center_of_mass() - Center of Mass Calculation
+    # center_of_mass(): Center of Mass Calculation
     # ========================================================================
     @testset "center_of_mass()" begin
 
@@ -131,7 +131,7 @@ end
     end
 
     # ========================================================================
-    # bulk_velocity() - Bulk Velocity Calculation
+    # bulk_velocity(): Bulk Velocity Calculation
     # ========================================================================
     @testset "bulk_velocity()" begin
 
@@ -187,7 +187,7 @@ end
     end
 
     # ========================================================================
-    # getextent() - Spatial Extent
+    # getextent(): Spatial Extent
     # ========================================================================
     @testset "getextent()" begin
 
@@ -214,7 +214,7 @@ end
     end
 
     # ========================================================================
-    # getpositions() - Position Extraction
+    # getpositions(): Position Extraction
     # ========================================================================
     @testset "getpositions()" begin
 
@@ -235,7 +235,7 @@ end
     end
 
     # ========================================================================
-    # getvelocities() - Velocity Extraction
+    # getvelocities(): Velocity Extraction
     # ========================================================================
     @testset "getvelocities()" begin
 
@@ -253,7 +253,7 @@ end
     end
 
     # ========================================================================
-    # getmass() - Mass Extraction
+    # getmass(): Mass Extraction
     # ========================================================================
     @testset "getmass()" begin
 
@@ -329,7 +329,7 @@ end
     end
 
     # ========================================================================
-    # average_mweighted() - Mass-Weighted Average
+    # average_mweighted(): Mass-Weighted Average
     # ========================================================================
     @testset "average_mweighted()" begin
 
@@ -351,7 +351,7 @@ end
             # Verify formula against an independent manual recomputation:
             #   <T>_m = Σ(T_i · m_i) / Σ(m_i)
             # (Regression lock; catches a wrong implementation but not a
-            # wrong formula -- see file header note.)
+            # wrong formula, see file header note.)
             T     = getvar(hydro, :T)
             mass  = getmass(hydro)
             expected_T = sum(T .* mass) / sum(mass)
@@ -373,7 +373,7 @@ end
 
         @testset "dataoverview()" begin
             # dataoverview() previously called IndexedTables.nicename, which
-            # accessed Core.TypeName.mt — a field removed in Julia 1.12.
+            # accessed Core.TypeName.mt, a field removed in Julia 1.12.
             # Fixed in src/functions/overview.jl via named reducers
             # reduce((min = min, max = max), ...) that bypass nicename, so this
             # now works on all supported Julia versions.
@@ -394,7 +394,7 @@ end
             t = gettime(hydro)
             @test t >= 0
             @test isfinite(t)
-            # gettime is a thin getter over info.time -- a wrong dispatch
+            # gettime is a thin getter over info.time; a wrong dispatch
             # (e.g. picking up boxlen or aexp) is caught here.
             @test t == hydro.info.time
 
@@ -438,7 +438,7 @@ end
     end
 
     # ========================================================================
-    # bulk_velocity, center_of_mass, msum — uncovered variants
+    # bulk_velocity, center_of_mass, msum: uncovered variants
     # ========================================================================
     # The earlier @testsets cover the happy path with hydro + default
     # weighting. These tests exercise the remaining branches in
@@ -478,7 +478,7 @@ end
             @test all(isapprox.(v_bulk, v_avg, rtol=RTOL_UNITS))
 
             # weighting=:no MUST produce a different result from the
-            # default (mass-weighted) — otherwise the kwarg is silently
+            # default (mass-weighted); otherwise the kwarg is silently
             # ignored. Previously this test only checked `isfinite`, which
             # would pass even on a no-op kwarg.
             v_avg_default = average_velocity(hydro)              # :mass weighted
@@ -541,7 +541,7 @@ end
                 v_p = bulk_velocity(part)
                 @test length(v_p) == 3
                 @test all(isfinite.(v_p))
-                # Manual reconstruction matches Mera's bulk_velocity --
+                # Manual reconstruction matches Mera's bulk_velocity,
                 # parallels the hydro path's check, catches a wrong
                 # weighting dispatch on the particle branch.
                 vx_p = getvar(part, :vx); m_pp = getvar(part, :mass)
@@ -560,7 +560,7 @@ end
                 clumps  = getclumps(info_sc, verbose=false)
                 if length(clumps.data) > 0
                     # Cross-check msum against an independent column-sum
-                    # of mass_cl -- catches a wrong msum dispatch on the
+                    # of mass_cl, which catches a wrong msum dispatch on the
                     # clump branch.
                     m_msum   = msum(clumps)
                     m_direct = sum(clumps.data.columns.mass_cl)
@@ -570,7 +570,7 @@ end
                     com_c = center_of_mass(clumps)
                     @test length(com_c) == 3
                     @test all(isfinite.(com_c))
-                    # COM must lie inside the box -- parallels the hydro
+                    # COM must lie inside the box, parallels the hydro
                     # and particle paths above.
                     @test all(0 .<= collect(com_c) .<= info_sc.boxlen)
                 else

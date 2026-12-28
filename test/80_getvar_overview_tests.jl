@@ -1,4 +1,4 @@
-# 80_getvar_overview_tests.jl — the getvar() overview must not fall behind the code.
+# 80_getvar_overview_tests.jl: the getvar() overview must not fall behind the code.
 #
 # `getvar()` with no arguments prints the list of derived quantities, and the docs
 # tell readers it is "the current list". It is hand-written, so it drifts: it once

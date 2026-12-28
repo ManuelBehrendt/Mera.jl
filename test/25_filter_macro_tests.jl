@@ -1,11 +1,11 @@
-# 25_filter_macro_tests.jl  --  Filter Macro Tests
+# 25_filter_macro_tests.jl: Filter Macro Tests
 # =================================================
 #
 # What is tested
 # --------------
 # Mera's filter macros defined in src/macros/filter_data.jl:
 #
-#   @filter  -- filter rows of an IndexedTable by a column predicate
+#   @filter     filter rows of an IndexedTable by a column predicate
 #       * filter by density >= / < threshold (median split)
 #       * filter by AMR level (always-true predicate sanity)
 #       * complement: predicate + negation == total row count
@@ -13,11 +13,11 @@
 #       * nonexistent column throws (Exception)
 #       * works on particle tables, not just hydro
 #
-#   @where   -- alternative syntax for filtering
+#   @where      alternative syntax for filtering
 #       * threshold filter (q75) with per-row predicate check
 #       * universally-true predicate keeps all rows
 #
-#   @apply   -- pipeline of @where clauses (boolean AND across clauses)
+#   @apply      pipeline of @where clauses (boolean AND across clauses)
 #       * single @where in pipeline
 #       * two @where clauses: result is subset of single-condition filter
 #       * IQR composition: q25 <= rho < q75
@@ -29,7 +29,7 @@
 # Pattern note
 # ------------
 # Every filter testset uses `@test all(predicate(row) for row in filtered)`
-# to verify the predicate held on every surviving row -- consolidated
+# to verify the predicate held on every surviving row, consolidated
 # from the previous per-row-loop form that inflated the test count by
 # 32k assertions per testset.  Coverage is identical, output is cleaner.
 #
@@ -95,7 +95,7 @@ if DATA_AVAILABLE
             n_filtered = length(filtered)
             @test n_filtered > 0
             @test n_filtered < nrows_original
-            # Predicate must hold on every surviving row -- consolidated
+            # Predicate must hold on every surviving row, consolidated
             # to a single @test all(...) so the test count isn't
             # inflated by one assertion per cell.
             @test all(row.rho >= rho_med for row in filtered)
@@ -203,7 +203,7 @@ if DATA_AVAILABLE
     # `@apply` runs a `begin ... end` block of `@where` clauses against a
     # table, composing them with boolean AND (each `@where` further filters
     # the result of the previous step).  Equivalent to chained filter calls
-    # but reads as a single expression -- the typical postprocessing form
+    # but reads as a single expression, the typical postprocessing form
     # for compound predicates.
     @testset "@apply" begin
         @testset "Single @where in pipeline" begin

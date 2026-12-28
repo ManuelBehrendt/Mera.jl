@@ -1,4 +1,4 @@
-# 07_regions.jl  --  Region Operation Tests
+# 07_regions.jl: Region Operation Tests
 # ==========================================
 #
 # What is tested
@@ -60,7 +60,7 @@
 #
 # For SPHERE/CYLINDER specifically, `range_unit=:standard` interprets
 # the radius/height as fractions of the box too, but the centre-shift
-# bookkeeping differs from the kpc path -- the synthetic ground-truth
+# bookkeeping differs from the kpc path; the synthetic ground-truth
 # block uses :kpc throughout to avoid that ambiguity.  See the inline
 # tolerance-budget comment in "Subregion analytical mass on synthetic
 # data" for the empirical observations on the spiral_clumps fixture.
@@ -96,7 +96,7 @@ end
     center_kpc = boxlen_kpc / 2
 
     # ========================================================================
-    # subregion() — cuboid in standard units
+    # subregion(): cuboid in standard units
     # ========================================================================
     @testset "cuboid(standard units)" begin
         sub = subregion(hydro, :cuboid,
@@ -116,7 +116,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — cuboid in kpc, with explicit centre
+    # subregion(): cuboid in kpc, with explicit centre
     # ========================================================================
     @testset "cuboid(kpc units, centred)" begin
         half_kpc = boxlen_kpc / 4
@@ -143,7 +143,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — standard vs kpc equivalence
+    # subregion(): standard vs kpc equivalence
     # ========================================================================
     @testset "Standard / kpc equivalence" begin
         half_kpc = boxlen_kpc / 4
@@ -162,7 +162,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — full-box round-trip preserves mass
+    # subregion(): full-box round-trip preserves mass
     # ========================================================================
     @testset "Full-box round-trip" begin
         full_sub = subregion(hydro, :cuboid,
@@ -173,7 +173,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — spherical
+    # subregion(): spherical
     # ========================================================================
     @testset "Sphere" begin
         radius_kpc = boxlen_kpc / 4
@@ -197,7 +197,7 @@ end
     end
 
     # ========================================================================
-    # subregion() — cylinder
+    # subregion(): cylinder
     # ========================================================================
     @testset "Cylinder" begin
         radius_kpc = boxlen_kpc / 4
@@ -222,7 +222,7 @@ end
     end
 
     # ========================================================================
-    # shellregion() — sphere
+    # shellregion(): sphere
     # ========================================================================
     @testset "Spherical shell" begin
         r_in  = boxlen_kpc / 8
@@ -247,7 +247,7 @@ end
     end
 
     # ========================================================================
-    # shellregion() — cylinder
+    # shellregion(): cylinder
     # ========================================================================
     @testset "Cylindrical shell" begin
         r_in  = boxlen_kpc / 8
@@ -295,7 +295,7 @@ end
                 center=[:boxcenter], range_unit=:kpc, verbose=false)
             @test sub isa Mera.HydroDataType
             # A 0.1%-of-box cube must select STRICTLY fewer cells than the
-            # full box -- the previous `<= length(hydro.data)` would pass
+            # full box; the previous `<= length(hydro.data)` would pass
             # even for a buggy implementation that ignored the range and
             # returned the full dataset.
             @test length(sub.data) < length(hydro.data)
@@ -410,7 +410,7 @@ end
     #
     # Tolerance budget (rtol=0.50):
     #   On a 32³ uniform grid the cells are coarse relative to typical
-    #   region sizes -- boundary cells either count whole or not at all,
+    #   region sizes: boundary cells either count whole or not at all,
     #   never partially.  Empirical observation on the spiral_clumps
     #   fixture: subregion() routinely over-counts the geometric volume
     #   by 20–40% due to its boundary-inclusion rule (cells whose
@@ -534,7 +534,7 @@ end
     #   sub = subregion(hydro, ...)
     #   p   = projection(sub, :sd, ...)
     # The integral of p.maps[:sd] over the projected area MUST equal
-    # msum(sub) -- otherwise mass leaks somewhere between subregion and
+    # msum(sub); otherwise mass leaks somewhere between subregion and
     # projection.
     @testset "Subregion → projection mass consistency" begin
         radius_kpc = boxlen_kpc / 4
@@ -596,7 +596,7 @@ end
     # inverse=true contract (cells in inverse selection are OUTSIDE region)
     # ========================================================================
     # Beyond the conservation tests above, explicitly check that the
-    # inverse-selection cells lie OUTSIDE the original sphere -- catches
+    # inverse-selection cells lie OUTSIDE the original sphere, which catches
     # a bug where inverse= flips the count but not the actual selection.
     @testset "inverse=true cells lie outside the region" begin
         radius_kpc = boxlen_kpc / 4
@@ -609,7 +609,7 @@ end
         r = sqrt.(x .^ 2 .+ y .^ 2 .+ z .^ 2)
         cs_kpc = getvar(outside, :cellsize, :kpc)
         # Every cell's centre must be OUTSIDE (or within half-cellsize of)
-        # the sphere -- the inverse path is not allowed to retain cells
+        # the sphere: the inverse path is not allowed to retain cells
         # whose centres lie deep inside the sphere.
         @test all(r .>= radius_kpc .- cs_kpc)
     end
@@ -726,7 +726,7 @@ end
             sh_std = shellregion(obj, :sphere, center=cfrac, radius=[0.04, 0.14], range_unit=:standard, verbose=false)
             sh_kpc = shellregion(obj, :sphere, center=ckpc,  radius=[0.04boxlen_kpc, 0.14boxlen_kpc], range_unit=:kpc, verbose=false)
             @test 0 < length(sh_std.data) == length(sh_kpc.data)
-            # the selected sphere is actually centred at cfrac≈0.6 (NOT the origin — that was the bug)
+            # the selected sphere is actually centred at cfrac≈0.6 (NOT the origin, that was the bug)
             xf = getvar(s_std, :x) ./ boxlen
             @test 0.45 < (minimum(xf) + maximum(xf)) / 2 < 0.75
         end

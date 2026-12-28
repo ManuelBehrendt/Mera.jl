@@ -1,4 +1,4 @@
-# download_testdata.jl — fetch the public RAMSES test simulations.
+# download_testdata.jl: fetch the public RAMSES test simulations.
 #
 # These are the same simulations Mera's own test suite runs against, published as
 # assets on the `testdata-v2` GitHub release (`testdata-v1`, the first eleven, stays online for

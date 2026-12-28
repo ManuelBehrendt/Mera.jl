@@ -1,3 +1,5 @@
+# API Reference
+
 ![MERA.jl API Reference](assets/representative_mera_worker_60.webp)
 
 *MERA.jl's comprehensive API for high-performance astrophysical data analysis and computational workflows*
