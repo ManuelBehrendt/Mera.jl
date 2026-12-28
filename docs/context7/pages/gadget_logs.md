@@ -8,13 +8,15 @@ finely than walking the outputs ever could.
 [`loglist`](@ref) says what is there without reading anything; [`getlogs`](@ref) reads it.
 
 ```julia
+using Mera, CairoMakie                      # CairoMakie only for the plot
+
 info = getinfo(32, "/path/to/run")          # the logs are reported in the getinfo output
 for e in loglist(info)
     e.available && println(rpad(e.name, 14), e.kind, "  ", e.bytes ÷ 1024, " KB")
 end
 
 t = getlogs(info, :sfr)                     # one table
-lines!(ax, t.a, t.sfr_total)                # plain Vector{Float64} columns
+lines(t.a, t.sfr_total)                     # plain Vector{Float64} columns
 ```
 
 ## What is there, and what is safe
@@ -105,7 +107,9 @@ t.restart_events                          # turnarounds (maximal descending runs
 ```julia
 t = getlogs(info, :sfr)
 t.restart_a            # e.g. [0.28, 0.37], the run was resumed at these scale factors
-vlines!(ax, t.restart_a)
+
+lines(t.a, t.sfr_total)
+vlines!(t.restart_a)
 ```
 
 That is the part worth having when a physics curve shows a discontinuity: a jump sitting

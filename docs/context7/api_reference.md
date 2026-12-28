@@ -7004,7 +7004,8 @@ Keywords:
 
     ```julia
     t = getlogs(info, :sfr)
-    vlines!(ax, t.restart_a)            # where the run was resumed
+    lines(t.a, t.sfr_total)             # with a Makie package loaded
+    vlines!(t.restart_a)                # where the run was resumed
     t.restarts == length(t.restart_at)  # always true
     ```
 

@@ -203,6 +203,7 @@ condition for resolving it, a measurement rather than an appeal to a published n
     So the honest figure for the phase where fragmentation happens is ~31 %, not 65 %:
 
     ```julia
+    using Statistics                 # for `mean`
     cooling  = getmask(gas, :coolrate, <(0))
     resolved = getvar(gas, :cellsize, :pc) .< getvar(gas, :l_cool, :pc)
     mean(resolved[cooling])          # …and restrict by phase as well

@@ -139,6 +139,7 @@ derived; [`getvar`](@ref) adds the thermodynamic quantities. All returned in **p
     statistic down:
 
     ```julia
+    using Statistics                     # for `mean`
     s  = getparticles(info; families=[4])
     ok = getvar(s, :aform) .> 0          # real stars; excludes wind
     mean(getvar(s, :subfind_veldisp)[ok])
