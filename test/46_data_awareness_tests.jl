@@ -8,13 +8,12 @@
 # descriptor / detection actually DRIVES the database column names (MHD), and
 # that a quantity only resolves on a data type that provides it.
 #
-# The first testset is data-free (descriptor → canonical-name mapping, MHD
-# detection, version-independent parsing) and runs on the full CI matrix.
+# The first testset is data-free (descriptor → canonical-name mapping,
+# version-independent parsing) and runs on the full CI matrix.
 # The remaining blocks need simulation data and are skipped otherwise.
 
-@testset "Descriptor parsing & MHD detection (data-free)" begin
-    cn    = Mera._canonical_hydro_name
-    ismhd = Mera._is_mhd_descriptor
+@testset "Descriptor parsing (data-free)" begin
+    cn = Mera._canonical_hydro_name
     # canonical names, identical for descriptor v0 ("variable # i: name") and
     # v1 ("ivar, name, type"), since both parse to these symbols:
     @test cn("density") == :rho
@@ -22,9 +21,6 @@
     @test cn("pressure") == :p && cn("thermal_pressure") == :p
     @test cn("B_x_left") == :bx_left && cn("B_y_right") == :by_right
     @test cn("scalar_03") == :scalar_03 && cn("metallicity") == :metallicity
-    # MHD is recognised only from the constrained-transport face fields
-    @test ismhd([:density, :velocity_x, :pressure, :scalar_00]) == false
-    @test ismhd([:density, :velocity_x, Symbol("B_x_left")]) == true
     # no-descriptor MHD variable_list (yt heuristic): B faces 5–10, pressure → 11
     vl = Mera._mhd_nodescriptor_varlist(11)
     @test length(vl) == 11 && vl[5] == :bx_left && vl[11] == :p

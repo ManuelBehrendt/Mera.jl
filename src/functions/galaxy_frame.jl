@@ -44,10 +44,6 @@ function Base.show(io::IO, f::GalaxyFrame)
 end
 
 _vnorm(v) = sqrt(sum(abs2, v))
-_vunit(v) = v ./ _vnorm(v)
-_vcross(a, b) = [a[2]*b[3] - a[3]*b[2],
-                 a[3]*b[1] - a[1]*b[3],
-                 a[1]*b[2] - a[2]*b[1]]
 
 """
     center_of(data; method=:com, unit=:standard, mask=[false])

@@ -150,38 +150,6 @@ end
 
 
 # -----------------------------------------------------------------------------
-# HELPER FUNCTION: Cell shift for legacy compatibility
-# -----------------------------------------------------------------------------
-
-"""
-    cell_shift(level::Int, value::Real, cell::Bool)
-
-Legacy compatibility function for shell region functions.
-
-This function provides backward compatibility with older shell region code
-that used `cell_shift` calls. The newer geometry helper functions
-(`get_radius_*`, `get_height_*`) handle cell vs point-based selection internally,
-so this function simply returns the input value unchanged.
-
-# Arguments
-- `level::Int`: AMR level (unused in current implementation)
-- `value::Real`: The input value to be returned
-- `cell::Bool`: Cell vs point selection flag (unused in current implementation)
-
-# Returns
-- `Real`: The input value unchanged
-
-# Note
-This function exists for compatibility with legacy shell region functions.
-New code should use the geometry helper functions directly.
-"""
-function cell_shift(level::Int, value::Real, cell::Bool)
-    return value
-end
-
-
-
-# -----------------------------------------------------------------------------
 ##### CYLINDER #####-----------------------------------------------------------
 
 # Of the periodic images of `center`, the one nearest `cell_mid`. Coordinates run

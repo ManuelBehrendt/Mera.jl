@@ -302,11 +302,6 @@ function _canonical_hydro_name(raw)
     return Symbol(s)
 end
 
-# A run is MHD (constrained transport) iff its hydro descriptor carries the
-# face-centred magnetic field components B_{x,y,z}_{left,right}.
-_is_mhd_descriptor(names) =
-    any(n -> occursin(r"^b_[xyz]_(left|right)$", lowercase(strip(String(n)))), names)
-
 # Canonical hydro variable_list for an OLD (no-descriptor) 3D RAMSES MHD output. The MHD
 # solver adds 6 constrained-transport faces and shifts thermal pressure to index 11 (the
 # "+3" being B_right). Matches yt's no-descriptor heuristic (nvar ≥ 11, 3D ⇒ MHD); any

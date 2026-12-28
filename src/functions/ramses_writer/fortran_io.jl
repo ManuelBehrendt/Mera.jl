@@ -83,25 +83,6 @@ end
 "Next record as a single value of type `T`."
 read_scalar(r::FortranReader, ::Type{T}) where {T} = only(read_record(r, T))
 
-"""
-    read_mixed(r, types...) -> Tuple
-
-Reads one record that contains several scalars of different types, e.g. the
-RAMSES record `write(ilun) headf, tailf, numbf, used_mem, used_mem_tot`.
-"""
-function read_mixed(r::FortranReader, types::Type...)
-    bytes = read_record(r)
-    sum(sizeof, types) == length(bytes) ||
-        error("Record in $(r.path) has $(length(bytes)) bytes, expected $(sum(sizeof, types))")
-    vals = Any[]
-    off = 0
-    for T in types
-        push!(vals, reinterpret(T, bytes[off+1:off+sizeof(T)])[1])
-        off += sizeof(T)
-    end
-    return Tuple(vals)
-end
-
 # ----------------------------------------------------------------------------
 #  Writing
 # ----------------------------------------------------------------------------

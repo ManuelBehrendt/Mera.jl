@@ -2021,25 +2021,6 @@ function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
     return nothing
 end
 
-# Reduce a supersampled accumulator grid (size n*s in each axis) back to the user
-# resolution by SUMMING each s×s block.  Summation (not averaging) preserves the
-# Σ value·weight / Σ weight totals that `deposit_rotated_cells_to_grid!` accumulates,
-# so mass conservation survives the supersampling round-trip; intensive finalisation
-# (grid ./ weight_grid) then divides the two summed grids as usual.
-function block_sum_reduce(fine::AbstractMatrix{Float64}, s::Int)
-    s == 1 && return copy(fine)
-    s >= 1 || throw(ArgumentError("block factor s must be ≥ 1"))
-    nfx, nfy = size(fine)
-    (nfx % s == 0 && nfy % s == 0) ||
-        throw(ArgumentError("fine grid dims $(size(fine)) must be divisible by s=$s"))
-    nx = nfx ÷ s; ny = nfy ÷ s
-    out = zeros(Float64, nx, ny)
-    @inbounds for j in 1:nfy, i in 1:nfx
-        out[(i-1)÷s + 1, (j-1)÷s + 1] += fine[i, j]
-    end
-    return out
-end
-
 
 # Where to cut 1:n into contiguous chunks of similar work, one per thread: chunk t is
 # bounds[t]:bounds[t+1]-1. Equal numbers of cells are not equal work, because a coarse cell covers

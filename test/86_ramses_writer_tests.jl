@@ -152,7 +152,7 @@ end
         r = RW.FortranReader(path)
         @test RW.read_scalar(r, Int32) == 7
         @test RW.read_record(r, Float64) == [1.5, 2.5, 3.5]
-        @test RW.read_mixed(r, Int32, Int32, Float64) == (1, 2, 3.0)
+        @test RW.read_record(r) == reinterpret(UInt8, [(Int32(1), Int32(2), 3.0)])
         s = String(RW.read_record(r))
         @test length(s) == 128 && strip(s) == "hilbert"
         @test eof(r)
