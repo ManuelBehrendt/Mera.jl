@@ -1069,13 +1069,8 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
         common = (; center=center, range_unit=fov_unit, xrange=win, yrange=win, zrange=win,
                   verbose=false, show_progress=false, max_threads=threads, szkw..., view..., kw...)
         # Hold the frame at the sphere's size, as `projection(...; fov)` does, so a selection that
-        # does not fill the sphere (stars, a mask) gives the same frame at every angle. Only the
-        # hydro/RT and particle engines take it; other data types frame as before.
-        m = src isa Union{HydroDataType, RtDataType} ?
-                projection(src, [var]; units=[unit], common..., _fov_half=half) :
-            src isa PartDataType ?
-                create_projection(src, [var]; units=[unit], common..., _fov_half=half) :
-                projection(src, var, unit; common...)
+        # does not fill the sphere (stars, a mask) gives the same frame at every angle.
+        m = projection(src, var, unit; common..., _fov_half=half)
         aperture === :square && _rotseq_crop_square!(m, fov_code)
         maps[k] = m
     end

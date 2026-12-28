@@ -29,6 +29,8 @@ end
     @test occursin("weight=:mass", entry("profile(dataobject"))
     @test occursin("weight=:none", entry("profile(m::DataMapsType"))
     @test occursin("split=true (PartDataType: false)", entry("subregion(data, region)"))
+    # a method for cells and for particles belongs to both entries
+    @test all(start -> occursin("unit=:standard", entry(start)), ("projection(data", "projection(part::PartDataType"))
     # a keyword that is only handed on is taken from the docstring, one that must be given is in the call
     @test occursin("center=[:bc], range_unit=:kpc", entry("sphere(radius)"))
     @test startswith(entry("clumpfind(obj::HydroPartType, field"), "clumpfind(obj::HydroPartType, field=:rho; threshold, linking_length)")
