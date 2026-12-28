@@ -166,7 +166,6 @@ function viewdata(output::Int;
     if convertstat != false
         viewoutput["convertstat"] = convertstat
     end
-    #close(file)
     return viewoutput
 end
 
@@ -200,12 +199,3 @@ function _read_convertstat(fpath)
         return Dict{String,Any}("unreadable" => sprint(showerror, e))
     end
 end
-
-# function known_datatype(datatype::Symbol)
-#     knowntypes = [:hydro, :gravity, :particles, :clumps]
-#     if in(datatype, knowntypes)
-#         return true
-#     else
-#         return false
-#     end
-# end

@@ -120,7 +120,6 @@ function get_data(  dataobject::HydroDataType,
     lmax = dataobject.lmax
     isamr = checkuniformgrid(dataobject, lmax)
     vars_dict = Dict()
-    #vars = unique(vars)
 
     # Early mask application for performance optimization
     if length(mask) > 1
@@ -1011,13 +1010,6 @@ function get_data(  dataobject::HydroDataType,
         end
 
     end
-
-    # Mask is already applied early in the process, so no need to apply it again
-    # if length(mask) > 1
-    #     for i in keys(vars_dict)
-    #         vars_dict[i]=vars_dict[i][mask]
-    #     end
-    # end
 
     # A name nothing matched used to surface as a bare `KeyError` from this line, naming the
     # symbol and nothing else. Say what is valid instead.

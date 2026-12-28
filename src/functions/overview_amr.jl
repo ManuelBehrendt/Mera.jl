@@ -107,7 +107,7 @@ function amroverview(info::InfoType; max_threads::Int=Threads.nthreads(), verbos
 end
 
 # The grid counts of one amr file: own and copied grids of every domain, and the boundary
-# grids. The header layout is the one the readers skip (see reader_hydro.jl).
+# grids. The header layout is the one the readers skip (see read_grid_counts).
 function _amr_header_counts!(numbl, numbound, path::AbstractString, nb::Integer)
     f = FortranFile(path)
     try

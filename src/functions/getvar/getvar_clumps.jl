@@ -6,7 +6,6 @@ function get_data(dataobject::ClumpDataType,
                 ref_time::Real)
 
     vars_dict = Dict()
-    #vars = unique(vars)
     boxlen = dataobject.boxlen
     descriptor =[:x, :y, :z, :mass]
 
@@ -16,7 +15,7 @@ function get_data(dataobject::ClumpDataType,
 
 
         # quantities that are in the datatable
-        if in(i, column_names) || in(i, descriptor)#|| occursin("var", string(i))
+        if in(i, column_names) || in(i, descriptor)
             selected_unit = getunit(dataobject, i, vars, units)
 
             if i == :peak_x || i == :x

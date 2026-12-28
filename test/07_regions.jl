@@ -618,7 +618,7 @@ end
     # Particle subregion (mirrors hydro coverage)
     # ========================================================================
     # subregion() on PartDataType goes through a separate method
-    # (subregion_particles.jl).  Cover the same conservation + bounding-
+    # (subregion_points.jl).  Cover the same conservation + bounding-
     # box + inverse-selection contracts as the hydro path.
     @testset "Particle subregion" begin
         ds_p = DATASETS[:spiral_ugrid]

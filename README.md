@@ -117,6 +117,15 @@ it is installed by URL; the released 1.x line reads RAMSES only:
 pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode
 ```
 
+This downloads much more than the branch: about 400 MB with Julia 1.13, about 1 GB with older versions. The following
+way it is about 40 MB:
+
+```bash
+git clone --depth 1 --branch multicode https://github.com/ManuelBehrendt/Mera.jl Mera-multicode
+```
+
+Then install the folder with `pkg> dev ./Mera-multicode`. Later, `git pull` in this folder brings the latest changes.
+
 Coverage is deepest for RAMSES, the only code with readers of their own for gravity, radiative transfer,
 clumps and sinks, because it writes these to separate files. The others provide gas. AREPO, GADGET, PLUTO
 and AMReX/Quokka also provide particles, and AREPO and GADGET the friends-of-friends groups of SUBFIND
@@ -460,7 +469,8 @@ using Pkg
 Pkg.add(url="https://github.com/ManuelBehrendt/Mera.jl", rev="multicode")
 ```
 
-To go back to the released version afterwards, `pkg> free Mera` (or `pkg> add Mera`).
+The note at the top also shows a way with a much smaller download. To go back to the released version
+afterwards, `pkg> free Mera` (or `pkg> add Mera`).
 
 **Requirements**: Julia 1.10 or newer. We recommend **Julia 1.13**, the current stable release.
 **Platforms**: macOS (incl. Apple Silicon), Linux, Windows.

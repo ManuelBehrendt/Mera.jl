@@ -175,7 +175,6 @@ function getparticles( dataobject::InfoType;
     end
     lmax = dataobject.levelmax
     isamr = checkuniformgrid(dataobject, lmax)         # Check if data is AMR or uniform grid
-    #time = dataobject.time
 
     # ===== WHAT TO READ =====
     keycols = [:level, :x, :y, :z, :id, :family, :tag]   # in every table, which is sorted by them

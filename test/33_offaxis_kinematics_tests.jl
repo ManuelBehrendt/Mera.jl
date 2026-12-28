@@ -13,7 +13,6 @@
 # A2: deposit kernel (bin rotated cell centres onto the camera-plane grid):
 #   Mera.deposit_rotated_cells_to_grid!(grid, weight_grid, x_cam, y_cam, values,
 #                                       weights, grid_extent, grid_resolution; binning)
-#   Mera.block_sum_reduce(fine, s)      supersampling reduction (sum-conserving)
 #
 # These touch NO simulation data, so this file runs in every CI tier
 # (registered under "Quality & Fundamentals" in runtests.jl, like 30/31/32).
@@ -325,16 +324,6 @@ end
         Mera.deposit_rotated_cells_to_grid!(g1, w1, [1.3,2.7], [0.4,3.1], [2.0,5.0], [1.0,2.0], ext, res)
         Mera.deposit_rotated_cells_to_grid!(g2, w2, [1.3,2.7], [0.4,3.1], [2.0,5.0], [1.0,2.0], ext, res)
         @test g1 == g2 && w1 == w2
-    end
-
-    @testset "block_sum_reduce: sum-conserving downsample" begin
-        fine = reshape(collect(1.0:16.0), 4, 4)   # 4x4
-        out = Mera.block_sum_reduce(fine, 2)       # -> 2x2, each = sum of a 2x2 block
-        @test size(out) == (2, 2)
-        @test sum(out) ≈ sum(fine)                 # total conserved
-        @test out[1, 1] ≈ fine[1,1] + fine[2,1] + fine[1,2] + fine[2,2]
-        @test Mera.block_sum_reduce(fine, 1) == fine
-        @test_throws ArgumentError Mera.block_sum_reduce(fine, 3)   # 4 not divisible by 3
     end
 end
 

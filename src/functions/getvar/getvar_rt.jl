@@ -88,12 +88,7 @@ function get_data(dataobject::RtDataType,
                     vars_dict[i] =  select(masked_data, :cz) .- 2^lmax .* center[3]
                 end
             else
-                #if selected_unit != 1.
-                    #println(i)
-                    vars_dict[i] = select(masked_data, i) .* selected_unit
-                #else
-                    #vars_dict[i] = select(masked_data, i)
-                #end
+                vars_dict[i] = select(masked_data, i) .* selected_unit
             end
 
         # quantities that are derived from the variables in the data table
@@ -345,16 +340,6 @@ function get_data(dataobject::RtDataType,
         end
 
     end
-
-
-
-    # Mask is already applied early in the process, so no need to apply it again
-    # if length(mask) > 1
-    #     for i in keys(vars_dict)
-    #         vars_dict[i]=vars_dict[i][mask]
-    #     end
-    # end
-
 
     # A name nothing matched used to surface as a bare `KeyError` from this line, naming the
     # symbol and nothing else. Say what is valid instead.

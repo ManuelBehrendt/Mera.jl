@@ -245,6 +245,13 @@ end
             sh = shellregion(s, :sphere, radius=[0.30, 0.40], center=c, range_unit=:standard, verbose=false)
             @test sh.boxlen == s.boxlen
             @test sh.used_descriptors[:units] == s.used_descriptors[:units]
+            # about the box corner (also what an omitted center means): r = 30 and 50 for the spheres
+            # (sqrt(100+400+400), sqrt(900+1600)), 22.4 and 50 about the z axis
+            corner = (range_unit=:standard, verbose=false)
+            @test getvar(shellregion(s, :sphere; radius=[0.25, 0.35], corner...), :id) == [1.0]
+            @test getvar(shellregion(s, :sphere; radius=[0.45, 0.55], center=[0., 0., 0.], corner...), :id) == [2.0]
+            @test getvar(shellregion(s, :cylinder; radius=[0.2, 0.25], height=0.3, corner...), :id) == [1.0]
+            @test getvar(shellregion(s, :cylinder; radius=[0.2, 0.25], height=0.3, inverse=true, corner...), :id) == [2.0]
             # zero radii are refused rather than silently returning everything
             @test_throws ErrorException shellregion(s, :sphere, radius=[0., 0.4], center=c,
                                                     range_unit=:standard, verbose=false)

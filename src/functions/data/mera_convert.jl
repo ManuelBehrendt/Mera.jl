@@ -25,8 +25,7 @@ const DEFAULT_MAX_THREADS = 64     # Maximum allowable thread count
 # Prevents chaotic output when multiple threads try to print simultaneously
 # ================================================================================
 
-const PROGRESS_LOCK = ReentrantLock()  # Lock for progress bar updates
-const PRINT_LOCK = ReentrantLock()     # Lock for general printing
+const PRINT_LOCK = ReentrantLock()
 
 """
     safe_println(args...)

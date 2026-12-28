@@ -331,23 +331,17 @@ end
 # Overload for PhysicalUnitsType002 (same implementation, just different type signature)
 function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m::Float64, constants::PhysicalUnitsType002;
                       X_frac::Real=0.76, mu::Real=1/X_frac)
-    #Initialize scale-object
-    scale = ScalesType003() #zeros(Float64, 32)...)
+    scale = ScalesType003()
 
     # Conversion factors from user units to astronomical units
     mH      =   constants.mH        # [g]   H-Atom mass -> from RAMSES
     kB      =   constants.kB        # [cm2 g s-2 K-1] = [erg K-1] Boltzmann constant -> cooling_module.f90 RAMSES
-    #Mpc     =   constants.pc /1e6   # [cm] MegaParsec -> from IAU
-    #kpc     =   constants.pc /1e3   # [cm] KiloParsec -> from IAU
     pc      =   constants.pc        # [cm] Parsec -> from IAU
-    #mpc     =   constants.pc *1e3   # [cm] MilliParsec -> from IAU
     Au      =   constants.Au        # [cm] Astronomical unit -> from IAU
     ly      =   constants.ly        # [cm] Light year -> from IAU
     Msol    =   constants.Msol      # [g] Solar mass -> from IAU
     Mearth  =   constants.Mearth    # [g]  Earth mass -> from IAU
     Mjupiter=   constants.Mjupiter  # [g]  Jupiter -> from IAU
-    #Gyr     =   constants.yr /1e9   # [s]  GigaYear -> from IAU
-    #Myr     =   constants.yr /1e6   # [s]  MegaYear -> from IAU
     yr      =   constants.yr        # [s]  Year -> from IAU
     # Composition. The defaults are the RAMSES convention (cooling_module.f90): X = 0.76 by mass,
     # and mu = 1/X, which is really the mass per hydrogen nucleus rather than a mean molecular
@@ -637,18 +631,14 @@ function humanize(value::Float64, scale::ScalesType003, ndigits::Int, quantity::
                     if value_buffer <= 1.
                         value_buffer = value * scale.mpc * sign_buffer
                         value_unit = "mpc"
-                        #if value_buffer < 1. #todo check
-                        #    value_buffer = value * scale.au
-                        #    value_unit = "au"
-                            if value_buffer <= .1
-                                value_buffer = value * scale.cm * sign_buffer
-                                value_unit = "cm"
+                        if value_buffer <= .1
+                            value_buffer = value * scale.cm * sign_buffer
+                            value_unit = "cm"
                             if value_buffer <= .1
                                 value_buffer = value * scale.μm * sign_buffer
                                 value_unit = "μm"
-                                end
                             end
-                        #end
+                        end
                     end
                 end
             end
@@ -726,7 +716,7 @@ end
 # The name of a folder, the last part of its path, also where the path ends with a separator.
 _folder_name(path) = last(splitpath(string(path)))
 
-#todo: define file type?
+# Skip the next `nlines` records of a Fortran file.
 function skiplines(file, nlines::Int)
     for i=1:nlines
         try

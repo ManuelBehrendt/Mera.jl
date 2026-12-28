@@ -1,8 +1,7 @@
 # 63_region_coverage_tests.jl: Region coverage: RT, gravity & particle paths
 # =============================================================================
-# Targets the under-tested per-type region files: subregion_rt.jl,
-# shellregion_rt.jl, subregion_gravity.jl, subregion_particles.jl,
-# shellregion_particles.jl.  07_regions.jl covers hydro thoroughly plus
+# Targets the region functions of the types that 07_regions.jl covers less: RT,
+# gravity and particles.  07_regions.jl covers hydro thoroughly plus
 # gravity/particle FORWARD selections; this file exercises the rest:
 #   * inverse=true: exact partitions (inside + outside == total), complement
 #     geometry, and inverse preserving the ORIGINAL data ranges

@@ -531,8 +531,8 @@ include("read_data/RAMSES/reader_files.jl")      # which files hold the data of 
 include("read_data/RAMSES/sorted_table.jl")      # the sorted table all RAMSES readers return
 include("read_data/RAMSES/reader_cells.jl")      # the cells the hydro, gravity and rt readers keep, as columns
 include("read_data/RAMSES/reader_blocks.jl")     # how the hydro, gravity and rt readers find their blocks
+include("read_data/RAMSES/reader_amr.jl")        # the reader behind gethydro, getgravity and getrt
 include("read_data/RAMSES/gethydro.jl")
-include("read_data/RAMSES/reader_hydro.jl")
 include("read_data/external_readers.jl")      # shared by the frontends of the other codes
 include("read_data/AMReX/reader_amrex.jl")   # AMReX/BoxLib plotfile container (Header + FABs)
 include("read_data/PLUTO/reader_pluto.jl")   # PLUTO frontend (static uniform Cartesian grid)
@@ -548,10 +548,7 @@ include("read_data/GADGET/groupcat_gadget.jl") # FoF/SUBFIND group catalogues
 include("read_data/GADGET/logs_gadget.jl")     # run-time ASCII logs (sfr.txt, …)
 
 include("read_data/RAMSES/getgravity.jl")
-include("read_data/RAMSES/reader_gravity.jl")
-
 include("read_data/RAMSES/getrt.jl")
-include("read_data/RAMSES/reader_rt.jl")
 
 include("read_data/RAMSES/getparticles.jl")
 include("read_data/RAMSES/reader_particles.jl")
@@ -587,25 +584,17 @@ include("functions/project.jl")
 
 # Subregion
 include("functions/regions/subregion.jl")
-include("functions/regions/subregion_hydro.jl")
-include("functions/regions/subregion_gravity.jl")
-include("functions/regions/subregion_rt.jl")
-include("functions/regions/subregion_particles.jl")
-include("functions/regions/subregion_clumps.jl")
-include("functions/regions/subregion_sinks.jl")
+include("functions/regions/subregion_cells.jl")        # gas, gravity and radiation
+include("functions/regions/subregion_points.jl")       # particles, clumps and sinks
 # ============================================
 
 # Shellregion
 include("functions/regions/shellregion.jl")
-include("functions/regions/shellregion_hydro.jl")
+include("functions/regions/shellregion_cells.jl")      # gas, gravity and radiation
+include("functions/regions/shellregion_points.jl")     # particles, clumps and sinks
 include("functions/regions/region_algebra.jl")
 include("functions/filterdata.jl")
 include("functions/projection/volumerender.jl")   # volume rendering (needs the off-axis helpers)
-include("functions/regions/shellregion_gravity.jl")
-include("functions/regions/shellregion_rt.jl")
-include("functions/regions/shellregion_particles.jl")
-include("functions/regions/shellregion_clumps.jl")
-include("functions/regions/shellregion_sinks.jl")
 include("functions/restframe.jl")
 include("functions/contamination.jl")
 include("functions/clumping.jl")

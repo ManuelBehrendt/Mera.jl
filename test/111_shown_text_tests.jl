@@ -4,8 +4,8 @@
 # min_cells_per_patch loses two of its underscores, and a single underscore in the text joins with the
 # next one, even with one inside of code marks. In a table a `|` ends the cell, also in a formula, and
 # the rest of the row is lost. A line that begins with "1993)" starts a numbered list. "[M⊙/yr] (per bin)"
-# is a link for Julia up to 1.11, which also builds the documentation, and it leads nowhere. All of this
-# looks right in the source: in December 2026 about fifty places in the pages and help texts were shown wrong.
+# is a link up to Julia 1.11, and it leads nowhere. All of this looks right in the source: in December 2026
+# about fifty places in the pages and help texts were shown wrong.
 #
 # Write a name in code marks, the norm of a vector in a table with \lvert and \rvert, a unit before a
 # bracket without square brackets, and break the line elsewhere if it begins with a year.

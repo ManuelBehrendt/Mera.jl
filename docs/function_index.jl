@@ -157,7 +157,10 @@ function documented_keywords(name, text)
     return [k => d for call in calls for (k, d) in last(split_arguments(call)) if !is_splat(k)]
 end
 
-"Give every definition of a function to the docstring that describes it best."
+"""
+Give every definition of a function to the docstring that describes it best. A definition for several kinds of data,
+such as `f(data::_Projected)`, goes to the docstring of each kind.
+"""
 function share_out(defs, docs)
     documented = map(docs) do d
         following = filter(x -> x.file == d.file && x.line >= d.line, defs)
@@ -169,10 +172,27 @@ function share_out(defs, docs)
         # the same arguments, then the same types at the same place, then the docstring above it
         fit(i) = (types == documented[i], count(splat(==), zip(types, documented[i])),
                   docs[i].file == x.file && docs[i].line <= x.line, docs[i].line)
-        push!(shares[argmax(fit, eachindex(docs))], x)
+        for choice in docstrings_by_kind(types, documented)
+            push!(shares[argmax(fit, choice)], x)
+        end
     end
     return shares
 end
+
+# The docstrings to choose from: all of them, or for a definition for several kinds of data those of each kind.
+# A union with a docstring of its own counts as one kind.
+function docstrings_by_kind(types, documented)
+    every = eachindex(documented)
+    kinds = isempty(types) ? Any : written_type(first(types))
+    kind_of(i) = isempty(documented[i]) ? "" : first(documented[i])
+    (kinds isa Union && first(types) ∉ kind_of.(every)) || return [every]
+    parts = filter(i -> !isempty(documented[i]) && written_type(kind_of(i)) <: kinds, every)
+    isempty(parts) && return [every]
+    return [filter(i -> kind_of(i) == kind, parts) for kind in unique(kind_of.(parts))]
+end
+
+"The type that is written as `text` in the source, or `Any` if it is a parameter of the method."
+written_type(text) = try Core.eval(Mera, Meta.parse(text)) catch; Any end
 
 # --- the check: do the docstrings name the defaults of the code? ----------------------------------
 

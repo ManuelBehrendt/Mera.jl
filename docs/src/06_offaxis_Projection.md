@@ -893,6 +893,9 @@ record(figp, "assets/offaxis/pan_movie.gif", eachindex(panseq); framerate=20) do
     empty!(axp)
     showmap!(axp, panseq[k], :sd; crange=crp)
 end
+# A record beside the movie, `pan_movie.gif.meta.json`: which snapshot it shows, which packages made it.
+writesidecar("assets/offaxis/pan_movie.gif", gas; anonymize=true, verbose=false,
+             note="gas surface density in 60 views, the centre moves along x")
 println("wrote assets/offaxis/pan_movie.gif  (", length(panseq), " frames, ",
         round(filesize("assets/offaxis/pan_movie.gif")/1024, digits=1), " KB)")
 ```
@@ -3262,6 +3265,7 @@ function slicegif(path, stack, labels, title)
         A = log10.(replace(Float64.(stack[k]), 0.0 => NaN))
         heatmap!(ax, A; colormap=:viridis, colorrange=cr, nan_color=EMPTY_COLOUR, interpolate=false)
     end
+    writesidecar(path, gas; anonymize=true, verbose=false, note="gas density in a $(title) slice")
     println("wrote ", path, "  (", length(stack), " frames, ",
             round(filesize(path) / 1024, digits=1), " KB)")
 end
@@ -3526,6 +3530,8 @@ record(fig, "assets/offaxis/orbit_movie.gif", eachindex(smooth); framerate=30) d
     empty!(ax)
     showmap!(ax, smooth[k], :sd; crange=cr)
 end
+writesidecar("assets/offaxis/orbit_movie.gif", gas; anonymize=true, verbose=false,
+             note="gas surface density, one turn in 120 views at an inclination of 55 degrees")
 println("wrote assets/offaxis/orbit_movie.gif  (", length(smooth), " frames, ",
         round(filesize("assets/offaxis/orbit_movie.gif") / 1024, digits=1), " KB)")
 println("map size: ", size(smooth[1].maps[:sd]), "   every frame the same size: ",
@@ -3557,6 +3563,8 @@ record(figs, "assets/offaxis/orbit_movie_stars.gif", eachindex(sstar); framerate
     empty!(axs)
     showmap!(axs, sstar[k], :sd; crange=crs_star)
 end
+writesidecar("assets/offaxis/orbit_movie_stars.gif", part; anonymize=true, verbose=false,
+             note="surface density of the stars, the same turn as orbit_movie.gif")
 println("wrote assets/offaxis/orbit_movie_stars.gif  (", length(sstar), " frames, ",
         round(filesize("assets/offaxis/orbit_movie_stars.gif") / 1024, digits=1), " KB)")
 

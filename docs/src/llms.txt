@@ -29,8 +29,9 @@ same region.
 
 The registered release reads RAMSES only. Readers for GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo
 and AMReX/Quokka are in development on the `multicode` branch
-(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`). There AREPO and GADGET gas comes as
-particles, and `getvar(gas, :T)` works on it.
+(`pkg> add https://github.com/ManuelBehrendt/Mera.jl#multicode`, 400 MB to 1 GB; about 40 MB with
+`git clone --depth 1 --branch multicode <the same address>` and `pkg> dev <the folder>`). There AREPO
+and GADGET gas comes as particles, and `getvar(gas, :T)` works on it.
 
 Selections return **objects of the same type**, so calls chain: `subregion` into `filterdata`, and
 the result goes to `getvar`, `msum`, `profile` or `projection`.
@@ -313,6 +314,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
      with `eta_sn` > 0, `sfr` and `sfr_snapshot` counted stars of 5 to 10 Myr and those of the initial
      conditions 1/(1-`eta_sn`) too heavy. `clumpfind(...; boundedness=true)` left out the magnetic energy, and
      `bound_only=true` without it kept every clump.
+   - **Joined regions, up to and including 1.13.1.** Discs thinner than a cell were wrong with `∩ ∪ \`: a
+     ring made of two of them kept its hole. Each further region doubled the time, and 17 were an error.
+     A `depth` thinner than a cell lost or doubled its mass with `split=true`. Thicker ones were about right.
    - **Files and pictures.** `export_vtk` averaged wrongly when `lmax` was two or more levels below the finest
      one. `timeseries(...; mera_files=true)` ignored the region. In `report`, cards for `:stars` or `:dm` took
      all particles. `savemovie` turned the maps by 90°. `refine_to=[100, :pc]` refined nothing where the code

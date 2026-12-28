@@ -641,8 +641,12 @@ end  # outer testset
     okc = shellregion(cl, :cylinder; radius=[0.1, 0.4], height=0.2,
                       center=[0.5, 0.5, 0.], range_unit=:standard, verbose=false)
     @test okc isa Mera.ClumpDataType && length(okc.data) == 1   # clump at r≈0.2, z=0.05
-    @test_throws ErrorException shellregion(cl, :cylinder; radius=[0.1, 0.4], height=0.2,
-                                            center=[0., 0., 0.], range_unit=:standard, verbose=false)
+    # about the box corner (also what an omitted center means) as for all other data: the clump at
+    # r = 0.860 (cylinder) and 0.862 (sphere) from the corner, inside one shell and outside of the other
+    corner = (range_unit=:standard, verbose=false)
+    @test length(shellregion(cl, :cylinder; radius=[0.8, 0.861], height=0.2, corner...).data) == 1
+    @test length(shellregion(cl, :sphere; radius=[0.8, 0.861], center=[0., 0., 0.], corner...).data) == 0
+    @test length(shellregion(cl, :sphere; radius=[0.861, 0.9], corner...).data) == 1
 end
 
 @testset "the outputs of a run, and the runs of a folder (data-free)" begin

@@ -50,6 +50,7 @@ end
 
 include("test_config.jl")
 include("test_utilities.jl")
+include("report_run.jl")
 
 # Focused mode: only run the files listed in MERA_FOCUS (comma-separated
 # basenames). Used for spot-checking individual files via Pkg.test without
@@ -59,6 +60,7 @@ const _focus = get(ENV, "MERA_FOCUS", "")
 if !isempty(_focus)
     @info "MERA_FOCUS=$_focus: running ONLY the listed files (isolation mode)."
     @testset verbose=true "Mera.jl (focused)" begin
+        report_at_end(Test.get_testset())
         for f in split(_focus, ',')
             f = strip(f)
             if isfile(joinpath(@__DIR__, f))
@@ -75,6 +77,7 @@ end
 # skip this: the guard is required for MERA_FOCUS to truly isolate.)
 if isempty(_focus)
 @testset "Mera.jl" begin
+    report_at_end(Test.get_testset())          # one message to Zulip with MERA_TEST_NOTIFICATIONS=true
 
     # ========================================================================
     # Quality & Fundamentals (data-independent, always runs)

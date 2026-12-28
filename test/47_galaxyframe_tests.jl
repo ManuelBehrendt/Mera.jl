@@ -64,11 +64,8 @@ else
 end
 
 # ------------------------------------------------------------------ PART B
-@testset "vector helpers (data-free)" begin
+@testset "length of a vector (data-free)" begin
     @test Mera._vnorm([3.0, 4.0, 0.0]) == 5.0
-    @test Mera._vunit([0.0, 0.0, 2.0]) == [0.0, 0.0, 1.0]
-    @test Mera._vcross([1.0, 0, 0], [0.0, 1, 0]) == [0.0, 0.0, 1.0]
-    @test Mera._vcross([1.0, 0, 0], [1.0, 0, 0]) == [0.0, 0.0, 0.0]   # parallel → 0
 end
 
 end

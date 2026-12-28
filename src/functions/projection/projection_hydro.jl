@@ -13,361 +13,23 @@
 # =============================================================================
 
 
-function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol;
-                        unit::Symbol=:standard,
-                        lmax::Real=dataobject.lmax,
-                        res::Union{Real, Missing}=missing,
-                        pxsize::Array{<:Any,1}=[missing, missing],
-                        mask::Union{Vector{Bool}, MaskType}=[false],
-                        direction::Symbol=:z,
-                        los::Union{Array{<:Real,1}, Nothing}=nothing,
-                        up::Union{Array{<:Real,1}, Nothing}=nothing,
-                        theta::Union{Real, Nothing}=nothing,
-                        phi::Union{Real, Nothing}=nothing,
-                        inclination::Union{Real, Nothing}=nothing,
-                        azimuth::Union{Real, Nothing}=nothing,
-                        position_angle::Union{Real, Nothing}=nothing,
-                        axis::Union{Symbol, Array{<:Real,1}, Nothing}=nothing,
-                        angle_unit::Symbol=:deg,
-                        binning::Symbol=:overlap,
-                        fov=nothing,
-                        fov_unit::Symbol=:standard,
-                        depth=nothing,
-                        depth_unit::Symbol=:standard,
-                        angmom_radius=nothing,
-                        split::Bool=false,
-                        refine::Int=0,
-                        refine_to=nothing,
-                        aperture::Symbol=:circle,
-                        nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
-                        weighting::Array{<:Any,1}=[:mass, missing],
-                        mode::Symbol=:standard,
-                        xrange::Array{<:Any,1}=[missing, missing],
-                        yrange::Array{<:Any,1}=[missing, missing],
-                        zrange::Array{<:Any,1}=[missing, missing],
-                        center::CenterType=[0., 0., 0.],
-                        range_unit::Symbol=:standard,
-                        data_center::CenterType=[missing, missing, missing],
-                        data_center_unit::Symbol=:standard,
-                        verbose::Bool=true,
-                        show_progress::Bool=true,
-                        max_threads::Int=Threads.nthreads(),
-                        verbose_threads::Bool=false,
-                        myargs::ArgumentsType=ArgumentsType() )
+# The short forms for cells and particles: one quantity, one unit for all, units as keywords. They lead to the
+# methods with `vars` and `units`, for cells below and for particles in projection_particles.jl.
+const _Projected = Union{HydroDataType, RtDataType, PartDataType}
 
+projection(data::_Projected, var::Symbol, unit::Symbol; kwargs...) = projection(data, [var], [unit]; kwargs...)
+projection(data::_Projected, var::Symbol; kwargs...) = projection(data, [var]; kwargs...)
+projection(data::_Projected, vars::Array{Symbol,1}, unit::Symbol; kwargs...) =
+    projection(data, vars, fill(unit, length(vars)); kwargs...)
+projection(data::_Projected, vars::Array{Symbol,1}; unit::Symbol=:standard,
+           units::Array{Symbol,1}=fill(unit, length(vars)), kwargs...) = projection(data, vars, units; kwargs...)
 
-    return projection(dataobject, [var], units=[unit],
-                            lmax=lmax,
-                            res=res,
-                            pxsize=pxsize,
-                            mask=mask,
-                            direction=direction,
-                            los=los,
-                            up=up,
-                            theta=theta,
-                            phi=phi,
-                            inclination=inclination,
-                            azimuth=azimuth,
-                            position_angle=position_angle,
-                            axis=axis,
-                            angle_unit=angle_unit,
-                            binning=binning, nmax=nmax,
-                            fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                            #plane_orientation=plane_orientation,
-                            weighting=weighting,
-                            mode=mode,
-                            xrange=xrange,
-                            yrange=yrange,
-                            zrange=zrange,
-                            center=center,
-                            range_unit=range_unit,
-                            data_center=data_center,
-                            data_center_unit=data_center_unit,
-                            verbose=verbose,
-                            show_progress=show_progress,
-                            max_threads=max_threads,
-                            verbose_threads=verbose_threads,
-                            myargs=myargs )
-
-end
-
-
-function projection(   dataobject::Union{HydroDataType, RtDataType}, var::Symbol, unit::Symbol;
-                        lmax::Real=dataobject.lmax,
-                        res::Union{Real, Missing}=missing,
-                        pxsize::Array{<:Any,1}=[missing, missing],
-                        mask::Union{Vector{Bool}, MaskType}=[false],
-                        direction::Symbol=:z,
-                        los::Union{Array{<:Real,1}, Nothing}=nothing,
-                        up::Union{Array{<:Real,1}, Nothing}=nothing,
-                        theta::Union{Real, Nothing}=nothing,
-                        phi::Union{Real, Nothing}=nothing,
-                        inclination::Union{Real, Nothing}=nothing,
-                        azimuth::Union{Real, Nothing}=nothing,
-                        position_angle::Union{Real, Nothing}=nothing,
-                        axis::Union{Symbol, Array{<:Real,1}, Nothing}=nothing,
-                        angle_unit::Symbol=:deg,
-                        binning::Symbol=:overlap,
-                        fov=nothing,
-                        fov_unit::Symbol=:standard,
-                        depth=nothing,
-                        depth_unit::Symbol=:standard,
-                        angmom_radius=nothing,
-                        split::Bool=false,
-                        refine::Int=0,
-                        refine_to=nothing,
-                        aperture::Symbol=:circle,
-                        nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
-                        weighting::Array{<:Any,1}=[:mass, missing],
-                        mode::Symbol=:standard,
-                        xrange::Array{<:Any,1}=[missing, missing],
-                        yrange::Array{<:Any,1}=[missing, missing],
-                        zrange::Array{<:Any,1}=[missing, missing],
-                        center::CenterType=[0., 0., 0.],
-                        range_unit::Symbol=:standard,
-                        data_center::CenterType=[missing, missing, missing],
-                        data_center_unit::Symbol=:standard,
-                        verbose::Bool=true,
-                        show_progress::Bool=true,
-                        max_threads::Int=Threads.nthreads(),
-                        verbose_threads::Bool=false,
-                        myargs::ArgumentsType=ArgumentsType() )
-
-
-    return projection(dataobject, [var], units=[unit],
-                            lmax=lmax,
-                            res=res,
-                            pxsize=pxsize,
-                            mask=mask,
-                            direction=direction,
-                            los=los,
-                            up=up,
-                            theta=theta,
-                            phi=phi,
-                            inclination=inclination,
-                            azimuth=azimuth,
-                            position_angle=position_angle,
-                            axis=axis,
-                            angle_unit=angle_unit,
-                            binning=binning, nmax=nmax,
-                            fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                            #plane_orientation=plane_orientation,
-                            weighting=weighting,
-                            mode=mode,
-                            xrange=xrange,
-                            yrange=yrange,
-                            zrange=zrange,
-                            center=center,
-                            range_unit=range_unit,
-                            data_center=data_center,
-                            data_center_unit=data_center_unit,
-                            verbose=verbose,
-                            show_progress=show_progress,
-                            max_threads=max_threads,
-                            verbose_threads=verbose_threads,
-                            myargs=myargs)
-
-end
-
-
-function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array{Symbol,1}, units::Array{Symbol,1};
-                        lmax::Real=dataobject.lmax,
-                        res::Union{Real, Missing}=missing,
-                        pxsize::Array{<:Any,1}=[missing, missing],
-                        mask::Union{Vector{Bool}, MaskType}=[false],
-                        direction::Symbol=:z,
-                        los::Union{Array{<:Real,1}, Nothing}=nothing,
-                        up::Union{Array{<:Real,1}, Nothing}=nothing,
-                        theta::Union{Real, Nothing}=nothing,
-                        phi::Union{Real, Nothing}=nothing,
-                        inclination::Union{Real, Nothing}=nothing,
-                        azimuth::Union{Real, Nothing}=nothing,
-                        position_angle::Union{Real, Nothing}=nothing,
-                        axis::Union{Symbol, Array{<:Real,1}, Nothing}=nothing,
-                        angle_unit::Symbol=:deg,
-                        binning::Symbol=:overlap,
-                        fov=nothing,
-                        fov_unit::Symbol=:standard,
-                        depth=nothing,
-                        depth_unit::Symbol=:standard,
-                        angmom_radius=nothing,
-                        split::Bool=false,
-                        refine::Int=0,
-                        refine_to=nothing,
-                        aperture::Symbol=:circle,
-                        nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
-                        weighting::Array{<:Any,1}=[:mass, missing],
-                        mode::Symbol=:standard,
-                        xrange::Array{<:Any,1}=[missing, missing],
-                        yrange::Array{<:Any,1}=[missing, missing],
-                        zrange::Array{<:Any,1}=[missing, missing],
-                        center::CenterType=[0., 0., 0.],
-                        range_unit::Symbol=:standard,
-                        data_center::CenterType=[missing, missing, missing],
-                        data_center_unit::Symbol=:standard,
-                        verbose::Bool=true,
-                        show_progress::Bool=true,
-                        max_threads::Int=Threads.nthreads(),
-                        verbose_threads::Bool=false,
-                        myargs::ArgumentsType=ArgumentsType() )
-
-    return projection(dataobject, vars, units=units,
-                                                lmax=lmax,
-                                                res=res,
-                                                pxsize=pxsize,
-                                                mask=mask,
-                                                direction=direction,
-                                                los=los,
-                                                up=up,
-                                                theta=theta,
-                                                phi=phi,
-                                                inclination=inclination,
-                                                azimuth=azimuth,
-                                                position_angle=position_angle,
-                                                axis=axis,
-                                                angle_unit=angle_unit,
-                                                binning=binning, nmax=nmax,
-                            fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                                                #plane_orientation=plane_orientation,
-                                                weighting=weighting,
-                                                mode=mode,
-                                                xrange=xrange,
-                                                yrange=yrange,
-                                                zrange=zrange,
-                                                center=center,
-                                                range_unit=range_unit,
-                                                data_center=data_center,
-                                                data_center_unit=data_center_unit,
-                                                verbose=verbose,
-                                                show_progress=show_progress,
-                                                max_threads=max_threads,
-                                                verbose_threads=verbose_threads,
-                                                myargs=myargs)
-
-end
-
-
-
-
-function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array{Symbol,1}, unit::Symbol;
-                        lmax::Real=dataobject.lmax,
-                        res::Union{Real, Missing}=missing,
-                        pxsize::Array{<:Any,1}=[missing, missing],
-                        mask::Union{Vector{Bool}, MaskType}=[false],
-                        direction::Symbol=:z,
-                        los::Union{Array{<:Real,1}, Nothing}=nothing,
-                        up::Union{Array{<:Real,1}, Nothing}=nothing,
-                        theta::Union{Real, Nothing}=nothing,
-                        phi::Union{Real, Nothing}=nothing,
-                        inclination::Union{Real, Nothing}=nothing,
-                        azimuth::Union{Real, Nothing}=nothing,
-                        position_angle::Union{Real, Nothing}=nothing,
-                        axis::Union{Symbol, Array{<:Real,1}, Nothing}=nothing,
-                        angle_unit::Symbol=:deg,
-                        binning::Symbol=:overlap,
-                        fov=nothing,
-                        fov_unit::Symbol=:standard,
-                        depth=nothing,
-                        depth_unit::Symbol=:standard,
-                        angmom_radius=nothing,
-                        split::Bool=false,
-                        refine::Int=0,
-                        refine_to=nothing,
-                        aperture::Symbol=:circle,
-                        nmax::Int=64,
-                        #plane_orientation::Symbol=:perpendicular,
-                        weighting::Array{<:Any,1}=[:mass, missing],
-                        mode::Symbol=:standard,
-                        xrange::Array{<:Any,1}=[missing, missing],
-                        yrange::Array{<:Any,1}=[missing, missing],
-                        zrange::Array{<:Any,1}=[missing, missing],
-                        center::CenterType=[0., 0., 0.],
-                        range_unit::Symbol=:standard,
-                        data_center::CenterType=[missing, missing, missing],
-                        data_center_unit::Symbol=:standard,
-                        verbose::Bool=true,
-                        show_progress::Bool=true,
-                        max_threads::Int=Threads.nthreads(),
-                        verbose_threads::Bool=false,
-                        myargs::ArgumentsType=ArgumentsType() )
-
-    return projection(dataobject, vars, units=fill(unit, length(vars)),
-                                                lmax=lmax,
-                                                res=res,
-                                                pxsize=pxsize,
-                                                mask=mask,
-                                                direction=direction,
-                                                los=los,
-                                                up=up,
-                                                theta=theta,
-                                                phi=phi,
-                                                inclination=inclination,
-                                                azimuth=azimuth,
-                                                position_angle=position_angle,
-                                                axis=axis,
-                                                angle_unit=angle_unit,
-                                                binning=binning, nmax=nmax,
-                            fov=fov, fov_unit=fov_unit, depth=depth, depth_unit=depth_unit, angmom_radius=angmom_radius, split=split, refine=refine, refine_to=refine_to, aperture=aperture,
-                                                #plane_orientation=plane_orientation,
-                                                weighting=weighting,
-                                                mode=mode,
-                                                xrange=xrange,
-                                                yrange=yrange,
-                                                zrange=zrange,
-                                                center=center,
-                                                range_unit=range_unit,
-                                                data_center=data_center,
-                                                data_center_unit=data_center_unit,
-                                                verbose=verbose,
-                                                show_progress=show_progress,
-                                                max_threads=max_threads,
-                                                verbose_threads=verbose_threads,
-                                                myargs=myargs)
-
-end
-
-
-
-# ========== CONVENIENCE OVERLOADS FOR HYDRO + GRAVITY DATA ==========
-
-# Either order works. `getvar` reads gravity-first (you are asking the gravity object for a
-# quantity, hydro only supplies the mass) while `projection` grew up hydro-first (hydro supplies
-# the geometry and the weight). Rather than break one of the two released spellings, both are
-# accepted in both functions and the docs teach one. These four just swap and delegate.
-projection(gravity::GravDataType, hydro::HydroDataType, var::Symbol; kwargs...) =
-    projection(hydro, gravity, var; kwargs...)
-projection(gravity::GravDataType, hydro::HydroDataType, var::Symbol, unit::Symbol; kwargs...) =
-    projection(hydro, gravity, var, unit; kwargs...)
-projection(gravity::GravDataType, hydro::HydroDataType, vars::Array{Symbol,1}; kwargs...) =
-    projection(hydro, gravity, vars; kwargs...)
-projection(gravity::GravDataType, hydro::HydroDataType, vars::Array{Symbol,1}, unit::Symbol; kwargs...) =
-    projection(hydro, gravity, vars, unit; kwargs...)
-projection(gravity::GravDataType, hydro::HydroDataType, vars::Array{Symbol,1}, units::Array{Symbol,1}; kwargs...) =
-    projection(hydro, gravity, vars, units; kwargs...)
-
-function projection(hydro::HydroDataType, gravity::GravDataType, var::Symbol; kwargs...)
-    return projection(hydro, [var]; gravity_data=gravity, kwargs...)
-end
-
-function projection(hydro::HydroDataType, gravity::GravDataType, var::Symbol, unit::Symbol; kwargs...)
-    return projection(hydro, [var], units=[unit]; gravity_data=gravity, kwargs...)
-end
-
-function projection(hydro::HydroDataType, gravity::GravDataType, vars::Array{Symbol,1}; kwargs...)
-    return projection(hydro, vars; gravity_data=gravity, kwargs...)
-end
-
-function projection(hydro::HydroDataType, gravity::GravDataType, vars::Array{Symbol,1}, unit::Symbol; kwargs...)
-    return projection(hydro, vars, units=fill(unit, length(vars)); gravity_data=gravity, kwargs...)
-end
-
-function projection(hydro::HydroDataType, gravity::GravDataType, vars::Array{Symbol,1}, units::Array{Symbol,1}; kwargs...)
-    return projection(hydro, vars, units=units; gravity_data=gravity, kwargs...)
-end
-
+# A quantity of the gravity data on the cells of the gas. `getvar` names the gravity first, as it asks for its
+# quantity, and `projection` the gas, which has the mass. Both orders work in both functions.
+projection(gas::HydroDataType, grav::GravDataType, vars, units...; kwargs...) =
+    projection(gas, vars, units...; gravity_data=grav, kwargs...)
+projection(grav::GravDataType, gas::HydroDataType, vars, units...; kwargs...) =
+    projection(gas, vars, units...; gravity_data=grav, kwargs...)
 
 """
     projection(data, var::Symbol, unit::Symbol=:standard; kwargs...) -> AMRMapsType
@@ -500,8 +162,7 @@ julia> m = projection(gas, grav, :epot);                     # gravity on the ga
 See also [`slice`](@ref), [`getextent`](@ref), [`getvar`](@ref), [`subregion`](@ref),
 [`profile`](@ref).
 """
-function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array{Symbol,1};
-                        units::Array{Symbol,1}=[:standard],
+function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array{Symbol,1}, units::Array{Symbol,1};
                         lmax::Real=dataobject.lmax,
                         res::Union{Real, Missing}=missing,
                         pxsize::Array{<:Any,1}=[missing, missing],
@@ -626,7 +287,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
         fov_half = _rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
                                                      getunit(dataobject.info, :length, fov_unit)) +
                    _fov_margin(dataobject, src, premasked !== dataobject, _rsel, fov_unit, center)
-        m = projection(src, vars; units=units, lmax=lmax, res=res, pxsize=pxsize, mask=inner_mask,
+        m = projection(src, vars, units; lmax=lmax, res=res, pxsize=pxsize, mask=inner_mask,
                        direction=direction, los=los, up=up, theta=theta, phi=phi,
                        inclination=inclination, azimuth=azimuth, position_angle=position_angle,
                        axis=axis, angle_unit=angle_unit, binning=binning, nmax=nmax,
@@ -714,9 +375,8 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     nvarh = dataobject.info.nvarh           # Number of hydro variables
     lmax_projected = lmax                    # Maximum level to include in projection
     isamr = Mera.checkuniformgrid(dataobject, dataobject.lmax)
-    selected_vars = deepcopy(vars) #unique(vars)
+    selected_vars = deepcopy(vars)
 
-    #sd_names = [:sd, :Σ, :surfacedensity]
     density_names = [:density, :rho, :ρ]
     rcheck = [:r_cylinder, :r_sphere]
     anglecheck = [:ϕ]
@@ -985,8 +645,6 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     _smallr = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallr
     _smallc = isa(dataobject, RtDataType) ? 0.0 : dataobject.smallc
     return AMRMapsType(imaps, maps_unit, maps_lmax, maps_weight, maps_mode, lmax_projected, lmin, simlmax, ranges, extent, extent_center, ratio, res, pixsize, boxlen, _smallr, _smallc, dataobject.scale, dataobject.info)
-
-    #return maps, maps_unit, extent_center, ranges
 end
 
 
@@ -1007,9 +665,7 @@ end
 #       rotated footprint of the kept cells so every one lands on the grid.
 #  Conservative: the deposit preserves Σ value·weight to machine precision (subregions included).
 # =====================================================================================
-# Resolve a line-of-sight `depth` window to code units, measured along the camera's viewing
-# direction from `center`. Accepts a half-width (`depth=2`, symmetric) or an explicit window
-# (`depth=[-1, 3]`, which need not be symmetric: foreground and background can differ).
+
 # Angular momentum for `axis=:angmom` and the `:faceon`/`:edgeon` presets.
 #
 # By default this sums over EVERYTHING the object holds, which is right only when what you loaded
@@ -1019,6 +675,9 @@ end
 _angmom_vector(dataobject, center, range_unit, angmom_radius; kwargs...) =
     angmom(dataobject; center=center, range_unit=range_unit, radius=angmom_radius, kwargs...)
 
+# Resolve a line-of-sight `depth` window to code units, measured along the camera's viewing
+# direction from `center`. Accepts a half-width (`depth=2`, symmetric) or an explicit window
+# (`depth=[-1, 3]`, which need not be symmetric: foreground and background can differ).
 function _depth_window(depth, depth_unit::Symbol, info, boxlen)
     cuw = depth_unit === :standard ? 1.0 / boxlen : getunit(info, :length, depth_unit)
     if depth isa Real
@@ -1485,9 +1144,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
 
 
     if direction == :z
-        #x_coord = :cx
-        #y_coord = :cy
-        #z_coord = :cz
         rangez = [zmin, zmax]
 
         # get range for given resolution
@@ -1545,8 +1201,6 @@ function prep_maps(direction, data_centerm, res, boxlen, ranges, selected_vars)
     # prepare maps
     length1=length( newrange1) -1
     length2=length( newrange2) -1
-    #map = zeros(Float64, length1, length2, length(selected_vars)  ) # 2d map vor each variable
-    #map_weight = zeros(Float64, length1 , length2, length(selected_vars) );
 
     return x_coord, y_coord, z_coord, extent, extent_center, ratio , length1, length2, rangez
 end
@@ -2019,25 +1673,6 @@ function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
         end
     end
     return nothing
-end
-
-# Reduce a supersampled accumulator grid (size n*s in each axis) back to the user
-# resolution by SUMMING each s×s block.  Summation (not averaging) preserves the
-# Σ value·weight / Σ weight totals that `deposit_rotated_cells_to_grid!` accumulates,
-# so mass conservation survives the supersampling round-trip; intensive finalisation
-# (grid ./ weight_grid) then divides the two summed grids as usual.
-function block_sum_reduce(fine::AbstractMatrix{Float64}, s::Int)
-    s == 1 && return copy(fine)
-    s >= 1 || throw(ArgumentError("block factor s must be ≥ 1"))
-    nfx, nfy = size(fine)
-    (nfx % s == 0 && nfy % s == 0) ||
-        throw(ArgumentError("fine grid dims $(size(fine)) must be divisible by s=$s"))
-    nx = nfx ÷ s; ny = nfy ÷ s
-    out = zeros(Float64, nx, ny)
-    @inbounds for j in 1:nfy, i in 1:nfx
-        out[(i-1)÷s + 1, (j-1)÷s + 1] += fine[i, j]
-    end
-    return out
 end
 
 

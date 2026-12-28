@@ -58,23 +58,31 @@ function drop_cells!(c::CellColumns, n::Integer)
     return c
 end
 
+# The cells of level `ilevel` that `ranges` (fractions of the box) reaches into, first and last along x, y and z.
+level_bounds(ranges, ilevel) = LevelType((floor(Int, r * 2^ilevel) + 1 for r in ranges)...)
+
+# The centres of the 8 cells of a grid, measured from the centre of the grid. The order is that of
+# RAMSES: x changes first, then y, then z.
+cell_offsets(ilevel) = [(cell[dim] - 0.5) / 2^ilevel for cell in vec(CartesianIndices((0:1, 0:1, 0:1))), dim in 1:3]
+
 """
-    collect_cells!(c, ilevel, lmax, xg, xc, son, xbound, nx, bounds, vara, cpu, read_cpu)
+    collect_cells!(c, ilevel, lmax, xg, son, corner, bounds, vara, cpu, read_cpu)
 
 Add to `c` the cells of one level of one file that are leaves (no son, or `ilevel == lmax`) and
 lie inside `bounds`: their integer position, the level, the variables `vara[grid, cell, var]` and,
 with `read_cpu`, the number `cpu`. The order is that of RAMSES: cell by cell, grid by grid.
+`xg` holds the centres of the grids in units of the box, and `corner` the place where the box begins.
 """
-function collect_cells!(c::CellColumns, ilevel, lmax, xg, xc, son, xbound, nx, b::LevelType,
-                        vara, cpu, read_cpu::Bool)
+function collect_cells!(c::CellColumns, ilevel, lmax, xg, son, corner, b::LevelType, vara, cpu, read_cpu::Bool)
     ngrid, ncell = size(son)
+    xc, nx = cell_offsets(ilevel), 2^ilevel
     read_level = length(c.pos) == 4
     chunk = c.chunk
     @inbounds for ind in 1:ncell, i in 1:ngrid
         son[i, ind] > 0 && ilevel < lmax && continue
-        ix = floor(Int, (xg[i, 1] + xc[ind, 1] - xbound[1]) * nx) + 1
-        iy = floor(Int, (xg[i, 2] + xc[ind, 2] - xbound[2]) * nx) + 1
-        iz = floor(Int, (xg[i, 3] + xc[ind, 3] - xbound[3]) * nx) + 1
+        ix = floor(Int, (xg[i, 1] + xc[ind, 1] - corner[1]) * nx) + 1
+        iy = floor(Int, (xg[i, 2] + xc[ind, 2] - corner[2]) * nx) + 1
+        iz = floor(Int, (xg[i, 3] + xc[ind, 3] - corner[3]) * nx) + 1
         (b.imin <= ix <= b.imax && b.jmin <= iy <= b.jmax && b.kmin <= iz <= b.kmax) || continue
         push_chunked!(c.pos[1], ix, chunk); push_chunked!(c.pos[2], iy, chunk); push_chunked!(c.pos[3], iz, chunk)
         read_level && push_chunked!(c.pos[4], ilevel, chunk)

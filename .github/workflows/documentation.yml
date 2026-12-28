@@ -30,9 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The version the pages are built with before a push, too. Versions read Markdown differently: up to
+      # 1.11 "[M⊙/yr] (per bin)" was a link, and only this workflow found it.
       - uses: julia-actions/setup-julia@v2
         with:
-          version: '1.11'
+          version: '1.13'
       - name: Install dependencies
         run: julia --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
       - name: Build and deploy

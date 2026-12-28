@@ -54,6 +54,36 @@ using Test, Mera, Random, Statistics
     cellgas = particles(; kw..., rho=kw.mass ./ V, volume=V)            # gas cells of a moving mesh
     mass(p) = getvar(p, :mass)
 
+    @testset "every way to write a call gives the same map" begin
+        k = (res=6, quiet...)
+        for d in (gas, stars)
+            one, two = projection(d, [:sd], [:Msol_pc2]; k...).maps[:sd], projection(d, [:sd, :vx], [:kg_m2, :m_s]; k...).maps
+            for m in (projection(d, :sd, :Msol_pc2; k...), projection(d, :sd; unit=:Msol_pc2, k...), projection(d, :sd; units=[:Msol_pc2], k...),
+                      projection(d, [:sd], :Msol_pc2; k...), projection(d, [:sd]; unit=:Msol_pc2, k...), projection(d, [:sd]; units=[:Msol_pc2], k...))
+                @test m.maps[:sd] == one && m.maps_unit[:sd] === :Msol_pc2
+            end
+            for m in (projection(d, [:sd, :vx], :SI; k...), projection(d, [:sd, :vx]; unit=:SI, k...), projection(d, [:sd, :vx]; units=[:kg_m2, :m_s], k...))
+                @test m.maps[:sd] == two[:sd] && m.maps[:vx] == two[:vx]
+            end
+            @test projection(d, :sd; k...).maps[:sd] == projection(d, [:sd]; k...).maps[:sd] == projection(d, :sd, :standard; k...).maps[:sd]
+            # a unit as an argument and as a keyword: refused, neither of the two is ignored
+            @test_throws MethodError projection(d, :sd, :Msol_pc2; unit=:kg_m2, k...)
+            @test_throws MethodError projection(d, [:sd], [:Msol_pc2]; units=[:kg_m2], k...)
+        end
+        # gravity on the cells of the gas: in either order, or as a keyword
+        grav = Mera.GravDataType(); c = Mera.IndexedTables.columns(gas.data)
+        grav.data = Mera.IndexedTables.table(c.level, c.cx, c.cy, c.cz, -1 .- rand(rng, n); names=[:level, :cx, :cy, :cz, :epot], pkey=[:level, :cx, :cy, :cz])
+        grav.info = info; grav.lmin = 3; grav.lmax = 3; grav.boxlen = L; grav.ranges = gas.ranges; grav.selected_gravvars = [1]
+        grav.used_descriptors = Dict(); grav.scale = info.scale
+        epot = projection(gas, grav, [:epot], [:km2_s2]; k...).maps[:epot]
+        @test all(<(0), epot)
+        for m in (projection(gas, grav, :epot, :km2_s2; k...), projection(grav, gas, :epot, :km2_s2; k...), projection(gas, grav, :epot; unit=:km2_s2, k...),
+                  projection(grav, gas, [:epot]; units=[:km2_s2], k...), projection(gas, grav, [:epot], :km2_s2; k...), projection(gas, :epot, :km2_s2; gravity_data=grav, k...),
+                  projection(gas, :epot; unit=:km2_s2, gravity_data=grav, k...), projection(gas, [:epot], :km2_s2; gravity_data=grav, k...))
+            @test m.maps[:epot] == epot
+        end
+    end
+
     @testset "radius and angle belong to the pixel centre" begin
         for d in (gas, stars), direction in (:x, :y, :z)
             m = projection(d, [:r_cylinder, :ϕ], [:kpc, :standard]; center=[:bc], direction=direction, res=6, quiet...)
@@ -263,6 +293,18 @@ using Test, Mera, Random, Statistics
         end
     end
 
+    @testset "a slab thinner than a cell" begin
+        block = deepcopy(gas)                                       # the 4³ cells in the middle, all of the same density
+        block.data = Mera.IndexedTables.filter(r -> all(in(3:6), (r.cx, r.cy, r.cz)), gas.data)
+        block.data.columns.rho .= 1.0
+        # the part of a cube between two planes at ±t/2 from its middle, t in units of its side
+        for (los, part) in ([0., 0., 1.] => t -> t, [0., 1., 1.] => t -> √2 * t - t^2 / 2, [1., 1., 1.] => t -> √3 * (3t - t^3) / 4),
+            t in (0.002, 0.03, 0.1, 0.4)
+            m = projection(block, :mass; mode=:sum, los=los, depth=t / 4, center=[0.5, 0.5, 0.5], split=true, res=32, quiet...)
+            @test sum(m.maps[:mass]) ≈ part(t) * msum(block) rtol=1e-9
+        end
+    end
+
     @testset "a tilted view is measured from `center`" begin
         # the middle of what a map holds, in the coordinates that belong to `edges`
         function middle(A, edges, px)
@@ -461,6 +503,14 @@ using Test, Mera, Random, Statistics
         slab(from, to) = cuboid(xrange=[from, to], yrange=[-20, 20], zrange=[-20, 20])
         parts = [msum(subregion(cut, slab(a, a + 3.3); split...)) for a in -9.9:3.3:6.6]
         @test sum(parts) ≈ msum(cut) rtol=1e-3
+        # a layer much thinner than the cells, which count as balls of radius r: the ball between its two planes
+        r = (3V / 4π)^(1/3); below(u) = π * (r^2 * u - u^3 / 3)
+        for H in (0.02, 0.1, 0.4) .* r
+            layer(z) = cuboid(xrange=[-1, 1], yrange=[-1, 1], zrange=[-H, H] ./ L; center=[0.5, 0.5, z / L], range_unit=:standard)
+            exact(z) = sum(below(clamp(z + H - at(k), -r, r)) - below(clamp(z - H - at(k), -r, r)) for k in 1:g) * g^2
+            places = 5 .+ (0:19) ./ 20 .* L ./ g                             # of the layer, all over a cell
+            @test sum(msum(subregion(cells, layer(z); split...)) for z in places) ≈ sum(exact, places) rtol=0.05
+        end
         # stars have no volume: a point is inside or not
         mixed = subregion(file, ball; split...)
         star(p) = isnan.(getvar(p, :rho))

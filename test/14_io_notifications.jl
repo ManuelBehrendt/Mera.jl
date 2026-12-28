@@ -20,10 +20,11 @@
 #       tracker send to a small server inside this process, which answers like Zulip
 #       and keeps what it gets. Mails go to a list. NOTHING LEAVES THE COMPUTER.
 #     * The configuration: ~/.mera.toml, the older files, environment variables
+#     * The message that a test run sends about itself (report_run.jl), also to the small server
 #
-#   PART C (only with MERA_TEST_NOTIFICATIONS=true)
-#     * One real message with an attachment to the Zulip organisation and the mail
-#       address of your own ~/.mera.toml, to check that your setup works.
+#   PART C (only with MERA_TEST_NOTIFICATIONS=all)
+#     * One real message of each kind to the Zulip organisation and the mail address of
+#       your ~/.mera.toml, to check your setup and the server.
 #
 # What is INTENTIONALLY NOT here
 # ------------------------------
@@ -432,7 +433,8 @@ end
     # one line with the words of Zulip; neither the key nor a page of details of the connection
     refuse(request) = 400, """{"code": "STREAM_DOES_NOT_EXIST", "msg": "Channel 'alerts' does not exist", "result": "error"}"""
     requests, mails, printed = sent_by(() -> @test(notifyme("hello") === nothing); answer=refuse)
-    @test strip(printed) == "Warning: the message did not reach Zulip: Channel 'alerts' does not exist (HTTP status 400)"
+    @test startswith(printed, "Warning: the message did not reach Zulip: Channel 'alerts' does not exist (HTTP status 400). Create this channel")
+    @test occursin("`channel = \"...\"` under [zulip] in ~/.mera.toml", printed) && length(split(strip(printed), '\n')) == 1
     @test mails == ["hello"]
     file = joinpath(mktempdir(), "a.txt"); write(file, "x")
     requests, _, printed = sent_by(() -> notifyme("hello", attachments=[file]); answer=refuse)
@@ -593,17 +595,61 @@ end
 end
 
 # ============================================================================
-# PART C: a real message, on request only
+# B.7  The message of a test run about itself
 # ============================================================================
-# MERA_TEST_NOTIFICATIONS=true sends one message with one attachment to the Zulip organisation and
-# the mail address of your ~/.mera.toml. A mail that the computer accepts may still not arrive, see
-# `mailq`.
-if get(ENV, "MERA_TEST_NOTIFICATIONS", "false") == "true"
-    @testset "a real message to your own configuration" begin
-        file = joinpath(mktempdir(), "mera_test.txt"); write(file, "Test of the notifications of Mera.")
-        printed = capture_stdout(() -> notifyme(msg="[TEST] Mera can reach you.", attachments=[file]))
-        println(printed)
-        @test !occursin("Warning", printed)
+isdefined(@__MODULE__, :run_message) || include("report_run.jl")
+
+@testset "a test run reports its result" begin
+    counts(passed, failed, skipped, places=String[]) = (; passed, failed, skipped, places)
+    @test run_message(counts(12, 0, 0), 600; tested="1.14.0") == "✅ **All 12 tests of Mera passed** (10 min)\nMera 1.14.0, Julia $VERSION"
+    @test startswith(run_message(counts(3, 1, 0), 5; finished=false), "❌ **The tests of Mera were stopped, 1 of 4 failed")
+    many = run_message(counts(0, 25, 2, ["`a.jl:$i` set" for i in 1:25]), 5)
+    @test occursin("\n2 skipped\n- `a.jl:1` set\n", many) && endswith(many, "- `a.jl:20` set\n- and 5 more")
+
+    # a run in its own Julia, with a failure: the message comes when that Julia ends
+    script = """
+        include($(repr(joinpath(@__DIR__, "report_run.jl"))))
+        @testset "Mera.jl" begin
+            report_at_end(Test.get_testset())
+            @test true
+            @testset "a set inside" begin
+                @test 1 == 2
+                @test_skip false
+            end
+        end"""
+    run = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $script`
+    requests, = sent_by() do
+        env = ("MERA_TEST_NOTIFICATIONS" => "true", "MERA_EMAIL_TO" => "")          # no mail
+        @test !success(pipeline(addenv(run, env...); stdout=devnull, stderr=devnull))
+    end
+    @test length(requests) == 1
+    @test form_field(requests[1], "topic") == "Mera test runs"
+    report = form_field(requests[1], "content")
+    @test startswith(report, "❌ **1 of 2 tests of Mera failed** (1 min)\nMera ") && occursin("\n1 skipped\n", report)
+    @test occursin(r"\n- `.*:6` a set inside$", report)
+end
+
+# ============================================================================
+# PART C: one real message of each kind, on request only
+# ============================================================================
+# Zulip refused a message if the call prints a warning. A mail that the computer accepts may still not
+# arrive, see `mailq`; MERA_EMAIL_TO="" sends none.
+if get(ENV, "MERA_TEST_NOTIFICATIONS", "false") == "all"
+    @testset "one real message of each kind" begin
+        dir = mktempdir()
+        picture, table = joinpath(dir, "picture.png"), joinpath(dir, "table.csv")
+        Mera.FileIO.save(picture, [Mera.Colors.RGB(i / 200, j / 300, 0.5) for i in 1:200, j in 1:300])
+        write(table, "level,cells\n6,262144\n7,81920\n")
+        failure = try error("a made-up error") catch e; e end
+        for (text, options) in (("a text", (;)), ("a picture", (; image_path=picture)),
+                                ("two files", (; attachments=[table, picture])),
+                                ("the time it took", (; start_time=time() - 75, timing_details=true)),
+                                ("what a function prints", (; capture_output=() -> println("42 cells"))),
+                                ("an error", (; exception_context=failure)))
+            printed = capture_stdout(() -> notifyme(; msg="Test: $text", zulip_topic="Mera: each kind of message", options...))
+            print(printed)
+            @test !occursin("Warning", printed)
+        end
     end
 end
 
