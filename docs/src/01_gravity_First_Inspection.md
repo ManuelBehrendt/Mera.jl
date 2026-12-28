@@ -1,6 +1,3 @@
-!!! tip "Run it yourself"
-    This page is also an executable **Jupyter notebook**: [open / download `01_gravity_First_Inspection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/01_gravity_First_Inspection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
-
 ```@raw html
 <!-- GENERATED FILE. Do not edit this markdown.
      Source notebook: 01_gravity_First_Inspection.ipynb
@@ -8,10 +5,70 @@
      Any edit here is lost the next time the docs are rendered. -->
 ```
 
-!!! note "Renaming is not wired up yet"
-    You can assign into `info.descriptor.gravity`, but nothing reads it: `usegravity` is set to
-    `false` when the simulation is read, and the branch that would honour custom names is not
-    active. Use the canonical names; descriptor-driven naming is reserved for a future release.
+# Gravity Data: First Inspection
+
+!!! tip "Run it yourself"
+    This page is also an executable **Jupyter notebook**: [open / download `01_gravity_First_Inspection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/01_gravity_First_Inspection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
+
+
+This page loads the gravitational field of a RAMSES run and looks at what comes back: the table, the refinement levels, the value ranges and the units. The cells are the same leaf cells as those of the gas.
+
+## Learning Objectives
+
+- Load the gravitational potential and the acceleration
+- See how the cells are spread over the refinement levels
+- Get the value ranges per level, and values in physical units
+- Derive components of the acceleration, energies and forces
+- Project the potential, with the gas as the weight
+
+## Quick Reference: Essential Gravity Functions
+
+### Loading
+```julia
+info = getinfo(300, "/path/to/sim")                    # A given output
+info = getinfo("/path/to/sim")                         # Output 1, or the only one in the folder
+
+grav = getgravity(info)                                # All variables, all levels
+grav = getgravity(info, [:epot], lmax=8)               # One variable, up to level 8
+```
+
+### Exploring
+```julia
+overview_amr  = amroverview(grav)                      # Cells per level
+data_overview = dataoverview(grav)                     # Value ranges per level
+usedmemory(grav)                                       # Memory of the object
+viewfields(grav)                                       # What the object holds
+propertynames(grav)                                    # The names only
+```
+
+### Values and Units
+```julia
+getvar(grav, :epot)                                    # Potential in code units
+getvar(grav, :epot, :erg_g)                            # Potential in erg/g, the same as cm²/s²
+getvar(grav, :ax, :cm_s2)                              # Acceleration in cm/s²
+getvar(grav, :a_magnitude, :cm_s2)                     # Its absolute value
+```
+
+!!! warning "Take the potential with `getvar`"
+    RAMSES stores the potential too small by a factor of the box length. [`getvar`](@ref) and
+    [`dataoverview`](@ref) correct this. The raw column `grav.data.epot` holds the stored numbers.
+
+### Working with the Table
+```julia
+using Mera.IndexedTables
+
+select(grav.data, (:level, :cx, :cy, :cz, :ax))        # Some columns
+select(data_overview, (:level, :epot_min, :epot_max))  # Range of the potential per level
+column(data_overview, :epot_min)                       # One column as a vector
+```
+
+### Together with the Gas
+```julia
+gas = gethydro(info)                                   # The mass is stored with the gas
+getvar(grav, gas, :gravitational_energy, :erg)         # Mass times potential of each cell
+getvar(grav, gas, :Fg, :dyne)                          # Force on each cell
+projection(gas, grav, :epot, center=[:bc])             # Mean potential along the line of sight
+```
 
 ### Package Import and Initial Setup
 
@@ -34,8 +91,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:58:06.316
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:09:47.533
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -66,7 +123,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -82,36 +139,18 @@ The output above provides a comprehensive overview of the loaded gravity data pr
 
 - **Gravity files status** - Confirms existence and accessibility of gravity data files
 - **Variable count** - Shows the number of predefined and available gravity variables
-- **Variable names** - Lists the gravity variable names from the RAMSES descriptor file
+- **Variable names** - Lists the names of the gravity variables
 - **Data organization** - Reveals how the gravity data is structured and stored
 
-## Variable Names and Descriptors
+## Variable Names
 
-**Predefined Variable Names**: Mera.jl recognizes standard gravity variable names such as `:epot`, `:ax`, `:ay`, `:az`. These provide a consistent interface for accessing gravitational field quantities across different simulations.
+Gravity has the same variable names in every run. RAMSES writes no descriptor file for it, unlike for the gas and the particles.
 
 **Core Variables:**
 - `:epot` - Gravitational potential field (φ)
 - `:ax`, `:ay`, `:az` - Gravitational acceleration components
 
-**Custom Variable Descriptors**: In future versions, you will be able to use variable names directly from the gravity descriptor by setting `info.descriptor.usegravity = true`. Currently, you can customize variable names by modifying the descriptor array manually.
-
-Let's examine the current gravity descriptor configuration:
-
-```julia
-info.descriptor.gravity
-```
-
-```
-4-element Vector{Symbol}:
- :epot
- :ax
- :ay
- :az
-```
-
-### Customizing Variable Names
-
-You can modify variable names in the descriptor to better match your simulation setup or personal preferences. For example, changing the second gravity variable to a more descriptive name:
+Old RAMSES versions stored only the acceleration, then `:epot` is missing. The names of this run:
 
 ```julia
 info.descriptor.gravity
@@ -127,7 +166,7 @@ info.descriptor.gravity
 
 ### Exploring Descriptor Properties
 
-Let's examine the complete structure of the descriptor object to understand all available configuration options:
+`info.descriptor` keeps what the files say about the variables of all data types. It is there to look things up, changing it has no effect:
 
 ```julia
 viewfields(info.descriptor)
@@ -184,14 +223,6 @@ The `getgravity()` function is the primary tool for loading gravitational field 
 - **AMR level control** - Select refinement levels
 - **Physical constraints** - Set minimum values for AMR cells
 
-### Resetting Simulation Information
-
-First, let's reload the simulation information to reset any changes we made to the descriptor:
-
-```julia
-info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10", verbose=false); # here, used to overwrite the previous changes
-```
-
 ### Loading Complete Gravity Dataset
 
 Now let's load the AMR and gravity data from all files. This will read:
@@ -205,7 +236,7 @@ grav = getgravity(info);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T13:58:11.032
+[Mera]: Get gravity data: 2026-12-27T22:09:51.695
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -217,12 +248,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.14 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.61 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 4 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.439 seconds
+✓ Table created in 1.632 seconds
 Memory used for data table :1.6880627572536469 GB
 -------------------------------------------------------
 ```
@@ -253,10 +284,9 @@ GravDataType
 
 ### Type Hierarchy
 
-`GravDataType` is part of a well-organized type hierarchy. It's a sub-type of `DataSetType`:
+`GravDataType` is part of a type hierarchy. It is a sub-type of the general `DataSetType`. Gravity data have no mass of their own, so they do not belong to `ContainMassDataSetType` like gas or particles:
 
 ```julia
-# Which in turn is a subtype of the general `DataSetType`.
 supertype( GravDataType )
 ```
 
@@ -282,7 +312,7 @@ lmax	= 10
 boxlen	= 48.0
 ranges	= [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
 selected_gravvars	= [1, 2, 3, 4]
-scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
+scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg, :kg, :kg_m3, :kg_m2, :m_3, :m2_s, :m2_s2, :Pa, :J, :J_m3, :J_kg_K, :N, :W, :cm2_s, :cm2_s2, :erg_cm3, :s_1, :cm_2_s_1, :m_2_s_1, :cm_3_s_1, :m_3_s_1, :cm_6, :m_6)
 ```
 
 ### Convenient Data Access
@@ -501,7 +531,7 @@ level  cx   cy   cz   epot       ax         ay         az
 
 ### Focused Data Examination
 
-For a more detailed view of specific columns, we can select key fields to understand the gravity data organization better:
+For a more detailed view of specific columns, we can select key fields. The column `:epot` holds the numbers as RAMSES stored them. They are too small by a factor of the box length, here 48. The ranges in the overview above are already corrected, and so is every value that `getvar(grav, :epot)` returns:
 
 ```julia
 select(grav.data, (:level,:cx, :cy, :cz, :epot) )
@@ -546,7 +576,7 @@ Everything measured about an axis or a centre depends on `center`, exactly as th
 components do. Pass the same centre you use elsewhere in the analysis.
 
 ```julia
-ctr = :bc                       # a bare symbol works; [:bc] does too                     # box centre; use the object's centre for a real galaxy
+ctr = :bc        # the box centre, also written [:bc]; for a real galaxy use the centre of the galaxy
 
 using Printf
 for q in (:a_magnitude, :a_magnitude_cylinder,

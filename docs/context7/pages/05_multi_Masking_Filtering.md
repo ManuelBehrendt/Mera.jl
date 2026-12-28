@@ -14,7 +14,7 @@ Two verbs do the work, and the only difference is what they hand back:
 | | returns | use it when |
 |:--|:--|:--|
 | `filterdata(obj, condition)` | a **new object** of the same type | you want to carry on working, project it, cut it, weigh it |
-| `getmask(obj, condition)` | a **`Vector{Bool}`** over the rows | you want to pass `mask=` to a Mera function and keep the original object |
+| `getmask(obj, condition)` | a **`BitVector`**: `true` or `false` for each row | you want to pass `mask=` to a Mera function and keep the original object |
 
 Everything else on this page is about writing the *condition*.
 
@@ -70,9 +70,9 @@ info      = gas.info
 ```julia
 # the two verbs, on the same condition
 hot  = filterdata(gas, Above(:T, 1e6, unit=:K), verbose=false)   # -> a HydroDataType
-mask = getmask(gas,    Above(:T, 1e6, unit=:K))                   # -> a Vector{Bool}
+mask = getmask(gas,    Above(:T, 1e6, unit=:K))                   # -> a BitVector
 
-# `hot` stays alive to the end of §6, which draws it; `mask` is a BitVector, a few MB
+# `hot` stays alive to the end of §6, which draws it; `mask` takes only a few MB
 ```
 
 Same selection, same answer, two shapes. Which one you want depends on what comes
@@ -180,7 +180,7 @@ Both verbs select the same rows. The choice is about what you do next.
 it, filter it again, weigh it. Use it when the selection *is* the thing you are
 studying.
 
-**`getmask` returns a `Vector{Bool}`** aligned with the original rows. Use it when
+**`getmask` returns a `BitVector`** aligned with the original rows. Use it when
 you want a statistic *of the whole object* restricted to a subset, every Mera
 function with a `mask=` keyword takes it, or when you need several different
 subsets of one object without copying the data each time.
@@ -228,7 +228,7 @@ function. Mixing them is the one mistake worth watching for.
 Everything above selects on a **value**, a density, an age, a speed. Particles also carry a
 **type**: RAMSES tags each one with a family code saying whether it is dark matter, a star, a
 sink-cloud marker, debris, or a tracer. `getparticlemask` turns that into the same kind of
-`Vector{Bool}` the rest of this page uses, so type and value conditions combine freely:
+mask the rest of this page uses, so type and value conditions combine freely:
 
 ```julia
 young_stars = getparticlemask(parts, :stars) .& getmask(parts, Below(:age, 100, unit=:Myr))
@@ -407,8 +407,8 @@ disc_px = nothing; cold_px = nothing; fr = nothing; cs = nothing; GC.gc()
 `refine_to` changes how sharply the boundary is *drawn*, not how much mass is
 inside it, the ratio above is 1 to five digits. The target here is 0.05 kpc, half
 the pixel of the maps on this page: the rim cells of this run are already finer
-than 0.1 kpc, so a coarser target would split nothing and change nothing. See §7 of
-the [hydro sub-region page](03_hydro_Get_Subregions.md) for what it costs.
+than 0.1 kpc, so a coarser target would split nothing and change nothing. See Step 9
+of the [hydro sub-region page](03_hydro_Get_Subregions.md) for what it costs.
 
 ## 8. Adding a Column of Your Own
 
@@ -538,7 +538,7 @@ mask_c = getmask(gas, Below(:rho, 4, unit=:Msol_pc3))    # the value-space verb
 mask_a = nothing; mask_b = nothing; mask_c = nothing; GC.gc()
 ```
 
-All three produce the same `Vector{Bool}`. `getmask` is the one that states the
+All three produce the same mask. `getmask` is the one that states the
 unit, works on derived quantities, and composes with `&` `|` `!`, the others are
 worth knowing because they are what to reach for when the test is not expressible
 as a condition on one quantity.
@@ -578,7 +578,7 @@ fractions.
 ## Summary
 
 - Two verbs: `filterdata` returns an **object** you can carry on working with,
-  `getmask` returns a **`Vector{Bool}`** for any Mera function that takes `mask=`.
+  `getmask` returns a **`BitVector`** for any Mera function that takes `mask=`.
   They select identically (§1, §4).
 - A condition is a **quantity, a threshold and a unit**, and the quantity can be
   anything `getvar` derives, temperature, sound speed, Mach number, age (§2).

@@ -1,16 +1,16 @@
 # Mera.jl
 
-*High-performance analysis of astrophysical simulations in pure Julia: RAMSES natively and in full, plus AREPO, GADGET, PLUTO, Athena++, FLASH and Chombo through one unified API*
+*High-performance analysis of astrophysical simulations in pure Julia: RAMSES natively and in full, plus AREPO, GADGET, PLUTO, Athena++, FLASH, Chombo and AMReX/Quokka through one unified API*
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.3675254.svg)](https://doi.org/10.5281/zenodo.3675254)
 
-**Mera** reads and analyzes astrophysical simulation output natively in Julia. Built for **RAMSES**, multi-resolution AMR grids, particles, gravity, clumps and radiative-transfer fields loaded into memory-efficient tables, and now reading **AREPO, GADGET, PLUTO, Athena++, FLASH** and **Chombo** through the same API. It computes 170+ physics-derived quantities on demand (across hydro, particles, gravity, RT and clumps) and provides conservation-correct projections, profiles, flux budgets and structure finding, all through one unified, multiple-dispatch API.
+**Mera** reads and analyzes astrophysical simulation output natively in Julia. Built for **RAMSES**, multi-resolution AMR grids, particles, gravity, clumps and radiative-transfer fields loaded into memory-efficient tables, and now reading **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka** through the same API. It computes 170+ physics-derived quantities on demand (across hydro, particles, gravity, RT and clumps) and provides conservation-correct projections, profiles, flux budgets and structure finding, all through one unified, multiple-dispatch API.
 
 Formats are read through a registry rather than hard-wired, so the analysis works on the data and
 never learns which code produced it. `quicklook` is the quickest way in: point it at a snapshot you
 have never seen and it reports what is there and draws it.
 
-Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO and GADGET add particles and FoF group catalogues (`getgroups`; subhalos are not read).
+Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO, GADGET, PLUTO and AMReX/Quokka also provide particles, and AREPO and GADGET group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
     This is the `multicode` branch, version 1.13.0+multicode. It is `master` plus the frontends for
@@ -112,13 +112,13 @@ actually work in: inspect, load, select, compute, project.
 
 ## Installing the plotting packages
 
-Mera itself draws nothing. The tutorials plot with **CairoMakie**, and a few of the older
-projection pages use **PyPlot**. Neither is a Mera dependency, so add whichever you need before
-running a page that plots:
+Mera itself draws nothing. The tutorials plot with **CairoMakie**, and a few older pages (projection,
+cosmology, radiative transfer) use **PyPlot**. Neither is a Mera dependency, so add whichever you need
+before running a page that plots:
 
 ```julia
 Pkg.add("CairoMakie")   # what most tutorial figures use
-Pkg.add("PyPlot")       # only the projection pages that import it
+Pkg.add("PyPlot")       # only the pages that import it
 ```
 
 Mera's Makie support ships as a package extension: it activates by itself once a Makie backend
@@ -135,11 +135,12 @@ Julia 1.10 is the minimum the package supports (`julia = "1.10"` in `Project.tom
 long-term support release and stays in CI so it keeps working. We recommend 1.13: it is the current
 stable release, and the full test suite with real snapshots runs on it. There is no need to switch
 for speed, because Mera is equally fast on 1.10, 1.12 and 1.13 (see [Julia for Simulation
-Analysis](julia_for_simulation_analysis.md)). CI runners have no simulation data, so they exercise
-the data-free tiers: the synthetic-HDF5 reader contracts, the reader registry, the IO layer and the
-mera-file round-trips, while the full suite runs against real snapshots locally, on one
-configuration: **Julia 1.13 on macOS (Apple Silicon)**. The data-backed tier is therefore verified
-on a single platform, not across the whole matrix.
+Analysis](julia_for_simulation_analysis.md)). These runs need no simulation data: the analytic
+conservation oracles, the readers of the other codes on small synthetic files, the IO layer and the
+mera-file round-trips. The tests of
+the public test simulations run on every push too, on Linux with Julia 1.13. The full suite, which
+also reads larger simulations that are not public, runs before each release on one configuration:
+**Julia 1.13 on macOS (Apple Silicon)**.
 
 ## What Mera gives you
 
@@ -181,10 +182,9 @@ The **refinement level travels with every cell**, so nothing has to be resampled
 grid first. A projection deposits each cell at its own size in a single pass over all levels, and
 `:level` can be selected on like any physical quantity.
 
-**Selecting is cheap.** A mask picks rows as views rather than copying columns, so a cut costs the
-columns you actually read and not the whole table. You can select in value space on anything
-`getvar` computes, in any unit, and combine those conditions:
-`filterdata(gas, Above(:T, 1e4, :K) & Below(:rho, 1e3, :nH))`.
+**You can select on any quantity.** Give a condition on anything `getvar` computes, in any unit, and
+combine conditions: `filterdata(gas, Above(:T, 1e4, :K) & Below(:rho, 1e3, :nH))`. The result holds
+only the cells that pass, so every later step works on less data.
 
 **Results stay the same kind of thing.** A region or a filter hands back an object of the original
 type, so `subregion` into `filterdata` into `projection` into `getvar` chains without adapters or
@@ -287,14 +287,14 @@ developers. Mera's own test suite verifies the package against them, so you can 
 installation behaves correctly. Fetch them all with `download_testdata()`, or one at a time by name
 (`download_testdata("sedov3d_amr")` is 2.3 MB).
 
-Two tutorial pages already use data you can obtain: the radiative-transfer page runs on one of the
-published test simulations, and the cosmology page carries download instructions for the yt
-project's public sample dataset.
+Some tutorial pages already use data that you can get. The first inspection of
+[radiative transfer](01_rt_First_Inspection.md) and of [sinks](01_sinks_First_Inspection.md), the page
+on [Radiative Transfer](10_multi_RadiativeTransfer.md) and [Test Simulations](test_simulations.md) run
+on the published test simulations. The [cosmology page](09_multi_Cosmology.md) tells you how to
+download the public sample dataset of the yt project that it reads.
 
-Three pages need no download at all. [Clump Finding: Synthetic Example](clumpfind_synthetic.md),
-[Statistics (PDFs)](statistics.md) and [Uniform Grid / Resampling](covering_grid.md) build their
-data in memory as they run, and the clump-finding page scores the finder against known positions
-rather than eyeballing the result.
+[Clump Finding: Synthetic Example](clumpfind_synthetic.md) needs no download at all: it builds its
+data in memory, and compares the clumps it finds with the ones it put in.
 
 Every tutorial builds its paths from one variable, so you do not have to edit the cells. Point it
 at your own simulations and the examples run against them:

@@ -57,7 +57,7 @@ end
     detect_nexpand_bound(dir) -> Int
 
 RAMSES widens the ghost zone to 2 cells for the MHD solver
-(hydro/read_hydro_params.f90: `nexpand_bound=2` under SOLVERmhd), otherwise 1.
+(`hydro/read_hydro_params.f90`: `nexpand_bound=2` under SOLVERmhd), otherwise 1.
 MHD outputs are recognised by the face-centred B fields in the hydro
 descriptor or by SOLVER=mhd in makefile.txt.
 """
@@ -230,7 +230,7 @@ end
 """
     info_on_top(dst, iout, gs)
 
-RAMSES looks for `output_N/info_N.txt` before a restart (amr/read_params.f90) even with IO groups,
+RAMSES looks for `output_N/info_N.txt` before a restart (`amr/read_params.f90`) even with IO groups,
 where it writes the file into `group_00001`; a copy on top lets it find the output.
 """
 info_on_top(dst, iout, gs) = gs > 0 &&

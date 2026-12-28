@@ -72,6 +72,27 @@ end
             @test length(frames) == 4 && Mera.verbose_mode === nothing && Mera.checkverbose(true)
         end
 
+        @testset "the frames of a movie use no more than max_threads threads" begin
+            for parallel_frames in (false, true), max_threads in (1, 2)
+                limit = min(max_threads, _NT)
+                running = Threads.Atomic{Int}(0); most = Threads.Atomic{Int}(0); given = zeros(Int, 9)
+                Mera._each_frame(length(given); parallel_frames, max_threads) do k, threads
+                    Threads.atomic_max!(most, Threads.atomic_add!(running, 1) + 1)
+                    sleep(0.002)
+                    given[k] = threads
+                    Threads.atomic_sub!(running, 1)
+                end
+                @test given == fill(parallel_frames ? 1 : limit, 9)          # each frame is made once
+                @test 1 <= most[] <= (parallel_frames ? limit : 1)
+            end
+            view = (angles=[0, 40, 80], inclination=40, axis=:z, fov=0.3, res=16)
+            all_threads = rotation_sequence(gas, :sd; view...)
+            for kw in ((max_threads=1,), (max_threads=1, parallel_frames=true), (max_threads=2, parallel_frames=true))
+                frames = rotation_sequence(gas, :sd; view..., kw...)
+                @test all(a.maps[:sd] ≈ b.maps[:sd] for (a, b) in zip(frames, all_threads))
+            end
+        end
+
         @testset "volumerender: repeatable, and round-off across thread counts" begin
             kw = (scale=:linear, colorrange=(0.5, 2.0), opacity=(1.0, 1.0), verbose=false)
             ch(v) = Float64.(reinterpret(reshape, Float64, v.image))

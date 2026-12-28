@@ -4,9 +4,9 @@ Functions for defining and working with spatial subregions using different geome
 
 ## Which data types
 
-Both functions dispatch on `DataSetType`, so they work on **every** data type Mera loads, not only
-the four with tutorial pages. The tutorials cover hydro, gravity, particles and clumps; RT and
-sinks are not written up but are supported by the same code.
+Both functions dispatch on `DataSetType`, so they work on **every** data type Mera loads. The tutorials
+cover hydro, gravity, particles, clumps and sinks. RT has no tutorial on regions, but the same code
+supports it.
 
 | data type | `subregion` | `shellregion` | `cell=` | `:fraction` |
 |---|---|---|---|---|
@@ -198,7 +198,7 @@ subregion(gas, !sphere(20.0; range_unit=:kpc))                                  
 
 ### Tilted cylinders, disks and shells (arbitrary axis)
 
-`Cylinder` **and `CylindricalShell`** take an `axis`, their symmetry direction, so you can select
+`cylinder` **and `cylindricalshell`** take an `axis`, their symmetry direction, so you can select
 an inclined disk, cylinder or annulus. The default `[0,0,1]` is the classic z-aligned case, and the
 volume does not depend on the orientation.
 
@@ -232,10 +232,10 @@ subregion(gas, cylindricalshell(5.0, 10.0, 4.0; axis=spin, center=[:bc], range_u
 ```
 
 Two shapes need no `axis`. `sphere` and `sphericalshell` are the same in every orientation, so
-tilting them would change nothing. `Cuboid` is **axis-aligned only**: its faces are always parallel
+tilting them would change nothing. `cuboid` is **axis-aligned only**: its faces are always parallel
 to the box axes. That is deliberate rather than an oversight, because an axis-aligned box is the one
-shape whose inside-fraction is a simple product of three overlaps, exact to rounding. For a tilted slab use a thin `Cylinder`, which gives the same selection with an
-orientation.
+shape whose inside-fraction is a simple product of three overlaps, exact to rounding. For a tilted
+slab use a thin `cylinder`, which has an axis.
 
 ### Accuracy of the splitting
 
@@ -283,14 +283,6 @@ cells (smooth edge), and a composite `sphere \ cylinder` (a ball with a cylindri
 - [`center_of_mass`](@ref) / [`com`](@ref): Calculate center of mass
 - [`getpositions`](@ref): Extract position data
 - [`getvelocities`](@ref): Extract velocity data
-
-## Data Type Support
-
-All subregion functions support multiple data types through Julia's multiple dispatch:
-- **HydroDataType**: Gas/fluid data with AMR support
-- **PartDataType**: Particle/stellar data  
-- **ClumpDataType**: Halo/clump data
-- **GravDataType**: Gravitational field data
 
 ---
 *For complete function documentation: see the [Complete API Reference](../api.md).*

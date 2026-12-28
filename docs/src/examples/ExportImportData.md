@@ -38,7 +38,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```julia
@@ -55,7 +55,7 @@ cd(mktempdir())
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T16:06:38.554
+[Mera]: Get hydro data: 2026-12-27T23:59:31.791
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1,) = (:rho,)
 domain:
@@ -67,15 +67,15 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 ( 7.95 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:18 ( 9.21 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 849332 cells, 1 variables
 Creating Table from 849332 cells with max 4 threads...
-✓ Table created in 0.103 seconds
+✓ Table created in 0.095 seconds
 Memory used for data table :32.40007495880127 MB
 -------------------------------------------------------
-[Mera]: Get particle data: 2026-12-26T16:06:55.626
+[Mera]: Get particle data: 2026-12-27T23:59:51.031
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
 Using var(s)=(4,) = (:mass,)
@@ -84,9 +84,8 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 2048 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.089390e+05 particles
+211 more lie outside the box and are not loaded
 Memory used for data table :19.415205001831055 MB
 -------------------------------------------------------
 ```

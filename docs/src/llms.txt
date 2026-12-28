@@ -214,6 +214,9 @@ These are mistakes an assistant makes confidently. Each was reproduced.
 4. **`extent` is absolute, `cextent` is measured from `center`.** `cextent` is symmetric only when
    the centre sits in the middle of the window. Plot with `cextent` when the axis is centred. In a
    tilted view `extent` counts from the middle of the window; `cextent` from `center` (1.13).
+   A pixel without data holds `0`, also in the map of a mean such as `:T` or `:vx`: leave out the
+   pixels where `:sd` is 0 before you take a median. Only the means of particles along a box axis
+   hold `NaN` there.
 5. **`fov` fixes the frame; `aperture=:square` then crops it.** The frame is ±`fov` about `center`
    at every angle, also for sparse data such as a star disc. The square keeps only what lies
    inside it, so never read a total off a `:square` map. For a total, use `aperture=:circle`

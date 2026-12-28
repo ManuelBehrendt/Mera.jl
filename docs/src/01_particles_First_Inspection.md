@@ -79,8 +79,8 @@ select(data_overview, (:level, :mass_min, :mass_max, :birth_min)) # Statistical 
 column(data_overview, :mass_min)                      # Extract mass column as array
 column(data_overview, :birth_max) * info.scale.Myr    # Convert birth time to Myr
 
-# Transform data in-place
-transform(data_overview, :birth_max => :birth_max => value->value * info.scale.Myr)
+# Convert a column (returns a new table, the old one stays as it is)
+data_overview = transform(data_overview, :birth_max => :birth_max => value->value * info.scale.Myr)
 ```
 
 ### Unit Conversion
@@ -117,7 +117,7 @@ viewfields(particles)                                 # Explore data structure
 # Convert units and extract specific data
 scale = particles.scale                               # Create scaling shortcut
 mass_msol = select(particles.data, :mass) * scale.Msol # Physical masses
-family_dist = select(data_overview, (:level, :mass)) # Mass distribution by level
+mass_range = select(data_overview, (:level, :mass_min, :mass_max)) # Range of particle masses by level
 ```
 
 ### Package Import and Initial Setup
@@ -141,8 +141,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:30:49.637
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:09:24.227
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -173,7 +173,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -273,7 +273,7 @@ particles = getparticles(info);
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T14:30:51.814
+[Mera]: Get particle data: 2026-12-27T22:09:26.065
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -282,8 +282,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -315,19 +313,10 @@ PartDataType
 
 ### Type Hierarchy
 
-`PartDataType` is particles of a well-organized type hierarchy. It's a sub-type of `ContainMassDataSetType`:
+`PartDataType` is part of a type hierarchy. The next cells climb it, one step at a time:
 
 ```julia
-# Which in turn is a subtype of the general `DataSetType`.
-supertype( ContainMassDataSetType )
-```
-
-```
-DataSetType
-```
-
-```julia
-# HydroDataType is a subtype of the combined HydroPartType, useful for functions that can handle hydro and particle data
+# HydroPartType: gas and particle data, for functions that take both
 supertype( PartDataType )
 ```
 
@@ -336,11 +325,21 @@ HydroPartType
 ```
 
 ```julia
+# ContainMassDataSetType: all data that have a mass, also clumps and sinks
 supertype( HydroPartType )
 ```
 
 ```
 ContainMassDataSetType
+```
+
+```julia
+# DataSetType: all data, also gravity and radiation
+supertype( ContainMassDataSetType )
+```
+
+```
+DataSetType
 ```
 
 ![TypeHierarchy](./assets/TypeHierarchy.webp)
@@ -361,7 +360,7 @@ lmax	= 10
 boxlen	= 48.0
 ranges	= [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]
 selected_partvars	= [:level, :x, :y, :z, :id, :family, :tag, :vx, :vy, :vz, :mass, :birth]
-scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
+scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg, :kg, :kg_m3, :kg_m2, :m_3, :m2_s, :m2_s2, :Pa, :J, :J_m3, :J_kg_K, :N, :W, :cm2_s, :cm2_s2, :erg_cm3, :s_1, :cm_2_s_1, :m_2_s_1, :cm_3_s_1, :m_3_s_1, :cm_6, :m_6)
 ```
 
 ### Convenient Data Access
@@ -514,9 +513,9 @@ column(data_overview, :birth_min) * info.scale.Myr
   1.419158337486011
 ```
 
-### In-Place Unit Conversion
+### Converting a Column of the Table
 
-Alternatively, you can directly convert the data within the table using the `transform()` function. This modifies the table in-place, converting the `:birth_max` column to Myr units:
+Alternatively, convert the column with the `transform()` function. It returns a new table with the `:birth_max` column in Myr units; the old table stays as it is. Here the new table takes the name of the old one:
 
 ```julia
 data_overview = transform(data_overview, :birth_max => :birth_max => value->value * info.scale.Myr);
@@ -713,7 +712,7 @@ println("particles in the region: ", length(subset.data))
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T14:30:57.574
+[Mera]: Get particle data: 2026-12-27T22:09:31.911
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4) = (:vx, :vy, :vz, :mass)
@@ -722,9 +721,7 @@ domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
 ymin::ymax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 385 CPU files using 4 threads
 Found 5.368130e+05 particles
 Memory used for data table :33.78953266143799 MB
 -------------------------------------------------------

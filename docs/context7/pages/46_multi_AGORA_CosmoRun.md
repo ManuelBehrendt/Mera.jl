@@ -614,12 +614,10 @@ s = readsidecar(joinpath(outdir, "gas_surface_density.png"))
 [x["simcode"] for x in s["source"]]                                 # one record per code
 ```
 
-!!! note "GIZMO does not name itself"
-    The GIZMO snapshot of this release writes the GADGET HDF5 layout without saying which code
-    wrote it, so its record says `GADGET`, and `software.bib` lists the GADGET papers for it.
-    Cite GIZMO yourself:
-    [Hopkins 2015](https://doi.org/10.1093/mnras/stv195), MNRAS 450, 53. RAMSES and AREPO name
-    themselves in their files, and GADGET-3 is GADGET.
+!!! note "How Mera knows GIZMO"
+    GIZMO writes the HDF5 layout of GADGET and does not name itself in these snapshots. Mera knows it
+    by datasets that only GIZMO writes, so the record says `GIZMO`, and `software.bib` lists its paper,
+    [Hopkins 2015](https://doi.org/10.1093/mnras/stv195), MNRAS 450, 53.
 
 ## What this shows
 

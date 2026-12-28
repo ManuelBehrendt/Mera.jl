@@ -253,8 +253,8 @@ end
 """
     read_amr_header_rest(f, nlevelmax) -> Dict{Symbol,Any}
 
-The rest of the amr_XXXXX.out00001 header after `ngrid_current`, in the record order of
-RAMSES's backup_amr (amr/output_amr.f90): time and time steps, step counters, energy
+The rest of the header of `amr_XXXXX.out00001` after `ngrid_current`, in the record order of
+RAMSES's `backup_amr` (`amr/output_amr.f90`): time and time steps, step counters, energy
 bookkeeping, cosmology. Kept under the RAMSES variable names so a restartable output can be
 written from Mera data. Returns an empty Dict (with a warning) if the header does not have
 the expected layout, so `getinfo` never fails because of it.

@@ -35,7 +35,7 @@ automatically across RAMSES versions:
 - **With a `hydro_file_descriptor.txt`** (post-2019 and 2025 outputs) Mera reads the variable names
   directly and maps them to its canonical symbols (`density→:rho`, `velocity_*→:vx/:vy/:vz`,
   `pressure→:p` at its true index, `B_*_{left,right}→:b*_{left,right}`).
-- **Without a descriptor** (older outputs) Mera uses the community heuristic (matching `yt`): a 3-D run
+- **Without a descriptor** (older outputs) Mera goes by the number of variables: a 3-D run
   with `nvar ≥ 11` is treated as MHD (the constrained-transport module adds the three `B_right`
   components). A short `@info` line is printed when this heuristic is applied.
 
@@ -81,8 +81,8 @@ info = getinfo(2, "$MERA_EXAMPLES/RAMSES-PUBLIC/ramses_abc_flow");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T15:17:01.800
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T21:51:17.286
 Code: RAMSES
 output [2] summary:
 mtime: 2026-08-26T15:14:12.234
@@ -107,7 +107,7 @@ particles:     false
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&REFINE_PARAMS", "&RUN_PARAMS", "&AMR_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS")
 -------------------------------------------------------
 boundaries:       periodic in x, y, z
 timer-file:       true
@@ -164,9 +164,10 @@ println("Mach_alfven   : ", extrema(mA))
 ```
 
 ```
-[Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :v: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
 |B|           : (0.0015395372898541501, 1.401162752947759)
 plasma beta   : (0.6807865656874684, 562546.4074980728)

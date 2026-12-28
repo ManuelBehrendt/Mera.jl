@@ -121,7 +121,7 @@ setcomposition!(info; X_frac=0.75, mu=mu)    # without `mu` it would become 1/X_
 ## 6. A projection
 
 ```julia
-proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
+proj = projection(gas, :sd, :Msol_pc2, direction=:z, pxsize=[10., :kpc]);
 size(proj.maps[:sd])
 ```
 

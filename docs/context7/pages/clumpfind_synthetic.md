@@ -61,9 +61,9 @@ injected ground-truth clumps, coloured by id.*
 The figures above collapse the box along `z` for display, but the field is a genuine **3-D
 volume** and every finder runs in three dimensions. The clumps sit at different depths, in
 particular clump **E** (z ≈ 0.25) lies almost directly under the **G1/G2** pair (z ≈ 0.75),
-so they overlap in the x to y projection yet are distinct in 3-D:
+so they overlap in the x-y projection yet are distinct in 3-D:
 
-*Left: the clumps in the 3-D volume. Right: the x to y projection, E and G1/G2 (red circle)
+*Left: the clumps in the 3-D volume. Right: the x-y projection, E and G1/G2 (red circle)
 land on the same sky position. A 3-D finder separates them by depth; a 2-D connected-component
 search on the projection would merge them. `test/54` asserts exactly this.*
 

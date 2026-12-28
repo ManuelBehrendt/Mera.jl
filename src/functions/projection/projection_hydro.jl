@@ -445,7 +445,8 @@ Off-axis frame:
 - `split::Bool = false`, `refine::Int = 0`, `refine_to`: weight cells cut by the `depth` slab or
   the `fov` sphere by the fraction inside, and subdivide them for a sharper edge.
 - `binning::Symbol = :overlap`, `nmax::Int = 64`: how a rotated cell is shared among pixels;
-  `:exact` is the reference, `:cic` and `:ngp` are fast previews.
+  `:exact` is the reference. `:cic` and `:ngp` place a cell by its centre only, which leaves holes
+  once the pixels are finer than the cells.
 
 Averaging:
 - `weighting = [:mass]`: the weight of the mean, `[:quantity]` or `[:quantity, unit]`, e.g.
@@ -990,7 +991,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis projection engine (Phase A3)
+#  Off-axis projection engine
 # -------------------------------------------------------------------------------------
 #  Self-contained off-axis path so the axis-aligned engine above stays untouched.
 #  Reuses the same per-variable value/weight semantics (getvar), the same mode
@@ -1060,10 +1061,10 @@ function projection_offaxis(dataobject, selected_vars, units, lmax_projected, re
     σ_want = [v for v in selected_vars if v in σcheck]
     σ_deps = isempty(σ_want) ? Symbol[] : unique(vcat((_SIGMA_TO_V[v] for v in σ_want)...))
     if !(binning in (:cic, :ngp, :overlap, :exact))
-        throw(ArgumentError("binning must be :cic, :ngp (fast preview), :overlap (accurate) or :exact (analytic), got :$binning"))
+        throw(ArgumentError("binning must be :overlap, :exact, :cic or :ngp, got :$binning"))
     end
 
-    # --- camera orientation (A1) ---------------------------------------------------
+    # --- camera orientation --------------------------------------------------------
     Lvec = nothing
     if direction === :faceon || direction === :edgeon || axis === :angmom || axis === :L
         # Orient on the cells that get drawn, as the particle path does: a `mask` of cold gas
@@ -1794,7 +1795,7 @@ coordinates and properly accounts for cell size, overlap, and area weighting.
 - `values::AbstractVector{Float64}`: Physical quantity values for each cell
 - `weights::AbstractVector{Float64}`: Weighting values for each cell (usually mass)
 - `level::Int`: AMR refinement level (determines cell size = boxlen/2^level)
-- `grid_extent::NTuple{4,Float64}`: (x_min, x_max, y_min, y_max) in physical units
+- `grid_extent::NTuple{4,Float64}`: `(x_min, x_max, y_min, y_max)` in physical units
 - `grid_resolution::NTuple{2,Int}`: (nx, ny) pixel dimensions of output grid
 - `boxlen::Float64`: Physical size of simulation domain
 - `data_extent::NTuple{4,Float64}`: how far the loaded data reach, at least `grid_extent`. The part of
@@ -1803,7 +1804,7 @@ coordinates and properly accounts for cell size, overlap, and area weighting.
 
 # Algorithm
 1. Transform 1-based grid indices to physical coordinates
-2. Calculate cell boundaries (center ± half_cell_size)
+2. Calculate cell boundaries (center ± half the cell size)
 3. Find overlapping grid pixels using geometric intersection
 4. Distribute cell value/weight proportionally to overlap area
 5. Handle boundary cases and ensure no gaps in coverage
@@ -1939,7 +1940,7 @@ end
 
 
 # =====================================================================================
-#  Off-axis CIC / NGP deposit  (Phase A2, used by the off-axis projection path)
+#  Off-axis CIC / NGP deposit
 # -------------------------------------------------------------------------------------
 #  Deposit already-rotated *physical* camera-plane cell centres (x_cam, y_cam) onto the
 #  pixel grid. Mirrors the (grid, weight_grid) accumulator contract of
@@ -1949,21 +1950,21 @@ end
 #  grid fold the outside fraction onto the edge pixel (the axis binner clamps likewise),
 #  so global conservation holds regardless of placement.
 #
-#  binning = :cic  bilinear 4-pixel stencil (fast preview; :overlap is the public default)
-#          = :ngp  nearest pixel (sharp, 1-pixel)
+#  binning = :cic  bilinear 4-pixel stencil
+#          = :ngp  nearest pixel, so a cell counts in one pixel only
 #
 #  Pixel ix (1-based) is centred at x_min + (ix-0.5)*pixel_size.  No level/cell-size is
-#  needed here: the deposit acts on cell centres; coverage of cells larger than a pixel
-#  is handled by the caller via adaptive supersampling + `block_sum_reduce` (A3).
+#  needed here: the deposit acts on cell centres.  The footprint kernels below cover all the
+#  pixels of a cell that is larger than a pixel.
 # =====================================================================================
 """
     deposit_rotated_cells_to_grid!(grid, weight_grid, x_cam, y_cam, values, weights, extent, res; kwargs...)
 
 Centre-only deposit kernel for off-axis projections (`binning=:cic`/`:ngp`): each rotated
 cell centre lands on its nearest pixel (`:ngp`) or is spread bilinearly over the 4
-surrounding pixels (`:cic`). Fast preview quality: cells wider than a pixel leave
-speckle/moiré; the footprint-aware kernels below fix that. Exactly weight-conserving.
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+surrounding pixels (`:cic`). Cells wider than a pixel leave holes and moiré; the footprint
+kernels below cover them. Exactly weight-conserving.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_to_grid!(grid::AbstractMatrix{Float64},
                                         weight_grid::AbstractMatrix{Float64},
@@ -2069,9 +2070,10 @@ end
 #  The accurate counterpart to the fast CIC/NGP centre deposit. Each AMR cell is an
 #  axis-aligned cube of side `cellsize[i]`; we split it into n³ regularly-spaced
 #  sub-points (n = ⌈cellsize/pixel⌉, capped at `nmax`), rotate each by the camera basis
-#  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  As n grows this converges
-#  to the exact projected cube-shadow footprint, so a coarse cell correctly covers the
-#  many pixels it spans, while a finest-level cell (n=1) reduces to the plain CIC deposit.
+#  (cam_right, cam_up) and CIC-deposit it carrying weight/n³.  So a coarse cell covers all the
+#  pixels it spans, while a cell smaller than a pixel (n=1) reduces to the plain CIC deposit.
+#  The CIC step softens the edge of a cell by about a pixel, for any n: a zoomed view differs from
+#  `:exact` by about 0.01 dex in a typical pixel.
 #  Conservative: the per-cell shares sum to 1, so Σ value·weight is preserved exactly.
 #
 #  Parallel: cells are split into contiguous chunks of similar work, each accumulated into a
@@ -2085,10 +2087,11 @@ Footprint deposit kernel for off-axis projections (`binning=:overlap`, the defau
 cube is split into `ns³` sub-points (`ns = ⌈cellsize/pixel⌉`, capped at `nmax`), every
 sub-point rotated into the camera frame and CIC-deposited with weight `1/ns³`; cells
 coarser than the cap deposit each sub-cube as a footprint-sized top-hat, so the camera
-plane tiles without holes at any viewing angle. Converges to the `:exact` kernel.
+plane tiles without holes at any viewing angle. Close to `:exact`, with cell edges softened by
+about one pixel.
 Per-cell contributions sum to exactly 1: the kernel is weight-conserving by construction.
 Threaded over contiguous cell chunks of similar work into per-thread grids (summed at the end).
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_overlap!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
         x_cam::AbstractVector, y_cam::AbstractVector, cellsize::AbstractVector,
@@ -2226,11 +2229,10 @@ end
 #  inside the grid, which is the normal case; only a footprint that runs off the grid takes the
 #  two-pass renormalisation over the in-grid pixels (see `inside` below).
 #
-#  Round-off note: Σ f − 1 does NOT grow with the number of pixels a cell covers (flat at a few
-#  eps from 4 to 26k pixels).  It grows with the cell's DISTANCE from the camera-plane origin,
-#  because the polygon clipping works in absolute coordinates and cancels.  Summed over a whole
-#  box this makes `:exact` slightly less bit-exact than `:overlap` (measured -225 eps against
-#  -0.5 eps on a 51.5M-cell snapshot), which is still 5e-14 and matters to no budget.
+#  Round-off note: a footprint is cut up in coordinates about the centre of its cell, so Σ f − 1
+#  stays at a few eps, however many pixels the cell covers and wherever it lies in the picture.
+#  In the coordinates of the picture the areas of the pieces cancel, the more the farther away the
+#  cell lies: a view with 5 pc pixels lost 1.6 parts in 10¹⁰ of its mass that way.
 #
 #  Degenerates correctly: ŵ ∥ a box axis ⇒ two axes become "walls" (|X_k| ≤ h) and the
 #  footprint is the axis-aligned square with L ≡ s ⇒ reproduces the exact area-overlap
@@ -2409,7 +2411,7 @@ cell covers, the line-of-sight **chord length** through the rotated cube is inte
 over the pixel area (polygon clipping against the six cube faces), i.e. the true column
 integral, the fidelity reference the other kernels are compared against. Sub-pixel
 cells fall back to a CIC 4-pixel stencil. Weight-conserving; threaded like `:overlap`.
-Internal; see the "Off-axis Projection: How It Works Internally" docs page.
+Internal; the off-axis tutorial compares the four kernels.
 """
 function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix{Float64},
         x_cam::AbstractVector, y_cam::AbstractVector, cellsize::AbstractVector,
@@ -2488,18 +2490,18 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                     continue
                 end
 
-                # precompute affine tmin/tmax coefficients and wall half-planes for this cell
+                # affine tmin/tmax coefficients and wall half-planes, in coordinates about the cell's centre
                 active = (cwabs[1] >= cthr, cwabs[2] >= cthr, cwabs[3] >= cthr)
-                k1 = _oa_axis_coef(a[1], b[1], c[1], h, xc, yc, active[1])
-                k2 = _oa_axis_coef(a[2], b[2], c[2], h, xc, yc, active[2])
-                k3 = _oa_axis_coef(a[3], b[3], c[3], h, xc, yc, active[3])
+                k1 = _oa_axis_coef(a[1], b[1], c[1], h, 0.0, 0.0, active[1])
+                k2 = _oa_axis_coef(a[2], b[2], c[2], h, 0.0, 0.0, active[2])
+                k3 = _oa_axis_coef(a[3], b[3], c[3], h, 0.0, 0.0, active[3])
                 qa    = (k1[1], k2[1], k3[1]); ra    = (k1[2], k2[2], k3[2])
                 pmina = (k1[3], k2[3], k3[3]); pmaxa = (k1[4], k2[4], k3[4])
                 nwall = 0
                 for k in 1:3
-                    if !active[k]   # wall: |a_k(x-xc)+b_k(y-yc)| ≤ h → two half-planes
-                        nwall += 1; wAs[nwall] = -a[k]; wBs[nwall] = -b[k]; wCs[nwall] = h + a[k]*xc + b[k]*yc
-                        nwall += 1; wAs[nwall] =  a[k]; wBs[nwall] =  b[k]; wCs[nwall] = h - a[k]*xc - b[k]*yc
+                    if !active[k]   # wall: |a_k·x + b_k·y| ≤ h → two half-planes
+                        nwall += 1; wAs[nwall] = -a[k]; wBs[nwall] = -b[k]; wCs[nwall] = h
+                        nwall += 1; wAs[nwall] =  a[k]; wBs[nwall] =  b[k]; wCs[nwall] = h
                     end
                 end
                 wallA = (wAs[1],wAs[2],wAs[3],wAs[4]); wallB = (wBs[1],wBs[2],wBs[3],wBs[4]); wallC = (wCs[1],wCs[2],wCs[3],wCs[4])
@@ -2509,6 +2511,7 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 ix1 = clamp(floor(Int, (xc + radx - x_min)*inv_px) + 1, 1, nx)
                 iy0 = clamp(floor(Int, (yc - rady - y_min)*inv_py) + 1, 1, ny)
                 iy1 = clamp(floor(Int, (yc + rady - y_min)*inv_py) + 1, 1, ny)
+                left = x_min - xc; bottom = y_min - yc      # of the picture, seen from the cell
 
                 # footprint fully inside the grid ⇒ Σ∫∫L = s³ exactly ⇒ single pass with
                 # invT = 1/s³ (skip renorm).  Otherwise two-pass renorm over in-grid pixels.
@@ -2519,9 +2522,9 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 else
                     T = 0.0
                     for ix in ix0:ix1
-                        pxl = x_min + (ix-1)*pxx; pxr = pxl + pxx
+                        pxl = left + (ix-1)*pxx; pxr = pxl + pxx
                         for iy in iy0:iy1
-                            pyl = y_min + (iy-1)*pxy; pyr = pyl + pxy
+                            pyl = bottom + (iy-1)*pxy; pyr = pyl + pxy
                             T += _oa_pixel_integral!(pxl, pxr, pyl, pyr, active, qa, ra, pmina, pmaxa,
                                                      wallA, wallB, wallC, nwall, PX, PY, PN, LA, LB)
                         end
@@ -2531,9 +2534,9 @@ function deposit_rotated_cells_exact!(grid::Matrix{Float64}, weight_grid::Matrix
                 end
                 # deposit normalised shares (Σ f = 1 ⇒ exact conservation)
                 for ix in ix0:ix1
-                    pxl = x_min + (ix-1)*pxx; pxr = pxl + pxx
+                    pxl = left + (ix-1)*pxx; pxr = pxl + pxx
                     for iy in iy0:iy1
-                        pyl = y_min + (iy-1)*pxy; pyr = pyl + pxy
+                        pyl = bottom + (iy-1)*pxy; pyr = pyl + pxy
                         vol = _oa_pixel_integral!(pxl, pxr, pyl, pyr, active, qa, ra, pmina, pmaxa,
                                                   wallA, wallB, wallC, nwall, PX, PY, PN, LA, LB)
                         if vol > 0.0

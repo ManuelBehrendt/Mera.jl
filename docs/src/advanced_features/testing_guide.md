@@ -40,9 +40,9 @@ Modes 2 and 3 are the same command: the suite runs the tests of the data it find
 the maintainer's research simulations run only when their folder (`RAMSES/` under the data root)
 is there, so with the public simulations alone they skip themselves.
 
-Measured in December 2026 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 6500 tests in six
-minutes (on GitHub Actions 7 to 16 minutes), mode 2 about 8600 tests in ten minutes, each with one
-thread. Mode 3 runs about 13600 tests in 17 minutes with four threads.
+Measured for Mera 1.13.0 on an Apple M2 Pro with Julia 1.13: mode 1 runs about 7300 tests in six
+minutes (on GitHub Actions 10 to 25 minutes), mode 2 about 9400 tests in eleven minutes, each with one
+thread. Mode 3 runs about 14400 tests in 18 minutes with four threads.
 
 When no data is found, or `MERA_SMOKE_ONLY=1` is set, the data-backed files are skipped cleanly, so
 `Pkg.test("Mera")` passes for contributors without data too.
@@ -92,7 +92,7 @@ them from the namelists, is in
 
 | block | what it proves | data needed |
 |---|---|---|
-| **always run** | package hygiene (Aqua), unit scales and CODATA anchors, the type system, analytic oracles (conservation on- and off-axis, weighted statistics, structure finders, region volumes, covering grid), value-space filtering, the configuration and IO layer, the reader registry, that every `julia` block in `docs/src` parses, and, when `RAMSES-PUBLIC` is present, the public-fixture oracles and RAMSES's reference solutions | none, or the public simulations |
+| **always run** | package hygiene (Aqua), unit scales and CODATA anchors, the type system, analytic oracles (conservation on- and off-axis, weighted statistics, structure finders, region volumes, covering grid), value-space filtering, the configuration and IO layer, the reader registry, the `julia` blocks in `docs/src` (their syntax, Mera's functions and keywords in them, and the `using` lines they need), the names, formulas and tables in the pages and help texts, and, when `RAMSES-PUBLIC` is present, the public-fixture oracles and RAMSES's reference solutions | none, or the public simulations |
 | **data-backed** | the same code paths on the maintainer's research runs: readers, derived quantities, projections, regions, conservation, clump analysis, VTK export, save and load | `MERA_TEST_DATA`, and `MERA_SMOKE_ONLY` not set |
 
 On the `multicode` branch, further always-run files cover the readers for other simulation codes.
@@ -142,7 +142,7 @@ The main workflows in `.github/workflows/`:
 |---|---|---|
 | `CI.yml` | push and pull request to `master` and `multicode`, weekly, and by hand | the data-free block (`MERA_SMOKE_ONLY=1`) on Julia 1.10, 1.11, 1.12 and 1.13, each on Ubuntu, macOS and Windows. On a push or a pull request macOS runs only 1.10 and 1.13, because GitHub is short of Macs. The weekly and manual runs test all twelve combinations. Uploads the `ci-smoke` coverage from the 1.12 Ubuntu job |
 | `fixtures.yml` | push and pull request to `master` and `multicode`, weekly, and by hand | downloads the public simulations and runs every test they back, including their oracles and every check on [Checking Mera's Claims](../checking_claims.md). The weekly and manual runs include the largest simulation |
-| `documentation.yml` | push, pull request, tags | builds this site and deploys it to <https://manuelbehrendt.github.io/Mera.jl>. Deploys run one at a time, so pushing `master` and `multicode` together is safe |
+| `documentation.yml` | push, pull request, tags | builds this site, stops when a link leads to a page or a heading that does not exist or when a picture is missing (`docs/check_links.jl`), and deploys the site to <https://manuelbehrendt.github.io/Mera.jl>. Deploys run one at a time, so pushing `master` and `multicode` together is safe |
 | `CompatHelper.yml` | daily | opens pull requests that raise the `[compat]` bounds in `Project.toml` |
 | `rerun-cancelled.yml` | after a failed CI run, hourly, and by hand | starts CI jobs again that GitHub cancelled because no Mac was free, at most ten times. A run with a failed test is left alone |
 | `TagBot.yml` | registry comment | creates the GitHub release and tag once a version is registered |
@@ -184,8 +184,8 @@ raises is left unchanged, so a failed run is safe to repeat.
 `scripts/run_coverage_with_notebooks.sh` adds the notebooks to the coverage: it runs the unit suite
 with coverage, then executes every notebook with a coverage kernel that records only this
 repository's source. With `UPLOAD=1` it uploads the suite alone under the `local-full` flag and
-the combined result under `local-full-notebooks`. Measured on 2026-12-27: the data-free tests cover 68.2%
-of the lines and the whole suite 94.6%. The notebooks add about one percentage point.
+the combined result under `local-full-notebooks`. Measured for Mera 1.13.0: the data-free tests cover 70.6%
+of the lines and the whole suite 94.8%. The notebooks add about one percentage point.
 
 Its settings are `NOTEBOOK_DIR` (default `.../Mera-Docs/version_1.1`), `COV_KERNEL` (default
 `mera-docs-1.13-cov-mera`) and `UPLOAD`. The script stops at once if the kernel does not pass

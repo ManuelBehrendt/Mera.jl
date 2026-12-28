@@ -174,7 +174,8 @@ are the reference.
 [GitMCP](https://gitmcp.io) does a similar job to Context7 with no account and no indexing: it
 reads Mera's `llms.txt` and searches the documentation and the code straight from the GitHub
 repository, so it is always current. Use it if Context7 is not available to you, or as a second
-source.
+source. It is run by others, and it did not answer when we last tried it (28 December 2026). In that
+case [give your assistant the grounding file](#Give-a-chat-the-grounding-file).
 
 ```bash
 claude mcp add --transport http mera-docs https://gitmcp.io/ManuelBehrendt/Mera.jl     # Claude Code

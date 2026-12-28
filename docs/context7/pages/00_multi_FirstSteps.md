@@ -17,7 +17,7 @@ This notebook introduces the essential concepts and workflow for inspecting, loa
 ## Getting Started
 
 ### Package Import and Setup
-Start by importing the Mera package. Mera.jl provides a comprehensive interface for RAMSES data analysis, supporting hydro, gravity, particle, and clump data types.
+Start by importing the Mera package. Mera.jl provides a comprehensive interface for RAMSES data analysis, supporting hydro, gravity, particle, clump, sink and radiative-transfer data.
 
 ```julia
 using Mera
@@ -298,11 +298,11 @@ time_myr = sim_time * scale.Myr                       # Time to Megayears
 
 ### Configuration and File Access
 ```julia
-# RAMSES configuration access
-namelist_info = namelist(info)                         # Namelist parameters
-make_info = makefile(info)                             # Compilation info
-timer_info = timerfile(info)                           # Performance data
-patch_info = patchfile(info)                           # AMR patch info
+# Print the files that RAMSES stores with an output
+namelist(info)                                         # Namelist parameters
+makefile(info)                                         # Makefile of the code that ran
+timerfile(info)                                        # Time that RAMSES spent in each part
+patchfile(info)                                        # Changes to the RAMSES source code
 ```
 
 ### Memory Management
@@ -336,8 +336,7 @@ Here are some common issues and how to resolve them:
    - Use absolute or correct relative paths.
    - Check file permissions if access is denied.
 4. **Version Mismatches**
-   - Ensure your Mera version matches your RAMSES version.
-   - Update packages as needed with `Pkg.update()`.
+   - Mera reads old and new RAMSES formats. If a run of a very recent RAMSES version fails, update Mera with `Pkg.update("Mera")`.
 
 ### Best Practices and Navigation Tips
 

@@ -324,25 +324,25 @@ which take precedence over the file and keep secrets off disk. The legacy `email
 See [`mera_config`](@ref).
 
 Output Capture (optional):
-- capture_output: Can be a Cmd, Function, or String to capture terminal/function output
+- `capture_output`: a command, a function or a text whose output is captured
 - The captured output will be appended to your message
 
 File Attachments (optional):
-- image_path: Single image file to attach
-- attachments: Vector of file paths to attach (multiple files)
-- attachment_folder: Path to folder - all image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
-- file_pattern: Regular expression for the files of attachment_folder, if you want others than the images
-- max_attachments: Maximum number of files to attach when using attachment_folder (default: 10)
- - max_file_size: Maximum file size in bytes for non-image attachments (default: 25_000_000 ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits, typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
+- `image_path`: Single image file to attach
+- `attachments`: Vector of file paths to attach (multiple files)
+- `attachment_folder`: Path to a folder, all its image files (.png, .jpg, .jpeg, .gif, .svg) will be attached
+- `file_pattern`: Regular expression for the files of `attachment_folder`, if you want others than the images
+- `max_attachments`: Maximum number of files to attach when using `attachment_folder` (default: 10)
+- `max_file_size`: Maximum file size in bytes for non-image attachments (default: `25_000_000` ≈ 25 MB). Files larger than this are skipped with an explanatory warning (Zulip itself may enforce stricter limits, typical defaults are 25–50 MB). For images a stricter 1 MB optimization target is applied automatically to keep uploads fast and reliable; large images are resized down to <=1024px on the longest side.
 
 Time Tracking (optional):
-- start_time: Start time for execution tracking (use time() or now())
-- include_timing: Boolean to include automatic timing information (default: false)
-- timing_details: Include the memory allocated, the GC time and the GC pauses of this session
+- `start_time`: Start time for execution tracking (use `time()` or `now()`)
+- `include_timing`: Boolean to include automatic timing information (default: false)
+- `timing_details`: Include the memory allocated, the GC time and the GC pauses of this session
 
 Exception Handling (optional):
-- exception_context: Exception object to include stack trace and error details
-- include_stacktrace: Boolean to include full stack trace (default: true when exception_context provided)
+- `exception_context`: Exception object to include stack trace and error details
+- `include_stacktrace`: Boolean to include the full stack trace (default: true, when `exception_context` is given)
 
 ```julia
 julia> notifyme()
@@ -785,12 +785,12 @@ Convenience function for common research workflows where you want to share
 multiple files (plots, data, results) at once.
 
 **Parameters:**
-- msg: Message to send
-- source: Folder with the files to attach, or a list of files
-- file_pattern: Regular expression for the files of the folder (default: images only)
-- max_files: Maximum number of files of the folder to attach, the newest ones (default: 10)
-- zulip_channel: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
-- zulip_topic: Zulip topic name (default: "Analysis Results")
+- `msg`: Message to send
+- `source`: Folder with the files to attach, or a list of files
+- `file_pattern`: Regular expression for the files of the folder (default: images only)
+- `max_files`: Maximum number of files of the folder to attach, the newest ones (default: 10)
+- `zulip_channel`: Zulip channel/stream name (default: `channel` of `~/.mera.toml`, else "results")
+- `zulip_topic`: Zulip topic name (default: "Analysis Results")
 
 **Examples:**
 ```julia
@@ -856,9 +856,9 @@ julia> notifyme(msg="Memory status:", capture_output=cmd)
 ```
 
 **Cross-platform compatibility:**
-- **macOS**: Uses vm_stat, memory_pressure, df, sysctl
-- **Linux**: Uses free, df, /proc/meminfo, /proc/cpuinfo  
-- **Windows**: Uses wmic, systeminfo commands
+- **macOS**: `vm_stat`, `memory_pressure`, `df`, `sysctl`
+- **Linux**: `free`, `df`, `/proc/meminfo`, `/proc/cpuinfo`
+- **Windows**: `wmic`, `systeminfo`
 """
 function get_system_info_command()
     if Sys.iswindows()
@@ -886,9 +886,9 @@ julia> notifyme(msg="Memory status:", capture_output=cmd)  # Use judiciously
 ```
 
 **Platform-specific commands:**
-- **macOS**: vm_stat + memory_pressure (native Darwin tools)
-- **Linux**: free + /proc/meminfo (standard Linux memory tools)
-- **Windows**: wmic memory queries (Windows Management Interface)
+- **macOS**: `vm_stat` and `memory_pressure`
+- **Linux**: `free` and `/proc/meminfo`
+- **Windows**: `wmic` (Windows Management Interface)
 """
 function get_memory_info_command()
     if Sys.iswindows()
@@ -989,11 +989,11 @@ Convenience function that automatically tracks execution time of a code block
 and sends a notification with timing details.
 
 **Parameters:**
-- task_name: Description of the task being timed
-- code_block: Function or code to execute and time
-- zulip_channel: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
-- zulip_topic: Zulip topic for notification (default: "Execution Times")
-- include_details: Include detailed performance metrics (default: false)
+- `task_name`: Description of the task being timed
+- `code_block`: Function or code to execute and time
+- `zulip_channel`: Zulip channel for notification (default: `channel` of `~/.mera.toml`, else "timing")
+- `zulip_topic`: Zulip topic for notification (default: "Execution Times")
+- `include_details`: Include detailed performance metrics (default: false)
 
 **Examples:**
 ```julia
@@ -1059,14 +1059,14 @@ Creates a progress tracker that automatically sends notifications at specified
 time intervals or progress milestones.
 
 **Parameters:**
-- total_items: Total number of items to process
-- time_interval: Send notification every N seconds (default: 300 = 5 minutes)
-- progress_interval: Send notification every N% progress (default: 10%)
-- task_name: Name of the task for notifications
-- zulip_channel: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
-- zulip_topic: Zulip topic (default: "Task Progress")
+- `total_items`: Total number of items to process
+- `time_interval`: Send notification every N seconds (default: 300 = 5 minutes)
+- `progress_interval`: Send notification every N% progress (default: 10%)
+- `task_name`: Name of the task for notifications
+- `zulip_channel`: Zulip channel (default: `channel` of `~/.mera.toml`, else "progress")
+- `zulip_topic`: Zulip topic (default: "Task Progress")
 
-**Returns:** ProgressTracker object with update!() method
+**Returns:** a `Dict` with the state of the work, for `update_progress!` and `complete_progress!`
 
 **Examples:**
 ```julia
@@ -1110,9 +1110,9 @@ end
 ### Update progress tracker and send notifications if thresholds are met
 
 **Parameters:**
-- tracker: Progress tracker created by create_progress_tracker()
-- current_item: Current item number being processed
-- custom_message: Optional custom message for this update
+- `tracker`: Progress tracker made by `create_progress_tracker()`
+- `current_item`: Current item number being processed
+- `custom_message`: Optional custom message for this update
 
 **Examples:**
 ```julia
@@ -1194,9 +1194,9 @@ end
 ### Send final completion notification for progress tracker
 
 **Parameters:**
-- tracker: Progress tracker to complete
-- final_message: Optional final message
-- include_summary: Include full execution summary (default: true)
+- `tracker`: Progress tracker to complete
+- `final_message`: Optional final message
+- `include_summary`: Include full execution summary (default: true)
 
 **Examples:**
 ```julia
@@ -1236,11 +1236,11 @@ end
 Wraps risky code with automatic exception notification including full context.
 
 **Parameters:**
-- code_block: Function to execute with exception handling
-- task_description: Description of what the code is doing
-- zulip_channel: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
-- zulip_topic: Topic for error notifications (default: "Exception Reports")
-- include_context: Include system context in error report (default: true)
+- `code_block`: Function to execute with exception handling
+- `task_description`: Description of what the code is doing
+- `zulip_channel`: Channel for error notifications (default: `channel` of `~/.mera.toml`, else "errors")
+- `zulip_topic`: Topic for error notifications (default: "Exception Reports")
+- `include_context`: Include system context in error report (default: true)
 
 **Examples:**
 ```julia

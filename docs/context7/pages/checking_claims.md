@@ -25,14 +25,14 @@ checklist.
 | step | what |
 |---|---|
 | 1 | install Mera and run the tests without data ([section 1](#1.-Install-and-run-the-tests)) |
-| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 8 minutes on a laptop) |
+| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 11 minutes on a laptop) |
 | 3 | read section 2 and try the checks you want to see for yourself |
 
 | checklist item | where |
 |---|---|
 | Repository, License | [github.com/ManuelBehrendt/Mera.jl](https://github.com/ManuelBehrendt/Mera.jl), MIT ([LICENSE](https://github.com/ManuelBehrendt/Mera.jl/blob/master/LICENSE)) |
 | Contribution and authorship | one author; contributors are named in the paper's acknowledgements and in the [git history](https://github.com/ManuelBehrendt/Mera.jl/commits/master) |
-| Substantial scholarly effort | developed since 2018, about 2500 commits, about 56 000 lines of Julia, about 75 documentation pages; used in three refereed papers and seven theses (see the paper) |
+| Substantial scholarly effort | developed since 2018, about 2800 commits, about 52 000 lines of Julia and 35 000 lines of tests, about 100 documentation pages; used in three refereed papers and seven theses (see the paper) |
 | Data sharing | the fifteen test simulations are public ([The Test Simulations](test_simulations.md)), with the RAMSES namelists that made them in [`testdata/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/testdata) |
 | Reproducibility | this page; the [Gallery](gallery.md) recipes pin their environments; every saved result gets a record of where it came from (section 2.12) |
 | Human and animal research | does not apply |

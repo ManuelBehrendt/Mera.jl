@@ -31,7 +31,7 @@ companion notebook `03_subregion_profiles_and_dynamics.ipynb`.
 **Reading convention.** Longer code cells are cut in two by a banner line:
 
 ```
-# ── figure code from here: panels, overlays, colorbars — no new Mera concepts ──
+# ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 ```
 
 Everything above the banner is the Mera part. Everything below it is Makie
@@ -88,7 +88,7 @@ println("box            : ", round(grav.boxlen * kpc, sigdigits=4),
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 gravity cells  : 4879946   columns: (:level, :cx, :cy, :cz, :epot, :ax, :ay, :az)
 gas cells      : 4879946
 box            : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
@@ -99,14 +99,14 @@ box            : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
 calls below are errors, not zeros:
 
 ```julia
-msum(subregion(grav, sphere(10.)), :Msol)     # MethodError — no method for GravDataType
-getvar(subregion(grav, sphere(10.)), :mass)   # "Variable :mass not found in gravity data"
+msum(subregion(grav, sphere(10.)), :Msol)     # MethodError: no method for GravDataType
+getvar(subregion(grav, sphere(10.)), :mass)   # error: "Variable :mass is not in the gravity data. ..."
 ```
 
 The second message suggests the way out: `getvar` accepts a `hydro_data=`
 keyword, so gravity and hydro quantities can be requested from one object when
 the two cover the same cells. On this page we keep the datasets separate and
-let the *region* be what they share, the same `Sphere` value applied to the
+let the *region* be what they share, the same `sphere` value applied to the
 gas and to the field.
 
 First, what the field looks like. `projection` has a two-object form,
@@ -120,7 +120,7 @@ along the line of sight.
 # The one Mera-relevant definition is `aproj` at the bottom: the projection
 # defaults every force map reuses.
 # ─────────────────────────────────────────────────────────────────────
-const ALIM = (-8.6, -6.2)   # log10 |a| [cm/s²] — one colour scale for every force map
+const ALIM = (-8.6, -6.2)   # log10 |a| [cm/s²], one colour scale for every force map
 
 function show_a!(ax, p; decorate=false)
     m  = p.maps[:a_magnitude]
@@ -159,13 +159,13 @@ pa_edge = aproj(gas, grav; direction=:x)    # edge-on
 
 # ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 fig = Figure(size=(1000, 460))
-axf = Axis(fig[1, 1], title="face-on — |a| of the total potential",
+axf = Axis(fig[1, 1], title="face-on: |a| of the total potential",
            xlabel="x − x꜀ [kpc]", ylabel="y − y꜀ [kpc]")
 show_a!(axf, pa_face; decorate=true)
 arc!(axf, Point2f(0, 0), 10., 0, 2π; color=:cyan, linewidth=1.5, linestyle=:dash)
 text!(axf, 7.4, 7.4; text="sphere(10)", color=:cyan, fontsize=11)
 
-axe = Axis(fig[1, 2], title="edge-on — |a| stays high well off the plane",
+axe = Axis(fig[1, 2], title="edge-on: |a| stays high well off the plane",
            xlabel="y − y꜀ [kpc]", ylabel="z − z꜀ [kpc]")
 show_a!(axe, pa_edge; decorate=true)
 arc!(axe, Point2f(0, 0), 10., 0, 2π; color=:cyan, linewidth=1.5, linestyle=:dash)
@@ -479,7 +479,7 @@ show_a!(ax1, pa_face)
 limits!(ax1, -14, 14, -14, 14)
 scalebar!(ax1, -12, -12.5, 5)
 
-ax2 = Axis(fig[1, 2], title="cylinder(12, 2) \\ sphere(3) — split boundary",
+ax2 = Axis(fig[1, 2], title="cylinder(12, 2) \\ sphere(3), split boundary",
            xlabel="x − x꜀ [kpc]")
 show_a!(ax2, p_ring)
 limits!(ax2, -14, 14, -14, 14)
@@ -549,10 +549,10 @@ value-type slab : 2304.0 kpc³ (split)
 analytic 24×24×4: 2304 kpc³   dev = -1.9984014443252818e-15
 ```
 
-The axis-aligned `Cuboid` is the one shape whose fractions are computed
-analytically rather than sampled, a per-axis overlap product, so its split
-volume matches the exact slab to machine precision, while the whole-cell
-version carries a rim of boundary cells it never asked for.
+A `cuboid` is cut exactly: the fraction of a cell is the product of its three
+overlaps, along x, y and z. So the split volume matches the exact slab to
+machine precision, while the whole-cell version carries a rim of boundary
+cells it never asked for.
 
 ## 8. Practical Guidance
 
@@ -587,7 +587,8 @@ the simulation was run at.
   apply, and a region's payload is its **volume**. Everything else about
   regions, value types, `:fraction` splitting, `∩ ∪ \ !`, `@region`, tilted
   axes, `inverse`, behaves exactly as on the hydro side.
-- Split volumes match analytic volumes to the sub-sampling limit; whole-cell
+- Split volumes match the analytic ones, a box exactly and a sphere to a few
+  parts in $10^8$; whole-cell
   cuts over-count and centre tests have no guaranteed sign (§2).
 - Average fields **by volume**, never by cell count (§3), and give `getvar` the
   same `center` you gave the region (§4), both mistakes return numbers rather

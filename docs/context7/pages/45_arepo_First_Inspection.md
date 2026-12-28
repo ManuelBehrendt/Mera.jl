@@ -126,7 +126,7 @@ Mera has to **deposit** it, and you choose how. The choice is visible, not cosme
 
 ```julia
 for w in (:mass, :sph, :voronoi)
-    pr = projection(gas, :sd, :Msol_pc2; direction=:z, res=192, weighting=w,
+    pr = projection(gas, :sd, :Msol_pc2; direction=:z, pxsize=[0.2, :Mpc], weighting=w,
                     verbose=false, show_progress=false)
     m  = pr.maps[:sd]
     println(rpad(string(w), 9), "  filled pixels: ",
@@ -152,7 +152,7 @@ approximate with it, so it belongs on intensive quantities such as temperature i
 ```julia
 using Statistics
 
-proj = projection(gas, :sd, :Msol_pc2; direction=:z, res=512, weighting=:sph);
+proj = projection(gas, :sd, :Msol_pc2; direction=:z, pxsize=[0.08, :Mpc], weighting=:sph);
 L = log10.(proj.maps[:sd]);
 lo, hi = quantile(vec(L), 0.90), quantile(vec(L), 0.999)
 

@@ -25,7 +25,7 @@ they also work on `MERA` files of any age (see *Backward compatibility* below).
 
 ## Test simulation and reference
 
-The example below uses the public **yt project sample** output `output_00080`
+The example below uses the public **yt project sample** output `output_00080`,
 a cosmological zoom simulation (gas, dark matter and stars), provided by the
 yt project (Turk et al. 2011, *yt: A Multi-code Analysis Toolkit for
 Astrophysical Simulation Data*, ApJS 192, 9). It is **not**
@@ -67,7 +67,7 @@ iscosmological(info), redshift(info)
 
 ## Full cosmological state: `cosmology`
 
-`cosmology(info)` returns a `NamedTuple` with the complete state of the snapshot
+`cosmology(info)` returns a `NamedTuple` with the complete state of the snapshot:
 redshift, scale factor, the density parameters, and derived quantities:
 Hubble time, age of the universe, lookback time and the critical density
 `ρ_crit = 3H(z)²/8πG`. Everything is computed from the stored info fields.

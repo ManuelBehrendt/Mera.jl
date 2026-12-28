@@ -39,7 +39,7 @@ grav = getgravity(info, [:epot, :ax])                 # Multiple variables
 grav = getgravity(info, :epot)                        # Single variable
 
 # Common gravity variable names and numbers
-# :varn1 or :cpu  → CPU number (= -1)
+# :cpu or :varn1  → Number of the file that holds the cell
 # :var1 or :epot  → Gravitational potential field (φ)
 # :var2 or :ax    → X-acceleration component
 # :var3 or :ay    → Y-acceleration component
@@ -123,8 +123,8 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T13:59:16.070
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T22:17:17.554
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -155,7 +155,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -177,7 +177,7 @@ Mera provides access to gravitational field components through predefined variab
 
 | Variable | Symbol Format | Number Format | Description |
 |----------|---------------|---------------|-------------|
-| CPU Number | `:cpu` | `:varn1` | Processor identification (= -1) |
+| File number | `:cpu` | `:varn1` | Number of the file that holds the cell, one per process |
 | Gravitational Potential | `:epot` | `:var1` | Gravitational potential field |
 | X-Acceleration | `:ax` | `:var2` | Acceleration component in x-direction |
 | Y-Acceleration | `:ay` | `:var3` | Acceleration component in y-direction |
@@ -186,7 +186,6 @@ Mera provides access to gravitational field components through predefined variab
 **Key Features:**
 - Variable order is flexible in function calls
 - Both symbolic (`:epot`) and numeric (`:var1`) formats supported
-- Future updates will support descriptor file variable names
 - Consistent naming across all Mera gravity functions
 - Direct access to potential and acceleration components
 
@@ -199,7 +198,7 @@ grav = getgravity(info);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T13:59:19.892
+[Mera]: Get gravity data: 2026-12-27T22:17:21.005
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -211,12 +210,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:17 (26.98 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:14 (22.04 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 4 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.461 seconds
+✓ Table created in 1.83 seconds
 Memory used for data table :1.6880627572536469 GB
 -------------------------------------------------------
 ```
@@ -264,7 +263,7 @@ grav_a = getgravity(info, vars=[:epot, :ax]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T13:59:40.531
+[Mera]: Get gravity data: 2026-12-27T22:17:37.635
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -276,12 +275,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.93 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 1.95 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.918 seconds
+✓ Table created in 1.704 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -293,7 +292,7 @@ grav_a = getgravity(info, vars=[:var1, :var2]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T13:59:59.106
+[Mera]: Get gravity data: 2026-12-27T22:17:40.609
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -305,12 +304,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.83 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.13 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.822 seconds
+✓ Table created in 1.676 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -322,7 +321,7 @@ grav_a = getgravity(info, [:epot, :ax]);
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:17.540
+[Mera]: Get gravity data: 2026-12-27T22:17:43.019
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2) = (:epot, :ax)
 domain:
@@ -334,12 +333,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (25.60 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.99 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 2 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.692 seconds
+✓ Table created in 1.638 seconds
 Memory used for data table :1.2660471182316542 GB
 -------------------------------------------------------
 ```
@@ -387,7 +386,7 @@ grav_c = getgravity(info, :ax );
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:35.867
+[Mera]: Get gravity data: 2026-12-27T22:17:45.534
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(2,) = (:ax,)
 domain:
@@ -399,12 +398,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:11 (18.53 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.41 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 1 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 2.015 seconds
+✓ Table created in 1.744 seconds
 Memory used for data table :1.0550392987206578 GB
 -------------------------------------------------------
 ```
@@ -475,7 +474,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:50.042
+[Mera]: Get gravity data: 2026-12-27T22:17:48.446
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -484,15 +483,15 @@ ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 499
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:06 (10.20 ms/it)
+   📍 Spatial filtering active: 141 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 4 variables
 Creating Table from 1233232 cells with max 4 threads...
-✓ Table created in 0.059 seconds
+✓ Table created in 0.047 seconds
 Memory used for data table :75.27139282226562 MB
 -------------------------------------------------------
 ```
@@ -526,7 +525,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:57.076
+[Mera]: Get gravity data: 2026-12-27T22:17:48.899
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -536,15 +535,15 @@ ymin::ymax: 0.2 :: 0.8  	==> 9.6 [kpc] :: 38.4 [kpc]
 zmin::zmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 499
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.37 ms/it)
+   📍 Spatial filtering active: 141 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1233232 cells, 4 variables
 Creating Table from 1233232 cells with max 4 threads...
-✓ Table created in 0.047 seconds
+✓ Table created in 0.041 seconds
 Memory used for data table :75.27139282226562 MB
 -------------------------------------------------------
 ```
@@ -570,7 +569,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:57.428
+[Mera]: Get gravity data: 2026-12-27T22:17:49.261
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 domain:
@@ -579,15 +578,15 @@ ymin::ymax: 0.0416667 :: 0.4583333  	==> 2.0 [kpc] :: 22.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 92
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
+   📍 Spatial filtering active: 548 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 229992 cells, 4 variables
 Creating Table from 229992 cells with max 4 threads...
-✓ Table created in 0.009 seconds
+✓ Table created in 0.007 seconds
 Memory used for data table :14.038482666015625 MB
 -------------------------------------------------------
 ```
@@ -659,7 +658,7 @@ erg_K	= 1.9885499720830952e42
 J_K	= 1.988549972083095e35
 erg_cm3_K	= 6.76838218451376e-23
 J_m3_K	= 6.76838218451376e-24
-kB_per_particle	= 1.380649e-16
+kB_per_particle	= 7.24297051603992e15
 J_s	= 4.023715412864333e63
 g_cm2_s	= 4.023715412864333e70
 kg_m2_s	= 4.023715412864333e63
@@ -684,7 +683,7 @@ Jy	= 8.98081650805659e35
 mJy	= 8.980816508056591e38
 microJy	= 8.98081650805659e41
 atoms_cm2	= 1.2581352511025663e23
-NH_cm2	= 1.2581352511025663e23
+NH_cm2	= 9.561827908379504e22
 cm_s2	= 1.3935734353956443e-8
 m_s2	= 1.3935734353956443e-10
 km_s2	= 1.3935734353956443e-13
@@ -735,6 +734,28 @@ r_sphere	= 3.085677581282e21
 dimensionless	= 1.0
 rad	= 1.0
 deg	= 57.29577951308232
+kg	= 1.9885499720830952e39
+kg_m3	= 6.768382184513761e-20
+kg_m2	= 2.0885045168302603
+m_3	= 3.403677191689368e-59
+m2_s	= 2.0234419397815337e24
+m2_s2	= 4.30011830747048e9
+Pa	= 2.910484414358466e-10
+J	= 8.551000140274429e48
+J_m3	= 2.910484414358466e-10
+J_kg_K	= 0.0001
+N	= 2.7711904160517515e29
+W	= 1.8172160775884044e34
+cm2_s	= 2.023441939781534e28
+cm2_s2	= 4.30011830747048e13
+erg_cm3	= 2.910484414358466e-9
+s_1	= 2.125150330695801e-15
+cm_2_s_1	= 2.231971097991615e-58
+m_2_s_1	= 2.2319710979916152e-54
+cm_3_s_1	= 7.233325709500416e-80
+m_3_s_1	= 7.233325709500416e-74
+cm_6	= 1.158501842522642e-129
+m_6	= 1.1585018425226422e-117
 ```
 
 **Center-Relative with Physical Units:** Combine center-relative positioning with physical unit specifications for precise gravitational field analysis:
@@ -749,7 +770,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:57.661
+[Mera]: Get gravity data: 2026-12-27T22:17:49.438
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -759,15 +780,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.026 seconds
+✓ Table created in 0.022 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -799,7 +820,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:57.910
+[Mera]: Get gravity data: 2026-12-27T22:17:49.592
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -809,15 +830,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.22 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.021 seconds
+✓ Table created in 0.026 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -832,7 +853,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:58.129
+[Mera]: Get gravity data: 2026-12-27T22:17:49.704
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -842,15 +863,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.19 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.026 seconds
+✓ Table created in 0.023 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```
@@ -867,7 +888,7 @@ grav = getgravity(info, lmax=8,
 ```
 
 ```
-[Mera]: Get gravity data: 2026-12-26T14:00:58.400
+[Mera]: Get gravity data: 2026-12-27T22:17:49.866
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4) = (:epot, :ax, :ay, :az)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -877,15 +898,15 @@ ymin::ymax: 0.1666667 :: 0.8333333  	==> 8.0 [kpc] :: 40.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 640
-   Files to be processed: 640
+   Files to be processed: 449
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.22 ms/it)
+   📍 Spatial filtering active: 191 files skipped
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 650848 cells, 4 variables
 Creating Table from 650848 cells with max 4 threads...
-✓ Table created in 0.026 seconds
+✓ Table created in 0.028 seconds
 Memory used for data table :39.725494384765625 MB
 -------------------------------------------------------
 ```

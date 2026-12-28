@@ -4,17 +4,17 @@
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `06_hydro_Projection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/06_hydro_Projection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-This tutorial demonstrates advanced projection techniques for hydrodynamical simulation data using MERA.jl. Learn how to create 2D projections from 3D data, handle different coordinate systems, and visualize complex astrophysical datasets.
+This tutorial demonstrates advanced projection techniques for hydrodynamical simulation data using Mera.jl. Learn how to create 2D projections from 3D data, handle different coordinate systems, and visualize complex astrophysical datasets.
 
 ## Quick Reference
 
 ### Essential Functions
 ```julia
-# Basic projection
-projection(data, :variable, :unit)
+# Basic projection: data, variable, unit
+projection(data, :sd, :Msol_pc2)
 
 # Multi-quantity projection
-projection(data, [:var1, :var2], units=[:unit1, :unit2])
+projection(data, [:sd, :cs], units=[:Msol_pc2, :km_s])
 
 # Spatial selection
 projection(data, :sd, :Msol_pc2,
@@ -25,11 +25,10 @@ projection(data, :sd, :Msol_pc2, direction=:x)  # x, y, z directions
 
 # Resolution control
 projection(data, :sd, :Msol_pc2, lmax=8)        # AMR level
-projection(data, :sd, :Msol_pc2, pxsize=[0.1, :kpc])   # physical pixel size
-projection(data, :sd, :Msol_pc2, pxsize=[100.,:pc])  # Physical pixel size
+projection(data, :sd, :Msol_pc2, pxsize=[100., :pc])  # physical pixel size
 
 # Masking and weighting
-projection(data, :sd, :Msol_pc2, mask=mask_array)
+projection(data, :sd, :Msol_pc2, mask=getvar(data, :T, :K) .< 1e4)  # one true/false per cell
 projection(data, :rho, :g_cm3, weighting=[:volume])
 ```
 
@@ -44,7 +43,7 @@ projection(data, :rho, :g_cm3, weighting=[:volume])
 
 ## Overview
 
-MERA.jl provides powerful projection capabilities for analyzing hydrodynamical simulations:
+Mera.jl provides powerful projection capabilities for analyzing hydrodynamical simulations:
 - **Surface density projections** in arbitrary directions
 - **Kinematic analysis** with velocity fields and dispersions
 - **Multi-quantity projections** with customizable units
@@ -81,8 +80,8 @@ mistake, e.g. mass-weighting a temperature map biases it toward dense gas, where
 (`weighting=[:volume]`) gives the volume-filling temperature.
 
 ```julia
-projection(gas, :T)                      # mass-weighted T (default) — tracks dense gas
-projection(gas, :T,  weighting=[:volume]) # volume-weighted T — volume-filling value
+projection(gas, :T)                      # mass-weighted T (default), tracks dense gas
+projection(gas, :T,  weighting=[:volume]) # volume-weighted T, the volume-filling value
 projection(gas, :sd, :Msol_pc2)          # extensive: summed mass per pixel area (column)
 ```
 
@@ -129,7 +128,7 @@ gas.data
 
 ### Available Projection Quantities
 
-MERA.jl provides numerous predefined quantities for projection analysis. Understanding available options helps select appropriate variables for your scientific goals.
+Mera.jl provides numerous predefined quantities for projection analysis. Understanding available options helps select appropriate variables for your scientific goals.
 
 The `projection()` function without arguments displays all available projection quantities. This includes fundamental physical properties, derived quantities, and coordinate system transformations:
 
@@ -379,7 +378,7 @@ mcheck = projection(gas, :mass, :Msol, verbose=false)
 
 ### PyPlot Integration
 
-MERA.jl seamlessly integrates with Python plotting libraries, providing access to sophisticated visualization capabilities through PyPlot and matplotlib.
+Mera.jl seamlessly integrates with Python plotting libraries, providing access to sophisticated visualization capabilities through PyPlot and matplotlib.
 
 ```julia
 # Prepare projections for visualization
@@ -401,7 +400,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
 
 #### matplotlib Configuration
 
-Configure plotting libraries and color schemes for professional scientific visualization:
+Load the plotting library and a color map:
 
 ```julia
 using PyPlot
@@ -440,7 +439,7 @@ im = imshow(log10.(permutedims(proj_x.maps[:sd])),
            origin="lower",
            extent=getextent(proj_x, :kpc; center=true),
            vmin=0, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im,
              label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",
@@ -472,7 +471,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", aspect=proj_x.ratio, extent=proj_x.cextent) #, vmin=0, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 ```
@@ -500,14 +499,14 @@ projection(gas, :sd, :Msol_pc2;
 
 ### Derived Velocity and Dispersion Fields
 
-MERA.jl computes sophisticated kinematic quantities from fundamental velocity data, enabling detailed analysis of gas dynamics and turbulence properties.
+Mera.jl computes sophisticated kinematic quantities from fundamental velocity data, enabling detailed analysis of gas dynamics and turbulence properties.
 
 #### Cartesian Coordinate Velocities
 
 Derive kinematic properties from fundamental velocity fields:
 
 **Available Quantities:**
-- **`:v`**: Total velocity magnitude |**v**| = √(vₓ² + vᵧ² + vᵤ²)
+- **`:v`**: Total velocity magnitude |**v**| = √(vx² + vy² + vz²)
 - **`:σ`**: Total velocity dispersion (3D random motion)
 - **`:σx, :σy, :σz`**: Directional velocity dispersions along coordinate axes
 
@@ -689,14 +688,14 @@ proj_final = projection(gas, [:v, :σ], :km_s,
 ```julia
 # Monitor threading performance for optimization
 proj = projection(gas, [:v, :σ, :σx, :σy, :σz], :km_s,
-                 verbose_threads=true)  # Shows parallel efficiency
+                 verbose_threads=true)  # Also prints the use of threads
 ```
 
 ## Grid Resolution Control
 
 ### Adaptive Resolution Selection
 
-Control projection grid resolution to balance computational efficiency with spatial detail. MERA.jl offers multiple resolution specification methods to suit different analysis requirements.
+Control projection grid resolution to balance computational efficiency with spatial detail. Mera.jl offers multiple resolution specification methods to suit different analysis requirements.
 
 #### Refinement Level Control (`lmax`)
 
@@ -912,14 +911,14 @@ colorbar();
 
 ### Sound Speed Projections
 
-Sound speed calculations utilize the adiabatic index γ from hydro files:
+The sound speed uses the adiabatic index γ from the hydro files:
 
 **Physical Formula:** cs = √(γ P/ρ) = √(γ kT/μmH)
 
 **Implementation:**
-- Adiabatic index loaded automatically from simulation data
-- Temperature and pressure derived from internal energy
-- Sound speed represents local gas thermal pressure support
+- γ is read with the simulation, see `gas.info.gamma`
+- Pressure and density are stored by RAMSES, the temperature follows from them
+- A map shows the mass-weighted mean of the sound speed of the cells
 
 ```julia
 # Sound speed projections in multiple directions
@@ -941,12 +940,12 @@ figure(figsize=(10, 3.5))
 subplot(1, 2, 1)
 im = imshow( log10.(permutedims(proj_z.maps[:cs])   ), cmap=cmap2, origin="lower", extent=proj_z.cextent)
 xlabel("x [kpc]")
-ylabel("z [kpc]")
+ylabel("y [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(c_s) \ [km \ s^{-1}]}")
 
 subplot(1, 2, 2)
 im = imshow( log10.(permutedims(proj_x.maps[:cs]) ), cmap=cmap2, origin="lower", extent=proj_x.cextent)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(c_s) \ [km \ s^{-1}]}",orientation="horizontal", pad=0.2);
 ```
@@ -962,9 +961,9 @@ gas.info.gamma = 7/5  # Diatomic gas
 
 #### Practical Examples for Scientific Analysis
 
-##### Star Formation Rate Surface Density
+##### Surface Density of the Dense, Cold Gas
 ```julia
-# Identify dense, cold gas (star-forming regions)
+# Identify dense, cold gas (possible star-forming regions)
 sf_mask = (getvar(gas, :rho, :nH) .> 100) .&
           (getvar(gas, :Temperature, :K) .< 1000)
 
@@ -982,9 +981,9 @@ turbulent_proj = projection(gas, :σ, :km_s)
 # Turbulent pressure ∝ σ²
 ```
 
-##### Rotation Curve Extraction
+##### Maps of Radial Velocity and Rotation
 ```julia
-# Radial velocity profiles for rotation curves
+# Velocity components about the box center, seen along z
 rotation_proj = projection(gas, [:vr_cylinder, :vϕ_cylinder], [:km_s, :km_s],
                           zrange=[-1, 1],  # Thin disk
                           center=[:boxcenter], range_unit=:kpc)
@@ -1013,7 +1012,7 @@ mask_tot = mask_nH .& mask_T;
 Pass Boolean masks to projection functions to exclude unwanted data:
 
 ```julia
-# Apply mask to projection: only cool, low-density gas
+# Apply mask to projection: only the diffuse and warm gas
 proj_z = projection(gas, :sd, :Msol_pc2,
                     zrange=[0.45,0.55],
                     mask=mask_tot)        # Apply combined mask
@@ -1034,7 +1033,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", extent=proj_x.cextent, vmin=0, vmax=1.5)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1073,7 +1072,7 @@ This is still a projection: every cell the thin slab touches is integrated throu
 ```julia
 # Ultra-thin slice: effectively 2D cut through 3D data
 proj_y = projection(gas, [:sd, :v], [:Msol_pc2, :km_s],
-                    yrange=[0.0001,0.0001],   # Extremely narrow range (0.1 pc)
+                    yrange=[0.0001,0.0001],   # A plane, 0.1 pc beside the center
                     center=[:bc],
                     range_unit=:kpc,
                     direction=:y)  ;           # Y-direction slice
@@ -1086,7 +1085,7 @@ im = imshow(log10.(permutedims(proj_y.maps[:v])),
            cmap=cmap2,
            origin="lower",
            extent=proj_y.cextent)
-xlabel("y [kpc]")
+xlabel("x [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(v) \ [km \ s^{-1}]}");
 
@@ -1095,7 +1094,7 @@ cb = colorbar(im, label=L"\mathrm{log10(v) \ [km \ s^{-1}]}");
 
 ## Summary
 
-This tutorial covered the comprehensive projection capabilities of MERA.jl for hydrodynamical data analysis. You've learned how to:
+This tutorial covered the comprehensive projection capabilities of Mera.jl for hydrodynamical data analysis. You've learned how to:
 
 ### Core Functionality
 - **Create basic projections** with `projection(data, :variable, :unit)`

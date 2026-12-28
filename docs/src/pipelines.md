@@ -78,7 +78,7 @@ zoom = withargs(args; xrange=[-4., 4.], yrange=[-4., 4.])
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```
@@ -206,10 +206,8 @@ loadall(path, 300; components=(:hydro,), lmax=9)      # keywords work inline too
 
 ```
 loadall: output 300 (RAMSES output), components: hydro, particles
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:16 (26.03 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:05 (13.03 ms/it)
 ✓ File processing complete! Combining results...
-┌ Warning: getparticles: the `lmax` level cap is not yet supported for particles; loading the full level range (lmax=10). The `lmax` argument is currently ignored.
-└ @ Mera src/read_data/RAMSES/getparticles.jl:234
 ```
 
 ```
@@ -302,7 +300,7 @@ length(hydro.data)
 
 ```
 loadall: output 300 (RAMSES output), components: hydro
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 ( 2.31 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.45 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -374,7 +372,7 @@ anything else `projection` accepts:
 ```
 
 ```
-[Mera]: 2026-12-26T14:13:29.879
+[Mera]: 2026-12-27T23:56:34.287
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]
@@ -417,7 +415,7 @@ size(sd)
 ```
 
 ```
-[Mera]: 2026-12-26T14:13:40.076
+[Mera]: 2026-12-27T23:56:44.449
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.25 :: 0.75  	==> 12.0 [kpc] :: 36.0 [kpc]

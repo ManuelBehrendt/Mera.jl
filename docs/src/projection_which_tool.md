@@ -14,7 +14,7 @@ Everything here works the same on hydro and, unless noted, on particles.
 | any other viewing angle | `inclination`/`azimuth` about a reference `axis`, or an explicit `los=[x,y,z]`, see [Off-axis](06_offaxis_Projection.md) |
 | the disc's axis as a bare 3-vector | [`angmom`](@ref)`(gas; center=[:bc], radius=[10,:kpc])`, and `angmom([gas, stars, dm])` to set it from several components at once |
 | the disc's axis as a ready-made frame | [`face_on`](@ref) / [`edge_on`](@ref), which return a frame whose `los`/`up`/`center` splat into any later call |
-| the same window at every angle | `fov`/`fov_unit` with `aperture=:circle|:square`. Without it an off-axis projection fits its window to the rotated data, so the object appears to zoom between angles |
+| the same window at every angle | `fov`/`fov_unit` with `aperture=:circle` or `aperture=:square`. Without it an off-axis projection fits its window to the rotated data, so the object appears to zoom between angles |
 
 ## Selecting a region first
 

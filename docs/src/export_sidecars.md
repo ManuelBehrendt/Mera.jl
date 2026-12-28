@@ -77,7 +77,7 @@ exportdata(m, "fig3_maps.csv"; length_unit=:kpc, verbose=false)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 [Mera] Hint: fig3_maps.h5.meta.json records where fig3_maps.h5 came from.
              readsidecar("fig3_maps.h5") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
@@ -107,8 +107,8 @@ r = readsidecar("fig3_maps.h5")
 
 ```
 Sidecar of fig3_maps.h5  (hdf5, projection)  data file: unchanged
-  written      2026-12-26 13:33 UTC by Mera 1.12.1, the registered release; Julia 1.13.5, 4 threads
-  source       Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+  written      2026-12-27 20:44 UTC by Mera 1.13.0, the registered release; Julia 1.13.5, 4 threads
+  source       Mera v1.13.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
   simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
   environment  /path/to/project: Project.toml and Manifest-v1.13.toml (SHA-256 recorded), 24 packages
@@ -192,8 +192,8 @@ readsidecar("output_00300.jld2")
 
 ```
 Sidecar of output_00300.jld2  (jld2, mera_file)  data file: unchanged
-  written      2026-12-26 13:33 UTC by Mera 1.12.1, the registered release; Julia 1.13.5, 4 threads
-  source       Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+  written      2026-12-27 20:44 UTC by Mera 1.13.0, the registered release; Julia 1.13.5, 4 threads
+  source       Mera v1.13.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
   simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
   environment  /path/to/project: Project.toml and Manifest-v1.13.toml (SHA-256 recorded), 24 packages
@@ -234,8 +234,8 @@ readsidecar("fig3.png")
 
 ```
 Sidecar of fig3.png  (png, figure)  data file: unchanged
-  written      2026-12-26 13:34 UTC by Mera 1.12.1, the registered release; Julia 1.13.5, 4 threads
-  source       Mera v1.12.1 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
+  written      2026-12-27 20:44 UTC by Mera 1.13.0, the registered release; Julia 1.13.5, 4 threads
+  source       Mera v1.13.0 | mw_L10/output_00300 | 445.89 Myr | L=48.0 ndim=3 lmin=6 lmax=10 | ScalesType003
   simulation   /path/to/simulations/RAMSES/mw_L10
   input files  namelist.txt, makefile.txt, patches.txt (SHA-256 recorded)
   environment  /path/to/project: Project.toml and Manifest-v1.13.toml (SHA-256 recorded), 24 packages
@@ -260,12 +260,12 @@ recs = sidecaroverview(".");
 6 sidecars in .
 file               kind        format  snapshot             time       written (UTC)     data file
 -----------------  ----------  ------  -------------------  ---------  ----------------  ---------
-fig3.png           figure      png     mw_L10/output_00300  445.9 Myr  2026-12-26 13:34  present
-fig3_maps.csv      projection  csv     mw_L10/output_00300  445.9 Myr  2026-12-26 13:33  present
-fig3_maps.h5       projection  hdf5    mw_L10/output_00300  445.9 Myr  2026-12-26 13:33  present
-fig3_maps.jld2     projection  jld2    mw_L10/output_00300  445.9 Myr  2026-12-26 13:33  present
-fig3_public.h5     projection  hdf5    mw_L10/output_00300  445.9 Myr  2026-12-26 13:33  present
-output_00300.jld2  mera_file   jld2    mw_L10/output_00300  445.9 Myr  2026-12-26 13:33  present
+fig3.png           figure      png     mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
+fig3_maps.csv      projection  csv     mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
+fig3_maps.h5       projection  hdf5    mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
+fig3_maps.jld2     projection  jld2    mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
+fig3_public.h5     projection  hdf5    mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
+output_00300.jld2  mera_file   jld2    mw_L10/output_00300  445.9 Myr  2026-12-27 20:44  present
 ```
 
 ## Has a file changed?
@@ -429,7 +429,7 @@ print(read("datacite.json", String))
     "language": "en",
     "descriptions": [
         {
-            "description": "RAMSES simulation, 3-D; box 48 kpc; AMR levels 6 to 10 (finest cell 46.875 pc); physics: hydro (hllc), gravity, particles, cooling, star formation, feedback; 1 output at 445.89 Myr. Described with Mera 1.12.1 (simulationrecord).",
+            "description": "RAMSES simulation, 3-D; box 48 kpc; AMR levels 6 to 10 (finest cell 46.875 pc); physics: hydro (hllc), gravity, particles, cooling, star formation, feedback; 1 output at 445.89 Myr. Described with Mera 1.13.0 (simulationrecord).",
             "descriptionType": "TechnicalInfo"
         }
     ],
@@ -470,10 +470,10 @@ citation(gas)
 ```
 
 ```
-@software{Mera_1_12_1,
+@software{Mera_1_13_0,
   author  = {Behrendt, Manuel},
   title   = {Mera.jl: Analysis of astrophysical simulations in Julia},
-  version = {1.12.1},
+  version = {1.13.0},
   year    = {2026},
   doi     = {10.5281/zenodo.3675254},
   url     = {https://github.com/ManuelBehrendt/Mera.jl}
@@ -515,8 +515,8 @@ bundle("."; simulation=info, title="Sharing results example",
 
 ```
 ┌ Warning: These files changed after their sidecar was written: fig3_maps.csv. Write them again, or their recorded SHA-256 does not match.
-└ @ Mera src/functions/export/bundle.jl:256
-Bundle of .: 9 files, 6 with a sidecar, 1 snapshot, Mera 1.12.1
+└ @ Mera src/functions/export/bundle.jl:261
+Bundle of .: 9 files, 6 with a sidecar, 1 snapshot, Mera 1.13.0
   → ./ro-crate-metadata.json
 ```
 
@@ -543,7 +543,7 @@ Mera.JSON3.pretty(only(e for e in crate["@graph"] if e["@id"] == "#make-fig3.png
     "name": "Mera wrote fig3.png",
     "instrument": [
         {
-            "@id": "#mera-1.12.1"
+            "@id": "#mera-1.13.0"
         }
     ],
     "result": {
@@ -557,7 +557,7 @@ Mera.JSON3.pretty(only(e for e in crate["@graph"] if e["@id"] == "#make-fig3.png
     "agent": {
         "@id": "#person-1"
     },
-    "endTime": "2026-12-26T13:34:01.134"
+    "endTime": "2026-12-27T20:44:56.535"
 }
 ```
 
@@ -577,17 +577,26 @@ for e in crate["@graph"]
     haskey(e, "sha256") || continue
     f = string(e["@id"])
     same = bytes2hex(open(Mera.SHA.sha256, f)) == e["sha256"]
-    println(rpad(f, 22), same ? "matches its record" : "CHANGED after it was written")
+    println(rpad(f, 32), same ? "matches its record" : "CHANGED after it was written")
 end
 ```
 
 ```
-fig3.png              matches its record
-fig3_maps.csv         CHANGED after it was written
-fig3_maps.h5          matches its record
-fig3_maps.jld2        matches its record
-fig3_public.h5        matches its record
-output_00300.jld2     matches its record
+datacite.json                   matches its record
+fig3.png.meta.json              matches its record
+fig3.png                        matches its record
+fig3_maps.csv.meta.json         matches its record
+fig3_maps.csv                   CHANGED after it was written
+fig3_maps.h5.meta.json          matches its record
+fig3_maps.h5                    matches its record
+fig3_maps.jld2.meta.json        matches its record
+fig3_maps.jld2                  matches its record
+fig3_public.h5.meta.json        matches its record
+fig3_public.h5                  matches its record
+output_00300.jld2.meta.json     matches its record
+output_00300.jld2               matches its record
+simulation.json                 matches its record
+software.bib                    matches its record
 ```
 
 The CSV edited above shows up again. The community tool
@@ -680,7 +689,7 @@ GZip            0.7.1
 HDF5            0.17.3
 JLD             0.13.5
 MAT             0.12.1
-Mera            1.12.1
+Mera            1.13.0
 NPZ             0.4.3
 PyCall          1.96.4
 PyPlot          2.11.6

@@ -102,7 +102,7 @@ println("gas cells = ", length(gas.data), ",  threads = ", Threads.nthreads())
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 gas cells = 28320979,  threads = 4
 ```
 
@@ -123,7 +123,7 @@ fig
 ```
 
 ```
-VolumeRenderType: 1075 × 742 pixels, :rho, filled 15.4 %   (13.5 s)
+VolumeRenderType: 1075 × 742 pixels, :rho, filled 15.4 %   (11.6 s)
 VolumeLook(:rho in :nH, log (-2.0, 2.0), :inferno, opacity (0.0, 1.0), exposure 2.5, τ=1 over 120.0 pc)
 ```
 
@@ -222,7 +222,7 @@ pixels of 240 pc: (137, 95), filled 14.9 %
 pixels of 30 pc: (1075, 742), filled 15.4 %
 ```
 
-![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_14_5.webp)
+![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_14_3.webp)
 
 ## 6. When a picture comes out too dark
 
@@ -480,7 +480,7 @@ fig
 ```
 
 ```
-6 frames of (540, 543) pixels, one look: true
+6 frames of (548, 548) pixels, one look: true
 ```
 
 ![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_28_3.webp)
@@ -535,15 +535,15 @@ only the amount of work changes. Both axes are logarithmic, so a straight line i
 its slope is the exponent, printed above the figure.
 
 * **Left: time against megapixels.** Four points, one per pixel size: 240, 120, 60 and 30 pc.
-  The slope is about 0.15, so going from 240 pc to 30 pc pixels, sixty-four times as many, costs
-  about twice the time instead of sixty-four times.
+  The slope is about 0.1, so going from 240 pc to 30 pc pixels, sixty-four times as many, costs
+  one and a half times the time instead of sixty-four times.
 * **Right: time against the number of cells.** Three points, because the volume is cut three ways
   and not four: spheres of 4, 8 and 16 kpc radius around the centre. The grey dashed line is
-  exactly linear, and the measurement runs parallel to it, a touch steeper at cells^1.1, because a
-  larger volume also holds more of the coarse cells that each cover many pixels.
+  exactly linear, and the measurement is a little steeper, about cells^1.2, because a larger volume
+  also holds more of the coarse cells that each cover many pixels.
 
 In both panels the grey line is what the cost would be if it followed the axis one for one. On
-the left the measurement stays far below it, on the right it lies along it.
+the left the measurement stays far below it, on the right it lies close to it.
 
 ```julia
 look_s = volumelook(gas, :rho; unit=:nH, colorrange=(1e-2, 1e2), opacity_gamma=2.5,
@@ -587,17 +587,17 @@ fig
 ```
 
 ```
-pixel size 240 pc: (137, 95)  6.38 s
-pixel size 120 pc: (271, 187)  6.14 s
-pixel size 60 pc: (539, 372)  9.56 s
-pixel size 30 pc: (1075, 742)  11.66 s
-sphere of 4 kpc: 2427002 cells  0.74 s
-sphere of 8 kpc: 6626805 cells  2.52 s
-sphere of 16 kpc: 20737653 cells  9.3 s
-time ~ pixels^0.15   and   time ~ cells^1.18
+pixel size 240 pc: (137, 95)  5.83 s
+pixel size 120 pc: (271, 187)  6.04 s
+pixel size 60 pc: (539, 372)  7.33 s
+pixel size 30 pc: (1075, 742)  8.74 s
+sphere of 4 kpc: 2427002 cells  0.68 s
+sphere of 8 kpc: 6626805 cells  2.79 s
+sphere of 16 kpc: 20737653 cells  9.58 s
+time ~ pixels^0.1   and   time ~ cells^1.23
 ```
 
-![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_32_13.webp)
+![](17_multi_Volume_Rendering_files/17_multi_Volume_Rendering_32_9.webp)
 
 ## 14. What it is, and what it is not
 

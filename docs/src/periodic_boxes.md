@@ -105,6 +105,8 @@ axis-aligned map is exactly a translation of the box, so no value changes and no
 happens; only the frame moves, and `extent` is relabelled to measure from the new centre.
 
 ```julia
+using CairoMakie
+
 p = projection(gas, :sd, :Msol_pc2)
 q = periodic_recenter(p, center=[0., 0., 0.])          # direction=:z by default
 heatmap(q.extent[1:2], q.extent[3:4], q.maps[:sd])

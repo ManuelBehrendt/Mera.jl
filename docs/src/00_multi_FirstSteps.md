@@ -24,7 +24,7 @@ This notebook introduces the essential concepts and workflow for inspecting, loa
 ## Getting Started
 
 ### Package Import and Setup
-Start by importing the Mera package. Mera.jl provides a comprehensive interface for RAMSES data analysis, supporting hydro, gravity, particle, and clump data types.
+Start by importing the Mera package. Mera.jl provides a comprehensive interface for RAMSES data analysis, supporting hydro, gravity, particle, clump, sink and radiative-transfer data.
 
 ```julia
 using Mera
@@ -39,11 +39,11 @@ pkgversion(Mera)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```
-v"1.12.1"
+v"1.13.0"
 ```
 
 ```julia
@@ -55,7 +55,7 @@ info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10"); # output=300 in given path
 ```
 
 ```
-[Mera]: 2026-12-26T14:28:31.016
+[Mera]: 2026-12-27T23:03:19.547
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -86,7 +86,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -203,7 +203,7 @@ rt	= false
 clumps	= false
 sinks	= false
 namelist	= true
-namelist_content ==> dictionary: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist_content ==> dictionary: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 boundaries	= nonperiodic
 headerfile	= true
 makefile	= true
@@ -212,7 +212,7 @@ timerfile	= true
 compilationfile	= false
 patchfile	= true
 Narraysize	= 0
-scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg)
+scale ==> subfields: (:Mpc, :kpc, :pc, :mpc, :ly, :Au, :km, :m, :cm, :mm, :μm, :Mpc3, :kpc3, :pc3, :mpc3, :ly3, :Au3, :km3, :m3, :cm3, :mm3, :μm3, :Msol_pc3, :Msun_pc3, :g_cm3, :Msol_pc2, :Msun_pc2, :g_cm2, :Gyr, :Myr, :yr, :s, :ms, :Msol, :Msun, :Mearth, :Mjupiter, :g, :km_s, :m_s, :cm_s, :nH, :erg, :g_cms2, :T_mu, :K_mu, :T, :K, :Ba, :g_cm_s2, :p_kB, :K_cm3, :erg_g_K, :keV_cm2, :erg_K, :J_K, :erg_cm3_K, :J_m3_K, :kB_per_particle, :J_s, :g_cm2_s, :kg_m2_s, :Gauss, :muG, :microG, :nG, :Tesla, :eV, :keV, :MeV, :erg_s, :Lsol, :Lsun, :cm_3, :pc_3, :n_e, :erg_g_s, :erg_cm3_s, :erg_cm2_s, :Jy, :mJy, :microJy, :atoms_cm2, :NH_cm2, :cm_s2, :m_s2, :km_s2, :pc_Myr2, :erg_g, :J_kg, :km2_s2, :u_grav, :erg_cell, :dyne, :s_2, :lambda_J, :M_J, :t_ff, :alpha_vir, :delta_rho, :a_mag, :v_esc, :ax, :ay, :az, :epot, :a_magnitude, :escape_speed, :gravitational_redshift, :gravitational_energy_density, :gravitational_binding_energy, :total_binding_energy, :specific_gravitational_energy, :gravitational_work, :jeans_length_gravity, :jeans_mass_gravity, :jeansmass, :freefall_time_gravity, :ekin, :etherm, :virial_parameter_local, :Fg, :poisson_source, :ar_cylinder, :aϕ_cylinder, :ar_sphere, :aθ_sphere, :aϕ_sphere, :r_cylinder, :r_sphere, :ϕ, :dimensionless, :rad, :deg, :kg, :kg_m3, :kg_m2, :m_3, :m2_s, :m2_s2, :Pa, :J, :J_m3, :J_kg_K, :N, :W, :cm2_s, :cm2_s2, :erg_cm3, :s_1, :cm_2_s_1, :m_2_s_1, :cm_3_s_1, :m_3_s_1, :cm_6, :m_6)
 grid_info ==> subfields: (:ngridmax, :nstep_coarse, :nx, :ny, :nz, :nlevelmax, :nboundary, :ngrid_current, :bound_key, :cpu_read, :amr_header)
 part_info ==> subfields: (:eta_sn, :age_sn, :f_w, :Npart, :Ndm, :Nstars, :Nsinks, :Ncloud, :Ndebris, :Nother, :Nundefined, :other_tracer1, :debris_tracer, :cloud_tracer, :star_tracer, :other_tracer2, :gas_tracer)
 compilation ==> subfields: (:compile_date, :patch_dir, :remote_repo, :local_branch, :last_commit)
@@ -278,7 +278,7 @@ erg_K	= 1.9885499720830952e42
 J_K	= 1.988549972083095e35
 erg_cm3_K	= 6.76838218451376e-23
 J_m3_K	= 6.76838218451376e-24
-kB_per_particle	= 1.380649e-16
+kB_per_particle	= 7.24297051603992e15
 J_s	= 4.023715412864333e63
 g_cm2_s	= 4.023715412864333e70
 kg_m2_s	= 4.023715412864333e63
@@ -303,7 +303,7 @@ Jy	= 8.98081650805659e35
 mJy	= 8.980816508056591e38
 microJy	= 8.98081650805659e41
 atoms_cm2	= 1.2581352511025663e23
-NH_cm2	= 1.2581352511025663e23
+NH_cm2	= 9.561827908379504e22
 cm_s2	= 1.3935734353956443e-8
 m_s2	= 1.3935734353956443e-10
 km_s2	= 1.3935734353956443e-13
@@ -354,6 +354,28 @@ r_sphere	= 3.085677581282e21
 dimensionless	= 1.0
 rad	= 1.0
 deg	= 57.29577951308232
+kg	= 1.9885499720830952e39
+kg_m3	= 6.768382184513761e-20
+kg_m2	= 2.0885045168302603
+m_3	= 3.403677191689368e-59
+m2_s	= 2.0234419397815337e24
+m2_s2	= 4.30011830747048e9
+Pa	= 2.910484414358466e-10
+J	= 8.551000140274429e48
+J_m3	= 2.910484414358466e-10
+J_kg_K	= 0.0001
+N	= 2.7711904160517515e29
+W	= 1.8172160775884044e34
+cm2_s	= 2.023441939781534e28
+cm2_s2	= 4.30011830747048e13
+erg_cm3	= 2.910484414358466e-9
+s_1	= 2.125150330695801e-15
+cm_2_s_1	= 2.231971097991615e-58
+m_2_s_1	= 2.2319710979916152e-54
+cm_3_s_1	= 7.233325709500416e-80
+m_3_s_1	= 7.233325709500416e-74
+cm_6	= 1.158501842522642e-129
+m_6	= 1.1585018425226422e-117
 === Physical Constants Available ===
 [Mera]: Constants given in cgs units
 =========================================
@@ -399,7 +421,7 @@ Gyr	= 3.15576e16
 Myr	= 3.15576e13
 yr	= 3.15576e7
 === Programmatic Field Access ===
-Number of scaling factors: 134
+Number of scaling factors: 156
 Number of physical constants: 41
 First 5 scaling factors: (:Mpc, :kpc, :pc, :mpc, :ly)
 First 5 constants: (:Au, :Mpc, :kpc, :pc, :mpc)
@@ -683,11 +705,11 @@ time_myr = sim_time * scale.Myr                       # Time to Megayears
 
 ### Configuration and File Access
 ```julia
-# RAMSES configuration access
-namelist_info = namelist(info)                         # Namelist parameters
-make_info = makefile(info)                             # Compilation info
-timer_info = timerfile(info)                           # Performance data
-patch_info = patchfile(info)                           # AMR patch info
+# Print the files that RAMSES stores with an output
+namelist(info)                                         # Namelist parameters
+makefile(info)                                         # Makefile of the code that ran
+timerfile(info)                                        # Time that RAMSES spent in each part
+patchfile(info)                                        # Changes to the RAMSES source code
 ```
 
 ### Memory Management
@@ -722,8 +744,7 @@ Here are some common issues and how to resolve them:
    - Use absolute or correct relative paths.
    - Check file permissions if access is denied.
 4. **Version Mismatches**
-   - Ensure your Mera version matches your RAMSES version.
-   - Update packages as needed with `Pkg.update()`.
+   - Mera reads old and new RAMSES formats. If a run of a very recent RAMSES version fails, update Mera with `Pkg.update("Mera")`.
 
 ### Best Practices and Navigation Tips
 

@@ -122,13 +122,13 @@ middle values, and averaging does not commute with a nonlinear map. For `V = k³
 
 !!! warning "`:cellsize` is the cube-equivalent side, papers often quote the sphere radius"
     A Voronoi cell is an irregular polyhedron with **no single size**. The only well-defined
-    quantity is its volume `V = m/ρ`; every "size" is a nominal length derived from it, and the
-    conventions differ by up to 1.6×:
+    quantity is its volume `V = m/ρ`; every "size" is a length derived from it, and the
+    conventions differ by up to 2.5×:
 
     | quantity | formula | × `V^(1/3)` |
     |---|---|---|
+    | SPH smoothing `h` (`weighting=:sph`) | `2.5·(3V/4π)^(1/3)` | 1.551 |
     | **`:cellsize`** | `V^(1/3)`, side of the equal-volume **cube** | 1.000 |
-    | SPH smoothing `h` (`weighting=:sph`) | `1.5·(3V/4π)^(1/3)` | 0.931 |
     | `:voronoi` reach cap | `(√3/2)·V^(1/3)`, cube centre-to-corner | 0.866 |
     | sphere-equivalent **radius** | `(3V/4π)^(1/3)` | 0.620 |
 
@@ -140,7 +140,7 @@ middle values, and averaging does not commute with a nonlinear map. For `V = k³
     Two AREPO-specific caveats: it is an *equivalent* size, saying nothing about shape (cells
     elongate in shear and squash in compression); and because AREPO refines to constant target
     **mass**, `cellsize ∝ ρ^(-1/3)`, so the distribution stays narrow, 400–560 pc across every
-    phase in the table above, even where density spans six decades. Cell size is therefore a
+    phase in the table below, even where density spans six decades. Cell size is therefore a
     poor proxy for anything density-dependent.
 
 See [Cosmological Units](cosmological_units.md) for why the comoving→physical conversion on this quantity is a
@@ -247,25 +247,25 @@ volume-weighted but `1.01` mass-weighted. Neither approximates the other.
 
 Two separate traps.
 
-**`weighting=:sph` needs a smoothing length**, and collisionless particles have no volume to
-derive one from. Where the run wrote `SubfindHsml`, Mera reads it as `:subfind_hsml`, for all
-six PartTypes, that *is* a smoothing length, and `:sph` uses it directly:
+**Dark matter and stars are not smoothed by default.** They have no volume, so a map deposits each
+particle in its pixel, which is shot noise where particles are sparse. `weighting=:sph` smooths them.
+The smoothing length is SUBFIND's, `:subfind_hsml`, where the run wrote `SubfindHsml`, and half the
+distance to the 32nd nearest neighbour for all other particles (`sph_neighbours`):
 
 ```julia
 dm = getparticles(info, families=[1], vars=[:subfind_hsml])
 projection(dm, :sd; weighting=:sph)      # smoothed, and mass-conserving
 ```
 
-Without it you get nearest-pixel deposition, which is shot noise for sparse particles. Note
-`:voronoi` is *not* relaxed the same way: it assigns each pixel to the nearest cell **generator**
-with a reach cap of `(√3/2)·V^(1/3)`, which has no meaning for a particle that owns no cell.
+`weighting=:voronoi` does not work for them. It gives each point to the nearest cell within
+`(√3/2)·V^(1/3)`, and a particle that owns no cell has no `V`.
 
 **Low-resolution particles start on a lattice.** In the initial conditions they sit on a
-regular grid, and in low-density regions they have barely moved by `z ~ 3`. Projecting them
-produces **moiré**, a regular interference pattern between the particle lattice and the pixel
-grid that looks like structure. Coarsening the pixels only shifts the beat frequency; it does
-not remove it. This is easy to misdiagnose as shot noise, and it is not: a map of low-resolution
-boundary particles is not meaningful at any pixel size.
+regular grid, and in low-density regions they have barely moved by `z ~ 3`. Deposited pixel by pixel
+they give a **moiré** pattern, an interference between the particle lattice and the pixel grid that
+looks like structure. Larger pixels only change the pattern. `weighting=:sph` removes it, but then
+the map shows the smoothed initial lattice, which is no structure either: a map of the low-resolution
+boundary particles means nothing at any pixel size.
 
 The DM map being empty outside the refined region is likewise expected, not a bug.
 
@@ -278,8 +278,9 @@ it into a σ-vs-ρ diagram silently changes the physics being plotted.
 
 ## 6. `vars=` silently omits stored columns
 
-Passing `vars=[...]` to a reader loads exactly those columns. Stored quantities you did not
-name, including `:mach` and the whole `:subfind_*` family, are simply absent, with no warning.
+Passing `vars=[...]` to `getparticles` loads the columns you name, next to positions, velocities,
+masses, ids and `:family`, which always come. Stored quantities you did not name, including `:mach`
+and the whole `:subfind_*` family, are simply absent, with no warning.
 Use [`list_fields`](@ref) on the loaded object to see what is actually available:
 
 ```julia

@@ -76,7 +76,7 @@ end;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 8 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ## Hydrodynamics and the grid
@@ -93,7 +93,7 @@ origin up to level 6, but the parts across the box edges only to levels 4 and 5,
 is coarser and weaker.
 
 - **Known answer.** **Analytic:** the Sedov–Taylor law R ∝ t^(2/5) across seven snapshots. **Published:** the 13 numbers of RAMSES's own `hydro/sedov3d` reference solution. **Periodic geometry:** regions, profiles and covering grids that wrap across the box faces.
-- **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 82](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/82_loadall_tests.jl): loading every data type at once; [test 47](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/47_benchmark_tests.jl): the benchmark tools; [test 78](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/78_download_testdata_tests.jl): download_testdata; [test 19](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/19_vtk_export_tests.jl): export to VTK files; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data
+- **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 82](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/82_loadall_tests.jl): loading every data type at once; [test 47](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/47_benchmark_tests.jl): the benchmark tools; [test 78](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/78_download_testdata_tests.jl): `download_testdata`; [test 19](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/19_vtk_export_tests.jl): export to VTK files; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data
 - **Docs.** [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md), [Run Your Own Benchmarks](benchmarks/run_your_own.md)
 
 ```julia
@@ -102,25 +102,26 @@ quicklookplot(q)
 ```
 
 ```
-[Mera]: quicklook output 7, reading gas: 2026-12-26T16:30:41.362
+[Mera]: quicklook output 7, reading gas: 2026-12-27T21:53:44.671
    8 CPU file(s), levels 4-7 of 7  (full resolution)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (51.63 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (61.02 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 7071 cells
 ┌─ Mera quicklook ── output 7 (RAMSES) ───────────────
 │ box        : 0.5 cm      levels 4–7  (finest 0.003906 cm)
 │ grid       : ndim 3 · ncpu 8 · nvarh 5 · periodic box
+│ cells      : 7071 in all levels
 │ maps       : shifted across the periodic box to centre the structure
 │ time       : 0.009912 s
 │ read       : 7071 cells  (full resolution)
 │ gas mass   : 0.125 g
 │ ρ range    : 0.05543 … 2.661 g/cm³
 │ T range    : 1.582e-13 … 1.325e-6 K
-└─ 2.48 s ──────────────────────────────────
-[Mera]: quicklook output 7 finished: 2026-12-26T16:30:43.773
+└─ 2.61 s ──────────────────────────────────
+[Mera]: quicklook output 7 finished: 2026-12-27T21:53:47.185
 ```
 
-![](test_simulations_files/test_simulations_5_8.webp)
+![](test_simulations_files/test_simulations_5_9.webp)
 
 The default report centres its profile on the box, which here is far from the blast. Cards chosen
 for this run measure the radius from the origin, where the explosion started, as the shortest
@@ -153,21 +154,22 @@ look(7, "sedov3d_bisection");
 ```
 
 ```
-[Mera]: quicklook output 7, reading gas: 2026-12-26T16:30:59.986
+[Mera]: quicklook output 7, reading gas: 2026-12-27T21:54:06.221
    4 CPU file(s), levels 4-7 of 7  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 7071 cells
 ┌─ Mera quicklook ── output 7 (RAMSES) ───────────────
 │ box        : 0.5 cm      levels 4–7  (finest 0.003906 cm)
 │ grid       : ndim 3 · ncpu 4 · nvarh 5 · periodic box
+│ cells      : 7071 in all levels
 │ maps       : shifted across the periodic box to centre the structure
 │ time       : 0.009912 s
 │ read       : 7071 cells  (full resolution)
 │ gas mass   : 0.125 g
 │ ρ range    : 0.05543 … 2.661 g/cm³
 │ T range    : 1.582e-13 … 1.325e-6 K
-└─ 0.096 s ──────────────────────────────────
-[Mera]: quicklook output 7 finished: 2026-12-26T16:31:00.076
+└─ 0.026 s ──────────────────────────────────
+[Mera]: quicklook output 7 finished: 2026-12-27T21:54:06.242
 ```
 
 ### `sedov3d_iogroups`: files in IO groups
@@ -185,21 +187,22 @@ look(3, "sedov3d_iogroups");
 ```
 
 ```
-[Mera]: quicklook output 3, reading gas: 2026-12-26T16:31:00.083
+[Mera]: quicklook output 3, reading gas: 2026-12-27T21:54:06.257
    4 CPU file(s), levels 4-7 of 7  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 6469 cells
 ┌─ Mera quicklook ── output 3 (RAMSES) ───────────────
 │ box        : 0.5 cm      levels 4–7  (finest 0.003906 cm)
 │ grid       : ndim 3 · ncpu 4 · nvarh 5 · periodic box
+│ cells      : 6469 in all levels
 │ maps       : shifted across the periodic box to centre the structure
 │ time       : 0.002422 s
 │ read       : 6469 cells  (full resolution)
 │ gas mass   : 0.125 g
 │ ρ range    : 0.174 … 2.043 g/cm³
 │ T range    : 1.582e-13 … 2.467e-6 K
-└─ 0.078 s ──────────────────────────────────
-[Mera]: quicklook output 3 finished: 2026-12-26T16:31:00.156
+└─ 0.023 s ──────────────────────────────────
+[Mera]: quicklook output 3 finished: 2026-12-27T21:54:06.277
 ```
 
 ## Gravity and particles
@@ -218,14 +221,15 @@ look(7, "sedov3d_grav_part");
 ```
 
 ```
-[Mera]: quicklook output 7, reading gas: 2026-12-26T16:31:00.165
+[Mera]: quicklook output 7, reading gas: 2026-12-27T21:54:06.290
    8 CPU file(s), levels 4-7 of 7  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 7071 cells
-[Mera]: quicklook output 7, reading particles: 2026-12-26T16:31:00.248
+[Mera]: quicklook output 7, reading particles: 2026-12-27T21:54:06.412
 ┌─ Mera quicklook ── output 7 (RAMSES) ───────────────
 │ box        : 0.5 cm      levels 4–7  (finest 0.003906 cm)
 │ grid       : ndim 3 · ncpu 8 · nvarh 5 · periodic box
+│ cells      : 7071 in all levels
 │ maps       : shifted across the periodic box to centre the structure
 │ time       : 0.009912 s
 │ particles  : 124990 total  —  stars 0 · DM 0 · tracers 124990
@@ -233,8 +237,8 @@ look(7, "sedov3d_grav_part");
 │ gas mass   : 0.125 g
 │ ρ range    : 0.05542 … 2.661 g/cm³
 │ T range    : 1.582e-13 … 1.325e-6 K
-└─ 0.89 s ──────────────────────────────────
-[Mera]: quicklook output 7 finished: 2026-12-26T16:31:01.044
+└─ 0.9 s ──────────────────────────────────
+[Mera]: quicklook output 7 finished: 2026-12-27T21:54:07.186
 ```
 
 ### `dm_gas3d_bisection`: gas and dark matter
@@ -251,14 +255,15 @@ quicklookplot(look(4, "dm_gas3d_bisection"))
 ```
 
 ```
-[Mera]: quicklook output 4, reading gas: 2026-12-26T16:31:01.062
+[Mera]: quicklook output 4, reading gas: 2026-12-27T21:54:07.215
    4 CPU file(s), levels 5-7 of 7  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 52466 cells
-[Mera]: quicklook output 4, reading particles: 2026-12-26T16:31:01.188
+[Mera]: quicklook output 4, reading particles: 2026-12-27T21:54:07.287
 ┌─ Mera quicklook ── output 4 (RAMSES) ───────────────
 │ box        : 1 cm      levels 5–7  (finest 0.007812 cm)
 │ grid       : ndim 3 · ncpu 4 · nvarh 5 · periodic box
+│ cells      : 52466 in all levels
 │ time       : 0.06128 s
 │ particles  : 30000 total  —  stars 0 · DM 30000
 │ read       : 52466 cells  (full resolution)
@@ -266,11 +271,11 @@ quicklookplot(look(4, "dm_gas3d_bisection"))
 │ ρ range    : 0.09493 … 6.139 g/cm³
 │ T range    : 1.545e-9 … 9.866e-8 K
 │ part. mass : DM 1 g
-└─ 2.18 s ──────────────────────────────────
-[Mera]: quicklook output 4 finished: 2026-12-26T16:31:03.235
+└─ 1.91 s ──────────────────────────────────
+[Mera]: quicklook output 4 finished: 2026-12-27T21:54:09.124
 ```
 
-![](test_simulations_files/test_simulations_19_4.webp)
+![](test_simulations_files/test_simulations_19_3.webp)
 
 ## Sinks
 
@@ -288,32 +293,33 @@ quicklookplot(look(2, "sinks3d"))
 ```
 
 ```
-[Mera]: quicklook output 2, reading gas: 2026-12-26T16:31:03.635
+[Mera]: quicklook output 2, reading gas: 2026-12-27T21:54:09.663
    8 CPU file(s), levels 5-6 of 6  (full resolution)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (27.27 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (17.73 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 262144 cells
-[Mera]: quicklook output 2, reading particles: 2026-12-26T16:31:03.974
+[Mera]: quicklook output 2, reading particles: 2026-12-27T21:54:10.011
 ┌─ Mera quicklook ── output 2 (RAMSES) ───────────────
 │ box        : 250 pc      levels 5–6  (finest 3.906 pc)
 │ grid       : ndim 3 · ncpu 8 · nvarh 5 · periodic box
+│ cells      : 262144 in all levels
 │ time       : 26.18 Myr
 │ read       : 262144 cells  (full resolution)
 │ gas mass   : 3.828e6 M⊙
 │ n_H range  : 4.307 … 7.614 cm⁻³
 │ T range    : 5.406 … 7.063 K
 │ sinks      : 1  ·  mass 2721 M⊙
-└─ 0.83 s ──────────────────────────────────
-[Mera]: quicklook output 2 finished: 2026-12-26T16:31:04.460
+└─ 1.16 s ──────────────────────────────────
+[Mera]: quicklook output 2 finished: 2026-12-27T21:54:10.818
 ```
 
-![](test_simulations_files/test_simulations_22_8.webp)
+![](test_simulations_files/test_simulations_22_7.webp)
 
 ### `ramses_smbh_bondi`: Bondi accretion
 
 RAMSES's own test of a black hole accreting from the surrounding gas, run unchanged. It is the
-largest of the set, so `quicklook` reads it one level coarser to stay within its cell budget, and
-says so. A density profile around the sink shows the gas falling in.
+largest of the set, with two million cells. A density profile around the sink shows the gas falling
+in.
 
 - **Known answer.** **Published:** the 40 numbers of RAMSES's own `sink/smbh-bondi` reference solution, 24 of them on the sink.
 - **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry
@@ -324,24 +330,25 @@ quicklookplot(look(15, "ramses_smbh_bondi"))
 ```
 
 ```
-[Mera]: quicklook output 15, reading gas: 2026-12-26T16:31:05.146
-   8 CPU file(s), levels 6-7 of 8  (budgeted to ~2000000 cells)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.10  s/it)
+[Mera]: quicklook output 15, reading gas: 2026-12-27T21:54:11.734
+   8 CPU file(s), levels 6-8 of 8  (full resolution)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (82.26 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 2097152 cells
-[Mera]: quicklook output 15, reading particles: 2026-12-26T16:31:06.434
-[ Info: sfr_snapshot: using eta_sn=1.0e-10 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 5.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
+[Mera]: quicklook output 15, reading particles: 2026-12-27T21:54:13.068
+[ Info: sfr_snapshot: using eta_sn=1.0e-10 from the run's namelist to rebuild birth masses from the current :mass. Stars older than 10.0 Myr are scaled by 1/(1-eta_sn), which RAISES the rate. Pass eta_sn=0 to switch this off, or eta_sn=<value> to set it.
 ┌─ Mera quicklook ── output 15 (RAMSES) ───────────────
 │ box        : 1 kpc      levels 6–8  (finest 3.906 pc)
 │ grid       : ndim 3 · ncpu 8 · nvarh 5 · nonperiodic box
+│ cells      : 2097152 in all levels
 │ time       : 51940 yr
-│ read       : 2097152 cells  ⚠ coarse levels ≤ 7 of 8
-│ gas mass   : 245200 M⊙  (mass-conserving)
-│ n_H range  : 0.007415 … 0.1147 cm⁻³  ⚠ peaks smoothed (lower bound)
-│ T range    : 1.705 … 66650 K  ⚠ peaks smoothed (lower bound)
+│ read       : 2097152 cells  (full resolution)
+│ gas mass   : 245200 M⊙
+│ n_H range  : 0.007415 … 0.1147 cm⁻³
+│ T range    : 1.705 … 66650 K
 │ sinks      : 1  ·  mass 1.005e6 M⊙
-└─ 1.62 s ──────────────────────────────────
-[Mera]: quicklook output 15 finished: 2026-12-26T16:31:06.733
+└─ 1.79 s ──────────────────────────────────
+[Mera]: quicklook output 15 finished: 2026-12-27T21:54:13.471
 ```
 
 ![](test_simulations_files/test_simulations_25_9.webp)
@@ -374,14 +381,14 @@ quicklookplot(look(6, "mhdtube3d"))
 ```
 
 ```
-[Mera]: quicklook output 6, reading gas: 2026-12-26T16:31:08.896
+[Mera]: quicklook output 6, reading gas: 2026-12-27T21:54:15.230
    8 CPU file(s), levels 4-5 of 5  (full resolution)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (12.84 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 32768 cells
 ┌─ Mera quicklook ── output 6 (RAMSES) ───────────────
 │ box        : 2 cm      levels 4–5  (finest 0.0625 cm)
 │ grid       : ndim 3 · ncpu 8 · nvarh 11 · mixed box
+│ cells      : 32768 in all levels
 │ time       : 0.5022 s
 │ read       : 32768 cells  (full resolution)
 │ gas mass   : 4.281 g
@@ -389,11 +396,11 @@ Processing files: 100%|███████████████████
 │ T range    : 1.78e-8 … 3.153e-8 K
 │ |B| range  : 3.546 … 6.688 G
 │ plasma β   : 0.1281 … 3.947  (β<1 ⇒ B-dominated)
-└─ 0.51 s ──────────────────────────────────
-[Mera]: quicklook output 6 finished: 2026-12-26T16:31:09.397
+└─ 0.52 s ──────────────────────────────────
+[Mera]: quicklook output 6 finished: 2026-12-27T21:54:15.742
 ```
 
-![](test_simulations_files/test_simulations_29_7.webp)
+![](test_simulations_files/test_simulations_29_5.webp)
 
 ```julia
 rep = report(6; path=sim("mhdtube3d"), output=:none, cards=[
@@ -419,13 +426,14 @@ quicklookplot(look(2, "ramses_abc_flow"))
 ```
 
 ```
-[Mera]: quicklook output 2, reading gas: 2026-12-26T16:31:09.923
+[Mera]: quicklook output 2, reading gas: 2026-12-27T21:54:16.394
    8 CPU file(s), levels 5-5 of 5  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 32768 cells
 ┌─ Mera quicklook ── output 2 (RAMSES) ───────────────
 │ box        : 1 cm      levels 5–5  (finest 0.03125 cm)
 │ grid       : ndim 3 · ncpu 8 · nvarh 11 · periodic box
+│ cells      : 32768 in all levels
 │ time       : 10 s
 │ read       : 32768 cells  (full resolution)
 │ gas mass   : 1 g
@@ -434,7 +442,7 @@ quicklookplot(look(2, "ramses_abc_flow"))
 │ |B| range  : 0.005458 … 4.967 G
 │ plasma β   : 0.6808 … 562500  (β<1 ⇒ B-dominated)
 └─ 0.48 s ──────────────────────────────────
-[Mera]: quicklook output 2 finished: 2026-12-26T16:31:10.396
+[Mera]: quicklook output 2 finished: 2026-12-27T21:54:16.864
 ```
 
 ![](test_simulations_files/test_simulations_33_5.webp)
@@ -443,16 +451,16 @@ quicklookplot(look(2, "ramses_abc_flow"))
 
 ### `stromgren3d`: an ionised sphere
 
-A source in the box corner ionises uniform hydrogen gas (n_H = 10⁻³ cm⁻³, set in the run). The
+A source in the box corner ionises uniform hydrogen gas (`n_H = 10⁻³ cm⁻³`, set in the run). The
 ionised region grows towards the Strömgren radius, and its front follows
-r(t) = r_S (1 − e^(−t/t_rec))^(1/3). The gas density does not change, so the gas maps are uniform;
+`r(t) = r_S (1 − e^(−t/t_rec))^(1/3)`. The gas density does not change, so the gas maps are uniform;
 the ionised-fraction map shows the sphere.
 
 On an RT run Mera uses the run's own composition: the hydrogen fraction from its RT header
 (here X = 1, pure hydrogen) and the mean molecular weight of each cell from its ionisation. The
 temperature is therefore physical in both the neutral and the ionised gas.
 
-- **Known answer.** **Analytic:** the ionisation front follows r(t) = r_S (1 − e^(−t/t_rec))^(1/3). **Composition:** n_H and the temperature use X = 1 and μ from the run.
+- **Known answer.** **Analytic:** the ionisation front follows `r(t) = r_S (1 − e^(−t/t_rec))^(1/3)`. **Composition:** `n_H` and the temperature use X = 1 and μ from the run.
 - **Test suite.** [test 76](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/76_public_fixtures_tests.jl): known answers: analytic laws, RAMSES's published reference values, periodic geometry; [test 86](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/86_ramses_writer_tests.jl): writing RAMSES files: every rank's file rebuilt exactly, repartitioned to other numbers of MPI ranks; [test 38](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/38_report_tests.jl): quicklook and report; [test 97](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/97_reader_blocks_tests.jl): the readers jump to their own part of a file and read the same cells as record by record; [test 98](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/98_reader_cells_tests.jl): tables built from small pieces equal the usual ones; [test 99](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/99_amroverview_tests.jl): cell counts from the file headers equal the cells that are loaded; [test 100](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/100_projection_checks_tests.jl): clear errors for wrong units and empty data; [test 106](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/106_files_of_a_region_tests.jl): a region holds the same cells and particles as the full output cut to it
 - **Docs.** [Radiative Transfer](10_multi_RadiativeTransfer.md), [Pipelines](pipelines.md), [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md)
 
@@ -461,13 +469,14 @@ quicklookplot(look(7, "stromgren3d"))
 ```
 
 ```
-[Mera]: quicklook output 7, reading gas: 2026-12-26T16:31:10.690
+[Mera]: quicklook output 7, reading gas: 2026-12-27T21:54:17.166
    8 CPU file(s), levels 5-5 of 5  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 32768 cells
 ┌─ Mera quicklook ── output 7 (RAMSES) ───────────────
 │ box        : 15 kpc      levels 5–5  (finest 468.8 pc)
 │ grid       : ndim 3 · ncpu 8 · nvarh 8 · nonperiodic box
+│ cells      : 32768 in all levels
 │ time       : 500 Myr
 │ read       : 32768 cells  (full resolution)
 │ gas mass   : 8.275e7 M⊙
@@ -475,10 +484,10 @@ quicklookplot(look(7, "stromgren3d"))
 │ T range    : 116.8 … 21600 K  (μ from the ionisation)
 │ ionised    : 3.931 % of the gas mass  (xHII 4.578e-5 … 0.9996)
 └─ 0.63 s ──────────────────────────────────
-[Mera]: quicklook output 7 finished: 2026-12-26T16:31:11.279
+[Mera]: quicklook output 7 finished: 2026-12-27T21:54:17.744
 ```
 
-![](test_simulations_files/test_simulations_36_5.webp)
+![](test_simulations_files/test_simulations_36_4.webp)
 
 ```julia
 rep = report(7; path=sim("stromgren3d"), output=:none, cards=[
@@ -505,14 +514,14 @@ quicklookplot(look(2, "ramses_rt_dirac"))
 ```
 
 ```
-[Mera]: quicklook output 2, reading gas: 2026-12-26T16:31:11.678
+[Mera]: quicklook output 2, reading gas: 2026-12-27T21:54:18.203
    8 CPU file(s), levels 3-6 of 6  (full resolution)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (13.63 ms/it)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 25040 cells
 ┌─ Mera quicklook ── output 2 (RAMSES) ───────────────
 │ box        : 5 pc      levels 3–6  (finest 0.07812 pc)
 │ grid       : ndim 3 · ncpu 8 · nvarh 14 · periodic box
+│ cells      : 25040 in all levels
 │ time       : 30010 yr
 │ read       : 25040 cells  (full resolution)
 │ gas mass   : 4033 M⊙
@@ -521,16 +530,16 @@ Processing files: 100%|███████████████████
 │ ionised    : 0.2054 % of the gas mass  (xHII 1e-20 … 1)
 │ |B| range  : 8.273 … 61.4 μG
 │ plasma β   : 0.06187 … 300.9  (β<1 ⇒ B-dominated)
-└─ 0.41 s ──────────────────────────────────
-[Mera]: quicklook output 2 finished: 2026-12-26T16:31:12.085
+└─ 0.4 s ──────────────────────────────────
+[Mera]: quicklook output 2 finished: 2026-12-27T21:54:18.593
 ```
 
-![](test_simulations_files/test_simulations_40_7.webp)
+![](test_simulations_files/test_simulations_40_5.webp)
 
 ```julia
 rep = report(2; path=sim("ramses_rt_dirac"), output=:none, cards=[
-    ProjectionCard(:rt, :Np1; res=128),
-    ProjectionCard(:hydro, :xHII; res=128)])
+    ProjectionCard(:rt, :Np1; pxsize=[0.04, :pc]),
+    ProjectionCard(:hydro, :xHII; pxsize=[0.04, :pc])])
 render(rep, :plot; ncols=2)
 ```
 
@@ -557,14 +566,15 @@ quicklookplot(look(3, "cosmo3d"))
 ```
 
 ```
-[Mera]: quicklook output 3, reading gas: 2026-12-26T16:31:15.458
+[Mera]: quicklook output 3, reading gas: 2026-12-27T21:54:22.534
    8 CPU file(s), levels 5-8 of 8  (full resolution)
 ✓ File processing complete! Combining results...
    projecting 3 gas map(s) [z, x, y] and the phase diagram from 74740 cells
-[Mera]: quicklook output 3, reading particles: 2026-12-26T16:31:15.648
+[Mera]: quicklook output 3, reading particles: 2026-12-27T21:54:22.628
 ┌─ Mera quicklook ── output 3 (RAMSES) ───────────────
 │ box        : 125.5 kpc (1.25 Mpc comoving)      levels 5–8  (finest 490.1 pc)
 │ grid       : ndim 3 · ncpu 8 · nvarh 5 · periodic box
+│ cells      : 74740 in all levels
 │ time       : 548 Myr   z = 8.963
 │ particles  : 32768 total  —  stars 0 · DM 32768
 │ read       : 74740 cells  (full resolution)
@@ -573,14 +583,14 @@ quicklookplot(look(3, "cosmo3d"))
 │ T range    : 6.834e-6 … 122200 K
 │ part. mass : DM 6.656e10 M⊙
 └─ 0.6 s ──────────────────────────────────
-[Mera]: quicklook output 3 finished: 2026-12-26T16:31:16.055
+[Mera]: quicklook output 3 finished: 2026-12-27T21:54:23.127
 ```
 
-![](test_simulations_files/test_simulations_44_5.webp)
+![](test_simulations_files/test_simulations_44_4.webp)
 
 ## How long each first look took
 
-Measured on the machine that built this page, with 8 threads. The first call includes compiling
+Measured on the machine that built this page, a laptop, with 4 threads. The first call includes compiling
 the reader and the plots, which happens once per Julia session.
 
 ```julia
@@ -593,17 +603,17 @@ end
 
 ```
 simulation            cells read   quicklook
-sedov3d_amr           7071         4.0 s
-sedov3d_bisection     7071         0.096 s
-sedov3d_iogroups      6469         0.078 s
-sedov3d_grav_part     7071         0.9 s
-dm_gas3d_bisection    52466        2.2 s
-sinks3d               262144       0.84 s
-ramses_smbh_bondi     2097152      1.6 s
-mhdtube3d             32768        0.52 s
+sedov3d_amr           7071         3.8 s
+sedov3d_bisection     7071         0.028 s
+sedov3d_iogroups      6469         0.025 s
+sedov3d_grav_part     7071         0.91 s
+dm_gas3d_bisection    52466        1.9 s
+sinks3d               262144       1.2 s
+ramses_smbh_bondi     2097152      1.8 s
+mhdtube3d             32768        0.53 s
 ramses_abc_flow       32768        0.48 s
 stromgren3d           32768        0.64 s
-ramses_rt_dirac       25040        0.42 s
+ramses_rt_dirac       25040        0.41 s
 cosmo3d               74740        0.61 s
 ```
 

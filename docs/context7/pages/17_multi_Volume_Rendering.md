@@ -468,15 +468,15 @@ only the amount of work changes. Both axes are logarithmic, so a straight line i
 its slope is the exponent, printed above the figure.
 
 * **Left: time against megapixels.** Four points, one per pixel size: 240, 120, 60 and 30 pc.
-  The slope is about 0.15, so going from 240 pc to 30 pc pixels, sixty-four times as many, costs
-  about twice the time instead of sixty-four times.
+  The slope is about 0.1, so going from 240 pc to 30 pc pixels, sixty-four times as many, costs
+  one and a half times the time instead of sixty-four times.
 * **Right: time against the number of cells.** Three points, because the volume is cut three ways
   and not four: spheres of 4, 8 and 16 kpc radius around the centre. The grey dashed line is
-  exactly linear, and the measurement runs parallel to it, a touch steeper at cells^1.1, because a
-  larger volume also holds more of the coarse cells that each cover many pixels.
+  exactly linear, and the measurement is a little steeper, about cells^1.2, because a larger volume
+  also holds more of the coarse cells that each cover many pixels.
 
 In both panels the grey line is what the cost would be if it followed the axis one for one. On
-the left the measurement stays far below it, on the right it lies along it.
+the left the measurement stays far below it, on the right it lies close to it.
 
 ```julia
 look_s = volumelook(gas, :rho; unit=:nH, colorrange=(1e-2, 1e2), opacity_gamma=2.5,

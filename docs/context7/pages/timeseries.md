@@ -45,7 +45,7 @@ co = checkoutputs(run)
 
 ## A real example: a 3-D Sedov blast
 
-The fixture is a small Sedov point explosion (`levelmin=5`, `levelmax=6`, 13 outputs). One
+The fixture is a small Sedov point explosion (`levelmin=5`, `levelmax=6`, 43 outputs). One
 call gives the total mass, the peak density, and the AMR cell count at every output:
 
 ```julia
@@ -191,6 +191,7 @@ ax2 = Axis(fig[1,2]; title = "mass / mass[1]", xlabel = "time [code]", ylabel = 
 ax3 = Axis(fig[1,3]; title = "AMR cells",      xlabel = "time [code]", ylabel = "ncells")
 lines!(ax1, t, rho); scatter!(ax1, t, rho)
 lines!(ax2, t, m ./ m[1])
+ylims!(ax2, 0.99, 1.01)          # the mass changes by round-off only
 lines!(ax3, t, Float64.(nc)); scatter!(ax3, t, Float64.(nc))
 fig
 ```

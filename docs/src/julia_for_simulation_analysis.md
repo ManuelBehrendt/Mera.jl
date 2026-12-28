@@ -63,8 +63,8 @@ println("first call: ", round(t1, digits=2), " s   second call: ", round(t2, dig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 8 threads
-first call: 0.06 s   second call: 0.006 s
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+first call: 0.06 s   second call: 0.011 s
 ```
 
 Keep one session alive while you work (REPL, Jupyter, VS Code) instead of re-launching
@@ -90,11 +90,11 @@ end
 mwT(rho, T, vol)                                   # compile
 t = @elapsed mwT(rho, T, vol)
 println("mass-weighted T (ρ>1e-24 g/cm³): ", round(mwT(rho, T, vol), sigdigits=4),
-        " K   —   ", length(rho), " cells in ", round(1e3 * t, digits=2), " ms")
+        " K,   ", length(rho), " cells in ", round(1e3 * t, digits=2), " ms")
 ```
 
 ```
-mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K   —   590311 cells in 0.2 ms
+mass-weighted T (ρ>1e-24 g/cm³): 67870.0 K,   590311 cells in 0.2 ms
 ```
 
 ## 4. Other packages work on Mera's tables
@@ -148,17 +148,18 @@ reader allocates 93 GB for the same read and spends less than 5 s in garbage col
 (see [Performance](benchmarks/performance.md)). Allocation is no longer the main cost, but
 it is still part of every read.
 
-**Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
-as many threads as you have compute threads by default, so you already have them:
+**Know what the GC threads are.** Julia collects in parallel. By default the mark phase gets as
+many threads as you have compute threads in Julia 1.12 and newer, and half as many in 1.10 and
+1.11, so you already have them:
 
 ```
-julia -t 16                    # 16 compute, and 16 GC by default
+julia -t 16                    # 16 compute, and 16 GC by default (1.10 and 1.11: 8)
 julia -t 16 --gcthreads=8      # 16 compute, 8 for the GC mark phase
 ```
 
 `-t N,M` does **not** set GC threads; the second number is the interactive pool. Use
 `--gcthreads` or `JULIA_NUM_GC_THREADS`, and check with `Threads.ngcthreads()`. The
-reference benchmarks ran 24 compute and 24 GC, which is simply the default.
+reference benchmarks ran 24 compute and 24 GC, which is simply the default of Julia 1.12.
 
 ### Which Julia version
 
@@ -194,11 +195,11 @@ usedmemory(small)
 
 ```
 576 cells (windowed, lmax=6, :rho only)  vs  590311 full (lmax=7)
-Memory used: 484.62 KB
+Memory used: 484.612 KB
 ```
 
 ```
-(484.6201171875, "KB")
+(484.6123046875, "KB")
 ```
 
 ## 6. Multithreading, measured
@@ -243,11 +244,10 @@ fig
 ```
 
 ```
-Julia threads: 8  ->  testing [1, 2, 4, 8]
-max_threads=1  100.88 s   speedup ×1.0
-max_threads=2  73.03 s   speedup ×1.38
-max_threads=4  50.8 s   speedup ×1.99
-max_threads=8  27.62 s   speedup ×3.65
+Julia threads: 4  ->  testing [1, 2, 4]
+max_threads=1  99.92 s   speedup ×1.0
+max_threads=2  52.56 s   speedup ×1.9
+max_threads=4  27.85 s   speedup ×3.59
 ```
 
 ![](julia_for_simulation_analysis_files/julia_for_simulation_analysis_11_5.png)

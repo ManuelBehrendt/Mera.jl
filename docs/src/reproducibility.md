@@ -165,6 +165,8 @@ a movie from [`savemovie`](@ref), a clump catalogue from [`save_clumps`](@ref) o
 package, so it needs one more line, [`writesidecar`](@ref):
 
 ```julia
+using CairoMakie
+
 exportdata(m, "fig3.h5"; length_unit=:kpc, note="Figure 3")
 # writes fig3.h5 and fig3.h5.meta.json
 

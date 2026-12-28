@@ -21,8 +21,8 @@ with `a = 1/(1+z)` the scale factor and `h = H₀ / (100 km s⁻¹ Mpc⁻¹)`.
 
 !!! warning "The factor is larger than it looks"
     At `z = 3.39` (`a = 0.227623`) with `h = 0.6774`, one `ckpc/h` is **0.336 pkpc**. Lengths
-    are off by a factor 3, but **densities go as the cube**: `(h/a)³ = 26.0`. A factor of 26
-    does not look like a bug, it looks like a result.
+    are off by a factor 3, but **volumes and densities go as the cube**: `(h/a)³ = 26.4`. A factor
+    of 26 does not look like a bug, it looks like a result.
 
 ## What Mera does
 
@@ -77,23 +77,26 @@ mtot = vec(sum(gc.GroupMassType, dims=2)) .* info.scale.Msol
 
 ## A worked check
 
-Assert the conversion against something you know independently. The mean baryon density of the
-universe is a good target, because it depends only on the cosmology:
+Compare the conversion with something you know from elsewhere. The mean baryon density of the
+universe depends only on the cosmology, and [`mean_baryon_density`](@ref) returns it at the redshift
+of the snapshot. The gas, stars and black holes of a whole box must have this density:
 
 ```julia
-rho_b = info.omega_b * critical_density(info) * (1 + info.redshift)^3
+info    = getinfo(33, "/path/to/TNG50-4")                            # z = 2
+baryons = getparticles(info; families=[0, 4, 5], vars=Symbol[])      # the masses are enough
+volume  = (info.boxlen * info.scale.cm)^3                            # physical cm³
+msum(baryons, :g) / volume / mean_baryon_density(info)               # 1.0003
 ```
 
-If a density you computed from cells disagrees with this by a factor near 26, you have a
-comoving/physical mix-up rather than a physics result.
+A result near `(h/a)³` or `a³` instead of 1 means that comoving and physical numbers were mixed.
 
 ## Checklist
 
 - Reading a **snapshot** through `getvar` with a unit? Already physical, nothing to do.
 - Reading a **group catalogue**? Multiply by `info.scale.*` yourself.
-- Seeing a factor near `h` (1.48), `a` (0.23), or `(h/a)³` (26)? That is this page, not physics.
-- Writing a literal `1e10`, `0.6774` or `1/(1+z)` in analysis code? Use `info.scale.*` instead, 
-  it is derived from the run's own header and survives being pointed at a different simulation.
+- Seeing a factor near `1/h` (1.48), `a` (0.23), or `(h/a)³` (26)? That is this page, not physics.
+- Writing a literal `1e10`, `0.6774` or `1/(1+z)` in analysis code? Use `info.scale.*` instead. It
+  comes from the run's own header, so the code also works for the next simulation.
 
 ## See also
 

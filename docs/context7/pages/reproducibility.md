@@ -156,6 +156,8 @@ a movie from [`savemovie`](@ref), a clump catalogue from [`save_clumps`](@ref) o
 package, so it needs one more line, [`writesidecar`](@ref):
 
 ```julia
+using CairoMakie
+
 exportdata(m, "fig3.h5"; length_unit=:kpc, note="Figure 3")
 # writes fig3.h5 and fig3.h5.meta.json
 
@@ -271,11 +273,13 @@ you ask for it:
 getvar(gas, :r_sphere_periodic, center=[0., 0., 0.])   # minimum-image radius
 ```
 
-Two places to watch on a periodic run, because neither wraps:
+Two places to watch on a periodic run, because neither wraps on its own:
 
-- a `subregion` touching a face is truncated, not wrapped around
+- a `subregion` touching a face is truncated, unless you pass `periodic=true` to the classic call
 - `center_of_mass` of a structure straddling a face lands in the middle of the box, which looks
-  plausible and is wrong
+  plausible and is wrong, unless you pass `periodic=true`
+
+[Periodic Boxes](periodic_boxes.md) lists what wraps on request and what does not.
 
 ## A short checklist
 

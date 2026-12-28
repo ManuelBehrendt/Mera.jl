@@ -127,7 +127,7 @@ end;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 gas cells = 590311   stars = 413589   dark matter = 39611
 ```
 
@@ -343,11 +343,11 @@ fig
 **What this density is.** With `weight=:mass`, `density` is the mass in a shell divided by the
 volume of the shell: the mean density of the shell. It is not a median, and not a mass-weighted
 mean. It matches the **volume-weighted** mean of the cell densities (section 4), which the left
-panel shows as open circles. The stars and the dark matter use the same call with `mask=`; their
-density is the particle mass in a shell divided by its volume. The grey shading is the gas cells:
-the shell density is a summary of a spread of more than five decades. The two differ slightly where the cells of a shell do not fill it
+panel shows as open circles. The two differ slightly where the cells of a shell do not fill it
 exactly, because a cell counts in the shell that holds its centre. The shells here are 1 kpc
-wide, no narrower than the smallest cells. Section 4 compares the enclosed mass of the gas, the
+wide, no narrower than the smallest cells. The stars and the dark matter use the same call with `mask=`; their
+density is the particle mass in a shell divided by its volume. The grey shading is the gas cells:
+the shell density is a summary of a spread of more than five decades. Section 4 compares the enclosed mass of the gas, the
 stars and the dark matter.
 
 ```julia
@@ -599,9 +599,10 @@ fig
 ```
 
 ```
-[Mera] Hint: getvar(:vr_sphere) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :vr_sphere: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
 cells in the plane: 590311   filled bins: 7243   cells in the bins kept for the colour panels: 380390
 ```
@@ -722,7 +723,7 @@ p.fields[:T].mean
 
 In a profile of a component, `mean` is the mean motion ⟨v⟩(R), and `std` is the velocity dispersion
 σ(R). σ is measured about the bin's own mean, so rotation does not add to it. Velocities are in the
-box frame. [`velocitydispersion`](@ref) returns σ_R, σ_ϕ, σ_z and the total σ in one call.
+box frame. [`velocitydispersion`](@ref) returns `σ_R`, `σ_ϕ`, `σ_z` and the total σ in one call.
 
 ```julia
 pv = profile(gas, :r_cylinder, :vϕ_cylinder; weight=:mass, unit=:km_s, nbins=20, xrange=(0,20),

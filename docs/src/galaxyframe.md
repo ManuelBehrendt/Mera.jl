@@ -41,8 +41,8 @@ println("cells loaded : ", length(gas.data))
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:11:25.881
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:55:15.008
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -73,7 +73,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -81,7 +81,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T14:11:27.210
+[Mera]: Get hydro data: 2026-12-27T23:55:16.301
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 domain:
@@ -93,12 +93,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 640
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.71 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:02 ( 3.78 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 28320979 cells, 7 variables
 Creating Table from 28320979 cells with max 4 threads...
-✓ Table created in 1.777 seconds
+✓ Table created in 1.501 seconds
 Memory used for data table :2.321086215786636 GB
 -------------------------------------------------------
 cells loaded : 28320979
@@ -235,14 +235,12 @@ face_on(gas).angmom is that same vector : true
 ```
 
 Two things move the answer, and the cell separates them. **What you sum over**: a whole-box L
-is dominated by whatever carries the most angular momentum times lever arm, usually the
+is dominated by the gas with the longest lever arms, usually the
 outskirts rather than the disc you meant. **What you measure about**: `center` is the origin of
 the lever arm, so the box centre and the centre of mass give different vectors. `face_on`
 defaults to the centre of mass, which is why its axis matches the third line and not the first.
 
-The angle is the number that decides whether any of this matters for you. A
-whole-box L is dominated by whatever carries the most angular momentum times lever arm, which is
-usually the outskirts rather than the disc you meant.
+The angle is the number that decides whether any of this matters for you.
 
 **The vector belongs to the object you measured.** Gas and stars each have their own, so
 `face_on(gas)` and `face_on(stars)` are two different cameras. To compare them, compute one
@@ -283,7 +281,7 @@ fig
 ```
 
 ```
-[Mera]: 2026-12-26T14:12:17.671
+[Mera]: 2026-12-27T23:55:41.295
 center: [0.5000061, 0.5004579, 0.5004408] ==> [24.0 [kpc] :: 24.022 [kpc] :: 24.021 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -293,7 +291,7 @@ Selected var(s)=(:sd,)
 Weighting      = :mass
 Off-axis LOS   = [-0.0004, -0.0002, 1.0]  (binning=:overlap)
 Effective resolution: 1024^2  →  map size: 1038 x 1038
-[Mera]: 2026-12-26T14:12:28.619
+[Mera]: 2026-12-27T23:55:46.014
 center: [0.5000061, 0.5004579, 0.5004408] ==> [24.0 [kpc] :: 24.022 [kpc] :: 24.021 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -307,7 +305,7 @@ face-on Sigma extrema : (0.0, 197.12448191215034)
 edge-on Sigma extrema : (0.0, 6535.0811176608195)
 ```
 
-![](galaxyframe_files/galaxyframe_14_8.webp)
+![](galaxyframe_files/galaxyframe_14_9.webp)
 
 ## Several galaxies, mergers, cosmological boxes
 

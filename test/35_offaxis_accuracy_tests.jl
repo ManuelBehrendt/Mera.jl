@@ -79,7 +79,7 @@ end
     end
     # Takeaway asserted above: conservation is identical for all three (file 34), but spatial
     # fidelity is not; :overlap is hole-free at every resolution, while :cic/:ngp degrade as
-    # the map out-resolves the data. Use :overlap for publication maps, :cic/:ngp for fast previews.
+    # the map out-resolves the data. Use :overlap or :exact for such maps.
 
     @testset "same fidelity story via physical pixel size (pxsize)" begin
         # pxsize=[size,:kpc] is the observer-friendly way to set the pixel size; it must show the

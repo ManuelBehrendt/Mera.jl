@@ -11,7 +11,7 @@
     This page is also an executable **Jupyter notebook**: [open / download `paraview_intro.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/paraview/paraview_intro.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
 
-This section guides the export of simulation data in the VTK (Visualization Toolkit) format, a widely recognized standard for 3D visualization in scientific computing. The exported files are compatible with visualization tools like ParaView (an open-source software), allowing for detailed analysis and rendering of complex datasets. Both the exported hydro cells and particle data can be opened together in ParaView. For certain functions, multi-threading is used (this feature is experimental). To utilize this, load Julia or your Jupyter Notebook with multiple threads, and the multi-threading will be applied automatically. Paraview can also be used remotely running on a server with MPI.
+This section guides the export of simulation data in the VTK (Visualization Toolkit) format, a widely recognized standard for 3D visualization in scientific computing. The exported files are compatible with visualization tools like ParaView (an open-source software), allowing for detailed analysis and rendering of complex datasets. Both the exported hydro cells and particle data can be opened together in ParaView. For certain functions, multi-threading is used (this feature is experimental). To utilize this, load Julia or your Jupyter Notebook with multiple threads, and the multi-threading will be applied automatically. ParaView can also run on a server with MPI.
 
 You can download the necessary files here: https://www.paraview.org.
 
@@ -27,7 +27,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 ```julia
@@ -65,9 +65,9 @@ search: export_vtk exportdata export exponent
     •  scalars, scalars_unit: the quantities to write and one unit each;
        anything getvar computes. Defaults: [:rho] in [:nH] for cells,
        [:mass] in [:Msol] for particles.
-    •  scalars_log10::Bool = false: write log10 of the scalars. Zero
-       becomes -30, and negative values are written as log10 of their
-       absolute value, with a count of them.
+    •  scalars_log10::Bool = false: write log10 of the scalars (of the
+       mean, for averaged cells). Zero becomes -30, and negative values
+       are written as log10 of their absolute value, with a count of them.
     •  vector = [missing, missing, missing]: three components of a
        vector, e.g. [:vx, :vy, :vz].
     •  vector_unit::Symbol = :km_s, vector_name = "velocity",
@@ -80,9 +80,10 @@ search: export_vtk exportdata export exponent
 
     •  lmin = gas.lmin, lmax = gas.lmax: the levels to write.
     •  interpolate_higher_levels::Bool = true: average cells finer than
-       lmax onto level lmax; with false they are left out.
-    •  max_cells::Int = 100_000_000: the most points per level; above it,
-       the points with the most finer cells under them are kept.
+       lmax onto level lmax, weighted with their volume, as covering_grid
+       does; with false they are left out.
+    •  max_cells::Int = 100_000_000: the most averaged cells of level
+       lmax; above it, those with the most finer cells in them are kept.
 
   Limits and output:
 

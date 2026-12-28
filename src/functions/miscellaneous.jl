@@ -221,12 +221,12 @@ end
 
 
 """
-### Create an object with predefined scale factors from code to physical units
-```julia
-function createscales!(dataobject::InfoType)
+    createscales!(info::InfoType) -> InfoType
 
-return ScalesType003
-```
+Write the factors from code units to physical units into `info.scale`, computed from the units of
+the run in `info`, and return `info`.
+
+See also [`createscales`](@ref).
 """
 function createscales!(dataobject::InfoType)
     dataobject.scale = createscales(dataobject)
@@ -579,12 +579,10 @@ function createscales(unit_l::Float64, unit_d::Float64, unit_t::Float64, unit_m:
 end
 
 """
-### Get a list of all exported Mera types and functions:
-```julia
-function viewmodule(modulename::Module)
-```
+    viewmodule(modulename::Module) -> Vector{Symbol}
 
-Returns the names, as a `Vector{Symbol}`.
+Print all types and functions that a module exports, for Mera `viewmodule(Mera)`, and return their
+names.
 """
 function viewmodule(modulename::Module)
     println()
@@ -598,12 +596,21 @@ end
 
 
 """
-### Convert a value to human-readable astrophysical units and round to ndigits
-(pass the value in code units and the quantity specification (length, time) )
-```julia
-function humanize(value::Float64, scale::ScalesType003, ndigits::Int, quantity::String)
+    humanize(value::Float64, scale, ndigits::Int, quantity::String) -> (value, unit)
+    humanize(value::Float64, ndigits::Int, "memory") -> (value, unit)
 
-return value, value_unit
+Convert a value to a unit in which it is easy to read, and round it to `ndigits` digits.
+
+`value` is a length or a time in code units, `quantity` says which of them it is, `"length"` or
+`"time"`, and `scale` is `info.scale`. The second form takes a number of bytes.
+
+# Examples
+```julia
+julia> humanize(0.5, gas.scale, 2, "length")       # with a code unit of 1 kpc
+(500.0, "pc")
+
+julia> humanize(3.2e9, 1, "memory")
+(3.0, "GB")
 ```
 """
 function humanize(value::Float64, scale::ScalesType003, ndigits::Int, quantity::String)

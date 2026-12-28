@@ -91,7 +91,8 @@ if isempty(_focus)
         end
         tinclude("02_unit_system.jl")
         tinclude("22_types_tests.jl")  # data-free type system unit tests
-        tinclude("30_doc_codeblocks.jl")  # data-free: doc ```julia blocks must parse (runs on 1.10/1.11/1.12)
+        tinclude("30_doc_codeblocks.jl")  # data-free: the ```julia blocks in docs/src: syntax, functions, keywords, `using` lines
+        tinclude("111_shown_text_tests.jl")  # data-free: names, formulas and tables in pages and help texts are shown as written
         tinclude("31_cosmology_tests.jl")  # data-free core + optional real-cosmo block; runs on 1.10/1.11/1.12
         tinclude("32_rt_tests.jl")  # data-free RT API surface + optional rt_stromgren block; runs on 1.10/1.11/1.12
         tinclude("33_offaxis_kinematics_tests.jl")  # data-free off-axis camera kinematics (Phase A1)

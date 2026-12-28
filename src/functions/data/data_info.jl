@@ -48,7 +48,7 @@ return InfoType
 #### Keyword Arguments
 - **`output`:** timestep number
 - **`path`:** the path to the output JLD2 file relative to the current folder or absolute path
-- **`fname`:** "output_"-> filename = "output_***.jld2" by default, can be changed to "myname***.jld2"
+- **`fname`:** the file is called `output_*****.jld2` by default; `fname="myname"` looks for `myname*****.jld2`
 - **`verbose`:** the overview is printed by default; `verbose=false` prints nothing
 
 #### Examples

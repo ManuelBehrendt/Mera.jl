@@ -45,14 +45,14 @@ export_vtk(data, "output_prefix",
 ```
 
 ### Key Parameters
-- **`scalars`** - Array of scalar field symbols: `[:rho, :T, :P]`
+- **`scalars`** - Array of scalar field symbols: `[:rho, :T, :p]`
 - **`scalars_unit`** - Corresponding units: `[:nH, :K, :Pa]`
 - **`scalars_log10`** - Apply log₁₀ transformation: `true/false`
 - **`vector`** - Vector components: `[:vx, :vy, :vz]`
-- **`vector_unit`** - Vector units: `:km_s, :m_s, :pc_Myr`
+- **`vector_unit`** - Vector units: `:km_s, :m_s, :cm_s`
 - **`vector_name`** - ParaView vector name: `"velocity", "magnetic_field"`
 - **`lmax`** - Maximum AMR level for export
-- **`max_cells`** - Cell count limit (prioritizes high-density regions)
+- **`max_cells`** - Limit for the number of averaged cells at `lmax`; above it, those that cover the most fine cells stay
 - **`positions_unit`** - Coordinate system units: `:kpc, :pc, :Au`
 
 ### File Output Types
@@ -63,7 +63,7 @@ export_vtk(data, "output_prefix",
 ### Common Scalar Variables
 - **`:rho`** - Gas density (use with `:nH` for number density)
 - **`:T`** - Temperature (use with `:K` for Kelvin)
-- **`:P`** - Gas pressure
+- **`:p`** - Gas pressure (use with `:Pa` or `:Ba`)
 - **`:cs`** - Sound speed
 - **`:metallicity`** - Metal abundance
 
@@ -96,8 +96,8 @@ gas = loaddata(600, path, :hydro); # load full box
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.8.0
-[Mera]: 2026-08-03T12:27:51.641
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-28T01:17:29.767
 Use datatype: hydro
 Code: RAMSES
 output [600] summary:
@@ -129,20 +129,21 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&HYDRO_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&INIT_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
+boundaries:       unknown (no namelist; not recorded in info_*.txt)
 timer-file:       true
 compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: 2026-08-03T12:27:55.435
+[Mera]: 2026-12-28T01:17:35.603
 Open Mera-file output_00600.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :8.63788539916277 GB
+Memory used for data table :8.637885510921478 GB
 -------------------------------------------------------
 ```
 
@@ -166,41 +167,31 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-08-03T12:28:25.383
-Available Threads: 4
+[Mera]: 2026-12-28T01:17:55.739
 Processing levels: [6, 7, 8, 9]
 Will interpolate levels [10, 11, 12, 13] down to 9
 Level 6
-  wrote 0600_galaxy_L6.vtu (Size: 0.0 GB)
+  wrote 0600_galaxy_L6.vtu (Size: 2.748 MiB)
   ✓ Level 6 completed, memory cleaned
 Level 7
-  wrote 0600_galaxy_L7.vtu (Size: 0.02 GB)
+  wrote 0600_galaxy_L7.vtu (Size: 14.806 MiB)
   ✓ Level 7 completed, memory cleaned
 Level 8
-  wrote 0600_galaxy_L8.vtu (Size: 0.33 GB)
+  wrote 0600_galaxy_L8.vtu (Size: 320.654 MiB)
   ✓ Level 8 completed, memory cleaned
 Level 9
-  Including higher levels for interpolation
-  Interpolating down to level 9
-  Unique coarse cells at level 9: 13663000 (out of max 134217728) [safe_size: 97141255]
-  → 13663000 coarse cells after interpolation
-  wrote 0600_galaxy_L9.vtu (Size: 0.64 GB)
+  97141255 cells of levels 9 to 13 give 13663000 cells of level 9
+  wrote 0600_galaxy_L9.vtu (Size: 606.122 MiB)
   ✓ Level 9 completed, memory cleaned
-  Added block 'Level_6' to scalar VTM for 0600_galaxy_L6.vtu
-  Added block 'Level_7' to scalar VTM for 0600_galaxy_L7.vtu
-  Added block 'Level_8' to scalar VTM for 0600_galaxy_L8.vtu
-  Added block 'Level_9' to scalar VTM for 0600_galaxy_L9.vtu
-Created scalar multiblock: 0600_galaxy_scalar.vtm
-  Updating scalar VTM file to reference scalar VTU files...
-    - Added reference to 0600_galaxy_L6.vtu in block 'Level_6' of scalar VTM
-    - Added reference to 0600_galaxy_L7.vtu in block 'Level_7' of scalar VTM
-    - Added reference to 0600_galaxy_L8.vtu in block 'Level_8' of scalar VTM
-    - Added reference to 0600_galaxy_L9.vtu in block 'Level_9' of scalar VTM
-  Updated scalar VTM file with references to scalar VTU files at: 0600_galaxy_scalar.vtm
+Created multiblock file: 0600_galaxy_scalar.vtm
 === Export Summary ===
 VTU files (scalars): 4
 Scalar VTM: 0600_galaxy_scalar.vtm
 Available scalars: rho, T, AMR_Level
+[Mera] Hint: 0600_galaxy_L6.vtu.meta.json records where 0600_galaxy_L6.vtu came from.
+             readsidecar("0600_galaxy_L6.vtu") shows it; sidecar(false) stops writing them.
+             (shown once per session; verbose(false) silences Mera's messages)
+Sidecars: 5 files <file>.meta.json
 ```
 
 ```julia
@@ -208,16 +199,21 @@ readdir("output01")
 ```
 
 ```
-5-element Vector{String}:
+10-element Vector{String}:
  "0600_galaxy_L6.vtu"
+ "0600_galaxy_L6.vtu.meta.json"
  "0600_galaxy_L7.vtu"
+ "0600_galaxy_L7.vtu.meta.json"
  "0600_galaxy_L8.vtu"
+ "0600_galaxy_L8.vtu.meta.json"
  "0600_galaxy_L9.vtu"
+ "0600_galaxy_L9.vtu.meta.json"
  "0600_galaxy_scalar.vtm"
+ "0600_galaxy_scalar.vtm.meta.json"
 ```
 
 ```julia
-# => in Paraview open the vtu file to load all level data
+# => in Paraview open 0600_galaxy_scalar.vtm to load the data of all levels
 ```
 
 ### Export Maximum Number of Cells
@@ -235,52 +231,36 @@ export_vtk(
     positions_unit=:kpc,       # cell positions in kpc (useful in Paraview for region selection)
 
     lmax=10,
-    max_cells=100_000          # (caps output if exceeded, prioritizing denser regions)
+    max_cells=100_000          # (above it, the cells that cover the most fine cells stay)
 );
 ```
 
 ```
-[Mera]: 2026-08-03T12:51:12.364
-Available Threads: 4
+[Mera]: 2026-12-28T01:21:04.649
 Processing levels: [6, 7, 8, 9, 10]
 Will interpolate levels [11, 12, 13] down to 10
 Level 6
-  wrote 0600_galaxy_L6.vtu (Size: 0.0 GB)
+  wrote 0600_galaxy_L6.vtu (Size: 2.748 MiB)
   ✓ Level 6 completed, memory cleaned
 Level 7
-  wrote 0600_galaxy_L7.vtu (Size: 0.02 GB)
+  wrote 0600_galaxy_L7.vtu (Size: 14.806 MiB)
   ✓ Level 7 completed, memory cleaned
 Level 8
-  wrote 0600_galaxy_L8.vtu (Size: 0.33 GB)
+  wrote 0600_galaxy_L8.vtu (Size: 320.654 MiB)
   ✓ Level 8 completed, memory cleaned
 Level 9
-  wrote 0600_galaxy_L9.vtu (Size: 0.54 GB)
+  wrote 0600_galaxy_L9.vtu (Size: 566.338 MiB)
   ✓ Level 9 completed, memory cleaned
 Level 10
-  Including higher levels for interpolation
-  Interpolating down to level 10
-  Unique coarse cells at level 10: 6968288 (out of max 1073741824) [safe_size: 84349291]
-  Capping output cells to 100000 (from 6968288)
-  → 100000 coarse cells after interpolation
-  wrote 0600_galaxy_L10.vtu (Size: 0.0 GB)
+  84349291 cells of levels 10 to 13 give 100000 cells of level 10
+  wrote 0600_galaxy_L10.vtu (Size: 4.868 MiB)
   ✓ Level 10 completed, memory cleaned
-  Added block 'Level_6' to scalar VTM for 0600_galaxy_L6.vtu
-  Added block 'Level_7' to scalar VTM for 0600_galaxy_L7.vtu
-  Added block 'Level_8' to scalar VTM for 0600_galaxy_L8.vtu
-  Added block 'Level_9' to scalar VTM for 0600_galaxy_L9.vtu
-  Added block 'Level_10' to scalar VTM for 0600_galaxy_L10.vtu
-Created scalar multiblock: 0600_galaxy_scalar.vtm
-  Updating scalar VTM file to reference scalar VTU files...
-    - Added reference to 0600_galaxy_L6.vtu in block 'Level_6' of scalar VTM
-    - Added reference to 0600_galaxy_L7.vtu in block 'Level_7' of scalar VTM
-    - Added reference to 0600_galaxy_L8.vtu in block 'Level_8' of scalar VTM
-    - Added reference to 0600_galaxy_L9.vtu in block 'Level_9' of scalar VTM
-    - Added reference to 0600_galaxy_L10.vtu in block 'Level_10' of scalar VTM
-  Updated scalar VTM file with references to scalar VTU files at: 0600_galaxy_scalar.vtm
+Created multiblock file: 0600_galaxy_scalar.vtm
 === Export Summary ===
 VTU files (scalars): 5
 Scalar VTM: 0600_galaxy_scalar.vtm
 Available scalars: rho, T, AMR_Level
+Sidecars: 6 files <file>.meta.json
 ```
 
 ```julia
@@ -288,17 +268,23 @@ readdir("output03")
 ```
 
 ```
-6-element Vector{String}:
+12-element Vector{String}:
  "0600_galaxy_L10.vtu"
+ "0600_galaxy_L10.vtu.meta.json"
  "0600_galaxy_L6.vtu"
+ "0600_galaxy_L6.vtu.meta.json"
  "0600_galaxy_L7.vtu"
+ "0600_galaxy_L7.vtu.meta.json"
  "0600_galaxy_L8.vtu"
+ "0600_galaxy_L8.vtu.meta.json"
  "0600_galaxy_L9.vtu"
+ "0600_galaxy_L9.vtu.meta.json"
  "0600_galaxy_scalar.vtm"
+ "0600_galaxy_scalar.vtm.meta.json"
 ```
 
 ```julia
-# => in Paraview open the vtm file to load all level data
+# => in Paraview open 0600_galaxy_scalar.vtm to load the data of all levels
 ```
 
 ## Export Scalars and Vector
@@ -324,52 +310,28 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-08-03T13:12:11.569
-Available Threads: 4
+[Mera]: 2026-12-28T01:24:03.903
 Processing levels: [6, 7, 8, 9]
 Will interpolate levels [10, 11, 12, 13] down to 9
 Level 6
-  wrote 0600_galaxy_L6.vtu (Size: 0.0 GB)
-  wrote 0600_galaxy_vec_L6.vtu (Size: 0.0 GB)
+  wrote 0600_galaxy_L6.vtu (Size: 2.291 MiB)
+  wrote 0600_galaxy_vec_L6.vtu (Size: 3.290 MiB)
   ✓ Level 6 completed, memory cleaned
 Level 7
-  wrote 0600_galaxy_L7.vtu (Size: 0.01 GB)
-  wrote 0600_galaxy_vec_L7.vtu (Size: 0.02 GB)
+  wrote 0600_galaxy_L7.vtu (Size: 12.279 MiB)
+  wrote 0600_galaxy_vec_L7.vtu (Size: 17.945 MiB)
   ✓ Level 7 completed, memory cleaned
 Level 8
-  wrote 0600_galaxy_L8.vtu (Size: 0.28 GB)
-  wrote 0600_galaxy_vec_L8.vtu (Size: 0.39 GB)
+  wrote 0600_galaxy_L8.vtu (Size: 267.859 MiB)
+  wrote 0600_galaxy_vec_L8.vtu (Size: 385.659 MiB)
   ✓ Level 8 completed, memory cleaned
 Level 9
-  Including higher levels for interpolation
-  Interpolating down to level 9
-  Unique coarse cells at level 9: 13663000 (out of max 134217728) [safe_size: 97141255]
-  → 13663000 coarse cells after interpolation
-  wrote 0600_galaxy_L9.vtu (Size: 0.55 GB)
-  wrote 0600_galaxy_vec_L9.vtu (Size: 0.75 GB)
+  97141255 cells of levels 9 to 13 give 13663000 cells of level 9
+  wrote 0600_galaxy_L9.vtu (Size: 512.227 MiB)
+  wrote 0600_galaxy_vec_L9.vtu (Size: 716.385 MiB)
   ✓ Level 9 completed, memory cleaned
-  Added block 'Level_6' to scalar VTM for 0600_galaxy_L6.vtu
-  Added block 'Level_7' to scalar VTM for 0600_galaxy_L7.vtu
-  Added block 'Level_8' to scalar VTM for 0600_galaxy_L8.vtu
-  Added block 'Level_9' to scalar VTM for 0600_galaxy_L9.vtu
-Created scalar multiblock: 0600_galaxy_scalar.vtm
-  Updating scalar VTM file to reference scalar VTU files...
-    - Added reference to 0600_galaxy_L6.vtu in block 'Level_6' of scalar VTM
-    - Added reference to 0600_galaxy_L7.vtu in block 'Level_7' of scalar VTM
-    - Added reference to 0600_galaxy_L8.vtu in block 'Level_8' of scalar VTM
-    - Added reference to 0600_galaxy_L9.vtu in block 'Level_9' of scalar VTM
-  Updated scalar VTM file with references to scalar VTU files at: 0600_galaxy_scalar.vtm
-  Added block 'vec_Level_6' to vector VTM for 0600_galaxy_vec_L6.vtu
-  Added block 'vec_Level_7' to vector VTM for 0600_galaxy_vec_L7.vtu
-  Added block 'vec_Level_8' to vector VTM for 0600_galaxy_vec_L8.vtu
-  Added block 'vec_Level_9' to vector VTM for 0600_galaxy_vec_L9.vtu
-Created vector multiblock: 0600_galaxy_vector.vtm
-  Updating vector VTM file to reference vector VTU files...
-    - Added reference to 0600_galaxy_vec_L6.vtu in block 'vec_Level_6' of vector VTM
-    - Added reference to 0600_galaxy_vec_L7.vtu in block 'vec_Level_7' of vector VTM
-    - Added reference to 0600_galaxy_vec_L8.vtu in block 'vec_Level_8' of vector VTM
-    - Added reference to 0600_galaxy_vec_L9.vtu in block 'vec_Level_9' of vector VTM
-  Updated vector VTM file with references to vector VTU files at: 0600_galaxy_vector.vtm
+Created multiblock file: 0600_galaxy_scalar.vtm
+Created multiblock file: 0600_galaxy_vector.vtm
 === Export Summary ===
 VTU files (scalars): 4
 Scalar VTM: 0600_galaxy_scalar.vtm
@@ -377,6 +339,7 @@ VTU files (vector): 4
 Vector VTM: 0600_galaxy_vector.vtm
 Available scalars: rho, AMR_Level
 Available vector, named: velocity
+Sidecars: 10 files <file>.meta.json
 ```
 
 ```julia
@@ -384,25 +347,34 @@ readdir("output04")
 ```
 
 ```
-10-element Vector{String}:
+20-element Vector{String}:
  "0600_galaxy_L6.vtu"
+ "0600_galaxy_L6.vtu.meta.json"
  "0600_galaxy_L7.vtu"
+ "0600_galaxy_L7.vtu.meta.json"
  "0600_galaxy_L8.vtu"
+ "0600_galaxy_L8.vtu.meta.json"
  "0600_galaxy_L9.vtu"
+ "0600_galaxy_L9.vtu.meta.json"
  "0600_galaxy_scalar.vtm"
+ "0600_galaxy_scalar.vtm.meta.json"
  "0600_galaxy_vec_L6.vtu"
+ "0600_galaxy_vec_L6.vtu.meta.json"
  "0600_galaxy_vec_L7.vtu"
+ "0600_galaxy_vec_L7.vtu.meta.json"
  "0600_galaxy_vec_L8.vtu"
+ "0600_galaxy_vec_L8.vtu.meta.json"
  "0600_galaxy_vec_L9.vtu"
+ "0600_galaxy_vec_L9.vtu.meta.json"
  "0600_galaxy_vector.vtm"
+ "0600_galaxy_vector.vtm.meta.json"
 ```
 
 ```julia
 # => in Paraview open
-# - the vtm file to load all level data
-# - open "0350_galaxy_scalar.vtm" to load multi-level scalar data
-# - open  "0350_galaxy_vector.vtm"to load mjulti-level vector data
-# - or open both vtm files together
+# - "0600_galaxy_scalar.vtm" for the scalars of all levels
+# - "0600_galaxy_vector.vtm" for the vectors of all levels
+# - or both vtm files together
 ```
 
 ## Visualisation in Paraview
@@ -435,44 +407,24 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-08-03T13:40:08.028
-Available Threads: 4
+[Mera]: 2026-12-28T01:29:59.307
 Processing levels: [6, 7, 8]
 Will interpolate levels [9, 10, 11, 12, 13] down to 8
 Level 6
-  wrote 0600_galaxy_L6.vtu (Size: 0.0 GB)
-  wrote 0600_galaxy_vec_L6.vtu (Size: 0.0 GB)
+  wrote 0600_galaxy_L6.vtu (Size: 2.291 MiB)
+  wrote 0600_galaxy_vec_L6.vtu (Size: 3.290 MiB)
   ✓ Level 6 completed, memory cleaned
 Level 7
-  wrote 0600_galaxy_L7.vtu (Size: 0.01 GB)
-  wrote 0600_galaxy_vec_L7.vtu (Size: 0.02 GB)
+  wrote 0600_galaxy_L7.vtu (Size: 12.279 MiB)
+  wrote 0600_galaxy_vec_L7.vtu (Size: 17.945 MiB)
   ✓ Level 7 completed, memory cleaned
 Level 8
-  Including higher levels for interpolation
-  Interpolating down to level 8
-  Unique coarse cells at level 8: 9517504 (out of max 16777216) [safe_size: 104950884]
-  → 9517504 coarse cells after interpolation
-  wrote 0600_galaxy_L8.vtu (Size: 0.39 GB)
-  wrote 0600_galaxy_vec_L8.vtu (Size: 0.53 GB)
+  104950884 cells of levels 8 to 13 give 9517504 cells of level 8
+  wrote 0600_galaxy_L8.vtu (Size: 322.637 MiB)
+  wrote 0600_galaxy_vec_L8.vtu (Size: 465.834 MiB)
   ✓ Level 8 completed, memory cleaned
-  Added block 'Level_6' to scalar VTM for 0600_galaxy_L6.vtu
-  Added block 'Level_7' to scalar VTM for 0600_galaxy_L7.vtu
-  Added block 'Level_8' to scalar VTM for 0600_galaxy_L8.vtu
-Created scalar multiblock: 0600_galaxy_scalar.vtm
-  Updating scalar VTM file to reference scalar VTU files...
-    - Added reference to 0600_galaxy_L6.vtu in block 'Level_6' of scalar VTM
-    - Added reference to 0600_galaxy_L7.vtu in block 'Level_7' of scalar VTM
-    - Added reference to 0600_galaxy_L8.vtu in block 'Level_8' of scalar VTM
-  Updated scalar VTM file with references to scalar VTU files at: 0600_galaxy_scalar.vtm
-  Added block 'vec_Level_6' to vector VTM for 0600_galaxy_vec_L6.vtu
-  Added block 'vec_Level_7' to vector VTM for 0600_galaxy_vec_L7.vtu
-  Added block 'vec_Level_8' to vector VTM for 0600_galaxy_vec_L8.vtu
-Created vector multiblock: 0600_galaxy_vector.vtm
-  Updating vector VTM file to reference vector VTU files...
-    - Added reference to 0600_galaxy_vec_L6.vtu in block 'vec_Level_6' of vector VTM
-    - Added reference to 0600_galaxy_vec_L7.vtu in block 'vec_Level_7' of vector VTM
-    - Added reference to 0600_galaxy_vec_L8.vtu in block 'vec_Level_8' of vector VTM
-  Updated vector VTM file with references to vector VTU files at: 0600_galaxy_vector.vtm
+Created multiblock file: 0600_galaxy_scalar.vtm
+Created multiblock file: 0600_galaxy_vector.vtm
 === Export Summary ===
 VTU files (scalars): 3
 Scalar VTM: 0600_galaxy_scalar.vtm
@@ -480,6 +432,7 @@ VTU files (vector): 3
 Vector VTM: 0600_galaxy_vector.vtm
 Available scalars: rho, AMR_Level
 Available vector, named: velocity
+Sidecars: 8 files <file>.meta.json
 ```
 
 ```julia
@@ -487,15 +440,23 @@ readdir("output05")
 ```
 
 ```
-8-element Vector{String}:
+16-element Vector{String}:
  "0600_galaxy_L6.vtu"
+ "0600_galaxy_L6.vtu.meta.json"
  "0600_galaxy_L7.vtu"
+ "0600_galaxy_L7.vtu.meta.json"
  "0600_galaxy_L8.vtu"
+ "0600_galaxy_L8.vtu.meta.json"
  "0600_galaxy_scalar.vtm"
+ "0600_galaxy_scalar.vtm.meta.json"
  "0600_galaxy_vec_L6.vtu"
+ "0600_galaxy_vec_L6.vtu.meta.json"
  "0600_galaxy_vec_L7.vtu"
+ "0600_galaxy_vec_L7.vtu.meta.json"
  "0600_galaxy_vec_L8.vtu"
+ "0600_galaxy_vec_L8.vtu.meta.json"
  "0600_galaxy_vector.vtm"
+ "0600_galaxy_vector.vtm.meta.json"
 ```
 
 **Open Scalar vtm File**
@@ -510,7 +471,7 @@ readdir("output05")
 
 ![](images/03_hydro.webp)
 
-**Select value range, opazity and visualize data histogram**
+**Select value range, opacity and visualize data histogram**
 
 ![](images/04_hydro.webp)
 
@@ -530,12 +491,12 @@ gassub = subregion(gas, :cylinder, radius=1., height=1., range_unit=:kpc, center
 ```
 
 ```
-[Mera] Hint: regions also work as value types, with EXACT edge-cell splitting.
-             subregion(data, Cylinder(1.0, 1.0; center=Any[23.0, 23.0, :bc], range_unit=:kpc))
-             gives exact getvar :mass/:volume/msum and composes with ∩ ∪ \ !. The symbol form
-             above still works; pass split=false for classic whole cells. See ?subregion.
+[Mera] Hint: regions also work as value types, which split the cells on the boundary.
+             subregion(data, cylinder(1.0, 1.0; center=Any[23.0, 23.0, :bc], range_unit=:kpc))
+             weights getvar :mass/:volume/msum by the part inside and composes with ∩ ∪ \ !. The symbol form
+             above still works and keeps whole cells; split=false gives the centre test. See ?subregion.
              (shown once per session; verbose(false) silences Mera's messages)
-[Mera]: 2026-08-03T14:05:36.362
+[Mera]: 2026-12-28T01:32:42.991
 center: [0.4791667, 0.4791667, 0.5] ==> [23.0 [kpc] :: 23.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.4583333 :: 0.5  	==> 22.0 [kpc] :: 24.0 [kpc]
@@ -543,7 +504,7 @@ ymin::ymax: 0.4583333 :: 0.5  	==> 22.0 [kpc] :: 24.0 [kpc]
 zmin::zmax: 0.4791667 :: 0.5208333  	==> 23.0 [kpc] :: 25.0 [kpc]
 Radius: 1000.0 [pc]
 Height: 1000.0 [pc]
-Memory used for data table :148.6678113937378 MB
+Memory used for data table :148.6677656173706 MB
 -------------------------------------------------------
 ```
 
@@ -566,47 +527,26 @@ export_vtk(
 ```
 
 ```
-[Mera]: 2026-08-03T14:07:54.323
-Available Threads: 4
+[Mera]: 2026-12-28T01:32:44.694
 Processing levels: [10, 11, 12, 13]
 Level 10
-  wrote 0600_galaxy_L10.vtu (Size: 0.0 GB)
-  wrote 0600_galaxy_vec_L10.vtu (Size: 0.0 GB)
+  wrote 0600_galaxy_L10.vtu (Size: 300.479 KiB)
+  wrote 0600_galaxy_vec_L10.vtu (Size: 433.312 KiB)
   ✓ Level 10 completed, memory cleaned
 Level 11
-  wrote 0600_galaxy_L11.vtu (Size: 0.01 GB)
-  wrote 0600_galaxy_vec_L11.vtu (Size: 0.02 GB)
+  wrote 0600_galaxy_L11.vtu (Size: 11.289 MiB)
+  wrote 0600_galaxy_vec_L11.vtu (Size: 16.571 MiB)
   ✓ Level 11 completed, memory cleaned
 Level 12
-  wrote 0600_galaxy_L12.vtu (Size: 0.02 GB)
-  wrote 0600_galaxy_vec_L12.vtu (Size: 0.03 GB)
+  wrote 0600_galaxy_L12.vtu (Size: 16.617 MiB)
+  wrote 0600_galaxy_vec_L12.vtu (Size: 24.644 MiB)
   ✓ Level 12 completed, memory cleaned
 Level 13
-  wrote 0600_galaxy_L13.vtu (Size: 0.03 GB)
-  wrote 0600_galaxy_vec_L13.vtu (Size: 0.04 GB)
+  wrote 0600_galaxy_L13.vtu (Size: 32.233 MiB)
+  wrote 0600_galaxy_vec_L13.vtu (Size: 44.625 MiB)
   ✓ Level 13 completed, memory cleaned
-  Added block 'Level_10' to scalar VTM for 0600_galaxy_L10.vtu
-  Added block 'Level_11' to scalar VTM for 0600_galaxy_L11.vtu
-  Added block 'Level_12' to scalar VTM for 0600_galaxy_L12.vtu
-  Added block 'Level_13' to scalar VTM for 0600_galaxy_L13.vtu
-Created scalar multiblock: 0600_galaxy_scalar.vtm
-  Updating scalar VTM file to reference scalar VTU files...
-    - Added reference to 0600_galaxy_L10.vtu in block 'Level_10' of scalar VTM
-    - Added reference to 0600_galaxy_L11.vtu in block 'Level_11' of scalar VTM
-    - Added reference to 0600_galaxy_L12.vtu in block 'Level_12' of scalar VTM
-    - Added reference to 0600_galaxy_L13.vtu in block 'Level_13' of scalar VTM
-  Updated scalar VTM file with references to scalar VTU files at: 0600_galaxy_scalar.vtm
-  Added block 'vec_Level_10' to vector VTM for 0600_galaxy_vec_L10.vtu
-  Added block 'vec_Level_11' to vector VTM for 0600_galaxy_vec_L11.vtu
-  Added block 'vec_Level_12' to vector VTM for 0600_galaxy_vec_L12.vtu
-  Added block 'vec_Level_13' to vector VTM for 0600_galaxy_vec_L13.vtu
-Created vector multiblock: 0600_galaxy_vector.vtm
-  Updating vector VTM file to reference vector VTU files...
-    - Added reference to 0600_galaxy_vec_L10.vtu in block 'vec_Level_10' of vector VTM
-    - Added reference to 0600_galaxy_vec_L11.vtu in block 'vec_Level_11' of vector VTM
-    - Added reference to 0600_galaxy_vec_L12.vtu in block 'vec_Level_12' of vector VTM
-    - Added reference to 0600_galaxy_vec_L13.vtu in block 'vec_Level_13' of vector VTM
-  Updated vector VTM file with references to vector VTU files at: 0600_galaxy_vector.vtm
+Created multiblock file: 0600_galaxy_scalar.vtm
+Created multiblock file: 0600_galaxy_vector.vtm
 === Export Summary ===
 VTU files (scalars): 4
 Scalar VTM: 0600_galaxy_scalar.vtm
@@ -614,6 +554,7 @@ VTU files (vector): 4
 Vector VTM: 0600_galaxy_vector.vtm
 Available scalars: rho, AMR_Level
 Available vector, named: velocity
+Sidecars: 10 files <file>.meta.json
 ```
 
 ```julia
@@ -621,17 +562,27 @@ readdir("output06")
 ```
 
 ```
-10-element Vector{String}:
+20-element Vector{String}:
  "0600_galaxy_L10.vtu"
+ "0600_galaxy_L10.vtu.meta.json"
  "0600_galaxy_L11.vtu"
+ "0600_galaxy_L11.vtu.meta.json"
  "0600_galaxy_L12.vtu"
+ "0600_galaxy_L12.vtu.meta.json"
  "0600_galaxy_L13.vtu"
+ "0600_galaxy_L13.vtu.meta.json"
  "0600_galaxy_scalar.vtm"
+ "0600_galaxy_scalar.vtm.meta.json"
  "0600_galaxy_vec_L10.vtu"
+ "0600_galaxy_vec_L10.vtu.meta.json"
  "0600_galaxy_vec_L11.vtu"
+ "0600_galaxy_vec_L11.vtu.meta.json"
  "0600_galaxy_vec_L12.vtu"
+ "0600_galaxy_vec_L12.vtu.meta.json"
  "0600_galaxy_vec_L13.vtu"
+ "0600_galaxy_vec_L13.vtu.meta.json"
  "0600_galaxy_vector.vtm"
+ "0600_galaxy_vector.vtm.meta.json"
 ```
 
 **Load Scalar**

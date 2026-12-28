@@ -290,21 +290,23 @@ tells such pixels apart.
 
 ### How a rotated cell is shared among pixels: `binning`
 
-The default `:overlap` is already the accurate choice; use `:cic` or `:ngp` only for a fast
-preview. All four conserve the total; they differ in where they put it.
+The default `:overlap` is the right choice for nearly every map. All four conserve the total; they
+differ in where they put it. As long as the pixel is larger than the cells, `:ngp`, `:cic` and
+`:overlap` take the same time.
 
 | `binning` | use | method |
 |---|---|---|
-| `:overlap` | default | the cell footprint sampled with `ceil(cellsize/pixel)` points per axis, at most `nmax`; follows the AMR cells without moiré, and converges to `:exact` |
+| `:overlap` | default | the cell footprint sampled with `ceil(cellsize/pixel)` points per axis, at most `nmax`; follows the AMR cells without moiré, close to `:exact` with cell edges softened by about a pixel |
 | `:exact` | reference | the analytic column through the cube, integrated over each pixel |
-| `:cic` | preview | bilinear deposit of the cell centre; speckles or moiré on coarse cells |
-| `:ngp` | fastest | nearest-pixel deposit of the cell centre |
+| `:cic` | quick look at a zoomed view | bilinear deposit of the cell centre; speckles or moiré on coarse cells |
+| `:ngp` | counts of cells or stars | nearest-pixel deposit of the cell centre |
 
 Cells coarser than the `nmax` limit deposit each sub-cell as a footprint-sized top-hat, so they
-still cover the image without gaps. Raise `nmax` for fewer artefacts on very coarse cells (the
-cost grows as ``n_\mathrm{max}^3``). For point particles only `:cic` (the default) and `:ngp`
-apply; `:overlap` and `:exact` fall back to `:cic`. The deposits follow the nearest-grid-point
-and cloud-in-cell schemes of Hockney & Eastwood (1988), *Computer Simulation Using Particles*.
+still cover the image without gaps. There is rarely a reason to change `nmax`; the cost grows as
+``n_\mathrm{max}^3``. For the exact footprint of cells much larger than a pixel take `:exact`. For
+point particles only `:cic` (the default) and `:ngp` apply; `:overlap` and `:exact` fall back to
+`:cic`. The deposits follow the nearest-grid-point and cloud-in-cell schemes of Hockney & Eastwood
+(1988), *Computer Simulation Using Particles*.
 
 ## Line-of-sight maps
 

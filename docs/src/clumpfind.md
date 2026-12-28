@@ -93,8 +93,8 @@ println("box length   : ", gas.boxlen, " kpc")
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:51:56.966
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T21:51:55.929
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -135,7 +135,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T14:51:58.330
+[Mera]: Get hydro data: 2026-12-27T21:51:57.283
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
@@ -145,16 +145,16 @@ ymin::ymax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
 zmin::zmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
 📊 Processing Configuration:
    Total CPU files available: 2048
-   Files to be processed: 1939
+   Files to be processed: 883
    Compute threads: 4
    GC threads: 4
-   📍 Spatial filtering active: 109 files skipped
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:21 (11.11 ms/it)
+   📍 Spatial filtering active: 1165 files skipped
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:09 (11.14 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1277874 cells, 7 variables
 Creating Table from 1277874 cells with max 4 threads...
-✓ Table created in 0.203 seconds
+✓ Table created in 0.258 seconds
 Memory used for data table :107.2445936203003 MB
 -------------------------------------------------------
 cells loaded : 1277874
@@ -338,18 +338,16 @@ println(cats)
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T14:52:24.209
+[Mera]: Get particle data: 2026-12-27T21:52:11.506
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
-Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :var6)
+Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :metals)
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
 ymin::ymax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
 zmin::zmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
-Processing 1939 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
+Processing 1004 CPU files using 4 threads
 Found 2.624670e+05 particles
 Memory used for data table :20.025790214538574 MB
 -------------------------------------------------------
@@ -500,7 +498,7 @@ fig
 ```
 
 ```
-[Mera]: 2026-12-26T14:52:44.990
+[Mera]: 2026-12-27T21:52:31.536
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
@@ -541,7 +539,7 @@ length(cat2) > 0 && println("largest region   : ", cat2[1].n_members, " pixels, 
 ```
 
 ```
-[Mera]: 2026-12-26T14:52:56.648
+[Mera]: 2026-12-27T21:52:44.502
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.3958333 :: 0.6041667  	==> 19.0 [kpc] :: 29.0 [kpc]
@@ -572,8 +570,8 @@ merge [`StructureTree`](@ref), the level at which leaves join into branches and 
 (Rosolowsky & Leroy 2008):
 
 ```julia
-cat  = clumpfind(gas, Dendrogram(:rho; threshold=1e2, threshold_unit=:nH,
-                                 linking_length=0.5, min_delta=0.3); hierarchy=true)
+cat  = clumpfind(gas, Mera.Dendrogram(:rho; threshold=1e2, threshold_unit=:nH,
+                                      linking_length=0.5, min_delta=0.3); hierarchy=true)
 tree = cat.tree
 length(Mera.leaves(tree))               # finest structures (= the catalog clumps)
 r = Mera.roots(tree)[1]                  # a top-level structure
@@ -585,7 +583,7 @@ r.n_subtree                              # members in the whole subtree
 
 Two further finders handle variable-density fields without a single hard threshold:
 
-* [`HDBSCANFinder`](@ref), a self-contained HDBSCAN\\* (Campello+2013; McInnes+2017): core distances
+* [`HDBSCANFinder`](@ref), a self-contained `HDBSCAN*` (Campello+2013; McInnes+2017): core distances
   define a mutual-reachability metric whose MST is condensed into a cluster hierarchy, and the most
   *stable* clusters (≥ `min_cluster_size`) are extracted. Near parameter-free; points outside any
   stable cluster are labelled noise (dropped).
@@ -668,7 +666,7 @@ hierarchy from the surrounding driver:
    ~O(N·α(N)) and relabels roots to dense ids `1…k`. FoF, graph-segmentation, phase-space FoF and
    HDBSCAN's spanning tree all reuse it.
 3. **Finder layer.** Each [`AbstractFinder`](@ref) value type implements `_label(finder, points) →
-   (labels, k)` — the *only* algorithm-specific code. The `clumpfind` driver applies the threshold
+   (labels, k)`, the *only* algorithm-specific code. The `clumpfind` driver applies the threshold
    pre-cut, runs `_label`, then computes per-clump statistics, boundedness, deblending and the optional
    hierarchy identically for every finder.
 

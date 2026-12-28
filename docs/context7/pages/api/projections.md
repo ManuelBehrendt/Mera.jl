@@ -100,7 +100,7 @@ These are the **grid** (hydro / gravity / RT) keywords. The particle projection 
 
 **Key features**: 
 - AMR-aware grid mapping with conservative mass preservation
-- Variable-based parallel processing (8+ threads)
+- Several variables in one call are computed in parallel, one thread for each
 - Mass-weighted averaging for intensive quantities
 
 **Common variables**: `:rho`, `:T`, `:sd`, `:mass`, `:v`, `:p`, `:cs`, the box-frame velocity dispersions (`:σx`, `:σy`, `:σz`, `:σ`, and the cylindrical and spherical ones, all available on both paths), and off-axis only: `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:ncell`
@@ -212,6 +212,7 @@ view around the object with that look fixed, and [`volumepath`](@ref) moves the 
 keyframes (angles, centre and zoom), both ready for a movie.
 
 ```julia
+using CairoMakie                       # for `save`
 img = volumerender(gas, :rho; unit=:nH, colorrange=(1e-3, 1e2), colormap=:inferno,
                    opacity_gamma=2, tau_unit_length=[300, :pc],
                    inclination=70, axis=:angmom, center=[:bc], range_unit=:kpc, pxsize=[80, :pc])

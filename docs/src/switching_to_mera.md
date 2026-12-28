@@ -20,7 +20,7 @@ the [Julia Cheat Sheet](quickreference/Julia_Quick_Reference.md).
 ## The mental model
 
 Mera's central design choice: **data is loaded explicitly into memory as a columnar table that
-you own.** There is no lazy proxy object, after `gethydro` you hold the actual cells (one row
+you own.** There is no lazy proxy object: after `gethydro` you hold the actual cells (one row
 per AMR leaf cell), and every downstream operation is a plain function over that table. You
 control RAM at load time (level cap, spatial window), not through deferred evaluation.
 
@@ -38,7 +38,7 @@ control RAM at load time (level cap, spatial window), not through deferred evalu
 | find structures | `clumpfind(gas, …)`, FoF/watershed on loaded data, scored in [Clump Finding](clumpfind_synthetic.md) |
 | animations | `getmovie(path, :rho)` / `savemovie(…)` |
 | unit handling | a `scale` factor table: multiply, or pass the unit symbol (`:g_cm3`, `:km_s`, `:Msol_pc2`). `:SI` and `:cgs` give every quantity in its unit of that system |
-| saving processed data | `savedata`/`loaddata`, LZ4-compressed JLD2, the fast Mera-native round-trip. Julia-side only: it stores the Mera object, so h5py cannot reconstruct the table, use `export_vtk`, write columns out yourself, or call Mera from Python via JuliaCall |
+| saving processed data | `savedata`/`loaddata`, LZ4-compressed JLD2, the fast Mera-native round-trip. It stores the Mera object, which other tools cannot rebuild. For them write plain arrays with `exportdata` (HDF5, NumPy, CSV, FITS), or call Mera from Python |
 
 ### Why a table of columns, and how to get plain arrays back
 
@@ -50,18 +50,18 @@ Three things follow, and they are the reason for the design:
 
 - **You only pay for the columns you touch.** Density lives in one contiguous block, so a
   pass over `:rho` reads only density bytes; the velocities and pressure never enter cache.
-  On the hydro table above, one column is about a ninth of the row data. An array of structs
+  A plain hydro table has nine columns, so one of them is a ninth of the data. An array of structs
   would drag every field of every cell through memory to do the same work.
 - **Cells that are near each other in the grid are near each other in memory**, because the
   table is sorted by level and cell index. That locality is what makes spatial selection and
   projection fast, rather than any indexing trick layered on top.
 - **The arrays are always there, and taking them costs nothing.** `getvar` hands you a plain
-  `Vector{Float64}`, and `select(gas.data, :rho)` returns the stored column itself, not a
+  `Vector{Float64}`, and `Mera.select(gas.data, :rho)` returns the stored column itself, not a
   copy or a view type.
 
 ```julia
 rho = getvar(gas, :rho, :g_cm3)        # Vector{Float64}, units applied
-raw = select(gas.data, :rho)           # the stored column itself, no copy
+raw = Mera.select(gas.data, :rho)      # the stored column itself, no copy
 rho isa Vector{Float64}                # true
 ```
 
@@ -86,7 +86,7 @@ Two conventions worth internalising on day one:
 
     The one thing to know is the **default**: `range_unit=:standard` means *fractions of the
     box* (0…1), not physical lengths. So `xrange=[0.4, 0.6]` is the central 20% of the box,
-    and a sphere of `radius=0.2` spans 20% of `boxlen`. Both forms describe the same region,
+    and a sphere with `radius=0.2` has a radius of 20% of `boxlen`. Both forms describe the same region,
     and `center=[:bc]` centres on the box in either. Pick whichever reads better; the
     examples below use physical units.
 
@@ -101,10 +101,10 @@ The same five steps you would do anywhere: inspect → load → select → measu
 using Mera, CairoMakie, Statistics
 CairoMakie.activate!()
 # This page uses a high-resolution AVALON run (levels 6-13, 5.9 pc finest cell), stored as a
-# Mera file so it reloads in one call. Point AVALON at any output of your own, every step
-# below is code-blind and works the same on a raw RAMSES/PLUTO/AREPO snapshot via getinfo.
+# Mera file so it reloads in one call. Point AVALON at a Mera file of your own. Every step below
+# works the same on the raw output of a simulation: open it with getinfo, read it with gethydro.
 AVALON = get(ENV, "MERA_AVALON", "/path/to/AV05CDhr/mera")
-info = infodata(390, AVALON, verbose=false);                   # metadata only — instant
+info = infodata(390, AVALON, verbose=false);                   # metadata only, instant
 ```
 
 ```
@@ -115,7 +115,7 @@ info = infodata(390, AVALON, verbose=false);                   # metadata only �
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 ```
 
 `info` already knows everything about the snapshot (levels, box size, which files exist,
@@ -200,8 +200,8 @@ fig
 ```julia
 out = mktempdir()                                   # any existing folder
 nout = round(Int, info.output)                      # the file is named after the output number
-savedata(cold, out; fmode=:write, verbose=false)    # writes output_00300.jld2 (JLD2)
-back = loaddata(nout, out, :hydro, verbose=false)   # instant reload — no raw-snapshot re-read
+savedata(cold, out; fmode=:write, verbose=false)    # writes output_00390.jld2 (JLD2)
+back = loaddata(nout, out, :hydro, verbose=false)   # instant reload, no raw-snapshot re-read
 fn = joinpath(out, "output_" * lpad(nout, 5, '0') * ".jld2")
 println("round-trip ok: ", length(back.data) == length(cold.data), "  (",
         round(filesize(fn) / 1024^2, digits=1), " MB on disk)")
@@ -219,10 +219,8 @@ round-trip ok: true  (4060.3 MB on disk)
 - **Loops are fast, and you can write them.** Custom per-cell analysis runs at compiled
   speed, so there is no need to push work into vectorised library calls to make it quick.
   Julia compiles on first use, but Mera precompiles its analysis paths at install time, so
-  in practice you do not wait for them. Measured in a fresh session on a small snapshot:
-  the first `projection` takes 0.05 s and the first `getvar` 0.04 s, the same as every
-  later call. Only the readers still carry a one-off cost, about 4 s on the first
-  `gethydro`, and none on any call after it. Against a read of minutes that is noise. See
+  in practice you do not wait for them: the first `gethydro`, `getvar` and `projection` of a
+  session take a fraction of a second on a small snapshot, close to every later call. See
   [Julia for Simulation Analysis](julia_for_simulation_analysis.md).
 - **Units are explicit, not attached.** Quantities are plain arrays; units enter as scale
   factors or unit symbols. This keeps everything zero-overhead but means *you* choose the unit
@@ -266,7 +264,7 @@ sd = surface_density(gas).to_numpy()
 
 Use a Python with OpenSSL 3, such as one from conda or python.org. The Python that macOS ships
 uses an older SSL library, and the setup of JuliaCall stops with "Unsatisfiable requirements
-detected for package OpenSSL_jll". JuliaCall starts Julia with one thread unless
+detected for package `OpenSSL_jll`". JuliaCall starts Julia with one thread unless
 `PYTHON_JULIACALL_THREADS` or `JULIA_NUM_THREADS` says otherwise; with more than one, also set
 `PYTHON_JULIACALL_HANDLE_SIGNALS=yes`, as JuliaCall recommends. The continuous integration runs
 this example on every push

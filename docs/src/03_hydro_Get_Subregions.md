@@ -90,7 +90,7 @@ println("box size     : ", round(gas.boxlen * kpc, sigdigits=4), " kpc, centre [
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 cells loaded : 18966620
 box size     : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
 ```
@@ -532,12 +532,12 @@ fig
 
 ```
 nsub  columns/cell    r = 10 kpc   r = 1.5 kpc   time, r = 10
-1     4                -0.0026 %         2.6 %         0.19 s
-2     16               -0.0021 %        0.79 %         0.24 s
-4     64               0.00062 %        0.19 %         0.17 s
-8     256              0.00013 %       0.023 %         0.26 s
-16    1024              2.5e-5 %       0.016 %         0.29 s
-32    4096              1.3e-5 %     0.00018 %         0.72 s
+1     4                -0.0026 %         2.6 %         0.17 s
+2     16               -0.0021 %        0.79 %         0.16 s
+4     64               0.00062 %        0.19 %         0.22 s
+8     256              0.00013 %       0.023 %          0.2 s
+16    1024              2.5e-5 %       0.016 %         0.27 s
+32    4096              1.3e-5 %     0.00018 %         0.64 s
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_20_3.webp)
@@ -1154,7 +1154,7 @@ cut keeps the inside part of each cut cell and the centre test keeps or drops th
 p3 = proj(disc;       direction=:x, yrange=[-14, 14], zrange=[-4, 4], pxsize=[0.1, :kpc])
 p4 = proj(disc_whole; direction=:x, yrange=[-14, 14], zrange=[-4, 4], pxsize=[0.1, :kpc])
 
-# The two maps differ by 0.06 % in mass: far too little to see against a six-decade
+# The two maps differ by 0.05 % in mass: far too little to see against a six-decade
 # colour scale. Subtracting them puts the disagreement where it actually lives.
 dif  = p3.maps[:sd] .- p4.maps[:sd]
 vals = sort!(abs.(filter(isfinite, vec(dif))))
@@ -1689,9 +1689,9 @@ swiss-cheese disc: 1.5925e10 Msol
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_76_4.webp)
 
 The crosses mark the sites the *particles* chose; the holes are where the *gas* was cut. The
-three spheres hold a few per cent of the disc volume but a much larger share of its mass,
-because star clusters sit on the densest gas. Two more shapes close the gallery: a **plate cut
-into bows** by four corner spheres, and a **filament tube**, three tilted cylinders joined along
+three spheres fill only 1.5 % of the disc volume but hold 30 % of its gas mass, because star
+clusters sit on the densest gas. Two more shapes close the gallery: a **plate cut
+into bows** by four corner spheres, and a **filament tube**, two tilted cylinders joined along
 a path, the shape you would use to follow an accretion stream or a piece of a spiral arm:
 
 ```julia
@@ -1720,7 +1720,7 @@ pfl = proj(fil;  xrange=[-11, 9], yrange=[-6, 8], pxsize=[0.05, :kpc])
 fig = Figure(size=(920, 440))
 ax1 = Axis(fig[1, 1], title="plate \\ four corner spheres: bows")
 show_sd!(ax1, pbw, (-8, 8, -8, 8))
-ax2 = Axis(fig[1, 2], title="filament tube: three stitched tilted cylinders")
+ax2 = Axis(fig[1, 2], title="filament tube: two stitched tilted cylinders")
 show_sd!(ax2, pfl, (-11, 9, -6, 8))
 lines!(ax2, [w[1] for w in waypoints], [w[2] for w in waypoints];
        color=:cyan, linewidth=1, linestyle=:dash)

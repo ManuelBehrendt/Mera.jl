@@ -45,14 +45,14 @@ viewfields(info.descriptor)                           # View descriptor properti
 propertynames(gas)                                     # List all available fields
 ```
 
-### Variable and Descriptor Management
+### Variable Names
 ```julia
-# Access and modify variable descriptors
-info.descriptor.hydro                                  # Current hydro variable names
-propertynames(info.descriptor)                        # All descriptor properties
+info.variable_list                                     # The names to use in Mera
+info.descriptor.hydro                                  # The names in the descriptor file of the run
 
-# Access predefined variables (always available)
-# :rho, :vx, :vy, :vz, :p, :var6, :var7, ...
+# :rho, :vx, :vy, :vz, :p                              # In every run
+# :scalar_00, :metallicity, ...                        # Further variables, named by the descriptor file
+# :var6, :var7, ...                                    # Further variables without a descriptor file
 ```
 
 ### IndexedTables Operations
@@ -68,8 +68,8 @@ select(data_overview, (:level, :mass, :rho_min, :rho_max)) # Statistical summary
 column(data_overview, :mass)                          # Extract mass column as array
 column(data_overview, :mass) * info.scale.Msol       # Convert to solar masses
 
-# Transform data in-place
-transform(data_overview, :mass => :mass => value->value * info.scale.Msol)
+# Convert a column (returns a new table, the old one stays as it is)
+data_overview = transform(data_overview, :mass => :mass => value->value * info.scale.Msol)
 ```
 
 ### Unit Conversion
@@ -165,14 +165,15 @@ useful for checking that a run wrote the variables you expect and in what order:
 info.descriptor.hydro
 ```
 
-!!! note "Renaming is not wired up yet"
-    You can assign into `info.descriptor.hydro`, but nothing reads it: `usehydro` is set to
-    `false` when the simulation is read, and the branch that would honour custom names is not
-    active. Use the canonical names; descriptor-driven naming is reserved for a future release.
+!!! note "The names of further variables"
+    Density, velocity and pressure always have the names above. Every further variable keeps the
+    name that the descriptor file gives it, here `:scalar_00` and `:scalar_01`. A run without a
+    descriptor file has `:var6`, `:var7` and so on instead. `info.variable_list` shows the names
+    to use. Changing `info.descriptor.hydro` has no effect.
 
 ### Exploring Descriptor Properties
 
-Let's examine the complete structure of the descriptor object to understand all available configuration options:
+`info.descriptor` keeps what the files say about the variables of all data types:
 
 ```julia
 viewfields(info.descriptor)
@@ -195,14 +196,6 @@ The `gethydro()` function is the primary tool for loading hydrodynamic data from
 - **Spatial filtering** - Focus on regions of interest
 - **AMR level control** - Select refinement levels
 - **Physical constraints** - Set minimum values (e.g., density floors)
-
-### Resetting Simulation Information
-
-First, let's reload the simulation information to reset any changes we made to the descriptor:
-
-```julia
-info = getinfo(300, "$MERA_EXAMPLES/RAMSES/mw_L10", verbose=false); # here, used to overwrite the previous changes
-```
 
 ## What AMR means for your analysis
 
@@ -274,20 +267,21 @@ typeof(gas)
 
 ### Type Hierarchy
 
-`HydroDataType` is part of a well-organized type hierarchy. It's a sub-type of `ContainMassDataSetType`:
+`HydroDataType` is part of a type hierarchy. The next cells climb it, one step at a time:
 
 ```julia
-# Which in turn is a subtype of the general `DataSetType`.
-supertype( ContainMassDataSetType )
-```
-
-```julia
-# HydroDataType is a subtype of the combined HydroPartType, useful for functions that can handle hydro and particle data
+# HydroPartType: gas and particle data, for functions that take both
 supertype( HydroDataType )
 ```
 
 ```julia
+# ContainMassDataSetType: all data that have a mass, also clumps and sinks
 supertype( HydroPartType )
+```
+
+```julia
+# DataSetType: all data, also gravity and radiation
+supertype( ContainMassDataSetType )
 ```
 
 ## Data Organization and Structure
@@ -358,7 +352,7 @@ overview_amr = amroverview(gas)
 #### Visual overview
 
 `overviewplot` is the visual companion to `amroverview`/`dataoverview`: a one-figure summary computed in
-a single pass, cells and mass per AMR level, the mass-weighted density PDF, and the ρ to T phase diagram.
+a single pass, cells and mass per AMR level, the mass-weighted density PDF, and the ρ-T phase diagram.
 It needs a Makie backend (`using CairoMakie`).
 
 ```julia
@@ -421,9 +415,9 @@ Extract mass data from a specific column and convert it to solar masses. The `co
 column(data_overview, :mass) * info.scale.Msol
 ```
 
-### In-Place Unit Conversion
+### Converting a Column of the Table
 
-Alternatively, you can directly convert the data within the table using the `transform()` function. This modifies the table in-place, converting the `:mass` column to solar mass units:
+Alternatively, convert the column with the `transform()` function. It returns a new table with the `:mass` column in solar mass units; the old table stays as it is. Here the new table takes the name of the old one:
 
 ```julia
 data_overview = transform(data_overview, :mass => :mass => value->value * info.scale.Msol);

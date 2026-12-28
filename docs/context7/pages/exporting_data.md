@@ -29,7 +29,7 @@ A Mera file is the way to keep the data for later analysis in Mera:
 - It reloads much faster than the RAMSES output and takes less disk space.
 - It keeps the simulation information, the unit scales and the options the data was loaded
   with, so `getvar`, `projection` or `profile` work on the reloaded object as on the original.
-- `loaddata` can read only a region (`xrange`, `yrange`, `zrange`), and one file holds several
+- `loaddata` can return only a region (`xrange`, `yrange`, `zrange`), and one file holds several
   data types (`:append`).
 - It gets a sidecar too.
 
@@ -150,7 +150,7 @@ exportdata(cells, "cells.npz"; source=gas, units=(rho=:nH, T=:K))
 
 To write the cells themselves, pass the data object and name the quantities in `vars`. Each is
 computed by [`getvar`](@ref), in the unit given by `units`, and the file holds one row per cell
-or particle. All cells of this simulation would make a file of several GB, so the example takes
+or particle. All cells of this simulation would make a file of more than 1 GB, so the example takes
 the cells within 1 kpc of the centre first, with [`subregion`](@ref).
 
 ```julia

@@ -75,7 +75,7 @@ _cell_at(xc, level) = (f = 2.0^level; Coord((floor(Int, xc[1] * f), floor(Int, x
 
 New rank of a particle at `x` (user units): the owner of the finest grid of
 the global tree that contains it. Positions are wrapped into the periodic box
-first, as RAMSES's init_tree does.
+first, as RAMSES's `init_tree` does.
 """
 function particle_owner(t::GlobalTree, dec::Decomposition, x::NTuple{3,Float64})
     g = t.geom

@@ -11,17 +11,17 @@
     This page is also an executable **Jupyter notebook**: [open / download `06_particles_Projection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/06_particles_Projection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
 
-This tutorial demonstrates advanced projection techniques for stellar and dark matter particle data using MERA.jl. Learn how to create 2D projections from N-body simulations, analyze stellar populations, and investigate galactic structure through particle-based analysis.
+This tutorial demonstrates advanced projection techniques for stellar and dark matter particle data using Mera.jl. Learn how to create 2D projections from N-body simulations, analyze stellar populations, and investigate galactic structure through particle-based analysis.
 
 ## Quick Reference
 
 ### Essential Functions
 ```julia
-# Basic particle projection
-projection(particles, :variable, :unit)
+# Basic particle projection: data, variable, unit
+projection(particles, :sd, :Msol_pc2)
 
 # Multi-quantity projection
-projection(particles, [:var1, :var2], units=[:unit1, :unit2])
+projection(particles, [:sd, :age], units=[:Msol_pc2, :Myr])
 
 # Spatial selection
 projection(particles, :sd, :Msol_pc2,
@@ -32,11 +32,10 @@ projection(particles, :sd, :Msol_pc2, direction=:x)  # x, y, z directions
 
 # Resolution control
 projection(particles, :sd, :Msol_pc2, lmax=9)       # AMR level
-projection(particles, :sd, :Msol_pc2, pxsize=[0.1, :kpc])  # physical pixel size
-projection(particles, :sd, :Msol_pc2, pxsize=[100.,:pc])  # Physical pixel size
+projection(particles, :sd, :Msol_pc2, pxsize=[100., :pc])  # physical pixel size
 
 # Stellar population analysis
-projection(particles, :age, :Myr, mask=age_mask)
+projection(particles, :age, :Myr, mask=getvar(particles, :age, :Myr) .< 100.)  # young stars
 projection(particles, :birth, :Myr, ref_time=0.)
 ```
 
@@ -53,7 +52,7 @@ projection(particles, :birth, :Myr, ref_time=0.)
 
 ## Overview
 
-MERA.jl provides comprehensive projection capabilities for particle-based simulations:
+Mera.jl provides comprehensive projection capabilities for particle-based simulations:
 - **Stellar surface density projections** in arbitrary directions
 - **Kinematic analysis** of stellar and dark matter components
 - **Stellar population studies** through age and birth time projections
@@ -67,7 +66,7 @@ MERA.jl provides comprehensive projection capabilities for particle-based simula
 - **Population Analysis**: Age-based selection and temporal evolution
 - **Projection Direction**: Control viewing angle (x, y, z directions)
 - **Grid Resolution**: Customize output resolution via `lmax`, `res`, or `pxsize`
-- **Weighting Schemes**: `:mass` (the default), `:volume`, `:sph` or `:voronoi`
+- **Weighting Schemes**: `:mass`, `:sph`, `:volume` or `:voronoi`. The default, `:auto`, takes `:mass` for stars and dark matter
 
 !!! warning "`:mass` on particles is a mean, not a sum"
     A hydro cell has a volume, so `:mass` is extensive there and its pixels add up to the total
@@ -119,8 +118,8 @@ particles = getparticles(info);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:04:54.583
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:38:17.158
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -151,7 +150,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&BOUNDARY_PARAMS", "&REFINE_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&RUN_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&HYDRO_PARAMS", "&FEEDBACK_PARAMS", "&POISSON_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -159,7 +158,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get particle data: 2026-12-26T14:04:56.270
+[Mera]: Get particle data: 2026-12-27T23:38:18.302
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id, :family, :tag)
 Using var(s)=(1, 2, 3, 4, 7) = (:vx, :vy, :vz, :mass, :birth)
@@ -168,8 +167,6 @@ xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 Processing 640 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 5.445150e+05 particles
 Memory used for data table :38.428720474243164 MB
 -------------------------------------------------------
@@ -253,8 +250,8 @@ project along ANY line of sight (degrees by default):
   position_angle= (image roll),  binning=:cic|:ngp|:overlap|:exact
     (:overlap/:exact integrate a cell's footprint; point particles have none,
      so on particle data they fall back to :cic)
-  thickness=, offset= (particles): project a SLAB of finite depth instead of the
-     full column, and move it along the line of sight
+  thickness=, offset= (particles): project a SLAB of finite depth about center=
+     instead of the full column, and move it along the line of sight
   line-of-sight tools (same view kwargs):
     :vlos  / :σlos                -> along the line of sight (what a spectrum measures)
     :vcamx / :σcamx               -> along image x (cam_right)
@@ -271,7 +268,7 @@ project along ANY line of sight (degrees by default):
 
 ## Projection of a Single Quantity in Different Directions (z,y,x)
 
-Here we project the surface density in the z-direction of the data within a particular vertical range (`domain=[0:1]`) on a grid corresponding to level=9. Pass any object of ParticleDataType (here: "particles") to the projection-function and select a variable by a Symbol (here: `:sd` = `:surfacedensity` = `:Σ` in M⊙/pc²).
+Here we project the surface density in the z-direction of the data within a particular vertical range on a grid corresponding to level=9. Without `range_unit`, a range is a fraction of the box, from 0 to 1. Pass any object of type `PartDataType` (here: "particles") to the `projection` function and select a variable by a Symbol (here: `:sd` = `:surfacedensity` = `:Σ` in M⊙/pc²).
 
 ```julia
 # Basic surface density projection in z-direction
@@ -295,7 +292,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:00.232
+[Mera]: 2026-12-27T23:38:20.317
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -316,7 +313,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:01.077
+[Mera]: 2026-12-27T23:38:20.685
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -335,7 +332,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:01.100
+[Mera]: 2026-12-27T23:38:20.719
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -356,7 +353,7 @@ proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:01.859
+[Mera]: 2026-12-27T23:38:20.886
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -383,7 +380,7 @@ proj1_x = projection(particles, [:sd], units=[:Msol_pc2], lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:02.051
+[Mera]: 2026-12-27T23:38:21.014
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -408,7 +405,7 @@ proj1_z = projection(particles, [:sd, :vx], units=[:Msol_pc2, :km_s], lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:02.079
+[Mera]: 2026-12-27T23:38:21.029
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -433,7 +430,7 @@ proj1_z = projection(particles, [:sd, :vx], [:Msol_pc2, :km_s], lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:02.248
+[Mera]: 2026-12-27T23:38:21.234
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -457,7 +454,7 @@ projvel_z = projection(particles, [:vx, :vy, :vz], :km_s, lmax=9,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:02.309
+[Mera]: 2026-12-27T23:38:21.272
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -673,7 +670,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", extent=getextent(proj_x, :kpc; center=true), vmin=-0.5, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -681,7 +678,7 @@ tight_layout()
 
 ![](06_particles_Projection_files/06_particles_Projection_43_1.webp)
 
-Project a specific spatial range and plot the axes of the map relative to the box-center (given by keyword: data_center):
+Project a specific spatial range and plot the axes of the map relative to the center of the box (keyword `data_center`):
 
 ```julia
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
@@ -705,14 +702,15 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", extent=getextent(proj_x, :kpc; center=true), vmin=-0.5, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",orientation="horizontal", pad=0.2);
+tight_layout()
 ```
 
 ![](06_particles_Projection_files/06_particles_Projection_46_1.webp)
 
-Plot the axes of the map relative to the map-center (given by keyword: data_center):
+Plot the axes of the map relative to the center of the map (keyword `data_center`):
 
 ```julia
 proj_z = projection(particles, :sd, :Msol_pc2, lmax=9,
@@ -736,9 +734,10 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", extent=getextent(proj_x, :kpc; center=true), vmin=-0.5, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",orientation="horizontal", pad=0.2);
+tight_layout()
 ```
 
 ![](06_particles_Projection_files/06_particles_Projection_49_1.webp)
@@ -761,7 +760,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :σz, :ekin],
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:20.276
+[Mera]: 2026-12-27T23:38:27.068
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -770,11 +769,11 @@ zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
 Effective resolution: 512^2
 Pixel size: 93.75 [pc]
 Simulation min.: 46.875 [pc]
-[Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :v: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
-Progress: 100%|█████████████████████████████████████████| Time: 0:00:01
 ```
 
 For the velocity dispersion additional maps are created that lead to the mass-weighted quantity:
@@ -870,7 +869,7 @@ colorbar();
 
 #### Use quantities in cylindrical coordinates:
 #### Face-on disc (z-direction)
-For the cylindrical or spherical components of a quantity, the center of the coordinate system is used (keywords: data_center = center default) and can be given with the keyword "data_center" and its units with "data_center_unit". Additionally, the quantities that are based on cartesian coordinates can be given.
+For the cylindrical or spherical components of a quantity, the center of the coordinate system is needed. It is given by the keyword `data_center`, in the unit `data_center_unit`; without it, `center` is used. Quantities that are based on cartesian coordinates can be given in the same call.
 
 ```julia
 # σr_cylinder: Radial velocity dispersion in cylindrical coordinates
@@ -883,7 +882,7 @@ proj_z = projection(particles, [:v, :σ, :σx, :σy, :ϕ, :r_cylinder, :vr_cylin
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:23.520
+[Mera]: 2026-12-27T23:38:29.138
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -900,7 +899,7 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   => [14.12 14.0869 … 14.12 14.1532; 14.0869 14.0537 … 14.0869 14…
+  :r_cylinder   => [14.1532 14.1201 … 14.1201 14.1532; 14.1201 14.0869 … 14.086…
   :sd           => [0.0 0.0 … 0.0 0.0; 0.0 0.0 … 0.0 0.0; … ; 0.0 0.0 … 0.0 0.0…
   :v            => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :v2           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
@@ -917,7 +916,7 @@ DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
   :σx           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σy           => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
   :σϕ_cylinder  => [NaN NaN … NaN NaN; NaN NaN … NaN NaN; … ; NaN NaN … NaN NaN…
-  :ϕ            => [3.92699 3.92464 … 2.35619 2.35385; 3.92934 3.92699 … 2.3538…
+  :ϕ            => [3.92699 3.92464 … 2.35854 2.35619; 3.92934 3.92699 … 2.3561…
 ```
 
 ```julia
@@ -1003,8 +1002,7 @@ colorbar();
 By default the map is projected on a grid of 2^lmax pixels per dimension, with `lmax` the maximum
 loaded level. Choose a smaller or larger level with the keyword `lmax` (independent of the maximum
 level of the simulation) to project on a coarser or finer grid. A larger `lmax` adds pixels, not
-information: nothing is interpolated. By default, the data is assumed to be in the center of the
-simulation box.
+information: nothing is interpolated.
 
 ```julia
 # lmax=6: Uses AMR level 6 → 2^6 = 64x64 effective grid cells
@@ -1017,7 +1015,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:26.078
+[Mera]: 2026-12-27T23:38:30.687
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1154,7 +1152,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:27.816
+[Mera]: 2026-12-27T23:38:31.533
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1180,7 +1178,7 @@ proj_z = projection(particles,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:28.059
+[Mera]: 2026-12-27T23:38:31.636
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1213,7 +1211,7 @@ cb = colorbar(im, label=L"\mathrm{log10(Birth) \ [Myr]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:birth])), cmap=cmap2, origin="lower", extent=getextent(proj_x, :kpc; center=true))
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(Birth) \ [Myr]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1251,7 +1249,7 @@ cb = colorbar(im, label=L"\mathrm{log10(Age) \ [Myr]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:age])), cmap=cmap2, origin="lower", extent=getextent(proj_x, :kpc; center=true))
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(Age) \ [Myr]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1259,7 +1257,7 @@ tight_layout()
 
 ![](06_particles_Projection_files/06_particles_Projection_82_1.webp)
 
-Project the average age of the particles relative to a given reference time:
+Project the average age of the particles relative to a given reference time. With `ref_time=0.` the ages are negative, because all these stars formed after the time 0:
 
 ```julia
 proj_z = projection(particles, :age, :Myr, ref_time=0.,
@@ -1288,7 +1286,7 @@ cb = colorbar(im, label=L"\mathrm{Age \ [Myr]}")
 
 subplot(1,2,2)
 im = imshow( ( permutedims(proj_x.maps[:age])), cmap=cmap2, origin="lower", extent=getextent(proj_x, :kpc; center=true))
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{Age \ [Myr]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1298,7 +1296,7 @@ tight_layout()
 
 ## Projection of Masked Data
 
-Mask particles with ages higher than 400 Myr by creating a Bool-array where the smaller ages correspond to false entries:
+Keep only the particles older than 400 Myr. The mask is an array with one `true` or `false` per particle, and only the particles with `true` are projected:
 
 ```julia
 mask = getvar(particles, :age, :Myr) .> 400. ;
@@ -1312,7 +1310,7 @@ proj_x = projection(particles, :age, :Myr, mask=mask,
 ```
 
 ```
-[Mera]: 2026-12-26T14:05:31.090
+[Mera]: 2026-12-27T23:38:32.939
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1321,7 +1319,7 @@ Effective resolution: 256^2
 Pixel size: 187.5 [pc]
 Simulation min.: 46.875 [pc]
 :mask provided by function
-[Mera]: 2026-12-26T14:05:31.759
+[Mera]: 2026-12-27T23:38:33.099
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1342,7 +1340,7 @@ cb = colorbar(im, label=L"\mathrm{log10(Age) \ [Myr]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:age])), cmap=cmap2, origin="lower", extent=getextent(proj_x, :kpc; center=true))
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(Age) \ [Myr]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1366,7 +1364,8 @@ In this tutorial, you have learned to:
 - **Kinematic Analysis**: Velocity component projections
 - **Population Studies**: Age gradients and stellar distribution analysis
 - **Multi-component**: Separate star and dark matter projections
-- **Weighting**: `weighting=:mass` (the default), `:volume`, `:sph` or `:voronoi`. On RAMSES
-  stars only `:mass` is useful: `:sph` and `:voronoi` need a volume column, and `:volume` is a
-  trap for point data. There is no `:number` weighting, and none is needed. When the particles
+- **Weighting**: `weighting=:mass` puts each particle into the pixel at its position, the default
+  for stars and dark matter. `:sph` spreads each particle over the distance to its neighbours,
+  which gives a smooth map of few particles. `:volume` and `:voronoi` need a volume for each
+  particle, which RAMSES particles do not have. There is no `:number` weighting, and none is needed. When the particles
   have equal mass, a mass-weighted map *is* a number-weighted map

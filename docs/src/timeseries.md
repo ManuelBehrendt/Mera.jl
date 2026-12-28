@@ -61,14 +61,14 @@ println("outputs found : ", co.outputs)
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 Outputs - existing: 43 betw. 1:43 - missing: 0
 outputs found : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]
 ```
 
 ## A real example: a 3-D Sedov blast
 
-The fixture is a small Sedov point explosion (`levelmin=5`, `levelmax=6`, 13 outputs). One
+The fixture is a small Sedov point explosion (`levelmin=5`, `levelmax=6`, 43 outputs). One
 call gives the total mass, the peak density, and the AMR cell count at every output:
 
 ```julia
@@ -407,6 +407,7 @@ ax2 = Axis(fig[1,2]; title = "mass / mass[1]", xlabel = "time [code]", ylabel = 
 ax3 = Axis(fig[1,3]; title = "AMR cells",      xlabel = "time [code]", ylabel = "ncells")
 lines!(ax1, t, rho); scatter!(ax1, t, rho)
 lines!(ax2, t, m ./ m[1])
+ylims!(ax2, 0.99, 1.01)          # the mass changes by round-off only
 lines!(ax3, t, Float64.(nc)); scatter!(ax3, t, Float64.(nc))
 fig
 ```

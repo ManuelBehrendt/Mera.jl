@@ -32,7 +32,7 @@ they also work on `MERA` files of any age (see *Backward compatibility* below).
 
 ## Test simulation and reference
 
-The example below uses the public **yt project sample** output `output_00080`
+The example below uses the public **yt project sample** output `output_00080`,
 a cosmological zoom simulation (gas, dark matter and stars), provided by the
 yt project (Turk et al. 2011, *yt: A Multi-code Analysis Toolkit for
 Astrophysical Simulation Data*, ApJS 192, 9). It is **not**
@@ -71,8 +71,8 @@ info = getinfo(80, "$MERA_EXAMPLES/RAMSES/yt_cosmo");
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T14:05:39.746
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:52:32.265
 Code: RAMSES
 output [80] summary:
 mtime: 2012-08-13T16:51:06
@@ -127,7 +127,7 @@ iscosmological(info), redshift(info)
 
 ## Full cosmological state: `cosmology`
 
-`cosmology(info)` returns a `NamedTuple` with the complete state of the snapshot
+`cosmology(info)` returns a `NamedTuple` with the complete state of the snapshot:
 redshift, scale factor, the density parameters, and derived quantities:
 Hubble time, age of the universe, lookback time and the critical density
 `ρ_crit = 3H(z)²/8πG`. Everything is computed from the stored info fields.
@@ -190,17 +190,15 @@ ages  = getvar(particles, :age, :Gyr)
 ```
 
 ```
-[Mera]: Get particle data: 2026-12-26T14:05:42.390
+[Mera]: Get particle data: 2026-12-27T23:52:34.017
 Using threaded processing with 4 threads
 Key vars=(:level, :x, :y, :z, :id)
-Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :var6)
+Using var(s)=(1, 2, 3, 4, 5, 6) = (:vx, :vy, :vz, :mass, :birth, :metals)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
 Processing 16 CPU files using 4 threads
-Mode: Threaded processing
-Combining results from 4 thread(s)...
 Found 1.090895e+06 particles
 Memory used for data table :83.22983074188232 MB
 -------------------------------------------------------
@@ -264,7 +262,7 @@ delta = getvar(gas, :overdensity)
 ```
 
 ```
-[Mera]: Get hydro data: 2026-12-26T14:05:51.478
+[Mera]: Get hydro data: 2026-12-27T23:52:39.817
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6) = (:rho, :vx, :vy, :vz, :p, :var6)
 domain:
@@ -276,12 +274,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [Mpc] :: 62.135 [Mpc]
    Files to be processed: 16
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:01 (70.46 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 (60.70 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 1749455 cells, 6 variables
 Creating Table from 1749455 cells with max 4 threads...
-✓ Table created in 0.28 seconds
+✓ Table created in 0.228 seconds
 Memory used for data table :133.47387886047363 MB
 -------------------------------------------------------
 ```
@@ -397,14 +395,14 @@ ages = stellar_age(info, birth, unit=:Myr)
 zf   = formation_redshift(info, birth)
 
 println("stars: ", count(star))
-println("  age at formation [Myr] : ", round.(ages[star][1:3], digits=1))
+println("  age [Myr]              : ", round.(ages[star][1:3], digits=1))
 println("  formation redshift     : ", round.(zf[star][1:3], digits=3))
 println("  oldest star            : ", round(maximum(ages[star]) / 1000, digits=2), " Gyr")
 ```
 
 ```
 stars: 31990
-  age at formation [Myr] : [10567.0, 9711.9, 10457.0]
+  age [Myr]              : [10567.0, 9711.9, 10457.0]
   formation redshift     : [4.518, 2.973, 4.237]
   oldest star            : 11.23 Gyr
 ```

@@ -32,12 +32,13 @@ gas = gethydro(info, [:rho, :p])                      # Multiple variables
 gas = gethydro(info, :vx)                             # Single variable
 
 # Common variable names and numbers
-# :varn1 or :cpu  → CPU number (= -1)
+# :cpu or :varn1  → Number of the file that holds the cell
 # :var1 or :rho   → Density
 # :var2 or :vx    → X-velocity
 # :var3 or :vy    → Y-velocity
 # :var4 or :vz    → Z-velocity
 # :var5 or :p     → Pressure
+# :var6, :var7... → Further variables, also by name (info.variable_list)
 ```
 
 ### Spatial Range Selection
@@ -121,18 +122,18 @@ Mera provides flexible ways to reference hydrodynamic variables. Understanding t
 
 | Variable | Symbol Format | Number Format | Description |
 |----------|---------------|---------------|-------------|
-| CPU Number | `:cpu` | `:varn1` | Processor identification (= -1) |
+| File number | `:cpu` | `:varn1` | Number of the file that holds the cell, one per process |
 | Density | `:rho` | `:var1` | Mass density |
 | X-Velocity | `:vx` | `:var2` | Velocity component in x-direction |
 | Y-Velocity | `:vy` | `:var3` | Velocity component in y-direction |
 | Z-Velocity | `:vz` | `:var4` | Velocity component in z-direction |
 | Pressure | `:p` | `:var5` | Gas pressure |
-| Additional | - | `:var6`, `:var7`, ... | Extended variables |
+| Further variables | their name in the descriptor file, here `:scalar_00`, `:scalar_01` | `:var6`, `:var7`, ... | What else the run wrote |
 
 **Key Features:**
 - Variable order is flexible in function calls
 - Both symbolic (`:rho`) and numeric (`:var1`) formats supported
-- Future updates will support descriptor file variable names
+- `info.variable_list` shows the names of all variables of the run
 - Consistent naming across all Mera hydro functions
 
 ### Loading All Variables (Default Behavior)

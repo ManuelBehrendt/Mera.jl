@@ -27,7 +27,7 @@ Where the physical box sits inside the coarse grid. With periodic boundaries
 the box is all `nx*ny*nz` coarse cells. With RAMSES "simple" physical
 boundaries (`nboundary > 0`), extra layers of boundary coarse cells are added
 around it, e.g. nx = 3 with the box in the middle cell only. RAMSES calls the
-box's first/last coarse index icoarse_min/icoarse_max (0-based); positions in
+box's first/last coarse index `icoarse_min/icoarse_max` (0-based); positions in
 user units are `(x - skip) * scale` with `skip = icoarse_min` and
 `scale = boxlen / nx_loc`.
 """
@@ -43,8 +43,8 @@ end
 """
     Geometry(hdr)
 
-Derived from the file alone: RAMSES only assigns a cpu_map to coarse cells
-inside the physical box, boundary coarse cells keep cpu_map = 0.
+Derived from the file alone: RAMSES only assigns a `cpu_map` to coarse cells
+inside the physical box, boundary coarse cells keep `cpu_map` = 0.
 """
 function Geometry(h::AmrHeader)
     n = (Int(h.nx), Int(h.ny), Int(h.nz))
@@ -160,7 +160,7 @@ is_refined(t::GlobalTree, level, ig::Coord, ind) = find_grid(t, level + 1, child
     groupsize_of(dir) -> Int
 
 A run with `IOGROUPSIZEREP = n` writes the files of rank r into `group_GGGGG/`, G = (r-1)÷n + 1
-(amr/output_amr.f90), and the files written once per output into `group_00001/`, the folder of
+(`amr/output_amr.f90`), and the files written once per output into `group_00001/`, the folder of
 rank 1. Returns n, the number of ranks per folder, or 0 for a plain output.
 """
 function groupsize_of(dir)

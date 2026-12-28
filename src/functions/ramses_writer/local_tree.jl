@@ -259,7 +259,7 @@ end
 """
     select_boundary_children!(bselected, t, l, loc, slot, flag2)
 
-Boundary grids of level l+1 on this rank (init_boundary_fine + make_boundary_flag):
+Boundary grids of level l+1 on this rank (`init_boundary_fine` + `make_boundary_flag`):
 
 1. authorization: boundary cells start unauthorized; in `ndim` steps with
    thresholds 1, 2, 3 a boundary cell becomes authorized when enough of its

@@ -54,7 +54,7 @@ end
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 id     r_sphere   r_cyl(z)     z-offset       M [Msol]
 1          0.08       0.07          0.0        2698.33
 2         49.90      49.90          0.0        2366.31
@@ -215,7 +215,7 @@ shell, then x < centre -> Int64[]
 
 Everything above passes the region as a **symbol** with keywords, which is the older interface and
 still works everywhere. The other form builds the region as a **value** first, and that form
-composes: `∪` for union, `∩` for intersection, `\\` for difference, `!` for the complement. A shell
+composes: `∪` for union, `∩` for intersection, `\` for difference, `!` for the complement. A shell
 is one sphere minus another, written that way.
 
 Sinks gained this in Mera 1.8; before that they were the one data type where the algebra stopped.
@@ -225,8 +225,11 @@ The region constructors are lowercase, so `using Mera` is all you need and there
 clash with Makie's capitalized `Sphere`/`Cylinder`:
 
 ```julia
-sphere(10.)    cylinder(10., 2.)    cuboid(; xrange=..., yrange=..., zrange=...)
-sphericalshell(5., 10.)    cylindricalshell(5., 10., 2.)
+sphere(10.)                                   # radius
+cylinder(10., 2.)                             # radius, half-height
+cuboid(; xrange=[-10., 10.], yrange=[-10., 10.], zrange=[-2., 2.])
+sphericalshell(5., 10.)                       # inner and outer radius
+cylindricalshell(5., 10., 2.)                 # inner and outer radius, half-height
 ```
 
 ```julia

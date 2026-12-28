@@ -16,7 +16,7 @@
     Boundary
 
 One boundary region: absolute coarse-cell index ranges (0-based, like RAMSES
-after read_hydro_params) and RAMSES's `boundary_type`
+after `read_hydro_params`) and RAMSES's `boundary_type`
 (1–6 reflexive, 11–16 outflow, 21–26 imposed; last digit = direction
 1:-x 2:+x 3:-y 4:+y 5:-z 6:+z).
 """
@@ -32,7 +32,7 @@ function boundary_inbor(b::Boundary)
     return (2, 1, 4, 3, 6, 5)[dir]
 end
 
-"Reference cell of each of the 8 cells (`ind_ref` in set_boundary_references)."
+"Reference cell of each of the 8 cells (`ind_ref` in `set_boundary_references`)."
 function boundary_ind_ref(b::Boundary)
     t = b.btype
     t in (1, 2) && return (2, 1, 4, 3, 6, 5, 8, 7)
@@ -91,7 +91,7 @@ end
 
 First and last coarse index of the physical box in each direction for a coarse
 grid of `n` cells (boundary layers included), from `&BOUNDARY_PARAMS`: the
-rule of hydro/read_hydro_params.f90: a boundary on the lower side shifts the
+rule of `hydro/read_hydro_params.f90`: a boundary on the lower side shifts the
 box up by one coarse cell.
 """
 function coarse_box(n::NTuple{3,Int}, g::Dict)

@@ -123,7 +123,7 @@ The same call as on every grid code. For particles Mera deposits each one, and b
 carries `:volume` it can be smeared over its own size rather than dropped on a single pixel.
 
 ```julia
-proj = projection(gas, :sd, :Msol_pc2, direction=:z, res=256);
+proj = projection(gas, :sd, :Msol_pc2, direction=:z, pxsize=[0.125, :Mpc]);
 size(proj.maps[:sd])
 ```
 

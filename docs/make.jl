@@ -190,7 +190,7 @@ makedocs(modules = [Mera],
 		sidebar_sitename = false,  # Keep false - custom sidebar replaces default
 		edit_link = nothing,
 		# Page-size limits. Documenter's defaults (warn 100 KiB, error ~976 KiB) are tuned for
-		# typical docs; several pages here are legitimately large — the API page autodocs the
+		# typical docs; several pages here are legitimately large: the API page autodocs the
 		# whole package (~600 KiB), and the tutorials are continuous narratives that would lose
 		# their argument if chopped up to satisfy a byte count. Raised so the build is quiet for
 		# the sizes this project actually produces, while a page that suddenly BALLOONS still
@@ -316,7 +316,7 @@ makedocs(modules = [Mera],
                               "Movies (getmovie)"           => "movie.md"]],
 
                       # projection IS map-making; overlay/absorption/mock-observe operate on its
-                      # output and auto-frame sets up the view — so they live together here.
+                      # output and auto-frame sets up the view, so they live together here.
                       "Projection & Maps" => Any[
                           # A router, not a tutorial. "Make a rotating movie" used to land on
                           # movie.md, which does not mention rotation_sequence, and the off-axis
@@ -424,6 +424,16 @@ makedocs(modules = [Mera],
                     ]
 )
 
+# The title of a box (`!!! note "title"`) is plain text for Documenter, code marks in it stay visible.
+for (dir, _, files) in walkdir(joinpath(@__DIR__, "build")), file in filter(endswith(".html"), files)
+    path = joinpath(dir, file)
+    html = read(path, String)
+    title = r"(?<=<header class=\"admonition-header\">)[^<]*`[^<]*"
+    occursin(title, html) && write(path, replace(html, title => t -> replace(t, r"`([^`]+)`" => s"<code>\1</code>")))
+end
+
+include("check_links.jl")
+LinkCheck.check_links(joinpath(@__DIR__, "build"))
 
 # multicode only: the other codes in the AI grounding. llms.txt is shared with master, so the part
 # about the other readers lives in llms_multicode.txt and is appended here; a merge from master

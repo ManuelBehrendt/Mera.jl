@@ -77,7 +77,7 @@ end
     get_memory_usage_percentage() -> Float64
 
 Calculate current memory usage as percentage of total system memory.
-Formula: (total_memory - available_memory) / total_memory * 100
+Formula: `(total_memory - available_memory) / total_memory * 100`
 This gives the percentage of memory currently in use by all system processes.
 """
 function get_memory_usage_percentage()
@@ -215,7 +215,7 @@ Only files matching the RAMSES pattern and within the specified range are includ
 
 # Algorithm
 1. Parse output number from each filename
-2. Keep only files with valid numbers within [start_num, end_num]
+2. Keep only files with valid numbers within `[start_num, end_num]`
 3. Sort numerically (not lexicographically) for consistent processing order
 
 # Why Sorting Matters
@@ -250,7 +250,7 @@ Used for validation and user feedback about available data.
 
 # Returns Dictionary with keys:
 - "files": Vector of valid JLD2 filenames
-- "range": Tuple of (min_output, max_output) or nothing if no files
+- "range": Tuple `(min_output, max_output)`, or nothing if there are no files
 - "gaps": Vector of missing output numbers within the range
 - "total": Total count of valid files
 
@@ -618,18 +618,18 @@ The function handles errors gracefully:
 
 # Example Usage
 
-Basic conversion with default safety settings:
+```julia
+# the default settings
 results = batch_convert_mera("/data/old", "/data/new", 100, 200)
 
-Careful conversion of large files, with few threads and an early warning:
+# large files: few threads and an early warning
 results = batch_convert_mera("/data/old", "/data/new", 100, 200;
-requested_threads=2, safety_margin=0.6)
+                             requested_threads=2, safety_margin=0.6)
 
-Fast conversion on a machine with much free memory, existing files are written again:
+# a machine with much free memory; existing files are written again
 results = batch_convert_mera("/data/old", "/data/new", 100, 200;
-requested_threads=16, safety_margin=0.9,
-skip_existing=false)
-
+                             requested_threads=16, safety_margin=0.9, skip_existing=false)
+```
 """
 function batch_convert_mera(input_dir::String, output_dir::String,
                                    start_output::Int, end_output::Int;
@@ -997,13 +997,12 @@ This function provides a user-friendly interface that:
 - `max_threads`: Maximum thread count (default: 64)
 
 # Example Usage
-Basic interactive mode
+```julia
 interactive_mera_converter("/data/old", "/data/new")
 
-Careful interactive mode for large files
-interactive_mera_converter("/data/old", "/data/new";
-safety_margin=0.6, max_threads=4)
-
+# large files: few threads and an early warning
+interactive_mera_converter("/data/old", "/data/new"; safety_margin=0.6, max_threads=4)
+```
 """
 function interactive_mera_converter(input_dir::String, output_dir::String;
                                            safety_margin::Float64=DEFAULT_SAFETY_MARGIN,

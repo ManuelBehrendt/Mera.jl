@@ -23,11 +23,15 @@ using Mera
 info = getinfo(5, "/path/to/athena/run")     # finds run/*.00005.athdf, simcode = "Athena++"
 gas  = gethydro(info)                         # a HydroDataType in Mera's cell convention
 
-# now the whole analysis layer works unchanged:
-projection(gas, :sd, :Msol_pc2)
-filterdata(gas, Above(:rho, 100, unit=:nH))
-clumpfind(gas, ThresholdFoF(:rho; threshold=1e2, threshold_unit=:nH, linking_length=0.2))
+# now the whole analysis layer works unchanged, here in code units:
+projection(gas, :sd)
+filterdata(gas, Above(:rho, 2.0))
+clumpfind(gas, ThresholdFoF(:rho; threshold=2.0, linking_length=0.05); pos_unit=:standard, mass_unit=:standard)
 ```
+
+Lengths and masses in [`clumpfind`](@ref) are in kpc and M⊙ by default, so a run without units needs
+`:standard`, the code units, for both. With the units of the run (see [Units](#Units)) all calls work
+as for RAMSES, for example `projection(gas, :sd, :Msol_pc2)`.
 
 You can also call the frontend explicitly with [`getinfo_athena`](@ref) / [`gethydro_athena`](@ref)
 (e.g. to pass a direct `.athdf` path).
@@ -86,7 +90,7 @@ Mera workflow, here the log column density along each axis:
 
 ```julia
 gas = gethydro(info)                              # 14,024,704 cells, in Mera's cell convention
-projection(gas, :sd, pxsize=[0.004, :standard], center=[:bc], direction=:z)   # column density, face-on
+projection(gas, :sd, pxsize=[10., :standard], center=[:bc], direction=:z)     # 400 pixels across the box of 4000
 ```
 
 ### MHD analysis

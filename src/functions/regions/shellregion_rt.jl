@@ -14,7 +14,7 @@ coordinate axes and supports both cell-based and point-based selection modes.
 - `dataobject::RtDataType`: Input RT data object from `getrt()`
 
 # Keywords
-- `radius::Array{<:Real,1}=[0.,0.]`: Inner and outer radii [r_inner, r_outer]
+- `radius::Array{<:Real,1}=[0.,0.]`: Inner and outer radii `[r_inner, r_outer]`
 - `height::Real=0.`: Total cylinder height (extends ±height/2 from center plane)
 - `center::CenterType=[0.,0.,0.]`: Cylinder center position
 - `range_unit::Symbol=:standard`: Units (:standard, :kpc, :Mpc, etc.)
@@ -147,7 +147,7 @@ selection modes for precise boundary handling in AMR simulations.
 - `dataobject::RtDataType`: Input RT data object from `getrt()`
 
 # Keywords
-- `radius::Array{<:Real,1}=[0.,0.]`: Inner and outer radii [r_inner, r_outer]
+- `radius::Array{<:Real,1}=[0.,0.]`: Inner and outer radii `[r_inner, r_outer]`
 - `center::CenterType=[0.,0.,0.]`: Sphere center position
 - `range_unit::Symbol=:standard`: Units (:standard, :kpc, :Mpc, etc.)
 - `cell::Bool=true`: Cell-based (true) vs point-based (false) selection mode

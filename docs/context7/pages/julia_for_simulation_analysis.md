@@ -112,12 +112,13 @@ reader allocates 93 GB for the same read and spends less than 5 s in garbage col
 (see [Performance](benchmarks/performance.md)). Allocation is no longer the main cost, but
 it is still part of every read.
 
-**Know what the GC threads are.** Julia collects in parallel, and the mark phase gets
-as many threads as you have compute threads by default, so you already have them:
+**Know what the GC threads are.** Julia collects in parallel. By default the mark phase gets as
+many threads as you have compute threads in Julia 1.12 and newer, and half as many in 1.10 and
+1.11, so you already have them:
 
 `-t N,M` does **not** set GC threads; the second number is the interactive pool. Use
 `--gcthreads` or `JULIA_NUM_GC_THREADS`, and check with `Threads.ngcthreads()`. The
-reference benchmarks ran 24 compute and 24 GC, which is simply the default.
+reference benchmarks ran 24 compute and 24 GC, which is simply the default of Julia 1.12.
 
 ### Which Julia version
 

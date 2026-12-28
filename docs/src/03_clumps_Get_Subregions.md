@@ -36,7 +36,7 @@ shows where the answer flips.
 **Reading convention.** Longer code cells are cut in two by a banner line:
 
 ```
-# ── figure code from here: panels, overlays, colorbars — no new Mera concepts ──
+# ── figure code from here: panels, overlays, colorbars, no new Mera concepts ──
 ```
 
 Everything above the banner is the Mera part; everything below is Makie
@@ -93,7 +93,7 @@ println("clump masses   : ", round(minimum(getvar(clumps, :mass, :Msol)), sigdig
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 clumps         : 644
 columns        : (:index, :lev, :parent, :ncell, :peak_x, :peak_y, :peak_z, Symbol("rho-"), Symbol("rho+"), :rho_av, :mass_cl, :relevance)
 total clump mass: 1.3743e10 Msol
@@ -162,7 +162,7 @@ text!(ax1, -15.2, 15.2; text="sphere(10)", color=:cyan, fontsize=11,
       align=(:left, :top))
 limits!(ax1, -16, 16, -16, 16)
 
-ax2 = Axis(fig[1, 2], title="edge-on — clumps live in the disc",
+ax2 = Axis(fig[1, 2], title="edge-on: clumps live in the disc",
            xlabel="x − x꜀ [kpc]", ylabel="z − z꜀ [kpc]")
 scatter!(ax2, cx, cz; markersize=msize(clumps), color=(:orangered, 0.75),
          strokewidth=0.3, strokecolor=:black)
@@ -239,7 +239,7 @@ it is enough to answer the question that matters: *how many of these objects
 does a given boundary cut through?*
 
 ```julia
-m_code = getvar(clumps, :mass)        # code units — only the ratio matters here
+m_code = getvar(clumps, :mass)        # code units, only the ratio matters here
 rho_av = getvar(clumps, :rho_av)
 r_eff  = (3 .* (m_code ./ rho_av) ./ (4π)).^(1/3) .* kpc      # kpc
 
@@ -261,7 +261,7 @@ upper = sum(mass[d .- r_eff .< R])        # every clump that overlaps at all
 lower = sum(mass[d .+ r_eff .< R])        # only clumps entirely inside
 println()
 println("clumps cut by the r = 10 kpc surface : ", straddling, " of ", length(d))
-println("mass inside — lower / peak / upper   : ", round(lower, sigdigits=6), " / ",
+println("mass inside, lower / peak / upper    : ", round(lower, sigdigits=6), " / ",
         round(peak, sigdigits=6), " / ", round(upper, sigdigits=6), " Msol")
 println("bracket width                        : ",
         round(100*(upper - lower)/peak, digits=4), " %")
@@ -271,7 +271,7 @@ println("bracket width                        : ",
 cells per clump : 87 – 12250
 effective radii : 8.1 – 41.9 pc   (median 16.5 pc)
 clumps cut by the r = 10 kpc surface : 1 of 644
-mass inside — lower / peak / upper   : 9.59732e9 / 9.64083e9 / 9.64083e9 Msol
+mass inside, lower / peak / upper    : 9.59732e9 / 9.64083e9 / 9.64083e9 Msol
 bracket width                        : 0.4512 %
 ```
 
@@ -375,7 +375,7 @@ to act on and are absent.
 
 ```julia
 gallery = [
-    ("Cuboid — a slab",            cuboid(xrange=[-12, 12], yrange=[-12, 12], zrange=[-1, 1])),
+    ("Cuboid, a slab",             cuboid(xrange=[-12, 12], yrange=[-12, 12], zrange=[-1, 1])),
     ("cylinder(8, 2)",             cylinder(8., 2.)),
     ("sphere(6)",                  sphere(6.)),
     ("sphericalshell(6, 10)",      sphericalshell(6., 10.)),
@@ -407,7 +407,7 @@ fig
 ```
 
 ```
-Cuboid — a slab               603    95.4 % of the clump mass
+Cuboid, a slab                603    95.4 % of the clump mass
 cylinder(8, 2)                352    57.9 % of the clump mass
 sphere(6)                     249    37.8 % of the clump mass
 sphericalshell(6, 10)         151    32.3 % of the clump mass

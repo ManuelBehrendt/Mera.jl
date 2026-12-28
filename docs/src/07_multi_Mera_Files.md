@@ -5,12 +5,13 @@
      Any edit here is lost the next time the docs are rendered. -->
 ```
 
-# Save/Convert/Load MERA-Files
+# Save/Convert/Load Mera Files
 
 !!! tip "Run it yourself"
     This page is also an executable **Jupyter notebook**: [open / download `07_multi_Mera_Files.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/07_multi_Mera_Files.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
-The RAMSES simulation data is stored in JLD2 file format and can be accessed from these files. Our high-resolution galaxy simulations, run on over 5,000 cores, show that using compressed Mera files greatly decreases storage requirements and accelerates data loading compared to standard RAMSES files. Refer to the Benchmarks section.
+
+Mera stores simulation data in compressed files of the JLD2 format, the Mera files, and loads them again. For our galaxy simulations with high resolution, run on more than 5,000 cores, they take much less disk space than the RAMSES output and load faster. The timings on this page show it for one run.
 
 ## Quick Reference
 
@@ -44,8 +45,8 @@ infodata(output_num, "jld2_path", :hydro)           # Data type info
 - `:append` - Add data types to existing file (safe for additional data)
 
 ### Data Types
-- `:hydro` - Gas density, velocity, pressure, temperature
-- `:particles` - Stellar/DM particles: position, velocity, mass, age
+- `:hydro` - Gas density, velocity, pressure and the further variables of the run
+- `:particles` - Stars, dark matter and tracers: position, velocity, mass, birth time
 - `:gravity` - Gravitational potential and force fields
 - `:clumps` - Structure identification data
 - `:rt` - Radiative-transfer photon densities and fluxes
@@ -64,7 +65,7 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.11.3 | Julia 1.12.7 | 8 threads
+Mera v1.13.0 | Julia 1.13.5 | 8 threads
 ```
 
 ## Load the Data From Ramses
@@ -82,7 +83,7 @@ grav = getgravity(info, verbose=false, show_progress=false);
 ```
 
 ```
-[Mera]: 2026-12-25T19:49:53.913
+[Mera]: 2026-12-28T01:14:38.068
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -113,7 +114,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -131,33 +132,36 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
 ```
-[Mera]: 2026-12-25T19:53:05.070
-Not existing file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:15:10.995
+Existing file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
 DataType: hydro  -  Data variables: (:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz, :p, :scalar_00, :scalar_01)
 -----------------------------------
 I/O mode: nothing  -  Compression: false
+Nothing is written. Give fmode=:write or fmode=:append to save the data.
 -----------------------------------
 -----------------------------------
 Memory size: 2.321 GB (uncompressed)
 -----------------------------------
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The hydro data was not written into the file to prevent overwriting existing files.
-
-The following argument is mandatory: **fmode=:write** </div>
+!!! note
+    Nothing was written. Without `fmode`, `savedata` only shows what it would store, so an existing
+    file is safe. `fmode=:write` writes the file:
 
 ```julia
 savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:write);
 ```
 
 ```
-[Mera]: 2026-12-25T19:53:06.992
-Create file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:15:13.915
+Replace file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
@@ -165,11 +169,11 @@ DataType: hydro  -  Data variables: (:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz,
 -----------------------------------
 I/O mode: write  -  Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-JLD2  0.6.5
-CodecBzip2  0.8.5
+Mera  1.13.0
 CodecZlib  0.7.8
-CodecLz4  0.4.6
-Mera  1.11.3
+CodecLz4  0.4.7
+JLD2  0.6.8
+CodecBzip2  0.8.5
 [Mera] Hint: output_00300.jld2.meta.json records where output_00300.jld2 came from.
              readsidecar("output_00300.jld2") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
@@ -192,9 +196,10 @@ savedata(grav, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", fmode=:append);
 ```
 
 ```
-[Mera]: 2026-12-25T19:53:53.519
-Create file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:15:26.549
+Append to file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
@@ -202,18 +207,19 @@ DataType: particles  -  Data variables: (:level, :x, :y, :z, :id, :family, :tag,
 -----------------------------------
 I/O mode: append  -  Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-JLD2  0.6.5
-CodecBzip2  0.8.5
+Mera  1.13.0
 CodecZlib  0.7.8
-CodecLz4  0.4.6
-Mera  1.11.3
+CodecLz4  0.4.7
+JLD2  0.6.8
+CodecBzip2  0.8.5
 -----------------------------------
-Memory size: 38.513 MB (uncompressed)
+Memory size: 38.512 MB (uncompressed)
 Total file size: 1.306 GB
 -----------------------------------
-[Mera]: 2026-12-25T19:54:00.435
-Create file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:15:33.085
+Append to file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
@@ -221,18 +227,20 @@ DataType: gravity  -  Data variables: (:level, :cx, :cy, :cz, :epot, :ax, :ay, :
 -----------------------------------
 I/O mode: append  -  Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-JLD2  0.6.5
-CodecBzip2  0.8.5
+Mera  1.13.0
 CodecZlib  0.7.8
-CodecLz4  0.4.6
-Mera  1.11.3
+CodecLz4  0.4.7
+JLD2  0.6.8
+CodecBzip2  0.8.5
 -----------------------------------
 Memory size: 1.688 GB (uncompressed)
 Total file size: 2.158 GB
 -----------------------------------
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> It is not possible to exchange stored data; only writing into a new file or appending is supported. </div>
+!!! note
+    Data in a file cannot be replaced. `fmode=:write` writes a new file, `fmode=:append` adds another
+    data type to it.
 
 ## Overview of Stored Data
 
@@ -241,44 +249,44 @@ vd = viewdata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/")
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:31.981
+[Mera]: 2026-12-28T01:15:43.330
 Mera-file output_00300.jld2 contains:
-Datatype: particles
-merafile_version: 1.0
-Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
-CodecBzip2: VersionNumber[v"0.8.5"]
-JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
--------------------------
-Memory: 38.51261234283447 MB (uncompressed)
-Datatype: gravity
-merafile_version: 1.0
-Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
-CodecBzip2: VersionNumber[v"0.8.5"]
-JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
--------------------------
-Memory: 1.688144571147859 GB (uncompressed)
 Datatype: hydro
 merafile_version: 1.0
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
 -------------------------
-Memory: 2.3211684320122004 GB (uncompressed)
+Memory: 2.321167817339301 GB (uncompressed)
+Datatype: particles
+merafile_version: 1.0
+Compression: JLD2Lz4.Lz4Filter(0x40000000)
+CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
+JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
+-------------------------
+Memory: 38.51194477081299 MB (uncompressed)
+Datatype: gravity
+merafile_version: 1.0
+Compression: JLD2Lz4.Lz4Filter(0x40000000)
+CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
+JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
+-------------------------
+Memory: 1.688143971376121 GB (uncompressed)
 -----------------------------------
 convert stat: false
 -----------------------------------
@@ -288,10 +296,10 @@ Total file size: 2.158 GB
 
 ```
 Dict{Any, Any} with 4 entries:
-  "particles" => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
   "FileSize"  => (2.158, "GB")
-  "gravity"   => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
-  "hydro"     => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
+  "hydro"     => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
+  "particles" => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
+  "gravity"   => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
 ```
 
 Information about the content, etc. is returned in a dictionary.
@@ -303,7 +311,7 @@ vd = viewdata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", showfull=true)
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:32.689
+[Mera]: 2026-12-28T01:15:46.763
 Mera-file output_00300.jld2 contains:
  ├─📂 hydro
  │  ├─🔢 data
@@ -316,11 +324,11 @@ Mera-file output_00300.jld2 contains:
  │     └─📂 versions
  │        ├─🔢 merafile_version
  │        ├─🔢 JLD2compatible_versions
- │        ├─🔢 JLD2
- │        ├─🔢 CodecBzip2
+ │        ├─🔢 Mera
  │        ├─🔢 CodecZlib
  │        ├─🔢 CodecLz4
- │        └─🔢 Mera
+ │        ├─🔢 JLD2
+ │        └─🔢 CodecBzip2
  ├─📂 particles
  │  ├─🔢 data
  │  ├─🔢 info
@@ -332,11 +340,11 @@ Mera-file output_00300.jld2 contains:
  │     └─📂 versions
  │        ├─🔢 merafile_version
  │        ├─🔢 JLD2compatible_versions
- │        ├─🔢 JLD2
- │        ├─🔢 CodecBzip2
+ │        ├─🔢 Mera
  │        ├─🔢 CodecZlib
  │        ├─🔢 CodecLz4
- │        └─🔢 Mera
+ │        ├─🔢 JLD2
+ │        └─🔢 CodecBzip2
  └─📂 gravity
     ├─🔢 data
     ├─🔢 info
@@ -348,47 +356,47 @@ Mera-file output_00300.jld2 contains:
        └─📂 versions
           ├─🔢 merafile_version
           ├─🔢 JLD2compatible_versions
-          ├─🔢 JLD2
-          ├─🔢 CodecBzip2
+          ├─🔢 Mera
           ├─🔢 CodecZlib
           ├─🔢 CodecLz4
-          └─🔢 Mera
-Datatype: particles
-merafile_version: 1.0
-Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
-CodecBzip2: VersionNumber[v"0.8.5"]
-JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
--------------------------
-Memory: 38.51261234283447 MB (uncompressed)
-Datatype: gravity
-merafile_version: 1.0
-Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
-CodecBzip2: VersionNumber[v"0.8.5"]
-JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
--------------------------
-Memory: 1.688144571147859 GB (uncompressed)
+          ├─🔢 JLD2
+          └─🔢 CodecBzip2
 Datatype: hydro
 merafile_version: 1.0
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
-CodecZlib: VersionNumber[v"0.7.8"]
-merafile_version: 1.0
-JLD2: VersionNumber[v"0.6.5"]
 CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
 JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
-CodecLz4: VersionNumber[v"0.4.6"]
-Mera: VersionNumber[v"1.11.3"]
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
 -------------------------
-Memory: 2.3211684320122004 GB (uncompressed)
+Memory: 2.321167817339301 GB (uncompressed)
+Datatype: particles
+merafile_version: 1.0
+Compression: JLD2Lz4.Lz4Filter(0x40000000)
+CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
+JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
+-------------------------
+Memory: 38.51194477081299 MB (uncompressed)
+Datatype: gravity
+merafile_version: 1.0
+Compression: JLD2Lz4.Lz4Filter(0x40000000)
+CodecBzip2: VersionNumber[v"0.8.5"]
+CodecLz4: VersionNumber[v"0.4.7"]
+JLD2compatible_versions: (lower = v"0.1.0", upper = v"0.3.0")
+CodecZlib: VersionNumber[v"0.7.8"]
+Mera: VersionNumber[v"1.13.0"]
+merafile_version: 1.0
+JLD2: VersionNumber[v"0.6.8"]
+-------------------------
+Memory: 1.688143971376121 GB (uncompressed)
 -----------------------------------
 convert stat: false
 -----------------------------------
@@ -398,21 +406,21 @@ Total file size: 2.158 GB
 
 ```
 Dict{Any, Any} with 4 entries:
-  "particles" => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
   "FileSize"  => (2.158, "GB")
-  "gravity"   => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
-  "hydro"     => Dict{Any, Any}("versions"=>Dict{Any, Any}("CodecZlib"=>Version…
+  "hydro"     => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
+  "particles" => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
+  "gravity"   => Dict{Any, Any}("comments"=>nothing, "storage"=>Dict{Any, Any}(…
 ```
 
 ## Get Info
-The following function **infodata** is comparable to **getinfo()** used for the RAMSES files and loads detailed information about the simulation output:
+`infodata` is the counterpart of `getinfo` for Mera files. It loads the information about the simulation output:
 
 ```julia
 info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:32.859
+[Mera]: 2026-12-28T01:15:46.880
 Use datatype: hydro
 Code: RAMSES
 output [300] summary:
@@ -444,7 +452,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&HYDRO_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&INIT_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -454,14 +462,14 @@ patchfile:        true
 =======================================================
 ```
 
-In this case, it loaded the **InfoDataType** from the **hydro** data. Choose a different stored **datatype** to get the info from:
+Here it took the `InfoType` that is stored with the hydro data. Name another data type to take it from there:
 
 ```julia
 info = infodata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:33.595
+[Mera]: 2026-12-28T01:15:47.469
 Use datatype: particles
 Code: RAMSES
 output [300] summary:
@@ -493,7 +501,7 @@ particle-descriptor: (:position_x, :position_y, :position_z, :velocity_x, :veloc
 rt:            false
 clumps:           false
 -------------------------------------------------------
-namelist-file: ("&COOLING_PARAMS", "&HYDRO_PARAMS", "&SF_PARAMS", "&AMR_PARAMS", "&BOUNDARY_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&INIT_PARAMS", "&RUN_PARAMS", "&FEEDBACK_PARAMS", "&REFINE_PARAMS")
+namelist-file: ("&AMR_PARAMS", "&BOUNDARY_PARAMS", "&COOLING_PARAMS", "&FEEDBACK_PARAMS", "&HYDRO_PARAMS", "&INIT_PARAMS", "&OUTPUT_PARAMS", "&POISSON_PARAMS", "&REFINE_PARAMS", "&RUN_PARAMS", "&SF_PARAMS")
 -------------------------------------------------------
 boundaries:       not periodic (&BOUNDARY_PARAMS closes x, y, z)
 timer-file:       true
@@ -512,13 +520,13 @@ gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro);
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:33.655
+[Mera]: 2026-12-28T01:15:47.523
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :2.3211682830005884 GB
+Memory used for data table :2.321167668327689 GB
 -------------------------------------------------------
 ```
 
@@ -535,13 +543,13 @@ part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:34.753
+[Mera]: 2026-12-28T01:15:48.519
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :38.51272678375244 MB
+Memory used for data table :38.51209735870361 MB
 -------------------------------------------------------
 ```
 
@@ -565,19 +573,19 @@ gas = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro,
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:35.026
+[Mera]: 2026-12-28T01:15:48.770
 Open Mera-file output_00300.jld2:
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
 ymin::ymax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
 zmin::zmax: 0.4583333 :: 0.5416667  	==> 22.0 [kpc] :: 26.0 [kpc]
-Memory used for data table :580.3612308502197 MB
+Memory used for data table :580.3606014251709 MB
 -------------------------------------------------------
 ```
 
 ## Convert RAMSES Output Into JLD2
-Existing AMR, hydro, gravity, particle, and clump data is sequentially stored in a JLD2 file. The individual loading/writing processes are timed, and the memory usage is returned in a dictionary:
+`convertdata` reads every data type of an output (hydro, gravity, particles, clumps, RT and sinks) and stores them one after the other in one file. It returns the times and the memory of each step in a dictionary:
 
 ### Full Data
 
@@ -587,11 +595,11 @@ cvd = convertdata(300, path="$MERA_EXAMPLES/RAMSES/mw_L10",
 ```
 
 ```
-[Mera]: 2026-12-25T19:54:37.408
+[Mera]: 2026-12-28T01:15:50.757
 Requested datatypes: [:hydro, :gravity, :particles, :clumps, :rt, :sinks]
 Max threads: 8 of 8 available
-Threading applied to: hydro, gravity, particles
-Threading NOT applied to: clumps (single-threaded by design)
+Threading applied to: hydro, gravity, particles, rt
+Threading NOT applied to: clumps, sinks (single-threaded by design)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -601,21 +609,21 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=8)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:44 ( 0.16  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 1.21 ms/it)
 ✓ File processing complete! Combining results...
 - gravity (threaded: max_threads=8)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:16 ( 0.12  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.47 ms/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=8)
 Final Statistics:
 ================
 - total folder size: 5.682 GB
 - selected data size: 5.68 GB
-- peak memory used: 4.047 GB
+- size in memory: 4.047 GB
 - compressed file size: 2.158 GB
 - compression ratio: 0.38
 - data reduction: 62.0%
-- total processing time: 326.9 seconds
+- total processing time: 23.41 seconds
 - effective threads: 8
 ```
 
@@ -628,11 +636,11 @@ cvd
 
 ```
 Dict{Any, Any} with 5 entries:
-  "threading"    => Dict{Any, Any}("max_threads_requested"=>8, "julia_version"=…
-  "viewdata"     => Dict{Any, Any}("particles"=>Dict{Any, Any}("versions"=>Dict…
-  "size"         => Dict{Any, Any}("folder"=>Any[6101111412, "Bytes"], "selecte…
-  "benchmark"    => Dict{Any, Any}("xrange"=>[missing, missing], "subset"=>fals…
-  "TimerOutputs" => Dict{Any, Any}("writing"=>Dict{String, Any}("particles"=>(1…
+  "viewdata"     => Dict{Any, Any}("FileSize"=>(2.158, "GB"), "hydro"=>Dict{Any…
+  "threading"    => Dict{Any, Any}("threading_disabled_for"=>["clumps", "sinks"…
+  "benchmark"    => Dict{Any, Any}("zrange"=>[missing, missing], "lmax_availabl…
+  "TimerOutputs" => Dict{Any, Any}("writing"=>Dict{String, Any}("hydro"=>(7.716…
+  "size"         => Dict{Any, Any}("folder"=>Any[6101111252, "Bytes"], "ondisc"…
 ```
 
 ```julia
@@ -641,9 +649,9 @@ cvd["TimerOutputs"]["reading"]
 
 ```
 Dict{String, Any} with 3 entries:
-  "particles" => (1.62348, 490849056, 1)
-  "gravity"   => (78.2364, 6981234880, 1)
-  "hydro"     => (107.128, 9621836128, 1)
+  "hydro"     => (2.22427, 9487593168, 1)
+  "particles" => (0.107888, 271148528, 1)
+  "gravity"   => (1.6287, 7015380336, 1)
 ```
 
 ```julia
@@ -652,9 +660,9 @@ cvd["TimerOutputs"]["writing"]
 
 ```
 Dict{String, Any} with 3 entries:
-  "particles" => (17.9288, 61169968, 1)
-  "gravity"   => (81.6899, 1833217424, 1)
-  "hydro"     => (39.671, 2515426784, 1)
+  "hydro"     => (7.71665, 2521642848, 1)
+  "particles" => (0.428567, 102112016, 1)
+  "gravity"   => (11.0053, 1841577536, 1)
 ```
 
 ```julia
@@ -663,27 +671,30 @@ Dict{String, Any} with 3 entries:
 ```
 
 ```
-[Mera]: 2026-12-25T20:00:04.932
+[Mera]: 2026-12-28T01:16:21.352
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :2.3211682830005884 GB
+Memory used for data table :2.321167668327689 GB
 -------------------------------------------------------
-  1.239664 seconds (36.65 k allocations: 4.644 GiB, 6.81% gc time)
-[Mera]: 2026-12-25T20:00:06.245
+  0.513016 seconds (37.15 k allocations: 4.649 GiB, 11.31% gc time)
+[Mera]: 2026-12-28T01:16:21.898
 Open Mera-file output_00300.jld2:
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-Memory used for data table :38.51272678375244 MB
+Memory used for data table :38.51209735870361 MB
 -------------------------------------------------------
-  0.038194 seconds (36.53 k allocations: 79.681 MiB, 26.63% gc time)
+  0.011279 seconds (36.91 k allocations: 148.270 MiB)
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The reading from JLD2 files is multiple times faster than from the original RAMSES files. </div>
+!!! note
+    Compare these times with the reading times above. Here the gas comes from the Mera file about four times
+    faster than from the RAMSES output, and the particles about ten times faster. All files were already in
+    the memory of the system. From a slow disk, the smaller size of the Mera file counts as well.
 
 #### Used Memory
 
@@ -693,13 +704,14 @@ cvd["size"]
 
 ```
 Dict{Any, Any} with 4 entries:
-  "folder"   => Any[6101111412, "Bytes"]
+  "folder"   => Any[6101111252, "Bytes"]
+  "ondisc"   => Any[2317580858, "Bytes"]
   "selected" => Any[6.09885e9, "Bytes"]
-  "ondisc"   => Any[2317585042, "Bytes"]
   "used"     => Any[4.34535e9, "Bytes"]
 ```
 
-<div class="alert alert-block alert-info"> <b>NOTE</b> The compressed JLD2 file takes a significantly smaller disk space than the original RAMSES folder.</div>
+!!! note
+    The compressed Mera file takes much less disk space than the original RAMSES folder.
 
 ```julia
 factor = cvd["size"]["folder"][1] / cvd["size"]["ondisc"][1]
@@ -710,7 +722,7 @@ println("=======================================================================
 
 ```
 ==============================================================================
-In this example, the disk space is reduced by a factor of 2.632529681299177 !!
+In this example, the disk space is reduced by a factor of 2.632534364848469 !!
 ==============================================================================
 ```
 
@@ -723,11 +735,11 @@ cvd = convertdata(300, [:hydro, :particles],
 ```
 
 ```
-[Mera]: 2026-12-25T20:00:06.521
+[Mera]: 2026-12-28T01:16:21.987
 Requested datatypes: [:hydro, :particles]
 Max threads: 8 of 8 available
-Threading applied to: hydro, gravity, particles
-Threading NOT applied to: clumps (single-threaded by design)
+Threading applied to: hydro, gravity, particles, rt
+Threading NOT applied to: clumps, sinks (single-threaded by design)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -737,18 +749,18 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=8)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:57 ( 0.18  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.70 ms/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=8)
 Final Statistics:
 ================
 - total folder size: 5.682 GB
 - selected data size: 4.002 GB
-- peak memory used: 2.359 GB
+- size in memory: 2.359 GB
 - compressed file size: 1.306 GB
 - compression ratio: 0.326
 - data reduction: 77.0%
-- total processing time: 167.31 seconds
+- total processing time: 11.54 seconds
 - effective threads: 8
 ```
 
@@ -773,15 +785,11 @@ asserts on every snapshot of a public fixture.
 
 ## Compression
 
-Mera files are LZ4-compressed. This build runs on JLD2 0.6, whose compression is provided by
-JLD2Lz4, **LZ4 is the only codec available**. Passing `compress=true` (or leaving it out)
-gives you LZ4; passing `compress=false` writes uncompressed.
+Mera files are compressed with LZ4, the only method that Mera offers. `compress=false` writes a file without compression.
 
-!!! note "Other compressors are accepted but substituted"
-    For backwards compatibility, `ZlibCompressor` and `Bzip2Compressor` are still accepted as
-    arguments, but Mera warns and writes LZ4 instead, so do not choose one expecting a
-    smaller file. The cells below demonstrate exactly that: watch for the warning in the
-    output.
+!!! note "Other compressors"
+    Scripts for older versions may pass `ZlibCompressor()` or `Bzip2Compressor()`. Mera accepts both, but
+    writes LZ4 instead and prints a warning. The file does not become smaller with them.
 
 | Argument | What you get |
 |---|---|
@@ -790,57 +798,21 @@ gives you LZ4; passing `compress=false` writes uncompressed.
 | `ZlibCompressor()` / `Bzip2Compressor()` | accepted, but **substituted with LZ4** and a warning |
 | any other JLD2-accepted filter | passed through to JLD2 unchanged |
 
-Passing a compressor Mera cannot use shows what happens, the call succeeds, the file is
-written, and the warning tells you the codec was swapped:
+A compressor that Mera cannot use does not stop the call. The file is written with LZ4, and a warning says so:
 
 ```julia
 using Mera.CodecZlib
-cvd = convertdata(300, [:hydro, :particles], compress=ZlibCompressor(),
-                  path="$MERA_EXAMPLES/RAMSES/mw_L10",
-                  fpath="$MERA_EXAMPLES/MERA-FILES/JLD2_files/");
-```
-
-```
-[Mera]: 2026-12-25T20:02:54.212
-Requested datatypes: [:hydro, :particles]
-Max threads: 8 of 8 available
-Threading applied to: hydro, gravity, particles
-Threading NOT applied to: clumps (single-threaded by design)
-domain:
-xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
-┌ Warning: This Mera build (JLD2 0.6) supports LZ4 compression only — using LZ4 instead of ZlibCompressor.
-└ @ Mera src/functions/data/data_save.jl:322
-reading/writing lmax: 10 of 10
------------------------------------
-Compression: JLD2Lz4.Lz4Filter(0x40000000)
------------------------------------
-- hydro (threaded: max_threads=8)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:44 ( 0.16  s/it)
-✓ File processing complete! Combining results...
-- particles (threaded: max_threads=8)
-Final Statistics:
-================
-- total folder size: 5.682 GB
-- selected data size: 4.002 GB
-- peak memory used: 2.359 GB
-- compressed file size: 1.306 GB
-- compression ratio: 0.326
-- data reduction: 77.0%
-- total processing time: 156.94 seconds
-- effective threads: 8
-```
-
-```julia
 savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/",
             fmode=:write, compress=ZlibCompressor());
 ```
 
 ```
-[Mera]: 2026-12-25T20:05:31.187
-Create file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:16:37.738
+Replace file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+┌ Warning: This Mera build (JLD2 0.6) supports LZ4 compression only and uses LZ4 instead of ZlibCompressor.
+└ @ Mera src/functions/data/data_save.jl:291
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
@@ -848,45 +820,15 @@ DataType: hydro  -  Data variables: (:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz,
 -----------------------------------
 I/O mode: write  -  Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-JLD2  0.6.5
-CodecBzip2  0.8.5
+Mera  1.13.0
 CodecZlib  0.7.8
-CodecLz4  0.4.6
-Mera  1.11.3
+CodecLz4  0.4.7
+JLD2  0.6.8
+CodecBzip2  0.8.5
 -----------------------------------
 Memory size: 2.321 GB (uncompressed)
 Total file size: 1.275 GB
 -----------------------------------
-```
-
-Get more information about the parameters of the compressor:
-
-```julia
-?ZlibCompressor
-```
-
-```
-search: ZlibCompressor ZlibDecompressor GzipCompressor ZlibCompressorStream
-```
-
-```
-  ZlibCompressor(;level=-1, windowbits=15)
-
-  Create a zlib compression codec.
-
-  Arguments
-  =========
-
-    •  level (-1..9): compression level. 1 gives best speed, 9 gives best
-       compression, 0 gives no compression at all (the input data is
-       simply copied a block at a time). -1 requests a default compromise
-       between speed and compression (currently equivalent to level 6).
-    •  windowbits (9..15): size of history buffer is 2^windowbits.
-
-  │ Warning
-  │
-  │  serialize and deepcopy will not work with this codec due to stored
-  │  raw pointers.
 ```
 
 ## Comments
@@ -900,11 +842,11 @@ cvd = convertdata(300, [:hydro, :particles], comments=comment,
 ```
 
 ```
-[Mera]: 2026-12-25T20:06:14.652
+[Mera]: 2026-12-28T01:16:46.126
 Requested datatypes: [:hydro, :particles]
 Max threads: 8 of 8 available
-Threading applied to: hydro, gravity, particles
-Threading NOT applied to: clumps (single-threaded by design)
+Threading applied to: hydro, gravity, particles, rt
+Threading NOT applied to: clumps, sinks (single-threaded by design)
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -914,18 +856,18 @@ reading/writing lmax: 10 of 10
 Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
 - hydro (threaded: max_threads=8)
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:01:44 ( 0.16  s/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:00 ( 0.64 ms/it)
 ✓ File processing complete! Combining results...
 - particles (threaded: max_threads=8)
 Final Statistics:
 ================
 - total folder size: 5.682 GB
 - selected data size: 4.002 GB
-- peak memory used: 2.359 GB
+- size in memory: 2.359 GB
 - compressed file size: 1.306 GB
 - compression ratio: 0.326
 - data reduction: 77.0%
-- total processing time: 155.14 seconds
+- total processing time: 6.06 seconds
 - effective threads: 8
 ```
 
@@ -935,9 +877,10 @@ savedata(gas, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", comments=comment, fmode=:
 ```
 
 ```
-[Mera]: 2026-12-25T20:08:49.826
-Create file: output_00300.jld2
-Directory: /path/to/simulations/RAMSES/mw_L10
+[Mera]: 2026-12-28T01:16:56.152
+Replace file: output_00300.jld2
+Directory: /path/to/simulations/MERA-FILES/JLD2_files
+Simulation: /path/to/simulations/RAMSES/mw_L10
 -----------------------------------
 merafile_version: 1.0  -  Simulation code: RAMSES
 -----------------------------------
@@ -945,11 +888,11 @@ DataType: hydro  -  Data variables: (:level, :cx, :cy, :cz, :rho, :vx, :vy, :vz,
 -----------------------------------
 I/O mode: write  -  Compression: JLD2Lz4.Lz4Filter(0x40000000)
 -----------------------------------
-JLD2  0.6.5
-CodecBzip2  0.8.5
+Mera  1.13.0
 CodecZlib  0.7.8
-CodecLz4  0.4.6
-Mera  1.11.3
+CodecLz4  0.4.7
+JLD2  0.6.8
+CodecBzip2  0.8.5
 -----------------------------------
 Memory size: 2.321 GB (uncompressed)
 Total file size: 1.275 GB

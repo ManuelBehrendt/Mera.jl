@@ -148,7 +148,7 @@ println("dm_gas: ncpu = ", getinfo(4, DMGAS, verbose=false).ncpu, ", particles: 
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 8 threads
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
 sedov:  ncpu = 4, levels 4 to 7, 10000 grids max per rank
 dm_gas: ncpu = 4, particles: 30000
 ```
@@ -483,11 +483,11 @@ rep = repartition(6, SEDOV, 3; outpath=joinpath(WORK, "sedov_3cpu"));
 [5/5] particles, clump tables and text files
 RAMSES output repartitioned: ncpu 4 → 3
   from : /path/to/ramses-testruns/sedov3d_amr_lb_ncpu4/output_00006
-  to   : /tmp/jl_IaedaP/sedov_3cpu/output_00006
+  to   : /tmp/jl_yVslR6/sedov_3cpu/output_00006
   own grids per rank      : min 335, max 338
   grids in memory per rank: min 592, max 673  (own + ghost + boundary)
   restart namelist needs  : ngridmax ≥ 674
-  14 files written in 0.6 s
+  14 files written in 0.7 s
 ```
 
 The report's last line goes into the restart namelist: `ngridmax` (and `npartmax`) per rank. Fewer
@@ -1264,8 +1264,8 @@ How to read the table:
   `levelmin`; with `static_gas=.true.` (`clumps3d`) the gas never evolves. The restarts below show
   that these runs continue to round-off.
 
-IO-group outputs are first converted to plain files for Mera's readers. The test suite
-(`test/86_ramses_writer_tests.jl`) runs the same matrix and also rebuilds every rank's files.
+The test suite (`test/86_ramses_writer_tests.jl`) runs the same matrix and also rebuilds every
+rank's files.
 
 ```julia
 PUBLIC = joinpath(get(ENV, "MERA_TEST_DATA", "/path/to/test-data"), "RAMSES-PUBLIC")
@@ -1324,11 +1324,7 @@ for (i, (name, o, _)) in enumerate(sims)
         repartition(o, src, n; outpath=out, overwrite=true, verbose=false, kw...)
         M[i, j] = worst(compareramses(o, src, out))
     end
-    mpath = src                                                       # Mera's readers need plain files
-    if RW.groupsize_of(dir) > 0
-        mpath = joinpath(WORK, "matrix", name, "plain"); RW.repartition(dir, 4; outpath=mpath, overwrite=true, verbose=false)
-    end
-    mi = getinfo(o, mpath, verbose=false); uniform = mi.levelmin == mi.levelmax
+    mi = getinfo(o, src, verbose=false); uniform = mi.levelmin == mi.levelmax
     d = (hydro = gethydro(mi; q...), gravity = mi.gravity ? getgravity(mi; parents=true, q...) : nothing,
          rt = mi.rt ? getrt(mi; q...) : nothing, particles = mi.particles ? getparticles(mi; q...) : nothing,
          sinks = mi.sinks ? getsinks(mi; verbose=false) : nothing)

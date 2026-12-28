@@ -11,17 +11,17 @@
     This page is also an executable **Jupyter notebook**: [open / download `06_hydro_Projection.ipynb`](https://github.com/ManuelBehrendt/Notebooks/blob/master/Mera-Docs/version_1.1/06_hydro_Projection.ipynb). The notebooks run end-to-end and double as part of Mera's test suite.
 
 
-This tutorial demonstrates advanced projection techniques for hydrodynamical simulation data using MERA.jl. Learn how to create 2D projections from 3D data, handle different coordinate systems, and visualize complex astrophysical datasets.
+This tutorial demonstrates advanced projection techniques for hydrodynamical simulation data using Mera.jl. Learn how to create 2D projections from 3D data, handle different coordinate systems, and visualize complex astrophysical datasets.
 
 ## Quick Reference
 
 ### Essential Functions
 ```julia
-# Basic projection
-projection(data, :variable, :unit)
+# Basic projection: data, variable, unit
+projection(data, :sd, :Msol_pc2)
 
 # Multi-quantity projection
-projection(data, [:var1, :var2], units=[:unit1, :unit2])
+projection(data, [:sd, :cs], units=[:Msol_pc2, :km_s])
 
 # Spatial selection
 projection(data, :sd, :Msol_pc2,
@@ -32,11 +32,10 @@ projection(data, :sd, :Msol_pc2, direction=:x)  # x, y, z directions
 
 # Resolution control
 projection(data, :sd, :Msol_pc2, lmax=8)        # AMR level
-projection(data, :sd, :Msol_pc2, pxsize=[0.1, :kpc])   # physical pixel size
-projection(data, :sd, :Msol_pc2, pxsize=[100.,:pc])  # Physical pixel size
+projection(data, :sd, :Msol_pc2, pxsize=[100., :pc])  # physical pixel size
 
 # Masking and weighting
-projection(data, :sd, :Msol_pc2, mask=mask_array)
+projection(data, :sd, :Msol_pc2, mask=getvar(data, :T, :K) .< 1e4)  # one true/false per cell
 projection(data, :rho, :g_cm3, weighting=[:volume])
 ```
 
@@ -51,7 +50,7 @@ projection(data, :rho, :g_cm3, weighting=[:volume])
 
 ## Overview
 
-MERA.jl provides powerful projection capabilities for analyzing hydrodynamical simulations:
+Mera.jl provides powerful projection capabilities for analyzing hydrodynamical simulations:
 - **Surface density projections** in arbitrary directions
 - **Kinematic analysis** with velocity fields and dispersions
 - **Multi-quantity projections** with customizable units
@@ -88,8 +87,8 @@ mistake, e.g. mass-weighting a temperature map biases it toward dense gas, where
 (`weighting=[:volume]`) gives the volume-filling temperature.
 
 ```julia
-projection(gas, :T)                      # mass-weighted T (default) — tracks dense gas
-projection(gas, :T,  weighting=[:volume]) # volume-weighted T — volume-filling value
+projection(gas, :T)                      # mass-weighted T (default), tracks dense gas
+projection(gas, :T,  weighting=[:volume]) # volume-weighted T, the volume-filling value
 projection(gas, :sd, :Msol_pc2)          # extensive: summed mass per pixel area (column)
 ```
 
@@ -134,8 +133,8 @@ gas = gethydro(info, smallr=1e-11, lmax=12);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.12.1 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-26T15:17:28.088
+Mera v1.13.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-27T23:35:13.179
 Code: RAMSES
 output [400] summary:
 mtime: 2018-09-05T09:51:55
@@ -176,7 +175,7 @@ compilation-file: true
 makefile:         true
 patchfile:        true
 =======================================================
-[Mera]: Get hydro data: 2026-12-26T15:17:29.574
+[Mera]: Get hydro data: 2026-12-27T23:35:14.429
 Key vars=(:level, :cx, :cy, :cz)
 Using var(s)=(1, 2, 3, 4, 5, 6, 7) = (:rho, :vx, :vy, :vz, :p, :passive_scalar_1, :passive_scalar_2)
 domain:
@@ -188,12 +187,12 @@ zmin::zmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
    Files to be processed: 2048
    Compute threads: 4
    GC threads: 4
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:39 (19.11 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:38 (18.78 ms/it)
 ✓ File processing complete! Combining results...
 ✓ Data combination complete!
 Final data size: 18966620 cells, 7 variables
 Creating Table from 18966620 cells with max 4 threads...
-✓ Table created in 0.965 seconds
+✓ Table created in 1.032 seconds
 Memory used for data table :1.5544367535039783 GB
 -------------------------------------------------------
 ```
@@ -226,7 +225,7 @@ Columns:
 
 ### Available Projection Quantities
 
-MERA.jl provides numerous predefined quantities for projection analysis. Understanding available options helps select appropriate variables for your scientific goals.
+Mera.jl provides numerous predefined quantities for projection analysis. Understanding available options helps select appropriate variables for your scientific goals.
 
 The `projection()` function without arguments displays all available projection quantities. This includes fundamental physical properties, derived quantities, and coordinate system transformations:
 
@@ -278,8 +277,8 @@ project along ANY line of sight (degrees by default):
   position_angle= (image roll),  binning=:cic|:ngp|:overlap|:exact
     (:overlap/:exact integrate a cell's footprint; point particles have none,
      so on particle data they fall back to :cic)
-  thickness=, offset= (particles): project a SLAB of finite depth instead of the
-     full column, and move it along the line of sight
+  thickness=, offset= (particles): project a SLAB of finite depth about center=
+     instead of the full column, and move it along the line of sight
   line-of-sight tools (same view kwargs):
     :vlos  / :σlos                -> along the line of sight (what a spectrum measures)
     :vcamx / :σcamx               -> along image x (cam_right)
@@ -326,7 +325,7 @@ proj_x = projection(gas, :sd, :Msol_pc2, direction=:x, zrange=[0.45,0.55], verbo
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:11.536
+[Mera]: 2026-12-27T23:35:55.693
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -341,7 +340,8 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-ℹ️  Sequential: Insufficient variables (1 < 2)
+   18633032 cells on levels 6 to 12, each used for every variable
+   laid on the map in 0.536 s with 1 thread(s): one variable, and the work is divided by variable
 ```
 
 #### Spatial Range Selection
@@ -362,7 +362,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:14.889
+[Mera]: 2026-12-27T23:35:58.928
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -393,7 +393,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:16.344
+[Mera]: 2026-12-27T23:36:00.326
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -420,7 +420,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:17.014
+[Mera]: 2026-12-27T23:36:00.966
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -451,7 +451,7 @@ proj_z = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:18.302
+[Mera]: 2026-12-27T23:36:02.168
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -493,7 +493,7 @@ proj1_x = projection(gas, [:sd],                # Single variable in array
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:19.081
+[Mera]: 2026-12-27T23:36:02.880
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -528,7 +528,7 @@ proj1_z = projection(gas, [:sd, :vx],           # Surface density + x-velocity
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:19.556
+[Mera]: 2026-12-27T23:36:03.362
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -562,7 +562,7 @@ proj1_z = projection(gas, [:sd, :vx], [:Msol_pc2, :km_s],  # Required positional
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:20.172
+[Mera]: 2026-12-27T23:36:03.906
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -596,7 +596,7 @@ projvel_z = projection(gas, [:vx, :vy, :vz],    # Velocity components
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:20.671
+[Mera]: 2026-12-27T23:36:04.404
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -762,7 +762,7 @@ code-unit extent would mislabel the axes.
 ```julia
 # physical-unit extent for plot axes (robust regardless of the sim's code-length convention)
 println("kpc           : ", getextent(proj1_z, :kpc))
-println("pc            : ", getextent(proj1_z, :pc))                 # ×1000 — raw .extent (code units) is NOT physical in general
+println("pc            : ", getextent(proj1_z, :pc))                 # ×1000, because raw .extent (code units) is NOT physical in general
 println("kpc, centered : ", getextent(proj1_z, :kpc; center=true))  # like .cextent; pass straight to imshow(extent=…)
 ```
 
@@ -800,7 +800,7 @@ map sum / msum = 1.0000000000000002
 
 ### PyPlot Integration
 
-MERA.jl seamlessly integrates with Python plotting libraries, providing access to sophisticated visualization capabilities through PyPlot and matplotlib.
+Mera.jl seamlessly integrates with Python plotting libraries, providing access to sophisticated visualization capabilities through PyPlot and matplotlib.
 
 ```julia
 # Prepare projections for visualization
@@ -822,7 +822,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
 
 #### matplotlib Configuration
 
-Configure plotting libraries and color schemes for professional scientific visualization:
+Load the plotting library and a color map:
 
 ```julia
 using PyPlot
@@ -865,7 +865,7 @@ im = imshow(log10.(permutedims(proj_x.maps[:sd])),
            origin="lower",
            extent=getextent(proj_x, :kpc; center=true),
            vmin=0, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im,
              label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",
@@ -876,7 +876,7 @@ cb = colorbar(im,
 ![](06_hydro_Projection_files/06_hydro_Projection_51_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x15aa90850>
+PyObject <matplotlib.colorbar.Colorbar object at 0x155f588e0>
 ```
 
 ```julia
@@ -903,7 +903,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", aspect=proj_x.ratio, extent=proj_x.cextent) #, vmin=0, vmax=3)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 ```
@@ -911,7 +911,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 ![](06_hydro_Projection_files/06_hydro_Projection_53_1.webp)
 
 ```
-PyObject <matplotlib.colorbar.Colorbar object at 0x168065ff0>
+PyObject <matplotlib.colorbar.Colorbar object at 0x165c3a080>
 ```
 
 ### Where the map's axes are measured from: `data_center`
@@ -937,14 +937,14 @@ projection(gas, :sd, :Msol_pc2;
 
 ### Derived Velocity and Dispersion Fields
 
-MERA.jl computes sophisticated kinematic quantities from fundamental velocity data, enabling detailed analysis of gas dynamics and turbulence properties.
+Mera.jl computes sophisticated kinematic quantities from fundamental velocity data, enabling detailed analysis of gas dynamics and turbulence properties.
 
 #### Cartesian Coordinate Velocities
 
 Derive kinematic properties from fundamental velocity fields:
 
 **Available Quantities:**
-- **`:v`**: Total velocity magnitude |**v**| = √(vₓ² + vᵧ² + vᵤ²)
+- **`:v`**: Total velocity magnitude |**v**| = √(vx² + vy² + vz²)
 - **`:σ`**: Total velocity dispersion (3D random motion)
 - **`:σx, :σy, :σz`**: Directional velocity dispersions along coordinate axes
 
@@ -967,7 +967,7 @@ proj_z = projection(gas, [:v, :σ, :σx, :σy, :σz],  # Velocity magnitude and 
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:41.971
+[Mera]: 2026-12-27T23:36:18.519
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -979,9 +979,10 @@ Effective resolution: 4096^2
 Map size: 1708 x 1708
 Pixel size: 11.719 [pc]
 Simulation min.: 11.719 [pc]
-[Mera] Hint: getvar(:v) has no `vcenter` — velocities are in the BOX frame.
-             Pass vcenter=:auto for an object with bulk motion (`center=` sets the origin,
-             `vcenter=` the frame).
+[Mera] Hint: :v: velocities are in the BOX frame, because no `vcenter` was given.
+             For an object with bulk motion use getvar(...; vcenter=:auto). For a projection, profile or phase
+             diagram take the motion out of the data first: data = restframe(data; vcenter=:auto).
+             (`center=` sets only the origin.)
              (shown once per session; verbose(false) silences Mera's messages)
 Available threads: 4
 Requested max_threads: 4
@@ -1102,7 +1103,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:46.012
+[Mera]: 2026-12-27T23:36:22.327
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1126,7 +1127,7 @@ proj_z.maps
 
 ```
 DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
-  :r_cylinder   => [14.1366 14.1283 … 14.1366 14.1449; 14.1283 14.12 … 14.1283 …
+  :r_cylinder   => [14.1449 14.1366 … 14.1366 14.1449; 14.1366 14.1283 … 14.128…
   :sd           => [0.000482669 0.000482669 … 0.000436186 0.000436186; 0.000482…
   :v            => [91.1578 91.1578 … 75.5507 75.5507; 91.1578 91.1578 … 75.550…
   :v2           => [2.09927 2.09927 … 1.60599 1.60599; 2.09927 2.09927 … 1.6059…
@@ -1143,7 +1144,7 @@ DataStructures.SortedDict{Any, Any, Base.Order.ForwardOrdering} with 18 entries:
   :σx           => [15.8267 15.8267 … 47.4184 47.4184; 15.8267 15.8267 … 47.418…
   :σy           => [24.826 24.826 … 24.8263 24.8263; 24.826 24.826 … 24.8263 24…
   :σϕ_cylinder  => [7.80743 7.80743 … 31.9032 31.9032; 7.80743 7.80743 … 31.903…
-  :ϕ            => [3.92699 3.9264 … 2.35619 2.35561; 3.92758 3.92699 … 2.35561…
+  :ϕ            => [3.92699 3.9264 … 2.35678 2.35619; 3.92758 3.92699 … 2.35619…
 ```
 
 ```julia
@@ -1254,14 +1255,14 @@ proj_final = projection(gas, [:v, :σ], :km_s,
 ```julia
 # Monitor threading performance for optimization
 proj = projection(gas, [:v, :σ, :σx, :σy, :σz], :km_s,
-                 verbose_threads=true)  # Shows parallel efficiency
+                 verbose_threads=true)  # Also prints the use of threads
 ```
 
 ## Grid Resolution Control
 
 ### Adaptive Resolution Selection
 
-Control projection grid resolution to balance computational efficiency with spatial detail. MERA.jl offers multiple resolution specification methods to suit different analysis requirements.
+Control projection grid resolution to balance computational efficiency with spatial detail. Mera.jl offers multiple resolution specification methods to suit different analysis requirements.
 
 #### Refinement Level Control (`lmax`)
 
@@ -1288,7 +1289,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T15:18:55.368
+[Mera]: 2026-12-27T23:36:29.877
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1384,7 +1385,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:01.204
+[Mera]: 2026-12-27T23:36:35.215
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1471,7 +1472,7 @@ proj_z = projection(gas,
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:06.133
+[Mera]: 2026-12-27T23:36:39.870
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.2916667 :: 0.7083333  	==> 14.0 [kpc] :: 34.0 [kpc]
@@ -1487,21 +1488,8 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
 Processing mode: Variable-based parallel (4 threads)
-🚀 Variable-based parallel processing with 4 threads
-   ├─ Variables: 13 across AMR levels 6 to 12
-   ├─ Total cells: 18569410
-   ├─ Cells per variable: 1428416
-🚀 Using variable-based parallel processing
-   Variables: 13 (sd, v, v2, vr_cylinder, vr_cylinder2, vx, vx2, vy, vy2, vz, vz2, vϕ_cylinder, vϕ_cylinder2)
-   Processing levels 6 to 12
-   🧵 Thread allocation: sd→T1, v→T2, v2→T3, vr_cylinder→T4
-✅ Variable-based parallel processing completed in 0.61s
-   ⚡ No combining phase needed - direct variable assignment eliminates overhead!
-   📊 Performance Metrics:
-      ├─ Total operations: 241402330 (18569410 cells × 13 vars)
-      ├─ Processing rate: 395923885 cells/second
-      ├─ Threads utilized: 4 / 4 available
-      └─ Memory benefit: Direct allocation (no intermediate combining buffers)
+   18569410 cells on levels 6 to 12, each used for every variable
+   laid on the map in 0.592 s with 4 thread(s)
 ```
 
 ```julia
@@ -1559,14 +1547,14 @@ colorbar();
 
 ### Sound Speed Projections
 
-Sound speed calculations utilize the adiabatic index γ from hydro files:
+The sound speed uses the adiabatic index γ from the hydro files:
 
 **Physical Formula:** cs = √(γ P/ρ) = √(γ kT/μmH)
 
 **Implementation:**
-- Adiabatic index loaded automatically from simulation data
-- Temperature and pressure derived from internal energy
-- Sound speed represents local gas thermal pressure support
+- γ is read with the simulation, see `gas.info.gamma`
+- Pressure and density are stored by RAMSES, the temperature follows from them
+- A map shows the mass-weighted mean of the sound speed of the cells
 
 ```julia
 # Sound speed projections in multiple directions
@@ -1583,7 +1571,7 @@ proj_x = projection(gas, :cs, :km_s,           # X-direction sound speed
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:10.851
+[Mera]: 2026-12-27T23:36:44.539
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1598,7 +1586,7 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 2 (cs, sd)
 Processing mode: Variable-based parallel (2 threads)
-[Mera]: 2026-12-26T15:19:11.536
+[Mera]: 2026-12-27T23:36:45.211
 domain:
 xmin::xmax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
 ymin::ymax: 0.4 :: 0.6  	==> 19.2 [kpc] :: 28.8 [kpc]
@@ -1621,12 +1609,12 @@ figure(figsize=(10, 3.5))
 subplot(1, 2, 1)
 im = imshow( log10.(permutedims(proj_z.maps[:cs])   ), cmap=cmap2, origin="lower", extent=proj_z.cextent)
 xlabel("x [kpc]")
-ylabel("z [kpc]")
+ylabel("y [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(c_s) \ [km \ s^{-1}]}")
 
 subplot(1, 2, 2)
 im = imshow( log10.(permutedims(proj_x.maps[:cs]) ), cmap=cmap2, origin="lower", extent=proj_x.cextent)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(c_s) \ [km \ s^{-1}]}",orientation="horizontal", pad=0.2);
 ```
@@ -1644,9 +1632,9 @@ gas.info.gamma = 7/5  # Diatomic gas
 
 #### Practical Examples for Scientific Analysis
 
-##### Star Formation Rate Surface Density
+##### Surface Density of the Dense, Cold Gas
 ```julia
-# Identify dense, cold gas (star-forming regions)
+# Identify dense, cold gas (possible star-forming regions)
 sf_mask = (getvar(gas, :rho, :nH) .> 100) .&
           (getvar(gas, :Temperature, :K) .< 1000)
 
@@ -1664,9 +1652,9 @@ turbulent_proj = projection(gas, :σ, :km_s)
 # Turbulent pressure ∝ σ²
 ```
 
-##### Rotation Curve Extraction
+##### Maps of Radial Velocity and Rotation
 ```julia
-# Radial velocity profiles for rotation curves
+# Velocity components about the box center, seen along z
 rotation_proj = projection(gas, [:vr_cylinder, :vϕ_cylinder], [:km_s, :km_s],
                           zrange=[-1, 1],  # Thin disk
                           center=[:boxcenter], range_unit=:kpc)
@@ -1695,7 +1683,7 @@ mask_tot = mask_nH .& mask_T;
 Pass Boolean masks to projection functions to exclude unwanted data:
 
 ```julia
-# Apply mask to projection: only cool, low-density gas
+# Apply mask to projection: only the diffuse and warm gas
 proj_z = projection(gas, :sd, :Msol_pc2,
                     zrange=[0.45,0.55],
                     mask=mask_tot)        # Apply combined mask
@@ -1707,7 +1695,7 @@ proj_x = projection(gas, :sd, :Msol_pc2,
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:13.304
+[Mera]: 2026-12-27T23:36:46.782
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1723,7 +1711,7 @@ Available threads: 4
 Requested max_threads: 4
 Variables: 1 (sd)
 Processing mode: Sequential (single thread)
-[Mera]: 2026-12-26T15:19:14.157
+[Mera]: 2026-12-27T23:36:47.633
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1751,7 +1739,7 @@ cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}")
 
 subplot(1,2,2)
 im = imshow( log10.( permutedims(proj_x.maps[:sd])), cmap=cmap, origin="lower", extent=proj_x.cextent, vmin=0, vmax=1.5)
-xlabel("x [kpc]")
+xlabel("y [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(\Sigma) \ [M_{\odot} pc^{-2}]}",orientation="horizontal", pad=0.2);
 tight_layout()
@@ -1772,7 +1760,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:16.673
+[Mera]: 2026-12-27T23:36:50.037
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1800,7 +1788,7 @@ proj_z = projection(gas, :cs, :km_s,
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:17.547
+[Mera]: 2026-12-27T23:36:50.931
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
 ymin::ymax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1828,14 +1816,14 @@ This is still a projection: every cell the thin slab touches is integrated throu
 ```julia
 # Ultra-thin slice: effectively 2D cut through 3D data
 proj_y = projection(gas, [:sd, :v], [:Msol_pc2, :km_s],
-                    yrange=[0.0001,0.0001],   # Extremely narrow range (0.1 pc)
+                    yrange=[0.0001,0.0001],   # A plane, 0.1 pc beside the center
                     center=[:bc],
                     range_unit=:kpc,
                     direction=:y)  ;           # Y-direction slice
 ```
 
 ```
-[Mera]: 2026-12-26T15:19:19.064
+[Mera]: 2026-12-27T23:36:52.379
 center: [0.5, 0.5, 0.5] ==> [24.0 [kpc] :: 24.0 [kpc] :: 24.0 [kpc]]
 domain:
 xmin::xmax: 0.0 :: 1.0  	==> 0.0 [kpc] :: 48.0 [kpc]
@@ -1860,7 +1848,7 @@ im = imshow(log10.(permutedims(proj_y.maps[:v])),
            cmap=cmap2,
            origin="lower",
            extent=proj_y.cextent)
-xlabel("y [kpc]")
+xlabel("x [kpc]")
 ylabel("z [kpc]")
 cb = colorbar(im, label=L"\mathrm{log10(v) \ [km \ s^{-1}]}");
 
@@ -1871,7 +1859,7 @@ cb = colorbar(im, label=L"\mathrm{log10(v) \ [km \ s^{-1}]}");
 
 ## Summary
 
-This tutorial covered the comprehensive projection capabilities of MERA.jl for hydrodynamical data analysis. You've learned how to:
+This tutorial covered the comprehensive projection capabilities of Mera.jl for hydrodynamical data analysis. You've learned how to:
 
 ### Core Functionality
 - **Create basic projections** with `projection(data, :variable, :unit)`

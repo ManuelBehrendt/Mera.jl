@@ -93,6 +93,8 @@ Key files:
 | `105_reader_particles_tests.jl`, `107_clump_files_tests.jl` | particle and clump files of every kind of run, written by hand |
 | `108_map_values_tests.jl` | map pixels against plain sums over particles and cells |
 | `110_si_cgs_units_tests.jl` | `:SI` and `:cgs` give what the names of their units give, in every function |
+| `30_doc_codeblocks.jl` | the `julia` blocks in `docs/src`: syntax, Mera's functions and keywords, the `using` lines they need |
+| `111_shown_text_tests.jl` | names, formulas and tables in the pages and help texts are shown as they are written |
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 

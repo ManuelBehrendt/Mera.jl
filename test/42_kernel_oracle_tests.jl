@@ -214,7 +214,25 @@ using Statistics, LinearAlgebra, Random
             ycam = [dot([xc[i],yc[i],zc[i]], u) for i in 1:n]
             g = zeros(nx, ny); wg = zeros(nx, ny)
             Mera.deposit_rotated_cells_exact!(g, wg, xcam, ycam, cs, vals, wts, r, u, w, ext, (nx, ny); max_threads=1)
-            @test sum(wg) ≈ Σw rtol=1e-10                          # off-axis conservation
+            @test sum(wg) ≈ Σw rtol=1e-13                          # off-axis conservation
+        end
+    end
+
+    @testset ":exact gives a cell the same shares wherever it lies in the picture" begin
+        # The pixel is a power of two, so the grid moves with the cell without rounding. Worked out in
+        # the coordinates of the picture, the areas far from its middle cancelled and mass was lost.
+        half = 2.0; n = 256
+        for los in ([1.0,2.0,3.0], [0.02,0.01,1.0], [1.0,0.0,1.0], [0.0,0.0,1.0])
+            r, u, w = Mera.build_camera_basis(los)
+            function shares(x, y)
+                g = zeros(n, n)
+                Mera.deposit_rotated_cells_exact!(g, zeros(n, n), [x], [y], [1.0], [1.0], [1.0], r, u, w,
+                                                  (x - half, x + half, y - half, y + half), (n, n); max_threads=1)
+                return g
+            end
+            middle = shares(0.0, 0.0)
+            @test sum(middle) ≈ 1 rtol=1e-13
+            @test shares(4096.0, -1024.0) == middle
         end
     end
 
@@ -333,7 +351,7 @@ end
     nx=max(1,round(Int,(x1-x0)/pixsize)); ny=max(1,round(Int,(y1-y0)/pixsize)); x1=x0+nx*pixsize; y1=y0+ny*pixsize
     ext=(x0,x1,y0,y1); res=(nx,ny)
     g=zeros(nx,ny); wg=zeros(nx,ny); Mera.deposit_rotated_cells_exact!(g,wg,xc,yc,s,mass,wt,cr,uc,w,ext,res)
-    @test isapprox(sum(g), sum(mass); rtol=1e-10)
+    @test isapprox(sum(g), sum(mass); rtol=1e-13)
     g=zeros(nx,ny); wg=zeros(nx,ny); Mera.deposit_rotated_cells_overlap!(g,wg,xc,yc,s,mass,wt,cr,uc,ext,res; nmax=64)
-    @test isapprox(sum(g), sum(mass); rtol=1e-10)
+    @test isapprox(sum(g), sum(mass); rtol=1e-13)
 end

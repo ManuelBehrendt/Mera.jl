@@ -413,6 +413,12 @@ end
         @test !occursin("BOX frame",
                         capture_stdout() do; getvar(p, :vϕ_cylinder2; center=cen, vcenter=:auto); end)
 
+        # a dispersion along a box axis is the same in every frame, so its map does not mention one
+        Mera.reset_hints()
+        quiet = (res=8, verbose=false, show_progress=false)
+        @test !occursin("BOX frame", capture_stdout() do; projection(p, :σz; quiet...); end)
+        @test occursin("BOX frame", capture_stdout() do; projection(p, :ekin; quiet...); end)
+
         # and the boosted object records the frame it is in
         q = Mera._apply_vframe(p, [1.0, 2.0, 3.0])
         @test q.used_descriptors[:vframe] == [1.0, 2.0, 3.0]
@@ -723,10 +729,8 @@ end
 
         # :voronoi is NOT relaxed the same way: it is a nearest-GENERATOR rule, undefined for a
         # particle that owns no cell, so :subfind_hsml does not make it meaningful
-        vout = capture_stdout() do
-            projection(dmh, :sd; weighting=:voronoi, res=16, verbose=false, show_progress=false)
-        end
-        @test occursin("volume", vout)
+        @test_throws "needs a :volume column" projection(dmh, :sd; weighting=:voronoi, res=16,
+                                                         verbose=false, show_progress=false)
     end
 
     @testset "weighting=:auto smooths gas with a size, leaves point particles alone" begin

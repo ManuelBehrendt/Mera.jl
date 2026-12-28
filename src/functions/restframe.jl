@@ -21,8 +21,10 @@
 # Quantities whose VALUE changes under a Galilean boost. Requesting one of these without a
 # frame is legitimate (an isolated galaxy at rest in its box needs no boost), so this is a
 # once-per-session hint in the same style as the `center` reminder, not a warning or an error.
+# The velocities along a box axis and their squares are not in the list: they say themselves what
+# they are, and the maps of `:σx`, `:σy` and `:σz` that are made from them do not depend on a boost.
 const _VFRAME_RELATIVE_VARS = Set{Symbol}([
-    :v, :v2, :vx2, :vy2, :vz2, :ekin,
+    :v, :v2, :ekin,
     :vr_sphere, :vθ_sphere, :vϕ_sphere, :vr_cylinder, :vϕ_cylinder,
     :vr_cylinder2, :vϕ_cylinder2,
     :lx, :ly, :lz, :l, :hx, :hy, :hz, :h,

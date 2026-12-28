@@ -35,7 +35,7 @@ nbinodes(ncpu::Integer) = 2^(nbilevelmax(ncpu) + 1) - 1
 """
     bisection_from_records(records, ncpu) -> BisectionTree
 
-The tree from the five records of an amr file (wall, next, indx, cpubox_min, cpubox_max).
+The tree from the five records of an amr file (wall, next, indx, `cpubox_min`, `cpubox_max`).
 """
 function bisection_from_records(recs::Vector{Vector{UInt8}}, ncpu::Integer)
     wall = collect(reinterpret(Float64, recs[1]))
@@ -55,7 +55,7 @@ bisection_records(b::BisectionTree) =
     bisection_cpu(b, x) -> Int32
 
 Rank owning the point `x` (user units): down the tree, right of a wall when `x > wall`
-(cmp_bisection_cpumap).
+(`cmp_bisection_cpumap`).
 """
 function bisection_cpu(b::BisectionTree, x)
     cur, dir = 1, 1
@@ -265,7 +265,7 @@ end
     cell_overlaps_box(b, k, x, dx) -> Bool
 
 Does the cell of centre `x` and size `dx` (user units) touch rank `k`'s box? RAMSES's test for
-ghost cells under bisection (authorize_fine), with closed bounds.
+ghost cells under bisection (`authorize_fine`), with closed bounds.
 """
 cell_overlaps_box(b::BisectionTree, k, x, dx) =
     all(b.boxmax[k, d] >= x[d] - 0.5dx && b.boxmin[k, d] <= x[d] + 0.5dx for d in 1:3)
