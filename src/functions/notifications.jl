@@ -272,12 +272,15 @@ function _uploaded_file(answer::AbstractString, name::AbstractString)
 end
 
 # Why a request failed, in one line: the words of Zulip ("Channel 'alerts' does not exist"), or the
-# error of the connection
+# error of the connection. An organisation has no channel "alerts" until someone makes one, so say what to do.
 function _zulip_reason(e)
     if hasproperty(e, :response) && hasproperty(e, :status)       # the server answered with an error
         answer = try JSON3.read(String(copy(e.response.body))) catch; nothing end
         answer isa JSON3.Object && haskey(answer, :msg) || return "HTTP status $(e.status)"
-        return "$(answer[:msg]) (HTTP status $(e.status))"
+        reason = "$(answer[:msg]) (HTTP status $(e.status))"
+        get(answer, :code, "") == "STREAM_DOES_NOT_EXIST" || return reason
+        return reason * ". Create this channel in Zulip, or name one that exists: `channel = \"...\"` under [zulip] in " *
+               "~/.mera.toml, or `zulip_channel` in the call"
     end
     return String(first(eachsplit(sprint(showerror, e), '\n')))
 end

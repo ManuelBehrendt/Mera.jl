@@ -433,7 +433,8 @@ end
     # one line with the words of Zulip; neither the key nor a page of details of the connection
     refuse(request) = 400, """{"code": "STREAM_DOES_NOT_EXIST", "msg": "Channel 'alerts' does not exist", "result": "error"}"""
     requests, mails, printed = sent_by(() -> @test(notifyme("hello") === nothing); answer=refuse)
-    @test strip(printed) == "Warning: the message did not reach Zulip: Channel 'alerts' does not exist (HTTP status 400)"
+    @test startswith(printed, "Warning: the message did not reach Zulip: Channel 'alerts' does not exist (HTTP status 400). Create this channel")
+    @test occursin("`channel = \"...\"` under [zulip] in ~/.mera.toml", printed) && length(split(strip(printed), '\n')) == 1
     @test mails == ["hello"]
     file = joinpath(mktempdir(), "a.txt"); write(file, "x")
     requests, _, printed = sent_by(() -> notifyme("hello", attachments=[file]); answer=refuse)
