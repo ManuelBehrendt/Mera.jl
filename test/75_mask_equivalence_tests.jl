@@ -18,7 +18,7 @@
 # Those are excluded on purpose, and the last testset pins that they really do differ; otherwise
 # an accidental "fix" making them agree would silently break the frame semantics.
 
-using IndexedTables   # used below; do not rely on another test file importing it
+using Mera.IndexedTables   # used below; do not rely on another test file importing it
 using Random
 
 @testset verbose=true "mask equivalence: getvar(mask=m) == getvar()[m]" begin
@@ -272,12 +272,8 @@ using Random
         @test length(g.data) == N                      # and no rows were dropped
     end
 
-    @testset "_subset_table_keyed leaves the source table untouched (the ascending-idx invariant)" begin
-        # Direct guard on the helper, below getvar. The columns of the returned table are VIEWS,
-        # so if IndexedTables ever decides to sort the subset it writes straight into the parent.
-        # It has no reason to: `findall` on a Bool mask is ascending and the parent is already
-        # key-sorted, so the subset is sorted on arrival. This pins that. A rotated index vector
-        # was measured corrupting 258 of 500 rows, so the invariant has teeth.
+    @testset "_subset_table_keyed leaves the source table untouched" begin
+        # Direct guard on the helper, below getvar: the columns of the returned table are VIEWS.
         g = _hydro(500)
         m = rand(rng, 500) .< 0.5
         cols = (:rho, :vx, :vy, :vz, :p, :cx, :cy, :cz, :level)

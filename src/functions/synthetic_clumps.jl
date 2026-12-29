@@ -318,7 +318,7 @@ function load_synthetic_clumps(file_or_dir::AbstractString="."; download::Bool=f
     end
     isfile(fn) || error("synthetic-clump file not found: $fn. Make it with save_synthetic_clumps(), " *
                         "or pass download=true.")
-    return JLD2.jldopen(fn, "r") do f
+    return JLD2.jldopen(fn, "r"; typemap=_file_typemap) do f
         (; gas=f["gas"], particles=f["particles"], truth=f["truth"])
     end
 end

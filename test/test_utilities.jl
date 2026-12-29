@@ -3,7 +3,7 @@
 # Helper functions, test factories, and physics formula validators.
 
 using Test
-using IndexedTables
+using Mera.IndexedTables
 
 # ============================================================================
 # Data Loading Helpers

@@ -1469,9 +1469,14 @@ end
 # of CodecLz4 0.4.7 with the fields of an older one. So these types are taken as they are stored.
 _of_other_package(name) = startswith(name, "CodecLz4.") || startswith(name, "TimerOutputs.")
 
+# The tables of Mera up to 1.13 were made by two packages; the types of Mera's own have the same fields.
+const _TABLE_TYPES = Dict("IndexedTables.IndexedTable" => "Mera.IndexedTables.IndexedTable",
+                          "IndexedTables.Perm"         => "Mera.IndexedTables.Perm",
+                          "StructArrays.StructArray"   => "Mera.IndexedTables.StructArray")
+
 _writing_typemap(file, name::String, params) =
     _of_other_package(name) ? JLD2.UnknownType{Symbol(name), Tuple{params...}} :
-                              JLD2.default_typemap(file, name, params)
+                              JLD2.default_typemap(file, get(_TABLE_TYPES, name, name), params)
 
 # For every function that reads Mera files (loaddata, infodata, viewdata, batch_convert_mera). When data
 # are added to a file (_fill_jld2), its stored types must stay what they are: `_writing_typemap`.

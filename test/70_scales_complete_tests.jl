@@ -271,11 +271,12 @@ end
         @test Base.gc_alloc_count(r.gcstats) / n < 1.0
     end
 
-    # the cliff itself, so the premise stays documented and checkable
+    # Row by row it costs no more. With StructArrays 0.4, which the package IndexedTables needs, each row of more
+    # than 10 columns took about 80 allocations.
     d16 = mk(16)
     g() = filter(p -> p.c1 > 10 && p.c2 > 10, d16)
     g(); GC.gc(); rg = @timed g()
-    @test Base.gc_alloc_count(rg.gcstats) / n > 5.0    # row-wise really is expensive here
+    @test Base.gc_alloc_count(rg.gcstats) / n < 1.0
 end
 
 # The same for a new InfoType: its plain fields start at false and zero, not at leftover memory.

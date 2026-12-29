@@ -13,15 +13,7 @@ const MERA_CACHE_ENABLED = get(ENV, "MERA_CACHE_ENABLED", "true") == "true"
 """
     _subset_table(t, keep::AbstractVector{Bool})
 
-Select the rows of `t` where `keep` is true, working on whole columns.
-
-`filter(p -> …, t)` walks the table row by row, and StructArrays materialises a full `NamedTuple`
-for every row it visits: on a 12-column AREPO gas table that is ~80 allocations *per particle*,
-which dominated the axis-aligned particle projection (~90 alloc/particle, 4.2 GiB for 800k cells).
-Selecting each column by index instead is the same result for a constant number of allocations.
-
-The row order, column types and table type are identical to `filter`'s, so this is a drop-in
-replacement wherever the predicate can be written as a columnwise boolean.
+The rows of `t` that are marked in `keep`, as a table with its own vectors and without a key.
 """
 @inline function _subset_table(t, keep::AbstractVector{Bool})
     idx = findall(keep)
@@ -31,13 +23,8 @@ end
 """
     _subset_table_keyed(t, keep::AbstractVector{Bool})
 
-As [`_subset_table`](@ref), but carrying the **primary key** over, and **lazily**: the columns
-are `view`s into `t`, not copies.
-
-`t[findall(keep)]` preserves the pkey, so the `getvar` masking paths, which used it, must too,
-or a masked call would hand back a differently-keyed table than an unmasked one. `findall`
-returns ascending indices and the table was already sorted by its key, so the subset is still
-sorted and this costs no re-sort.
+As [`_subset_table`](@ref), but with the **key** of `t`, and **lazily**: the columns are `view`s
+into `t`, not copies. A masked `getvar` call then gets a table like an unmasked one.
 
 Why views: a mask selects rows, but copying materialises EVERY column, while a `getvar` call
 reads two or three of them. That copy is essentially the whole cost of a masked `getvar`,
@@ -56,25 +43,8 @@ little, but the saving dominates: 1.5–4.5x faster end to end on 2M rows, and 2
 
     For a subset the caller keeps (`subregion`, `shellregion`, the readers) use the copying
     [`_subset_table`](@ref) instead, or a 1000-row region would pin a 25M-row table in memory.
-
-!!! danger "`idx` MUST stay ascending: this is a safety invariant, not an optimisation"
-    If the rows handed to `IndexedTables.table(...; pkey=pk)` are not already in key order it
-    sorts them IN PLACE, and with view columns that sort writes straight through into `t`. Fed
-    a deliberately rotated index vector, this corrupted 258 of 500 rows of the caller's data.
-
-    Two things keep that from happening, and both must hold: `keep` is a `Bool` mask, so
-    `findall` returns ascending indices; and `t` was already sorted by its key, so an ascending
-    subset of it is still sorted. Do NOT change this to take an index vector directly, and do
-    not reorder `idx`: with the copying [`_subset_table`](@ref) that would merely have been
-    wrong, here it silently damages the source table.
 """
-@inline function _subset_table_keyed(t, keep::AbstractVector{Bool})
-    idx  = findall(keep)
-    cols = map(col -> view(col, idx), IndexedTables.columns(t))
-    pk   = collect(IndexedTables.pkeynames(t))
-    return isempty(pk) ? IndexedTables.table(cols; copy=false) :
-                         IndexedTables.table(cols; pkey=pk, copy=false)
-end
+@inline _subset_table_keyed(t, keep::AbstractVector{Bool}) = view(t, keep)
 
 """
     _minimum_image(d, L)
@@ -98,13 +68,9 @@ end
 """
     _mask_rows(t, pred) -> Vector{Bool}
 
-Evaluate a row predicate over a table WITHOUT materialising a `NamedTuple` per row.
-
-`pred(c, i)` receives the table's column NamedTuple `c` and a row index, so it reads
-`c.cx[i]` where the row-wise form read `p.cx`. The arithmetic is written out identically
-(this is a loop over columns, not a broadcast rewrite), so results are bit-for-bit what
-`filter(p -> …, t)` produced, while skipping the per-row NamedTuple that made the row-wise
-form cost ~80 allocations per row on a wide table (see [`_subset_table`](@ref)).
+Evaluate a row predicate over a table. `pred(c, i)` receives the columns `c`, a named tuple, and the
+number of a row, and reads `c.cx[i]` where `filter(p -> …, t)` reads `p.cx`. So it touches only the
+columns it needs, which counts for tables with many of them.
 
 Pair with `_subset_table` to replace a `filter`:
 
