@@ -27,7 +27,7 @@ DataFrames.jl has functions with the same names. If a script loads both, write `
 ## Scripts and files from before version 1.14
 
 Up to version 1.13 the tables came from the package IndexedTables. The functions on this page do the same and have the
-same names, and they are faster on tables with many columns.
+same names. If you use Mera together with CairoMakie, they are much faster on tables with more than ten columns.
 
 - A script with `using IndexedTables` needs `using Mera.IndexedTables` instead. If you have added the package only for
   Mera, remove it with `] rm IndexedTables`: it keeps StructArrays.jl, and with it many other packages, at old versions.

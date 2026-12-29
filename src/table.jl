@@ -299,7 +299,7 @@ function pick(take, t, which)
     if eltype(which) == Bool
         length(which) == length(t) ||
             throw(DimensionMismatch("a mask of $(length(which)) values for a table with $(length(t)) rows"))
-        which = findall(which)
+        which = findall(identity, which)              # faster than findall(which) for a Vector{Bool}
     end
     key = isempty(t.pkey) || !issorted(which) ? Int[] : copy(t.pkey)
     return IndexedTable(map(c -> take(c, which), columns(t)), key)
@@ -317,18 +317,15 @@ The rows for which the function gives `true`.
 """
 Base.filter(condition, t::IndexedTable; select=nothing) = filter((condition,), t; select)
 function Base.filter(conditions::Tuple, t::IndexedTable; select=nothing)
-    keep = fill(true, length(t))
+    left = nothing                                    # the numbers of the rows that passed so far; nothing: all
     for condition in conditions
         sel, f = condition isa Pair ? condition : (select, condition)
-        cross_out!(keep, f, items(t, sel))
+        left = passing(f, items(t, sel), left)
     end
-    return t[keep]
+    return left === nothing ? copy(t) : t[left]
 end
-function cross_out!(keep, f, items)
-    for (i, x) in zip(eachindex(keep), items)
-        keep[i] = keep[i] && f(x)
-    end
-end
+passing(f, items, ::Nothing) = findall(identity, Bool[f(x)::Bool for x in items])
+passing(f, items, left) = filter!(i -> f(items[i]), left)
 
 """
     map(row -> row.rho * 2, t; select=nothing)

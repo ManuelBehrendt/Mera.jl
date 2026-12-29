@@ -111,6 +111,10 @@ expected = [
         @test isequal(t, copy(t)) && t != copy(t) && hash(t) == hash(copy(t))                      # NaN != NaN
         # the second condition is asked only where the first one holds
         @test length(filter((:c => isfinite, :c => x -> isfinite(x) || error("asked")), t)) == 7
+        # an answer that is neither true nor false is an error, not a row less
+        gaps = table((x=[1, missing],))
+        @test_throws TypeError filter(r -> r.x == 1, gaps)
+        @test_throws TypeError filter((r -> true, :x => ==(1)), gaps)
         @test length(filter(r -> false, t)) == 0 && isempty(map(r -> r.a, t[1:0]))
         @test colnames(table([1, 2], [3, 4])) == (1, 2) && select(table([1, 2], [3, 4]), 2) == [3, 4]
     end

@@ -271,8 +271,8 @@ end
         @test Base.gc_alloc_count(r.gcstats) / n < 1.0
     end
 
-    # Row by row it costs no more. With StructArrays 0.4, which the package IndexedTables needs, each row of more
-    # than 10 columns took about 80 allocations.
+    # Row by row it costs no more. With StructArrays 0.4.2, which Julia takes for the package IndexedTables beside
+    # CairoMakie, each row of more than 10 columns took about 80 allocations.
     d16 = mk(16)
     g() = filter(p -> p.c1 > 10 && p.c2 > 10, d16)
     g(); GC.gc(); rg = @timed g()
