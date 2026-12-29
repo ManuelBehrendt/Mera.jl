@@ -31,6 +31,10 @@ same names. If you use Mera together with CairoMakie, they are much faster on ta
 
 - A script with `using IndexedTables` needs `using Mera.IndexedTables` instead. If you have added the package only for
   Mera, remove it with `] rm IndexedTables`: it keeps StructArrays.jl, and with it many other packages, at old versions.
+- Functions that group, join or reshape tables are gone, such as `groupby`, `groupreduce`, `summarize`, `join` and
+  `stack`. A data frame does such work, for example `combine(groupby(DataFrame(gas.data), :level), :rho => maximum)`.
+- Old names that the package itself called outdated are gone, too. Write `transform` for `pushcol` and `setcol`,
+  `select(t, Not(:rho))` for `popcol(t, :rho)`, `rename` for `renamecol`, and `insertcols` for `insertcol`.
 - Mera files stay readable in both directions. Mera 1.12 and 1.13 open the files of this version, and it opens theirs.
 - A file that you wrote yourself with JLD2 before version 1.14, with `@save` or `jldsave`, needs one more argument:
   `JLD2.load("my_file.jld2"; typemap=Mera._file_typemap)`.
