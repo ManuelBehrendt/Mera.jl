@@ -411,9 +411,9 @@ along z. A cylinder along a box axis is computed exactly as well. A sphere, or a
 angle, cuts the cell into a shape with no simple formula. For these Mera lays straight columns
 through each boundary cell, at least `2nsub × 2nsub` of them (default `nsub=8`, so 256 columns),
 and computes for each column the exact length that lies inside. Only where the boundaries of two
-combined regions (`∩ ∪ \ !`) cut the same cell does Mera test `nsub × nsub × nsub` points and
-count the ones inside. A sphere has a known volume, (4/3)πR³, so we can measure the accuracy,
-and improve it with a larger `nsub`:
+combined regions (`∩ ∪ \ !`) cut the same cell does Mera spread `nsub^3` points over it (512 by
+default). They tell which share of the smaller part lies inside the other region. A sphere has a
+known volume, (4/3)πR³, so we can measure the accuracy, and improve it with a larger `nsub`:
 
 ```julia
 # volume error of a split sphere against (4/3)πR³, for several nsub, on two spheres:

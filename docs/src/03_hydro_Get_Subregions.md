@@ -90,7 +90,7 @@ println("box size     : ", round(gas.boxlen * kpc, sigdigits=4), " kpc, centre [
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.0 | Julia 1.13.5 | 4 threads
+Mera v1.14.0 | Julia 1.13.5 | 4 threads
 cells loaded : 18966620
 box size     : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
 ```
@@ -487,9 +487,9 @@ along z. A cylinder along a box axis is computed exactly as well. A sphere, or a
 angle, cuts the cell into a shape with no simple formula. For these Mera lays straight columns
 through each boundary cell, at least `2nsub × 2nsub` of them (default `nsub=8`, so 256 columns),
 and computes for each column the exact length that lies inside. Only where the boundaries of two
-combined regions (`∩ ∪ \ !`) cut the same cell does Mera test `nsub × nsub × nsub` points and
-count the ones inside. A sphere has a known volume, (4/3)πR³, so we can measure the accuracy,
-and improve it with a larger `nsub`:
+combined regions (`∩ ∪ \ !`) cut the same cell does Mera spread `nsub^3` points over it (512 by
+default). They tell which share of the smaller part lies inside the other region. A sphere has a
+known volume, (4/3)πR³, so we can measure the accuracy, and improve it with a larger `nsub`:
 
 ```julia
 # volume error of a split sphere against (4/3)πR³, for several nsub, on two spheres:
@@ -532,12 +532,12 @@ fig
 
 ```
 nsub  columns/cell    r = 10 kpc   r = 1.5 kpc   time, r = 10
-1     4                -0.0026 %         2.6 %         0.17 s
-2     16               -0.0021 %        0.79 %         0.16 s
-4     64               0.00062 %        0.19 %         0.22 s
-8     256              0.00013 %       0.023 %          0.2 s
-16    1024              2.5e-5 %       0.016 %         0.27 s
-32    4096              1.3e-5 %     0.00018 %         0.64 s
+1     4                -0.0026 %         2.6 %         0.18 s
+2     16               -0.0021 %        0.79 %         0.17 s
+4     64               0.00062 %        0.19 %         0.17 s
+8     256              0.00013 %       0.023 %         0.22 s
+16    1024              2.5e-5 %       0.016 %          0.3 s
+32    4096              1.3e-5 %     0.00018 %         0.68 s
 ```
 
 ![](03_hydro_Get_Subregions_files/03_hydro_Get_Subregions_20_3.webp)
@@ -812,7 +812,7 @@ fig
 
 ```
 disc \ sphere : 1.69324e10 Msol
-disc ∩ sphere : 5.90288e9 Msol
+disc ∩ sphere : 5.90289e9 Msol
 sum           : 2.2835238e10   vs disc: 2.2835238e10 Msol
 ```
 
@@ -898,8 +898,8 @@ println("vol(A ∪ B)                   = ", round(vAuB, sigdigits=6), " kpc³")
 ```
 
 ```
-vol(A) + vol(B) − vol(A ∩ B) = 2083.42 kpc³
-vol(A ∪ B)                   = 2083.42 kpc³
+vol(A) + vol(B) − vol(A ∩ B) = 2083.41 kpc³
+vol(A ∪ B)                   = 2083.41 kpc³
 ```
 
 **Cutting a cut.** `subregion` also works on an object that was already cut by a region. The
@@ -920,8 +920,8 @@ disc_then_ball = disc_and_ball = nothing
 
 ```
 disc, then sphere : 5.9028644e9 Msol
-disc ∩ sphere     : 5.9028821e9 Msol
-relative diff.    : -3.0e-6
+disc ∩ sphere     : 5.9028877e9 Msol
+relative diff.    : -4.0e-6
 ```
 
 !!! tip "Try it"
@@ -1864,7 +1864,7 @@ println("mass, reloaded: ", round(msum(back, :Msol), sigdigits=8), " Msol")
 [Mera] Hint: output_00400.jld2.meta.json records where output_00400.jld2 came from.
              readsidecar("output_00400.jld2") shows it; sidecar(false) stops writing them.
              (shown once per session; verbose(false) silences Mera's messages)
-working file  : 147.5 MB   (17957496 cells)
+working file  : 147.7 MB   (17957496 cells)
 mass, window  : 2.7966433e10 Msol
 mass, reloaded: 2.7966433e10 Msol
 ```
