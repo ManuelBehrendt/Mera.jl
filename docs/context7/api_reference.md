@@ -6595,6 +6595,8 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
 
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+
 ```julia
 phase(m::DataMapsType, xvar, yvar [, cvar]; weight=:none, nbins=(100,100), …) -> NamedTuple
 ```
@@ -6636,11 +6638,13 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
   * `geometry`: `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`) adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density), in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
   * `cumulative`: `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
   * `normalize`: `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge` (integral = 1).
-  * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
+  * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`. It is called for one bin after the other, so it need not be written for threads.
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
 
 Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -6675,6 +6679,8 @@ profile3d(dataobject, xvar, yvar, zvar [, cvar]; weight=:mass, nbins=(50,50,50),
 Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`pdf` if normalized), plus `weight`/`weight_unit`. As in [`phase`](@ref), `H` is the summed weight in `weight_unit`, which defaults to `:standard` = **code units**. Pass e.g. `weight_unit=:Msol` to sum in solar masses instead of relabelling afterwards.
 
 `xbinsize`, `ybinsize`, `zbinsize` set a bin width instead of a number of bins, in the axis unit or as `[value, unit]`; on a `:log` axis a plain number of dex. With `cvar`, `cstat` (`:mean` by default; `:std`, `:median`, `:min`, `:max`, `:quantiles`, `:full` or a function `f(values, weights)`) adds per-bin statistics, and `quantiles` sets the levels returned with them. `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 ### `profiletimeseries`
 

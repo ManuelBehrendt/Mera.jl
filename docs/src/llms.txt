@@ -422,9 +422,9 @@ cosmology, the physics the run used (`rec["physics"]["summary"]`, the same keys 
 the SHA-256 of its input files. Given the run folder it also lists every output and the outputs at
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
-Threads: a result repeats bit for bit at the same thread count. Across thread counts reading and
-axis-aligned projections stay identical, while off-axis, particle and volume maps differ only at
-round-off.
+Threads: a result repeats bit for bit at the same thread count. Across thread counts reading,
+axis-aligned projections, profiles and phase diagrams stay identical, while off-axis, particle and
+volume maps differ only at round-off.
 
 ## Also in Mera
 
