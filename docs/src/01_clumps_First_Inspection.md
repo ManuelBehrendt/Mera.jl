@@ -19,7 +19,7 @@ This notebook provides a comprehensive introduction to loading and analyzing clu
 - Understand clump properties, hierarchies, and organization
 - Analyze clump distributions and characteristics across the simulation
 - Handle different clump variable types and unit conversions
-- Work with IndexedTables data structures for clump analysis
+- Work with the table that holds the clump data
 - Apply memory management best practices for clump datasets
 
 ## Quick Reference: Essential Clump Functions
@@ -61,7 +61,7 @@ clumps.info.scale                                     # Scaling factors
 # Symbol("rho-") and Symbol("rho+"): lowest and highest density in the clump
 ```
 
-### IndexedTables Operations
+### Table Operations
 ```julia
 # Work with clump data tables
 using Mera.IndexedTables
@@ -288,7 +288,7 @@ DataSetType
 
 ## Data Organization and Structure
 
-The clump data is stored in an **IndexedTables** table format, with clump variables and parameters organized into accessible fields. Let's explore the structure:
+The clump data is stored in a **table**, with clump variables and parameters organized into accessible fields. Let's explore the structure. The word `IndexedTables` in the first line of the output is the name of Mera's module for tables:
 
 ```julia
 viewfields(clumps)
@@ -370,7 +370,7 @@ Columns:
 13  relevance  Any
 ```
 
-### Working with IndexedTables
+### Working with Tables
 
 When dealing with tables containing many columns, only a summary view is typically displayed. To access specific columns, use the `select()` function.
 
@@ -435,9 +435,9 @@ extrema  index   peak_x   peak_y   peak_z   mass_cl
 
 Now let's examine the detailed structure of our clump data. Understanding this organization is crucial for effective data manipulation and analysis.
 
-### IndexedTables Storage Format
+### How the Data Is Stored
 
-The clump data is stored in `clumps.data` as an **IndexedTables** table (in code units), which provides several key advantages:
+The clump data is stored in `clumps.data` as a **table** (in code units), which provides several key advantages:
 
 - **Row-based organization**: Each row represents a unique clump in the simulation
 - **Column-based access**: Each column represents a specific clump property
@@ -447,8 +447,7 @@ The clump data is stored in `clumps.data` as an **IndexedTables** table (in code
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
-- IndexedTables.jl documentation
+- [Tables API Reference](api/tables.md): all functions for tables, and where the tables come from
 
 ### Understanding the Data Layout
 
@@ -540,11 +539,11 @@ In this tutorial, you've mastered the fundamentals of working with clump data in
 4. **Data Analysis**: Using `dataoverview()` for comprehensive clump statistical analysis
 5. **Unit Handling**: Converting between code units and physical units for clump properties
 6. **Memory Management**: Monitoring and optimizing memory usage for clump datasets
-7. **Data Manipulation**: Using IndexedTables operations for efficient clump data processing
+7. **Data Manipulation**: Using the functions for tables to process clump data efficiently
 
 ### Key Takeaways
 
-- Clump data is stored in IndexedTables format for efficient access and manipulation
+- Clump data is stored in a table for efficient access and manipulation
 - Peak positions (`:peak_x`, `:peak_y`, `:peak_z`) are critical for spatial relationships and should not be modified
 - Always be conscious of units - raw data is in code units
 - Memory management is important for large clump catalogs

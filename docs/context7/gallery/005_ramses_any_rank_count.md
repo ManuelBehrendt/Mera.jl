@@ -48,10 +48,10 @@ The RAMSES output, its mera file, a folder with room for the rewritten outputs, 
 using Mera, CairoMakie, Printf, Dates, Random
 
 # ---- the reader changes these ---------------------------------------------------------
-const SIM       = "/data1/mabe/Simulations/MilkyWay/RAMSESFiles/heikou/L13_SN5_CD_null"  # RAMSES run
+const SIM       = "/path/to/simulations/L13_SN5_CD_null"  # RAMSES run
 const OUTPUT    = 201
-const MERAFILES = "/data1/mabe/Simulations/MilkyWay/JLD2Files/heikou/L13_SN_CD_null"     # its mera file
-const WORK      = "/data1/mabe/Simulations/MilkyWay/RAMSESFiles/heikou/rewrite_tests_201" # scratch
+const MERAFILES = "/path/to/merafiles/L13_SN_CD_null"     # its mera file
+const WORK      = "/path/to/scratch/rewrite_tests_201" # scratch
 const RANKS     = [512, 5120, 10240]
 # ---------------------------------------------------------------------------------------
 

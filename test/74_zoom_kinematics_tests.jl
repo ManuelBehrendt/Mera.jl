@@ -1,7 +1,7 @@
 # 74_zoom_kinematics_tests.jl: Zoom-simulation and rest-frame kinematics helpers (data-free)
 # =======================================================================# ==============================================================================
 
-using IndexedTables, Random   # used below; do not rely on another test file importing it
+using Mera.IndexedTables, Random   # used below; do not rely on another test file importing it
 
 # A minimal AREPO-like info: a scale where NO unit factor is 1, so a dropped or doubled
 # conversion cannot pass by coincidence (scale.kpc == 1 has hidden real bugs in this repo).

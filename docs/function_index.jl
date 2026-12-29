@@ -251,7 +251,7 @@ The full docstring is `?name` in Julia; the rules and the traps are in llms.txt.
   `max_threads=Threads.nthreads()` limits the threads, `mask` takes one Bool per row, `myargs` takes an
   `ArgumentsType` that bundles common keywords.
 
-After the functions come the quantities of `getvar`, those of `projection`, and the units.
+After the functions come those for tables, the quantities of `getvar`, those of `projection`, and the units.
 """
 
 # The keywords the header explains. `verbose` is listed where a function is silent by default.
@@ -362,12 +362,30 @@ function write_index(file)
                 write_entry(io, name, doc, defs)
             end
         end
+        println(io, "\n## The functions for tables such as gas.data, after `using Mera.IndexedTables`\n")
+        foreach(text -> write_table_function(io, text), table_docstrings())
         println(io, "\n## The quantities of getvar, printed by getvar()\n\n", printed(getvar))
         println(io, "\n## The quantities of projection, printed by projection()\n\n", printed(projection))
         println(io, "\n## The units, printed by viewfields(info.scale)\n\n", join(propertynames(Mera.ScalesType003()), ", "),
                 "\n\n:SI and :cgs stand for the unit of each quantity in that system: getvar(gas, :rho, :SI) is in kg/m³.")
     end
     return length(calls)
+end
+
+"The docstrings of the functions for tables, by name: the exported ones, and those of Base such as `filter`."
+function table_docstrings()
+    tables = Mera.IndexedTables
+    docs = [(name=string(binding.var), text=join(string.(multi.docs[signature].text)))
+            for (binding, multi) in Base.Docs.meta(tables) for signature in multi.order
+            if Base.isexported(tables, binding.var) || Base.isexported(Base, binding.var)]
+    return [d.text for d in sort!(docs; by = d -> d.name)]
+end
+
+# Their calling forms are examples with a comment, so they are shown as they are.
+function write_table_function(io, text)
+    forms, description = split_docstring(text)
+    foreach(line -> println(io, strip(line)), Iterators.filter(!isempty, split(forms, '\n')))
+    println(io, "  ", first_sentence(description))
 end
 
 "What `f()` prints."

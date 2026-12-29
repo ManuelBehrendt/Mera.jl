@@ -21,7 +21,6 @@ reach it as `Mera.JLD2` and so on. To call it by its own name, add it to your pr
 
 - **CairoMakie.jl**: static 2D figures for papers and for the tutorials here
 - **DataFrames.jl**: tables with a pandas-like API, for the summary tables you build from results
-- **IndexedTables.jl** (in Mera): the table type behind `gas.data`, if you work on it directly
 - **Unitful.jl**: units on your own numbers, so a wrong conversion raises an error instead of
   returning a plausible value
 - **UnitfulAstro.jl**: pc, kpc, Msun, Myr and the other astronomical units, on top of Unitful
@@ -61,6 +60,7 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 - **GLM.jl**: linear and generalised linear regression
 - **Measurements.jl**: carries an uncertainty through arithmetic
 - **DifferentialEquations.jl**: ODE and PDE solvers, for example orbit integration
+- **Flux.jl**: neural networks, for example to learn one quantity of a cell from others (needs Mera 1.14 or newer)
 
 ## Astronomy and cosmology
 

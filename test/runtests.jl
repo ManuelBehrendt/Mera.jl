@@ -137,6 +137,7 @@ if isempty(_focus)
         tinclude("108_map_values_tests.jl")         # data-free: map pixels against sums over particles and cells
         tinclude("109_complete_files_tests.jl")     # data-free: a file that does not fit on the disk is an error, none is left
         tinclude("110_si_cgs_units_tests.jl")       # data-free: :SI and :cgs give what the names of their units give, in every function
+        tinclude("112_table_tests.jl")              # data-free: the table behind `gas.data` gives what the package IndexedTables gave
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (the small output in assets + stdin-driven batch flows)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)

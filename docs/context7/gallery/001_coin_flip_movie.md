@@ -344,8 +344,9 @@ run(`$FFMPEG -y -loglevel error -framerate 20 -i $pat -vf "scale=1500:-2:flags=l
      -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart $MP4OUT`)
 @printf("gif %.1f MB, mp4 %.1f MB\n", filesize(GIFOUT)/1e6, filesize(MP4OUT)/1e6)
 
-# the still and the gallery card: frame 72, the coin in mid-tumble
-cp(joinpath(OUTDIR, "coin_072.png"), "media/coin_flip_frame.png"; force = true)
+# the still and the gallery card: two fifths into the loop (frame 72 of 180), the coin in mid-tumble
+still = @sprintf("coin_%03d.png", round(Int, 0.4NFRAMES))
+cp(joinpath(OUTDIR, still), "media/coin_flip_frame.png"; force = true)
 makethumb("media/coin_flip_frame.png", "media/coin_flip_movie_thumb.png")
 ```
 

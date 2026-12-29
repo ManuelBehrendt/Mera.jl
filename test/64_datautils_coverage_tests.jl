@@ -43,7 +43,7 @@
 #   RAMSES output that comes with Mera, assets/mini_ramses.
 # ==============================================================================
 
-using IndexedTables   # used below; do not rely on another test file importing it
+using Mera.IndexedTables   # used below; do not rely on another test file importing it
 using JLD2
 using CodecLz4
 

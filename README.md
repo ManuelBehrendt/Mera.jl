@@ -108,7 +108,7 @@ same calls work on particles and clumps.
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.13.2+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.14.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -449,12 +449,12 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.2+multicode | Julia 1.13.5 | 8 threads
+Mera v1.14.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.2+multicode` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0+multicode` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
@@ -562,12 +562,13 @@ the same API, developed openly on the `multicode` branch until they are released
 [Other Simulation Codes](https://manuelbehrendt.github.io/Mera.jl/multicode/multicode/), and readers
 are credited to the people who wrote them.
 
-**Data storage.** Mera's data tables (one column per field) are planned to move from
-IndexedTables.jl to [StructArrays.jl](https://github.com/JuliaArrays/StructArrays.jl), the package
-IndexedTables is built on. Columns will then no longer have to sit in memory: memory-mapped arrays
-will allow data larger than RAM, and Arrow or HDF5 columns can be read straight from file. Function
-names and arguments will stay the same, and **every Mera file saved with an earlier version will
-stay readable**.
+**Data storage.** Since version 1.14 Mera's data tables (one column per field) are Mera's own, built on
+[StructArrays.jl](https://github.com/JuliaArrays/StructArrays.jl). They no longer need the package
+IndexedTables.jl, which kept other packages out, or at old versions, see
+[Where these tables come from](https://manuelbehrendt.github.io/Mera.jl/stable/api/tables/#Where-these-tables-come-from).
+The next step is data larger than RAM: columns do not have to sit in memory, they can be memory-mapped or read
+straight from Arrow or HDF5 files. Function names and arguments stay the same, and **every Mera file saved with an
+earlier version stays readable**.
 
 Mera is actively developed and its priorities are driven by user needs. Have a feature request, a
 RAMSES variant to support, or a gap to report? Please
@@ -700,7 +701,7 @@ when a new version ships and what moved in it.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). [NOTICE.md](NOTICE.md) names the projects that parts of the code follow.
 
 ---
 

@@ -1,6 +1,6 @@
 # Validate a per-group photon index against the number of photon groups (nvarrt÷4),
-# so getvar(rt, :Fmag9) on a 2-group run gives a clear domain error instead of a
-# low-level IndexedTables KeyError on a non-existent Np9/Fx9 column.
+# so getvar(rt, :Fmag9) on a 2-group run gives an error that names the groups,
+# not one about a missing column Np9 or Fx9.
 function check_rt_group(dataobject, g::Int, var)
     ng = dataobject.info.nvarrt ÷ 4
     (1 <= g <= ng) || error("getvar :$var: photon group $g out of range; simulation has $ng photon group(s).")

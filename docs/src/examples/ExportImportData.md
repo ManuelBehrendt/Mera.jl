@@ -21,7 +21,7 @@ it back.
 
 Used packages:
 - DelimitedFiles, Serialization: come with Julia
-- IndexedTables, CodecZlib: come with Mera
+- CodecZlib: comes with Mera
 - FileIO, CSVFiles, JLD: install them with `Pkg.add`
 
 ## Load The Data
@@ -222,7 +222,7 @@ x/kpc	y/kpc	z/kpc	mass/Msol
 -23.728634361690048	-1.2487757321941146	7.568145104292731	11357.466103037832
 ```
 
-## ASCII: Save IndexedTables Database into a CSV-File with FileIO
+## ASCII: Save a Table into a CSV-File with FileIO
 
 ```julia
 using FileIO
@@ -230,7 +230,7 @@ using FileIO
 
 Documentation: https://juliaio.github.io/FileIO.jl/stable/
 
-Mera keeps the simulation data in a table of the package IndexedTables:
+Mera keeps the simulation data in a table:
 
 ```julia
 particles.data
@@ -288,7 +288,7 @@ Export selected variables from the datatable:
 using Mera.IndexedTables
 ```
 
-Documentation: https://github.com/JuliaData/IndexedTables.jl
+Documentation: [Tables API Reference](../api/tables.md)
 
 ```julia
 FileIO.save("database_particles.csv", select(particles.data, (:x,:y,:mass)) )

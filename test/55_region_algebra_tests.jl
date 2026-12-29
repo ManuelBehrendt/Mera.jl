@@ -6,7 +6,7 @@
 # analytic volumes on a full uniform grid built by synthetic_clumps (no simulation data).
 # ==============================================================================
 
-using IndexedTables, Random   # used below; do not rely on another test file importing them
+using Mera.IndexedTables, Random   # used below; do not rely on another test file importing them
 @testset verbose=true "region algebra and cell splitting (data-free)" begin
     # full uniform 32³ grid in a 1 kpc box (background=:galaxy populates every cell; the
     # density field is irrelevant for the geometric volume tests).

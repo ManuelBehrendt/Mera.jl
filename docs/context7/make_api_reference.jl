@@ -24,10 +24,10 @@ const APIDIR = joinpath(ROOT, "docs", "src", "api")
 const OUT    = isempty(ARGS) ? joinpath(@__DIR__, "api_reference.md") : ARGS[1]
 const DEVDIR = joinpath(ROOT, "src", "dev")
 
-# Docstrings of one name, without those defined in src/dev.
-function public_docs(name::Symbol)
-    binding = Base.Docs.Binding(Mera, name)
-    multi = get(Base.Docs.meta(Mera), binding, nothing)
+# Docstrings of one name, without those defined in src/dev. The functions for tables are in a module of their own.
+function public_docs(name::Symbol; from=Mera)
+    binding = Base.Docs.Binding(from, name)
+    multi = get(Base.Docs.meta(from), binding, nothing)
     multi === nothing && return String[]
     texts = String[]
     for sig in multi.order
@@ -84,8 +84,8 @@ function main()
                 pkgversion(Mera), ". Do not edit by hand. The documentation is at ",
                 "https://manuelbehrendt.github.io/Mera.jl/stable/\n")
 
-        write_name(name) = begin
-            texts = public_docs(name)
+        write_name(name; from=Mera) = begin
+            texts = public_docs(name; from)
             isempty(texts) && return
             println(io, "### `", name, "`\n")
             foreach(t -> println(io, t, "\n"), texts)
@@ -103,6 +103,12 @@ function main()
         rest = sort!([n for n in exported if n ∉ done]; by=string)
         any(n -> !isempty(public_docs(n)), rest) && println(io, "## Other exported names\n")
         foreach(write_name, rest)
+
+        println(io, "## Functions for tables such as gas.data, after `using Mera.IndexedTables`\n")
+        tables = Mera.IndexedTables
+        functions = [b.var for b in keys(Base.Docs.meta(tables))
+                     if Base.isexported(tables, b.var) || Base.isexported(Base, b.var)]
+        foreach(name -> write_name(name; from=tables), sort!(functions))
     end
     println("wrote ", OUT, ": ", count, " documented names")
 end

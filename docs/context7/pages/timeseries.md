@@ -57,7 +57,7 @@ ts = timeseries(run, d -> (
 
 ```
 
-The result is an `IndexedTables` table, one row per output, with `output` and `time`
+The result is a table, one row per output, with `output` and `time`
 columns added automatically (see [Physical time](#Physical-time-and-cosmological-runs), the
 default `time` is in **Myr**; the dimensionless Sedov sim is shown here in code units).
 
@@ -69,7 +69,7 @@ Plotting those columns against `time` tells the whole story of the run at a glan
 - **`ncells(t)`** grows from 32 768 to ~262 000 as the AMR mesh refines onto the expanding
   shock, a free diagnostic of how the grid is working.
 
-Each column is a plain vector you can pull out with `IndexedTables.columns`:
+Each column is a plain vector you can pull out with `columns`, one of Mera's [functions for tables](api/tables.md):
 
 ```julia
 using Mera.IndexedTables: columns

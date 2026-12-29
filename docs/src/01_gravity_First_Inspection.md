@@ -298,7 +298,7 @@ DataSetType
 
 ## Data Organization and Structure
 
-The gravity data is stored in an **IndexedTables** table format, with user-selected variables and parameters organized into accessible fields. Let's explore the structure:
+The gravity data is stored in a **table**, with user-selected variables and parameters organized into accessible fields. Let's explore the structure. The word `IndexedTables` in the first line of the output is the name of Mera's module for tables:
 
 ```julia
 viewfields(grav)
@@ -357,7 +357,7 @@ The `amroverview()` function provides detailed information about the adaptive me
 
 - **Level distribution** - Number of cells at each refinement level
 
-The results are returned as an **IndexedTables** table in code units, ready for further analysis:
+The results are returned as a **table** in code units, ready for further analysis:
 
 ```julia
 overview_amr = amroverview(grav)
@@ -411,7 +411,7 @@ Columns:
 10  az_max    Any
 ```
 
-### Working with IndexedTables
+### Working with Tables
 
 When dealing with tables containing many columns, only a summary view is typically displayed. To access specific columns, use the `select()` function.
 
@@ -423,7 +423,7 @@ When dealing with tables containing many columns, only a summary view is typical
 Let's select specific columns to examine level-wise potential statistics:
 
 ```julia
-using Mera.IndexedTables # to import the IndexedTables package, which is a dependency of Mera
+using Mera.IndexedTables # the functions for tables, they come with Mera
 ```
 
 ```julia
@@ -462,9 +462,9 @@ column(data_overview, :epot_tot)
 
 Now let's examine the detailed structure of our gravity data. Understanding this organization is crucial for effective data manipulation and analysis.
 
-### IndexedTables Storage Format
+### How the Data Is Stored
 
-The gravity data is stored in `grav.data` as an **IndexedTables** table (in code units), which provides several key advantages:
+The gravity data is stored in `grav.data` as a **table** (in code units), which provides several key advantages:
 
 - **Row-based organization**: Each row represents a single cell in the simulation
 - **Column-based access**: Each column represents a specific gravitational field property
@@ -474,8 +474,7 @@ The gravity data is stored in `grav.data` as an **IndexedTables** table (in code
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
-- IndexedTables.jl documentation
+- [Tables API Reference](api/tables.md): all functions for tables, and where the tables come from
 
 ### Understanding the Data Layout
 
@@ -722,11 +721,11 @@ In this tutorial, you've mastered the fundamentals of working with gravitational
 4. **Data Analysis**: Using `amroverview()` and `dataoverview()` for comprehensive gravity analysis
 5. **Unit Handling**: Converting between code units and physical units for gravitational quantities
 6. **Memory Management**: Monitoring and optimizing memory usage for gravity field datasets
-7. **Data Manipulation**: Using IndexedTables operations for efficient gravity data processing
+7. **Data Manipulation**: Using the functions for tables to process gravity data efficiently
 
 ### Key Takeaways
 
-- Gravity data is stored in IndexedTables format for efficient access and manipulation
+- Gravity data is stored in a table for efficient access and manipulation
 - AMR coordinates (level, cx, cy, cz) are critical for spatial relationships and should not be modified
 - Always be conscious of units - raw data is in code units
 - Memory management is crucial for large gravity field datasets

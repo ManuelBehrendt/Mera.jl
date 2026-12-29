@@ -179,7 +179,7 @@ propertynames(sinks)
 
 ### The catalogue
 
-The data is an `IndexedTable`, one row per sink. RAMSES's own column names are preserved, so what
+The data is a [table](api/tables.md), one row per sink. RAMSES's own column names are preserved, so what
 you see here is what the code wrote.
 
 ```julia

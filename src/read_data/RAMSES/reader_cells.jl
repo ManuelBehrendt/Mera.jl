@@ -181,11 +181,9 @@ function cells_table(parts::Vector{CellColumns}, var_corr, var_i_list, read_cpu:
         columns[j] = join_chunks!(cols[j])
         free!()
     end
-    keys = StructArray(NamedTuple{Tuple(pkey)}(Tuple(columns[ikey])))
+    perm = IndexedTables.sortorder(Tuple(columns[ikey]))      # the order `table` itself would use
     place = nothing
-    if !issorted(keys)
-        perm = sortperm(keys)                # the order `table` itself would use, also among equal keys
-        keys = nothing
+    if perm !== nothing
         free!()
         place = invperm(perm)
         for j in ikey
@@ -194,7 +192,6 @@ function cells_table(parts::Vector{CellColumns}, var_corr, var_i_list, read_cpu:
         end
         perm = nothing
     end
-    keys = nothing
     for j in setdiff(eachindex(cols), ikey)
         columns[j] = place === nothing ? join_chunks!(cols[j]) : place_chunks!(cols[j], place, nthreads)
         free!()

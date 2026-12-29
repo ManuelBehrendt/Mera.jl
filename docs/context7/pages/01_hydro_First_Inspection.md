@@ -12,7 +12,7 @@ This notebook provides a comprehensive introduction to loading and analyzing hyd
 - Understand AMR (Adaptive Mesh Refinement) grid structures
 - Analyze basic properties and statistics of hydro data
 - Handle different variable types and unit conversions
-- Work with IndexedTables data structures
+- Work with the table that holds the data
 - Apply memory management best practices
 
 ## Quick Reference: Essential Hydro Functions
@@ -55,7 +55,7 @@ info.descriptor.hydro                                  # The names in the descri
 # :var6, :var7, ...                                    # Further variables without a descriptor file
 ```
 
-### IndexedTables Operations
+### Table Operations
 ```julia
 # Work with data tables
 using Mera.IndexedTables
@@ -286,7 +286,7 @@ supertype( ContainMassDataSetType )
 
 ## Data Organization and Structure
 
-The hydro data is stored in an **IndexedTables** format, with user-selected variables and parameters organized into accessible fields. Let's explore the structure:
+The hydro data is stored in a **table**, with user-selected variables and parameters organized into accessible fields. Let's explore the structure. The word `IndexedTables` in the first line of the output is the name of Mera's module for tables:
 
 ```julia
 viewfields(gas)
@@ -343,7 +343,7 @@ The `amroverview()` function provides detailed information about the adaptive me
 
 - **Level distribution** - Number of cells at each refinement level
 
-The results are returned as an **IndexedTables** in code units, ready for further analysis:
+The results are returned as a **table** in code units, ready for further analysis:
 
 ```julia
 overview_amr = amroverview(gas)
@@ -388,7 +388,7 @@ The calculated information is stored in code units and can be accessed for furth
 data_overview = dataoverview(gas)
 ```
 
-### Working with IndexedTables
+### Working with Tables
 
 When dealing with tables containing many columns, only a summary view is typically displayed. To access specific columns, use the `select()` function.
 
@@ -400,7 +400,7 @@ When dealing with tables containing many columns, only a summary view is typical
 Let's select specific columns to examine level-wise mass and density statistics:
 
 ```julia
-using Mera.IndexedTables # to import the IndexedTables package, which is a dependency of Mera
+using Mera.IndexedTables # the functions for tables, they come with Mera
 ```
 
 ```julia
@@ -431,9 +431,9 @@ select(data_overview, (:level, :mass, :rho_min, :rho_max ) )
 
 Now let's examine the detailed structure of our hydro data. Understanding this organization is crucial for effective data manipulation and analysis.
 
-### IndexedTables Storage Format
+### How the Data Is Stored
 
-The data is stored in `gas.data` as an **IndexedTables** table (in code units), which provides several key advantages:
+The data is stored in `gas.data` as a **table** (in code units), which provides several key advantages:
 
 - **Row-based organization**: Each row represents a single cell in the simulation
 - **Column-based access**: Each column represents a specific physical property
@@ -443,8 +443,7 @@ The data is stored in `gas.data` as an **IndexedTables** table (in code units), 
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
-- IndexedTables.jl documentation
+- [Tables API Reference](api/tables.md): all functions for tables, and where the tables come from
 
 ### Understanding the Data Layout
 
@@ -483,16 +482,16 @@ select(gas.data, (:level,:cx, :cy, :cz, :rho) )
 In this tutorial, you've mastered the fundamentals of working with hydrodynamic data in Mera.jl:
 
 1. **Data Loading**: How to load hydro data using `gethydro()` with various options
-2. **Structure Understanding**: The organization of AMR grids and IndexedTables
+2. **Structure Understanding**: The organization of AMR grids and tables
 3. **Variable Management**: Working with predefined and custom variable names
 4. **Data Analysis**: Using `amroverview()` and `dataoverview()` for comprehensive analysis
 5. **Unit Handling**: Converting between code units and physical units
 6. **Memory Management**: Monitoring and optimizing memory usage
-7. **Data Manipulation**: Using IndexedTables operations for efficient data processing
+7. **Data Manipulation**: Using the functions for tables to process data efficiently
 
 ### Key Takeaways
 
-- Hydro data is stored in IndexedTables format for efficient access and manipulation
+- Hydro data is stored in a table for efficient access and manipulation
 - AMR coordinates (level, cx, cy, cz) are critical for spatial relationships
 - Always be conscious of units - raw data is in code units
 - Memory management is crucial for large datasets

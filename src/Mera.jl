@@ -35,9 +35,7 @@ import NearestNeighbors: KDTree, nn, knn   # Voronoi projection; neighbour-based
 
 # External libraries
 using FortranFiles
-using IndexedTables
 using DataStructures
-using StructArrays
 using ProgressMeter
 using StatsBase
 using ImageTransformations   # imresize, for thumbnails and for pictures in messages
@@ -52,6 +50,9 @@ using JLD2Lz4   # provides Lz4Filter: registers JLD2's LZ4 filter so loaddata ca
 using TranscodingStreams
 using WAV
 using WriteVTK
+
+include("table.jl")    # the table behind `gas.data`
+using .IndexedTables
 
 """
 Global switch controlling whether Mera functions print their status output.

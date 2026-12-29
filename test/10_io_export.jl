@@ -112,7 +112,7 @@ using JLD2
                               datatype=:hydro, verbose=false)
             @test loaded isa Mera.HydroDataType
             @test length(loaded.data) == length(hydro.data)
-            @test propertynames(loaded.data) == propertynames(hydro.data)
+            @test propertynames(loaded.data.columns) == propertynames(hydro.data.columns)
 
             # Element-wise equality on every primitive variable Mera exposes.
             # Catches silent schema drift, type changes, byte-order issues,

@@ -143,6 +143,19 @@ using Mera: timeseries
 In Julia 1.13 this also happens to a name that worked before the other package was loaded, for
 example when you run an earlier cell of a notebook again.
 
+## "Package IndexedTables not found in current path"
+
+Since version 1.14 the tables are a part of Mera. Write `using Mera.IndexedTables` instead of `using IndexedTables`:
+
+```julia
+using Mera, Mera.IndexedTables
+```
+
+Do not install the package IndexedTables, although Julia suggests it. Mera does not use it any more, and it keeps other
+packages at old versions. If it is installed already, remove it with `] rm IndexedTables`. With the package loaded, a
+call such as `select(gas.data, :rho)` stops with a `MethodError`, because it does not know Mera's tables.
+[Tables](api/tables.md#Where-these-tables-come-from) says what else has changed.
+
 ## ":kpcc is not a known unit"
 
 A unit name that does not exist. The message suggests similar ones. `viewfields(info.scale)` lists
