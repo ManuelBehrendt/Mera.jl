@@ -138,6 +138,7 @@ if isempty(_focus)
         tinclude("110_si_cgs_units_tests.jl")       # data-free: :SI and :cgs give what the names of their units give, in every function
         tinclude("112_table_tests.jl")              # data-free: the table behind `gas.data` gives what the package IndexedTables gave
         tinclude("113_loaddata_vars_tests.jl")      # data-free: loaddata(...; vars) gives what the readers give, and reads no other column
+        tinclude("114_binning_tests.jl")            # data-free: profile, phase and profile3d bin in parallel, with the numbers of the plain way
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (the small output in assets + stdin-driven batch flows)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)

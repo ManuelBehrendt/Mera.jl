@@ -9,6 +9,10 @@
 #  physical center.
 # =====================================================================================
 
+# ---- the bin of every row ----
+# The bins are found on all threads. What is added up afterwards is added in the order of the data, so a result does not
+# depend on the number of threads, not even in its last digit.
+
 # bin index of value v in `edges` (1..nb); 0 if outside. Top edge inclusive.
 @inline function _binindex(edges, v, nb::Int)
     b = searchsortedlast(edges, v)
@@ -16,6 +20,123 @@
     b > nb && return v <= edges[end] ? nb : 0
     return b
 end
+
+# Edges that are evenly spaced, in the values or in their logarithms. There the bin of a value is computed, which is
+# much faster than a search. The edges then put the result right, so it is the bin that the search finds.
+struct _EvenEdges{F}
+    edges::Vector{Float64}
+    axis::F                         # identity or log
+    start::Float64                  # the first edge on this axis
+    rate::Float64                   # bins per unit of this axis
+end
+
+@inline function _binindex(even::_EvenEdges, v, nb::Int)
+    edges = even.edges
+    @inbounds begin
+        isless(v, edges[1]) && return 0
+        isless(v, edges[nb+1]) || return v <= edges[nb+1] ? nb : 0
+        b = clamp(unsafe_trunc(Int, (even.axis(v) - even.start) * even.rate) + 1, 1, nb)
+        while isless(v, edges[b]); b -= 1; end
+        while !isless(v, edges[b+1]); b += 1; end
+        return b
+    end
+end
+
+# `edges` as _EvenEdges where no edge is more than a bin away from its place in an even spacing, else as they are
+function _with_spacing(edges)
+    issorted(edges) || return edges
+    nb = length(edges) - 1
+    for axis in (identity, log)
+        axis === log && !(edges[1] > 0) && continue
+        start, stop = Float64(axis(edges[1])), Float64(axis(edges[end]))
+        rate = nb / (stop - start)
+        isfinite(rate) || continue
+        is_near(b) = abs((axis(edges[b]) - start) * rate - (b - 1)) <= 1
+        all(is_near, eachindex(edges)) && return _EvenEdges(Vector{Float64}(edges), axis, start, rate)
+    end
+    return edges
+end
+
+# call f for every entry of the list, on all threads
+_on_threads(f, list) = length(list) < 2 || Threads.nthreads() == 1 ? foreach(f, list) :
+                       _each_in_tasks(f, list, Threads.nthreads())
+
+# the rows 1:n in parts, each large enough for a task
+_row_parts(n) = collect(Iterators.partition(1:n, 2^17))
+
+# The bin of every row, 0 for a row outside, from (values, edges) for each axis. The bins are numbered like the elements
+# of an array, the first axis runs fastest.
+function _row_bins(axes...)
+    nbins = prod(length(edges) - 1 for (_, edges) in axes)
+    bins = ones(nbins <= typemax(Int32) ? Int32 : Int, length(axes[1][1]))
+    stride = 1
+    for (values, edges) in axes
+        _add_axis!(bins, values, _with_spacing(edges), length(edges) - 1, stride)
+        stride *= length(edges) - 1
+    end
+    return bins
+end
+
+# one more axis: a step along it moves the bin by `stride`
+function _add_axis!(bins, values, edges, nb::Int, stride::Int)
+    _on_threads(_row_parts(length(bins))) do rows
+        @inbounds for i in rows
+            b = _binindex(edges, values[i], nb)
+            bins[i] = b == 0 || bins[i] == 0 ? 0 : bins[i] + (b - 1) * stride
+        end
+    end
+    return bins
+end
+
+# the number of rows in each of `nb` bins
+function _bin_counts(bins, nb::Int)
+    count = zeros(Int, nb)
+    @inbounds for b in bins
+        b == 0 || (count[b] += 1)
+    end
+    return count
+end
+
+# the sum of f(row) over the rows of each bin, in an array of the size `dims`
+function _bin_sums(f::F, bins, dims) where F
+    sums = zeros(dims)
+    @inbounds for i in eachindex(bins)
+        b = bins[i]
+        b == 0 || (sums[b] += f(i))
+    end
+    return sums
+end
+
+# the rows of each bin, in the order of the data
+function _bin_members(bins, count::Vector{Int})
+    last = cumsum(count)
+    filled = last .- count
+    rows = Vector{Int}(undef, sum(count))
+    @inbounds for i in eachindex(bins)
+        b = bins[i]
+        b == 0 && continue
+        filled[b] += 1
+        rows[filled[b]] = i
+    end
+    return [view(rows, last[b]-count[b]+1:last[b]) for b in eachindex(count)]
+end
+function _bin_members(x, edges, nb::Int)
+    bins = _row_bins((x, edges))
+    return _bin_members(bins, _bin_counts(bins, nb))
+end
+
+# call f(bin, rows) for every bin that has rows, on all threads, the largest bins first
+function _each_bin(f, members)
+    bins = sort!(findall(!isempty, members); by=b -> length(members[b]), rev=true)
+    _on_threads(b -> f(b, members[b]), bins)
+end
+
+# the rows that the mask of a call selects; `:` for all of them
+_chosen_rows(dataobject, mask) = check_mask(dataobject, mask, false) ? Colon() : Bool.(mask)
+
+# a quantity as Float64 for these rows, without a copy where none is needed
+_binned_values(values, ::Colon) = convert(Vector{Float64}, values)
+_binned_values(values, rows) = convert(Vector{Float64}, values[rows])
 
 # build edges from a fixed step Δ over [lo,hi], keeping `hi` exact (the final bin may be short).
 function _edges_by_step(lo::Float64, hi::Float64, Δ::Float64)
@@ -63,17 +184,34 @@ function _check_binning_not_empty(dataobject, fname::AbstractString)
     return nothing
 end
 
+# the smallest and the largest finite value; `nothing` if there is none
+function _finite_range(v)
+    parts = _row_parts(length(v))
+    ends = Vector{NTuple{2,eltype(v)}}(undef, length(parts))
+    _on_threads(k -> ends[k] = _finite_range(v, parts[k]), eachindex(parts))
+    lo, hi = minimum(first, ends; init=typemax(eltype(v))), maximum(last, ends; init=typemin(eltype(v)))
+    return lo <= hi ? (lo, hi) : nothing
+end
+function _finite_range(v, rows)
+    lo, hi = typemax(eltype(v)), typemin(eltype(v))
+    @inbounds for i in rows
+        isfinite(v[i]) || continue
+        lo, hi = min(lo, v[i]), max(hi, v[i])
+    end
+    return lo, hi
+end
+
 function _bin_edges(v, rng, scale::Symbol, n::Int; binsize=nothing, name=nothing, verbose::Bool=true)
     # range from the data extrema (auto) or an explicit user range. Non-finite (NaN/Inf) values must
     # not reach extrema/quantile/range: extrema throws on NaN, and Inf produces non-finite edges that
     # corrupt bin assignment. Drop them once here (auto), and reject a non-finite explicit range.
     if rng === nothing
-        vfin = filter(isfinite, v)
-        isempty(vfin) && throw(ArgumentError(isempty(v) ?
+        found = _finite_range(v)
+        found === nothing && throw(ArgumentError(isempty(v) ?
             "binning: no finite values to bin, because there are no values: the mask selects no " *
             "cells or particles" :
             "binning: no finite values to bin: all $(length(v)) values are NaN or Inf"))
-        lo, hi = extrema(vfin)
+        lo, hi = found
     else
         lo, hi = Float64(rng[1]), Float64(rng[2])
         (isfinite(lo) && isfinite(hi)) || throw(ArgumentError("binning range must be finite (got lo=$lo, hi=$hi)"))
@@ -236,16 +374,6 @@ end
 # cumulative (running) sum of a per-bin vector, forward (low→high) or :reverse (high→low).
 _cumulate(v, dir::Symbol) = dir === :reverse ? reverse(cumsum(reverse(v))) : cumsum(v)
 
-# assign each x[i] to its bin → per-bin lists of member indices (binned once, reused per field).
-function _bin_members(x, edges, nb::Int)
-    members = [Int[] for _ in 1:nb]
-    @inbounds for i in eachindex(x)
-        b = _binindex(edges, x[i], nb)
-        b != 0 && push!(members[b], i)
-    end
-    return members
-end
-
 # geometry / cumulative / normalize fields that depend only on (edges, count, summed weight).
 function _profile_extra(edges, count, sumw, geometry::Symbol, cumulative::Symbol, normalize::Symbol)
     normalize in (:none, :sum, :pdf) ||
@@ -268,88 +396,83 @@ function _profile_extra(edges, count, sumw, geometry::Symbol, cumulative::Symbol
     return extra
 end
 
-# median + the requested weighted quantiles of bin members `m` of (y,w) from a SINGLE sort (lower
-# convention, non-finite dropped). Replaces the N separate per-bin `_wquantile` sorts (the dominant
-# profile cost). Identical result to calling `_wquantile` per level.
-function _bin_quantiles(y, w, m, qs)
-    nm = length(m); nq = length(qs)
-    ys = Vector{Float64}(undef, nm); ws = Vector{Float64}(undef, nm); k = 0
-    @inbounds for i in m
-        yi = Float64(y[i]); wi = Float64(w[i])
-        if isfinite(yi) && isfinite(wi); k += 1; ys[k] = yi; ws[k] = wi; end
+# median + the requested weighted quantiles of one bin, from a SINGLE sort of its (value, weight) `pairs` (lower
+# convention, non-finite dropped). Identical result to calling `_wquantile` per level. Changes `pairs`.
+function _pair_quantiles!(pairs, qs)
+    filter!(((y, w),) -> isfinite(y) && isfinite(w), pairs)
+    isempty(pairs) && return (NaN, fill(NaN, length(qs)))
+    tot = foldl((sum, (_, w)) -> sum + w, pairs; init=0.0)
+    sort!(pairs; by=first)
+    tot <= 0 && return (first(pairs[1]), fill(first(pairs[1]), length(qs)))
+    reached = 0.0
+    @inbounds for i in eachindex(pairs)                          # from here on (value, cumulative weight)
+        y, w = pairs[i]
+        reached += w
+        pairs[i] = (y, reached)
     end
-    k == 0 && return (NaN, fill(NaN, nq))
-    if k < nm; resize!(ys, k); resize!(ws, k); end
-    p = sortperm(ys)
-    tot = foldl(+, ws)
-    tot <= 0 && (v = ys[p[1]]; return (v, fill(v, nq)))
-    cw = Vector{Float64}(undef, k); acc = 0.0
-    @inbounds for i in 1:k; acc += ws[p[i]]; cw[i] = acc; end
-    return (_at_quantile(ys, p, cw, tot, 0.5), [_at_quantile(ys, p, cw, tot, q) for q in qs])
+    at(q) = first(pairs[clamp(searchsortedfirst(pairs, (0.0, q * tot); by=last), 1, length(pairs))])
+    return (at(0.5), [at(q) for q in qs])
 end
-
-# the first of the values `ys`, in the order `p`, whose cumulative weight `cw` reaches the part `q` of the total
-_at_quantile(ys, p, cw, tot, q) = ys[p[clamp(searchsortedfirst(cw, q * tot), 1, length(p))]]
 
 # per-bin weighted statistics of ONE value field over precomputed bin members. Always returns the
 # weighted mean/std/sem/min/max/median/quantiles plus the weighted shape moments skewness & (excess)
 # kurtosis. With `nboot>0` also returns bootstrap confidence intervals (`mean_ci`/`median_ci`, each
-# nb×2) and the bootstrap median standard error (`median_se`). Hot path: single-pass moments (no temp
-# arrays) and a single sort per bin for median+quantiles.
+# nb×2) and the bootstrap median standard error (`median_se`).
 function _reduce_one(members, nb::Int, y, w, sumw, sumw2, qs, statistic;
                      nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing)
     mean = fill(NaN, nb); std = fill(NaN, nb); mn = fill(NaN, nb); mx = fill(NaN, nb)
     med  = fill(NaN, nb); qa = fill(NaN, nb, length(qs)); sem = fill(NaN, nb); neff = zeros(nb)
     skew = fill(NaN, nb); kurt = fill(NaN, nb)
-    cust = statistic === nothing ? nothing : fill(NaN, nb)
-    doboot = nboot > 0
-    mean_ci = doboot ? fill(NaN, nb, 2) : nothing
-    med_ci  = doboot ? fill(NaN, nb, 2) : nothing
-    med_se  = doboot ? fill(NaN, nb)    : nothing
-    wmean = (yy, ww) -> sum(ww .* yy) / sum(ww)
-    wmed  = (yy, ww) -> _wquantile(yy, ww, 0.5)
-    nq = length(qs)
-    @inbounds for b in 1:nb
-        m = members[b]; isempty(m) && continue
+    _each_bin(members) do b, rows
+        pairs = [(Float64(y[i]), Float64(w[i])) for i in rows]
+        mn[b] = minimum(first, pairs); mx[b] = maximum(first, pairs)   # weight-independent → any non-empty bin
         sw = sumw[b]
-        if sw > 0
-            s1 = 0.0
-            for i in m; s1 += w[i] * y[i]; end                     # weighted mean, single pass, no temporaries
-            mu = s1 / sw; mean[b] = mu
-            m2 = 0.0; m3 = 0.0; m4 = 0.0                           # central moments, one fused pass
-            for i in m
-                d = y[i] - mu; wi = w[i]; d2 = d * d
-                m2 += wi * d2; m3 += wi * d2 * d; m4 += wi * d2 * d2
-            end
-            sd = sqrt(max(m2 / sw, 0.0)); std[b] = sd
-            neff[b] = sumw2[b] > 0 ? sw^2 / sumw2[b] : 0.0         # Kish effective sample size
-            neff[b] > 0 && (sem[b] = sd / sqrt(neff[b]))          # standard error on the weighted mean
-            if sd > 0                                             # weighted shape moments
-                skew[b] = (m3 / sw) / sd^3
-                kurt[b] = (m4 / sw) / sd^4 - 3.0                  # excess kurtosis (0 for a Gaussian)
-            end
-            med[b], qv = _bin_quantiles(y, w, m, qs)             # single sort → median + all quantiles
-            for j in 1:nq; qa[b, j] = qv[j]; end
-            if doboot && length(m) > 1
-                yv = Float64[y[i] for i in m]; wv = Float64[w[i] for i in m]
-                mean_ci[b,1], mean_ci[b,2], _   = _bootstrap_ci(yv, wv, wmean, mu,    nboot, ci_level, ci_method, rng)
-                med_ci[b,1],  med_ci[b,2], mse  = _bootstrap_ci(yv, wv, wmed,  med[b], nboot, ci_level, ci_method, rng)
-                med_se[b] = mse
-            end
-            # custom statistic is weight-aware → only meaningful for a positive total weight, so keep
-            # it inside the sw>0 guard (consistent with mean/std/median; it stays NaN otherwise).
-            cust === nothing || (cust[b] = _apply_stat(statistic, (@view y[m]), @view w[m]))
+        sw > 0 || return
+        s1 = 0.0
+        for (yi, wi) in pairs; s1 += wi * yi; end                      # weighted mean
+        mu = s1 / sw; mean[b] = mu
+        m2 = 0.0; m3 = 0.0; m4 = 0.0                                   # central moments, one fused pass
+        for (yi, wi) in pairs
+            d = yi - mu; d2 = d * d
+            m2 += wi * d2; m3 += wi * d2 * d; m4 += wi * d2 * d2
         end
-        yb = @view y[m]
-        mn[b] = minimum(yb); mx[b] = maximum(yb)   # min/max are weight-independent → fine for any non-empty bin
+        sd = sqrt(max(m2 / sw, 0.0)); std[b] = sd
+        neff[b] = sumw2[b] > 0 ? sw^2 / sumw2[b] : 0.0                 # Kish effective sample size
+        neff[b] > 0 && (sem[b] = sd / sqrt(neff[b]))                   # standard error on the weighted mean
+        if sd > 0                                                      # weighted shape moments
+            skew[b] = (m3 / sw) / sd^3
+            kurt[b] = (m4 / sw) / sd^4 - 3.0                           # excess kurtosis (0 for a Gaussian)
+        end
+        med[b], qa[b, :] = _pair_quantiles!(pairs, qs)
     end
     base = (mean=mean, std=std, var=std.^2, sem=sem, neff=neff, min=mn, max=mx, median=med,
             quantiles=qa, qlevels=qs, skewness=skew, kurtosis=kurt)
-    cust === nothing || (base = merge(base, (custom=cust,)))
-    doboot && (base = merge(base, (mean_ci=mean_ci, median_ci=med_ci, median_se=med_se,
-                                   ci_level=ci_level, ci_method=ci_method, nboot=nboot)))
+
+    # What follows takes one bin after the other: a function of the user need not be ready for threads, and the
+    # bootstrap draws from one generator. Both use the weights, so like the mean they need a positive sum of them.
+    if statistic !== nothing
+        base = merge(base, (custom=_custom_stats(statistic, members, y, w, sumw),))
+    end
+    if nboot > 0
+        mean_ci = fill(NaN, nb, 2); med_ci = fill(NaN, nb, 2); med_se = fill(NaN, nb)
+        wmean = (yy, ww) -> sum(ww .* yy) / sum(ww)
+        wmed  = (yy, ww) -> _wquantile(yy, ww, 0.5)
+        ci(θfun, θ, yb, wb) = _bootstrap_ci(yb, wb, θfun, θ, nboot, ci_level, ci_method, rng)
+        for b in 1:nb
+            sumw[b] > 0 && length(members[b]) > 1 || continue
+            yb = Float64[y[i] for i in members[b]]; wb = Float64[w[i] for i in members[b]]
+            mean_ci[b,1], mean_ci[b,2], _         = ci(wmean, mean[b], yb, wb)
+            med_ci[b,1],  med_ci[b,2],  med_se[b] = ci(wmed, med[b], yb, wb)
+        end
+        base = merge(base, (mean_ci=mean_ci, median_ci=med_ci, median_se=med_se,
+                            ci_level=ci_level, ci_method=ci_method, nboot=nboot))
+    end
     return base
 end
+
+# the function `f` of the user for every bin with a positive sum of weights, NaN for the others
+_custom_stats(f, members, y, w, sumw) =
+    Float64[sumw[b] > 0 ? _apply_stat(f, (@view y[members[b]]), @view w[members[b]]) : NaN for b in eachindex(members)]
 
 # bin x and the summed weight, plus the geometry/cumulative/normalize extras (shared by 1d & Nd).
 function _profile_base(x, w, nbins::Int, xrange, scale::Symbol, edges, geometry, cumulative, normalize;
@@ -358,13 +481,13 @@ function _profile_base(x, w, nbins::Int, xrange, scale::Symbol, edges, geometry,
                                 collect(float.(edges))
     nb = length(edges) - 1
     centres = (edges[1:end-1] .+ edges[2:end]) ./ 2
-    members = _bin_members(x, edges, nb)
-    count = [length(m) for m in members]
-    sumw  = [isempty(m) ? 0.0 : sum(@view w[m]) for m in members]
-    sumw2 = [isempty(m) ? 0.0 : sum(abs2, @view w[m]) for m in members]
+    bins  = _row_bins((x, edges))
+    count = _bin_counts(bins, nb)
+    sumw  = _bin_sums(i -> w[i], bins, nb)
+    sumw2 = _bin_sums(i -> abs2(w[i]), bins, nb)
     extra = _profile_extra(edges, count, sumw, geometry, cumulative, normalize)
     head  = (x=centres, edges=edges, count=count, sum=sumw, sumw2=sumw2)
-    return nb, members, sumw, sumw2, head, extra
+    return nb, bins, sumw, sumw2, head, extra
 end
 
 # core 1D reduction over vectors: bin x, reduce weight (and optionally yvar) with per-bin stats.
@@ -373,11 +496,11 @@ function _profile1d(x, w, y, nbins::Int, xrange, scale::Symbol, quantiles;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
         binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
         xname=nothing, verbose::Bool=true)
-    nb, members, sumw, sumw2, head, extra =
+    nb, bins, sumw, sumw2, head, extra =
         _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
                       binsize=binsize, xname=xname, verbose=verbose)
     y === nothing && return merge(head, extra)
-    r = _reduce_one(members, nb, y, w, sumw, sumw2, collect(float.(quantiles)), statistic;
+    r = _reduce_one(_bin_members(bins, head.count), nb, y, w, sumw, sumw2, collect(float.(quantiles)), statistic;
                     nboot=nboot, ci_level=ci_level, ci_method=ci_method, rng=rng)
     return merge(head, r, extra)
 end
@@ -387,9 +510,10 @@ function _profileNd(x, w, ys, yvars, nbins::Int, xrange, scale::Symbol, quantile
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
         binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
         xname=nothing, verbose::Bool=true)
-    nb, members, sumw, sumw2, head, extra =
+    nb, bins, sumw, sumw2, head, extra =
         _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
                       binsize=binsize, xname=xname, verbose=verbose)
+    members = _bin_members(bins, head.count)
     qs = collect(float.(quantiles))
     fld = NamedTuple{Tuple(Symbol.(yvars))}(
         Tuple(_reduce_one(members, nb, y, w, sumw, sumw2, qs, statistic;
@@ -402,10 +526,10 @@ end
 # returns H in code mass (1e10 Msol/h on a TNG-style run), which is a colour bar mislabelled by
 # ~10 dex if you assume Msol.
 _weights(dataobject, weight::Symbol, n, unit::Symbol=:standard) =
-    weight === :none ? ones(Float64, n) : Float64.(getvar(dataobject, weight, unit))
+    weight === :none ? ones(Float64, n) : getvar(dataobject, weight, unit)
 # a raw per-cell weight vector (length-checked against the full data length, before masking)
 _weights(dataobject, weight::AbstractVector, n, unit::Symbol=:standard) =
-    length(weight) == n ? Float64.(collect(weight)) :
+    length(weight) == n ? Float64.(weight) :
     throw(ArgumentError("weight vector length $(length(weight)) ≠ data length $n"))
 # The unit of the summed weight. A count and a vector of the caller have none.
 _weight_unit(weight, unit::Symbol) = weight isa Symbol && weight !== :none ? _unit_name(weight, unit) : unit
@@ -471,7 +595,8 @@ profiles are not available for clump data.)
 * `normalize`: `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge`
   (integral = 1).
 * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else
-  `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
+  `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`. It is called for one bin after the
+  other, so it need not be written for threads.
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced
 in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`)
@@ -484,6 +609,8 @@ Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²
 Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`,
 `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
 were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 """
 function profile(dataobject, xvar::Symbol, yvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
@@ -499,16 +626,15 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     bsz = _resolve_binsize(binsize, dataobject.info, xvar, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
-    x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
-    w = _weights(dataobject, weight, length(x), weight_unit)
+    rows = _chosen_rows(dataobject, mask)
+    quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
+    x = quantity(xvar, xunit)
+    w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
     weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
-    skip = check_mask(dataobject, mask, false)
-    sel = skip ? trues(length(x)) : collect(Bool.(mask))
-    x = x[sel]; w = w[sel]
     if yvar isa AbstractVector || yvar isa Tuple             # multiple value fields in one pass
         yvars = Symbol.(collect(yvar))
         units = [_unit_name(yv, unit) for yv in yvars]       # :SI and :cgs are a unit of its own for each field
-        ys = [Float64.(getvar(dataobject, yv, u, center=center, center_unit=cu))[sel] for (yv, u) in zip(yvars, units)]
+        ys = [quantity(yv, u) for (yv, u) in zip(yvars, units)]
         res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                          binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
@@ -517,8 +643,7 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
                            unit=allequal(units) ? first(units) : units, source=:data, info=dataobject.info))
     end
     yvar === nothing || (unit = _unit_name(yvar, unit))
-    y = yvar === nothing ? nothing :
-        Float64.(getvar(dataobject, yvar, unit, center=center, center_unit=cu))[sel]
+    y = yvar === nothing ? nothing : quantity(yvar, unit)
     res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                      binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
@@ -650,6 +775,8 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
 fractions of the box); when both are given, `center_unit` is used.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 """
 function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Union{Symbol,AbstractVector}=:mass,
         nbins=(100,100), xrange=nothing, yrange=nothing, xscale::Symbol=:linear, yscale::Symbol=:linear,
@@ -665,14 +792,11 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xvar, xunit, xscale)   # physical bin widths → axis units
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yvar, yunit, yscale)
     nbx, nby = nbins isa Tuple ? (nbins[1], nbins[2]) : (nbins, nbins)
-    x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
-    y = Float64.(getvar(dataobject, yvar, yunit, center=center, center_unit=cu))
-    w = _weights(dataobject, weight, length(x), weight_unit)
-    skip = check_mask(dataobject, mask, false)
-    sel = skip ? trues(length(x)) : collect(Bool.(mask))
-    x = x[sel]; y = y[sel]; w = w[sel]
-    cv = cvar === nothing ? nothing :
-         Float64.(getvar(dataobject, cvar, cunit, center=center, center_unit=cu))[sel]
+    rows = _chosen_rows(dataobject, mask)
+    quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
+    x, y = quantity(xvar, xunit), quantity(yvar, yunit)
+    w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
+    cv = cvar === nothing ? nothing : quantity(cvar, cunit)
     res = _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
                    xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
                    xbinsize=xbsz, ybinsize=ybsz,
@@ -724,6 +848,12 @@ function phase(m::DataMapsType, xvar::Symbol, yvar::Symbol, cvar=nothing; weight
     return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, source=:map, info=m.info))
 end
 
+# the weighted mean of the field `cv` in each bin, from the summed weights `H`; NaN where these are not positive
+function _bin_means(cv, w, bins, H)
+    sums = _bin_sums(i -> cv[i] * w[i], bins, size(H))
+    return map((sum, weight) -> weight > 0 ? sum / weight : NaN, sums, H)
+end
+
 # per-bin statistics of a colour field `cv` over precomputed FLAT member-index lists, dimension-
 # agnostic (shared by phase 2-D and profile3d). `Hflat` is the summed weight per bin (linear order,
 # matching `members`). Used when cstat ≠ :mean. min/max/custom follow the 1-D contract (computed for
@@ -734,20 +864,15 @@ function _cv_stats(members, cv, w, Hflat, cstat, qs)
         throw(ArgumentError("cstat must be :mean, :std, :median, :min, :max, :full, :quantiles or a Function (got :$cstat)"))
     n = length(members); nq = length(qs)
     std = fill(NaN, n); mn = fill(NaN, n); mx = fill(NaN, n); med = fill(NaN, n); qa = fill(NaN, n, nq)
-    cust = isfunc ? fill(NaN, n) : nothing
-    @inbounds for k in 1:n
-        m = members[k]; isempty(m) && continue
-        cvb = @view cv[m]; wb = @view w[m]; sw = Hflat[k]
-        if sw > 0
-            mu = sum(wb .* cvb) / sw
-            std[k] = sqrt(max(sum(wb .* (cvb .- mu) .^ 2) / sw, 0.0))
-            med[k], qvv = _bin_quantiles(cv, w, m, qs)   # single sort → median + all quantiles
-            for j in 1:nq; qa[k, j] = qvv[j]; end
-            # weight-aware custom statistic: keep inside the sw>0 guard for consistency (NaN otherwise)
-            cust === nothing || (cust[k] = _apply_stat(cstat, cvb, wb))
-        end
+    _each_bin(members) do k, rows
+        cvb = cv[rows]; wb = w[rows]; sw = Hflat[k]
         mn[k] = minimum(cvb); mx[k] = maximum(cvb)   # min/max weight-independent → any non-empty bin
+        sw > 0 || return
+        mu = sum(wb .* cvb) / sw
+        std[k] = sqrt(max(sum(wb .* (cvb .- mu) .^ 2) / sw, 0.0))
+        med[k], qa[k, :] = _pair_quantiles!(collect(zip(cvb, wb)), qs)
     end
+    cust = isfunc ? _custom_stats(cstat, members, cv, w, Hflat) : nothing
     return (std=std, min=mn, max=mx, median=med, quantiles=qa, custom=cust, isfunc=isfunc)
 end
 
@@ -776,16 +901,8 @@ function _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
     ye = yedges === nothing ? _bin_edges(y, yrange, yscale, nby; binsize=ybinsize, name=yname, verbose=verbose) :
                               collect(float.(yedges))
     nbx = length(xe) - 1; nby = length(ye) - 1
-    needmembers = cv !== nothing && cstat !== :mean
-    H = zeros(nbx, nby); CW = cv === nothing ? nothing : zeros(nbx, nby)
-    members = needmembers ? [Int[] for _ in 1:nbx*nby] : nothing
-    @inbounds for i in eachindex(x)
-        bx = _binindex(xe, x[i], nbx); by = _binindex(ye, y[i], nby)
-        (bx == 0 || by == 0) && continue
-        H[bx, by] += w[i]
-        cv === nothing || (CW[bx, by] += cv[i] * w[i])
-        needmembers && push!(members[(by-1)*nbx + bx], i)
-    end
+    bins = _row_bins((x, xe), (y, ye))
+    H = _bin_sums(i -> w[i], bins, (nbx, nby))
     # What IS `H`? Without this the caller cannot label a colour bar: with weight=:mass it is a
     # mass in `weight_unit` (:standard = code units), with weight=:none it is a cell count.
     extra = (weight = weight,
@@ -798,8 +915,9 @@ function _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
         normalize === :pdf && (extra = merge(extra, (pdf = frac ./ (diff(xe) * diff(ye)'),)))
     end
     cv === nothing && return merge((xedges=xe, yedges=ye, H=H), extra)
-    Cmean = fill(NaN, nbx, nby); nz = H .> 0; Cmean[nz] = CW[nz] ./ H[nz]
-    needmembers || return merge((xedges=xe, yedges=ye, H=H, mean=Cmean), extra)
+    Cmean = _bin_means(cv, w, bins, H)
+    cstat === :mean && return merge((xedges=xe, yedges=ye, H=H, mean=Cmean), extra)
+    members = _bin_members(bins, _bin_counts(bins, length(H)))
     qs = collect(float.(quantiles))
     cs = _cv_pack(_cv_stats(members, cv, w, vec(H), cstat, qs), cstat, qs, (nbx, nby))
     return merge((xedges=xe, yedges=ye, H=H, mean=Cmean), cs, extra)
@@ -1185,16 +1303,8 @@ function _phase3d(x, y, z, w, cv, nbx, nby, nbz, xrange, yrange, zrange, xscale,
     ze = zedges === nothing ? _bin_edges(z, zrange, zscale, nbz; binsize=zbinsize, name=zname, verbose=verbose) :
                               collect(float.(zedges))
     nbx = length(xe) - 1; nby = length(ye) - 1; nbz = length(ze) - 1
-    needmembers = cv !== nothing && cstat !== :mean      # 3-D member lists are memory-heavy → only when asked
-    H = zeros(nbx, nby, nbz); CW = cv === nothing ? nothing : zeros(nbx, nby, nbz)
-    members = needmembers ? [Int[] for _ in 1:nbx*nby*nbz] : nothing
-    @inbounds for i in eachindex(x)
-        bx = _binindex(xe, x[i], nbx); by = _binindex(ye, y[i], nby); bz = _binindex(ze, z[i], nbz)
-        (bx == 0 || by == 0 || bz == 0) && continue
-        H[bx, by, bz] += w[i]
-        cv === nothing || (CW[bx, by, bz] += cv[i] * w[i])
-        needmembers && push!(members[bx + (by-1)*nbx + (bz-1)*nbx*nby], i)   # column-major linear index
-    end
+    bins = _row_bins((x, xe), (y, ye), (z, ze))
+    H = _bin_sums(i -> w[i], bins, (nbx, nby, nbz))
     # What IS `H`? Without this the caller cannot label a colour bar: with weight=:mass it is a
     # mass in `weight_unit` (:standard = code units), with weight=:none it is a cell count.
     extra = (weight = weight,
@@ -1210,8 +1320,9 @@ function _phase3d(x, y, z, w, cv, nbx, nby, nbz, xrange, yrange, zrange, xscale,
         end
     end
     cv === nothing && return merge((xedges=xe, yedges=ye, zedges=ze, H=H), extra)
-    Cmean = fill(NaN, nbx, nby, nbz); nz = H .> 0; Cmean[nz] = CW[nz] ./ H[nz]
-    needmembers || return merge((xedges=xe, yedges=ye, zedges=ze, H=H, mean=Cmean), extra)
+    Cmean = _bin_means(cv, w, bins, H)
+    cstat === :mean && return merge((xedges=xe, yedges=ye, zedges=ze, H=H, mean=Cmean), extra)
+    members = _bin_members(bins, _bin_counts(bins, length(H)))   # memory-heavy in 3-D → only when asked
     qs = collect(float.(quantiles))
     cs = _cv_pack(_cv_stats(members, cv, w, vec(H), cstat, qs), cstat, qs, (nbx, nby, nbz))
     return merge((xedges=xe, yedges=ye, zedges=ze, H=H, mean=Cmean), cs, extra)
@@ -1243,6 +1354,8 @@ default; `:std`, `:median`, `:min`, `:max`, `:quantiles`, `:full` or a function 
 weights)`) adds per-bin statistics, and `quantiles` sets the levels returned with them.
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
 fractions of the box); when both are given, `center_unit` is used.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 """
 function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins=(50,50,50),
@@ -1259,15 +1372,11 @@ function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=no
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yvar, yunit, yscale)
     zbsz = _resolve_binsize(zbinsize, dataobject.info, zvar, zunit, zscale)
     nb = nbins isa Tuple ? (nbins[1], nbins[2], nbins[3]) : (nbins, nbins, nbins)
-    x = Float64.(getvar(dataobject, xvar, xunit, center=center, center_unit=cu))
-    y = Float64.(getvar(dataobject, yvar, yunit, center=center, center_unit=cu))
-    z = Float64.(getvar(dataobject, zvar, zunit, center=center, center_unit=cu))
-    w = _weights(dataobject, weight, length(x), weight_unit)
-    skip = check_mask(dataobject, mask, false)
-    sel = skip ? trues(length(x)) : collect(Bool.(mask))
-    x = x[sel]; y = y[sel]; z = z[sel]; w = w[sel]
-    cv = cvar === nothing ? nothing :
-         Float64.(getvar(dataobject, cvar, cunit, center=center, center_unit=cu))[sel]
+    rows = _chosen_rows(dataobject, mask)
+    quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
+    x, y, z = quantity(xvar, xunit), quantity(yvar, yunit), quantity(zvar, zunit)
+    w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
+    cv = cvar === nothing ? nothing : quantity(cvar, cunit)
     return _phase3d(x, y, z, w, cv, nb[1], nb[2], nb[3],
                     xrange, yrange, zrange, xscale, yscale, zscale; normalize=normalize,
                     xbinsize=xbsz, ybinsize=ybsz, zbinsize=zbsz, cstat=cstat, quantiles=quantiles,
