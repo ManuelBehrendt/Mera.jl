@@ -145,14 +145,14 @@ else
             @test length(gas_loaded.data) == length(gas_original.data)
 
             # Column names must match
-            cols_orig = propertynames(gas_original.data)
-            cols_load = propertynames(gas_loaded.data)
+            cols_orig = propertynames(gas_original.data.columns)
+            cols_load = propertynames(gas_loaded.data.columns)
             @test cols_orig == cols_load
 
             # Cell-by-cell comparison for every column
             for col in cols_orig
-                orig_vals = getproperty(gas_original.data, col)
-                load_vals = getproperty(gas_loaded.data, col)
+                orig_vals = getproperty(gas_original.data.columns, col)
+                load_vals = getproperty(gas_loaded.data.columns, col)
                 @test length(orig_vals) == length(load_vals)
                 if eltype(orig_vals) <: AbstractFloat
                     @test all(isapprox.(orig_vals, load_vals, rtol=1e-12))
@@ -206,9 +206,9 @@ else
             @test length(grav_loaded.data) == length(grav_original.data)
 
             # Column-by-column comparison
-            for col in propertynames(grav_original.data)
-                orig_vals = getproperty(grav_original.data, col)
-                load_vals = getproperty(grav_loaded.data, col)
+            for col in propertynames(grav_original.data.columns)
+                orig_vals = getproperty(grav_original.data.columns, col)
+                load_vals = getproperty(grav_loaded.data.columns, col)
                 if eltype(orig_vals) <: AbstractFloat
                     @test all(isapprox.(orig_vals, load_vals, rtol=1e-12))
                 elseif eltype(orig_vals) >: Missing
@@ -242,9 +242,9 @@ else
             @test clumps_loaded isa Mera.ClumpDataType
             @test length(clumps_loaded.data) == length(clumps_original.data)
 
-            for col in propertynames(clumps_original.data)
-                orig_vals = getproperty(clumps_original.data, col)
-                load_vals = getproperty(clumps_loaded.data, col)
+            for col in propertynames(clumps_original.data.columns)
+                orig_vals = getproperty(clumps_original.data.columns, col)
+                load_vals = getproperty(clumps_loaded.data.columns, col)
                 if eltype(orig_vals) <: AbstractFloat
                     @test all(isapprox.(orig_vals, load_vals, rtol=1e-12))
                 elseif eltype(orig_vals) >: Missing
@@ -279,9 +279,9 @@ else
             @test part_loaded isa Mera.PartDataType
             @test length(part_loaded.data) == length(part_original.data)
 
-            for col in propertynames(part_original.data)
-                orig_vals = getproperty(part_original.data, col)
-                load_vals = getproperty(part_loaded.data, col)
+            for col in propertynames(part_original.data.columns)
+                orig_vals = getproperty(part_original.data.columns, col)
+                load_vals = getproperty(part_loaded.data.columns, col)
                 if eltype(orig_vals) <: AbstractFloat
                     @test all(isapprox.(orig_vals, load_vals, rtol=1e-12))
                 elseif eltype(orig_vals) >: Missing
@@ -799,12 +799,12 @@ else
                     # --- Type + structure ---
                     @test loaded isa Mera.HydroDataType
                     @test length(loaded.data) == length(gas.data)
-                    @test propertynames(loaded.data) == propertynames(gas.data)
+                    @test propertynames(loaded.data.columns) == propertynames(gas.data.columns)
 
                     # --- Cell-by-cell comparison for every column ---
-                    for col in propertynames(gas.data)
-                        a = getproperty(gas.data,    col)
-                        b = getproperty(loaded.data, col)
+                    for col in propertynames(gas.data.columns)
+                        a = getproperty(gas.data.columns,    col)
+                        b = getproperty(loaded.data.columns, col)
                         @test length(a) == length(b)
                         if eltype(a) <: AbstractFloat
                             @test all(isapprox.(a, b, rtol=1e-12))
