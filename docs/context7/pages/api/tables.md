@@ -37,7 +37,7 @@ The module is not the package, it only has the same name. There are two reasons 
   of this version, too.
 - **Scripts.** The functions keep their names as well, so most scripts stay as they are, or change in one line.
 
-This is what it means for you:
+This is what it means for you (the times were measured on a laptop):
 
 | | up to version 1.13 | since version 1.14 |
 |---|---|---|
