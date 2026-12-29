@@ -83,8 +83,8 @@ range of functions was shaped by my own needs, by those of my students and by `y
 
 # Software design
 
-**Data table.** The current central design choice is to load an output into tables in memory (\autoref{fig:design}). Each table, built with IndexedTables.jl
-[@IndexedTables], has a row per leaf cell or particle and a column per quantity, and each cell is identified by its refinement level and
+**Data table.** The current central design choice is to load an output into tables in memory (\autoref{fig:design}). Each table, built with StructArrays.jl
+[@StructArrays], has a row per leaf cell or particle and a column per quantity, and each cell is identified by its refinement level and
 its integer position. Selections take a table and return one, cut in all columns alike, so the
 result is again a complete dataset. The price is memory. The 167 million cells of
 \autoref{fig:avalon} with five quantities take about 12 GB. The user limits this at loading time by
