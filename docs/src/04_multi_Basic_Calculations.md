@@ -1215,8 +1215,8 @@ radius = sqrt.(x.^2 .+ y.^2) .* info.scale.kpc
  20.049876962806174
 ```
 
-### Use IndexedTables Functions
-see <https://juliadb.juliadata.org/stable/>
+### Use the Functions for Tables
+see the [Tables API Reference](api/tables.md)
 
 ```julia
 using Mera.IndexedTables

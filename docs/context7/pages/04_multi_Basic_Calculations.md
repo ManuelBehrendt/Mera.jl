@@ -455,8 +455,8 @@ y = getvar(gas, :y, center=[:bc])
 radius = sqrt.(x.^2 .+ y.^2) .* info.scale.kpc
 ```
 
-### Use IndexedTables Functions
-see <https://juliadb.juliadata.org/stable/>
+### Use the Functions for Tables
+see the [Tables API Reference](api/tables.md)
 
 ```julia
 using Mera.IndexedTables
