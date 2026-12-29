@@ -88,7 +88,7 @@ println("box            : ", round(grav.boxlen * kpc, sigdigits=4),
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.0 | Julia 1.13.5 | 4 threads
+Mera v1.14.0 | Julia 1.13.5 | 4 threads
 gravity cells  : 4879946   columns: (:level, :cx, :cy, :cz, :epot, :ax, :ay, :az)
 gas cells      : 4879946
 box            : 48.0 kpc, centre [:bc] at (24, 24, 24) kpc
@@ -435,10 +435,10 @@ println("⟨epot⟩ over the ring   : ",
 ```
 
 ```
-ring volume            : 1713.24 kpc³
-analytic slab − band   : 1713.215 kpc³   dev = 0.00145 %
+ring volume            : 1713.216 kpc³
+analytic slab − band   : 1713.215 kpc³   dev = 1.91e-5 %
 identical to the operator form : true
-⟨epot⟩ over the ring   : -76837.5 (km/s)²
+⟨epot⟩ over the ring   : -76837.1 (km/s)²
 ```
 
 `@region` is only shorthand: it walks the block and injects `range_unit` and
