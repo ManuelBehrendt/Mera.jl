@@ -58,7 +58,7 @@ In the REPL, `using Mera` greets you with:
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.2` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -382,6 +382,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+[NOTICE.md](https://github.com/ManuelBehrendt/Mera.jl/blob/master/NOTICE.md) names the projects that parts of the code
+follow.
 
 
 Online with figures and output: https://manuelbehrendt.github.io/Mera.jl/stable/

@@ -60,6 +60,7 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 - **GLM.jl**: linear and generalised linear regression
 - **Measurements.jl**: carries an uncertainty through arithmetic
 - **DifferentialEquations.jl**: ODE and PDE solvers, for example orbit integration
+- **Flux.jl**: neural networks, for example to learn one quantity of a cell from others (needs Mera 1.14 or newer)
 
 ## Astronomy and cosmology
 

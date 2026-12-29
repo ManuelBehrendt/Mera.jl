@@ -113,7 +113,7 @@ writedlm("simulation_particles.dat", [header ; valsrray], "\t")
 viewheader("simulation_particles.dat", 5)
 ```
 
-## ASCII: Save IndexedTables Database into a CSV-File with FileIO
+## ASCII: Save a Table into a CSV-File with FileIO
 
 ```julia
 using FileIO

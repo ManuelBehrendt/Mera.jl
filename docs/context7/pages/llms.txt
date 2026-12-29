@@ -12,9 +12,9 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.13.2 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.14.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
-illustrations. Everything below holds for Mera 1.13. Versions before 1.8 have none of the region
+illustrations. Everything below holds for Mera 1.14. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
 marked (1.12), (1.12.1) or (1.13) that version.
@@ -178,7 +178,7 @@ physics. `getmask(gas, region)` tests cell centres only, so `msum(gas, mask=getm
 not the exact `msum(subregion(gas, reg))`.
 
 The table itself, `gas.data`, holds the stored columns in code units. Its functions come with
-`using Mera.IndexedTables`, never with `using IndexedTables` (1.14: Mera does not use that package any more):
+`using Mera.IndexedTables`, a part of Mera, never with `using IndexedTables` (a package, not used any more since 1.14):
 
     select(gas.data, :rho)                              # one column; (:level, :rho) gives a table
     filter(p -> p.rho > 1 && p.level == 10, gas.data)   # rows; gas.data[mask], sort(gas.data, :rho)

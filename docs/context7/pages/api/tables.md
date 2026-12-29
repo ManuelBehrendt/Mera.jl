@@ -24,10 +24,37 @@ from it. All packages that read tables through Tables.jl take `gas.data` directl
 
 DataFrames.jl has functions with the same names. If a script loads both, write `Mera.IndexedTables.select`.
 
-## Scripts and files from before version 1.14
+## Where these tables come from
 
-Up to version 1.13 the tables came from the package IndexedTables. The functions on this page do the same and have the
-same names. If you use Mera together with CairoMakie, they are much faster on tables with more than ten columns.
+They are a part of Mera, the module `Mera.IndexedTables`. Up to version 1.13 they came from the package
+[IndexedTables.jl](https://github.com/JuliaData/IndexedTables.jl). Its last version is from October 2023, and it works
+only with an old version of StructArrays.jl. Many other packages need a newer one, so Julia could install them beside
+Mera only in an old version, or not at all. That is why Mera now has tables of its own.
+
+The module is not the package, it only has the same name. There are two reasons to keep the name:
+
+- **Files.** A Mera file contains the name of the table type. With the same name, Mera 1.12 and 1.13 can open the files
+  of this version, too.
+- **Scripts.** The functions keep their names as well, so most scripts stay as they are, or change in one line.
+
+This is what it means for you:
+
+| | up to version 1.13 | since version 1.14 |
+|---|---|---|
+| Flux.jl beside Mera | cannot be installed | works |
+| Zygote.jl, DifferentialEquations.jl or GeoStats.jl beside Mera | only old versions | current versions |
+| Filter five million rows with more than ten columns, if CairoMakie is installed, too | 6 s | 0.02 s |
+| First `loaddata` of a session | 6 s | 2 s |
+| Group, join or reshape tables | functions of the package | with DataFrames.jl |
+| Tables larger than the memory | no | not yet |
+| Results, and the speed of Mera's other functions | | the same |
+
+The code is Mera's own. Its functions and stored fields are named after those of the package, which is under the MIT
+license, like Mera. [NOTICE.md](https://github.com/ManuelBehrendt/Mera.jl/blob/master/NOTICE.md) holds the text of this
+license. If something is wrong with a table, please [tell us](https://github.com/ManuelBehrendt/Mera.jl/issues), not the
+authors of the package.
+
+## Scripts and files from before version 1.14
 
 - A script with `using IndexedTables` needs `using Mera.IndexedTables` instead. If you have added the package only for
   Mera, remove it with `] rm IndexedTables`: it keeps StructArrays.jl, and with it many other packages, at old versions.
