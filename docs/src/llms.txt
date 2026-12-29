@@ -178,7 +178,7 @@ physics. `getmask(gas, region)` tests cell centres only, so `msum(gas, mask=getm
 not the exact `msum(subregion(gas, reg))`.
 
 The table itself, `gas.data`, holds the stored columns in code units. Its functions come with
-`using Mera.IndexedTables`, never with `using IndexedTables` (1.14: Mera does not use that package any more):
+`using Mera.IndexedTables`, a part of Mera, never with `using IndexedTables` (a package, not used any more since 1.14):
 
     select(gas.data, :rho)                              # one column; (:level, :rho) gives a table
     filter(p -> p.rho > 1 && p.level == 10, gas.data)   # rows; gas.data[mask], sort(gas.data, :rho)

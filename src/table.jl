@@ -1,11 +1,15 @@
+# The code is Mera's own. The names of the functions, types and stored fields, and some short methods, follow the
+# packages IndexedTables.jl and StructArrays.jl. Both are under the MIT license, their notices are in NOTICE.md.
+
 """
     Mera.IndexedTables
 
 The table behind `gas.data`: one vector per quantity, and the key, the columns by which the rows are sorted.
 
-Up to version 1.13 this table came from the package IndexedTables. The module has the same name, and its functions do
-the same, so scripts with `using Mera.IndexedTables` run as before. It holds what works on one table. To join tables
-or to group rows, hand the table to a package made for that, for example with `DataFrame(gas.data)`.
+This module is a part of Mera. Up to version 1.13 the table came from the package IndexedTables. The module has the
+same name, and its functions do the same, so scripts with `using Mera.IndexedTables` run as before. It holds what works
+on one table. To join tables or to group rows, hand the table to a package made for that, for example with
+`DataFrame(gas.data)`.
 """
 module IndexedTables
 
