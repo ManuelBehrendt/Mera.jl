@@ -360,8 +360,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 
 ### Saving and exporting
 - **`savedata` / `loaddata`**: compressed Mera files (LZ4), smaller and faster to read than raw
-  RAMSES. `convertdata` writes one straight from an output, `batch_convert_mera` brings a folder of
-  older Mera files up to date
+  RAMSES, whole or only the quantities you name. `convertdata` writes one straight from an output,
+  `batch_convert_mera` brings a folder of older Mera files up to date
 - **`savemap` / `loadmap`**: keep a finished projection, with its provenance, instead of recomputing
 - **`upgrade_merafile`**: bring a Mera file written by an older version up to date
 - **`export_vtk`**: write AMR cells / particles to VTK for ParaView/VisIt

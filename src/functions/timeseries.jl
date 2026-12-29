@@ -36,7 +36,8 @@ stays bounded, suited to a laptop with limited RAM. Loading respects
   raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect,
   a Mera file holds the cells it was saved with.
 - `loader = nothing` : custom `info -> data` to fully control loading (overrides
-  `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
+  `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`, or with
+  Mera files `loader = info -> loaddata(info.output, path, :hydro; vars=[:rho], verbose=false)`.
 - `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
 - `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader.
   Cutting the region is the main lever to reduce RAM per snapshot.

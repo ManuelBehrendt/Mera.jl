@@ -416,11 +416,15 @@ is where the physics is, so an analysis of a galaxy needs the levels that resolv
 Reading at a reduced `lmax` is for a quick look, or for regions that are genuinely coarse
 anyway, the low-density gas outside the galaxy in the run measured here.
 
-**RAMSES can read part of a box; a MERA file is read whole.** RAMSES output is
+**RAMSES can read part of a box; a MERA file gives all its cells.** RAMSES output is
 decomposed along a Hilbert curve, so asking `gethydro` for a subregion opens only the CPU
 files whose domains intersect it and never touches the rest. A MERA file holds one table:
-[`loaddata`](@ref) accepts `xrange` and friends, but it reads everything stored and then
+[`loaddata`](@ref) accepts `xrange` and friends, but it reads all the cells and then
 cuts in memory, and it has no `lmax` option.
+
+What `loaddata` can leave out are quantities. `loaddata(250, path, :hydro; vars=[:rho])` reads
+only the density and the positions of the cells. For 28 million cells with seven quantities,
+on a laptop, this takes 0.18 s instead of 0.45 s, and the table needs 1.1 GB instead of 2.5 GB.
 
 That sounds like a limitation, and it stops being one as soon as you stop thinking of a
 MERA file as a copy of the snapshot. **Make the file be the selection.** Use the RAMSES
@@ -440,7 +444,7 @@ gas = loaddata(250, "/scratch/merafiles", :hydro)
 
 The two properties now work together rather than against each other: the partial read
 keeps the one-off cost down, and the MERA file is small because it contains nothing you
-did not ask for. "Loaded whole" is exactly what you want when the whole file is your
+did not ask for. Reading all the cells is exactly what you want when the whole file is your
 region of interest.
 
 Nothing stops you keeping several of them, one per region, resolution or component, and
@@ -484,11 +488,11 @@ If you read the same data several times, or want it small and in one file, conve
 - Peak RSS and Julia live-heap deltas measure different things. RSS covers the whole
   process including the loaded dataset; the live-heap delta covers only what the
   operation itself adds. They are reported separately and never mixed.
-- A MERA file is read whole. `loaddata` takes a spatial range, but it reads the stored
-  table and then cuts, so a small subregion of a large MERA file costs what the whole
-  file costs. The practical answer is to save the selection as its own file rather than
-  to carve one out of a full-box file; reading part of a large MERA file directly is a
-  real gap.
+- `loaddata` always reads all the cells of a MERA file, of the quantities you ask for. It
+  takes a spatial range, but it cuts afterwards, so a small subregion of a large MERA file
+  costs what the whole box costs. The practical answer is to save the selection as its own
+  file rather than to carve one out of a full-box file; reading one region of a large MERA
+  file directly is a real gap.
 
 ## Next
 

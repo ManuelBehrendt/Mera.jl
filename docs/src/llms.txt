@@ -63,6 +63,7 @@ To keep loaded data for later work in Mera, save the object itself, not an expor
     savedata(gas, :write; path="mera_files/")       # output_00400.jld2, LZ4-compressed
     savedata(part, :append; path="mera_files/")     # a further data type into the same file
     gas = loaddata(400, "mera_files/", :hydro; xrange=[-10,10], center=[:bc], range_unit=:kpc)
+    gas = loaddata(400, "mera_files/", :hydro; vars=[:rho, :p])     # (1.15) reads only these and the positions
     viewdata(400, "mera_files/")                    # what the file holds, without loading it
     convertdata(400; datatypes=[:hydro, :particles], path="/path/to/sim", fpath="mera_files/")
 

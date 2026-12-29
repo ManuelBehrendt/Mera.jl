@@ -705,7 +705,7 @@ Snapshots are loaded **strictly one at a time** and released before the next, so
   * `datatype::Symbol = :hydro` : `:hydro`, `:gravity`, `:particles`, `:clumps`, or `:rt`.
   * `outputs = :all` : `:all`, a range (`1:10`), or an explicit vector of output numbers. Numbers not present on disk are skipped.
   * `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect, a Mera file holds the cells it was saved with.
-  * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
+  * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`, or with Mera files `loader = info -> loaddata(info.output, path, :hydro; vars=[:rho], verbose=false)`.
   * `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
   * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader. Cutting the region is the main lever to reduce RAM per snapshot.
   * `time_unit::Symbol = :Myr` : unit for the `time` column, physical by default (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological run also gets `redshift` and `aexp` columns automatically.
@@ -2826,7 +2826,7 @@ loaddata(output::Int, path::String; datatype, kwargs...)
 
 Load one data type from a Mera file written by [`savedata`](@ref).
 
-The stored table is read in full; a region given by the ranges is then cut out. Files written by any earlier Mera version can be read.
+With `vars` only the named quantities are read from the file, which takes less time and memory. A region given by the ranges is cut out afterwards. Files written by any earlier Mera version can be read, also in parts.
 
 **Arguments**
 
@@ -2838,6 +2838,7 @@ The stored table is read in full; a region given by the ranges is then cut out. 
 
 Selection:
 
+  * `vars::Vector{Symbol} = [:all]`: the quantities to load, by the names of their columns, e.g. `[:rho, :p]`. The result is the one that [`gethydro`](@ref), [`getparticles`](@ref) and the other readers give with the same `vars`: the positions come along, for particles also `:id`, `:family` and `:tag`. A quantity that [`getvar`](@ref) derives needs what it is made of, `:T` for example `:rho` and `:p`. A name that is not in the file is an error, which lists those that are.
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to keep, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
   * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
@@ -2860,6 +2861,11 @@ The stored object, e.g. a `HydroDataType` for `:hydro`, the same as the function
 
 ```julia
 julia> gas = loaddata(300, :hydro; path="mera_files/");
+
+julia> gas = loaddata(300, :hydro; path="mera_files/", vars=[:rho, :p]);   # two quantities only
+
+julia> propertynames(gas.data.columns)
+(:level, :cx, :cy, :cz, :rho, :p)
 
 julia> part = loaddata(300, "mera_files/", :particles; xrange=[-10, 10], yrange=[-10, 10],
                        zrange=[-2, 2], center=[:bc], range_unit=:kpc);

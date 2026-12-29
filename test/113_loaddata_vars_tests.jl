@@ -60,6 +60,9 @@
         end
         shown = capture_stdout(() -> loaddata(2, newdir, :hydro; vars=[:p]))
         @test occursin("Columns: level, cx, cy, cz, p\n", shown)
+        loader(info) = loaddata(info.output, newdir, :hydro; vars=[:p], verbose=false)       # as in the docstring
+        series = Mera.timeseries(newdir, gas -> length(cols(gas)); mera_files=true, loader, verbose=false)
+        @test only(Mera.IndexedTables.select(series, :value)) == 5
     end
 
     # what was computed from a file with chosen quantities is the same as from all of them
