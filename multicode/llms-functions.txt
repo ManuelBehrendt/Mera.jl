@@ -1,4 +1,4 @@
-# Mera.jl 1.13.2+multicode: every exported function, and the defaults of its keywords
+# Mera.jl 1.14.0+multicode: every exported function, and the defaults of its keywords
 
 Written by docs/function_index.jl from the source code. Look a function up here before you call it.
 An entry gives the calling forms with the keywords that must be given, what the function does, the
@@ -13,7 +13,7 @@ The full docstring is `?name` in Julia; the rules and the traps are in llms.txt.
   `max_threads=Threads.nthreads()` limits the threads, `mask` takes one Bool per row, `myargs` takes an
   `ArgumentsType` that bundles common keywords.
 
-After the functions come the quantities of `getvar`, those of `projection`, and the units.
+After the functions come those for tables, the quantities of `getvar`, those of `projection`, and the units.
 
 @apply table begin
   Apply several `@where` conditions to a raw table, one after the other.
@@ -997,6 +997,61 @@ writesimulationrecord(rec, file) -> String
 wstat(values::Vector{<:Real}, weight::Vector{<:Real}=[1.0]) -> WStatType
   Return summary statistics of `values`, optionally weighted.
   defaults: weight=[1.0]
+
+## The functions for tables such as gas.data, after `using Mera.IndexedTables`
+
+Mera.IndexedTables
+  The table behind `gas.data`: one vector per quantity, and the key, the columns by which the rows are sorted.
+colnames(t)
+  The names of the columns, a tuple.
+column(t, :rho)
+  One column, a vector.
+columns(t)                       # all columns, a named tuple of vectors
+columns(t, :rho)                 # one column
+columns(t, (:cx, :cy, :rho))     # several columns, a named tuple
+  The vectors in the table, not copies of them.
+filter(row -> row.rho > 1 && row.level == 8, t)
+filter(:rho => >(1), t)                       # looks at one column only
+filter((:rho => >(1), :level => ==(8)), t)    # one condition after the other
+  The rows for which the function gives `true`.
+insertcols(t, 2, :w => values)
+  The table with new columns, the first of them as column 2.
+map(row -> row.rho * 2, t; select=nothing)
+  A function of each row, or of what `select` says.
+ncols(t)
+  The number of columns.
+pkeynames(t)
+  The names of the columns by which the rows are sorted, a tuple.
+pkeys(t)
+  The key of each row; without a key it is the number of the row.
+reduce(max, t; select=:rho)
+reduce((min=min, max=max), t; select=:rho)    # several at once, a named tuple of the results
+  A function of two values, applied from row to row until one value is left.
+reindex(t, :rho)
+  The table sorted by other columns; they come first.
+rename(t, :rho => :density)
+  The table with other names for some columns.
+rows(t)                          # all rows, each a named tuple
+rows(t, (:cx, :cy))              # with these columns only
+  The rows as a vector.
+select(t, :rho)                  # one column, the vector in the table
+select(t, :rho => log10)         # a function of a column
+select(t, (:rho, :level) => p -> p.rho / 8^p.level)      # a function of several
+select(t, (:cx, :cy, :rho))      # a new table with these columns
+select(t, (:cx, :lg => :rho => log10))                   # one of them new, with the name lg
+select(t, Not(:rho))             # all columns but this one; `Not((:rho, :p))` for several
+select(t, r"^v")                 # the columns whose names fit, here vx, vy, vz
+  Columns from a table.
+sort(t, :rho; rev=false)
+sort(t, (:level, :rho))
+  The rows sorted by a column, or by several, the first one counting most.
+table(columns; pkey=(), presorted=false, copy=true)
+table(vectors...; names, pkey=(), presorted=false, copy=true)
+table(source; pkey=(), presorted=false, copy=false)
+  A table from a named tuple of vectors, from vectors and their `names`, or from another source: a vector of named tuples, one for each row, or all that Tables.jl can read, such as a data frame.
+transform(t, :mach => values)                 # a vector with one value for each row
+transform(t, :rho => :rho => log10, ...)      # what `select` takes for one column
+  The table with new columns, or with others in place of the old ones.
 
 ## The quantities of getvar, printed by getvar()
 
