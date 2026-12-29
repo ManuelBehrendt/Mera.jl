@@ -18,6 +18,7 @@
     "Means in projection, profile and phase are mass-weighted unless weighting or weight is given. :T and :nH assume X = 0.76 and a mean molecular weight of 1.32; state another one with setcomposition!(info; X_frac=0.711, mu=0.614).",
     "Regions are values built with the lowercase constructors sphere, cuboid, cylinder, sphericalshell and cylindricalshell. Combine them with ∩ ∪ \\ ! (ASCII: &, |, setdiff, !) and apply them with subregion(obj, region).",
     "Select by value with filterdata(obj, Above(:T, 1e4, unit=:K)); Below and InRange work the same way and combine with & | !.",
+    "The table gas.data holds the stored columns in code units. Its functions (select, filter, sort, transform) come with using Mera.IndexedTables, never with using IndexedTables, a package that Mera does not use any more since 1.14.",
     "In projection use pxsize=[value, :unit] rather than res. There :standard counts in code units, not in fractions of the box.",
     "savedata writes nothing without :write or :append. Reload with loaddata; for a folder of Mera files use infodata, not getinfo.",
     "Since 1.13 :etherm is the thermal energy p*V/(gamma-1), before it was p*V, and data_center without a unit counts in fractions of the box, before in code units. Trap 18 of llms.txt lists the numbers of 1.12.1 and older to compute again.",

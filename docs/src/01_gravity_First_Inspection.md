@@ -423,7 +423,7 @@ When dealing with tables containing many columns, only a summary view is typical
 Let's select specific columns to examine level-wise potential statistics:
 
 ```julia
-using Mera.IndexedTables # to import the IndexedTables package, which is a dependency of Mera
+using Mera.IndexedTables # the functions for tables, they come with Mera
 ```
 
 ```julia
@@ -474,8 +474,7 @@ The gravity data is stored in `grav.data` as an **IndexedTables** table (in code
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
-- IndexedTables.jl documentation
+- [Tables API Reference](api/tables.md)
 
 ### Understanding the Data Layout
 

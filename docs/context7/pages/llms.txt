@@ -177,6 +177,14 @@ Predicates: `Above`, `Below`, `InRange`, `Equals`, `IsFinite`, `AbovePercentile`
 physics. `getmask(gas, region)` tests cell centres only, so `msum(gas, mask=getmask(gas, reg))` is
 not the exact `msum(subregion(gas, reg))`.
 
+The table itself, `gas.data`, holds the stored columns in code units. Its functions come with
+`using Mera.IndexedTables`, never with `using IndexedTables` (1.14: Mera does not use that package any more):
+
+    select(gas.data, :rho)                              # one column; (:level, :rho) gives a table
+    filter(p -> p.rho > 1 && p.level == 10, gas.data)   # rows; gas.data[mask], sort(gas.data, :rho)
+    gas.data = transform(gas.data, :dust => dust)       # an own column, then getvar(gas, :dust) works
+    DataFrame(gas.data)                                 # to join or group rows (DataFrames.jl)
+
 ## Computing
 
     projection(gas, :sd, :Msol_pc2; pxsize=[50.0, :pc], center=[:bc])

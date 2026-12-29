@@ -95,6 +95,7 @@ Key files:
 | `110_si_cgs_units_tests.jl` | `:SI` and `:cgs` give what the names of their units give, in every function |
 | `30_doc_codeblocks.jl` | the `julia` blocks in `docs/src`: syntax, Mera's functions and keywords, the `using` lines they need |
 | `111_shown_text_tests.jl` | names, formulas and tables in the pages and help texts are shown as they are written |
+| `112_table_tests.jl` | the table behind `gas.data` gives what the package IndexedTables gave, on the screen and in files too |
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 

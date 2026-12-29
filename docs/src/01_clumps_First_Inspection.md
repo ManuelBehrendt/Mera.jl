@@ -447,8 +447,7 @@ The clump data is stored in `clumps.data` as an **IndexedTables** table (in code
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [JuliaDB API Reference](https://juliadb.juliadata.org/latest/)
-- IndexedTables.jl documentation
+- [Tables API Reference](api/tables.md)
 
 ### Understanding the Data Layout
 
