@@ -74,12 +74,12 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.2 | Julia 1.13.5 | 8 threads
+Mera v1.14.0 | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.13.2` line, and `MERA_QUIET=1`
+in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
@@ -418,6 +418,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+[NOTICE.md](https://github.com/ManuelBehrendt/Mera.jl/blob/master/NOTICE.md) names the projects that parts of the code
+follow.
 
 
 <!-- ===== where_to_start.md ===== -->
@@ -4996,6 +4999,19 @@ using Mera: timeseries
 In Julia 1.13 this also happens to a name that worked before the other package was loaded, for
 example when you run an earlier cell of a notebook again.
 
+## "Package IndexedTables not found in current path"
+
+Since version 1.14 the tables are a part of Mera. Write `using Mera.IndexedTables` instead of `using IndexedTables`:
+
+```julia
+using Mera, Mera.IndexedTables
+```
+
+Do not install the package IndexedTables, although Julia suggests it. Mera does not use it any more, and it keeps other
+packages at old versions. If it is installed already, remove it with `] rm IndexedTables`. With the package loaded, a
+call such as `select(gas.data, :rho)` stops with a `MethodError`, because it does not know Mera's tables.
+[Tables](api/tables.md#Where-these-tables-come-from) says what else has changed.
+
 ## ":kpcc is not a known unit"
 
 ```
@@ -5180,7 +5196,6 @@ reach it as `Mera.JLD2` and so on. To call it by its own name, add it to your pr
 
 - **CairoMakie.jl**: static 2D figures for papers and for the tutorials here
 - **DataFrames.jl**: tables with a pandas-like API, for the summary tables you build from results
-- **IndexedTables.jl** (in Mera): the table type behind `gas.data`, if you work on it directly
 - **Unitful.jl**: units on your own numbers, so a wrong conversion raises an error instead of
   returning a plausible value
 - **UnitfulAstro.jl**: pc, kpc, Msun, Myr and the other astronomical units, on top of Unitful
@@ -5220,6 +5235,7 @@ Mera returns quantities in the unit you ask for, so you only need Unitful for nu
 - **GLM.jl**: linear and generalised linear regression
 - **Measurements.jl**: carries an uncertainty through arithmetic
 - **DifferentialEquations.jl**: ODE and PDE solvers, for example orbit integration
+- **Flux.jl**: neural networks, for example to learn one quantity of a cell from others (needs Mera 1.14 or newer)
 
 ## Astronomy and cosmology
 
