@@ -222,7 +222,7 @@ x/kpc	y/kpc	z/kpc	mass/Msol
 -23.728634361690048	-1.2487757321941146	7.568145104292731	11357.466103037832
 ```
 
-## ASCII: Save IndexedTables Database into a CSV-File with FileIO
+## ASCII: Save a Table into a CSV-File with FileIO
 
 ```julia
 using FileIO

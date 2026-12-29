@@ -610,7 +610,7 @@ using Mera.IndexedTables      # the table verbs (transform, select, Not, columns
 
 # one value per cell, in the gas rest frame: :mach is velocity-derived, so it needs a frame
 mach = getvar(gas, :mach; vcenter=:auto)
-gas.data = transform(gas.data, :mach => mach)   # push it onto the table (IndexedTables)
+gas.data = transform(gas.data, :mach => mach)   # push it onto the table
 println("columns now: ", propertynames(Mera.columns(gas.data)))
 
 # it behaves like any other column from here on, and a stored column needs no frame
@@ -636,7 +636,7 @@ label from an external catalogue, the output of your own model.
 
 ## 9. Reference: the Raw Table Path
 
-Underneath, a Mera object holds an `IndexedTable`, and every filter above can be
+Underneath, a Mera object holds a [table](api/tables.md), and every filter above can be
 written directly against it. This is the older interface. It is still the right
 tool when you need a predicate that is not a value condition, one that mixes
 columns, or calls out to your own function, and it keeps existing scripts
@@ -647,7 +647,7 @@ hand, and the result is a *table*, not a Mera object.
 
 ```julia
 # ---- reading columns: three equivalent ways -------------------------------------------
-r1 = select(gas.data, :rho)                # IndexedTables
+r1 = select(gas.data, :rho)                # from the table
 r2 = getvar(gas, :rho)                     # Mera (same array, and unit-aware on request)
 vt = columns(gas.data, (:rho, :level))     # a NamedTuple of columns
 println("select == getvar : ", r1 == r2, "   columns() gives ", propertynames(vt))
@@ -838,7 +838,7 @@ fractions.
 - Value selection and geometric selection are **independent and commute**, and
   `filterdata` preserves a split region's `:fraction`, so a mass budget still
   closes when you mix them (§7).
-- The raw `IndexedTables` path is still there for predicates that are not value
+- The raw table path is still there for predicates that are not value
   conditions, at the price of code units and hand-built geometry (§9).
 
 **Continue with:**

@@ -19,7 +19,7 @@ This notebook provides a comprehensive introduction to loading and analyzing par
 - Understand particle families, properties, and data organization
 - Analyze particle distributions and statistics across AMR levels
 - Handle different particle variable types and unit conversions
-- Work with IndexedTables data structures for particle analysis
+- Work with the table that holds the particle data
 - Apply memory management best practices for large particle datasets
 
 ## Quick Reference: Essential Particle Functions
@@ -66,7 +66,7 @@ propertynames(info.part_info)                        # All particle info propert
 # On request: :cpu or :varn1, the number of the file
 ```
 
-### IndexedTables Operations
+### Table Operations
 ```julia
 # Work with particle data tables
 using Mera.IndexedTables
@@ -346,7 +346,7 @@ DataSetType
 
 ## Data Organization and Structure
 
-The particle data is stored in an **IndexedTables** table format, with user-selected variables and parameters organized into accessible fields. Let's explore the structure:
+The particle data is stored in a **table**, with user-selected variables and parameters organized into accessible fields. Let's explore the structure. The word `IndexedTables` in the first line of the output is the name of Mera's module for tables:
 
 ```julia
 viewfields(particles)
@@ -399,7 +399,7 @@ We'll cover two main types of analysis:
 
 - **Statistical Data Overview** - Computing basic statistical properties of particle variables, understanding particle family distributions, birth time ranges, mass distributions, and assessing data quality
 
-The following analysis will be stored in `amr_overview` as an **IndexedTables** table (in code units) for further calculations:
+The following analysis will be stored in `amr_overview` as a **table** (in code units) for further calculations:
 
 ```julia
 amr_overview = amroverview(particles)
@@ -466,7 +466,7 @@ Columns:
 23  birth_max   Any
 ```
 
-### Working with IndexedTables
+### Working with Tables
 
 When dealing with tables containing many columns, only a summary view is typically displayed. To access specific columns, use the `select()` function.
 
@@ -540,9 +540,9 @@ level  mass_min    mass_max    birth_min  birth_max
 
 Now let's examine the detailed structure of our particle data. Understanding this organization is crucial for effective data manipulation and analysis.
 
-### IndexedTables Storage Format
+### How the Data Is Stored
 
-The particle data is stored in `particles.data` as an **IndexedTables** table (in code units), which provides several key advantages:
+The particle data is stored in `particles.data` as a **table** (in code units), which provides several key advantages:
 
 - **Row-based organization**: Each row represents a single particle in the simulation
 - **Column-based access**: Each column represents a specific particle property
@@ -552,7 +552,7 @@ The particle data is stored in `particles.data` as an **IndexedTables** table (i
 
 For comprehensive information on working with this data structure:
 - Mera.jl documentation and tutorials
-- [Tables API Reference](api/tables.md)
+- [Tables API Reference](api/tables.md): all functions for tables, and where the tables come from
 
 ### Understanding the Data Layout
 
@@ -783,11 +783,11 @@ In this tutorial, you've mastered the fundamentals of working with particle data
 4. **Data Analysis**: Using `amroverview()` and `dataoverview()` for comprehensive particle analysis
 5. **Unit Handling**: Converting between code units and physical units for particle properties
 6. **Memory Management**: Monitoring and optimizing memory usage for large particle datasets
-7. **Data Manipulation**: Using IndexedTables operations for efficient particle data processing
+7. **Data Manipulation**: Using the functions for tables to process particle data efficiently
 
 ### Key Takeaways
 
-- Particle data is stored in IndexedTables format for efficient access and manipulation
+- Particle data is stored in a table for efficient access and manipulation
 - Particle positions (x, y, z) are critical for spatial relationships and should not be modified
 - Always be conscious of units - raw data is in code units
 - Memory management is crucial for large particle datasets
