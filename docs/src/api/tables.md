@@ -34,6 +34,8 @@ same names. If you use Mera together with CairoMakie, they are much faster on ta
 - Mera files stay readable in both directions. Mera 1.12 and 1.13 open the files of this version, and it opens theirs.
 - A file that you wrote yourself with JLD2 before version 1.14, with `@save` or `jldsave`, needs one more argument:
   `JLD2.load("my_file.jld2"; typemap=Mera._file_typemap)`.
+- An object that you stored with Julia's `serialize` before version 1.14 cannot be read. Read it with Mera 1.13 and store it
+  with `savedata`.
 
 ## Make a table
 
