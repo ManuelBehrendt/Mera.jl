@@ -166,13 +166,14 @@ function _called_names!(called, ex)
     return called
 end
 
-# the modules loaded with `using` or `import`; of `Mera.IndexedTables` the last part
+# the modules loaded with `using` or `import`; of `Mera.Dates` the last part. The functions for tables come from
+# `Mera.IndexedTables` only: the package IndexedTables does not know Mera's tables.
 function _loaded_modules!(loaded, ex)
     ex isa Expr || return loaded
     if ex.head in (:using, :import)
         for a in ex.args
             path = Meta.isexpr(a, :(:)) ? a.args[1] : a
-            Meta.isexpr(path, :.) && push!(loaded, last(path.args))
+            Meta.isexpr(path, :.) && path.args != [:IndexedTables] && push!(loaded, last(path.args))
         end
     end
     foreach(a -> _loaded_modules!(loaded, a), ex.args)
@@ -209,7 +210,8 @@ function _calls_from_nowhere(blocks)
         if isempty(homes)
             loaded ⊆ keys(_KNOWN_PACKAGES) && push!(wrong, "nobody defines $name")
         elseif isdisjoint(homes, loaded)
-            push!(wrong, "$name needs `using $(first(homes))`")
+            home = first(homes)
+            push!(wrong, "$name needs `using $(home === :IndexedTables ? "Mera.IndexedTables" : home)`")
         end
     end
     return wrong
@@ -221,7 +223,8 @@ end
         select(gas.data, :rho); mean(x); norm.(v); Mera.select(t, :a); sum(x) .+ 1
         apply(func, x; scale=1) = scale(func(x)); apply(value -> value(1), gas)
         """
-    @test _calls_from_nowhere([Meta.parseall(probe)]) == ["norm needs `using LinearAlgebra`", "select needs `using IndexedTables`"]
+    @test _calls_from_nowhere([Meta.parseall(probe)]) == ["norm needs `using LinearAlgebra`", "select needs `using Mera.IndexedTables`"]
+    @test _calls_from_nowhere([Meta.parseall("using IndexedTables; select(t, :rho)")]) == ["select needs `using Mera.IndexedTables`"]
     @test _calls_from_nowhere([Meta.parseall("heatmap(m)")]) == ["nobody defines heatmap"]
     @test isempty(_calls_from_nowhere([Meta.parseall("using CairoMakie; heatmap(m)")]))
 
