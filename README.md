@@ -175,8 +175,8 @@ GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
 - **Read a snapshot once, then re-read it fast.** Save it in Mera's own format and it comes back
   faster, on a single thread and from a much smaller file.
   [Benchmarks, and where they may not hold](https://manuelbehrendt.github.io/Mera.jl/stable/benchmarks/performance/)
-- **Use your cores without writing parallel code.** Start Julia with more threads, and reading, maps,
-  profiles, regions and selections use them. The guide says how, also in a notebook. It also shows
+- **Use your cores without writing parallel code.** Start Julia with more threads, and reading, quantities,
+  maps, profiles, regions and selections use them. The guide says how, also in a notebook. It also shows
   patterns for threading your own loops around Mera, and how to divide the threads between the two.
   [Multi-threading](https://manuelbehrendt.github.io/Mera.jl/stable/multi-threading/multi-threading_intro/)
 - **Choose cells by physics, not by position in a list.** Select on temperature, density or any
@@ -397,8 +397,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **`simulationrecord` / `datacite`**: describe a simulation (code, resolution,
   physics, input files) and turn it into DataCite metadata for a data repository
 - **Same thread count, same result** *(tested)*: every result repeats bit for bit; across thread
-  counts reads, selections, profiles and axis-aligned maps stay identical and the rest differs only
-  at round-off
+  counts reads, quantities, selections, profiles and axis-aligned maps stay identical and the rest
+  differs only at round-off
 
 ### While you work
 - **Threads** on reads, selections, profiles, off-axis projections and multi-quantity projections;
