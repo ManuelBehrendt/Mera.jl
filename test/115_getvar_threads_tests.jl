@@ -132,7 +132,7 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
         n = length(few.data)
         ask(few, [:t115_whole]; part_size=70)
         @test rows == [n]                                                    # one call with all rows
-        empty!(rows); Mera._with_threads(1, ask, few, [:t115_parts]; part_size=70)
+        empty!(rows); Mera.@with_threads 1 ask(few, [:t115_parts]; part_size=70)
         @test rows == [n; fill(70, 7); 10]                                   # a sample, here of all rows, then the parts
         # the object has the rows of `deps`, in every case
         field(:t115_object, (o, d) -> IndexedTables.select(o.data, :rho) .- d[:rho]; depends_on=[:rho], rowwise=true)
@@ -182,7 +182,7 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
         late = getvar(long, :rho)[2]                                         # not in the sample
         field(:t115_late, (o, d) -> map(x -> x == late ? throw(DomainError(x, "late")) : x, d[:rho]); depends_on=[:rho], rowwise=true)
         @test_throws DomainError getvar(long, :t115_late)
-        @test_throws DomainError Mera._with_threads(1, getvar, long, :t115_late)
+        @test_throws DomainError Mera.@with_threads 1 getvar(long, :t115_late)
         message(f) = try f(); "no error" catch e; sprint(showerror, e) end
         for (vars, kw) in (([:no_such_quantity], (;)), ([:metallicity], (;)), ([:rho], (mask=trues(5),)), ([:T], (unit=:km_s,)))
             @test message(() -> ask(gas, vars; kw..., part_size=50)) == message(() -> ask(gas, vars; kw...)) != "no error"
@@ -224,7 +224,7 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
         shares = zeros(Int, 3)
         Mera._each_in_tasks(k -> shares[k] = Mera._threads(), 1:3, 3)
         @test shares == [1, 1, 1] && Mera._threads() == Threads.nthreads()
-        @test Mera._with_threads(1, Mera._threads) == 1 && Mera._with_threads(10^6, Mera._threads) == Threads.nthreads()
+        @test Mera.@with_threads(1, Mera._threads()) == 1 && Mera.@with_threads(10^6, Mera._threads()) == Threads.nthreads()
     end
 
     foreach(delete_field, unique(added))

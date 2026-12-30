@@ -19,13 +19,22 @@ function _each_in_tasks(f, list, n_tasks::Integer)
     return nothing
 end
 
-# The threads that work may use here: all of them, or fewer inside `_with_threads`.
+# The threads that work may use here: all of them, or fewer inside `@with_threads`.
 _threads() = get(task_local_storage(), :mera_threads, Threads.nthreads())::Int
 
-# The result of f(args...; kwargs...), which uses no more than n threads: `max_threads` of a projection also holds for
-# the functions that the projection calls.
-_with_threads(n, f, args...; kwargs...) =
-    task_local_storage(() -> f(args...; kwargs...), :mera_threads, clamp(n, 1, _threads()))
+# Compute the expression, mostly one call, with no more than n threads: `max_threads` of a projection also holds for the
+# functions that the projection calls. A macro and not a function, which Julia would compile anew for each kind of call.
+macro with_threads(n, ex)
+    quote
+        allowed = _threads()
+        task_local_storage(:mera_threads, clamp($(esc(n)), 1, allowed))
+        try
+            $(esc(ex))
+        finally
+            task_local_storage(:mera_threads, allowed)
+        end
+    end
+end
 
 # Call f for every entry of the list, on all threads. An error in one of them is thrown as it is, as with one thread.
 function _on_threads(f, list)

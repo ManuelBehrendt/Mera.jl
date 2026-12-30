@@ -655,8 +655,8 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     if fov !== nothing
         # a mask applies to the object the caller holds, so filter first and cut the sphere out of
         # the filtered data; passing it to the inner call instead gives it the wrong length
-        premasked, inner_mask = _with_threads(max_threads, _fov_premask, dataobject, mask)
-        src, win, fov_code, rsel = _with_threads(max_threads, _fov_selection, premasked, fov, fov_unit, aperture, center)
+        premasked, inner_mask = @with_threads max_threads _fov_premask(dataobject, mask)
+        src, win, fov_code, rsel = @with_threads max_threads _fov_selection(premasked, fov, fov_unit, aperture, center)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
                                                     getunit(dataobject.info, :length, fov_unit))
@@ -768,7 +768,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     slab = _particle_slab(dataobject.info, thickness, thickness_unit, offset, offset_unit, range_unit)
     cut_center = _cut_center(dataobject.info, center, range_unit, ranges)
     if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
-        return _with_threads(max_threads, projection_offaxis_particles, dataobject, selected_vars, units, res, weighting,
+        return @with_threads max_threads projection_offaxis_particles(dataobject, selected_vars, units, res, weighting,
                              ranges, data_centerm, range_unit, mask,
                              los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, direction,
                              boxlen, dataobject.lmin, lmax, scale, ref_time, verbose, nlos, max_threads;
@@ -800,7 +800,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
         "axis-aligned path. Give a view (los=, inclination=, azimuth=, or direction=:faceon/:edgeon) " *
         "to get it."))
 
-    return _with_threads(max_threads, _particle_maps_along_axis, dataobject, selected_vars, units, res, lmax, direction,
+    return @with_threads max_threads _particle_maps_along_axis(dataobject, selected_vars, units, res, lmax, direction,
                          ranges, data_centerm, mask;
                          slab=slab, cut_center=cut_center, weighting=weighting, mode=mode, nlos=nlos,
                          sph_alpha=sph_alpha, sph_scale=sph_scale, sph_neighbours=sph_neighbours,
