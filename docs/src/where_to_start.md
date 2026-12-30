@@ -105,7 +105,7 @@ not how many pixels there are.
 | a movie | `getmovie`, `savemovie`, `rotation_sequence` | [Movies](movie.md), [Which tool?](projection_which_tool.md#A-movie) |
 | ages and redshifts on a cosmological run | `cosmic_time`, `lookback_time`, `iscosmological` | [Cosmological Runs](09_multi_Cosmology.md) |
 | magnetic fields, or radiative-transfer data | `getvar(gas, :bmag)`, `getrt` | [Magnetic Fields](magnetic_fields.md), [Radiative Transfer](10_multi_RadiativeTransfer.md) |
-| to use all my cores | start Julia with `-t 8`; `max_threads` where it matters | [Multi-Threading](multi-threading/multi-threading_intro.md) |
+| to use all my cores | start Julia with `-t 8`; `show_threading_info()`; `max_threads` where it matters | [Multi-Threading](multi-threading/multi-threading_intro.md) |
 | quieter output, or no progress bars | `output_mode(false)` | [Verbose & Progress Switches](verbose_progress_switches.md) |
 | to be told when a long run finishes | `notifyme`, `bell` | [Notifications](notifications/index.md) |
 

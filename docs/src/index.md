@@ -70,8 +70,8 @@ Mera v1.14.0 | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
-Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
+Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
+`show_threading_info()` says more, also about notebooks. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
 turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public

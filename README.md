@@ -175,9 +175,9 @@ GitHub Actions) and uploaded to Codecov; see [Testing](#testing) below and the
 - **Read a snapshot once, then re-read it fast.** Save it in Mera's own format and it comes back
   faster, on a single thread and from a much smaller file.
   [Benchmarks, and where they may not hold](https://manuelbehrendt.github.io/Mera.jl/stable/benchmarks/performance/)
-- **Use your cores without writing parallel code.** Reading and projection are threaded already.
-  Start Julia with more threads and Mera uses them. The guide also shows patterns for threading
-  your own loops around Mera, and how to divide the threads between the two.
+- **Use your cores without writing parallel code.** Start Julia with more threads, and reading, maps,
+  profiles, regions and selections use them. The guide says how, also in a notebook. It also shows
+  patterns for threading your own loops around Mera, and how to divide the threads between the two.
   [Multi-threading](https://manuelbehrendt.github.io/Mera.jl/stable/multi-threading/multi-threading_intro/)
 - **Choose cells by physics, not by position in a list.** Select on temperature, density or any
   quantity Mera can compute, and join the conditions with and, or and not.
@@ -445,8 +445,8 @@ Mera v1.14.0 | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
-Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
+Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
+`show_threading_info()` says more, also about notebooks. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
 turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
