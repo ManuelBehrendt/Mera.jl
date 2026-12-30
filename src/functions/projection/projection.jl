@@ -1034,8 +1034,8 @@ function rotation_sequence(dataobject, var, unit::Symbol=:standard; sweep::Symbo
     aperture in (:circle, :square) ||
         throw(ArgumentError("aperture must be :circle or :square, got :$aperture"))
     # one sphere and one frame for every angle
-    src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
-                                                         get(kwargs, :mask, [false]))
+    src, win, fov_code, half, inner_mask = _with_threads(max_threads, _orbit_source, dataobject, fov, fov_unit,
+                                                         aperture, center, get(kwargs, :mask, [false]))
     kw = Base.structdiff((; kwargs...), (; mask = 0))
     haskey(kwargs, :mask) && (kw = (; kw..., mask = inner_mask))
     maps = Vector{Any}(undef, length(angles))
