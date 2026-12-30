@@ -209,7 +209,7 @@ Start Julia with threads (`julia -t 8` or `JULIA_NUM_THREADS=8`) and Mera's heav
 `max_threads=` to throttle a single call. Three rules of thumb:
 
 - results **do not depend on the thread count**. Most are the same to the last digit; off-axis maps,
-  maps of particles and volume renderings differ by rounding, below 1e-14 of the value
+  maps of particles and volume renderings differ only by rounding
   ([the list](reproducibility.md#Threads));
 - **threading pays where there is something to divide**, and different paths divide different
   things. An axis-aligned `projection` splits the work **by variable**: internally it takes

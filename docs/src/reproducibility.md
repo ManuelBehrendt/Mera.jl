@@ -219,14 +219,16 @@ Measured at 1, 2, 4 and 8 threads, and checked by the test suite:
 | `subregion`, `shellregion`, `filterdata`, `getmask` | identical | identical |
 | `clumpfind` | identical | identical |
 | `repartition`, `writeramses`, `export_vtk` | identical | identical |
-| off-axis `projection`, particle `projection` | identical | round-off: below 10⁻¹⁴ relative, 5·10⁻¹² for a dispersion |
-| `volumerender` | identical | round-off: 10⁻¹⁷ in the colours |
+| off-axis `projection`, particle `projection` | identical | round-off: about 10⁻¹⁴ relative, more for a dispersion |
+| `volumerender` | identical | round-off: below 10⁻¹⁵ in the colours, which go from 0 to 1 |
 
 So a result repeats exactly when it is computed again with the same number of threads. The
 off-axis, particle and volume renderings split the cells into one chunk per thread and add the
 partial images; with a different thread count the additions happen in a different order, which
-moves the last bits. Every sidecar records the thread count (`julia_threads`), so the condition
-for an exact repeat is written down with the result.
+moves the last bits. A velocity dispersion is the difference of two close numbers, so it changes more
+where it is small: up to 3·10⁻⁹ of its value in a galaxy with 7 million cells. Every sidecar records
+the thread count (`julia_threads`), so the condition for an exact repeat is written down with the
+result.
 
 ## Checking Mera itself
 

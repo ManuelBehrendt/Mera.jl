@@ -6,8 +6,8 @@
 #     "Julia with other numbers of threads" shows it: thread_calls.jl gives the same with one thread and with many;
 #   - off-axis and particle projections and volumerender split the data into one chunk per thread
 #     and add the partial maps, so the order of that sum depends on the thread count. They agree
-#     to round-off: below 1e-14 relative for densities and temperatures, 5e-12 for a dispersion
-#     (a difference of two close numbers), 1e-17 absolute for volume-rendered colours.
+#     to round-off: about 1e-14 relative for densities and temperatures, more for a dispersion where it is
+#     small (a difference of two close numbers), below 1e-15 absolute for volume-rendered colours.
 # A change that breaks one of these is a real change in what users can repeat.
 
 const _NT = min(Threads.nthreads(), 8)

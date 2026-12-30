@@ -186,9 +186,10 @@ writer. Two rules make it so:
 Three kinds of maps are the same only up to rounding: off-axis maps, maps of particles with
 `:mass`, `:volume` or `:sph`, and `volumerender`. There each thread adds a part of the data to a
 map of its own, and these maps are added at the end. The order of the additions then depends on the
-number of threads, and so do the last digits: less than 1e-14 of the value for a density or a
-temperature, 5e-12 for a velocity dispersion. With the same number of threads the result is the same
-every time, and with `max_threads=1` it does not matter how many threads Julia was started with.
+number of threads, and so do the last digits: about 1e-14 of the value for a density or a temperature.
+A velocity dispersion is the difference of two close numbers, so it changes more where it is small:
+up to 3e-9 of its value in a galaxy with 7 million cells. With the same number of threads the result is
+the same every time, and with `max_threads=1` it does not matter how many threads Julia was started with.
 
 Both kinds are tested. [Test 90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl)
 runs the functions of the first kind in Julia with one thread and with five, and compares the
