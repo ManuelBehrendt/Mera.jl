@@ -451,6 +451,7 @@ raises a question.
 | read stars, dark matter, gravity, clumps, sinks or radiative transfer | `getparticles`, `getgravity`, `getclumps`, `getsinks`, `getrt` | [Particles](01_particles_First_Inspection.md), [Gravity](01_gravity_First_Inspection.md) |
 | read everything the snapshot holds, in one call | `loadall` | [Pipelines](pipelines.md) |
 | read only part of the box | `xrange`, `yrange`, `zrange` with `center=[:bc]`, `range_unit=:kpc` | [Load by Selection](02_hydro_Load_Selections.md) |
+| read only some of the quantities | `gethydro(info, [:rho, :p])`, `loaddata(...; vars=[:rho, :p])` | [Load by Selection](02_hydro_Load_Selections.md) |
 | stop waiting for the same read every time | `savedata`, `loaddata`, `convertdata` | [Mera Files](07_multi_Mera_Files.md), [Converter](07_1_multi_Mera_Files_Converter.md) |
 | restart RAMSES on a different number of CPUs | `repartition`, then `compareramses` to check; `writeramses` from Mera data or a mera file | [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md) |
 | practise on data with a known answer | `download_testdata` (fifteen small RAMSES runs) | [The Test Simulations](test_simulations.md) |
@@ -4489,6 +4490,7 @@ Measured at 1, 2, 4 and 8 threads, and checked by the test suite:
 |:--|:--|:--|
 | reading: `gethydro`, `getparticles`, ... | identical | identical |
 | axis-aligned hydro `projection` | identical | identical |
+| `profile`, `phase`, `profile3d` | identical | identical |
 | `clumpfind` | identical | identical |
 | off-axis `projection`, particle `projection` | identical | round-off: below 10⁻¹⁴ relative, 5·10⁻¹² for a dispersion |
 | `volumerender` | identical | round-off: 10⁻¹⁷ in the colours |
@@ -5723,6 +5725,20 @@ RAMSES halo or a GADGET galaxy. (Athena++/FLASH particle reading is not yet wire
 [`getmovie`](@ref)/[`savemovie`](@ref) discover the output numbers in a directory per format
 (`*.NNNNN.athdf`, `*_hdf5_plt_cnt_NNNN`, PLUTO's `dbl.out`, …) and iterate them through the generic
 loader, so a time-series or movie reduction runs the same call on every supported code.
+
+**Mera files** are code-blind too: [`savedata`](@ref) stores what a reader returned, and
+[`loaddata`](@ref) brings it back, whole or in part. This also helps where a reader cannot choose:
+those of PLUTO, Chombo, Athena++ and FLASH load every column of the output. Save the object once,
+then read only what the next step needs:
+
+```julia
+savedata(gas, :write; path="mera_files/")
+gas = loaddata(info.output, "mera_files/", :hydro; vars=[:rho, :p])   # two columns and the positions
+```
+
+For a map of GADGET, GIZMO or AREPO gas, name `:hsml` or `:volume` as well. With one of them
+[`projection`](@ref) smooths the gas over the size of its cells, without it every cell counts as a
+point.
 
 ## Testing it on your own simulation
 

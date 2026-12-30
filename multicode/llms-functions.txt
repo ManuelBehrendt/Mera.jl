@@ -574,7 +574,7 @@ loadall(path, output) -> NamedTuple
   more keywords: ?loadall
 loaddata(output::Int, datatype::Symbol) | loaddata(output::Int, path::String, datatype::Symbol) | loaddata(output::Int; datatype) | loaddata(output::Int, path::String; datatype)
   Load one data type from a Mera file written by `savedata`.
-  defaults: path="./", fname="output_", center=[0.0, 0.0, 0.0], range_unit=:standard, regenerate_scales=true
+  defaults: path="./", fname="output_", vars=[:all], center=[0.0, 0.0, 0.0], range_unit=:standard, regenerate_scales=true
   optional: xrange, yrange, zrange
 loadmap(filename) -> DataMapsType
   Load a projection result saved with `savemap` from a JLD2 file (the `.jld2` extension is added if missing).
