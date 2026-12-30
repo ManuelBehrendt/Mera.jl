@@ -69,10 +69,10 @@ end
     text = capture_stdout(show_threading_info)
     takes_limit(f) = any(m -> :max_threads in Base.kwarg_decl(m), methods(f))
     for f in (gethydro, getgravity, getparticles, getrt, projection, volumerender, clumpfind)
-        @test takes_limit(f)                                            # "the readers, projection, volumerender and clumpfind"
+        @test occursin(string(nameof(f)), text) && takes_limit(f)
     end
     for f in (profile, phase, profile3d, subregion, shellregion, getmask, filterdata)
-        @test occursin(string(nameof(f)), text) && !takes_limit(f)      # "they use all threads by themselves"
+        @test occursin(string(nameof(f)), text) && !takes_limit(f)
     end
 end
 

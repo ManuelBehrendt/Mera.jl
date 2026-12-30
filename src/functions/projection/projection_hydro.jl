@@ -2233,8 +2233,8 @@ function show_threading_info()
     println("  projection of particles               the particles or the pixels")
     println("  volumerender, clumpfind               the cells, the clumps")
     println()
-    println("All of them use every thread by themselves. max_threads=N limits a single call of gethydro,")
-    println("getgravity, getparticles, getrt, projection, volumerender and clumpfind. Reading gains until")
-    println("the disk is busy, and every thread needs its own buffers: measure with run_reading_benchmark.")
+    println("No keyword is needed for this. max_threads=N limits a single call of gethydro, getgravity,")
+    println("getparticles, getrt, projection, volumerender and clumpfind. Reading gains until the disk")
+    println("is busy, and every thread needs its own buffers: measure with run_reading_benchmark.")
     return nothing
 end
