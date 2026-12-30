@@ -286,7 +286,9 @@ end
     for _ in 1:50
         i = Mera.InfoType()
         @test i.namelist === false && i.rt === false && i.sinks === false && i.hydro === false
-        @test i.ncpu == 0 && i.levelmax == 0 && i.boxlen == 0.0 && i.gamma == 0.0
+        @test i.ncpu == 0 && i.levelmax == 0 && i.boxlen == 0.0 && i.gamma == 0.0 && i.mtime == i.ctime == Mera.DateTime(0)
         @test !isdefined(i, :path)                          # references are still filled by the readers
+        parts = (Mera.GridInfoType(), Mera.PartInfoType(), Mera.DescriptorType())
+        @test all(iszero(getfield(x, f)) for x in parts for (f, T) in zip(fieldnames(typeof(x)), fieldtypes(typeof(x))) if T <: Number)
     end
 end

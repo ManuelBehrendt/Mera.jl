@@ -678,7 +678,7 @@ mutable struct GridInfoType
     # precision, :dtold/:dtnew per level, :nstep, :einit, :mass_tot_0, …). Needed to write a
     # restartable RAMSES output from Mera data. Empty for mera files saved before this field existed.
     amr_header::Dict{Symbol,Any}
-    GridInfoType() = (g = new(); g.amr_header = Dict{Symbol,Any}(); g)
+    GridInfoType() = (g = _zero_plain_fields!(new()); g.amr_header = Dict{Symbol,Any}(); g)
 end
 
 """
@@ -703,7 +703,7 @@ mutable struct PartInfoType
     star_tracer::Int
     other_tracer2::Int
     gas_tracer::Int
-    PartInfoType() = new()
+    PartInfoType() = _zero_plain_fields!(new())
 end
 
 """
@@ -754,7 +754,7 @@ mutable struct DescriptorType
     usesinks::Bool
     sinksfile::Bool
 
-    DescriptorType() = new()
+    DescriptorType() = _zero_plain_fields!(new())
 end
 
 
@@ -838,12 +838,13 @@ mutable struct InfoType
     InfoType() = _zero_plain_fields!(new())
 end
 
-# `new()` leaves the plain fields (Bool, Int, Float64) holding whatever was in memory, and they
+# `new()` leaves the plain fields (Bool, Int, Float64, DateTime) holding whatever was in memory, and they
 # count as defined, so nothing fills them later. A reader that never sets one, as the readers of
-# other codes do for `namelist` or `rt`, then hands on a random value. Start them at false and zero.
+# other codes do for `namelist` or `rt`, then hands on a random value. Start them at false, zero and the year 0.
 function _zero_plain_fields!(x)
     for (f, T) in zip(fieldnames(typeof(x)), fieldtypes(typeof(x)))
         T <: Union{Bool,Integer,AbstractFloat} && isbitstype(T) && setfield!(x, f, zero(T))
+        T === DateTime && setfield!(x, f, DateTime(0))
     end
     return x
 end
