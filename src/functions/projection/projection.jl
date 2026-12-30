@@ -866,11 +866,7 @@ function _fov_premask(dataobject, mask)
     data = dataobject.data
     length(mask) == length(data) || throw(ArgumentError(
         "mask length $(length(mask)) does not match the object's $(length(data)) rows"))
-    m = collect(Bool.(mask))
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(c -> c[m], cols);
-                                  pkey = collect(IndexedTables.pkeynames(data)))
-    return _copy_with_data(dataobject, newdata), [false]
+    return _copy_with_data(dataobject, data[Bool.(mask)]), [false]
 end
 
 """
