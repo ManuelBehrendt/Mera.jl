@@ -211,7 +211,7 @@ proj = projection(gas, [:sd, :T, :vx, :vy])    # one pass, and four threads' wor
 
 ## Profiles and phase diagrams: every thread helps
 
-| call | Mera 1.14 | now, 1 thread | 2 | 4 | 8 |
+| call | Mera 1.14 | 1.15, 1 thread | 2 threads | 4 | 8 |
 |---|---:|---:|---:|---:|---:|
 | `phase(gas, :rho, :T)`, both axes `:log` | 3.62 s | 0.63 s | 0.38 s | 0.24 s | **0.17 s** |
 | the same with `:vx` and `cstat=:full` | 8.50 s | 2.00 s | 1.19 s | 0.75 s | **0.54 s** |
@@ -236,7 +236,7 @@ values, and there every thread can sort another bin.
 
 ## Regions and selections: every thread helps
 
-| call | Mera 1.14 | now, 1 thread | 2 | 4 |
+| call | Mera 1.14 | 1.15, 1 thread | 2 threads | 4 |
 |---|---:|---:|---:|---:|
 | `subregion(gas, sphere(10))` | 0.44 s | 0.39 s | 0.22 s | **0.12 s** |
 | the same with `split=false`, whole cells | 0.27 s | 0.15 s | 0.09 s | **0.06 s** |
