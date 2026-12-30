@@ -1873,6 +1873,11 @@ The round trip loses nothing, and everything on this page (regions, algebra, bud
 works on the reloaded object. On very large data, release each working object when you are done
 with it (`obj = nothing; GC.gc()`) and keep only one in memory at a time.
 
+**Give Julia threads.** All cuts on this page share their work among all threads of Julia. Start it
+with `julia -t 8`, or give the notebook
+[a kernel with more threads](multi-threading/multi-threading_intro.md#In-a-notebook-and-in-VS-Code).
+The result stays the same.
+
 ## Which mode when
 
 - **Exploring?** Classic whole-cell cuts (`cell=true`) are the cheapest and show *all* gas near

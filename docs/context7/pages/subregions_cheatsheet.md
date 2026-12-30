@@ -9,7 +9,9 @@ Everything `subregion` and `shellregion` can do, on one page. The
 | `shellregion` | a hollow shell: spherical, or cylindrical (a ring of finite height) |
 
 Works the same on hydro, gravity and RT data. Particles, clumps and sinks are points; the rows
-below say where that changes something.
+below say where that changes something. Large data is cut faster with more
+[threads](multi-threading/multi-threading_intro.md): start Julia with `julia -t 8`. The result is the
+same with any number of them.
 
 ## Two ways to write a region
 

@@ -566,6 +566,12 @@ count and mass. One line, and it catches an inverted comparison immediately.
 study; `getmask` when you want a statistic of the whole restricted to a part, or
 several subsets of one object without copying.
 
+**Give Julia threads.** `filterdata` copies the chosen cells on all threads, and
+`getmask` tests the cells against a region on all of them. Start Julia with
+`julia -t 8`, or give the notebook
+[a kernel with more threads](multi-threading/multi-threading_intro.md#In-a-notebook-and-in-VS-Code).
+The selection stays the same.
+
 **Percentiles when the scale is unknown.** `AbovePercentile(:rho, 99)` ports
 between simulations; `Above(:rho, 1e3, unit=:nH)` does not, unless you mean it
 absolutely.

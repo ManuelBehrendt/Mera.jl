@@ -236,7 +236,9 @@ julia -t 8
 export JULIA_NUM_THREADS=8
 ```
 
-See [Multi-Threading](multi-threading/multi-threading_intro.md). Note that more threads is
+A notebook needs a kernel with more threads, and VS Code has a setting of its own: see
+[In a notebook and in VS Code](multi-threading/multi-threading_intro.md#In-a-notebook-and-in-VS-Code).
+Note that more threads is
 not automatically faster, a single light projection is serial-fraction dominated and stays
 flat; the measured numbers are in
 [Performance](benchmarks/performance.md).

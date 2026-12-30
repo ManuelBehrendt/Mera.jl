@@ -26,7 +26,7 @@ See [Periodic Boxes](../periodic_boxes.md) for what else needs care on a wrappin
 ### Performance & Threading Functions
 
 - [`benchmark_projection_hydro`](@ref): Benchmark projection performance for hydro data
-- [`show_threading_info`](@ref): Display threading information and capabilities
+- [`show_threading_info`](@ref): How many threads Julia has, how to get more, and what uses them
 
 ## Data Type Support
 

@@ -8,6 +8,11 @@ Two routes exist. [`getmask`](@ref) returns a boolean array you pass to other fu
 from [`FilterCondition`](@ref) values such as [`Above`](@ref) and [`InRange`](@ref), and
 combine with `&`, `|` and `!`.
 
+Both use all threads of Julia: `getmask` with a region to test the cells or particles, `filterdata` to
+copy the chosen ones. The result is the same with any number of threads.
+[Multi-Threading](../multi-threading/multi-threading_intro.md) says how to start Julia with more, also in
+a notebook.
+
 ## Value-space selection
 
 ```@docs; canonical=false

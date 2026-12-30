@@ -26,6 +26,10 @@ the keyword is accepted and ignored.
 symbols shown here (`:sphere`, `:cylinder`, `:cuboid`) keep the whole-or-nothing rule. See
 **What the fraction is applied to** below.
 
+Both share their work among all threads of Julia, and the result is the same with any number of threads.
+[Multi-Threading](../multi-threading/multi-threading_intro.md) says how to start Julia with more, also in
+a notebook.
+
 ### What the fraction is applied to
 
 Only quantities that measure **how much** there is in a cell are scaled by the fraction: mass,

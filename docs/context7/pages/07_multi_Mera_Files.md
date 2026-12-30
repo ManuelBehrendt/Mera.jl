@@ -23,6 +23,9 @@ loaddata(output_num, "jld2_path", :hydro)
 loaddata(output_num, "jld2_path", :particles)
 loaddata(output_num, "jld2_path", :gravity)
 
+# Load only some quantities, the positions always come along
+loaddata(output_num, "jld2_path", :hydro; vars=[:rho, :p])
+
 # Load with spatial selection
 loaddata(output_num, "jld2_path", :hydro,
          xrange=[-10,10], yrange=[-10,10], zrange=[-2,2],
@@ -142,6 +145,31 @@ part = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :particles);
 typeof(part)
 ```
 
+### Some Quantities Only
+Name the quantities that you need, and `loaddata` reads only these, as `gethydro` and `getparticles` do.
+The positions of the cells always come along. This takes less time and less memory: the density alone
+needs 1.1 GB here, all quantities together need 2.3 GB.
+
+```julia
+gas_rho = loaddata(300, "$MERA_EXAMPLES/MERA-FILES/JLD2_files/", :hydro; vars=[:rho]);
+```
+
+The table holds the density and the positions, nothing else:
+
+```julia
+propertynames(gas_rho.data.columns)
+```
+
+Whatever Mera computes from these columns works as before, for example the mass, a region or a map of
+the surface density:
+
+```julia
+msum(gas_rho, :Msol)
+```
+
+The temperature is made of the density and the pressure, so it needs `vars=[:rho, :p]`. A name that is
+not in the file gives an error, which lists the names that are.
+
 ### Data Range
 Complete data is loaded, and the selected subregion is returned:
 
@@ -184,9 +212,10 @@ cvd["TimerOutputs"]["writing"]
 ```
 
 !!! note
-    Compare these times with the reading times above. Here the gas comes from the Mera file about four times
-    faster than from the RAMSES output, and the particles about ten times faster. All files were already in
-    the memory of the system. From a slow disk, the smaller size of the Mera file counts as well.
+    Compare these times with the reading times above. In this run the RAMSES files came from an external disk, which
+    took most of the time, and the new Mera file was still in the memory of the system. With all files in memory, the
+    gas comes from the Mera file about five times faster than from the RAMSES output, 0.5 instead of 2.6 seconds, and
+    the particles about ten times faster. From a disk, the smaller size of the Mera file counts as well.
 
 #### Used Memory
 
