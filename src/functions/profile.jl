@@ -325,7 +325,7 @@ end
 # Bootstrap confidence interval (+ bootstrap SE) for a weighted statistic θ=θfun(y,w) over one bin.
 # `method` ∈ (:percentile, :basic, :bca). Resamples (y,w) pairs uniformly with replacement `nboot`
 # times. NOTE: cost is O(nboot·N) per bin (and :bca adds an O(N²) jackknife), intended for modest
-# per-bin counts; for very populous bins the analytic `sem` is already accurate.
+# per-bin counts.
 function _bootstrap_ci(y::Vector{Float64}, w::Vector{Float64}, θfun, θhat::Float64,
                        nboot::Int, level::Float64, method::Symbol, rng)
     n = length(y); n < 2 && return (NaN, NaN, NaN)
@@ -463,6 +463,115 @@ function _reduce_one(members, nb::Int, y, w, sumw, sumw2, qs, statistic;
     return base
 end
 
+# ---- the error of a mean, from parts of the region ----
+# Neighbouring cells hold almost the same gas, so a bin has far fewer independent measurements than cells. std/√neff also
+# takes the weight as unrelated to the value, which a temperature by mass is not: hot gas is thin. Large parts of the
+# region are nearly independent of each other. How much the mean of a bin changes when one part is left out gives an
+# error that needs neither assumption.
+
+# How the region is divided: the number of parts along each axis, and where the rows are.
+struct _Parts{N,P,H}
+    number::NTuple{N,Int}
+    position::P                     # position(axis): the place of every row on this axis
+    half_size::H                    # half_size(i): from the middle of row i, a cell or a pixel, to its side
+end
+
+const _MIN_PARTS = 4                # a bin along an axis of the box lies in 4 of 2 x 2 x 2 parts
+const _MAX_PARTS = 10^6
+
+# the keyword `parts` as one number for each axis, or `nothing` where it is switched off
+function _parts_per_axis(parts, naxes::Int, yvar)
+    parts == 0 && return nothing
+    yvar === nothing && throw(ArgumentError(
+        "parts=$parts gives the error of a mean, so it needs a yvar, e.g. profile(gas, :r_sphere, :rho; parts=2)"))
+    number = parts isa Integer ? ntuple(_ -> parts, naxes) : parts
+    number isa Union{Tuple,AbstractVector} && length(number) == naxes && all(n -> n isa Integer && n > 0, number) ||
+        throw(ArgumentError("parts=$(repr(parts)): give one whole number for all axes, e.g. parts=2, or one for each " *
+                            "of the $naxes axes, e.g. parts=$(naxes == 3 ? "(4, 4, 1)" : "(4, 2)")"))
+    prod(number) == 1 && throw(ArgumentError(
+        "parts=$parts leaves the region in one piece, which gives no error. Use parts=2 or more, or parts=0 for none"))
+    prod(float, number) > _MAX_PARTS && throw(ArgumentError(
+        "parts=$parts makes more than a million parts. The error from parts as small as cells is far too small"))
+    return Tuple(Int.(number))
+end
+
+# the parts of the chosen rows of the data
+function _parts_of_data(dataobject, number, rows)
+    position(axis) = _binned_values(getvar(dataobject, (:x, :y, :z)[axis]), rows)
+    dataobject isa _CellData || return _Parts(number, position, _ -> 0.0)      # particles and clumps are points
+    size = _binned_values(getvar(dataobject, :cellsize), rows)
+    return _Parts(number, position, i -> size[i] / 2)
+end
+
+# the parts of the chosen pixels of a map, with lengths in pixels
+function _parts_of_map(A, number, chosen)
+    pixels = CartesianIndices(A)
+    return _Parts(number, axis -> Float64[pixels[i][axis] for i in findall(chosen)], _ -> 0.5)
+end
+
+# the smallest and the largest place that the rows of all bins reach on one axis, (Inf, -Inf) if no row has a place
+function _extent(position, half_size::F, bins) where F
+    ends = _map_parts(length(bins)) do rows
+        lo, hi = Inf, -Inf
+        @inbounds for i in rows
+            bins[i] != 0 && isfinite(position[i]) || continue
+            lo, hi = min(lo, position[i] - half_size(i)), max(hi, position[i] + half_size(i))
+        end
+        (lo, hi)
+    end
+    return minimum(first, ends), maximum(last, ends)
+end
+
+# The number of the part that each row lies in. What is divided is the extent of the rows that count in a bin. A cell
+# belongs to the part that holds its middle. A row without a place gets 0.
+function _part_of_rows(parts::_Parts, bins)
+    part = ones(Int32, length(bins))
+    stride = 1
+    for (axis, n) in enumerate(parts.number)
+        n == 1 && continue
+        position = parts.position(axis)
+        lo, hi = _extent(position, parts.half_size, bins)
+        lo <= hi || return fill!(part, 0)
+        planes = collect(range(lo, hi, length=n + 1))
+        planes[1], planes[end] = lo, hi                                # not rounded: every row lies between them
+        _add_axis!(part, position, _with_spacing(planes), n, stride)
+        stride *= n
+    end
+    return part
+end
+
+# `mean_err` and `nparts` of every bin
+function _errors_from_parts(members, parts::_Parts, part, y, w)
+    err, used = fill(NaN, length(members)), zeros(Int, length(members))
+    _each_bin(members) do b, rows
+        W, S = zeros(prod(parts.number)), zeros(prod(parts.number))    # of each part: the sums of w and of w*y
+        @inbounds for i in rows
+            j = part[i]
+            j == 0 && continue
+            W[j] += w[i]
+            S[j] += w[i] * y[i]
+        end
+        used[b] = count(>(0), W)
+        used[b] >= _MIN_PARTS && all(>=(0), W) && (err[b] = _mean_error(W, S))
+    end
+    return (mean_err=err, nparts=used, parts=parts.number)
+end
+
+# The error of the mean m = ΣS/ΣW of parts with the weights W and the sums S. Its square is
+#     Σ (S[j] - m W[j])² / ((ΣW)² - ΣW[j]²),
+# the formula of Cochran (1977) for a weighted mean, with Kish's effective number of parts for their number.
+# - For parts of equal weight it is the delete-one jackknife, which is then the scatter of their means over √parts.
+# - It is right on average for parts that hold different numbers of independent measurements.
+# - It also holds where the weight belongs to the value. In a density weighted by mass, a part is heavy because it holds
+#   a dense clump, which also decides the mean. The jackknife for unequal parts (Busing et al. 1999) takes a heavy part
+#   for one with many measurements, and gives an error that is too small there.
+function _mean_error(W, S)
+    total = sum(W)
+    mean = sum(S) / total
+    moved = sum(abs2((S[j] - mean * W[j]) / total) for j in eachindex(W))
+    return sqrt(moved / sum(share -> share * (1 - share), W ./ total))
+end
+
 # the function `f` of the user for every bin with a positive sum of weights, NaN for the others
 _custom_stats(f, members, y, w, sumw) =
     Float64[sumw[b] > 0 ? _apply_stat(f, (@view y[members[b]]), @view w[members[b]]) : NaN for b in eachindex(members)]
@@ -488,13 +597,15 @@ end
 function _profile1d(x, w, y, nbins::Int, xrange, scale::Symbol, quantiles;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
         binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
-        xname=nothing, verbose::Bool=true)
+        parts::Union{Nothing,_Parts}=nothing, xname=nothing, verbose::Bool=true)
     nb, bins, sumw, sumw2, head, extra =
         _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
                       binsize=binsize, xname=xname, verbose=verbose)
     y === nothing && return merge(head, extra)
-    r = _reduce_one(_bin_members(bins, head.count), nb, y, w, sumw, sumw2, collect(float.(quantiles)), statistic;
+    members = _bin_members(bins, head.count)
+    r = _reduce_one(members, nb, y, w, sumw, sumw2, collect(float.(quantiles)), statistic;
                     nboot=nboot, ci_level=ci_level, ci_method=ci_method, rng=rng)
+    parts === nothing || (r = merge(r, _errors_from_parts(members, parts, _part_of_rows(parts, bins), y, w)))
     return merge(head, r, extra)
 end
 
@@ -502,15 +613,19 @@ end
 function _profileNd(x, w, ys, yvars, nbins::Int, xrange, scale::Symbol, quantiles;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, statistic=nothing, normalize::Symbol=:none,
         binsize=nothing, nboot::Int=0, ci_level::Float64=0.95, ci_method::Symbol=:percentile, rng=nothing,
-        xname=nothing, verbose::Bool=true)
+        parts::Union{Nothing,_Parts}=nothing, xname=nothing, verbose::Bool=true)
     nb, bins, sumw, sumw2, head, extra =
         _profile_base(x, w, nbins, xrange, scale, edges, geometry, cumulative, normalize;
                       binsize=binsize, xname=xname, verbose=verbose)
     members = _bin_members(bins, head.count)
     qs = collect(float.(quantiles))
-    fld = NamedTuple{Tuple(Symbol.(yvars))}(
-        Tuple(_reduce_one(members, nb, y, w, sumw, sumw2, qs, statistic;
-                          nboot=nboot, ci_level=ci_level, ci_method=ci_method, rng=rng) for y in ys))
+    part = parts === nothing ? nothing : _part_of_rows(parts, bins)
+    stats = map(ys) do y
+        r = _reduce_one(members, nb, y, w, sumw, sumw2, qs, statistic;
+                        nboot=nboot, ci_level=ci_level, ci_method=ci_method, rng=rng)
+        parts === nothing ? r : merge(r, _errors_from_parts(members, parts, part, y, w))
+    end
+    fld = NamedTuple{Tuple(Symbol.(yvars))}(Tuple(stats))
     return merge(head, (fields=fld, yvars=collect(Symbol.(yvars))), extra)
 end
 
@@ -547,7 +662,7 @@ _wprov(weight) = weight isa AbstractVector ? :vector : weight
     profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
             xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
-            quantiles=[0.16, 0.5, 0.84], mask=[false],
+            quantiles=[0.16, 0.5, 0.84], mask=[false], parts=0,
             bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 
 **1D profile from 3D data.** Bin by `xvar` and reduce `yvar` (or the weight itself) per bin. Any
@@ -574,8 +689,21 @@ profiles are not available for clump data.)
   clamped to the smallest positive value, and non-positive values are dropped with a warning
   (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless
   number, 0.1 = ten bins per decade), not a width in `xunit`.
+* `parts=2`: also return `mean_err`, an **error of the mean that is realistic for cells** (default off).
+  `sem` and `bootstrap` take every row as an independent measurement. That is fine for clumps, but
+  neighbouring cells hold almost the same gas, so for cells both are mostly far too small, often ten times.
+  `sem` also takes the weight as unrelated to the value. It can therefore be too large as well, as for a
+  temperature by mass where the hot gas is thin. `parts=2` divides the region into 2 x 2 x 2 parts, and
+  `mean_err` follows from how much the mean of a bin differs between them (for parts of equal weight it is
+  the jackknife that leaves out one part after the other). `parts=(4, 4, 1)` sets the number for each axis,
+  e.g. for a disc, so that every part holds both of its sides. Divided is the extent of the rows that count
+  in a bin, after `mask` and `xrange`; a cell belongs to the part that holds its middle. The parts should be
+  larger than the structures in the data: from smaller ones `mean_err` is too small. With 8 parts the error
+  itself is known only to about a quarter, with 4 parts to 40 %. `nparts` says how many parts have data in a
+  bin; with fewer than 4, `mean_err` is `NaN`. There is no error of the median.
 * `bootstrap=N` (>0): also return **bootstrap confidence intervals** for the per-bin mean and median
-  by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default),
+  by resampling the rows of each bin `N` times (default off). They hold for independent rows, not for
+  cells: see `parts`. `ci` selects the interval: `:percentile` (default),
   `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed
   `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`.
   Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife), meant for modest counts.
@@ -596,9 +724,10 @@ in the same pass: the per-field statistics are returned under `fields` (e.g. `p.
 with the order in `yvars`.
 
 Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single
-`yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`,
-`max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments
-`skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.)
+`yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`, for independent
+rows: see `parts`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape
+moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`parts` adds `mean_err`,
+`nparts` and the setting `parts`, `bootstrap` the CI fields.)
 Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`,
 `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
 were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
@@ -611,6 +740,7 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, normalize::Symbol=:none, statistic=nothing,
         xunit::Symbol=:standard, unit::Symbol=:standard, weight_unit::Symbol=:standard, center=[:bc],
         range_unit::Symbol=:standard, center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
+        parts=0,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
     _check_binning_not_empty(dataobject, "profile")
     xunit, weight_unit = _unit_name(xvar, xunit), _weight_unit(weight, weight_unit)
@@ -625,13 +755,15 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
     x = quantity(xvar, xunit)
     w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
     weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
+    parts = _parts_per_axis(parts, 3, yvar)
+    parts === nothing || (parts = _parts_of_data(dataobject, parts, rows))
     if yvar isa AbstractVector || yvar isa Tuple             # multiple value fields in one pass
         yvars = Symbol.(collect(yvar))
         units = [_unit_name(yv, unit) for yv in yvars]       # :SI and :cgs are a unit of its own for each field
         ys = [quantity(yv, u) for (yv, u) in zip(yvars, units)]
         res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                         binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                         binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
                          xname=xvar, verbose=checkverbose(true))
         return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvars, xunit=xunit,
                            unit=allequal(units) ? first(units) : units, source=:data, info=dataobject.info))
@@ -640,7 +772,7 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
     y = yvar === nothing ? nothing : quantity(yvar, unit)
     res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
                      xname=xvar, verbose=checkverbose(true))
     return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvar, xunit=xunit,
                        unit=unit, source=:data, info=dataobject.info))
@@ -660,7 +792,7 @@ _unit_of_map(m::DataMapsType, var::Symbol) = isdefined(m, :maps_unit) ? get(m.ma
 """
     profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, statistic=nothing,
-            xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84])
+            xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84], parts=0)
         -> NamedTuple
 
 **1D profile from a projected 2D map** (a [`projection`](@ref) result). Bin the pixels of `m.maps[var]`
@@ -675,6 +807,8 @@ profile of `:vlos`). For the `:r`/`:x`/`:y` cases `center` (default: the map cen
 (`range_unit` accepted as an alias) while `xrange` is in `xunit` (the radius is converted from code units
 via the map's `scale`). `edges`, `geometry`
 (`:cylindrical` annulus area for a 2-D map), `cumulative` and `statistic` work as in the data method.
+So does `parts`, which divides the image: `parts=4` into 4 x 4 parts, `parts=(4, 2)` into 4 along x and 2
+along y. Neighbouring pixels are not independent either, so `mean_err` is their realistic error and `sem` is not.
 
 # Returns
 The same per-bin statistic fields as the data [`profile`](@ref) method, plus `var` (the binned map
@@ -685,7 +819,7 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
         nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, normalize::Symbol=:none, statistic=nothing,
         xunit::Symbol=:standard, center=nothing, range_unit::Symbol=:standard, center_unit=nothing,
-        quantiles=[0.16, 0.5, 0.84], binsize=nothing,
+        quantiles=[0.16, 0.5, 0.84], binsize=nothing, parts=0,
         bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
     ru  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
@@ -718,9 +852,11 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
          (haskey(m.maps, weight) ? vec(Float64.(m.maps[weight])) :
           throw(ArgumentError("weight :$weight is not a map variable")))
     fin = isfinite.(xv) .& isfinite.(yv) .& isfinite.(wv)
+    parts = _parts_per_axis(parts, 2, var)
+    parts === nothing || (parts = _parts_of_map(A, parts, fin))
     res = _profile1d(xv[fin], wv[fin], yv[fin], nbins, xrange, scale, quantiles;
                      edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng,
+                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
                      xname=xvar, verbose=checkverbose(true))
     # `unit` is the unit of the map, as the data method reports that of its yvar
     return merge(res, (var=var, xvar=xvar, weight=_wprov(weight), xunit=xunit, unit=_unit_of_map(m, var), source=:map,

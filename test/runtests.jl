@@ -140,6 +140,7 @@ if isempty(_focus)
         tinclude("113_loaddata_vars_tests.jl")      # data-free: loaddata(...; vars) gives what the readers give, and reads no other column
         tinclude("114_binning_tests.jl")            # data-free: profile, phase and profile3d bin in parallel, with the numbers of the plain way
         tinclude("115_getvar_threads_tests.jl")     # data-free, more with the public fixtures: getvar in parts gives what whole columns give
+        tinclude("116_error_from_parts_tests.jl")   # data-free, one row with a public fixture: profile(...; parts) finds the true error of a mean
         tinclude("62_reader_registry_tests.jl")  # data-free: multi-code reader registry (routing, capabilities, fail-fast guards)
         tinclude("64_datautils_coverage_tests.jl")  # data-free: viewdata/infodata/miscellaneous/mera_convert branches (the small output in assets + stdin-driven batch flows)
         tinclude("65_io_coverage_tests.jl")  # data-free: adaptive/enhanced/auto IO layer (buffer heuristics, cache, config/status reports)

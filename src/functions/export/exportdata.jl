@@ -94,7 +94,7 @@ end
 
 # the statistics of a profile that carry the unit of `yvar`
 const _PROFILE_STATS = ("mean", "std", "sem", "min", "max", "median", "quantiles",
-                        "mean_ci", "median_ci", "median_se", "custom")
+                        "mean_ci", "median_ci", "median_se", "mean_err", "custom")
 
 function _exportset(nt::NamedTuple; kwargs...)
     arrays = OrderedDict{String,AbstractArray}()
@@ -166,6 +166,8 @@ function _flatten_export!(arrays, attrs, nt::NamedTuple, prefix::String)
         elseif v isa Union{Real,Symbol,AbstractString,Nothing,Missing} ||
                v isa AbstractArray{<:Union{Symbol,AbstractString}}
             attrs[name] = v
+        elseif v isa Tuple{Real,Vararg{Real}}
+            attrs[name] = _plain_numbers(collect(v))    # a setting such as `parts`, not per-bin data
         else
             attrs[name] = string("<", nameof(typeof(v)), ">")   # e.g. a function: named, not stored
         end
