@@ -202,8 +202,9 @@ Use `pxsize=[value, :unit]` rather than `res=`; `:standard` there is code units,
 box. `:sd`, `:vlos` and `:σlos` are not in `getvar`: they need a camera, so they exist in `projection`
 (and `:vlos` in `volumerender`).
 
-Single numbers: `msum`, `center_of_mass`, `bulk_velocity`, `getextent`,
-`wstat` (mean, median, std, skewness, kurtosis, extrema, optionally weighted and masked).
+Single numbers: `msum`, `center_of_mass`, `bulk_velocity`, `getextent`, `wstat` (mean, median, std, shape,
+extrema, with weights and mask). The error of a mean over cells is not `sem` or `bootstrap` of `profile`: both take cells
+as independent, often ten times too small. `parts=2` (from 1.16 on) adds a realistic `mean_err`; `nbins=1` for all cells.
 
 ## Traps
 
