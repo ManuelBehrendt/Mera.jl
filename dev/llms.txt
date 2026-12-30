@@ -103,9 +103,10 @@ A plain number in code units converts with the run's scale table: `x * info.scal
 `gas.info.scale`, or `getunit(info, :kpc)`). The time of a snapshot is `gettime(info, :Myr)`;
 without the unit it is in code units too. In a cosmological run it is the age of the universe.
 
-Own derived quantities: `add_field(:name, (obj, deps) -> ...; depends_on=[:rho, :T], unit=...)`
-registers one that then works in `getvar`, `projection`, `profile` and `phase` like a built-in.
-The kernel returns code units. `list_fields(:hydro; builtin=true)` lists everything known.
+Own derived quantities: `add_field(:name, (obj, deps) -> ...; depends_on=[:rho, :T], unit=...)` registers one that
+then works in `getvar`, `projection`, `profile` and `phase` like a built-in. The kernel returns code units. With
+`rowwise=true` (from 1.16 on) all threads compute it: only if each value needs its own row alone (no maximum, sort or
+running sum) and the kernel calls no Python. `list_fields(:hydro; builtin=true)` lists everything known.
 
 ## What a call assumes when you leave something out
 
@@ -423,10 +424,10 @@ the SHA-256 of its input files. Given the run folder it also lists every output 
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
 Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
-how). Profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
+how). `getvar`, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
 `max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
-count. Across thread counts reading, axis-aligned projections, profiles, phase diagrams and selections stay identical, while
-off-axis, particle and volume maps differ only at round-off.
+count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which differ only at
+round-off.
 
 ## Also in Mera
 

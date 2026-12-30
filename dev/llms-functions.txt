@@ -35,7 +35,7 @@ AbovePercentile(quantity, p)
   defaults: unit=:standard
 add_field(name::Symbol, compute::Function)
   Register a user-defined derived field that then behaves like any built-in `getvar` quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
-  defaults: depends_on=Symbol[], optional=Symbol[], variants="", datatypes=:hydro, unit=:standard, description=""
+  defaults: depends_on=Symbol[], optional=Symbol[], variants="", datatypes=:hydro, unit=:standard, rowwise=false, description=""
 add_unit(name::Symbol, factor::Real)
   Register a custom unit: a value in code units is multiplied by `factor` to convert to this unit.
 age_from_aform(info::InfoType, aform)
@@ -308,7 +308,7 @@ face_on(data)
 field_dependencies(kind::Symbol, var::Symbol) -> (; direct, raw)
   Inspect a derived field's dependencies for data-type `kind`: `direct` are its immediate dependencies (raw or derived, as declared), `raw` is the transitive set of physical stored variables it ultimately needs (same as `getvar_requirements`).
 field_info(name::Symbol)
-  The registration record `(; compute, depends_on, unit, description)` for a user field, or `nothing` if it isn't registered for that `kind`.
+  The registration record `(; compute, depends_on, optional, variants, unit, rowwise, description)` for a user field, or `nothing` if it isn't registered for that `kind`.
   defaults: kind=:hydro
 field_tree(kind::Symbol, var::Symbol)
   Pretty-print the dependency tree of a derived field down to its raw leaves (cycle-safe).
