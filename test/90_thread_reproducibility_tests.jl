@@ -57,7 +57,8 @@ end
     # Julia as a user starts it. With the options of this process, such as a measurement of the coverage, it takes minutes.
     julia, script = joinpath(Sys.BINDIR, Base.julia_exename()), joinpath(@__DIR__, "thread_calls.jl")
     calls(threads) = readlines(`$julia -t $threads --startup-file=no --project=$(Base.active_project()) $script`)
-    one, many = asyncmap(calls, (1, 5))                                 # both at the same time
+    # both at the same time, where the memory allows it: each takes up to 2 GB, and the Macs of GitHub have only 7
+    one, many = asyncmap(calls, (1, 5); ntasks=(Sys.total_memory() > 10 * 2^30 ? 2 : 1))
     @test length(one) == length(many) > 40
     for (a, b) in zip(one, many)
         @test a == b                                                    # the name of a call and the fingerprint of its result
