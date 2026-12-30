@@ -341,7 +341,19 @@ julia> s = wstat(getvar(gas, :T, :K), getvar(gas, :mass));   # mass-weighted tem
 julia> s.mean, s.median, s.std
 ```
 
-See also [`average_mweighted`](@ref), [`getvar`](@ref).
+**Quantiles and the error of the mean**
+
+`wstat` gets numbers and not their places, so it cannot give a realistic error of the mean: neighbouring cells are not independent. [`profile`](@ref) with one bin gives it, with weighted quantiles as well. Any quantity can be the first one, since all cells fall into the one bin:
+
+```julia
+julia> p = profile(gas, :rho, :T; nbins=1, weight=:mass, unit=:K, parts=2, quantiles=[0.1, 0.9]);
+
+julia> p.mean[1], p.mean_err[1], p.quantiles[1, :]
+```
+
+The two agree in the mean, the standard deviation and the extremes, up to rounding. They define two things differently. The median of `profile` is the first value at which half of the weight is reached, so it occurs in the data; `wstat` interpolates between neighbouring values, so that equal weights give the ordinary median. And `profile` computes skewness and kurtosis with the weights.
+
+See also [`average_mweighted`](@ref), [`getvar`](@ref), [`profile`](@ref).
 
 ### `clumping`
 
@@ -6645,7 +6657,7 @@ Zero-I/O dry run: print the read level, predicted cells, and an [`estimate`](@re
 profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale=:linear,
         edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
         xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
-        quantiles=[0.16, 0.5, 0.84], mask=[false],
+        quantiles=[0.16, 0.5, 0.84], mask=[false], parts=0,
         bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
 ```
 
@@ -6656,7 +6668,8 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
   * `xrange=(lo,hi)` (end point) in **`xunit`** (the binning axis can be *any* quantity, so its unit is `xunit`, **not** `center_unit`/`range_unit`, unlike the spatial `xrange` of `projection`). `xunit`/`unit` set the x-axis / `yvar` field units. With several fields, `unit` applies to all; `:SI` and `:cgs` give each its own, and `unit` in the result is then a list in the order of the fields.
   * `weight_unit`: the unit the weight is summed in, for `sum`, `cumsum` and `density`, code units by default, e.g. `weight_unit=:Msol` for the mass per bin. Without a `yvar` the sum is the result, and `unit` does the same.
   * `scale`: `:linear` (default), `:log`, or **`:equal`** (quantile-spaced *adaptive* bins so every bin holds ~the same number of points, robust for sparse outer radii / noisy data). **`:log` is base 10**: the edges are `10 .^ range(log10(lo), log10(hi), length=nbins+1)`, the low edge is clamped to the smallest positive value, and non-positive values are dropped with a warning (they have no log bin). Under `:log`, `binsize` is therefore a **dex** step (a dimensionless number, 0.1 = ten bins per decade), not a width in `xunit`.
-  * `bootstrap=N` (>0): also return **bootstrap confidence intervals** for the per-bin mean and median by resampling each bin `N` times (default off). `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife), meant for modest counts.
+  * `parts=2`: also return `mean_err`, an **error of the mean that is realistic for cells** (default off). `sem` and `bootstrap` take every row as an independent measurement. That is fine for clumps, but neighbouring cells hold almost the same gas, so for cells both are mostly far too small, often ten times. `sem` also takes the weight as unrelated to the value. It can therefore be too large as well, as for a temperature by mass where the hot gas is thin. `parts=2` divides the region into 2 x 2 x 2 parts, and `mean_err` follows from how much the mean of a bin differs between them (for parts of equal weight it is the jackknife that leaves out one part after the other). `parts=(4, 4, 1)` sets the number for each axis, e.g. for a disc, so that every part holds both of its sides. Divided is the extent of the rows that count in a bin, after `mask` and `xrange`; a cell belongs to the part that holds its middle. The parts should be larger than the structures in the data: from smaller ones `mean_err` is too small. With 8 parts the error itself is known only to about a quarter, with 4 parts to 40 %. `nparts` says how many parts have data in a bin; with fewer than 4, `mean_err` is `NaN`. There is no error of the median.
+  * `bootstrap=N` (>0): also return **bootstrap confidence intervals** for the per-bin mean and median by resampling the rows of each bin `N` times (default off). They hold for independent rows, not for cells: see `parts`. `ci` selects the interval: `:percentile` (default), `:basic`, or `:bca` (bias-corrected & accelerated). `confidence_level` (default 0.95) and a fixed `bootstrap_seed` (deterministic). Adds `mean_ci`/`median_ci` (`nbins×2`: lower, upper) + `median_se`. Cost is `O(bootstrap·N_bin)` per bin (`:bca` adds an `O(N_bin²)` jackknife), meant for modest counts.
   * `quantiles`: percentile levels for the per-bin weighted quantiles (default 16/50/84%).
   * `edges`: an explicit vector of bin edges (overrides `nbins`/`xrange`/`scale`); given in `xunit`.
   * `geometry`: `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`) adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density), in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
@@ -6666,14 +6679,14 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
 
-Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`, for independent rows: see `parts`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`parts` adds `mean_err`, `nparts` and the setting `parts`, `bootstrap` the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
         edges=nothing, geometry=:none, cumulative=:none, statistic=nothing,
-        xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84])
+        xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84], parts=0)
     -> NamedTuple
 ```
 
@@ -6683,7 +6696,7 @@ profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, s
   * `:x` / `:y`: an image-plane coordinate, or
   * another map key: bin one map against another (any map vs any map).
 
-`weight` is `:none`/`:area` (equal pixels) or another map key (e.g. `weight=:sd` for a column-weighted profile of `:vlos`). For the `:r`/`:x`/`:y` cases `center` (default: the map centre) is in `center_unit` (`range_unit` accepted as an alias) while `xrange` is in `xunit` (the radius is converted from code units via the map's `scale`). `edges`, `geometry` (`:cylindrical` annulus area for a 2-D map), `cumulative` and `statistic` work as in the data method.
+`weight` is `:none`/`:area` (equal pixels) or another map key (e.g. `weight=:sd` for a column-weighted profile of `:vlos`). For the `:r`/`:x`/`:y` cases `center` (default: the map centre) is in `center_unit` (`range_unit` accepted as an alias) while `xrange` is in `xunit` (the radius is converted from code units via the map's `scale`). `edges`, `geometry` (`:cylindrical` annulus area for a 2-D map), `cumulative` and `statistic` work as in the data method. So does `parts`, which divides the image: `parts=4` into 4 x 4 parts, `parts=(4, 2)` into 4 along x and 2 along y. Neighbouring pixels are not independent either, so `mean_err` is their realistic error and `sem` is not.
 
 **Returns**
 

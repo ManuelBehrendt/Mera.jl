@@ -766,9 +766,15 @@ kurtosis, and extrema:
 
 - The standard deviation is the **population** form (`corrected=false`: no Bessel
   ``n/(n-1)`` correction).
-- The **weighted median** uses `StatsBase.median(x, Weights(w))`; **skewness** and **kurtosis**
-  use `StatsBase` evaluated at the weighted mean.
+- The **weighted median** is `StatsBase.median(x, Weights(w))`. It interpolates between neighbouring
+  values, so that equal weights give the ordinary median.
+- **Skewness** and **kurtosis** are computed about the weighted mean, but without the weights.
 - Without weights it reduces to the ordinary `mean`/`median`/population-`std`.
+
+A [`profile`](@ref) with one bin gives the same mean, standard deviation and extremes, but defines two things
+differently. Its median is the first value at which half of the weight is reached, so it occurs in the data:
+for the density of `cosmo3d` by volume it is 0.10838729, where `wstat` gives 0.10838714. And its skewness and
+kurtosis have the weights: the skewness of the same density is 107.7 there and 14.2 with `wstat`.
 
 ## Binned reductions: `profile`, `phase`, `profile3d`
 
@@ -784,13 +790,27 @@ field, or unweighted). Per bin, with members ``i``, weights ``w_i``, values ``y_
 | Weighted mean | ``\bar y = \tfrac{1}{S_w}\sum_i w_i y_i`` |
 | Weighted std / var | ``\sigma = \sqrt{m_2/S_w}``, ``\sigma^2``, with ``m_2 = \sum_i w_i (y_i-\bar y)^2`` |
 | Effective N (Kish) | ``n_\mathrm{eff} = S_w^2 / \sum_i w_i^2`` |
-| Std. error of the mean | ``\mathrm{sem} = \sigma/\sqrt{n_\mathrm{eff}}`` |
+| Std. error of the mean, for independent values | ``\mathrm{sem} = \sigma/\sqrt{n_\mathrm{eff}}`` |
+| Error of the mean from parts of the region, `parts=2` | ``\mathrm{mean\_err} = \sqrt{\sum_j (S_j - \bar y\, W_j)^2 \,/\, (S_w^2 - \sum_j W_j^2)}``, with ``W_j=\sum w_i`` and ``S_j=\sum w_i y_i`` over the rows in part ``j`` |
 | Skewness | ``(m_3/S_w)/\sigma^3``, ``m_3 = \sum_i w_i (y_i-\bar y)^3`` |
 | Excess kurtosis | ``(m_4/S_w)/\sigma^4 - 3``, ``m_4 = \sum_i w_i (y_i-\bar y)^4`` |
 | Weighted median / quantiles | value where the cumulative weight first reaches ``q\,S_w`` (lower convention) |
 | min / max / count / ``S_w`` | extrema, member count, summed weight (the mass/volume profile itself) |
 
-Also available: `var`, `neff`, optional bootstrap `mean_ci`/`median_ci` + `median_se` (`nboot>0`);
+`sem` assumes independent rows, and a weight that has nothing to do with the value. Cells often fulfil neither.
+[How well is a mean known?](profiles_phase.md#How-well-is-a-mean-known?) shows how much that matters and how to
+choose the parts for `mean_err`.
+
+If the parts have equal weights, `mean_err` is the jackknife that leaves out one part after the other. It is then the
+scatter of the means of the parts, divided by ``\sqrt{\text{number of parts}}``. In general it is the ratio formula
+that [Gatz & Smith (1995)](https://doi.org/10.1016/1352-2310%2894%2900210-C) recommend for the error of a weighted
+mean, after Cochran (1977), with Kish's effective number of parts in place of their number. It also holds where the
+weight belongs to the value. In a density weighted by mass, a part is heavy because it holds a dense clump, and this
+clump decides the mean. The jackknife for unequal parts of
+[Busing et al. (1999)](https://doi.org/10.1023/A:1008800423698) takes a heavy part for one with many
+measurements, and its error is too small there.
+
+Also available: `var`, `neff`, optional bootstrap `mean_ci`/`median_ci` + `median_se` (`bootstrap=N`);
 bins `:linear` / `:log` (base 10, so a `binsize` is a dex step) / `:equal` (quantile-spaced,
 equal-population); `geometry=:spherical`/`:cylindrical`
 adds `density = S_w/\text{shell volume}`; `cumulative` adds `cumsum` (e.g. enclosed mass ``M(<r)``);

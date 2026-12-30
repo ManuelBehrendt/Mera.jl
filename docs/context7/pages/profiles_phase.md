@@ -35,7 +35,7 @@ A profile is configurable along a few **independent** axes: mix and match freely
 | count / summed weight | `count`, `sum`, `sumw2` | always returned; `sum` = Σweight (the mass/volume/… profile) |
 | weighted mean | `mean` | |
 | standard deviation | `std` | weight-weighted |
-| standard error of the mean | `sem`, `neff` | `sem = std/√neff` (Kish effective sample size) |
+| standard error of the mean | `sem`, `neff` | `sem = std/√neff` (Kish effective sample size), for independent values, [not for cells](#How-well-is-a-mean-known?) |
 | median & **percentiles** | `median`, `quantiles`, `qlevels` | weighted; set the levels via `quantiles=[…]` |
 | **extrema** | `min`, `max` | |
 | **shape moments** | `skewness`, `kurtosis` | weighted; `kurtosis` is **excess** (0 for a Gaussian) |
@@ -61,7 +61,8 @@ a back-compat alias of `center_unit`.
 | physical density ρ(r) / Σ(R) | `geometry=:spherical` / `:cylindrical` | `shell_volume`, `density` |
 | **cumulative** / enclosed M(<r) | `cumulative=:forward` / `:reverse` | `cumsum`, `cumcount` |
 | normalized histogram (fractions / **PDF**) | `normalize=:sum` / `:pdf` | `fraction`, `pdf` |
-| **bootstrap uncertainties** | `bootstrap=N` (`ci=:percentile`/`:basic`/`:bca`) | `mean_ci`, `median_ci` (`nbins×2`), `median_se` |
+| **error of the mean, realistic for cells** | `parts=2` | `mean_err`, `nparts` |
+| **bootstrap uncertainties**, for independent values | `bootstrap=N` (`ci=:percentile`/`:basic`/`:bca`) | `mean_ci`, `median_ci` (`nbins×2`), `median_se` |
 | **several fields in one pass** | `yvar = [:a, :b]` | `fields[:a]`, `fields[:b]`, `yvars` |
 
 **Normalizations: fractions, PDFs & density PDFs.** With no `yvar`, the binned `sum` is a histogram
@@ -85,6 +86,50 @@ volume-weighted ρ-PDF. The same `normalize=:pdf` makes a 2-D PDF in `phase` and
 
 (`phase`/`profile3d` take per-axis `xbinsize`/`ybinsize`/`zbinsize`.)
 
+### How well is a mean known?
+
+`bootstrap` takes every row as an independent measurement. That is fine for clumps. Neighbouring cells are not
+independent: they hold almost the same gas, and a finer grid has more cells but does not measure more. `sem`
+assumes in addition that the weight has nothing to do with the value. From Mera 1.16 on, `parts=2` gives an
+error that needs neither assumption:
+
+```julia
+p = profile(gas, :r_sphere, :T; nbins=20, xunit=:kpc, unit=:K, parts=2)
+p.mean_err      # the error of each mean
+p.nparts        # how many parts have data in the bin
+```
+
+This divides the region into 2 x 2 x 2 parts. How much the mean of a bin differs between them gives its error.
+Here is all the gas of the [test simulation](test_simulations.md) `cosmo3d` in one bin:
+
+| quantity, weight | `mean` | `sem` | `mean_err` with `parts=2` |
+|---|---|---|---|
+| density, by volume | 0.1417 | 0.0012 | 0.0103 |
+| density, by mass | 0.529 | 0.016 | 0.216 |
+| temperature, by mass, code units | 8.41e-6 | 0.29e-6 | 5.26e-6 |
+
+Here `sem` is 8 to 18 times too small. It can also be too large: hot gas is thin and has little mass, and for the
+temperature by mass of the galaxy in the [tutorial](15_multi_Profiles_Phase.md) `sem` is four times `mean_err`.
+
+* **Make the parts larger than the structures in the data.** Smaller parts are not independent either, and the
+  error from them is too small. Compare `parts=2`, `3` and `4`: the errors should be similar.
+* **The error is uncertain itself**, by about a quarter with 8 parts and by 40 % with 4 parts. With fewer than
+  4 parts in a bin, `mean_err` is `NaN`. Bins along an axis of the box, as with `xvar=:z`, lie in only 4 of the 8 parts.
+* **For a disc** take `parts=(4, 4, 1)`, one number for each axis, so that every part holds both of its sides.
+  Gas that falls onto the disc comes from above and from below. This is an order in the flow and says nothing
+  about how well the mean is known, but a cut along the middle plane would count it as an error.
+* **Data with a symmetry**, such as the radiation of a single star in the middle of the box, have parts that are
+  copies of each other. `mean_err` is then nearly zero and says nothing.
+* **Divided is the extent of the data in the bins**, after `mask` and `xrange`. A whole box gives its octants. A
+  cell belongs to the part that holds its middle.
+* **A mean of all the data** is a profile with one bin: `profile(gas, :rho, :T; nbins=1, parts=2)`.
+  [`wstat`](@ref) gets numbers without their places, so it cannot give this error.
+* **For a map** `parts=4` divides the image into 4 x 4 parts. Neighbouring pixels are not independent either.
+* **Over many snapshots**, `profiletimeseries` with `field=:mean_err` and `parts=2` collects the errors.
+* There is no such error for the median.
+
+The formula is in [How Quantities Are Computed](computation_reference.md#Binned-reductions:-profile,-phase,-profile3d).
+
 ### Result fields: quick reference
 
 What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
@@ -97,6 +142,7 @@ What a `profile` returns (a `NamedTuple`; only the relevant fields are present):
 | `shell_volume`, `density` | `nbins` | `geometry=:spherical`/`:cylindrical` |
 | `cumsum`, `cumcount` | `nbins` | `cumulative=:forward`/`:reverse` |
 | `fraction` (`+ pdf`) | `nbins` | `normalize=:sum` (`:pdf`) |
+| `mean_err`, `nparts`, and the setting `parts` | `nbins` | `parts=2` |
 | `mean_ci`, `median_ci`, `median_se`, `ci_level`, `ci_method`, `nboot` | `nbins×2` / `nbins` | `bootstrap=N` |
 | `custom` | `nbins` | `statistic=f` |
 | `fields[:name]`, `yvars` | per field | vector `yvar` (each field nests the per-bin stats above) |

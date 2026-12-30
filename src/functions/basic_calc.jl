@@ -246,7 +246,23 @@ julia> s = wstat(getvar(gas, :T, :K), getvar(gas, :mass));   # mass-weighted tem
 julia> s.mean, s.median, s.std
 ```
 
-See also [`average_mweighted`](@ref), [`getvar`](@ref).
+# Quantiles and the error of the mean
+`wstat` gets numbers and not their places, so it cannot give a realistic error of the mean: neighbouring
+cells are not independent. [`profile`](@ref) with one bin gives it, with weighted quantiles as well. Any
+quantity can be the first one, since all cells fall into the one bin:
+
+```julia
+julia> p = profile(gas, :rho, :T; nbins=1, weight=:mass, unit=:K, parts=2, quantiles=[0.1, 0.9]);
+
+julia> p.mean[1], p.mean_err[1], p.quantiles[1, :]
+```
+
+The two agree in the mean, the standard deviation and the extremes, up to rounding. They define two things
+differently. The median of `profile` is the first value at which half of the weight is reached, so it occurs in
+the data; `wstat` interpolates between neighbouring values, so that equal weights give the ordinary median.
+And `profile` computes skewness and kurtosis with the weights.
+
+See also [`average_mweighted`](@ref), [`getvar`](@ref), [`profile`](@ref).
 """
 function wstat(array::Array{<:Real,1}; weight::Array{<:Real,1}=[1.], mask::MaskType=[false])
     weighted = length(weight) > 1                               # the default stands for equal weights

@@ -191,15 +191,17 @@ Give a second quantity, and every bin reports statistics of it, weighted by `wei
 | `mean` | the weighted mean |
 | `median`, `quantiles` | the median, and the percentiles asked for in `quantiles` |
 | `std` | the weighted standard deviation |
-| `sem` | the standard error of the mean, `std/√neff` (Kish's effective sample size) |
+| `sem` | the standard error of the mean, `std/√neff` (Kish's effective sample size), for independent values |
 | `min`, `max` | the extremes in the bin |
 | `skewness`, `kurtosis` | the shape of the distribution (section 6) |
 | `count`, `sum`, `sumw2` | number of cells, summed weight, summed squared weight |
 | `custom` | what your own `statistic` returned |
 
 `std` and `sem` answer different questions. `std` is how much the gas in a bin varies; it does not
-shrink with more cells. `sem` is how well the mean is known; it does shrink. Use `sem` for error
-bars on a mean (section 6 shows a more robust way), and `std` or quantiles to describe the gas.
+shrink with more cells. `sem` is how well the mean is known; it does shrink. Use `std` or quantiles
+to describe the gas. For error bars on a mean, `sem` needs two assumptions: the values do not depend
+on each other, and the weight has nothing to do with the value. Cells often fulfil neither, and then
+`sem` can be far too small or too large (section 6).
 
 ### Your own statistic
 
@@ -230,7 +232,9 @@ is narrow, while the envelope spans about seven decades: this is the multiphase 
 averages of the same cells. At R = 10 kpc the median is 6.0 × 10³ K, the mean 3.5 × 10⁴ K and the
 RMS 6.6 × 10⁵ K. Median < mean < RMS is the mark of a skewed distribution: a little very hot gas
 sets the mean, while most of the gas is cool. `±std` is not drawn; here it is larger than the
-mean, so `mean − std` would be negative. The grey shading is the gas mass behind both panels.
+mean, so `mean − std` would be negative. The whiskers on the mean are `sem`. They are too long here,
+because the hot gas that sets the mean holds little mass. The grey shading is the gas mass behind both
+panels.
 
 **Stars.** Stars have no temperature, but each one has an age with a spread in every bin, so the
 third panel makes the same profile of `:age` for the stars (`mask=mstars`). The mass-weighted
@@ -591,22 +595,29 @@ wider where the gas is sparse, so the bin centres are unevenly spaced (the dots 
 flat.
 
 **Error bars on the mean: `bootstrap=N`.** How well is the mean of a bin known? The usual formula,
-`sem = std/√n` (section 2), works well when the values are well behaved. When a few extreme cells
-set the `std`, as here, it becomes unreliable. The bootstrap works directly with the cells. It draws the cells of a bin at random, with repetition, to build N new
-samples of the same size, and computes the mean of each. The range that holds the central 95 % of
-these N means is the confidence interval (`confidence_level=0.95`). The result gains `mean_ci` and
-`median_ci` (columns: lower, upper end) and `median_se`. Use it whenever you compare means between
-radii, regions or simulations, and when bins are small or skewed. If the intervals of two bins
-overlap, their difference may be noise.
+`sem = std/√neff` (section 2), becomes unreliable when a few extreme cells set the `std`, as here, or
+when the weight has to do with the value. The bootstrap works directly with the cells. It draws the
+cells of a bin at random, with repetition, to build N new samples of the same size, and computes the
+mean of each. The range that holds the central 95 % of these N means is the confidence interval
+(`confidence_level=0.95`). The result gains `mean_ci` and `median_ci` (columns: lower, upper end) and
+`median_se`.
 
 `ci` sets how the interval is computed: `:percentile` (default), `:basic` or `:bca` (bias-corrected
 and accelerated). `:bca` is more accurate for skewed data, but its cost grows with the square of
 the cells per bin; use it for bins of a few thousand cells or fewer. The random draws are seeded,
 so a rerun gives the same interval.
 
+**Cells are not independent measurements.** `sem` and `bootstrap` count every cell as a measurement
+of its own. That is fine for clumps. Neighbouring cells hold almost the same gas, and stars that were
+born together move together, so the interval is too narrow for them, often by far. If the intervals
+of two bins overlap, their difference may be noise. If they do not overlap, it may still be noise.
+From Mera 1.16 on, `parts=2` gives a realistic error, `mean_err`. It comes from how much the mean
+differs between parts of the region: see [Profiles & Phase](profiles_phase.md).
+
 **Reading the figure.** Left: the mean vertical velocity with its 95 % interval. Where the band
-does not include zero, the net motion is real, not noise. The band shows how well the mean is
-known, not how much the gas moves: the spread of `v_z` in each bin (`std`) is 40 to 80 km/s.
+includes zero, there is no sign of a net motion. Where it does not, the motion may be real, but this
+band is too narrow to prove it. The band is about how well the mean is known, not about how much the
+gas moves: the spread of `v_z` in each bin (`std`) is 40 to 80 km/s.
 Middle and right: the skewness reaches about −45 and the kurtosis several thousand. Most gas has a
 small `v_z`, and a few cells move much faster downwards. For such gas, `mean ± std` is a poor
 summary; quantiles (section 2) describe it better.
@@ -614,7 +625,8 @@ summary; quantiles (section 2) describe it better.
 **Stars** (gold) get the same call with `mask=mstars`. Their `v_z` is close to symmetric:
 the skewness stays between −0.8 and 1.3, the kurtosis below 8. Stars do not feel pressure or shocks, so
 they have no tail of fast-moving cells. Their equal-count bins crowd into the inner 6 kpc, where
-most stars are, and each holds about 20,000 particles, so their intervals are narrow.
+most stars are, and each holds about 20,000 particles. This makes their intervals narrow, and too
+narrow for the reason above.
 
 ```julia
 # Equal-count bins inside the disc, with shape statistics and a bootstrap on every bin.
@@ -743,7 +755,7 @@ ts.M, ts.t                   # nbins × snapshots, and the time of each snapshot
 | mass, volume, none or any quantity as weight | `weight=…` |
 | gas, stars and dark matter on shared bins | `edges=…`, `mask=getparticlemask(…)` |
 | 2-D phase diagram, coloured by a statistic | `phase(obj, x, y[, c]; cstat)` |
-| distribution shape, equal-count bins, error bars | `skewness`, `kurtosis`, `scale=:equal`, `bootstrap=N` |
+| distribution shape, equal-count bins, error bars for independent values | `skewness`, `kurtosis`, `scale=:equal`, `bootstrap=N` |
 | several quantities in one pass | `profile(obj, x, [y1, y2])`, then `fields` |
 | velocity profiles and dispersions | `profile(obj, :r_cylinder, :vϕ_cylinder)`, `velocitydispersion` |
 | profile or phase diagram of a projected map | `profile(map, var; xvar=:r)`, `phase(map, x, y)` |
