@@ -838,6 +838,8 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
             end
         end
         raw = spec.compute(dataobject, depvals)
+        # a function that reads the object itself, not `deps`, gives a value for every row of it
+        length(mask) > 1 && length(raw) == length(mask) != count(mask) && (raw = raw[mask])
         useunit = u === :standard ? spec.unit : u
         results[v] = raw .* _unit_factor(dataobject.info, useunit)
     end
