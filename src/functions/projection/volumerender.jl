@@ -881,7 +881,7 @@ end
 end
 
 # optical depth map at sigma = 1, used to pick the automatic strength (order does not matter)
-function _volume_tau(dataobject::HydroDataType, l::VolumeLook; max_threads::Int=Threads.nthreads(), kw...)
+function _volume_tau(dataobject::HydroDataType, l::VolumeLook; max_threads::Int=_threads(), kw...)
     s = _volume_setup(dataobject, l; kw...)
     isempty(s.idx) && return zeros(s.nx, s.ny)
     nthr = clamp(max_threads, 1, Threads.nthreads())

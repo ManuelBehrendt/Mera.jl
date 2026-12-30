@@ -232,8 +232,9 @@ the same every time, and with `max_threads=1` it does not matter how many thread
 
 Both kinds are tested. [Test 90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl)
 runs the functions of the first kind in Julia with one thread and with five, and compares the
-results bit by bit. It also lists every file of Mera that uses threads, with the reason why the
-results stay the same, or by how much they can differ.
+results bit by bit. It does the same for maps of the second kind with `max_threads=1`. It also lists
+every file of Mera that uses threads, with the reason why the results stay the same, or by how much
+they can differ.
 
 ## 3 How many threads, and `max_threads`
 

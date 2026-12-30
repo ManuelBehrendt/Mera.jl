@@ -8,6 +8,7 @@
 #     and add the partial maps, so the order of that sum depends on the thread count. They agree
 #     to round-off: about 1e-14 relative for densities and temperatures, more for a dispersion where it is
 #     small (a difference of two close numbers), below 1e-15 absolute for volume-rendered colours.
+#     With `max_threads=1` they give the same bits in a Julia with any number of threads.
 # A change that breaks one of these is a real change in what users can repeat.
 
 const _NT = min(Threads.nthreads(), 8)

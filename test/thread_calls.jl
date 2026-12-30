@@ -63,6 +63,7 @@ add_field(:share, (o, d) -> d[:mass] ./ sum(d[:mass]); depends_on=[:mass], datat
 # ---- the calls -------------------------------------------------------------------------------------------------------
 
 const MIDDLE = (center=[:bc], range_unit=:standard)               # lengths as fractions of the box
+const TILTED = (inclination=40, azimuth=20, axis=:z, center=[:bc])
 const BALL, DISC = sphere(0.3; MIDDLE...), cylinder(0.35, 0.1; axis=[1.0, 0.4, 0.7], MIDDLE...)
 const SHAPES = ("sphere" => BALL, "tilted disc" => DISC, "shell" => sphericalshell(0.1, 0.3; MIDDLE...),
                 "cuboid" => cuboid(; xrange=[-0.3, 0.2], yrange=[-0.1, 0.4], zrange=[-0.2, 0.2], MIDDLE...),
@@ -147,6 +148,12 @@ const CALLS = Pair{String,Function}[
     "map of a moving mesh" => () -> projection(filterdata(MESH, IsFinite(:volume) & Below(:r_sphere, 0.05); center=[:bc]),
         [:sd, :vx]; weighting=:voronoi, xrange=[-0.03, 0.03], yrange=[-0.03, 0.03], MIDDLE..., pxsize=[0.001, :kpc],
         show_progress=false),
+    # maps that differ in their last digits between two threads and five; with one thread for all of the work they do not
+    "tilted map, max_threads=1" => () -> projection(GAS, [:sd, :vx, :σ]; TILTED..., res=60, max_threads=1, show_progress=false),
+    "tilted map of particles, max_threads=1" => () -> projection(PARTICLES, [:sd, :vz]; TILTED..., res=60, max_threads=1,
+                                                                 show_progress=false),
+    "volumeorbit, max_threads=1" => () -> [(frame.image, frame.alpha, frame.value) for frame in volumeorbit(GAS, :rho;
+        angles=0:60:120, inclination=40, axis=:z, fov=0.2, res=40, colorrange=(0.1, 10.0), max_threads=1)],
     "clumpfind" => () -> clumpfind(GAS, :rho; threshold=12.0, linking_length=0.012).clumps,
     "export_vtk" => () -> files(dir -> export_vtk(subregion(GAS, sphere(0.05; MIDDLE...); split=false), joinpath(dir, "gas");
         scalars=[:rho], scalars_unit=[:nH], interpolate_higher_levels=false, verbose=false)),
