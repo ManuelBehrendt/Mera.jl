@@ -21,7 +21,7 @@ have never seen and it reports what is there and draws it.
 Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO, GADGET, PLUTO and AMReX/Quokka also provide particles, and AREPO and GADGET group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
-    This is the `multicode` branch, version 1.14.0+multicode. It is `master` plus the frontends for
+    This is the `multicode` branch, version 1.15.0+multicode. It is `master` plus the frontends for
     **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
     registered, so it is installed by URL:
 
@@ -68,13 +68,13 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.14.0+multicode | Julia 1.13.5 | 8 threads
+Mera v1.15.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
-Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to read and project
-in parallel. In scripts the greeting is a single `[ Info: Mera v1.14.0+multicode` line, and `MERA_QUIET=1`
-turns it off.
+Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
+`show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
+`[ Info: Mera v1.15.0+multicode` line, and `MERA_QUIET=1` turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
 test simulations and hands you the path:
@@ -451,7 +451,7 @@ raises a question.
 | read stars, dark matter, gravity, clumps, sinks or radiative transfer | `getparticles`, `getgravity`, `getclumps`, `getsinks`, `getrt` | [Particles](01_particles_First_Inspection.md), [Gravity](01_gravity_First_Inspection.md) |
 | read everything the snapshot holds, in one call | `loadall` | [Pipelines](pipelines.md) |
 | read only part of the box | `xrange`, `yrange`, `zrange` with `center=[:bc]`, `range_unit=:kpc` | [Load by Selection](02_hydro_Load_Selections.md) |
-| read only some of the quantities | `gethydro(info, [:rho, :p])`, `loaddata(...; vars=[:rho, :p])` | [Load by Selection](02_hydro_Load_Selections.md) |
+| read only some of the quantities | `gethydro(info, [:rho, :p])`, `loaddata(...; vars=[:rho, :p])` | [Load by Selection](02_hydro_Load_Selections.md), [Mera Files](07_multi_Mera_Files.md#Some-Quantities-Only) |
 | stop waiting for the same read every time | `savedata`, `loaddata`, `convertdata` | [Mera Files](07_multi_Mera_Files.md), [Converter](07_1_multi_Mera_Files_Converter.md) |
 | restart RAMSES on a different number of CPUs | `repartition`, then `compareramses` to check; `writeramses` from Mera data or a mera file | [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md) |
 | practise on data with a known answer | `download_testdata` (fifteen small RAMSES runs) | [The Test Simulations](test_simulations.md) |
@@ -527,7 +527,7 @@ not how many pixels there are.
 | a movie | `getmovie`, `savemovie`, `rotation_sequence` | [Movies](movie.md), [Which tool?](projection_which_tool.md#A-movie) |
 | ages and redshifts on a cosmological run | `cosmic_time`, `lookback_time`, `iscosmological` | [Cosmological Runs](09_multi_Cosmology.md) |
 | magnetic fields, or radiative-transfer data | `getvar(gas, :bmag)`, `getrt` | [Magnetic Fields](magnetic_fields.md), [Radiative Transfer](10_multi_RadiativeTransfer.md) |
-| to use all my cores | start Julia with `-t 8`; `max_threads` where it matters | [Multi-Threading](multi-threading/multi-threading_intro.md) |
+| to use all my cores | start Julia with `-t 8`; `show_threading_info()`; `max_threads` where it matters | [Multi-Threading](multi-threading/multi-threading_intro.md) |
 | quieter output, or no progress bars | `output_mode(false)` | [Verbose & Progress Switches](verbose_progress_switches.md) |
 | to be told when a long run finishes | `notifyme`, `bell` | [Notifications](notifications/index.md) |
 
@@ -2614,7 +2614,9 @@ Everything `subregion` and `shellregion` can do, on one page. The
 | `shellregion` | a hollow shell: spherical, or cylindrical (a ring of finite height) |
 
 Works the same on hydro, gravity and RT data. Particles, clumps and sinks are points; the rows
-below say where that changes something.
+below say where that changes something. Large data is cut faster with more
+[threads](multi-threading/multi-threading_intro.md): start Julia with `julia -t 8`. The result is the
+same with any number of them.
 
 ## Two ways to write a region
 
@@ -2883,6 +2885,9 @@ diagram* is a 2D weighted histogram of two fields. They work on
   `:mass`, `:peak_x/y/z`, `:rho_av`, …, not derived coordinates like `:r_cylinder`.)
 * **projected 2D maps**: a [`projection`](@ref) result, via `profile(m::DataMapsType, …)` /
   `phase(m::DataMapsType, …)` (the returns carry `source=:map`); see the tutorial.
+
+Both share their work among all [threads](multi-threading/multi-threading_intro.md) of Julia: start it
+with `julia -t 8`. The result is the same with any number of threads.
 
 Over the **full data range** (the default `xrange`) the binned weights sum to the grand total, e.g.
 a radial mass profile sums to the total mass. Restricting `xrange`/`edges` instead sums only the
@@ -5109,7 +5114,7 @@ At an interactive prompt Mera tells you on load:
 
 ```
 Mera vX.Y.Z | Julia 1.13.5 | 1 thread
-start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more
+start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more, help: show_threading_info()
 ```
 
 or check it yourself:
@@ -5126,7 +5131,9 @@ julia -t 8
 export JULIA_NUM_THREADS=8
 ```
 
-See [Multi-Threading](multi-threading/multi-threading_intro.md). Note that more threads is
+A notebook needs a kernel with more threads, and VS Code has a setting of its own: see
+[In a notebook and in VS Code](multi-threading/multi-threading_intro.md#In-a-notebook-and-in-VS-Code).
+Note that more threads is
 not automatically faster, a single light projection is serial-fraction dominated and stays
 flat; the measured numbers are in
 [Performance](benchmarks/performance.md).
