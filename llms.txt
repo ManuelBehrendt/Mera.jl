@@ -12,9 +12,9 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.14.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.15.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
-illustrations. Everything below holds for Mera 1.14. Versions before 1.8 have none of the region
+illustrations. Everything below holds for Mera 1.15. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
 marked (1.12), (1.12.1) or (1.13) that version.
@@ -63,6 +63,7 @@ To keep loaded data for later work in Mera, save the object itself, not an expor
     savedata(gas, :write; path="mera_files/")       # output_00400.jld2, LZ4-compressed
     savedata(part, :append; path="mera_files/")     # a further data type into the same file
     gas = loaddata(400, "mera_files/", :hydro; xrange=[-10,10], center=[:bc], range_unit=:kpc)
+    gas = loaddata(400, "mera_files/", :hydro; vars=[:rho, :p])     # (1.15) reads only these and the positions
     viewdata(400, "mera_files/")                    # what the file holds, without loading it
     convertdata(400; datatypes=[:hydro, :particles], path="/path/to/sim", fpath="mera_files/")
 
@@ -421,9 +422,11 @@ cosmology, the physics the run used (`rec["physics"]["summary"]`, the same keys 
 the SHA-256 of its input files. Given the run folder it also lists every output and the outputs at
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
-Threads: a result repeats bit for bit at the same thread count. Across thread counts reading and
-axis-aligned projections stay identical, while off-axis, particle and volume maps differ only at
-round-off.
+Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
+how). Profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
+`max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
+count. Across thread counts reading, axis-aligned projections, profiles, phase diagrams and selections stay identical, while
+off-axis, particle and volume maps differ only at round-off.
 
 ## Also in Mera
 
