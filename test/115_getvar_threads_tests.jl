@@ -190,6 +190,11 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
         counter = _MessageCounter(String[])
         Base.CoreLogging.with_logger(() -> ask(gas, [:etherm]; part_size=50), counter)
         @test length(counter.messages) == 1 && occursin("thermal energy", only(counter.messages))
+        # a function of the user warns for every part, or for a single row outside of the sample
+        field(:t115_warns, (o, d) -> (@warn("every part"); late in d[:rho] && @warn("one row"); d[:rho]); depends_on=[:rho], rowwise=true)
+        empty!(counter.messages)
+        Base.CoreLogging.with_logger(() -> ask(long, [:t115_warns]; part_size=2^15), counter)
+        @test sort(counter.messages) == ["every part", "one row"]
         Mera.reset_hints()
         said = capture_stdout(() -> (verbose(nothing); getvar(long, :r_sphere); getvar(long, :r_sphere)))
         @test count("[Mera] Hint", said) == 1

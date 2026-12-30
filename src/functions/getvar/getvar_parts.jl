@@ -22,14 +22,16 @@ function _get_quantities(dataobject, vars, units, direction, center, mask, ref_t
     parts = _row_parts(length(rows), part_size)
     length(parts) > 1 || return whole_columns()
 
+    messages = _OnceLogger(Base.CoreLogging.current_logger(), Set{Any}(), ReentrantLock())
     function of_rows(take, which)
-        found = compute(_take_rows(take, dataobject, which), _take_rows(take, hydro_data, which), [false])
+        found = Base.CoreLogging.with_logger(messages) do
+            compute(_take_rows(take, dataobject, which), _take_rows(take, hydro_data, which), [false])
+        end
         return length(vars) == 1 ? Dict{Any,Any}(vars[1] => found) : found
     end
 
-    # A sample from the whole table comes first. It shows the types of the results, and errors and warnings come from
-    # it, so the parts need not repeat them. It is copied unless the parts are views with row numbers, too: then Julia
-    # compiles for one kind of column, not for two.
+    # A sample from the whole table comes first. It shows the types of the results, and most errors. It is copied unless
+    # the parts are views with row numbers, too: then Julia compiles for one kind of column, not for two.
     places  = round.(Int, range(1, length(rows); length=min(1000, length(rows))))
     sample  = of_rows(rows isa UnitRange ? getindex : view, rows[places])
     all(values -> _one_per_row(values, length(places)), values(sample)) || return whole_columns()
@@ -39,11 +41,9 @@ function _get_quantities(dataobject, vars, units, direction, center, mask, ref_t
     end
 
     filled = fill(false, length(parts))                        # not a BitVector: several threads write it
-    Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
-        _on_threads(eachindex(parts)) do k
-            part = of_rows(view, rows[parts[k]])
-            filled[k] = all(name -> _put!(results[name], parts[k], part[name]), keys(results))
-        end
+    _on_threads(eachindex(parts)) do k
+        part = of_rows(view, rows[parts[k]])
+        filled[k] = all(name -> _put!(results[name], parts[k], part[name]), keys(results))
     end
     all(filled) || return whole_columns()
     all(isempty, values(USER_FIELDS)) || _check_rowwise(results, sample, places)
@@ -61,6 +61,24 @@ function _put!(column, places, values)
     copyto!(column, first(places), values, 1, length(places))
     return true
 end
+
+# Passes on a message (`@info`, `@warn`) once, although many parts may send it.
+struct _OnceLogger <: Base.CoreLogging.AbstractLogger
+    logger::Base.CoreLogging.AbstractLogger
+    sent::Set{Any}
+    access::ReentrantLock
+end
+Base.CoreLogging.min_enabled_level(once::_OnceLogger) = Base.CoreLogging.min_enabled_level(once.logger)
+Base.CoreLogging.catch_exceptions(once::_OnceLogger)  = Base.CoreLogging.catch_exceptions(once.logger)
+function Base.CoreLogging.shouldlog(once::_OnceLogger, level, source, group, id)
+    @lock once.access begin
+        id in once.sent && return false
+        push!(once.sent, id)
+    end
+    return Base.CoreLogging.shouldlog(once.logger, level, source, group, id)
+end
+Base.CoreLogging.handle_message(once::_OnceLogger, args...; kwargs...) =
+    Base.CoreLogging.handle_message(once.logger, args...; kwargs...)
 
 # Whether each value of these quantities needs its own row only. This holds for the quantities of Mera. A field of the
 # user must say so, and so must all that it depends on. A field with a name that Mera's own rules use takes part in
