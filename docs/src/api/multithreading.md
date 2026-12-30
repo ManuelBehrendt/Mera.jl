@@ -15,12 +15,12 @@ julia -t 8              # or: export JULIA_NUM_THREADS=8
 
 The functions below accept `max_threads::Int` to cap what they use, defaulting to
 `Threads.nthreads()`. The *dimension* each one parallelises over decides whether more threads
-help, a single-variable projection stays flat no matter how many you give it.
+help: a map of a single variable along a box axis gains little, because one thread adds it up.
 
 | Function | Parallel over |
 |---|---|
 | [`gethydro`](@ref), [`getparticles`](@ref), [`getgravity`](@ref), [`getrt`](@ref) | RAMSES CPU-file chunks |
-| [`projection`](@ref) on cells (hydro/gravity) | the variables requested in one call |
+| [`projection`](@ref) on cells (hydro/gravity) | the cells, to compute the quantities, then the variables requested in one call |
 | [`projection`](@ref) on particles | pixels (`:voronoi`) or particle chunks (`:mass`/`:volume`/`:sph`) |
 | [`clumpfind`](@ref) | candidate chunks |
 | [`convertdata`](@ref), [`batch_convert_mera`](@ref) | components being converted |
@@ -30,9 +30,11 @@ gas = gethydro(info, max_threads=4)                       # cap the read
 projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s], max_threads=3)   # one task per variable
 ```
 
-These use all threads and have no `max_threads`: [`profile`](@ref), [`phase`](@ref), [`profile3d`](@ref),
-[`subregion`](@ref), [`shellregion`](@ref), [`filterdata`](@ref), [`getmask`](@ref) and, for the corners of
-the cells, [`export_vtk`](@ref). The guide says which results stay the same to the last digit with any
+These use all threads and have no `max_threads`: [`getvar`](@ref), [`profile`](@ref), [`phase`](@ref),
+[`profile3d`](@ref), [`subregion`](@ref), [`shellregion`](@ref), [`filterdata`](@ref), [`getmask`](@ref) and,
+for the corners of the cells, [`export_vtk`](@ref). Inside a `projection`, its `max_threads` also holds for the
+quantities. A field that you add with [`add_field`](@ref) is computed on all threads if you say
+`rowwise=true`. The guide says which results stay the same to the last digit with any
 [number of threads](../multi-threading/multi-threading_intro.md#The-results-and-the-number-of-threads).
 
 !!! note "What the particle backend parallelises over"

@@ -10,7 +10,7 @@
     thread-count scaling on a small fixture and the `max_threads` throttle, with laptop-scale
     guidance. Come here for the working detail.
 
-Mera's readers, maps, profiles and selections are threaded internally, so most of the benefit
+Mera's readers, quantities, maps, profiles and selections are threaded internally, so most of the benefit
 needs nothing from you beyond starting Julia with more than one thread. The rest of this page is
 about the two things that are your decision: how many threads to allow where, and how to
 thread your own analysis without racing.
@@ -142,7 +142,8 @@ Everything later on this page is one of these:
 | `gethydro`    | Parallel across files/levels with dynamic load balancing; final table creation parallel by column | `Threads.nthreads()`   | ✓             |
 | `getgravity`, `getrt` | Same strategy as `gethydro`                      | `Threads.nthreads()`   | ✓             |
 | `getparticles`| Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
-| `projection` (cells) | One task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
+| `getvar`      | The rows are split; a thread computes all quantities of the call for its part of the rows | `Threads.nthreads()` | ✗ |
+| `projection` (cells) | The quantities as in `getvar`, then one task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
 | `profile`, `phase`, `profile3d`, and `velocitydispersion` and `profiletimeseries`, which call `profile` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
 | `subregion`, `shellregion`, `getmask` with a region | The rows are split to test them, to refine the cells at the edge, and to copy the chosen ones | `Threads.nthreads()` | ✗             |
@@ -160,7 +161,8 @@ differs per operation, so the same thread count pays off differently:
 | Operation | Parallel over | More threads help when |
 |---|---|---|
 | `gethydro` / `getparticles` / `getgravity` / `getrt` | RAMSES CPU-file chunks | the output has many CPU files |
-| `projection` on cells | the **variables you request** | you ask for several variables in one call |
+| `getvar` | the rows, 131 072 at a time | there are millions of cells or particles, and the quantity needs some computing, such as an angle or a logarithm |
+| `projection` on cells | the rows for the quantities, then the **variables you request** for the maps | you ask for several variables in one call |
 | `projection` on particles | pixels (`:voronoi`) or particle chunks | the map is large, or there are many particles |
 | `profile`, `phase`, `profile3d` | the rows, then the bins | there are millions of cells or particles, and several bins hold many of them |
 | `subregion`, `shellregion`, `filterdata`, `getmask` | the rows, 131 072 at a time | there are millions of cells or particles |
@@ -172,10 +174,10 @@ The cell-projection case has a practical consequence worth internalising:
 vars  = [:sd, :T, :vx, :vy, :vz, :σ, :σx, :σy, :σz]
 units = [:Msol_pc2, :K, fill(:km_s, 7)...]   # one unit per variable
 
-# one call, nine variables: the variables run in parallel
+# one call, nine variables: the threads add up nine maps side by side
 projection(gas, vars, units)
 
-# nine calls: each is a single variable, so each runs essentially serially
+# nine calls: one map after the other, and one thread adds up each of them
 [projection(gas, v, u) for (v, u) in zip(vars, units)]
 ```
 
@@ -184,16 +186,16 @@ Measured on an M2 Pro (12 cores) with `mw_L10` output 300, 28.3M cells, as on th
 
 | Threads | single-var `:sd` | 10 vars |
 |---:|---:|---:|
-| 1 | 0.285 s | 6.70 s |
-| 2 | 0.271 s | 5.70 s |
-| 4 | 0.268 s | 5.27 s |
-| 8 | 0.262 s | 5.01 s |
+| 1 | 0.29 s | 5.12 s |
+| 2 | 0.26 s | 2.81 s |
+| 4 | 0.26 s | 1.75 s |
+| 8 | 0.22 s | 1.22 s |
 
-A single variable **stays flat by construction**, not through misconfiguration and not
-because the work is too light. An axis-aligned projection divides its work across the
-variables you ask for, taking `min(max_threads, nthreads(), number_of_variables)` threads,
-so one variable runs on one thread whatever you offer it. The ten-variable case has ten
-ways to split and gains about a third, most of it by 4 threads.
+A single light map gains little **by construction**, not through misconfiguration. All threads
+compute the quantity, here only a mass. Then the maps are divided by variable:
+`min(max_threads, nthreads(), number_of_variables)` threads work at the same time, so one thread
+adds up a single map whatever you offer it. The ten variables are velocities and dispersions.
+They need more computing, and there are ten maps to add up: with 8 threads they are 4 times faster.
 
 Off-axis and `:exact` projections divide by cell instead, so there a single variable does
 use every thread. See [Performance](../benchmarks/performance.md) for both measured.
@@ -209,10 +211,34 @@ use every thread. See [Performance](../benchmarks/performance.md) for both measu
     scales well; the deposition schemes are memory-bandwidth bound and gain roughly 2 to 4×. Costs
     per scheme are documented on the `multicode` branch, with the GADGET/AREPO reader.
 
+### Your own quantities
+
+[`add_field`](@ref) adds a quantity of yours, and `getvar`, `projection`, `profile` and `phase` then take it
+like one of Mera's. By default Mera calls your function once, with all rows, on one thread, because it
+cannot know what the function does with them. If each value needs only the numbers of its own row, say
+so with `rowwise=true` (from Mera 1.16 on):
+
+```julia
+add_field(:mach_disc, (obj, deps) -> sqrt.(deps[:vx].^2 .+ deps[:vy].^2) ./ deps[:cs];
+          depends_on=[:vx, :vy, :cs], rowwise=true)
+getvar(gas, :mach_disc)                     # computed on all threads
+```
+
+Mera then calls your function once for each part of 131 072 rows, and several threads do this at the
+same time. The two conditions are:
+
+- **Each value needs one row only**, the row of one cell or one particle. A division by the largest
+  value, a sorted list or a running sum looks at other rows and does not fit.
+- **The function may run on several threads.** One that calls Python, or that writes into a variable
+  outside of itself, may not.
+
+Mera checks the first condition: it computes up to a thousand values once more among other rows, and
+stops with an error if they differ. The second one it cannot check.
+
 ### The results and the number of threads
 
 Most functions give the same result with any number of threads, down to the last digit: the
-readers, `projection` along an axis and with `:voronoi`, `profile`, `phase`, `profile3d`,
+readers, `getvar`, `projection` along an axis and with `:voronoi`, `profile`, `phase`, `profile3d`,
 `subregion`, `shellregion`, `filterdata`, `getmask`, `clumpfind`, `export_vtk` and the RAMSES
 writer. Two rules make it so:
 
@@ -365,8 +391,8 @@ Two things to expect, both normal rather than misconfiguration:
 
 - **reading saturates** once the storage does, so more threads stop helping and may hurt on
   network filesystems
-- **a single axis-aligned projection stays flat**, because it parallelises across the
-  variables you ask for, not within one; ask for several in a single call
+- **a single axis-aligned projection gains little**, because one thread adds up the map of a
+  variable; ask for several in a single call
 - **off-axis and `:exact` projections parallelise by cell**, so one variable already uses
   every thread
 
@@ -509,7 +535,7 @@ end
 | symptom | cause | what to do |
 |---|---|---|
 | no speed-up from more threads | reading is I/O bound and the storage is saturated | fewer concurrent readers, `max_threads=2` or `4` |
-| a single-variable projection stays flat | cell projection parallelises across variables | ask for several variables in one call |
+| a map of one variable hardly gets faster | along a box axis, one thread adds up the map of a variable | ask for several variables in one call |
 | slower with more threads | memory bandwidth or a network filesystem | lower `max_threads`; batch the outputs |
 | `% gc time` above 15% | too many allocations | pre-allocate, fuse with `.=`, add `--gcthreads` |
 | results change between runs | a race: two threads writing one place | give each thread its own slot, or lock |
