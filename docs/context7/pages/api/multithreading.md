@@ -21,13 +21,17 @@ help, a single-variable projection stays flat no matter how many you give it.
 | [`projection`](@ref) on cells (hydro/gravity) | the variables requested in one call |
 | [`projection`](@ref) on particles | pixels (`:voronoi`) or particle chunks (`:mass`/`:volume`/`:sph`) |
 | [`clumpfind`](@ref) | candidate chunks |
-| [`export_vtk`](@ref) | particles / cells |
 | [`convertdata`](@ref), [`batch_convert_mera`](@ref) | components being converted |
 
 ```julia
 gas = gethydro(info, max_threads=4)                       # cap the read
 projection(gas, [:sd, :T, :vx], [:Msol_pc2, :K, :km_s], max_threads=3)   # one task per variable
 ```
+
+These use all threads and have no `max_threads`: [`profile`](@ref), [`phase`](@ref), [`profile3d`](@ref),
+[`subregion`](@ref), [`shellregion`](@ref), [`filterdata`](@ref), [`getmask`](@ref) and, for the corners of
+the cells, [`export_vtk`](@ref). The guide says which results stay the same to the last digit with any
+[number of threads](../multi-threading/multi-threading_intro.md#The-results-and-the-number-of-threads).
 
 !!! note "What the particle backend parallelises over"
     Unlike the cell backend, particle projection does **not** parallelise over variables, it

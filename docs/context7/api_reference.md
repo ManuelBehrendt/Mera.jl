@@ -2561,6 +2561,8 @@ filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about 
 filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
 ```
 
+One thread tests the condition, so a `predicate` of yours need not be ready for threads. The chosen rows are copied on all threads of Julia; the result does not depend on their number.
+
 ### `getmask`
 
 ```julia
@@ -2589,6 +2591,8 @@ profile(gas, :r_sphere, :T; mask = inner & getmask(gas, :T, >(1e4); unit=:K))
 It uses the same containment test and AABB pruning as `subregion`, so a mask and a subregion always agree on which rows are in. Hand-rolling the radius arithmetic instead is where the `ckpc/h`-versus-normalised-centre confusion bites; `range_unit` is handled here once.
 
 Cells straddling the boundary are **in or out** by their centre; a mask has no room for the fractional membership that `subregion(obj, region)` computes with its default `split=true`. Use `subregion` when the edge matters.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 ### `getparticlemask`
 
@@ -5584,6 +5588,8 @@ Selection:
 
 An object of the same type as `data`, holding only the selected rows.
 
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+
 **Examples**
 
 ```julia
@@ -5625,6 +5631,8 @@ A region is a value made by [`sphere`](@ref), [`cuboid`](@ref), [`cylinder`](@re
 An object of the same type as `data`, holding only the selected rows; cell data with `split=true` also has the `:fraction` column.
 
 On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by +0.18 % with no fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per cent; the table is on the Computation Reference page.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 **Examples**
 
@@ -5682,6 +5690,8 @@ Selection:
 **Returns**
 
 An object of the same type as `data`, holding only the selected rows.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 **Examples**
 
