@@ -56,6 +56,10 @@ the same columns, units and cell convention, so every function and every tutoria
 7. **A domain that is no cube** sits in the smallest cube of 2^L cells per side that holds it, from its
    lower corner on, and the rest of that box holds no cells. So `[:bc]` is the middle of the cube, not
    of the domain; `getinfo` prints which part is filled. Positions count from the domain's lower corner.
+8. **The readers of PLUTO, Chombo, Athena++ and FLASH load every column:** `gethydro(info, [:rho])` is an
+   error there. A Mera file can be read in part on every code: `savedata(gas, :write; path=...)` once, then
+   `loaddata(...; vars=[:rho, :p])`. For a map of GADGET, GIZMO or AREPO gas name `:hsml` or `:volume` as
+   well: without one of them `projection` counts every cell as a point instead of smoothing it.
 
 ### Sidecars, records and citations on every code
 

@@ -286,6 +286,16 @@ end
         @test all(.!isnan.(rho[fam .== 0])) && all(isnan.(rho[fam .== 1]))
     end
 
+    # In a Mera file `vars` chooses among all columns, also the base columns that the reader always loads.
+    @testset "a Mera file of the gas, read in part" begin
+        fn = joinpath(dir, "snap_010.hdf5"); _write_gadget_gas(fn)
+        gas = getparticles_gadget(getinfo_gadget(10, dir, verbose=false); families=[0], verbose=false)
+        out = mktempdir(); savedata(gas, out, :write; verbose=false)
+        part = loaddata(10, out, :particles; vars=[:mass, :volume], verbose=false)
+        @test part.selected_partvars == [:x, :y, :z, :mass, :id, :family, :volume]
+        @test all(name -> Mera.select(part.data, name) == Mera.select(gas.data, name), part.selected_partvars)
+    end
+
     # `vars=` narrows which STORED gas columns are read. Reading every field of a large snapshot is
     # the dominant memory cost (17.8 M CAMELS cells x 21 columns = 2.8 GB vs 1.2 GB for the 9 base
     # columns), and it is what illustris_python's `fields=` argument exists for.

@@ -113,6 +113,10 @@ function _assert_contract(name, info; uniform::Bool)
         g2 = loaddata(round(Int, info.output), tmp, :hydro; verbose=false)
         @test length(g2.data) == length(gas.data) && getvar(g2, :rho) == getvar(gas, :rho)
         @test g2.info.simcode == info.simcode
+        # the file can be read in part, also where the reader itself loads every column
+        part = loaddata(round(Int, info.output), tmp, :hydro; vars=[:rho], verbose=false)
+        @test collect(Mera.IndexedTables.colnames(part.data)) == filter(in((:level, :cx, :cy, :cz, :rho)), collect(cn))
+        @test getvar(part, :rho) == getvar(gas, :rho) && getvar(part, :x) == x
     end
 end
 

@@ -116,6 +116,20 @@ RAMSES halo or a GADGET galaxy. (Athena++/FLASH particle reading is not yet wire
 (`*.NNNNN.athdf`, `*_hdf5_plt_cnt_NNNN`, PLUTO's `dbl.out`, …) and iterate them through the generic
 loader, so a time-series or movie reduction runs the same call on every supported code.
 
+**Mera files** are code-blind too: [`savedata`](@ref) stores what a reader returned, and
+[`loaddata`](@ref) brings it back, whole or in part. This also helps where a reader cannot choose:
+those of PLUTO, Chombo, Athena++ and FLASH load every column of the output. Save the object once,
+then read only what the next step needs:
+
+```julia
+savedata(gas, :write; path="mera_files/")
+gas = loaddata(info.output, "mera_files/", :hydro; vars=[:rho, :p])   # two columns and the positions
+```
+
+For a map of GADGET, GIZMO or AREPO gas, name `:hsml` or `:volume` as well. With one of them
+[`projection`](@ref) smooths the gas over the size of its cells, without it every cell counts as a
+point.
+
 ## Testing it on your own simulation
 
 This is the most useful thing anyone outside the project can do, and it needs no knowledge of Mera.
