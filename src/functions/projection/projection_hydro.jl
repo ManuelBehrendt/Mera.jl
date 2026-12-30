@@ -8,8 +8,8 @@
 # :sd and :mass add up over the cells of a pixel, and so do :ekin, :etherm and :volume with mode=:sum
 # (_adds_up). Every other quantity is a weighted mean, by default weighted by the mass.
 #
-# Threads: a map along a box axis divides the work by variable, so one variable uses one thread; a map
-# along any other direction divides it by cell.
+# Threads: `getvar` computes the quantities on all of them. A map along a box axis then divides the work by
+# variable, so one thread adds up the map of a variable; a map along any other direction divides it by cell.
 # =============================================================================
 
 
@@ -2224,11 +2224,13 @@ function show_threading_info()
     println()
     println("What Mera divides among the threads:")
     println("  reading RAMSES files                  the files")
+    println("  getvar                                the cells or particles; a field of your own only if it")
+    println("                                        was added with add_field(...; rowwise=true)")
     println("  profile, phase, profile3d             the cells or particles, then the bins")
     println("  subregion, shellregion, getmask       the cells or particles (getmask: only with a region)")
     println("  filterdata                            the copies of the chosen cells or particles")
     println("  projection along a box axis           the variables, so ask for them in one call;")
-    println("                                        a single variable uses one thread")
+    println("                                        one thread adds up the map of a variable")
     println("  projection in any other direction     the cells, also for a single variable")
     println("  projection of particles               the particles or the pixels")
     println("  volumerender, clumpfind               the cells, the clumps")

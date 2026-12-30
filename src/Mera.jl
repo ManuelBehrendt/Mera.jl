@@ -466,6 +466,7 @@ include("functions/cosmology.jl")
 
 # Get variables/quantities
 include("functions/getvar/fields.jl")   # derived-field dependency registry (used by getvar.jl)
+include("functions/getvar/getvar_parts.jl")   # long tables in parts, on all threads
 include("functions/getvar/getvar.jl")
 include("functions/getvar/getvar_hydro.jl")
 include("functions/getvar/getvar_gravity.jl")
@@ -639,6 +640,12 @@ function _first_steps_workload()
     projection(part, :mass; mode=:sum, q...)
     getvar(part, :mass, :Msol); getvar(part, :vx, :km_s)
     msum(subregion(part, sphere(0.2; center=[:bc], range_unit=:standard); verbose=false), :Msol)
+    # `getvar` computes a long table in parts, with a task for each thread: here two tasks and short parts
+    task_local_storage(:mera_threads, 2) do
+        for (data, vars) in ((gas, [:rho]), (gas, [:rho, :T]), (part, [:mass]), (part, [:mass, :vx])), mask in ([false], trues(length(data.data)))
+            _get_quantities(data, vars, fill(:standard, length(vars)), :z, [0.5, 0.5, 0.5], mask, info.time; part_size=20)
+        end
+    end
     return nothing
 end
 
