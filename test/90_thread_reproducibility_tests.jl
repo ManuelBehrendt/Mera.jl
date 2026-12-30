@@ -65,6 +65,17 @@ end
     end
 end
 
+@testset "the help on threads is right" begin
+    text = capture_stdout(show_threading_info)
+    takes_limit(f) = any(m -> :max_threads in Base.kwarg_decl(m), methods(f))
+    for f in (gethydro, getgravity, getparticles, getrt, projection, volumerender, clumpfind)
+        @test takes_limit(f)                                            # "the readers, projection, volumerender and clumpfind"
+    end
+    for f in (profile, phase, profile3d, subregion, shellregion, getmask, filterdata)
+        @test occursin(string(nameof(f)), text) && !takes_limit(f)      # "they use all threads by themselves"
+    end
+end
+
 # same NaN pattern, and the finite values within `rtol` of each other
 function _roundoff_equal(a, b; rtol)
     fa = isfinite.(a)

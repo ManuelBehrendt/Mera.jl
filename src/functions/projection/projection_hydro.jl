@@ -2203,7 +2203,8 @@ end
 """
     show_threading_info()
 
-Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
+Print how many threads this Julia session has, how to get more in a shell, in a notebook and in VS Code, and what
+Mera does with them: which functions share their work among the threads, and which take `max_threads`.
 
 Returns `nothing`.
 """
@@ -2215,18 +2216,25 @@ function show_threading_info()
         println("The number of threads is fixed when Julia starts:")
         println("  julia -t 4                      four threads")
         println("  julia -t auto                   one for every core")
-        println("  export JULIA_NUM_THREADS=4      for every later start, also of notebook kernels")
+        println("  export JULIA_NUM_THREADS=4      for all that this shell starts later, also notebooks")
+        println("  VS Code                         the setting julia.NumThreads")
+        println("  Jupyter                         a kernel of its own, made once:")
+        println("      using IJulia; installkernel(\"Julia (4 threads)\", env=Dict(\"JULIA_NUM_THREADS\" => \"4\"))")
     end
     println()
     println("What Mera divides among the threads:")
     println("  reading RAMSES files                  the files")
+    println("  profile, phase, profile3d             the cells or particles, then the bins")
+    println("  subregion, shellregion, getmask       the cells or particles (getmask: only with a region)")
+    println("  filterdata                            the copies of the chosen cells or particles")
     println("  projection along a box axis           the variables, so ask for them in one call;")
     println("                                        a single variable uses one thread")
     println("  projection in any other direction     the cells, also for a single variable")
     println("  projection of particles               the particles or the pixels")
     println("  volumerender, clumpfind               the cells, the clumps")
     println()
-    println("max_threads=N limits a single call. Reading gains until the disk is busy, and every")
-    println("thread needs its own buffers: measure with run_reading_benchmark.")
+    println("All of them use every thread by themselves. max_threads=N limits a single call of gethydro,")
+    println("getgravity, getparticles, getrt, projection, volumerender and clumpfind. Reading gains until")
+    println("the disk is busy, and every thread needs its own buffers: measure with run_reading_benchmark.")
     return nothing
 end

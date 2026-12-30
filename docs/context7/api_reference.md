@@ -3934,7 +3934,7 @@ See also [`Gallery and shared workflows`](@ref Gallery-and-shared-workflows) for
 show_threading_info()
 ```
 
-Print how many threads this Julia session has, how to start Julia with more, and what Mera does with them.
+Print how many threads this Julia session has, how to get more in a shell, in a notebook and in VS Code, and what Mera does with them: which functions share their work among the threads, and which take `max_threads`.
 
 Returns `nothing`.
 

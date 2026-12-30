@@ -749,7 +749,7 @@ function __init__()
         # script author already knows their own thread count.
         nt = Threads.nthreads()
         println( "Mera$vstr | Julia $VERSION | $nt thread", nt == 1 ? "" : "s")
-        nt == 1 && println( "start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more")
+        nt == 1 && println( "start with `julia -t 8` (or JULIA_NUM_THREADS=8) to use more, help: show_threading_info()")
         println()
     else
         # looks like `@info`, but the first log message of a session compiles the logging system,
