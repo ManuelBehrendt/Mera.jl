@@ -158,7 +158,8 @@ Cells straddling the boundary are **in or out** by their centre; a mask has no r
 fractional membership that `subregion(obj, region)` computes with its default `split=true`. Use
 `subregion` when the edge matters.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 """
 function getmask(obj, region::AbstractRegion)
     prepared = _prepare(region, obj)

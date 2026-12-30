@@ -40,7 +40,8 @@ Selection:
 # Returns
 An object of the same type as `data`, holding only the selected rows.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 
 # Examples
 ```julia

@@ -2592,7 +2592,7 @@ It uses the same containment test and AABB pruning as `subregion`, so a mask and
 
 Cells straddling the boundary are **in or out** by their centre; a mask has no room for the fractional membership that `subregion(obj, region)` computes with its default `split=true`. Use `subregion` when the edge matters.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 ### `getparticlemask`
 
@@ -5588,7 +5588,7 @@ Selection:
 
 An object of the same type as `data`, holding only the selected rows.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 **Examples**
 
@@ -5632,7 +5632,7 @@ An object of the same type as `data`, holding only the selected rows; cell data 
 
 On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by +0.18 % with no fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per cent; the table is on the Computation Reference page.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 **Examples**
 
@@ -5691,7 +5691,7 @@ Selection:
 
 An object of the same type as `data`, holding only the selected rows.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 **Examples**
 
@@ -6605,7 +6605,7 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 ```julia
 phase(m::DataMapsType, xvar, yvar [, cvar]; weight=:none, nbins=(100,100), …) -> NamedTuple
@@ -6654,7 +6654,7 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
 
 Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -6690,7 +6690,7 @@ Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`p
 
 `xbinsize`, `ybinsize`, `zbinsize` set a bin width instead of a number of bins, in the axis unit or as `[value, unit]`; on a `:log` axis a plain number of dex. With `cvar`, `cstat` (`:mean` by default; `:std`, `:median`, `:min`, `:max`, `:quantiles`, `:full` or a function `f(values, weights)`) adds per-bin statistics, and `quantiles` sets the levels returned with them. `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is the same with one thread and with many, bit for bit.
 
 ### `profiletimeseries`
 

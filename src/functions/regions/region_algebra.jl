@@ -698,7 +698,8 @@ On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by
 fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per
 cent; the table is on the Computation Reference page.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 
 # Examples
 ```julia

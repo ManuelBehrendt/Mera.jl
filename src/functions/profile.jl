@@ -603,7 +603,8 @@ Every result also carries the names and units it was made with (`xvar`, `yvar`, 
 `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
 were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 """
 function profile(dataobject, xvar::Symbol, yvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
@@ -769,7 +770,8 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
 fractions of the box); when both are given, `center_unit` is used.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 """
 function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Union{Symbol,AbstractVector}=:mass,
         nbins=(100,100), xrange=nothing, yrange=nothing, xscale::Symbol=:linear, yscale::Symbol=:linear,
@@ -1348,7 +1350,8 @@ weights)`) adds per-bin statistics, and `quantiles` sets the levels returned wit
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
 fractions of the box); when both are given, `center_unit` is used.
 
-The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
+the same with one thread and with many, bit for bit.
 """
 function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins=(50,50,50),
