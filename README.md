@@ -446,8 +446,8 @@ Mera v1.14.0 | Julia 1.13.5 | 8 threads
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
-`show_threading_info()` says more, also about notebooks. In scripts the greeting is a single `[ Info: Mera v1.14.0` line, and `MERA_QUIET=1`
-turns it off.
+`show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
+`[ Info: Mera v1.14.0` line, and `MERA_QUIET=1` turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
 branch, noting the `#multicode` suffix in the `pkg>` form:
