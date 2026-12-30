@@ -751,7 +751,7 @@ Snapshots are loaded **strictly one at a time** and released before the next, so
   * `datatype::Symbol = :hydro` : `:hydro`, `:gravity`, `:particles`, `:clumps`, or `:rt`.
   * `outputs = :all` : `:all`, a range (`1:10`), or an explicit vector of output numbers. Numbers not present on disk are skipped.
   * `mera_files::Bool = false` : load mera (JLD2) files via [`loaddata`](@ref) instead of raw RAMSES outputs. The region is cut out in the same way; `lmax` and `smallr` have no effect, a Mera file holds the cells it was saved with.
-  * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`.
+  * `loader = nothing` : custom `info -> data` to fully control loading (overrides `datatype`/ranges/`lmax`). Use e.g. `loader = info -> gethydro(info, [:rho]; lmax=6)`, or with Mera files `loader = info -> loaddata(info.output, path, :hydro; vars=[:rho], verbose=false)`.
   * `lmax = nothing` : max AMR level to read (hydro/gravity); `nothing` uses `info.levelmax`.
   * `xrange, yrange, zrange, center, range_unit` : spatial selection passed to the loader. Cutting the region is the main lever to reduce RAM per snapshot.
   * `time_unit::Symbol = :Myr` : unit for the `time` column, physical by default (`:Myr`/`:Gyr`/…); pass `:standard` for code units (see [`gettime`](@ref)). A cosmological run also gets `redshift` and `aexp` columns automatically.
@@ -3007,7 +3007,7 @@ loaddata(output::Int, path::String; datatype, kwargs...)
 
 Load one data type from a Mera file written by [`savedata`](@ref).
 
-The stored table is read in full; a region given by the ranges is then cut out. Files written by any earlier Mera version can be read.
+With `vars` only the named quantities are read from the file, which takes less time and memory. A region given by the ranges is cut out afterwards. Files written by any earlier Mera version can be read, also in parts.
 
 **Arguments**
 
@@ -3019,6 +3019,7 @@ The stored table is read in full; a region given by the ranges is then cut out. 
 
 Selection:
 
+  * `vars::Vector{Symbol} = [:all]`: the quantities to load, by the names of their columns, e.g. `[:rho, :p]`. The result is the one that [`gethydro`](@ref), [`getparticles`](@ref) and the other readers give with the same `vars`: the positions come along, for particles also `:id`, `:family` and `:tag`. A quantity that [`getvar`](@ref) derives needs what it is made of, `:T` for example `:rho` and `:p`. A name that is not in the file is an error, which lists those that are.
   * `xrange`, `yrange`, `zrange`: `[min, max]` of the region to keep, in `range_unit` and relative to `center`. `missing` (the default) means the full extent.
   * `center = [0, 0, 0]`: the origin of the ranges, in `range_unit`. `[:bc]` is the box centre.
   * `range_unit::Symbol = :standard`: the unit of the ranges and the centre. `:standard` means fractions of the box (0 to 1); any length unit works, e.g. `:kpc`, or `:SI` for metres.
@@ -3041,6 +3042,11 @@ The stored object, e.g. a `HydroDataType` for `:hydro`, the same as the function
 
 ```julia
 julia> gas = loaddata(300, :hydro; path="mera_files/");
+
+julia> gas = loaddata(300, :hydro; path="mera_files/", vars=[:rho, :p]);   # two quantities only
+
+julia> propertynames(gas.data.columns)
+(:level, :cx, :cy, :cz, :rho, :p)
 
 julia> part = loaddata(300, "mera_files/", :particles; xrange=[-10, 10], yrange=[-10, 10],
                        zrange=[-2, 2], center=[:bc], range_unit=:kpc);
@@ -7296,6 +7302,8 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
 
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+
 ```julia
 phase(m::DataMapsType, xvar, yvar [, cvar]; weight=:none, nbins=(100,100), …) -> NamedTuple
 ```
@@ -7337,11 +7345,13 @@ profile(dataobject, xvar [, yvar]; weight=:mass, nbins=50, xrange=nothing, scale
   * `geometry`: `:spherical` (shell volume `4/3·π·(r₂³ − r₁³)`) or `:cylindrical` (annulus area `π·(r₂² − r₁²)`) adds `shell_volume` and a `density = sum / shell_volume` (e.g. a radial ρ(r) or surface density), in `weight`-unit per `xunit`³ (`xunit`²). Pair with `xvar=:r_sphere`/`:r_cylinder`.
   * `cumulative`: `:forward` (low→high) or `:reverse` adds `cumsum`/`cumcount` (e.g. enclosed mass M(<r)).
   * `normalize`: `:sum` adds `fraction = sum/Σsum` (bins sum to 1); `:pdf` also adds `pdf = fraction/Δedge` (integral = 1).
-  * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`.
+  * `statistic`: a function applied per bin (called as `f(yview, wview)` if it accepts weights, else `f(yview)`) returning a scalar; result in `custom`. Needs `yvar`. It is called for one bin after the other, so it need not be written for threads.
 
 `yvar` may be a **vector of fields** (`[:T, :rho]`): the data is binned once and each field is reduced in the same pass: the per-field statistics are returned under `fields` (e.g. `p.fields[:T].mean`) with the order in `yvars`.
 
 Returns `x` (centres), `edges`, `count`, `sum` (Σ weight), `sumw2` (Σ weight²); **with a single `yvar`** also weighted `mean`, `std`, `sem` (standard error on the mean via Kish `neff`), `min`, `max`, `median`, a `quantiles` matrix (`nbins × length(qlevels)`), and the weighted shape moments `skewness` and `kurtosis` (**excess** kurtosis, 0 for a Gaussian). (`bootstrap` adds the CI fields.) Every result also carries the names and units it was made with (`xvar`, `yvar`, `xunit`, `unit`, `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 ```julia
 profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
@@ -7376,6 +7386,8 @@ profile3d(dataobject, xvar, yvar, zvar [, cvar]; weight=:mass, nbins=(50,50,50),
 Returns `xedges`, `yedges`, `zedges`, `H` (and `mean` with `cvar`; `fraction`/`pdf` if normalized), plus `weight`/`weight_unit`. As in [`phase`](@ref), `H` is the summed weight in `weight_unit`, which defaults to `:standard` = **code units**. Pass e.g. `weight_unit=:Msol` to sum in solar masses instead of relabelling afterwards.
 
 `xbinsize`, `ybinsize`, `zbinsize` set a bin width instead of a number of bins, in the axis unit or as `[value, unit]`; on a `:log` axis a plain number of dex. With `cvar`, `cstat` (`:mean` by default; `:std`, `:median`, `:min`, `:max`, `:quantiles`, `:full` or a function `f(values, weights)`) adds per-bin statistics, and `quantiles` sets the levels returned with them. `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means fractions of the box); when both are given, `center_unit` is used.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 
 ### `profiletimeseries`
 

@@ -29,6 +29,7 @@ raises a question.
 | read stars, dark matter, gravity, clumps, sinks or radiative transfer | `getparticles`, `getgravity`, `getclumps`, `getsinks`, `getrt` | [Particles](01_particles_First_Inspection.md), [Gravity](01_gravity_First_Inspection.md) |
 | read everything the snapshot holds, in one call | `loadall` | [Pipelines](pipelines.md) |
 | read only part of the box | `xrange`, `yrange`, `zrange` with `center=[:bc]`, `range_unit=:kpc` | [Load by Selection](02_hydro_Load_Selections.md) |
+| read only some of the quantities | `gethydro(info, [:rho, :p])`, `loaddata(...; vars=[:rho, :p])` | [Load by Selection](02_hydro_Load_Selections.md) |
 | stop waiting for the same read every time | `savedata`, `loaddata`, `convertdata` | [Mera Files](07_multi_Mera_Files.md), [Converter](07_1_multi_Mera_Files_Converter.md) |
 | restart RAMSES on a different number of CPUs | `repartition`, then `compareramses` to check; `writeramses` from Mera data or a mera file | [RAMSES restart, any CPUs](07_2_multi_RAMSES_Restart.md) |
 | practise on data with a known answer | `download_testdata` (fifteen small RAMSES runs) | [The Test Simulations](test_simulations.md) |

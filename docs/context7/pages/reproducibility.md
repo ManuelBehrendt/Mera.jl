@@ -206,6 +206,7 @@ Measured at 1, 2, 4 and 8 threads, and checked by the test suite:
 |:--|:--|:--|
 | reading: `gethydro`, `getparticles`, ... | identical | identical |
 | axis-aligned hydro `projection` | identical | identical |
+| `profile`, `phase`, `profile3d` | identical | identical |
 | `clumpfind` | identical | identical |
 | off-axis `projection`, particle `projection` | identical | round-off: below 10⁻¹⁴ relative, 5·10⁻¹² for a dispersion |
 | `volumerender` | identical | round-off: 10⁻¹⁷ in the colours |

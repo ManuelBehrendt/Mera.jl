@@ -623,27 +623,10 @@ function get_data(  dataobject::HydroDataType,
             vphi[isnan.(vphi)] .= 0 # overwrite NaN due to radius = 0
             vars_dict[:vϕ_sphere] = vphi
 
-        elseif i == :x
-            selected_unit = getunit(dataobject, :x, vars, units)
-            if isamr
-                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .-  boxlen * center[1] )  .* selected_unit
-            else # if uniform grid
-                vars_dict[:x] =  ((getvar(filtered_dataobject, :cx, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .-  boxlen * center[1] )  .* selected_unit
-            end
-        elseif i == :y
-            selected_unit = getunit(dataobject, :y, vars, units)
-            if isamr
-                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[2] )  .* selected_unit
-            else # if uniform grid
-                vars_dict[:y] =  ((getvar(filtered_dataobject, :cy, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[2] )  .* selected_unit
-            end
-        elseif i == :z
-            selected_unit = getunit(dataobject, :z, vars, units)
-            if isamr
-                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2 .^getvar(filtered_dataobject, :level, mask=use_mask_in_recursion) .- boxlen * center[3] )  .* selected_unit
-            else # if uniform grid
-                vars_dict[:z] =  ((getvar(filtered_dataobject, :cz, mask=use_mask_in_recursion) .- 0.5) .* boxlen ./ 2^lmax .- boxlen * center[3] )  .* selected_unit
-            end
+        elseif i in (:x, :y, :z)
+            selected_unit = getunit(dataobject, i, vars, units)
+            level = isamr ? select(masked_data, :level) : lmax
+            vars_dict[i] = _position_col(masked_data, i, level, boxlen, center, selected_unit)
 
         elseif i == :hx # specific angular momentum
             # y * vz - z * vy

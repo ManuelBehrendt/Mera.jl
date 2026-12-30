@@ -109,6 +109,7 @@ Everything later on this page is one of these:
 | `getparticles`| Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
 | `projection` (cells) | One task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
+| `profile`, `phase`, `profile3d` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
 | `export_vtk` (cells) | Only the corners of the cells; the file is written on one thread | `Threads.nthreads()`   | ✗             |
 
 `volumerender`, `clumpfind`, `batch_convert_mera` and the RAMSES writer (`writeramses`, `repartition`)
@@ -124,6 +125,7 @@ differs per operation, so the same thread count pays off differently:
 | `gethydro` / `getparticles` / `getgravity` / `getrt` | RAMSES CPU-file chunks | the output has many CPU files |
 | `projection` on cells | the **variables you request** | you ask for several variables in one call |
 | `projection` on particles | pixels (`:voronoi`) or particle chunks | the map is large, or there are many particles |
+| `profile`, `phase`, `profile3d` | the rows, then the bins | there are millions of cells or particles, and several bins hold many of them |
 | `clumpfind` | candidate chunks | there are many candidates |
 
 The cell-projection case has a practical consequence worth internalising:

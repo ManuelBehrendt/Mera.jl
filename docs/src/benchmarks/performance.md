@@ -34,10 +34,10 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
     parsing and building tables, not disk speed. A GB here is 1024³ bytes, as Mera's
     reports print it.
 
-    The **reading, memory and disk** sections below come from this setup. The
-    **projection** section is a separate measurement on a laptop, an Apple M2 Pro with
-    `mw_L10` output 300, and says so where it appears; the two are never mixed in one
-    table.
+    The **reading, memory and disk** sections below come from this setup. The sections on
+    **projections** and on **profiles and phase diagrams** are separate measurements on a
+    laptop, an Apple M2 Pro with `mw_L10` output 300, and say so where they appear; the two
+    are never mixed in one table.
 
     **This is one simulation on one machine.** A deeply refined run with 5120 CPU files
     on local storage. Its AMR structure, its file count and its filesystem all shape the
@@ -205,6 +205,31 @@ of four times, **and** the four variables are what makes the threading possible 
 ```julia
 proj = projection(gas, [:sd, :T, :vx, :vy])    # one pass, and four threads' worth of work
 ```
+
+## Profiles and phase diagrams: every thread helps
+
+| call | Mera 1.14 | now, 1 thread | 2 | 4 | 8 |
+|---|---:|---:|---:|---:|---:|
+| `phase(gas, :rho, :T)`, both axes `:log` | 3.62 s | 0.63 s | 0.38 s | 0.24 s | **0.17 s** |
+| the same with `:vx` and `cstat=:full` | 8.50 s | 2.00 s | 1.19 s | 0.75 s | **0.54 s** |
+| `profile(gas, :r_cylinder)`, the mass in rings | 1.11 s | 0.44 s | 0.39 s | 0.36 s | **0.34 s** |
+| `profile(gas, :r_cylinder, :rho)` | 2.45 s | 1.69 s | 1.11 s | 0.75 s | **0.60 s** |
+| `profile(gas, :rho, :T; scale=:log)` | 2.34 s | 1.82 s | 1.09 s | 0.71 s | **0.54 s** |
+
+*Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, Julia 1.13.5, December 2026. The time
+includes the quantities themselves, such as the radius and the temperature. Mera 1.14 used one
+thread for all of this.*
+
+Two changes make the difference. Mera used to search the bin of every cell among the edges of the
+bins; now it computes the bin, and looks at the edges only to be sure. And the threads share the
+work: first the cells, to find their bins, then the bins, to compute the mean, the median and the
+other statistics of each. A call also allocates less memory, between a sixth and a half of what it
+allocated before.
+
+**The numbers do not change**, not even in the last digit, whatever the number of threads. The cells
+of a bin are always added up one after the other, in the order of the data. This is why a profile of
+the mass alone, which is nothing but a sum, gains little from more threads. The median needs sorted
+values, and there every thread can sort another bin.
 
 ## Reading RAMSES: four stages of the reader
 
@@ -416,11 +441,15 @@ is where the physics is, so an analysis of a galaxy needs the levels that resolv
 Reading at a reduced `lmax` is for a quick look, or for regions that are genuinely coarse
 anyway, the low-density gas outside the galaxy in the run measured here.
 
-**RAMSES can read part of a box; a MERA file is read whole.** RAMSES output is
+**RAMSES can read part of a box; a MERA file gives all its cells.** RAMSES output is
 decomposed along a Hilbert curve, so asking `gethydro` for a subregion opens only the CPU
 files whose domains intersect it and never touches the rest. A MERA file holds one table:
-[`loaddata`](@ref) accepts `xrange` and friends, but it reads everything stored and then
+[`loaddata`](@ref) accepts `xrange` and friends, but it reads all the cells and then
 cuts in memory, and it has no `lmax` option.
+
+What `loaddata` can leave out are quantities. `loaddata(250, path, :hydro; vars=[:rho])` reads
+only the density and the positions of the cells. For 28 million cells with seven quantities,
+on a laptop, this takes 0.18 s instead of 0.45 s, and the table needs 1.1 GB instead of 2.5 GB.
 
 That sounds like a limitation, and it stops being one as soon as you stop thinking of a
 MERA file as a copy of the snapshot. **Make the file be the selection.** Use the RAMSES
@@ -440,7 +469,7 @@ gas = loaddata(250, "/scratch/merafiles", :hydro)
 
 The two properties now work together rather than against each other: the partial read
 keeps the one-off cost down, and the MERA file is small because it contains nothing you
-did not ask for. "Loaded whole" is exactly what you want when the whole file is your
+did not ask for. Reading all the cells is exactly what you want when the whole file is your
 region of interest.
 
 Nothing stops you keeping several of them, one per region, resolution or component, and
@@ -484,11 +513,11 @@ If you read the same data several times, or want it small and in one file, conve
 - Peak RSS and Julia live-heap deltas measure different things. RSS covers the whole
   process including the loaded dataset; the live-heap delta covers only what the
   operation itself adds. They are reported separately and never mixed.
-- A MERA file is read whole. `loaddata` takes a spatial range, but it reads the stored
-  table and then cuts, so a small subregion of a large MERA file costs what the whole
-  file costs. The practical answer is to save the selection as its own file rather than
-  to carve one out of a full-box file; reading part of a large MERA file directly is a
-  real gap.
+- `loaddata` always reads all the cells of a MERA file, of the quantities you ask for. It
+  takes a spatial range, but it cuts afterwards, so a small subregion of a large MERA file
+  costs what the whole box costs. The practical answer is to save the selection as its own
+  file rather than to carve one out of a full-box file; reading one region of a large MERA
+  file directly is a real gap.
 
 ## Next
 

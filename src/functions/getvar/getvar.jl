@@ -169,8 +169,19 @@ const _CENTER_RELATIVE_VARS = Set{Symbol}([
 # million cells. Same arithmetic in the same order, so the values are bit-identical. An empty
 # selection (a sphere smaller than one cell, a cut that misses the data) gives a typed empty
 # vector rather than an error about internal fields.
-_cellsize_col(boxlen, level, unit) =
-    Float64[boxlen / 2^l * unit for l in level]
+_cellsize_col(boxlen, level, unit) = @. boxlen / _cells_across(level) * unit
+
+# The position of each cell along one axis, :x, :y or :z, measured from `center` (in units of the box): the cells are
+# numbered within the grid of their level.
+function _position_col(data, axis::Symbol, level, boxlen, center, unit)
+    k = findfirst(==(axis), (:x, :y, :z))
+    return _position_col(select(data, (:cx, :cy, :cz)[k]), level, boxlen, boxlen * center[k], unit)
+end
+_position_col(cell, level, boxlen, origin, unit) = @. ((cell - 0.5) * boxlen / _cells_across(level) - origin) * unit
+
+# 2^level, how many cells of this level fit across the box. The shift gives the same number in a fraction of the time.
+_cells_across(level::Integer) = 1 << level
+_cells_across(level) = 2^level
 
 # getvar's default `center`. Only this object means "no centre given": an origin passed on purpose,
 # such as [0, 0, 0] for a source in the box corner, is a different array and gets no hint.
