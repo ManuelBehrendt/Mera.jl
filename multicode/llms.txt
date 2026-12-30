@@ -423,8 +423,8 @@ the SHA-256 of its input files. Given the run folder it also lists every output 
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
 Threads: a result repeats bit for bit at the same thread count. Across thread counts reading,
-axis-aligned projections, profiles and phase diagrams stay identical, while off-axis, particle and
-volume maps differ only at round-off.
+axis-aligned projections, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`)
+stay identical, while off-axis, particle and volume maps differ only at round-off.
 
 ## Also in Mera
 
