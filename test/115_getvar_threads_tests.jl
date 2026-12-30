@@ -95,7 +95,7 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
                 (:mhdtube3d, (gethydro,)), (:clumps3d, (getclumps,)), (:sinks3d, (getsinks,)), (:cosmo3d, (gethydro, getparticles)))
             fixture = PUBLIC_FIXTURES[name]
             isdir(fixture.path) || (@test_skip "$name is not here"; continue)
-            info = getinfo(fixture.outputs, fixture.path; verbose=false)
+            info = getinfo(last(checkoutputs(fixture.path; verbose=false).outputs), fixture.path; verbose=false)
             region = name === :cosmo3d ? (xrange=[0.3, 0.6], yrange=[0.3, 0.6]) : (;)
             objects = [reader(info; (reader in (getclumps, getsinks) ? (verbose=false,) : (; quiet..., region...))...) for reader in readers]
             for data in objects
