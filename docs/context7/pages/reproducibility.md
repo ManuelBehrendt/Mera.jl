@@ -207,15 +207,21 @@ Measured at 1, 2, 4 and 8 threads, and checked by the test suite:
 | reading: `gethydro`, `getparticles`, ... | identical | identical |
 | axis-aligned hydro `projection` | identical | identical |
 | `profile`, `phase`, `profile3d` | identical | identical |
+| `subregion`, `shellregion`, `filterdata`, `getmask` | identical | identical |
 | `clumpfind` | identical | identical |
-| off-axis `projection`, particle `projection` | identical | round-off: below 10⁻¹⁴ relative, 5·10⁻¹² for a dispersion |
-| `volumerender` | identical | round-off: 10⁻¹⁷ in the colours |
+| `repartition`, `writeramses`, `export_vtk` | identical | identical |
+| off-axis `projection`, particle `projection` | identical | round-off: about 10⁻¹⁴ relative, more for a dispersion |
+| `volumerender` | identical | round-off: below 10⁻¹⁵ in the colours, which go from 0 to 1 |
+| `amrex_project` | round-off | round-off |
 
 So a result repeats exactly when it is computed again with the same number of threads. The
 off-axis, particle and volume renderings split the cells into one chunk per thread and add the
 partial images; with a different thread count the additions happen in a different order, which
-moves the last bits. Every sidecar records the thread count (`julia_threads`), so the condition
-for an exact repeat is written down with the result.
+moves the last bits. A velocity dispersion is the difference of two close numbers, so it changes more
+where it is small: up to 3·10⁻⁹ of its value in a galaxy with 7 million cells. Every sidecar records
+the thread count (`julia_threads`), so the condition for an exact repeat is written down with the
+result. The exception is `amrex_project`: a box of the grid is added to any image that is free, so the
+last bits can change from run to run. With `max_threads=1` it repeats exactly, too.
 
 ## Checking Mera itself
 

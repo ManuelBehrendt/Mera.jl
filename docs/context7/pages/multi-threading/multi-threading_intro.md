@@ -8,8 +8,8 @@
     thread-count scaling on a small fixture and the `max_threads` throttle, with laptop-scale
     guidance. Come here for the working detail.
 
-Mera's readers and `projection` are threaded internally, so most of the benefit needs
-nothing from you beyond starting Julia with more than one thread. The rest of this page is
+Mera's readers, maps, profiles and selections are threaded internally, so most of the benefit
+needs nothing from you beyond starting Julia with more than one thread. The rest of this page is
 about the two things that are your decision: how many threads to allow where, and how to
 thread your own analysis without racing.
 
@@ -26,8 +26,7 @@ using Mera, Base.Threads
 nthreads()            # > 1 means threading is available
 ```
 
-That is the whole setup. Mera's readers and `projection` are threaded internally and
-need nothing further; the rest of this page is about when that helps and how not to
+That is the whole setup. The rest of this page is about when more threads help and how not to
 oversubscribe the machine.
 
 !!! warning "Never use `-t auto` on a shared node"
@@ -110,6 +109,8 @@ Everything later on this page is one of these:
 | `projection` (cells) | One task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
 | `profile`, `phase`, `profile3d` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
+| `subregion`, `shellregion`, `getmask` with a region | The rows are split to test them, to refine the cells at the edge, and to copy the chosen ones | `Threads.nthreads()` | ✗             |
+| `filterdata` | The chosen rows are copied on all threads; one thread tests the condition | `Threads.nthreads()` | ✗             |
 | `export_vtk` (cells) | Only the corners of the cells; the file is written on one thread | `Threads.nthreads()`   | ✗             |
 
 `volumerender`, `clumpfind`, `batch_convert_mera` and the RAMSES writer (`writeramses`, `repartition`)
@@ -126,6 +127,7 @@ differs per operation, so the same thread count pays off differently:
 | `projection` on cells | the **variables you request** | you ask for several variables in one call |
 | `projection` on particles | pixels (`:voronoi`) or particle chunks | the map is large, or there are many particles |
 | `profile`, `phase`, `profile3d` | the rows, then the bins | there are millions of cells or particles, and several bins hold many of them |
+| `subregion`, `shellregion`, `filterdata`, `getmask` | the rows, 131 072 at a time | there are millions of cells or particles |
 | `clumpfind` | candidate chunks | there are many candidates |
 
 The cell-projection case has a practical consequence worth internalising:
@@ -170,6 +172,31 @@ use every thread. See [Performance](../benchmarks/performance.md) for both measu
     is particles too, so *every* projection takes this path. `:voronoi` is compute-bound and
     scales well; the deposition schemes are memory-bandwidth bound and gain roughly 2 to 4×. Costs
     per scheme are in [GADGET / AREPO](../gadget_reader.md).
+
+### The results and the number of threads
+
+Most functions give the same result with any number of threads, down to the last digit: the
+readers, `projection` along an axis and with `:voronoi`, `profile`, `phase`, `profile3d`,
+`subregion`, `shellregion`, `filterdata`, `getmask`, `clumpfind`, `export_vtk` and the RAMSES
+writer. Two rules make it so:
+
+- each thread writes only into places of its own: a row, a column, a bin, a pixel, a map or a file
+- a sum over many rows is made by one thread, in the order of the data
+
+Three kinds of maps are the same only up to rounding: off-axis maps, maps of particles with
+`:mass`, `:volume` or `:sph`, and `volumerender`. There each thread adds a part of the data to a
+map of its own, and these maps are added at the end. The order of the additions then depends on the
+number of threads, and so do the last digits: about 1e-14 of the value for a density or a temperature.
+A velocity dispersion is the difference of two close numbers, so it changes more where it is small:
+up to 3e-9 of its value in a galaxy with 7 million cells. With the same number of threads the result is
+the same every time, and with `max_threads=1` it does not matter how many threads Julia was started with.
+[`amrex_project`](@ref) is a fourth kind: there the last digits can also differ between two runs with
+the same number of threads, unless you give `max_threads=1`.
+
+Both kinds are tested. [Test 90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl)
+runs the functions of the first kind in Julia with one thread and with five, and compares the
+results bit by bit. It also lists every file of Mera that uses threads, with the reason why the
+results stay the same, or by how much they can differ.
 
 ## 3 How many threads, and `max_threads`
 
@@ -235,6 +262,9 @@ end
 # one item: no outer loop at all, ask for the variables together
 proj = projection(gas, [:sd, :T, :vx, :vy])
 ```
+
+`profile`, `phase`, `subregion` and the others without `max_threads` need no budget: they do not read
+files, and inside your loop they share the threads that Julia has.
 
 ### For reading many snapshots: threads or processes
 

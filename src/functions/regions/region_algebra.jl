@@ -512,27 +512,52 @@ end
 _bbox(r::RegionDifference, obj) = _bbox(r.a, obj)
 _bbox(r::RegionComplement, obj) = (-Inf, -Inf, -Inf), (Inf, Inf, Inf)
 
+# ---- the loops over cells and points ----------------------------------------------
+# On all threads: every row is computed on its own, and a prepared region does not change while it is used.
+# The loops are functions of their own, because only a call tells Julia the types of the region and its box.
 
-
-# point-membership hot loop (particles / clumps), specialized on the type of the prepared region
-function _keeploop!(keep::Vector{Bool}, region::P, xs, ys, zs, bl::Float64, inverse::Bool,
-                    blo1::Float64, blo2::Float64, blo3::Float64,
-                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {P}
-    @inbounds for i in eachindex(keep)
-        px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
-        ins = blo1 <= px <= bhi1 && blo2 <= py <= bhi2 && blo3 <= pz <= bhi3 &&
-              region(px, py, pz)
-        keep[i] = inverse ? !ins : ins
+# For every cell the part of its volume inside the region, with `split=false` 1.0 or 0.0 for a cell with its centre inside
+# or outside. `inverse` counts what lies outside.
+function _cell_fractions(obj, region, prepared; split::Bool, inverse::Bool=false)
+    cols  = IndexedTables.columns(obj.data)
+    isamr = :level in propertynames(cols)                    # a uniform grid has none, every cell is at lmax
+    level = isamr ? cols.level : nothing
+    frac  = Vector{Float64}(undef, length(obj.data))
+    lo, hi = map(corner -> Float64.(corner), _bbox(region, obj))
+    _on_threads(_row_parts(length(frac))) do rows
+        _fracloop!(frac, rows, prepared, cols.cx, cols.cy, cols.cz, level, isamr, Int(obj.lmax), split, inverse, lo, hi)
     end
-    return keep
+    return frac
+end
+function _fracloop!(frac::Vector{Float64}, rows, region::P, cx, cy, cz, level, isamr::Bool, lmax::Int,
+                    split::Bool, inverse::Bool, lo::NTuple{3,Float64}, hi::NTuple{3,Float64}) where {P}
+    @inbounds for i in rows
+        size = 1.0 / (1 << (isamr ? Int(level[i]) : lmax))
+        # the physical cell centre is (cx-0.5)·Δ (1-based level-lattice index; a cell spans
+        # [(cx-1)Δ, cx·Δ]), the same convention the projection kernels use
+        x = (cx[i]-0.5)*size; y = (cy[i]-0.5)*size; z = (cz[i]-0.5)*size; half = 0.5size
+        f = 0.0
+        if x+half >= lo[1] && x-half <= hi[1] && y+half >= lo[2] && y-half <= hi[2] && z+half >= lo[3] && z-half <= hi[3]
+            f = split ? region(x, y, z, half) : (region(x, y, z) ? 1.0 : 0.0)
+        end
+        frac[i] = inverse ? 1.0 - f : f
+    end
+    return frac
 end
 
 # The part of each cell of a moving mesh that lies inside, the cell taken as a ball of its volume. A
 # particle without a volume (stars, dark matter) is a point.
-function _ballfracloop!(frac::Vector{Float64}, region::P, xs, ys, zs, volume, bl::Float64,
-                        inverse::Bool, nsub::Int) where {P}
-    ball = filter(p -> sum(abs2, p) <= 1, _cell_points(nsub^3))
-    @inbounds for i in eachindex(frac)
+function _ball_fractions(obj, region, nsub::Int, inverse::Bool)
+    cols = IndexedTables.columns(obj.data)
+    prepared, ball = _prepare(region, obj; nsub=nsub), filter(p -> sum(abs2, p) <= 1, _cell_points(nsub^3))
+    frac = Vector{Float64}(undef, length(obj.data))
+    _on_threads(_row_parts(length(frac))) do rows
+        _ballfracloop!(frac, rows, prepared, cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, ball)
+    end
+    return frac
+end
+function _ballfracloop!(frac::Vector{Float64}, rows, region::P, xs, ys, zs, volume, bl::Float64, inverse::Bool, ball) where {P}
+    @inbounds for i in rows
         px = xs[i]/bl; py = ys[i]/bl; pz = zs[i]/bl
         v = Float64(volume[i])
         f = isfinite(v) && v > 0 ? _ball_fraction(region, px, py, pz, (3.0 * v / (4π)) ^ (1/3) / bl, ball) :
@@ -542,28 +567,9 @@ function _ballfracloop!(frac::Vector{Float64}, region::P, xs, ys, zs, volume, bl
     return frac
 end
 
-# Hot loop behind a FUNCTION BARRIER: the type of a prepared region is known only at run time;
-# passing it as a parametric argument lets Julia compile one specialized loop per region type
-# (≈10× over the dynamic-dispatch loop).
-function _fracloop!(frac::Vector{Float64}, region::P,
-                    cxv, cyv, czv, lvl, isamr::Bool, lmax::Int, split::Bool, inverse::Bool,
-                    blo1::Float64, blo2::Float64, blo3::Float64,
-                    bhi1::Float64, bhi2::Float64, bhi3::Float64) where {P}
-    @inbounds for idx in eachindex(frac)
-        f = 1.0 / 2^(isamr ? Int(lvl[idx]) : lmax)
-        # the physical cell centre is (cx-0.5)·Δ (1-based level-lattice index; a cell spans
-        # [(cx-1)Δ, cx·Δ]), the same convention the projection kernels use
-        nx = (cxv[idx]-0.5)*f; ny = (cyv[idx]-0.5)*f; nz = (czv[idx]-0.5)*f; half = 0.5f
-        fr = 0.0
-        if nx+half >= blo1 && nx-half <= bhi1 &&
-           ny+half >= blo2 && ny-half <= bhi2 &&
-           nz+half >= blo3 && nz-half <= bhi3
-            fr = split ? region(nx,ny,nz,half) : (region(nx,ny,nz) ? 1.0 : 0.0)
-        end
-        frac[idx] = inverse ? 1.0 - fr : fr
-    end
-    return frac
-end
+# the table with this column :fraction, which takes the place of an earlier one; the other columns are shared
+_with_fraction(data, fraction) =
+    IndexedTables.table(merge(IndexedTables.columns(data), (; fraction)); pkey=data.pkey, presorted=true, copy=false)
 
 # Says once per session when a selection kept nothing or everything. The usual cause is a length
 # in the wrong unit: region values read lengths in :kpc by default, the symbol form in box units.
@@ -607,9 +613,40 @@ function _refined_cells(frac, keep, levels, refine::Int, target)
     return cells
 end
 
+# The cells of these rows, those that the edge of the region cuts replaced by their octree children, down to `_refine_depth`.
+# A child that lies inside stays whole, one outside vanishes. For every piece: its row, level, place and fraction inside.
+function _refined_pieces(rows, region::P, inverse::Bool, frac, prior, cols, refine::Int, target) where {P}
+    pieces = (row = Int[], level = similar(cols.level, 0), cx = similar(cols.cx, 0), cy = similar(cols.cy, 0),
+              cz = similar(cols.cz, 0), fraction = Float64[])
+    @inbounds for i in rows
+        earlier = prior === nothing ? 1.0 : Float64(prior[i])
+        frac[i] * earlier > 1e-12 || continue
+        level = Int(cols.level[i])
+        depth = frac[i] < 1.0 - 1e-12 ? _refine_depth(level, refine, target) : 0
+        _add_pieces!(pieces, region, inverse, i, level, Int(cols.cx[i]), Int(cols.cy[i]), Int(cols.cz[i]), frac[i], depth, earlier)
+    end
+    return pieces
+end
+# `f` is the part of the cell inside this region alone, by which it is judged. The part that an `earlier` cut left counts at the end.
+function _add_pieces!(pieces, region::P, inverse::Bool, i::Int, level::Int, cx::Int, cy::Int, cz::Int, f::Float64, depth::Int,
+                      earlier::Float64) where {P}
+    f <= 1e-12 && return nothing
+    if f >= 1.0 - 1e-12 || depth == 0
+        map(push!, Tuple(pieces), (i, level, cx, cy, cz, f * earlier))
+        return nothing
+    end
+    size = 1.0 / (1 << (level + 1)); half = 0.5size
+    for kk in 0:1, jj in 0:1, ii in 0:1
+        x = 2cx - 1 + ii; y = 2cy - 1 + jj; z = 2cz - 1 + kk
+        child = region((x-0.5)*size, (y-0.5)*size, (z-0.5)*size, half)
+        _add_pieces!(pieces, region, inverse, i, level + 1, x, y, z, inverse ? 1.0 - child : child, depth - 1, earlier)
+    end
+    return nothing
+end
+
 # Too many cells for the memory are an error at once, not after many minutes
 function _check_refined_size(cells::Float64, columns::Int, what::AbstractString; room=2^30 * get_available_memory_gb())
-    bytes = 8 * (2columns + 6) * cells                   # the columns, their copy in the table and six lists
+    bytes = 8 * (2columns + 12) * cells                  # the columns, their sorted copy and twice six lists
     bytes <= room || throw(ArgumentError(
         "subregion: $what makes about $(round(cells, sigdigits=2)) cells at the edge of the region, which need " *
         "$(_human_bytes(bytes)). Free are $(_human_bytes(room)).\n" *
@@ -661,6 +698,8 @@ On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by
 fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per
 cent; the table is on the Computation Reference page.
 
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
+
 # Examples
 ```julia
 julia> s = subregion(gas, sphere(10; center=[:bc], range_unit=:kpc));
@@ -688,26 +727,16 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                 Float64(refine_to[1]) / getunit(obj.info, :length, Symbol(refine_to[2])) / obj.boxlen :
                 Float64(refine_to) / obj.boxlen
     tnorm !== nothing && tnorm <= 0 && error("subregion: `refine_to` must be a positive length.")
-    prepared = _prepare(region, obj; nsub=nsub)
-    data = obj.data
-    cxv = IndexedTables.select(data, :cx); cyv = IndexedTables.select(data, :cy); czv = IndexedTables.select(data, :cz)
-    # AMR carries a per-cell :level; a uniform grid has none → every cell is at lmax
-    isamr = :level in propertynames(IndexedTables.columns(data))
-    lvl = isamr ? IndexedTables.select(data, :level) : nothing
-    if (refine > 0 || tnorm !== nothing) && !(split && isamr)
+    data = obj.data; cols = IndexedTables.columns(data); nrows = length(data)
+    isamr = :level in propertynames(cols)
+    refining = refine > 0 || tnorm !== nothing
+    if refining && !(split && isamr)
         split || @warn "subregion: `refine`/`refine_to` require `split=true`; ignoring them." maxlog=1
         (split && !isamr) && @warn "subregion: `refine`/`refine_to` require AMR data (a :level column); ignoring them." maxlog=1
-        refine = 0; tnorm = nothing
+        refining = false
     end
-    # cells outside this box have fraction exactly 0; hoist into typed scalars so the
-    # hot loop compares Float64s (the _bbox call itself is dynamic on the region type)
-    _blo, _bhi = _bbox(region, obj)
-    blo1 = Float64(_blo[1]); blo2 = Float64(_blo[2]); blo3 = Float64(_blo[3])
-    bhi1 = Float64(_bhi[1]); bhi2 = Float64(_bhi[2]); bhi3 = Float64(_bhi[3])
-    nrows = length(data); frac = Vector{Float64}(undef, nrows)
-    _fracloop!(frac, prepared, cxv, cyv, czv, lvl, isamr, Int(obj.lmax),
-               split, inverse, blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    cols = IndexedTables.columns(data)
+    prepared = _prepare(region, obj; nsub=nsub)
+    frac = _cell_fractions(obj, region, prepared; split, inverse)
     # The object may ALREADY carry a `:fraction` from an earlier split cut. Combine with it
     # rather than replacing it; otherwise a cell half inside the first region but fully inside
     # this one comes back as 1.0 and is counted whole. `f₁·f₂` is exact whenever either region
@@ -727,9 +756,8 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # geometry and stop tests. The combined value is what gets stored / decides what is kept.
     fcomb = prior === nothing ? frac : frac .* prior
     keep = fcomb .> 1e-12
-    if refine == 0 && tnorm === nothing
-        newdata = data[keep]
-        split && (newdata = IndexedTables.transform(newdata, :fraction => fcomb[keep]))
+    if !refining
+        newdata = (split ? _with_fraction(data, fcomb) : data)[keep]
         if verbose
             println("Region: ", nameof(typeof(region)), split ? "  (cells split at the boundary)" : "  (whole cells)")
             println("Selected cells: ", length(newdata), " / ", nrows)
@@ -741,42 +769,17 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     # geometric boundary refinement: replace straddling cells by their octree children,
     # recursing up to `refine` levels; interior children stop, exterior children vanish
     how = tnorm === nothing ? "refine=$(refine)" : "refine_to=$(refine_to)"
-    _check_refined_size(_refined_cells(frac, keep, lvl, refine, tnorm), length(cols), how)
-    CT = eltype(cxv); LT = eltype(lvl)
-    idxmap = Int[]; cxn = CT[]; cyn = CT[]; czn = CT[]; lvln = LT[]; fracn = Float64[]
-    # `pscale` carries any fraction the parent cell already had from an earlier split cut; the
-    # refinement itself is computed against THIS region only (so the stop tests stay meaningful)
-    # and the prior is applied to the fraction that is finally stored.
-    function emit!(i::Int, cx::Int, cy::Int, cz::Int, L::Int, fr::Float64, depth::Int,
-                   pscale::Float64)
-        fr <= 1e-12 && return
-        if fr >= 1.0 - 1e-12 || depth == 0
-            push!(idxmap, i); push!(cxn, CT(cx)); push!(cyn, CT(cy)); push!(czn, CT(cz))
-            push!(lvln, LT(L)); push!(fracn, fr * pscale)
-            return
-        end
-        Lc = L + 1; f = 1.0 / 2^Lc; halfc = 0.5f
-        for kk in 0:1, jj in 0:1, ii in 0:1
-            ccx = 2cx - 1 + ii; ccy = 2cy - 1 + jj; ccz = 2cz - 1 + kk
-            frc = prepared((ccx-0.5)*f, (ccy-0.5)*f, (ccz-0.5)*f, halfc)
-            inverse && (frc = 1.0 - frc)
-            emit!(i, ccx, ccy, ccz, Lc, frc, depth - 1, pscale)
-        end
-    end
-    @inbounds for i in 1:nrows
-        keep[i] || continue
-        d = frac[i] < 1.0 - 1e-12 ? _refine_depth(Int(lvl[i]), refine, tnorm) : 0
-        emit!(i, Int(cxv[i]), Int(cyv[i]), Int(czv[i]), Int(lvl[i]), frac[i], d,
-              prior === nothing ? 1.0 : prior[i])
-    end
-    newcols = merge(map(c -> c[idxmap], cols),
-                    (level = lvln, cx = cxn, cy = cyn, cz = czn, fraction = fracn))
-    newdata = IndexedTables.table(newcols; pkey = collect(IndexedTables.pkeynames(data)))
+    _check_refined_size(_refined_cells(frac, keep, cols.level, refine, tnorm), length(cols), how)
+    pieces = _map_parts(rows -> _refined_pieces(rows, prepared, inverse, frac, prior, cols, refine, tnorm), nrows)
+    all_of(name) = reduce(vcat, [piece[name] for piece in pieces])      # in the order of the rows
+    newcols = merge(IndexedTables.columns(data[all_of(:row)]),
+                    (level = all_of(:level), cx = all_of(:cx), cy = all_of(:cy), cz = all_of(:cz), fraction = all_of(:fraction)))
+    newdata = IndexedTables.table(newcols; pkey = collect(IndexedTables.pkeynames(data)), copy = false)
     out = _copy_with_data(obj, newdata)
     # children live at deeper levels: raise lmax so downstream getvar/projection take the
     # per-row :level path (this also makes refine work on uniform-grid inputs, whose
     # cellsize would otherwise be read as boxlen/2^lmax for every row)
-    isempty(lvln) || (out.lmax = max(out.lmax, Int(maximum(lvln))))
+    isempty(newdata) || (out.lmax = max(out.lmax, Int(maximum(newcols.level))))
     if verbose
         println("Region: ", nameof(typeof(region)), "  (cells split at the boundary, ", how, ")")
         println("Selected cells: ", length(newdata), " / ", nrows)
@@ -797,11 +800,10 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
         "subregion(particles; split=true) needs a :volume column to size each " *
         "cell (AREPO/GADGET gas). Point particles have no extent, use split=false."))
     nrows = length(obj.data)
-    frac = Vector{Float64}(undef, nrows)
-    _ballfracloop!(frac, _prepare(region, obj; nsub=nsub), cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
+    frac = _ball_fractions(obj, region, nsub, inverse)
     :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
     inside = frac .> 1e-12
-    newdata = IndexedTables.transform(obj.data[inside], :fraction => frac[inside])
+    newdata = _with_fraction(obj.data, frac)[inside]
     if verbose
         println("Region: ", nameof(typeof(region)), "  (particles, split)")
         println("Selected particles: ", length(newdata), " / ", nrows,

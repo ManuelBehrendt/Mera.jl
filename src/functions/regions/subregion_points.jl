@@ -12,7 +12,7 @@ _position_names(::ClumpDataType) = (:peak_x, :peak_y, :peak_z)
 function _points_where(inside::F, dataobject::_PointData) where {F}
     columns = IndexedTables.columns(dataobject.data)
     x, y, z = map(name -> columns[name], _position_names(dataobject))
-    return inside.(x, y, z)
+    return _mask_rows(dataobject.data, (_, i) -> @inbounds inside(x[i], y[i], z[i]))
 end
 
 # A distance `d` along one axis of a box of length L, on a periodic axis the shortest one around the box

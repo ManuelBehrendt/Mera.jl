@@ -57,13 +57,6 @@ function _with_spacing(edges)
     return edges
 end
 
-# call f for every entry of the list, on all threads
-_on_threads(f, list) = length(list) < 2 || Threads.nthreads() == 1 ? foreach(f, list) :
-                       _each_in_tasks(f, list, Threads.nthreads())
-
-# the rows 1:n in parts, each large enough for a task
-_row_parts(n) = collect(Iterators.partition(1:n, 2^17))
-
 # The bin of every row, 0 for a row outside, from (values, edges) for each axis. The bins are numbered like the elements
 # of an array, the first axis runs fastest.
 function _row_bins(axes...)

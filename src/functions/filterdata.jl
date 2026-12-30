@@ -157,35 +157,22 @@ always agree on which rows are in. Hand-rolling the radius arithmetic instead is
 Cells straddling the boundary are **in or out** by their centre; a mask has no room for the
 fractional membership that `subregion(obj, region)` computes with its default `split=true`. Use
 `subregion` when the edge matters.
+
+The work is shared by all threads of Julia. The result is the same with one thread and with many, bit for bit.
 """
 function getmask(obj, region::AbstractRegion)
-    data = obj.data
-    cols = propertynames(IndexedTables.columns(data))
     prepared = _prepare(region, obj)
-    _blo, _bhi = _bbox(region, obj)
-    blo1, blo2, blo3 = Float64(_blo[1]), Float64(_blo[2]), Float64(_blo[3])
-    bhi1, bhi2, bhi3 = Float64(_bhi[1]), Float64(_bhi[2]), Float64(_bhi[3])
-    if :cx in cols
-        # Cells: the loop of `subregion`, so that the two can never diverge. `split=false` gives
-        # the centre-inside test that a mask needs.
-        isamr = :level in cols
-        frac  = Vector{Float64}(undef, length(data))
-        _fracloop!(frac, prepared,
-                   IndexedTables.select(data, :cx), IndexedTables.select(data, :cy),
-                   IndexedTables.select(data, :cz),
-                   isamr ? IndexedTables.select(data, :level) : nothing,
-                   isamr, Int(obj.lmax), false, false,
-                   blo1, blo2, blo3, bhi1, bhi2, bhi3)
-        return frac .> 0.5
-    end
+    # Cells: the loop of `subregion`, so that the two can never diverge. `split=false` gives the
+    # centre-inside test that a mask needs.
+    :cx in propertynames(IndexedTables.columns(obj.data)) &&
+        return _cell_fractions(obj, region, prepared; split=false) .> 0.5
     # Points: particles, sinks, and clumps at their peak. Positions in code units.
-    x, y, z = obj isa ClumpDataType ? (:peak_x, :peak_y, :peak_z) : (:x, :y, :z)
-    keep = Vector{Bool}(undef, length(data))
-    _keeploop!(keep, prepared,
-               IndexedTables.select(data, x), IndexedTables.select(data, y),
-               IndexedTables.select(data, z), Float64(obj.boxlen), false,
-               blo1, blo2, blo3, bhi1, bhi2, bhi3)
-    return BitVector(keep)
+    lo, hi = map(corner -> Float64.(corner), _bbox(region, obj))
+    L = Float64(obj.boxlen)
+    return BitVector(_points_where(obj) do x, y, z; @inline
+        p = (x / L, y / L, z / L)
+        lo[1] <= p[1] <= hi[1] && lo[2] <= p[2] <= hi[2] && lo[3] <= p[3] <= hi[3] && prepared(p...)
+    end)
 end
 
 """
@@ -213,6 +200,9 @@ on where the object is, or on how fast it moves:
 filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about the box centre
 filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
 ```
+
+One thread tests the condition, so a `predicate` of yours need not be ready for threads. The chosen rows are
+copied on all threads of Julia; the result does not depend on their number.
 """
 function filterdata(obj, c::FilterCondition; center=nothing, center_unit::Symbol=:standard,
                     vcenter=nothing, verbose::Bool=true)

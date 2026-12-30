@@ -405,12 +405,13 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   Mera and the RAMSES papers your run needs
 - **`simulationrecord` / `datacite`**: describe a simulation (code, resolution,
   physics, input files) and turn it into DataCite metadata for a data repository
-- **Same thread count, same result** *(tested)*: every result repeats bit for bit; across
-  thread counts reads and axis-aligned maps stay identical and the rest differs only at round-off
+- **Same thread count, same result** *(tested)*: every result repeats bit for bit; across thread
+  counts reads, selections, profiles and axis-aligned maps stay identical and the rest differs only
+  at round-off
 
 ### While you work
-- **Threads** on reads, off-axis projections and multi-quantity projections; `reading_sweep` finds
-  where your storage stops rewarding more of them
+- **Threads** on reads, selections, profiles, off-axis projections and multi-quantity projections;
+  `reading_sweep` finds where your storage stops rewarding more of them
 - **`notifyme` / `bell` / `send_results`**: mail or Zulip when a long run finishes, with plots
   attached, or just a sound
 - **Quiet when you want it**: `verbose(false)`, `showprogress(false)`, or `output_mode(false)` for

@@ -1,17 +1,70 @@
 # 90_thread_reproducibility_tests.jl: what the thread count may and may not change.
 #
-# Measured in October 2026 at 1, 2, 4 and 8 threads:
-#   - every result is bit-identical when it is computed again with the same thread count;
-#   - reading (gethydro, getparticles), axis-aligned hydro projections and clumpfind are also
-#     bit-identical across thread counts: the readers merge per-file results in file order, and an
-#     axis-aligned projection runs one variable per thread, so no sum is ever split;
+# Every result is bit-identical when it is computed again with the same thread count. With another thread count
+#   - most functions still give the same bits. Each task writes only into places of its own, and what is added up is
+#     added by one task, in the order of the data. `_PLACES` says so for every file that uses threads, and
+#     "Julia with other numbers of threads" shows it: thread_calls.jl gives the same with one thread and with many;
 #   - off-axis and particle projections and volumerender split the data into one chunk per thread
 #     and add the partial maps, so the order of that sum depends on the thread count. They agree
-#     to round-off: below 1e-14 relative for densities and temperatures, 5e-12 for a dispersion
-#     (a difference of two close numbers), 1e-17 absolute for volume-rendered colours.
+#     to round-off: about 1e-14 relative for densities and temperatures, more for a dispersion where it is
+#     small (a difference of two close numbers), below 1e-15 absolute for volume-rendered colours.
 # A change that breaks one of these is a real change in what users can repeat.
 
 const _NT = min(Threads.nthreads(), 8)
+
+# All files that use threads, and why the results do not depend on their number, or how much they do
+const _PLACES = Dict(
+    "threads.jl"                                   => "hands out the work, computes nothing",
+    "table.jl"                                     => "each row is copied into its own place",
+    "functions/miscellaneous.jl"                   => "each row has its own place in the mask",
+    "functions/regions/region_algebra.jl"          => "each row has its own fraction; the pieces of refined cells are joined in the order of the rows, then sorted",
+    "functions/profile.jl"                         => "each row finds its own bin; one task adds up a bin, in the order of the rows",
+    "functions/projection/projection.jl"           => "one task makes a frame of a movie",
+    "functions/projection/projection_hydro.jl"     => "along an axis one task makes a map; off-axis each task has a grid of its own: equal to round-off",
+    "functions/projection/projection_particles.jl" => "with :voronoi each pixel is added up by one task; else each task has a grid of its own: equal to round-off",
+    "functions/projection/volumerender.jl"         => "each task has an image of its own: equal to round-off",
+    "functions/clumpfind.jl"                       => "each clump has its own place",
+    "functions/overview_amr.jl"                    => "whole numbers, and each file has its own column",
+    "functions/data/export_hydro_to_vtk.jl"        => "each cell has its own corners",
+    "functions/data/mera_convert.jl"               => "one task converts an output into a file of its own",
+    "functions/ramses_writer/bisection.jl"         => "counts, smallest and largest values, and lists that are sorted afterwards",
+    "functions/ramses_writer/cell_files.jl"        => "each file has its own place",
+    "functions/ramses_writer/decomposition.jl"     => "each cell has its own place; counts, and lists that are sorted afterwards",
+    "functions/ramses_writer/from_leaves.jl"       => "each cell and each level has its own place; counts",
+    "functions/ramses_writer/local_tree.jl"        => "each rank has its own row",
+    "functions/ramses_writer/particles.jl"         => "each particle has its own place, each rank its own file",
+    "functions/ramses_writer/repartition.jl"       => "each rank has its own files",
+    "functions/ramses_writer/tree.jl"              => "files are read side by side and merged in their order",
+    "functions/ramses_writer/write_ramses.jl"      => "each particle has its own place, each rank its own files",
+    "functions/ramses_writer/writeramses.jl"       => "each cell has its own place",
+    "read_data/AMReX/reader_amrex.jl"              => "each box has its own place; in amrex_project a box goes into any image that is free: equal to round-off",
+    "read_data/RAMSES/reader_amr.jl"               => "each task reads files that follow each other; the cells are joined in the order of the files, then sorted",
+    "read_data/RAMSES/reader_cells.jl"             => "each cell has its own place in the sorted table",
+    "read_data/RAMSES/reader_particles.jl"         => "each file has its own place; the particles are joined in the order of the files",
+    "read_data/RAMSES/sorted_table.jl"             => "one task sorts a column",
+)
+
+@testset "every file that uses threads is listed" begin
+    # a new one needs a line in `_PLACES`, and what it computes a call in thread_calls.jl
+    src = joinpath(pkgdir(Mera), "src")
+    threaded = r"@(spawn|threads)\b|_on_threads\(|_each_in_tasks\(|_map_parts\("
+    files = [replace(relpath(joinpath(dir, file), src), '\\' => '/') for (dir, _, names) in walkdir(src) for file in names
+             if endswith(file, ".jl") && occursin(threaded, read(joinpath(dir, file), String))]
+    filter!(file -> !startswith(file, r"dev/|benchmarks/"), files)      # local modules, and code that measures
+    @test sort(files) == sort(collect(keys(_PLACES)))
+end
+
+@testset "Julia with other numbers of threads: the same results, bit for bit" begin
+    # Julia as a user starts it. With the options of this process, such as a measurement of the coverage, it takes minutes.
+    julia, script = joinpath(Sys.BINDIR, Base.julia_exename()), joinpath(@__DIR__, "thread_calls.jl")
+    calls(threads) = readlines(`$julia -t $threads --startup-file=no --project=$(Base.active_project()) $script`)
+    # both at the same time, where the memory allows it: each takes up to 2 GB, and the Macs of GitHub have only 7
+    one, many = asyncmap(calls, (1, 5); ntasks=(Sys.total_memory() > 10 * 2^30 ? 2 : 1))
+    @test length(one) == length(many) > 40
+    for (a, b) in zip(one, many)
+        @test a == b                                                    # the name of a call and the fingerprint of its result
+    end
+end
 
 # same NaN pattern, and the finite values within `rtol` of each other
 function _roundoff_equal(a, b; rtol)
