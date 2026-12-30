@@ -17,6 +17,7 @@ import StructArrays, Tables
 import StatsBase: transform
 using InvertedIndices: Not, NotMultiIndex
 using StructArrays: StructVector
+using ..Mera: _on_threads, _row_parts
 
 export AbstractIndexedTable, Not, colnames, column, columns, insertcols, ncols, pkeynames, pkeys, reindex, rename,
        rows, select, table, transform
@@ -295,7 +296,7 @@ end
 
 Base.getindex(t::IndexedTable, i::Integer) = rows(t)[i]
 Base.getindex(t::IndexedTable, ::Colon) = copy(t)
-Base.getindex(t::IndexedTable, which::AbstractVector{<:Integer}) = pick(getindex, t, which)
+Base.getindex(t::IndexedTable, which::AbstractVector{<:Integer}) = pick(chosen, t, which)
 Base.view(t::IndexedTable, which::AbstractVector{<:Integer}) = pick(view, t, which)
 
 # The rows with these numbers, or those marked in a mask. In another order than before they have no key.
@@ -304,10 +305,21 @@ function pick(take, t, which)
         length(which) == length(t) ||
             throw(DimensionMismatch("a mask of $(length(which)) values for a table with $(length(t)) rows"))
         which = findall(identity, which)              # faster than findall(which) for a Vector{Bool}
+    else
+        checkbounds(first(columns(t)), which)         # all columns have the same length
     end
     key = isempty(t.pkey) || !issorted(which) ? Int[] : copy(t.pkey)
     return IndexedTable(map(c -> take(c, which), columns(t)), key)
 end
+
+# The values at these places, which must exist, as a new vector; a long one is filled on all threads.
+chosen(values::AbstractVector, which) = values[which]
+function chosen(values::Vector, which::Vector{Int})
+    new = similar(values, length(which))
+    _on_threads(rows -> choose!(new, values, which, rows), _row_parts(length(which)))
+    return new
+end
+choose!(new, values, which, rows) = @inbounds for i in rows; new[i] = values[which[i]]; end
 
 # what the functions below look at: all rows, or a selection
 items(t, select) = select === nothing ? rows(t) : rows(t, select)

@@ -1404,17 +1404,6 @@ end
 # CORE AMR CELL-TO-GRID MAPPING FUNCTION
 # ===============================================================
 
-# Call f for every entry of the list with several tasks; each task takes the next entry that is left.
-function _each_in_tasks(f, list, n_tasks::Integer)
-    next = Threads.Atomic{Int}(1)
-    @sync for _ in 1:n_tasks
-        Threads.@spawn while (i = Threads.atomic_add!(next, 1)) <= length(list)
-            f(list[i])
-        end
-    end
-    return nothing
-end
-
 # Quantities that add up over the cells of a pixel, so each cell counts with a weight of one: the mass (also
 # as a surface density) always, energies and volume where a sum is asked for. With mode=:standard these are a
 # weighted mean like everything else. (The contract: "Projection Mass Conservation" in test/06_projections.jl.)

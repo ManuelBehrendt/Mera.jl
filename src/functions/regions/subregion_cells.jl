@@ -48,7 +48,7 @@ function subregioncuboid(dataobject::_CellData;
     # on a periodic axis the clamped range has already lost the part that wraps
     xmin, xmax, ymin, ymax, zmin, zmax = any(wraps) ? requested : ranges
     inside = _cells_where(dataobject) do cx, cy, cz, level
-        cellsize = 1 / 2^level                                  # the centre lies at (cx - 0.5) cell sizes
+        cellsize = 1 / _cells_across(level)                     # the centre lies at (cx - 0.5) cell sizes
         reach = cell ? cellsize / 2 : 0.0
         _axis_overlaps((cx - 0.5) * cellsize, xmin, xmax, reach, wraps[1]) &&
         _axis_overlaps((cy - 0.5) * cellsize, ymin, ymax, reach, wraps[2]) &&
@@ -90,7 +90,7 @@ Distance of a cell from the axis of a cylinder at (`cx_shift`, `cy_shift`): of i
 """
 function get_radius_cylinder(cx, cy, level, cx_shift, cy_shift, cell,
                              periodic=(false, false, false))
-    level_factor = 2^level
+    level_factor = _cells_across(level)
     axis_x = _nearest_image_center(cx_shift, (cx - 0.5) / level_factor, periodic[1])
     axis_y = _nearest_image_center(cy_shift, (cy - 0.5) / level_factor, periodic[2])
 
@@ -115,7 +115,7 @@ the nearest point of the cell lies inside `r_out` and its farthest point outside
 function get_far_radius_cylinder(cx, cy, level, cx_shift, cy_shift, cell,
                                  periodic=(false, false, false))
     cell || return get_radius_cylinder(cx, cy, level, cx_shift, cy_shift, cell, periodic)
-    level_factor = 2^level
+    level_factor = _cells_across(level)
     axis_x = _nearest_image_center(cx_shift, (cx - 0.5) / level_factor, periodic[1])
     axis_y = _nearest_image_center(cy_shift, (cy - 0.5) / level_factor, periodic[2])
     far_x = max(abs(axis_x - (cx - 1.0) / level_factor), abs(axis_x - cx / level_factor))
@@ -130,7 +130,7 @@ Distance of a cell from the middle plane of a cylinder at `cz_shift`: of its nea
 (`cell=true`, 0 for a cell that the plane cuts), or of its centre (`cell=false`).
 """
 function get_height_cylinder(cz, level, cz_shift, cell)
-    level_factor = 2^level
+    level_factor = _cells_across(level)
     cell == false && return abs((cz - 0.5) / level_factor - cz_shift)
     cell_zmin = (cz - 1.0) / level_factor
     cell_zmax = cz / level_factor
@@ -182,7 +182,7 @@ point (`cell=true`), or of its centre (`cell=false`).
 """
 function get_radius_sphere(cx, cy, cz, level, cx_shift, cy_shift, cz_shift, cell,
                            periodic=(false, false, false))
-    level_factor = 2^level
+    level_factor = _cells_across(level)
     # Coordinates here run 0..1, so the period is 1. On a periodic axis, move the
     # centre to its nearest image of THIS cell first; everything below is then the
     # ordinary non-periodic maths, and a region on a face reaches around correctly.
@@ -213,7 +213,7 @@ the nearest point of the cell lies inside `r_out` and its farthest point outside
 function get_far_radius_sphere(cx, cy, cz, level, cx_shift, cy_shift, cz_shift, cell,
                                periodic=(false, false, false))
     cell || return get_radius_sphere(cx, cy, cz, level, cx_shift, cy_shift, cz_shift, cell, periodic)
-    level_factor = 2^level
+    level_factor = _cells_across(level)
     center_x = _nearest_image_center(cx_shift, (cx - 0.5) / level_factor, periodic[1])
     center_y = _nearest_image_center(cy_shift, (cy - 0.5) / level_factor, periodic[2])
     center_z = _nearest_image_center(cz_shift, (cz - 0.5) / level_factor, periodic[3])

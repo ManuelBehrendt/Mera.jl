@@ -15,10 +15,7 @@ const MERA_CACHE_ENABLED = get(ENV, "MERA_CACHE_ENABLED", "true") == "true"
 
 The rows of `t` that are marked in `keep`, as a table with its own vectors and without a key.
 """
-@inline function _subset_table(t, keep::AbstractVector{Bool})
-    idx = findall(keep)
-    return IndexedTables.table(map(col -> col[idx], IndexedTables.columns(t)); copy=false)
-end
+_subset_table(t, keep::AbstractVector{Bool}) = IndexedTables.table(IndexedTables.columns(t[keep]); copy=false)
 
 """
     _subset_table_keyed(t, keep::AbstractVector{Bool})
@@ -78,10 +75,11 @@ Pair with `_subset_table` to replace a `filter`:
 """
 @inline function _mask_rows(t, pred::F) where {F}
     c = IndexedTables.columns(t)
-    n = length(first(c))
-    keep = Vector{Bool}(undef, n)
-    @inbounds for i in 1:n
-        keep[i] = pred(c, i)
+    keep = Vector{Bool}(undef, length(first(c)))        # not a BitVector: there two tasks could write into one word
+    _on_threads(_row_parts(length(keep))) do rows
+        @inbounds for i in rows
+            keep[i] = pred(c, i)
+        end
     end
     return keep
 end

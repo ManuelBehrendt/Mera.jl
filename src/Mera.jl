@@ -51,6 +51,7 @@ using TranscodingStreams
 using WAV
 using WriteVTK
 
+include("threads.jl")  # how work is shared among threads
 include("table.jl")    # the table behind `gas.data`
 using .IndexedTables
 
