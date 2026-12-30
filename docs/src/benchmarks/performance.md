@@ -35,9 +35,9 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
     reports print it.
 
     The **reading, memory and disk** sections below come from this setup. The sections on
-    **projections** and on **profiles and phase diagrams** are separate measurements on a
-    laptop, an Apple M2 Pro with `mw_L10` output 300, and say so where they appear; the two
-    are never mixed in one table.
+    **projections**, on **profiles and phase diagrams** and on **regions and selections** are
+    separate measurements on a laptop, an Apple M2 Pro with `mw_L10` output 300, and say so
+    where they appear; the two are never mixed in one table.
 
     **This is one simulation on one machine.** A deeply refined run with 5120 CPU files
     on local storage. Its AMR structure, its file count and its filesystem all shape the
@@ -63,6 +63,9 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
 - **The gap is smaller than it was.** In September a MERA file was read 23 times faster
   than the RAMSES output. Now it is 1.8 times faster at full resolution. The MERA side did
   not get slower (22.7 s then, 21.1 s now); the RAMSES reader caught up.
+- **Profiles, phase diagrams, regions and selections use all threads.** On a laptop, a phase
+  diagram of 28 million cells takes 0.2 s with 8 threads, and a sphere is cut out in 0.12 s
+  with 4. The results are the same with any number of threads.
 
 ## The simulation: what a reader has to work through
 
@@ -230,6 +233,29 @@ allocated before.
 of a bin are always added up one after the other, in the order of the data. This is why a profile of
 the mass alone, which is nothing but a sum, gains little from more threads. The median needs sorted
 values, and there every thread can sort another bin.
+
+## Regions and selections: every thread helps
+
+| call | Mera 1.14 | now, 1 thread | 2 | 4 |
+|---|---:|---:|---:|---:|
+| `subregion(gas, sphere(10))` | 0.44 s | 0.39 s | 0.22 s | **0.12 s** |
+| the same with `split=false`, whole cells | 0.27 s | 0.15 s | 0.09 s | **0.06 s** |
+| the same with `refine=1`, a finer edge | 7.29 s | 1.52 s | 1.03 s | **0.78 s** |
+| `subregion(gas, cylinder(10, 2; axis=[1, 0.4, 0.7]))` | 0.60 s | 0.56 s | 0.31 s | **0.15 s** |
+| `shellregion(gas, :cylinder; radius=[3, 10], height=2, …)` | 0.50 s | 0.38 s | 0.19 s | **0.10 s** |
+| `getmask(gas, sphere(10))` | 0.14 s | 0.07 s | 0.04 s | **0.02 s** |
+| `filterdata(gas, Above(:rho, x))`, half of the cells | 0.19 s | 0.10 s | 0.07 s | **0.06 s** |
+
+*The same laptop and the same data as above. All lengths are in kpc, and the sphere holds 10.1 million
+of the 28.3 million cells. Mera 1.14 used one thread for all of this.*
+
+Each thread tests a part of the cells, 131 072 rows at a time, refines the cells at the edge, and
+copies the chosen rows. `filterdata` gains the least, because it mostly copies, and copying soon keeps
+the memory of the computer busy. A call also allocates less: 1.3 instead of 2.2 GB for the sphere, and
+1.6 instead of 2.7 GB for `filterdata`.
+
+**The result does not change** with the number of threads: the same rows in the same order, with the
+same numbers.
 
 ## Reading RAMSES: four stages of the reader
 

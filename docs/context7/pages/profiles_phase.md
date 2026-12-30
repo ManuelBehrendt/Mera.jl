@@ -15,6 +15,9 @@ diagram* is a 2D weighted histogram of two fields. They work on
 * **projected 2D maps**: a [`projection`](@ref) result, via `profile(m::DataMapsType, …)` /
   `phase(m::DataMapsType, …)` (the returns carry `source=:map`); see the tutorial.
 
+Both share their work among all [threads](multi-threading/multi-threading_intro.md) of Julia: start it
+with `julia -t 8`. The result is the same with any number of threads.
+
 Over the **full data range** (the default `xrange`) the binned weights sum to the grand total, e.g.
 a radial mass profile sums to the total mass. Restricting `xrange`/`edges` instead sums only the
 weight **inside that range**.

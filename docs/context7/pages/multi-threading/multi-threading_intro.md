@@ -26,8 +26,21 @@ using Mera, Base.Threads
 nthreads()            # > 1 means threading is available
 ```
 
-That is the whole setup. The rest of this page is about when more threads help and how not to
+That is the whole setup. `show_threading_info()` prints how many threads you have, how to get more,
+and which functions use them. The rest of this page is about when more threads help and how not to
 oversubscribe the machine.
+
+### In a notebook and in VS Code
+
+In a Jupyter notebook the kernel decides. Make a kernel with more threads once, then choose it in the
+menu of the notebook:
+
+```julia
+using IJulia
+installkernel("Julia (8 threads)", env=Dict("JULIA_NUM_THREADS" => "8"))
+```
+
+In VS Code, set `julia.NumThreads` in the settings and start Julia again.
 
 !!! warning "Never use `-t auto` on a shared node"
     On an HPC system `auto` claims every core it can see, which may be 64 or more and is
@@ -108,7 +121,7 @@ Everything later on this page is one of these:
 | `getparticles`| Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
 | `projection` (cells) | One task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
-| `profile`, `phase`, `profile3d` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
+| `profile`, `phase`, `profile3d`, and `velocitydispersion` and `profiletimeseries`, which call `profile` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
 | `subregion`, `shellregion`, `getmask` with a region | The rows are split to test them, to refine the cells at the edge, and to copy the chosen ones | `Threads.nthreads()` | ✗             |
 | `filterdata` | The chosen rows are copied on all threads; one thread tests the condition | `Threads.nthreads()` | ✗             |
 | `export_vtk` (cells) | Only the corners of the cells; the file is written on one thread | `Threads.nthreads()`   | ✗             |

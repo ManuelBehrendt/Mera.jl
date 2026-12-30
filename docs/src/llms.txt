@@ -422,9 +422,11 @@ cosmology, the physics the run used (`rec["physics"]["summary"]`, the same keys 
 the SHA-256 of its input files. Given the run folder it also lists every output and the outputs at
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
-Threads: a result repeats bit for bit at the same thread count. Across thread counts reading,
-axis-aligned projections, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`)
-stay identical, while off-axis, particle and volume maps differ only at round-off.
+Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
+how). Profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
+`max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
+count. Across thread counts reading, axis-aligned projections, profiles, phase diagrams and selections stay identical, while
+off-axis, particle and volume maps differ only at round-off.
 
 ## Also in Mera
 

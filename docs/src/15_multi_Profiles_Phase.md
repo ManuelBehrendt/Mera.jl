@@ -46,6 +46,11 @@ same matter at the same time. `center` is the origin of every radius below; it t
 unit. `getparticlemask` picks the stars and the dark matter, so that every gas profile below can
 be compared with the same profile of the particles, wherever the quantity exists for them.
 
+Profiles and phase diagrams share their work among all threads of Julia. Start it with
+`julia -t 8`, or give the notebook
+[a kernel with more threads](multi-threading/multi-threading_intro.md#In-a-notebook-and-in-VS-Code).
+The numbers stay the same.
+
 The last lines set one plot style for the whole page. Every radial plot runs from 0 to
 `Rmax` = 20 kpc and has a thin panel below it with the number of cells or particles in each bin.
 Behind a profile of a quantity that every cell has (temperature, density, velocity, …), grey

@@ -42,7 +42,7 @@ the cells, [`export_vtk`](@ref). The guide says which results stay the same to t
       thread count.
     - `:mass`, `:volume` and `:sph` partition the **particles** into chunks with per-thread
       accumulators, reduced in a fixed order. Reproducible for a given thread count; it differs
-      from the serial sum only by floating-point association (~1e-15 relative).
+      from the serial sum only by rounding (about 1e-14 relative, more for a dispersion).
 
     `:voronoi` scales best because it is compute-bound; the deposition schemes are limited by
     memory bandwidth and gain roughly 2 to 4×.
