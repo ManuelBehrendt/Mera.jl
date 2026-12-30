@@ -145,9 +145,10 @@
         gas = made(Mera.HydroDataType; smallr=0.0, smallc=0.0, selected_hydrovars=Int[],
                    columns=merge((level=fill(3, n), cx=ones(Int, n), cy=ones(Int, n), cz=ones(Int, n)), many))
         savedata(gas, dir, :write; verbose=false)
-        used(vars) = (f() = loaddata(2, dir, :hydro; vars, verbose=false); f(); @allocated f())
+        used(vars) = (f() = loaddata(2, dir, :hydro; vars, verbose=false); f(); minimum(@allocated(f()) for _ in 1:3))
         @test cols(loaddata(2, dir, :hydro; vars=[:q7], verbose=false)).q7 == many.q7
-        @test used([:q7]) < used([:all]) / 3                        # 5 of 24 columns
+        # 19 of the 24 columns stay in the file. What every call needs besides differs between systems, and cancels out here.
+        @test used([:all]) - used([:q7]) > 19 * sizeof(many.q7)
 
         # a table with a column of text is read whole, and the chosen columns are taken from it
         gas.data = Mera.IndexedTables.transform(gas.data, :note => fill("a", n))
