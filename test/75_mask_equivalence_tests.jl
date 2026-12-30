@@ -123,6 +123,18 @@ using Random
         @test _commutes(p, PART_Q, m; center=[:bc])  == Symbol[]
     end
 
+    @testset "a field of the user, whether it reads `deps` or the object itself" begin
+        g = _hydro(N)
+        m = rand(rng, N) .< 0.4
+        add_field(:mask_test_deps, (o, d) -> 2 .* d[:rho]; depends_on=[:rho])
+        add_field(:mask_test_object, (o, d) -> 2 .* select(o.data, :rho))
+        for field in (:mask_test_deps, :mask_test_object), mask in (m, collect(Bool, m), trues(N), falses(N))
+            @test getvar(g, field; mask) == 2 .* getvar(g, :rho)[mask]
+            @test getvar(g, [field, :p]; mask)[field] == 2 .* getvar(g, :rho)[mask]
+        end
+        foreach(delete_field, (:mask_test_deps, :mask_test_object))
+    end
+
     @testset "units: the property must hold in physical units too, not just code units" begin
         g = _hydro(N)
         m = rand(rng, N) .< 0.4

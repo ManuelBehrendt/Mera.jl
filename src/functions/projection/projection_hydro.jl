@@ -8,8 +8,8 @@
 # :sd and :mass add up over the cells of a pixel, and so do :ekin, :etherm and :volume with mode=:sum
 # (_adds_up). Every other quantity is a weighted mean, by default weighted by the mass.
 #
-# Threads: a map along a box axis divides the work by variable, so one variable uses one thread; a map
-# along any other direction divides it by cell.
+# Threads: `getvar` computes the quantities on all of them. A map along a box axis then divides the work by
+# variable, so one thread adds up the map of a variable; a map along any other direction divides it by cell.
 # =============================================================================
 
 
@@ -275,14 +275,15 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if fov !== nothing
         # a mask applies to the object the caller holds, so filter first and cut the sphere out of
         # the filtered data; passing it to the inner call instead gives it the wrong length
-        premasked, inner_mask = _fov_premask(dataobject, mask)
-        src, win, fov_code, _rsel = _fov_selection(premasked, fov, fov_unit, aperture, center, split;
-                                                   refine=refine, refine_to=refine_to)
+        premasked, inner_mask = @with_threads max_threads _fov_premask(dataobject, mask)
+        src, win, fov_code, _rsel =
+            @with_threads max_threads _fov_selection(premasked, fov, fov_unit, aperture, center, split;
+                                                     refine=refine, refine_to=refine_to)
         # the gravity object is row-aligned with the hydro one, so it takes the same mask first;
         # cut from the unmasked object instead, the two spheres would not share their rows
-        gpre = gravity_data === nothing ? nothing : first(_fov_premask(gravity_data, mask))
-        gsrc = _fov_companion(gpre, _rsel, fov_unit, center, split;
-                              refine=refine, refine_to=refine_to)
+        gpre = gravity_data === nothing ? nothing : first(@with_threads max_threads _fov_premask(gravity_data, mask))
+        gsrc = @with_threads max_threads _fov_companion(gpre, _rsel, fov_unit, center, split;
+                                                        refine=refine, refine_to=refine_to)
         # the frame half-width in code units, so the inner call can hold the frame fixed
         fov_half = _rsel / (fov_unit === :standard ? 1.0 / dataobject.boxlen :
                                                      getunit(dataobject.info, :length, fov_unit)) +
@@ -401,13 +402,13 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     if is_offaxis(los=los, theta=theta, phi=phi, inclination=inclination, azimuth=azimuth, axis=axis, position_angle=position_angle, direction=direction)
         # `depth` is a camera-space cut, so it only has a meaning on the off-axis path. On a box-axis
         # view the line of sight IS a box axis and `zrange` already does this, exactly.
-        return projection_offaxis(dataobject, selected_vars, units, lmax_projected, res,
-                                  weighting, weight_scale, mode, ranges, center, range_unit,
-                                  mask, los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, nmax, direction,
-                                  boxlen, lmin, simlmax, isamr, scale, verbose, max_threads,
-                                  gravity_data, depth, depth_unit, angmom_radius, split, _fov_half;
-                                  data_centerm=data_centerm,
-                                  axes_origin=_axes_origin(data_center, data_centerm, _cut_center(dataobject.info, center, range_unit, ranges)))
+        return @with_threads max_threads projection_offaxis(dataobject, selected_vars, units, lmax_projected, res,
+                             weighting, weight_scale, mode, ranges, center, range_unit,
+                             mask, los, up, theta, phi, inclination, azimuth, position_angle, axis, angle_unit, binning, nmax, direction,
+                             boxlen, lmin, simlmax, isamr, scale, verbose, max_threads,
+                             gravity_data, depth, depth_unit, angmom_radius, split, _fov_half;
+                             data_centerm=data_centerm,
+                             axes_origin=_axes_origin(data_center, data_centerm, _cut_center(dataobject.info, center, range_unit, ranges)))
     end
 
     # Camera-frame kinematics have no meaning without a camera: :vlos/:σlos are along the line
@@ -466,7 +467,7 @@ function projection(   dataobject::Union{HydroDataType, RtDataType}, vars::Array
     maps_mode = SortedDict( )
     if notonly_ranglecheck_vars
 
-        data_dict, xval, yval, leveldata, weightval, imaps = prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
+        data_dict, xval, yval, leveldata, weightval, imaps = @with_threads max_threads prep_data(dataobject, x_coord, y_coord, z_coord, mask, ranges, weighting[1], res, selected_vars, imaps, data_centerm, :standard, anglecheck, rcheck, σcheck, skipmask, rangez, length1, length2, isamr, simlmax, gravity_data)
 
         # one pair of grids for each variable: Σ value·weight and Σ weight
         variables = Symbol[var::Symbol for var in keys(data_dict)]
@@ -2224,11 +2225,13 @@ function show_threading_info()
     println()
     println("What Mera divides among the threads:")
     println("  reading RAMSES files                  the files")
+    println("  getvar                                the cells or particles; a field of your own only if it")
+    println("                                        was added with add_field(...; rowwise=true)")
     println("  profile, phase, profile3d             the cells or particles, then the bins")
     println("  subregion, shellregion, getmask       the cells or particles (getmask: only with a region)")
     println("  filterdata                            the copies of the chosen cells or particles")
     println("  projection along a box axis           the variables, so ask for them in one call;")
-    println("                                        a single variable uses one thread")
+    println("                                        one thread adds up the map of a variable")
     println("  projection in any other direction     the cells, also for a single variable")
     println("  projection of particles               the particles or the pixels")
     println("  volumerender, clumpfind               the cells, the clumps")

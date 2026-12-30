@@ -37,9 +37,8 @@ function get_data(dataobject::RtDataType,
     isamr = checkuniformgrid(dataobject, lmax)
     vars_dict = Dict()
 
-    # Check if hydro data is available for combined calculations: its cells have to be the same
+    # Check if hydro data is available for combined calculations; `getvar` has checked that its cells are the same
     has_hydro = !isnothing(hydro_data)
-    has_hydro && _check_same_cells(dataobject, hydro_data)
 
     # Early mask application for performance optimization
     if length(mask) > 1

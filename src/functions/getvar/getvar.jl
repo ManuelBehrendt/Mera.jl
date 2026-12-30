@@ -294,6 +294,11 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     `hydro_data=gas`. In RT runs use `:T_rt`, which takes the local mean molecular weight; plain
     `:T` assumes a constant one. All formulas are in the RT section of the Computation Reference.
 
+!!! note "Threads"
+    A table with more than 131 072 rows is computed on all threads of Julia. The values are the same,
+    to the last digit, with any number of threads. A field of your own takes part if you add it with
+    `rowwise=true`, see [`add_field`](@ref).
+
 # Examples
 ```julia
 julia> gas = gethydro(info);
@@ -331,7 +336,7 @@ function getvar(dataobject::DataSetType, vars::Array{Symbol,1}, units::Array{Sym
     _vframe_hint(dataobject, vars, vcenter)
     dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
 
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time)
+    return _get_quantities(dataobject, vars, units, direction, center, mask, ref_time)
 end
 
 # Gravity and radiation data can borrow from the gas of the same cells: the mass for energies and
@@ -348,9 +353,10 @@ function getvar(dataobject::Union{GravDataType, RtDataType}, vars::Array{Symbol,
                 ref_time::Real=dataobject.info.time)
 
     dataobject = _with_table(dataobject, filtered_db)
+    hydro_data === nothing || _check_same_cells(dataobject, hydro_data)
     center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
 
-    return get_data_userfields(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
+    return _get_quantities(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
 end
 
 getvar(dataobject::Union{GravDataType, RtDataType}, hydro_data::HydroDataType, args...; kwargs...) =

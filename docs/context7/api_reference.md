@@ -72,6 +72,10 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     Photon fields (`:Np<g>`, `:Np<g>_cgs`, fluxes, `:reducedflux<g>`, energy densities) and the rates `:Gamma_HI` and `:photoheating_HI` are requested on the RT object; the ionization state (`:xHII`, `:n_e`, `:mu`, `:T_rt`, `:recomb_rate`) on the hydro object of the RT run; the coupling terms `:photoionizations` and `:ionization_balance` on the RT object with `hydro_data=gas`. In RT runs use `:T_rt`, which takes the local mean molecular weight; plain `:T` assumes a constant one. All formulas are in the RT section of the Computation Reference.
 
 
+!!! note "Threads"
+    A table with more than 131 072 rows is computed on all threads of Julia. The values are the same, to the last digit, with any number of threads. A field of your own takes part if you add it with `rowwise=true`, see [`add_field`](@ref).
+
+
 **Examples**
 
 ```julia
@@ -106,7 +110,7 @@ The mass of every cell, particle, clump or sink of `data` in code units, the sam
 
 ```julia
 add_field(name::Symbol, compute::Function; depends_on=Symbol[], datatypes=:hydro,
-          unit::Symbol=:standard, description::String="")
+          unit::Symbol=:standard, rowwise=false, description::String="")
 ```
 
 Register a user-defined derived field that then behaves like any built-in `getvar` quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
@@ -115,12 +119,22 @@ Register a user-defined derived field that then behaves like any built-in `getva
   * `depends_on`: the variables your kernel needs (built-in or other user fields). These are also recorded in the dependency graph so [`getvar_requirements`](@ref) (and the read-only-what-you-need logic in `project`/`quicklook`) cover your field.
   * `datatypes`: a kind symbol or collection of them: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`, `:sink`.
   * `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not know what your field measures.
+  * `rowwise`: with `true` your field is computed on all threads, see below.
 
 ```julia
-add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz])
+add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz], rowwise=true)
 getvar(gas, :vmag2)
 projection(gas, :vmag2)
 ```
+
+!!! note "Your field on several threads"
+    Mera computes its own quantities on all threads: it cuts a long table into parts of 131 072 rows, and each thread takes one part after the other. Mera cannot see whether this is right for your function, so by default the function gets all rows in one call, on one thread. `rowwise=true` is your promise that
+
+      * each value needs the numbers of its own row only, the row of one cell or particle, and
+      * the function may run on several threads at the same time.
+
+    The function is then called once for each part, and `dataobject` and `deps` hold the rows of that part. Arithmetic with `.+`, `.*` or `sqrt.()` fits. A function that looks at other rows does not fit, such as a division by the largest value, a sorted list or a running sum, and neither does one that calls Python. Mera compares a thousand values and stops with an error if they change with the rows that are computed together.
+
 
 See also [`delete_field`](@ref), [`list_fields`](@ref).
 
@@ -4129,7 +4143,7 @@ Time projections of your gas data at several thread counts, and save the results
 
 Two tests run at each thread count, both along z at the full resolution of the data:
 
-  * one variable: the surface density `:sd`. The work is divided by variable, so this one does not gain from threads.
+  * one variable: the surface density `:sd`. One thread adds up the map of a variable, so this one gains little from threads.
   * ten variables in one call: `:v`, `:σ`, `:σx`, `:σy`, `:σz`, `:vr_cylinder`, `:vϕ_cylinder`, `:σr_cylinder`, `:σϕ_cylinder`, `:cs`. Each thread projects some of them.
 
 **Arguments**
@@ -6796,7 +6810,7 @@ Inspect a derived field's dependencies for data-type `kind`: `direct` are its im
 field_info(name::Symbol; kind::Symbol=:hydro)
 ```
 
-The registration record `(; compute, depends_on, unit, description)` for a user field, or `nothing` if it isn't registered for that `kind`.
+The registration record `(; compute, depends_on, optional, variants, unit, rowwise, description)` for a user field, or `nothing` if it isn't registered for that `kind`.
 
 Returns that record as a named tuple, or `nothing` for an unknown name.
 

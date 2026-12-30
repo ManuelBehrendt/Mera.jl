@@ -8,6 +8,7 @@
 #     and add the partial maps, so the order of that sum depends on the thread count. They agree
 #     to round-off: about 1e-14 relative for densities and temperatures, more for a dispersion where it is
 #     small (a difference of two close numbers), below 1e-15 absolute for volume-rendered colours.
+#     With `max_threads=1` they give the same bits in a Julia with any number of threads.
 # A change that breaks one of these is a real change in what users can repeat.
 
 const _NT = min(Threads.nthreads(), 8)
@@ -17,6 +18,7 @@ const _PLACES = Dict(
     "threads.jl"                                   => "hands out the work, computes nothing",
     "table.jl"                                     => "each row is copied into its own place",
     "functions/miscellaneous.jl"                   => "each row has its own place in the mask",
+    "functions/getvar/getvar_parts.jl"             => "each row has its own place in the result",
     "functions/regions/region_algebra.jl"          => "each row has its own fraction; the pieces of refined cells are joined in the order of the rows, then sorted",
     "functions/profile.jl"                         => "each row finds its own bin; one task adds up a bin, in the order of the rows",
     "functions/projection/projection.jl"           => "one task makes a frame of a movie",
@@ -72,7 +74,7 @@ end
     for f in (gethydro, getgravity, getparticles, getrt, projection, volumerender, clumpfind)
         @test occursin(string(nameof(f)), text) && takes_limit(f)
     end
-    for f in (profile, phase, profile3d, subregion, shellregion, getmask, filterdata)
+    for f in (getvar, profile, phase, profile3d, subregion, shellregion, getmask, filterdata)
         @test occursin(string(nameof(f)), text) && !takes_limit(f)
     end
 end

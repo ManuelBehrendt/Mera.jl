@@ -395,7 +395,7 @@ end
 # -------------------------------------------------------------------------------------
 """
     add_field(name::Symbol, compute::Function; depends_on=Symbol[], datatypes=:hydro,
-              unit::Symbol=:standard, description::String="")
+              unit::Symbol=:standard, rowwise=false, description::String="")
 
 Register a user-defined derived field that then behaves like any built-in `getvar`
 quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase`, etc.
@@ -411,12 +411,28 @@ quantity: it works in `getvar`, and therefore in `projection`, `profile`, `phase
 * `unit`: the unit that `getvar` applies when a call names none, such as `:g_cm3`. `:standard` means
   code units, and a number is the factor itself. `:SI` and `:cgs` are an error, because Mera does not
   know what your field measures.
+* `rowwise`: with `true` your field is computed on all threads, see below.
 
 ```julia
-add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz])
+add_field(:vmag2, (o, d) -> d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2; depends_on=[:vx,:vy,:vz], rowwise=true)
 getvar(gas, :vmag2)
 projection(gas, :vmag2)
 ```
+
+!!! note "Your field on several threads"
+    Mera computes its own quantities on all threads: it cuts a long table into parts of 131 072 rows,
+    and each thread takes one part after the other. Mera cannot see whether this is right for your
+    function, so by default the function gets all rows in one call, on one thread. `rowwise=true`
+    is your promise that
+
+    * each value needs the numbers of its own row only, the row of one cell or particle, and
+    * the function may run on several threads at the same time.
+
+    The function is then called once for each part, and `dataobject` and `deps` hold the rows of
+    that part. Arithmetic with `.+`, `.*` or `sqrt.()` fits. A function that looks at other rows does not
+    fit, such as a division by the largest value, a sorted list or a running sum, and neither does one
+    that calls Python. Mera compares a thousand values and stops with an error if they change with the
+    rows that are computed together.
 
 See also [`delete_field`](@ref), [`list_fields`](@ref).
 
@@ -428,7 +444,7 @@ function add_field(name::Symbol, compute::Function;
                    depends_on::AbstractVector{Symbol}=Symbol[],
                    optional::AbstractVector{Symbol}=Symbol[],
                    variants::String="",
-                   datatypes=:hydro, unit=:standard, description::String="")
+                   datatypes=:hydro, unit=:standard, rowwise::Bool=false, description::String="")
     unit isa Symbol && _is_system(unit) && throw(ArgumentError(
         "add_field: Mera does not know what :$name measures, so there is no unit for :$unit. Name the unit, for example :kg_m3."))
     kinds = datatypes isa Symbol ? (datatypes,) : datatypes
@@ -441,7 +457,7 @@ function add_field(name::Symbol, compute::Function;
         k = _canon_kind(kind)
         reg = get!(USER_FIELDS, k, Dict{Symbol,Any}())
         reg[name] = (compute=compute, depends_on=deps, optional=opts, variants=variants,
-                     unit=unit, description=description)
+                     unit=unit, rowwise=rowwise, description=description)
         # record edges so the requirements resolver can see through the custom field. ONLY the
         # required deps go in: an optional column must never make a load look insufficient.
         get!(FIELD_DEPS, k, Dict{Symbol,Vector{Symbol}}())[name] = deps
@@ -589,8 +605,8 @@ end
 """
     field_info(name::Symbol; kind::Symbol=:hydro)
 
-The registration record `(; compute, depends_on, unit, description)` for a user field,
-or `nothing` if it isn't registered for that `kind`.
+The registration record `(; compute, depends_on, optional, variants, unit, rowwise, description)` for a
+user field, or `nothing` if it isn't registered for that `kind`.
 
 Returns that record as a named tuple, or `nothing` for an unknown name.
 """
@@ -603,21 +619,24 @@ function _field_info(name::Symbol, kind::Symbol)
     deps = get(get(FIELD_DEPS, kind, Dict{Symbol,Vector{Symbol}}()), name, nothing)
     deps === nothing && return nothing
     return (compute=nothing, depends_on=deps, optional=_field_optional(kind, name),
-            variants=_field_variants(kind, name), unit=:standard,
+            variants=_field_variants(kind, name), unit=:standard, rowwise=true,
             description="built-in field (computed in getvar)")
 end
 
 # -------------------------------------------------------------------------------------
 # getvar hook: split requested vars into built-in vs user-registered, compute each, merge.
 # Built-in vars take the EXISTING `get_data` path unchanged (zero regression). Called by
-# the public `getvar` methods in place of `get_data`.
+# `_get_quantities`, for all rows of the data or for a part of them.
 # -------------------------------------------------------------------------------------
 # Call the existing per-type `get_data`, threading `hydro_data` only when supplied (the
 # hydro/particle/clump overloads don't accept that kwarg; gravity/rt do).
-_call_get_data(obj, vars, units, center, mask, ref_time, hydro_data) =
-    hydro_data === nothing ?
-        get_data(obj, vars, units, center, mask, ref_time) :
-        get_data(obj, vars, units, center, mask, ref_time; hydro_data=hydro_data)
+function _call_get_data(obj, vars, units, center, mask, ref_time, hydro_data)
+    GC.@preserve obj hydro_data begin                # see _plain_vector
+        data, gas = _with_plain_vectors(obj), _with_plain_vectors(hydro_data)
+        return gas === nothing ? get_data(data, vars, units, center, mask, ref_time) :
+                                 get_data(data, vars, units, center, mask, ref_time; hydro_data=gas)
+    end
+end
 
 # `direction=:x` or `:y`: another axis of the box in the role of z.
 #
@@ -816,7 +835,7 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
 
     results = Dict{Symbol,Any}()
     if !isempty(builtin)
-        r = _call_get_data(dataobject, builtin, builtin_units, center, mask, ref_time, hydro_data)
+        r = _get_quantities(dataobject, builtin, builtin_units, direction, center, mask, ref_time; hydro_data=hydro_data)
         if length(builtin) == 1
             results[builtin[1]] = r
         else
@@ -828,16 +847,19 @@ function get_data_userfields(dataobject, vars::Array{Symbol,1}, units::Array{Sym
         spec = reg[v]
         depvals = Dict{Symbol,Any}()
         if !isempty(spec.depends_on)
-            dd = get_data_userfields(dataobject, spec.depends_on,
-                                     fill(:standard, length(spec.depends_on)),
-                                     direction, center, mask, ref_time; hydro_data=hydro_data)
+            dd = _get_quantities(dataobject, spec.depends_on, fill(:standard, length(spec.depends_on)),
+                                 direction, center, mask, ref_time; hydro_data=hydro_data)
             if length(spec.depends_on) == 1
                 depvals[spec.depends_on[1]::Symbol] = dd
             else
                 for (k, val) in dd; depvals[k::Symbol] = val; end
             end
         end
-        raw = spec.compute(dataobject, depvals)
+        # the rows of the mask, if the function needs no others
+        object = spec.rowwise && length(mask) > 1 ? _take_rows(view, dataobject, mask) : dataobject
+        raw = spec.compute(object, depvals)
+        # a function that reads the object itself, not `deps`, gives a value for every row of it
+        length(mask) > 1 && length(raw) == length(mask) != count(mask) && (raw = raw[mask])
         useunit = u === :standard ? spec.unit : u
         results[v] = raw .* _unit_factor(dataobject.info, useunit)
     end

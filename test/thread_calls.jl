@@ -25,9 +25,9 @@ fingerprint(::Mera.InfoType, h::UInt=zero(UInt)) = h                  # describe
 
 # ---- the data --------------------------------------------------------------------------------------------------------
 
-# Gas on two levels, with the middle of the box refined, the same number of particles, and the gas cells of a moving
-# mesh. 700 000 rows are six parts for the threads.
-const (GAS, PARTICLES, MESH) = let rng = MersenneTwister(1), F = synthetic_clumps(; lmax=5)
+# Gas on two levels, with the middle of the box refined, the gravity in its cells, the same number of particles, and the
+# gas cells of a moving mesh. 700 000 rows are six parts for the threads.
+const (GAS, GRAVITY, PARTICLES, MESH) = let rng = MersenneTwister(1), F = synthetic_clumps(; lmax=5)
     refined(cell) = all(in(13:52), cell)
     coarse = [(6, c...) for c in Iterators.product(1:64, 1:64, 1:64) if !refined(c)]
     cells = [coarse; [(7, c...) for c in vec(collect(Iterators.product(25:104, 25:104, 25:104)))]]
@@ -46,12 +46,24 @@ const (GAS, PARTICLES, MESH) = let rng = MersenneTwister(1), F = synthetic_clump
     mesh = deepcopy(particles)                                    # one cell in fifty has no volume, it counts as a point
     volume = ifelse.(rand(rng, n) .< 0.02, NaN, F.info.boxlen^3 / n .* exp.(randn(rng, n)))
     mesh.data = IndexedTables.table(merge(points, (; volume, rho=points.mass ./ volume)); pkey=[:id])
-    (gas, particles, mesh)
+
+    gravity = Mera.GravDataType()
+    gravity.data = IndexedTables.table((; level, cx, cy, cz, epot=-rand(rng, n), ax=randn(rng, n), ay=randn(rng, n),
+                                        az=randn(rng, n)); pkey=[:level, :cx, :cy, :cz])
+    for name in (:info, :lmin, :lmax, :boxlen, :ranges, :scale)
+        setfield!(gravity, name, getfield(gas, name))
+    end
+    (gas, gravity, particles, mesh)
 end
+
+# a field of the user, computed on all threads, and one that needs all rows
+add_field(:speed_ratio, (o, d) -> sqrt.(d[:vx] .^ 2 .+ d[:vy] .^ 2) ./ d[:cs]; depends_on=[:vx, :vy, :cs], rowwise=true)
+add_field(:share, (o, d) -> d[:mass] ./ sum(d[:mass]); depends_on=[:mass], datatypes=[:hydro, :particle])
 
 # ---- the calls -------------------------------------------------------------------------------------------------------
 
 const MIDDLE = (center=[:bc], range_unit=:standard)               # lengths as fractions of the box
+const TILTED = (inclination=40, azimuth=20, axis=:z, center=[:bc])
 const BALL, DISC = sphere(0.3; MIDDLE...), cylinder(0.35, 0.1; axis=[1.0, 0.4, 0.7], MIDDLE...)
 const SHAPES = ("sphere" => BALL, "tilted disc" => DISC, "shell" => sphericalshell(0.1, 0.3; MIDDLE...),
                 "cuboid" => cuboid(; xrange=[-0.3, 0.2], yrange=[-0.1, 0.4], zrange=[-0.2, 0.2], MIDDLE...),
@@ -89,6 +101,17 @@ function ramses_gas()
 end
 
 const CALLS = Pair{String,Function}[
+    "getvar, gas" => () -> getvar(GAS, [:rho, :T, :mach, :entropy_specific, :vϕ_cylinder, :lz, :jeanslength],
+                                  [:nH, :K, :standard, :standard, :km_s, :standard, :pc]; center=[:bc]),
+    "getvar, one quantity" => () -> (getvar(GAS, :level), getvar(GAS, :r_sphere, :kpc; center=[:bc]), getvar(PARTICLES, :id)),
+    "getvar, masked" => () -> getvar(GAS, [:x, :vr_sphere, :T]; center=[:bc], mask=getmask(GAS, BALL)),
+    "getvar about another axis" => () -> getvar(GAS, [:vϕ_cylinder, :x]; center=[:bc], direction=:x),
+    "getvar in the frame of the gas" => () -> getvar(GAS, :vr_sphere, :km_s; center=[:bc], vcenter=:auto),
+    "getvar, gravity" => () -> (getvar(GRAVITY, [:ar_sphere, :epot]; center=[:bc]),
+                                getvar(GRAVITY, GAS, [:gravitational_energy, :Fg], [:erg, :standard])),
+    "getvar, particles" => () -> getvar(PARTICLES, [:r_cylinder, :vϕ_cylinder, :ekin]; center=[:bc]),
+    "getvar, a moving mesh" => () -> getvar(MESH, [:rho, :cellsize, :volume, :v]),
+    "getvar, own fields" => () -> (getvar(GAS, [:speed_ratio, :share, :p]), getvar(PARTICLES, :share)),
     "profile" => () -> profile(GAS, :r_sphere, :T; nbins=40, xunit=:kpc, unit=:K, center=[:bc]),
     "profile, logarithmic bins" => () -> profile(GAS, :rho, :p; scale=:log, nbins=60),
     "profile, resampled errors" => () -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc], bootstrap=5),
@@ -125,6 +148,12 @@ const CALLS = Pair{String,Function}[
     "map of a moving mesh" => () -> projection(filterdata(MESH, IsFinite(:volume) & Below(:r_sphere, 0.05); center=[:bc]),
         [:sd, :vx]; weighting=:voronoi, xrange=[-0.03, 0.03], yrange=[-0.03, 0.03], MIDDLE..., pxsize=[0.001, :kpc],
         show_progress=false),
+    # maps that differ in their last digits between two threads and five; with one thread for all of the work they do not
+    "tilted map, max_threads=1" => () -> projection(GAS, [:sd, :vx, :σ]; TILTED..., res=60, max_threads=1, show_progress=false),
+    "tilted map of particles, max_threads=1" => () -> projection(PARTICLES, [:sd, :vz]; TILTED..., res=60, max_threads=1,
+                                                                 show_progress=false),
+    "volumeorbit, max_threads=1" => () -> [(frame.image, frame.alpha, frame.value) for frame in volumeorbit(GAS, :rho;
+        angles=0:60:120, inclination=40, axis=:z, fov=0.2, res=40, colorrange=(0.1, 10.0), max_threads=1)],
     "clumpfind" => () -> clumpfind(GAS, :rho; threshold=12.0, linking_length=0.012).clumps,
     "export_vtk" => () -> files(dir -> export_vtk(subregion(GAS, sphere(0.05; MIDDLE...); split=false), joinpath(dir, "gas");
         scalars=[:rho], scalars_unit=[:nH], interpolate_higher_levels=false, verbose=false)),

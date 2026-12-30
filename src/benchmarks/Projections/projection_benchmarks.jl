@@ -158,8 +158,8 @@ const _BENCHMARK_VARIABLES = [:v, :σ, :σx, :σy, :σz, :vr_cylinder, :vϕ_cyli
 
 Time the projection of one variable, the surface density `:sd` in Msun/pc², along z.
 
-One projection is made first and not counted, because it compiles. Along a box axis Mera divides the work
-by variable, so a single variable is not expected to gain from more threads.
+One projection is made first and not counted, because it compiles. Along a box axis one thread adds up the
+map of a variable, so a single variable is not expected to gain much from more threads.
 
 # Returns
 A `Dict` with
@@ -256,7 +256,7 @@ end
 Time projections of your gas data at several thread counts, and save the results.
 
 Two tests run at each thread count, both along z at the full resolution of the data:
-- one variable: the surface density `:sd`. The work is divided by variable, so this one does not gain from threads.
+- one variable: the surface density `:sd`. One thread adds up the map of a variable, so this one gains little from threads.
 - ten variables in one call: `:v`, `:σ`, `:σx`, `:σy`, `:σz`, `:vr_cylinder`, `:vϕ_cylinder`, `:σr_cylinder`,
   `:σϕ_cylinder`, `:cs`. Each thread projects some of them.
 

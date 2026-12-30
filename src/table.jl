@@ -302,14 +302,19 @@ Base.view(t::IndexedTable, which::AbstractVector{<:Integer}) = pick(view, t, whi
 # The rows with these numbers, or those marked in a mask. In another order than before they have no key.
 function pick(take, t, which)
     if eltype(which) == Bool
-        length(which) == length(t) ||
-            throw(DimensionMismatch("a mask of $(length(which)) values for a table with $(length(t)) rows"))
-        which = findall(identity, which)              # faster than findall(which) for a Vector{Bool}
+        which = marked(t, which)
     else
         checkbounds(first(columns(t)), which)         # all columns have the same length
     end
     key = isempty(t.pkey) || !issorted(which) ? Int[] : copy(t.pkey)
     return IndexedTable(map(c -> take(c, which), columns(t)), key)
+end
+
+# the numbers of the rows that are marked in a mask
+function marked(t, mask)
+    length(mask) == length(t) ||
+        throw(DimensionMismatch("a mask of $(length(mask)) values for a table with $(length(t)) rows"))
+    return findall(identity, mask)                    # faster than findall(mask) for a Vector{Bool}
 end
 
 # The values at these places, which must exist, as a new vector; a long one is filled on all threads.

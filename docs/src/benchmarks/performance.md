@@ -35,9 +35,9 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
     reports print it.
 
     The **reading, memory and disk** sections below come from this setup. The sections on
-    **projections**, on **profiles and phase diagrams** and on **regions and selections** are
-    separate measurements on a laptop, an Apple M2 Pro with `mw_L10` output 300, and say so
-    where they appear; the two are never mixed in one table.
+    **projections**, on **quantities**, on **profiles and phase diagrams** and on **regions and
+    selections** are separate measurements on a laptop, an Apple M2 Pro with `mw_L10` output 300,
+    and say so where they appear; the two are never mixed in one table.
 
     **This is one simulation on one machine.** A deeply refined run with 5120 CPU files
     on local storage. Its AMR structure, its file count and its filesystem all shape the
@@ -63,9 +63,10 @@ To measure your own machine instead, go to [Run Your Own Benchmarks](run_your_ow
 - **The gap is smaller than it was.** In September a MERA file was read 23 times faster
   than the RAMSES output. Now it is 1.8 times faster at full resolution. The MERA side did
   not get slower (22.7 s then, 21.1 s now); the RAMSES reader caught up.
-- **Profiles, phase diagrams, regions and selections use all threads.** On a laptop, a phase
-  diagram of 28 million cells takes 0.2 s with 8 threads, and a sphere is cut out in 0.12 s
-  with 4. The results are the same with any number of threads.
+- **Quantities, profiles, phase diagrams, regions and selections use all threads.** On a laptop,
+  the velocity around an axis for 28 million cells takes 0.11 s with 8 threads, a phase diagram
+  0.2 s, and a sphere is cut out in 0.12 s with 4. The results are the same with any number of
+  threads.
 
 ## The simulation: what a reader has to work through
 
@@ -163,28 +164,34 @@ less to reconstruct, because there is no hierarchy to walk.
 
 ## Projection: threads help tilted views, and several quantities at once
 
-One light map along a box axis does not get faster with more threads. This null result is published
-here because it is the one most people get wrong.
+One light map along a box axis gains little from more threads. This is published here because it is
+the result most people get wrong.
 
 | workload | 1 thread | 2 | 4 | 8 | speedup |
 |---|---:|---:|---:|---:|---:|
-| one variable, `:sd`, along a box axis | 0.285 s | 0.271 s | 0.268 s | 0.262 s | **1.09x**, flat |
-| ten variables in one call, along a box axis | 6.70 s | 5.70 s | 5.27 s | 5.01 s | **1.34x** |
-| one variable, tilted view, `binning=:overlap` (the default) | 9.64 s | 5.63 s | 3.63 s | 2.59 s | **3.72x** |
-| one variable, tilted view, `binning=:exact` | 185 s | 109 s | 62 s | 36 s | **5.10x** |
+| one variable, `:sd`, along a box axis | 0.29 s | 0.26 s | 0.26 s | 0.22 s | **1.3x** |
+| ten variables in one call, along a box axis | 5.12 s | 2.81 s | 1.75 s | 1.22 s | **4.2x** |
+| one variable, tilted view, `binning=:overlap` (the default) | 9.73 s | 5.05 s | 2.92 s | 2.47 s | **3.9x** |
+| one variable, tilted view, `binning=:exact` | 185 s | 109 s | 62 s | 36 s | **5.1x** |
 
-*Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads. The first two rows are
-`benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and dispersions
-such as `:v`, `:σ` and `:vr_cylinder`. The tilted views are
-`projection(gas, :sd; inclination=60, azimuth=30, center=[:bc], binning=..., max_threads=...)`. A
-laptop measurement, not the server run the rest of this page uses: the point here is which axis the
-work divides along, which does not depend on the machine.*
+*Apple M2 Pro, 12 cores, `mw_L10` output 300, 28.3M cells, 8 Julia threads, Mera 1.16. The first two
+rows are `benchmark_projection_hydro(gas, [1,2,4,8], 3)`; the ten variables are velocities and
+dispersions such as `:v`, `:σ` and `:vr_cylinder`. The tilted views are
+`projection(gas, :sd; inclination=60, azimuth=30, center=[:bc], binning=..., max_threads=...)`. The last
+row is from Mera 1.13, and the step that takes most of its time has not changed since. A laptop
+measurement, not the server run the rest of this page uses: the point here is how the work is
+divided, which does not depend on the machine.*
 
-**Giving a single light projection more threads does nothing**, and the reason is
-structural rather than a matter of workload size. An axis-aligned `projection` divides its
-work **by variable**: it uses `min(max_threads, nthreads(), number_of_variables)` threads,
-so one quantity runs on exactly one thread whatever you offer it. Ten quantities can use
-ten, and gain a third here.
+Along a box axis, a projection has two steps, and the threads share each of them in another way:
+
+1. **The quantities**, such as the mass, a temperature or a velocity around the centre. Each thread
+   computes them for a part of the cells, see [the next section](#Quantities:-every-thread-helps).
+2. **The maps.** This step divides the work **by variable**: `min(max_threads, nthreads(),
+   number_of_variables)` threads work at the same time, and each adds up one map.
+
+A single map of `:sd` needs little of the first step, and in the second step one thread does all the
+work, whatever you offer it. Ten velocities and dispersions have enough to do in both. Up to Mera 1.15 only
+the second step used threads, and the same call took 3.4 s with 8 of them.
 
 The rotated and off-axis deposit kernels divide **by cell** instead, so there a single
 quantity does use every thread. Each thread gets a part of the cells with similar work. Up to
@@ -193,21 +200,47 @@ than a fine one, most threads waited for the one with the coarse cells: the same
 only 1.5x and 3.4x with 8 threads.
 
 Along a box axis, the deposit adds up the cells of each column before it spreads them over the map,
-since December 2026. A single `:sd` map takes a sixth of the 1.56 s measured in September 2026, and
-the ten variables a third of the 21.0 s. How much a simulation gains depends on its AMR structure,
+since December 2026. With one thread, a single `:sd` map takes a fifth of the 1.56 s measured in
+September 2026, and the ten variables a quarter of the 21.0 s, to which faster positions and radii
+(since 1.15) add their part. How much the deposit gains depends on the AMR structure of the simulation,
 not on the map's pixel size: a level gains when many of its cells lie behind each other along the
 line of sight, as in a uniform grid or a disc seen edge-on. A level whose cells form a thin sheet
 across the view, or small patches one cell deep, gains little, and with fewer than two cells per
-column on average Mera deposits cell by cell as before. Reading the data and computing the
-variables take as long as before. A call allocates 0.69 GiB for one variable and 12.8 GiB for the
-ten, everything added up.
+column on average Mera deposits cell by cell as before. A call allocates 1.3 GiB for one variable and
+12.9 GiB for the ten, everything added up, and 0.7 and 9.4 GiB with one thread.
 
 The practical consequence is one line, and it buys twice: the data is walked once instead
-of four times, **and** the four variables are what makes the threading possible at all.
+of four times, **and** four maps can be added up at the same time.
 
 ```julia
 proj = projection(gas, [:sd, :T, :vx, :vy])    # one pass, and four threads' worth of work
 ```
+
+## Quantities: every thread helps
+
+| call | 1 thread | 2 threads | 4 | 8 |
+|---|---:|---:|---:|---:|
+| `getvar(gas, :entropy_specific)` | 0.80 s | 0.42 s | 0.22 s | **0.14 s** |
+| `getvar(gas, :vϕ_cylinder, :km_s; center=[:bc])` | 0.56 s | 0.29 s | 0.15 s | **0.11 s** |
+| six quantities in one call | 0.74 s | 0.44 s | 0.25 s | **0.17 s** |
+| a quantity of your own with a logarithm, `rowwise=true` | 0.23 s | 0.13 s | 0.07 s | **0.06 s** |
+| `getvar(gas, :r_sphere, :kpc; center=[:bc])` | 0.07 s | 0.04 s | 0.03 s | **0.02 s** |
+| `getvar(gas, :T, :K)` | 0.008 s | 0.012 s | 0.009 s | 0.008 s |
+
+*The same laptop and the same data as above, Mera 1.16. The six quantities are `:rho`, `:T`,
+`:vϕ_cylinder`, `:mach`, `:mass` and `:jeanslength`. With one thread the times are those of Mera 1.15,
+which used one thread for all of this.*
+
+Each thread takes 131 072 cells at a time and computes all quantities of the call for them. How much
+this helps depends on the quantity. An angle, a logarithm or a power needs many steps for each cell, and
+these the threads share. The temperature is only a division and a factor here: it waits for the memory
+of the computer, not for the processor, and is ready in a hundredth of a second anyway.
+
+`projection`, `profile`, `phase` and the selections get their quantities in the same way. A quantity of
+your own takes part if you add it with `rowwise=true`, see
+[Your own quantities](../multi-threading/multi-threading_intro.md#Your-own-quantities).
+
+**The values do not change** with the number of threads, not even in the last digit.
 
 ## Profiles and phase diagrams: every thread helps
 

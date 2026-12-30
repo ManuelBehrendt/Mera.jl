@@ -339,13 +339,13 @@ function volumerender(dataobject::HydroDataType, quantity::Symbol; look::Union{N
                       background=:black, supersample::Union{Symbol,Integer}=:auto,
                       mask=[false], verbose::Bool=true, max_threads::Int=Threads.nthreads(), kwargs...)
     verbose = checkverbose(verbose)
-    l = look === nothing ?
-        volumelook(dataobject, quantity; unit=unit, scale=scale, colorrange=colorrange,
-                   percentiles=percentiles, colormap=colormap, opacity=opacity,
-                   opacity_gamma=opacity_gamma, iso=iso, iso_width=iso_width, iso_alpha=iso_alpha,
-                   exposure=exposure, tone=tone, tau_unit_length=tau_unit_length,
-                   tau_target=tau_target, background=background, mask=mask, verbose=false, kwargs...) :
-        look
+    l = look !== nothing ? look :
+        @with_threads max_threads volumelook(dataobject, quantity; unit=unit, scale=scale, colorrange=colorrange,
+                                             percentiles=percentiles, colormap=colormap, opacity=opacity,
+                                             opacity_gamma=opacity_gamma, iso=iso, iso_width=iso_width,
+                                             iso_alpha=iso_alpha, exposure=exposure, tone=tone,
+                                             tau_unit_length=tau_unit_length, tau_target=tau_target,
+                                             background=background, mask=mask, verbose=false, kwargs...)
     return _volume_render(dataobject, l; supersample=supersample, mask=mask, verbose=verbose,
                           max_threads=max_threads, kwargs...)
 end
@@ -400,8 +400,8 @@ function volumeorbit(dataobject::HydroDataType, quantity::Symbol; angles=0:2:358
         throw(ArgumentError("volumeorbit: sweep must be :azimuth, :inclination or :position_angle, got :$sweep"))
     aperture in (:circle, :square) ||
         throw(ArgumentError("volumeorbit: aperture must be :circle or :square, got :$aperture"))
-    src, win, fov_code, half, inner_mask = _orbit_source(dataobject, fov, fov_unit, aperture, center,
-                                                         get(kwargs, :mask, [false]))
+    src, win, fov_code, half, inner_mask =
+        @with_threads max_threads _orbit_source(dataobject, fov, fov_unit, aperture, center, get(kwargs, :mask, [false]))
     viewof(a) = sweep === :azimuth     ? (inclination=inclination, azimuth=a, axis=axis) :
                 sweep === :inclination ? (inclination=a, axis=axis) :
                                          (inclination=inclination, axis=axis, position_angle=a)
@@ -409,8 +409,8 @@ function volumeorbit(dataobject::HydroDataType, quantity::Symbol; angles=0:2:358
               kwargs..., mask=inner_mask)
     lookkw = (; unit, scale, colorrange, percentiles, colormap, opacity, opacity_gamma,
               iso, iso_width, iso_alpha, exposure, tone, tau_unit_length, tau_target, background)
-    l = look === nothing ?
-        volumelook(src, quantity; lookkw..., verbose=false, viewof(first(angles))..., common...) : look
+    l = look !== nothing ? look :
+        @with_threads max_threads volumelook(src, quantity; lookkw..., verbose=false, viewof(first(angles))..., common...)
     verbose && println("[Mera]: volume orbit, ", length(angles), " frames, ",
                        l, aperture === :square ? ", square aperture" : ", circular aperture")
     frames = Vector{Any}(undef, length(angles))
@@ -494,19 +494,20 @@ function volumepath(dataobject::HydroDataType, quantity::Symbol; keyframes, fram
 
     lookkw = (; unit, scale, colorrange, percentiles, colormap, opacity, opacity_gamma,
               iso, iso_width, iso_alpha, exposure, tone, tau_unit_length, tau_target, background)
-    base, inner_mask = _fov_premask(dataobject, get(kwargs, :mask, [false]))
+    base, inner_mask = @with_threads max_threads _fov_premask(dataobject, get(kwargs, :mask, [false]))
     viewkw = (; kwargs..., mask=inner_mask)
-    first_src, first_kw = _volume_path_frame(base, path[1], fov_unit, aperture, res, axis, viewkw)
+    first_src, first_kw = @with_threads max_threads _volume_path_frame(base, path[1], fov_unit, aperture, res, axis, viewkw)
     # the spin axis is taken once: measured again in every frame, it would turn the camera on its own
     # while the view zooms in or moves to another place
     fixed_axis = axis in (:angmom, :L) ?
         _quietly(() -> angmom(first_src; center=path[1].center, range_unit=fov_unit)) : axis
-    l = look === nothing ? volumelook(first_src, quantity; lookkw..., verbose=false, first_kw...) : look
+    l = look !== nothing ? look :
+        @with_threads max_threads volumelook(first_src, quantity; lookkw..., verbose=false, first_kw...)
     verbose && println("[Mera]: volume path, ", frames, " frames, ", l)
 
     out = Vector{Any}(undef, frames)
     _each_frame(frames; parallel_frames, max_threads) do k, threads
-        src, kw = _volume_path_frame(base, path[k], fov_unit, aperture, res, fixed_axis, viewkw)
+        src, kw = @with_threads threads _volume_path_frame(base, path[k], fov_unit, aperture, res, fixed_axis, viewkw)
         f = _volume_render(src, l; supersample=supersample, verbose=false, max_threads=threads, kw...)
         out[k] = _volume_crop_square(f, 0.0; npix=res)
     end
@@ -880,7 +881,7 @@ end
 end
 
 # optical depth map at sigma = 1, used to pick the automatic strength (order does not matter)
-function _volume_tau(dataobject::HydroDataType, l::VolumeLook; max_threads::Int=Threads.nthreads(), kw...)
+function _volume_tau(dataobject::HydroDataType, l::VolumeLook; max_threads::Int=_threads(), kw...)
     s = _volume_setup(dataobject, l; kw...)
     isempty(s.idx) && return zeros(s.nx, s.ny)
     nthr = clamp(max_threads, 1, Threads.nthreads())
@@ -1033,7 +1034,7 @@ function _volume_render(dataobject::HydroDataType, l::VolumeLook; supersample::U
                         verbose::Bool=true, max_threads::Int=Threads.nthreads(), kw...)
     (supersample === :auto || (supersample isa Integer && supersample >= 1)) ||
         throw(ArgumentError("volumerender: supersample must be :auto or an integer ≥ 1, got $supersample"))
-    s0 = _volume_setup(dataobject, l; kw...)          # max_threads belongs to the rendering, not the setup
+    s0 = @with_threads max_threads _volume_setup(dataobject, l; kw...)
     nthr = clamp(max_threads, 1, Threads.nthreads())
     n = length(s0.idx)
 

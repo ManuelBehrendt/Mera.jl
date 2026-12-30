@@ -59,10 +59,8 @@ function get_data(dataobject::GravDataType,
     # Check if hydro data is available for combined calculations
     has_hydro = !isnothing(hydro_data)
 
-    # Validate the pairing once per call, not once per quantity: the cells have to match before any
-    # mass is taken from them. The mass is then computed at most once and shared by every quantity
-    # that needs it, instead of being recomputed in each branch.
-    has_hydro && _check_same_cells(dataobject, hydro_data)
+    # The mass is computed at most once and shared by every quantity that needs it, instead of being
+    # recomputed in each branch. `getvar` has checked that the cells are the same.
     _cell_mass_cache = Ref{Union{Nothing,Vector{Float64}}}(nothing)
     cell_mass() = begin
         if _cell_mass_cache[] === nothing

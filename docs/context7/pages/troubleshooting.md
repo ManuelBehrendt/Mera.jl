@@ -204,8 +204,9 @@ resolving.
 The two backends split the work differently, so check which one you are on:
 
 - **Cell projection (hydro/gravity) along a box axis parallelises over variables**, not pixels. One
-  variable stays flat however many threads you give it; ask for several in one call to get the
-  benefit. A tilted view divides the cells instead, so there one variable gets faster too.
+  thread adds up the map of a variable, so a light map such as `:sd` hardly gets faster; ask for
+  several variables in one call to get the benefit. A tilted view divides the cells instead, so there
+  one variable gets faster too.
 - **Particle projection parallelises inside a single map**, so one variable does speed up. But
   only `:voronoi` is compute-bound and scales well, `:mass`, `:volume` and `:sph` are limited
   by memory bandwidth and typically gain 2 to 4×, not 8×.
