@@ -87,6 +87,28 @@
         @test length(filterdata(gas, c, verbose=false).data) + length(filterdata(gas, !c, verbose=false).data) == n
     end
 
+    @testset "the chosen rows: same values, a table of their own, copied once" begin
+        IT = Mera.IndexedTables
+        bytes(object) = sum(sizeof, IT.columns(object.data))
+        used(f) = (f(); minimum(@allocated(f()) for _ in 1:3))
+        ball = sphere(0.4; range_unit=:standard)
+        for (object, choice, choose) in ((gas, Below(:rho, a; unit=:nH), filterdata),
+                                         (part, Above(:x, 0.3), filterdata),
+                                         (gas, ball, (o, r; kw...) -> subregion(o, r; split=false, kw...)),
+                                         (gas, ball, subregion),
+                                         (part, ball, subregion))
+            result = choose(object, choice; verbose=false)
+            old, new = IT.columns(object.data), IT.columns(result.data)
+            parted = :fraction in keys(new)                    # cells cut by the region: more than the mask holds
+            mask = parted ? map(in(Set(zip(new.cx, new.cy, new.cz))), zip(old.cx, old.cy, old.cz)) : getmask(object, choice)
+            @test 0 < count(mask) < length(mask) && all(new[k] == old[k][mask] for k in keys(old))
+            @test IT.pkeynames(result.data) == IT.pkeynames(object.data)
+            @test !any(Base.mightalias(new[k], old[k]) for k in keys(old))
+            # beside the mask it needs the new columns and the numbers of the rows, not the columns twice
+            @test used(() -> choose(object, choice; verbose=false)) - used(() -> getmask(object, choice)) < 1.6 * bytes(result)
+        end
+    end
+
     @testset "center and vcenter reach the condition" begin
         # A condition inherits getvar's defaults, so a radius is measured from the box CORNER
         # unless a centre is given. On a galaxy in the middle of its box that selects the wrong

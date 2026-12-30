@@ -218,14 +218,11 @@ function filterdata(obj, c::FilterCondition; center=nothing, center_unit::Symbol
                     vcenter=nothing, verbose::Bool=true)
     verbose = checkverbose(verbose)
     mask = _mask(c, obj; center=center, center_unit=center_unit, vcenter=vcenter)
-    data = obj.data
-    cols = IndexedTables.columns(data)
-    newdata = IndexedTables.table(map(col -> col[mask], cols); pkey = collect(IndexedTables.pkeynames(data)))
     if verbose
         println("Filter: ", nameof(typeof(obj)))
-        println("Selected rows: ", count(mask), " / ", length(data))
+        println("Selected rows: ", count(mask), " / ", length(obj.data))
     end
-    return _copy_with_data(obj, newdata)
+    return _copy_with_data(obj, obj.data[mask])
 end
 filterdata(obj, c1::FilterCondition, c2::FilterCondition, rest::FilterCondition...; kw...) =
     filterdata(obj, foldl(&, (c1, c2, rest...)); kw...)

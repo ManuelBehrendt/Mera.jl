@@ -144,9 +144,7 @@ function angmom(dataobject; center=[:bc], range_unit::Symbol=:standard, radius=n
         length(mask) == length(dataobject.data) || throw(ArgumentError(
             "angmom: mask has $(length(mask)) entries but the object has " *
             "$(length(dataobject.data)) rows; a mask needs one entry per row."))
-        cols = IndexedTables.columns(dataobject.data)
-        src  = _copy_with_data(dataobject, IndexedTables.table(map(col -> col[mask], cols);
-                               pkey=collect(IndexedTables.pkeynames(dataobject.data))))
+        src  = _copy_with_data(dataobject, dataobject.data[mask])
         mask = nothing
     end
     if radius !== nothing

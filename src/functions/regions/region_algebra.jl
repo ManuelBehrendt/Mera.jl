@@ -728,9 +728,8 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
     fcomb = prior === nothing ? frac : frac .* prior
     keep = fcomb .> 1e-12
     if refine == 0 && tnorm === nothing
-        keptcols = map(c -> c[keep], cols)
-        newcols = split ? merge(keptcols, (fraction = fcomb[keep],)) : keptcols
-        newdata = IndexedTables.table(newcols; pkey = collect(IndexedTables.pkeynames(data)))
+        newdata = data[keep]
+        split && (newdata = IndexedTables.transform(newdata, :fraction => fcomb[keep]))
         if verbose
             println("Region: ", nameof(typeof(region)), split ? "  (cells split at the boundary)" : "  (whole cells)")
             println("Selected cells: ", length(newdata), " / ", nrows)
@@ -802,8 +801,7 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
     _ballfracloop!(frac, _prepare(region, obj; nsub=nsub), cols.x, cols.y, cols.z, cols.volume, Float64(obj.boxlen), inverse, nsub)
     :fraction in propertynames(cols) && (frac .*= cols.fraction)        # cut before: both parts count
     inside = frac .> 1e-12
-    newdata = IndexedTables.table(merge(map(c -> c[inside], cols), (fraction = frac[inside],));
-                                  pkey = collect(IndexedTables.pkeynames(obj.data)))
+    newdata = IndexedTables.transform(obj.data[inside], :fraction => frac[inside])
     if verbose
         println("Region: ", nameof(typeof(region)), "  (particles, split)")
         println("Selected particles: ", length(newdata), " / ", nrows,
@@ -825,8 +823,7 @@ function _points_inside(obj, region, what::AbstractString; inverse::Bool, verbos
     keep = getmask(obj, region)
     inverse && (keep = .!keep)
     data = obj.data
-    newdata = IndexedTables.table(map(c -> c[keep], IndexedTables.columns(data));
-                                  pkey = collect(IndexedTables.pkeynames(data)))
+    newdata = data[keep]
     if verbose
         println("Region: ", nameof(typeof(region)), "  ($what)")
         println("Selected $what: ", length(newdata), " / ", length(data))
