@@ -4,14 +4,15 @@ How do you know that Mera computes what it says? This page takes each claim of t
 [Mera.jl paper](https://manuelbehrendt.github.io/Mera.jl/paper/paper.pdf) and gives you a few lines
 of code that check it on a public test simulation. Each check ends in `true`. Next to it are the
 test that checks the same claim more thoroughly and the page that explains it. Everything runs on a
-laptop, with test simulations of a few MB each.
+laptop, with test simulations of a few MB each and one of 165 MB.
 
 !!! note "This page checks itself"
     Every code block on this page runs in Mera's test suite, in order, and each check must return
     `true` ([test 93](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/93_checking_claims_tests.jl)).
     The continuous integration runs it on every push
     ([fixtures workflow](https://github.com/ManuelBehrendt/Mera.jl/actions/workflows/fixtures.yml)),
-    so a change to Mera that breaks a claim breaks the tests.
+    the block with the largest simulation once a week, so a change to Mera that breaks a claim breaks
+    the tests.
 
 ## For reviewers of the paper
 
@@ -25,20 +26,20 @@ checklist.
 | step | what |
 |---|---|
 | 1 | install Mera and run the tests without data ([section 1](#1.-Install-and-run-the-tests)) |
-| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 11 minutes on a laptop) |
+| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 13 minutes on a laptop) |
 | 3 | read section 2 and try the checks you want to see for yourself |
 
 | checklist item | where |
 |---|---|
 | Repository, License | [github.com/ManuelBehrendt/Mera.jl](https://github.com/ManuelBehrendt/Mera.jl), MIT ([LICENSE](https://github.com/ManuelBehrendt/Mera.jl/blob/master/LICENSE)) |
 | Contribution and authorship | one author; contributors are named in the paper's acknowledgements and in the [git history](https://github.com/ManuelBehrendt/Mera.jl/commits/master) |
-| Substantial scholarly effort | developed since 2018, about 2800 commits, about 52 000 lines of Julia and 35 000 lines of tests, about 100 documentation pages; used in three refereed papers and seven theses (see the paper) |
+| Substantial scholarly effort | developed since 2018, about 2900 commits, about 49 000 lines of Julia and 38 000 lines of tests, about 100 documentation pages; used in three refereed papers and seven theses (see the paper) |
 | Data sharing | the fifteen test simulations are public ([The Test Simulations](test_simulations.md)), with the RAMSES namelists that made them in [`testdata/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/testdata) |
 | Reproducibility | this page; the [Gallery](gallery.md) recipes pin their environments; every saved result gets a record of where it came from (section 2.12) |
 | Human and animal research | does not apply |
 | Installation | section 1 |
 | Functionality | section 2, and the checks on real simulations in section 3 |
-| Performance | section 2.14 and [Measured Performance](benchmarks/performance.md), measured on a 53 GB research output, with the raw reports in [`benchmark_results/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results) |
+| Performance | section 2.14 with a measurement you can rerun, and [Measured Performance](benchmarks/performance.md), measured on a 53 GB research output, with the raw reports in [`benchmark_results/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results) |
 | Statement of need | the paper; [Why Mera?](https://github.com/ManuelBehrendt/Mera.jl#why-mera) in the README |
 | Installation instructions | [Installation](https://github.com/ManuelBehrendt/Mera.jl#installation) in the README; Julia's package manager installs every dependency |
 | Example usage | [First Steps](00_multi_FirstSteps.md), the [Gallery](gallery.md) and the tutorials in the menu |
@@ -375,7 +376,7 @@ does this for four simulations, to 1 and 7 processes and back. Page:
 ### 2.14 Mera files: smaller, and faster to load
 
 > A Mera file stores these tables, compressed in one JLD2 file. It can be much smaller than the
-> original and reloads much faster, but it is read whole.
+> original and much faster to load. Loading can skip quantities, but not cells.
 
 The file holds the same table:
 
@@ -394,19 +395,45 @@ mera_file  = joinpath(merafiles, "output_00007.jld2")
 sum(filesize, ramses_gas) > filesize(mera_file)   # true
 ```
 
-How much smaller and faster depends on the simulation: on its refinement structure, which sets
-how many parent cells RAMSES stores besides the leaves, on the number of quantities and on how well
-they compress. That is why the paper gives no factor, and why the test simulations, a few MB each,
-are too small to show it.
+Loading can leave out quantities. The positions of all cells come along:
 
-[Measured Performance](benchmarks/performance.md) shows it on a real output instead: a Milky-Way
-run of the AVALON project, 53 GB in 20489 files written by 5120 CPUs, read at full resolution. There the Mera file is
-4.2 times smaller and one file instead of 20489. Reading it again on one thread is 1.8 times
-faster than reading the RAMSES output with 16 threads, and it allocates half as much memory. That
-simulation is not public, so these numbers cannot be rerun, but the raw reports of every
-measurement are in the repository
-([`benchmark_results/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results)),
-and the page shows the function to measure the same on any output. Test
+```julia
+one = loaddata(7, merafiles, :hydro; vars=[:rho])
+getvar(one, :rho) == getvar(gas, :rho) && length(one.data) == length(gas.data)   # true
+```
+
+The Sedov run has only 7000 cells, and both files load in a few thousandths of a second. The largest
+of the test simulations has two million cells (a download of 165 MB) and shows the difference. More
+threads help the reader of RAMSES files, while `loaddata` always uses one:
+
+```julia
+bondi         = download_testdata("ramses_smbh_bondi")
+from_ramses() = gethydro(getinfo(15, bondi; verbose=false); verbose=false, show_progress=false)
+from_mera()   = loaddata(15, merafiles, :hydro; verbose=false)
+savedata(from_ramses(), merafiles, :write)
+
+fastest(load) = minimum(@elapsed(load()) for _ in 1:5)
+factor = fastest(from_ramses) / fastest(from_mera)   # 3.5 with 4 threads, 8 with one
+factor > 1                                           # true
+```
+
+How much smaller and faster depends on the simulation: on its refinement, which sets how many parent
+cells RAMSES stores besides the leaves, on the number of quantities and files, and on how well the
+quantities compress. That is why the paper says "can be" and gives no factor. Three measurements,
+with all files in memory:
+
+| simulation | gas cells | size of the RAMSES files | of the Mera file | RAMSES read | Mera file loaded |
+|---|---:|---:|---:|---:|---:|
+| the one above, on a laptop | 2.1 million | 171 MB | 74 MB | 0.13 s, 4 threads | 0.04 s, 3.5 times faster |
+| a Milky Way galaxy, `mw_L10`, on the same laptop | 28 million | 4.0 GB | 1.3 GB | 2.1 s, 4 threads | 0.5 s, 4.3 times faster |
+| the AVALON galaxy with gravity and particles, on a server | 167 million | 53 GB | 13 GB | 37 s, 16 threads | 21 s, 1.8 times faster |
+
+From an external disk, with none of the files in memory, `mw_L10` took about 20 s from the RAMSES
+output and 4.5 s from the Mera file. The two galaxies are not public, so their numbers cannot be
+rerun. The raw reports of the server are in the repository
+([`benchmark_results/`](https://github.com/ManuelBehrendt/Mera.jl/tree/master/benchmark_results)), and
+[Measured Performance](benchmarks/performance.md) explains them and shows the function to measure the
+same on any output. Test
 [10](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/10_io_export.jl). Page:
 [Mera Files](07_multi_Mera_Files.md).
 

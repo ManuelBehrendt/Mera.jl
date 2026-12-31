@@ -457,7 +457,10 @@ the main one:
 
 **From a cold disk, the size matters more.** All reads on this page came from the page
 cache. When the data has to come from disk, the RAMSES read moves 53 GB and the MERA read
-12.7 GB. This was not measured on the server, so no factor is given here.
+12.7 GB. This was not measured on the server, so no factor is given here. On a laptop it was: with the
+files of `mw_L10` (28 million cells) on an external disk that reads 350 MB per second, and none of
+them in memory, the gas took 18 s from the RAMSES output with one thread, 22 s with four, and 4.5 s
+from the MERA file. *Mera 1.16, `gethydro` and `loaddata`, each measured twice.*
 
 ### The speedup depends on how much you ask for
 
@@ -553,13 +556,17 @@ If you read the same data several times, or want it small and in one file, conve
 - One machine, one simulation, one Julia version.
 - The page cache was warm, so the reads measure parsing and building tables, not disk
   speed. From a cold disk both sides get slower, and the MERA file reads 4.2 times fewer
-  bytes; that case is not measured here.
-- The read comparison uses the `ncpu = 5120` snapshot described above. On a small output,
-  the per-file cost that the MERA format avoids is a much smaller share of the total, so
-  the advantage is smaller. It is a property of the file count, not a constant.
-- The public test simulations cannot reproduce the read comparison. Every one of them is
-  `ncpu = 8` with 34 to 48 files per output, so the effect being measured is essentially
-  absent. They can show that the harness works and that the disk ratio holds.
+  bytes; that case was measured on a laptop only, see
+  [Reading a MERA file](#Reading-a-MERA-file:-one-thread,-no-parsing).
+- The factor of the read comparison is not a constant. It depends on the simulation, on the
+  machine and on the threads that read the RAMSES output: 1.8 for the snapshot above with 16
+  threads, 4.3 for 28 million cells on a laptop with 4 threads, and 8 with one.
+- Most public test simulations are too small for the read comparison: 7000 cells load in a
+  few thousandths of a second either way. The largest one, `ramses_smbh_bondi` with two
+  million cells, can show it: its gas loads about 8 times faster from a MERA file if both
+  use one thread, and 3.5 times faster if the RAMSES reader gets four.
+  [Checking Mera's Claims](../checking_claims.md#2.14-Mera-files:-smaller,-and-faster-to-load)
+  has the few lines to run it yourself.
 - Peak memory of the MERA read is measured in the same process, right after the RAMSES
   read. It includes memory the process kept from that read, so it is an upper bound. The
   same `loaddata` code gave 34 to 81 GB in the four runs, so this page does not quote it
