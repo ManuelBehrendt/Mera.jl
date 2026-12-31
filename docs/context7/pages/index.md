@@ -256,8 +256,9 @@ question, so you do not need to know which case you are in.
 That is the arithmetic. The **picture** is a separate question: a projection spreads each edge
 cell's fraction-weighted mass over its whole footprint, so a boundary drawn on a coarse patch looks
 soft. `subregion(..., refine_to=[0.05, :kpc])` subdivides the straddling cells until their children
-are no larger than that, and the rendered edge sharpens to the scale you set. It changes no total,
-because `:fraction` already made the totals exact; it is a rendering tool, not an accuracy one.
+are no larger than that, and the rendered edge sharpens to the scale you set. It is a rendering tool,
+not an accuracy one: `:fraction` already counts the part of each cell inside, so a total moves only
+by the accuracy of this fraction, about one part in 100 000 for a sphere with a radius of ten cells.
 
 Only the region values do this, `sphere(10.)` and the other shapes, and `projection` with
 `split=true` on its `depth` or `fov` cut. The `xrange`/`yrange`/`zrange`

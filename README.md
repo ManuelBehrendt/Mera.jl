@@ -262,9 +262,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   `cylinder`, `sphericalshell`, `cylindricalshell`) that preserve AMR structure. Regions are values: combine them with `∩ ∪ \ !`, that is intersection, union,
   difference and complement. If you would rather not type Unicode, `&`, `|`, `intersect`,
   `union`, `setdiff` and `!` do the same. Tilt a cylinder's
-  axis, and boundary cells keep the fraction of themselves inside. `refine` / `refine_to`
-  subdivide those edge cells for rendering, which sharpens a drawn boundary without changing
-  any total, since the fraction already made the totals exact
+  axis, and boundary cells keep the fraction of themselves inside, so the parts add up to the
+  whole. `refine` / `refine_to` subdivide those edge cells for rendering, which sharpens a drawn
+  boundary. A total does not need this: it stays the same within the accuracy of the fractions
 - **`filterdata` / `getmask`**: select by physical value on anything `getvar` computes, with
   `Above`, `Below`, `InRange`, `AbovePercentile`, `Satisfies` and friends composed by `& | !`.
   Returns the same kind of object, so calls chain
@@ -401,8 +401,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   differs only at round-off
 
 ### While you work
-- **Threads** on reads, selections, profiles, off-axis projections and multi-quantity projections;
-  `reading_sweep` finds where your storage stops rewarding more of them
+- **Threads** on reads, quantities, selections, profiles, phase diagrams, maps and volume renderings;
+  `max_threads` limits a single call, and `reading_sweep` finds where your storage stops rewarding
+  more of them
 - **`notifyme` / `bell` / `send_results`**: mail or Zulip when a long run finishes, with plots
   attached, or just a sound
 - **Quiet when you want it**: `verbose(false)`, `showprogress(false)`, or `output_mode(false)` for

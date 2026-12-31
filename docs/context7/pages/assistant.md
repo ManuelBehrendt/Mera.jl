@@ -58,8 +58,8 @@ the docs version you are reading:
 
 | file | what it is |
 |---|---|
-| [`llms.txt`](llms.txt) | A compact grounding, about 5000 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
-| [`llms-functions.txt`](llms-functions.txt) | Every exported function in a few lines, about 8500 words: how to call it, what it does and the defaults of its keywords, then all quantities and units. Written from the source code with every version, so it matches the code. For looking up. |
+| [`llms.txt`](llms.txt) | A compact grounding, about 5500 words. The data model, the vocabulary, the traps above, saving and sharing results (Mera files, sidecars, FAIR records), what is not in Mera, and how to check a result. Written to be pasted or attached whole. |
+| [`llms-functions.txt`](llms-functions.txt) | Every exported function in a few lines, about 9000 words: how to call it, what it does and the defaults of its keywords, then all quantities and units. Written from the source code with every version, so it matches the code. For looking up. |
 | [`llms-full.txt`](llms-full.txt) | The conceptual documentation concatenated into one file, about 40 000 words. Attach it when the question needs depth. |
 
 `llms-full.txt` deliberately leaves out the tutorial pages. Those are generated from notebooks and
