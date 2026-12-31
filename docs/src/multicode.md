@@ -126,6 +126,26 @@ savedata(gas, :write; path="mera_files/")
 gas = loaddata(info.output, "mera_files/", :hydro; vars=[:rho, :p])   # two columns and the positions
 ```
 
+Whether it pays to convert a whole output depends on the code. A RAMSES output stores every parent cell
+and spreads its data over many files. A Mera file does neither, so it is smaller and loads faster. A
+GADGET or AREPO snapshot is already a few files with plain arrays, and there is little to gain:
+
+| data | size of the Mera file | loading it |
+|---|---|---|
+| RAMSES | 2 to 4 times smaller | 2 to 8 times faster |
+| Chombo | 2.6 times smaller | 4 times faster |
+| PLUTO, FLASH | 1.4 times smaller | 2 times faster |
+| Athena++ | up to 1.5 times larger | 1.5 times faster |
+| GADGET and AREPO, plain arrays | between 1.2 times smaller and 1.4 times larger | 1.5 to 3 times slower |
+| AREPO, compressed arrays (CAMELS) | 1.8 times larger | 2 times faster |
+
+*Mera 1.16 on a laptop, one to four outputs per code with 0.3 to 36 million cells or particles, all files in
+memory, one thread. The RAMSES row also holds the runs of [Measured Performance](benchmarks/performance.md)
+with up to 16 threads. The size is that of the whole original, which can hold quantities that Mera does not read.*
+
+So keep the original of a GADGET or AREPO snapshot. A Mera file still helps there for a selection that you load
+again and again, such as one halo.
+
 For a map of GADGET, GIZMO or AREPO gas, name `:hsml` or `:volume` as well. With one of them
 [`projection`](@ref) smooths the gas over the size of its cells, without it every cell counts as a
 point.

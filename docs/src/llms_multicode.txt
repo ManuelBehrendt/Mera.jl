@@ -58,8 +58,10 @@ the same columns, units and cell convention, so every function and every tutoria
    of the domain; `getinfo` prints which part is filled. Positions count from the domain's lower corner.
 8. **The readers of PLUTO, Chombo, Athena++ and FLASH load every column:** `gethydro(info, [:rho])` is an
    error there. A Mera file can be read in part on every code: `savedata(gas, :write; path=...)` once, then
-   `loaddata(...; vars=[:rho, :p])`. For a map of GADGET, GIZMO or AREPO gas name `:hsml` or `:volume` as
-   well: without one of them `projection` counts every cell as a point instead of smoothing it.
+   `loaddata(...; vars=[:rho, :p])`. This is smaller and faster than a RAMSES output, but not than a whole
+   GADGET or AREPO snapshot with plain arrays: save a selection there. For a map of GADGET, GIZMO or AREPO
+   gas name `:hsml` or `:volume` as well: without one of them `projection` counts every cell as a point
+   instead of smoothing it.
 
 ### Sidecars, records and citations on every code
 
