@@ -619,10 +619,10 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured for Mera 1.13.0: the full suite covers **94.8%**, meaning 18 155 of 19 157 lines across 124
-source files, while the CI tests alone cover **70.6%**. The tutorial notebooks add about one percentage
-point to the full suite. The data-free tier that CI runs is about 7 300 tests in six minutes on a laptop, 10 to
-25 minutes on GitHub Actions.
+Measured on 31 December 2026, after Mera 1.16.0: the full suite covers **95.3%**, meaning 17 525 of 18 393
+lines across 117 source files, while the CI tests alone cover **73.7%**. The tutorial notebooks add about
+one percentage point to the full suite. The data-free tier that CI runs is about 8 300 tests in ten minutes
+on a laptop, 10 to 30 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
 a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that

@@ -7,7 +7,7 @@ without reading all of them.
 ## Quick start
 
 ```bash
-# 1. What everyone can run: no simulation data needed, about six minutes on a laptop
+# 1. What everyone can run: no simulation data needed, about ten minutes on a laptop
 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # 2. Same thing, forced (what CI runs on every push)
@@ -28,13 +28,13 @@ external drive. GitHub Actions runs form 2 on Linux, macOS and Windows (`CI.yml`
 public simulations on Linux (`fixtures.yml`). So a fault that shows only with the maintainer's research
 simulations, or only with real data on Windows, is found on no other machine.
 
-Measured for Mera 1.13.0, Julia 1.13 on an Apple M2 Pro:
+Measured on 31 December 2026, after Mera 1.16.0, with Julia 1.13 on an Apple M2 Pro:
 
 | run | tests that pass | wall time |
 |---|---|---|
-| no simulation data (form 1 or 2) | about 7300 | 6 min, one thread |
-| with the public simulations only (`download_testdata()`) | about 9400 | 11 min, one thread |
-| full local run, all data | about 14400 | 18 min, four threads |
+| no simulation data (form 1 or 2) | about 8300 | 10 min, one thread |
+| with the public simulations only (`download_testdata()`) | about 10500 | 14 min, one thread |
+| full local run, all data | about 15600 | 12 min, in two halves side by side with two threads each |
 
 No test fails. Julia counts a skipped test (`@test_skip`) under "Broken": 24 without data and 8 with the
 public simulations, because their simulations are not there, and none in the full run.

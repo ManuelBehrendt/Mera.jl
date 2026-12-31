@@ -26,7 +26,7 @@ checklist.
 | step | what |
 |---|---|
 | 1 | install Mera and run the tests without data ([section 1](#1.-Install-and-run-the-tests)) |
-| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 13 minutes on a laptop) |
+| 2 | download the test simulations and run the tests again, which also runs every check on this page (about 15 minutes on a laptop) |
 | 3 | read section 2 and try the checks you want to see for yourself |
 
 | checklist item | where |
