@@ -268,10 +268,10 @@ These are mistakes an assistant makes confidently. Each was reproduced.
    use `mode=:sum`, or `:sd` times the pixel area, for a total. `direction=:faceon` and
    `axis=:angmom` sum over every particle drawn, so the halo usually sets the axis: pass
    `parttypes=[:stars]` or a mask, or compute `L = angmom(...)` and pass `axis=L`.
-8. **`refine` does not improve accuracy.** It is tempting to reach for it to make a mass "more
-   exact". The integrals were already exact through `:fraction`, and a straddling cell's children
-   inherit its piecewise-constant values, so their fraction-weighted volumes telescope back to the
-   parent's. Refining changes what a boundary looks like, not what it weighs.
+8. **`refine` is for pictures, not for accuracy.** It is tempting to reach for it to make a mass
+   "more exact". `:fraction` already counts the part of an edge cell inside, and its children have the
+   same values as the cell. So a total moves only by the accuracy of the fractions: about 10⁻⁵ for a
+   sphere with a radius of ten cells, 10⁻³ for one cell. Refining changes the look of a boundary.
 9. **Radii and velocities need a frame.** `getvar`, `filterdata`, the getters and `projection`
    measure from the box corner unless you pass `center` (`center=[:bc]` for the box centre).
    Region constructors and `profile` default to `[:bc]`, so a region and a getter given the same
@@ -442,10 +442,10 @@ the SHA-256 of its input files. Given the run folder it also lists every output 
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
 Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
-how). `getvar`, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
-`max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
-count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which differ only at
-round-off.
+how). The readers, `projection`, `volumerender`, `clumpfind` and, from 1.17 on, `getvar`, `profile`, `phase` and the
+selections (`subregion`, `filterdata`, `getmask`) take `max_threads`; all threads by default. A result repeats bit for bit at
+the same thread count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which
+differ only at round-off.
 
 ## Also in Mera
 
@@ -470,9 +470,9 @@ round-off.
 - Radiation (`getrt`): `:rad_energy_density` and `:photon_energy_density<g>` (erg cm⁻³),
   `:reducedflux<g>` (|F|/cN, 0 to 1) and, (1.12), `:rad_temperature` ((u/a)^¼ in K). The same
   names work (1.12) on gas that stores radiation as energy density per group (Quokka's `:Erad_<n>` columns).
-- `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). Pass the result
-  on with the same unit: `center=c, range_unit=:kpc`. Without `unit` it returns fractions of the
-  box, ready for a call without `range_unit`; `center_of_mass` returns code units there.
+- `center_of(gas; method=:densest, unit=:kpc)` finds a centre (`:com` by default). Pass it on with the same unit:
+  `center=c, range_unit=:kpc`. Without `unit` it returns fractions of the box, ready for a call without `range_unit`;
+  `center_of_mass` returns code units there, and a tuple: a region takes it, `center=` of a function needs `collect(c)`.
 - `slice(gas, :rho, :nH; slice_axis=:z, slice_pos=0.5)` cuts a plane without integrating; any
   off-axis view keyword makes it an off-axis cut, through `center` (1.13; before, through the middle
   of the loaded data). Each pixel shows one cell, so it conserves nothing: use `projection` for totals.

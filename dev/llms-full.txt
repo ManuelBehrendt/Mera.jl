@@ -279,8 +279,9 @@ question, so you do not need to know which case you are in.
 That is the arithmetic. The **picture** is a separate question: a projection spreads each edge
 cell's fraction-weighted mass over its whole footprint, so a boundary drawn on a coarse patch looks
 soft. `subregion(..., refine_to=[0.05, :kpc])` subdivides the straddling cells until their children
-are no larger than that, and the rendered edge sharpens to the scale you set. It changes no total,
-because `:fraction` already made the totals exact; it is a rendering tool, not an accuracy one.
+are no larger than that, and the rendered edge sharpens to the scale you set. It is a rendering tool,
+not an accuracy one: `:fraction` already counts the part of each cell inside, so a total moves only
+by the accuracy of this fraction, about one part in 100 000 for a sphere with a radius of ten cells.
 
 Only the region values do this, `sphere(10.)` and the other shapes, and `projection` with
 `split=true` on its `depth` or `fov` cut. The `xrange`/`yrange`/`zrange`
@@ -1842,7 +1843,7 @@ M_\mathrm{total} = \sum_i m_i .
     |---|---|---|
     | **split, `cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
     | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
-    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub^3` points spread over the cell, 512 by default, scaled to the known part of the smaller region | about 0.001 % for regions of many cells, a few 0.1 % for a few cells or less |
+    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub^3` points spread over the cell, 512 by default, scaled to the known part of the smaller region | about 0.001 % for regions of many cells, typically 0.1 to 0.3 % for shapes 4 cells wide and up to 1 % for 2 cells; [the parts add up](api/subregions.md#Joined-regions) to rounding |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |
     | **whole cells** (classic API default) | keep every cell the region touches | ``+12`` % on the same sphere, a strict **upper** bound |
 
@@ -2330,7 +2331,8 @@ These are two different jobs and they need two different keywords.
 
 `split` alone gives the right number with a staircase edge, because a half-in cell still deposits
 its (reduced) mass over its whole footprint. `refine` cuts that cell into children so the mass
-sits where it belongs. Both conserve: the total is unchanged by refining, it just moves.
+sits where it belongs. The mass only moves: refining changes the total by no more than the accuracy
+of the fractions, about one part in 100 000 for a window with a radius of ten cells.
 
 ```julia
 projection(gas, :sd; center=[:bc], fov=5, fov_unit=:kpc, split=true, refine=2, los=[1,2,3])
@@ -2733,6 +2735,14 @@ shellregion(gas, :cylinder; radius=[6., 10.], height=2., center=[:bc], range_uni
 `range_unit=` is the unit of the centre and of every size: `:kpc`, `:pc`, `:Mpc`, `:Au`, … or
 `:standard` for fractions of the box, 0 to 1. `info.scale` lists them all.
 
+In `center_of_mass` `:standard` means code length instead. So name the unit in both places. A region value
+takes the result as it is, the classic call needs `collect`:
+
+```julia
+subregion(gas, sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc))
+subregion(gas, :sphere; radius=5, center=collect(center_of_mass(gas, :kpc)), range_unit=:kpc)
+```
+
 A classic sphere, cylinder or shell without `center` sits on the box corner and keeps only the
 part inside the box. Mera prints a note once per shape when this happens.
 
@@ -2742,7 +2752,7 @@ Only cell data (hydro, gravity, RT) have boundary cells. Particles, clumps and s
 
 | treatment | how to ask | the mass you get |
 |---|---|---|
-| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; spheres and tilted cylinders to a few parts in a million |
+| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; close for spheres and tilted cylinders, about one part in 100 000 for a radius of ten cells |
 | centre test | `split=false`, or classic `cell=false` | an estimate; can be too high or too low |
 | whole cells | classic `cell=true` (the classic default) | always too high: an upper bound |
 
@@ -2752,7 +2762,7 @@ region.
 | keyword (region values) | default | does |
 |---|---|---|
 | `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; in a cell cut by two combined regions, `nsub^3` points are spread over it. Boxes and cylinders along a box axis are computed exactly |
-| `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
+| `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps; the totals stay the same within the accuracy of the fractions |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 
 The errors of whole cells and of the centre test grow with the size of the cells at the
@@ -2787,6 +2797,10 @@ The fractions flip (`1 − fraction`), so a region and its inverse add up to the
 
 Each part can have its own centre, and combinations nest freely. Type `∪` as `\cup` TAB and `∩`
 as `\cap` TAB.
+
+The parts add up to rounding, on cells of any size: `A ∪ B` and `A ∩ B` together hold what `A` and `B`
+hold, `A \ B` and `A ∩ B` together hold `A`. Write `A \ B` for this, not `A ∩ !B`:
+[Joined regions](api/subregions.md#Joined-regions) says why, and how good the common part is.
 
 ```julia
 shape = @region unit=:kpc center=[:bc] begin
@@ -3170,8 +3184,8 @@ gas  = gethydro(info, verbose=false);
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.0 | Julia 1.13.5 | 4 threads
-[Mera]: 2026-12-27T21:33:33.005
+Mera v1.16.0 | Julia 1.13.5 | 4 threads
+[Mera]: 2026-12-31T10:55:38.862
 Code: RAMSES
 output [300] summary:
 mtime: 2023-04-09T05:34:09
@@ -3210,7 +3224,7 @@ compilation-file: false
 makefile:         true
 patchfile:        true
 =======================================================
-Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:30 (47.75 ms/it)
+Processing files: 100%|██████████████████████████████████████████████████| Time: 0:00:20 (32.39 ms/it)
 ✓ File processing complete! Combining results...
 ```
 
@@ -3301,7 +3315,7 @@ println(":vmag2 projection map : ", size(m.maps[:vmag2]))
 
 `compute(dataobject, deps)`:
 
-* `dataobject`, the data object the field is being evaluated on.
+* `dataobject`, the data object the field is being evaluated on (with `rowwise = true` only the rows of one part, see below).
 * `deps`, a `Dict{Symbol,Vector}` holding the arrays named in `depends_on`, already
   evaluated with the **same** centering and masking as the outer `getvar` call.
 * **Return** the field in **code units**; Mera applies the requested `unit` (or this field's
@@ -3354,12 +3368,32 @@ add_field(:speed, (o, d) -> sqrt.(d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2);
 
 Valid kinds: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`.
 
+### On all threads
+
+By default Mera calls your function once, with all rows, on one thread. If each value needs only the numbers of its own row,
+the row of one cell or particle, say so with `rowwise = true`. All threads then compute the field:
+
+```julia
+add_field(:mach_threads, (o, d) -> sqrt.(d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2) ./ d[:cs];
+          depends_on = [:vx, :vy, :vz, :cs], rowwise = true)
+println("same values as before : ", getvar(gas, :mach_threads) == getvar(gas, :mach_custom))
+```
+
+```
+same values as before : true
+```
+
+Mera calls such a function once for each part of 131 072 rows, and several threads do this at the same time. A function that
+looks at other rows does not fit, such as a division by the largest value, a sorted list or a running sum. Mera checks this and
+stops with an error. A function that calls Python does not fit either, and this Mera cannot check.
+[Your own quantities](multi-threading/multi-threading_intro.md#Your-own-quantities) says more.
+
 ## Managing registered fields
 
 ```julia
 list_fields(:hydro)                 # names you added for hydro (custom only)
 list_fields(:hydro; builtin=true)   # built-in derived fields ∪ your custom ones, sorted
-field_info(:vmag2)                  # (; compute, depends_on, unit, description)
+field_info(:vmag2)                  # (; compute, depends_on, optional, variants, unit, rowwise, description)
 delete_field(:vmag2)                # remove it (delete_field(name; datatypes=:all) by default)
 ```
 
@@ -3838,7 +3872,8 @@ call `getinfo` or `infodata` yourself.
 ### Two differences to know about
 
 **The spatial selection costs differently.** On a RAMSES output it is applied while reading,
-so the rest is never touched. A MERA file is read whole and then cut. See
+so the rest is never touched. From a MERA file all cells are read and then cut, only
+[quantities can be left out](07_multi_Mera_Files.md#Some-Quantities-Only). See
 [Performance](benchmarks/performance.md) for why, and for when to save the subregion as its
 own file instead.
 

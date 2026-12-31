@@ -757,10 +757,10 @@ smart_io_setup(simulation_path::String, output_num::Int) -> Bool
   Deprecated, without effect on how fast Mera loads data.
   defaults: benchmark=false
 sphere(radius)
-  A ball of `radius` (in `range_unit`) about `center`.
+  A ball of `radius` about `center`.
   defaults: center=[:bc], range_unit=:kpc
 sphericalshell(r_in, r_out)
-  The shell `r_in ≤ |r| ≤ r_out` (in `range_unit`) about `center`.
+  The shell `r_in ≤ |r| ≤ r_out` about `center`.
   defaults: center=[:bc], range_unit=:kpc
 stellar_age(info::InfoType, birth)
   Physical age of star particle(s) for a cosmological RAMSES run, from their super-conformal `:birth` time(s) (scalar or array, as returned by `getvar(particles, :birth)`).
