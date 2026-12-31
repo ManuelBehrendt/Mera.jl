@@ -705,8 +705,8 @@ gravity, RT, particle, clump and sink data.
   a cylinder or ring along a box axis, are computed exactly.
 - `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many
   levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper
-  edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
-  boundary cell; 2 or 3 is usually enough.
+  edges. Totals stay the same within the accuracy of the fractions. The cost grows with the boundary
+  area, at most ``8^{refine}`` per boundary cell; 2 or 3 is usually enough.
 - `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger
   than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not
   fit into the memory, either keyword is an error before any work.
@@ -721,6 +721,9 @@ On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by
 fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per
 cent; the table is on the Computation Reference page.
 
+Joined regions add up to rounding, on cells of any size: `a ∪ b` and `a ∩ b` together hold what `a` and `b`
+hold, `a \\ b` and `a ∩ b` together hold `a`.
+
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
 the same with any number of threads, bit for bit.
 
@@ -732,7 +735,7 @@ julia> msum(s, :Msol)                                         # the mass inside 
 
 julia> disc = cylinder(15, 2; center=[:bc], range_unit=:kpc);
 
-julia> ring = subregion(gas, disc ∩ !sphere(5; center=[:bc], range_unit=:kpc));
+julia> ring = subregion(gas, disc \\ sphere(5; center=[:bc], range_unit=:kpc));
 
 julia> stars = subregion(part, sphere(10; center=[:bc], range_unit=:kpc));
 ```

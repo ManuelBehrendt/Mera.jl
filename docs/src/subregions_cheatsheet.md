@@ -166,6 +166,10 @@ The fractions flip (`1 − fraction`), so a region and its inverse add up to the
 Each part can have its own centre, and combinations nest freely. Type `∪` as `\cup` TAB and `∩`
 as `\cap` TAB.
 
+The parts add up to rounding, on cells of any size: `A ∪ B` and `A ∩ B` together hold what `A` and `B`
+hold, `A \ B` and `A ∩ B` together hold `A`. Write `A \ B` for this, not `A ∩ !B`:
+[Joined regions](api/subregions.md#Joined-regions) says why, and how good the common part is.
+
 ```julia
 shape = @region unit=:kpc center=[:bc] begin
     disc    = cylinder(12., 2.)

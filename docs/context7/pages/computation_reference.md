@@ -723,7 +723,7 @@ M_\mathrm{total} = \sum_i m_i .
     |---|---|---|
     | **split, `cuboid`**, and a cylinder or ring along a box axis | exact overlap, no sampling | ``\sim\!10^{-14}`` % (floating point) |
     | **split, sphere or tilted cylinder** (and their shells) | columns of exact length, at least `2nsub` per axis (16 by default) | ``-3\cdot10^{-6}`` % on a 10 kpc sphere |
-    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub^3` points spread over the cell, 512 by default, scaled to the known part of the smaller region | about 0.001 % for regions of many cells, a few 0.1 % for a few cells or less |
+    | **split, two boundaries in one cell** (`∩ ∪ \ !`) | `nsub^3` points spread over the cell, 512 by default, scaled to the known part of the smaller region | about 0.001 % for regions of many cells, typically 0.1 to 0.3 % for shapes 4 cells wide and up to 1 % for 2 cells; [the parts add up](api/subregions.md#Joined-regions) to rounding |
     | **centre test** (`split=false`, or classic `cell=false`) | keep a cell if its centre is inside | ``+0.18`` % on the same sphere, **no guaranteed sign** |
     | **whole cells** (classic API default) | keep every cell the region touches | ``+12`` % on the same sphere, a strict **upper** bound |
 
