@@ -339,8 +339,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **`getvar`**: derived quantities by name (`:T`, `:cs`, `:mach`, `:jeanslength`,
   `:vr_cylinder`, `:ekin`, `:jeansmass`, …); `getvar()` prints the full list
 - **`add_field`**: register a custom derived field once; it then works inside `projection`,
-  `profile` and `phase`. `list_fields`, `field_tree`, `field_info` and `getvar_requirements` show
-  what exists and what each field needs, which also drives selective I/O
+  `profile` and `phase`, and with `rowwise=true` it is computed on all threads. `list_fields`,
+  `field_tree`, `field_info` and `getvar_requirements` show what exists and what each field needs,
+  which also drives selective I/O
 - **`setcomposition!`**: set the hydrogen mass fraction and the mean molecular weight, the two
   numbers behind `:nH` and `:T`
 - **More than 150 units and 41 constants**; `:SI` and `:cgs` give every quantity in its unit of that
