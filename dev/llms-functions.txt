@@ -1,4 +1,4 @@
-# Mera.jl 1.15.0: every exported function, and the defaults of its keywords
+# Mera.jl 1.16.0: every exported function, and the defaults of its keywords
 
 Written by docs/function_index.jl from the source code. Look a function up here before you call it.
 An entry gives the calling forms with the keywords that must be given, what the function does, the
