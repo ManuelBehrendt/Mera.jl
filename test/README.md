@@ -28,7 +28,7 @@ external drive. GitHub Actions runs form 2 on Linux, macOS and Windows (`CI.yml`
 public simulations on Linux (`fixtures.yml`). So a fault that shows only with the maintainer's research
 simulations, or only with real data on Windows, is found on no other machine.
 
-Measured on 31 December 2026, after Mera 1.16.0, with Julia 1.13 on an Apple M2 Pro:
+Measured for Mera 1.17.0, Julia 1.13 on an Apple M2 Pro:
 
 | run | tests that pass | wall time |
 |---|---|---|

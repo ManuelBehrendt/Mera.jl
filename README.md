@@ -443,13 +443,13 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.16.0 | Julia 1.13.5 | 8 threads
+Mera v1.17.0 | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
 `show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
-`[ Info: Mera v1.16.0` line, and `MERA_QUIET=1` turns it off.
+`[ Info: Mera v1.17.0` line, and `MERA_QUIET=1` turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
 branch, noting the `#multicode` suffix in the `pkg>` form:
@@ -619,10 +619,10 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured on 31 December 2026, after Mera 1.16.0: the full suite covers **95.3%**, meaning 17 525 of 18 393
-lines across 117 source files, while the CI tests alone cover **73.7%**. The tutorial notebooks add about
-one percentage point to the full suite. The data-free tier that CI runs is about 8 300 tests in ten minutes
-on a laptop, 10 to 30 minutes on GitHub Actions.
+Measured for Mera 1.17.0: the full suite covers **95.3%**, meaning 17 525 of 18 393 lines across 117
+source files, while the CI tests alone cover **73.7%**. The tutorial notebooks add about one percentage
+point to the full suite. The data-free tier that CI runs is about 8 300 tests in ten minutes on a laptop, 10 to
+30 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
 a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that

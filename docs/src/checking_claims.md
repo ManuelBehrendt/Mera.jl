@@ -16,7 +16,7 @@ laptop, with test simulations of a few MB each and one of 165 MB.
 
 ## For reviewers of the paper
 
-The version under review is the registered release, Mera 1.16. The readers for other codes
+The version under review is the registered release, Mera 1.17. The readers for other codes
 (PLUTO, Athena++, FLASH, Chombo, AMReX/Quokka, GADGET, AREPO) live on a development branch. The
 paper mentions them as work in progress, and they are not part of the review.
 
