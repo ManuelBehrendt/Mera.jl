@@ -278,10 +278,10 @@ The parts add up. For any two regions, and on cells of any size, these rules hol
 |A \cup B| + |A \cap B| = |A| + |B| \qquad\qquad |A \setminus B| + |A \cap B| = |A|
 ```
 
-A region and its complement `!A` give the whole box. The reason is that Mera finds the part of a cell that
-lies in both regions only once and uses it for `∪`, `∩` and `\`. So the rules say nothing about how good
-this part is. That was measured with exact formulas, for two balls, two boxes, a ball cut by a plane and
-half a cylinder at 300 random places each. The volume of `A ∩ B` is off by:
+A region and its complement `!A` give the whole box. The reason is that `∪`, `∩` and `\` take the same number
+for the part of a cell that lies in both regions. So the rules say nothing about how good this number is.
+That was measured with exact formulas, for two balls, two boxes, a ball cut by a plane and half a cylinder
+at 300 random places each. The volume of `A ∩ B` is off by:
 
 | width of the shapes | typical error | largest error |
 |---|---|---|
@@ -291,10 +291,11 @@ half a cylinder at 300 random places each. The volume of `A ∩ B` is off by:
 | 8 cells | 0.02 to 0.06 % | 0.8 % |
 | 16 cells | 0.004 to 0.014 % | 0.06 % |
 
-The largest errors belong to pairs that hardly overlap. `nsub=16` instead of 8 makes the errors 2 to 4 times
-smaller, at 8 times the work in the cells that both edges cut.
+The largest errors belong to pairs that hardly overlap. `nsub=16` instead of 8 mostly makes the errors 2 to 4
+times smaller, at 8 times the work in the cells that both edges cut.
 
-In three cases the rules hold less exactly, up to about 0.03 of a cell in each cell that both edges cut:
+In three cases the rules hold less exactly, up to about 0.03 of a cell in each cell that both edges cut. For a
+region much smaller than a cell this can be all of it:
 
 - `A ∩ !B` is the same region as `A \ B`, but it is counted with other points. Write `A \ B` where the
   parts have to add up.

@@ -2224,7 +2224,7 @@ function show_threading_info()
     end
     println()
     println("What Mera divides among the threads:")
-    println("  reading RAMSES files                  the files")
+    println("  reading RAMSES files                  the files (gethydro, getgravity, getparticles, getrt)")
     println("  getvar                                the cells or particles; a field of your own only if it")
     println("                                        was added with add_field(...; rowwise=true)")
     println("  profile, phase, profile3d             the cells or particles, then the bins")
