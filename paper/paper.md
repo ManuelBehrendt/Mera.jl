@@ -151,8 +151,8 @@ the folder as one RO-Crate [@SoilandReyes2022], a standard package for research 
 
 **Leaf cells are enough.** For the gas, each leaf cell implies its parent cells, so `Mera.jl` reads only the
 leaf cells, while a RAMSES output also stores every parent cell. A Mera file stores these tables, compressed in one JLD2 file [@JLD2]. It can be much smaller than
-the original and reloads much faster, but it is read whole. `repartition` rewrites an output bit
-for bit so that RAMSES can restart on any number of MPI processes, and `writeramses` writes one from Mera data.
+the original and much faster to load. Loading can skip quantities, but not cells. `repartition`
+rewrites an output bit for bit so that RAMSES can restart on any number of MPI processes, and `writeramses` writes one from Mera data.
 
 **The reader depends on the hydro code, the analysis on the kind of data.** A reader for another code
 needs two functions, one for the basic information of a snapshot and one that fills a table with the simulation data. `register_reader!` connects it to `getinfo`, `gethydro` and `getparticles`,
@@ -174,12 +174,12 @@ analysis tool of the AVALON simulation project (in preparation), which includes 
 # AI usage disclosure
 
 **Software.** Versions up to 1.7 (2018 to 2025) were written without generative AI. Since July 2025
-(version 1.8) I have used Claude Code (Anthropic) with Claude Opus 4 to 5.5 extensively to find bugs,
+(version 1.8) I have used Claude Code (Anthropic) with Claude Opus 4 to 5.6 extensively to find bugs,
 extend tests, optimise and parallelise code, add features and draft documentation. The scientific
 goals, data model, methods, interface and design are mine. I reviewed every change made with AI, and
 each must pass the test suite.
 
-**Paper.** I used Claude Code with Claude Opus 5.5 to check the paper against the guidelines and the
+**Paper.** I used Claude Code with Claude Opus 5.5 and 5.6 to check the paper against the guidelines and the
 code, draft and revise sections, write the plotting scripts for \autoref{fig:design} and
 \autoref{fig:types} and edit the language. I checked all statements against the code and take full
 responsibility for the content.
