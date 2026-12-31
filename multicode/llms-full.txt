@@ -21,7 +21,7 @@ have never seen and it reports what is there and draws it.
 Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO, GADGET, PLUTO and AMReX/Quokka also provide particles, and AREPO and GADGET group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
-    This is the `multicode` branch, version 1.15.0+multicode. It is `master` plus the frontends for
+    This is the `multicode` branch, version 1.16.0+multicode. It is `master` plus the frontends for
     **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
     registered, so it is installed by URL:
 
@@ -68,13 +68,13 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.15.0+multicode | Julia 1.13.5 | 8 threads
+Mera v1.16.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
 `show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
-`[ Info: Mera v1.15.0+multicode` line, and `MERA_QUIET=1` turns it off.
+`[ Info: Mera v1.16.0+multicode` line, and `MERA_QUIET=1` turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
 test simulations and hands you the path:
@@ -2857,7 +2857,7 @@ particles have no volume to split.
 - `Mera.get_filtered_ranges(cut)` returns the bounding ranges of a classic cut, normalised to the
   box, ready for `projection`.
 - `savedata(cut, path, :write)` stores a cut; `loaddata` reads it back. Cut before saving: `loaddata`
-  reads the whole file.
+  reads all cells of the file.
 
 ## Traps
 
@@ -5816,6 +5816,26 @@ then read only what the next step needs:
 savedata(gas, :write; path="mera_files/")
 gas = loaddata(info.output, "mera_files/", :hydro; vars=[:rho, :p])   # two columns and the positions
 ```
+
+Whether it pays to convert a whole output depends on the code. A RAMSES output stores every parent cell
+and spreads its data over many files. A Mera file does neither, so it is smaller and loads faster. A
+GADGET or AREPO snapshot is already a few files with plain arrays, and there is little to gain:
+
+| data | size of the Mera file | loading it |
+|---|---|---|
+| RAMSES | 2 to 4 times smaller | 2 to 8 times faster |
+| Chombo | 2.6 times smaller | 4 times faster |
+| PLUTO, FLASH | 1.4 times smaller | 2 times faster |
+| Athena++ | up to 1.5 times larger | 1.5 times faster |
+| GADGET and AREPO, plain arrays | between 1.2 times smaller and 1.4 times larger | 1.5 to 3 times slower |
+| AREPO, compressed arrays (CAMELS) | 1.8 times larger | 2 times faster |
+
+*Mera 1.16 on a laptop, one to four outputs per code with 0.3 to 36 million cells or particles, all files in
+memory, one thread. The RAMSES row also holds the runs of [Measured Performance](benchmarks/performance.md)
+with up to 16 threads. The size is that of the whole original, which can hold quantities that Mera does not read.*
+
+So keep the original of a GADGET or AREPO snapshot. A Mera file still helps there for a selection that you load
+again and again, such as one halo.
 
 For a map of GADGET, GIZMO or AREPO gas, name `:hsml` or `:volume` as well. With one of them
 [`projection`](@ref) smooths the gas over the size of its cells, without it every cell counts as a

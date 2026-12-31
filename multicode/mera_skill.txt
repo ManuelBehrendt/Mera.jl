@@ -5,7 +5,7 @@ description: Analyse astrophysical simulation output with the Julia package Mera
 
 ## Keeping this skill current
 
-This copy was made for Mera 1.15.0+multicode. A user's copy does not update itself. When the
+This copy was made for Mera 1.16.0+multicode. A user's copy does not update itself. When the
 project uses a newer Mera (check with `pkgversion(Mera)`), read the current rules from
 https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt or from Context7
 (`/manuelbehrendt/mera.jl`) before relying on this file, and tell the user that installing the
@@ -29,9 +29,9 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.15.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.16.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
-illustrations. Everything below holds for Mera 1.15. Versions before 1.8 have none of the region
+illustrations. Everything below holds for Mera 1.16. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
 marked (1.12), (1.12.1) or (1.13) that version.
@@ -518,7 +518,7 @@ cubes, kinematic mock observations and their FITS export, a fly-through renderer
 
 ## The multicode build: other simulation codes
 
-This part applies to the `multicode` branch (Mera 1.15.0+multicode, installed with
+This part applies to the `multicode` branch (Mera 1.16.0+multicode, installed with
 `] add https://github.com/ManuelBehrendt/Mera.jl#multicode`). It replaces two statements above:
 here `getinfo` is not RAMSES-only, and Mera reads more than RAMSES. Everything else above holds for
 every code.
@@ -575,8 +575,10 @@ the same columns, units and cell convention, so every function and every tutoria
    of the domain; `getinfo` prints which part is filled. Positions count from the domain's lower corner.
 8. **The readers of PLUTO, Chombo, Athena++ and FLASH load every column:** `gethydro(info, [:rho])` is an
    error there. A Mera file can be read in part on every code: `savedata(gas, :write; path=...)` once, then
-   `loaddata(...; vars=[:rho, :p])`. For a map of GADGET, GIZMO or AREPO gas name `:hsml` or `:volume` as
-   well: without one of them `projection` counts every cell as a point instead of smoothing it.
+   `loaddata(...; vars=[:rho, :p])`. This is smaller and faster than a RAMSES output, but not than a whole
+   GADGET or AREPO snapshot with plain arrays: save a selection there. For a map of GADGET, GIZMO or AREPO
+   gas name `:hsml` or `:volume` as well: without one of them `projection` counts every cell as a point
+   instead of smoothing it.
 
 ### Sidecars, records and citations on every code
 
