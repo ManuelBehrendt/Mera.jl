@@ -12,9 +12,9 @@ right. Its companion lists every exported function with the defaults of its keyw
 quantities and units: https://manuelbehrendt.github.io/Mera.jl/stable/llms-functions.txt (from Mera
 1.12.1 on). Look a function up there before you call it.
 
-The current release is Mera 1.15.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
+The current release is Mera 1.16.0 (`pkg> add Mera`). It needs Julia 1.10 or newer, and Julia 1.13,
 the current stable release, is recommended. Version numbers in docstring examples are
-illustrations. Everything below holds for Mera 1.15. Versions before 1.8 have none of the region
+illustrations. Everything below holds for Mera 1.16. Versions before 1.8 have none of the region
 values, `filterdata` or the off-axis features named here. Items marked (1.9) need Mera 1.9 or later:
 `exportdata`, the sidecar files and the functions around them. Items marked (1.10) need 1.10, items
 marked (1.12), (1.12.1) or (1.13) that version.
@@ -103,9 +103,10 @@ A plain number in code units converts with the run's scale table: `x * info.scal
 `gas.info.scale`, or `getunit(info, :kpc)`). The time of a snapshot is `gettime(info, :Myr)`;
 without the unit it is in code units too. In a cosmological run it is the age of the universe.
 
-Own derived quantities: `add_field(:name, (obj, deps) -> ...; depends_on=[:rho, :T], unit=...)`
-registers one that then works in `getvar`, `projection`, `profile` and `phase` like a built-in.
-The kernel returns code units. `list_fields(:hydro; builtin=true)` lists everything known.
+Own derived quantities: `add_field(:name, (obj, deps) -> ...; depends_on=[:rho, :T], unit=...)` registers one that
+then works in `getvar`, `projection`, `profile` and `phase` like a built-in. The kernel returns code units. With
+`rowwise=true` (from 1.16 on) all threads compute it: only if each value needs its own row alone (no maximum, sort or
+running sum) and the kernel calls no Python. `list_fields(:hydro; builtin=true)` lists everything known.
 
 ## What a call assumes when you leave something out
 
@@ -201,8 +202,9 @@ Use `pxsize=[value, :unit]` rather than `res=`; `:standard` there is code units,
 box. `:sd`, `:vlos` and `:σlos` are not in `getvar`: they need a camera, so they exist in `projection`
 (and `:vlos` in `volumerender`).
 
-Single numbers: `msum`, `center_of_mass`, `bulk_velocity`, `getextent`,
-`wstat` (mean, median, std, skewness, kurtosis, extrema, optionally weighted and masked).
+Single numbers: `msum`, `center_of_mass`, `bulk_velocity`, `getextent`, `wstat` (mean, median, std, shape,
+extrema, with weights and mask). The error of a mean over cells is not `sem` or `bootstrap` of `profile`: both take cells
+as independent, often ten times too small. `parts=2` (from 1.16 on) adds a realistic `mean_err`; `nbins=1` for all cells.
 
 ## Traps
 
@@ -423,10 +425,10 @@ the SHA-256 of its input files. Given the run folder it also lists every output 
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
 Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
-how). Profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
+how). `getvar`, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
 `max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
-count. Across thread counts reading, axis-aligned projections, profiles, phase diagrams and selections stay identical, while
-off-axis, particle and volume maps differ only at round-off.
+count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which differ only at
+round-off.
 
 ## Also in Mera
 
