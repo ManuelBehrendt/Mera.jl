@@ -1531,7 +1531,7 @@ union. Both are one-line `msum` checks. Use them in real analyses too.
 - Shells: `sphericalshell` and `cylindricalshell` with `subregion`, or the classic `shellregion`.
 - `inverse=true` or `!region` gives the outside; `∩ ∪ \ !` and `@region` build any shape; `axis=`
   tilts cylinders and cylindrical shells. Touching regions add up exactly.
-- `refine` and `refine_to` sharpen the drawn edge; they do not change the numbers.
+- `refine` and `refine_to` sharpen the drawn edge. A mass or a volume does not need them.
 - The same region cuts particles. The classic API keeps whole cells and is the one that can wrap
   around a periodic box (`periodic=true`).
 

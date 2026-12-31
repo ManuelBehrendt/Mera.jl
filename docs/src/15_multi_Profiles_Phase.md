@@ -132,7 +132,7 @@ end;
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.13.0 | Julia 1.13.5 | 4 threads
+Mera v1.16.0 | Julia 1.13.5 | 4 threads
 gas cells = 590311   stars = 413589   dark matter = 39611
 ```
 
@@ -207,7 +207,7 @@ fig
 binsize=(500,:pc): 40 bins of 0.5 kpc
 ```
 
-![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_5_3.webp)
+![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_5_2.webp)
 
 ## 2. Statistics per bin
 
@@ -219,6 +219,7 @@ Give a second quantity, and every bin reports statistics of it, weighted by `wei
 | `median`, `quantiles` | the median, and the percentiles asked for in `quantiles` |
 | `std` | the weighted standard deviation |
 | `sem` | the standard error of the mean, `std/√neff` (Kish's effective sample size), for independent values |
+| `mean_err`, `nparts` | with `parts`: the error of the mean from parts of the region, and how many of them have data (section 6) |
 | `min`, `max` | the extremes in the bin |
 | `skewness`, `kurtosis` | the shape of the distribution (section 6) |
 | `count`, `sum`, `sumw2` | number of cells, summed weight, summed squared weight |
@@ -228,7 +229,7 @@ Give a second quantity, and every bin reports statistics of it, weighted by `wei
 shrink with more cells. `sem` is how well the mean is known; it does shrink. Use `std` or quantiles
 to describe the gas. For error bars on a mean, `sem` needs two assumptions: the values do not depend
 on each other, and the weight has nothing to do with the value. Cells often fulfil neither, and then
-`sem` can be far too small or too large (section 6).
+`sem` can be far too small or too large. `mean_err` needs neither (section 6).
 
 ### Your own statistic
 
@@ -259,8 +260,9 @@ is narrow, while the envelope spans about seven decades: this is the multiphase 
 averages of the same cells. At R = 10 kpc the median is 6.0 × 10³ K, the mean 3.5 × 10⁴ K and the
 RMS 6.6 × 10⁵ K. Median < mean < RMS is the mark of a skewed distribution: a little very hot gas
 sets the mean, while most of the gas is cool. `±std` is not drawn; here it is larger than the
-mean, so `mean − std` would be negative. The whiskers on the mean are `sem`. They are too long here,
-because the hot gas that sets the mean holds little mass. The grey shading is the gas mass behind both
+mean, so `mean − std` would be negative. The whiskers on the mean are `mean_err`, the error from 4 x 4
+parts of the disc. `sem` would be about 13 times longer here, because the hot gas that sets the mean
+holds little mass. The grey shading is the gas mass behind both
 panels.
 
 **Stars.** Stars have no temperature, but each one has an age with a spread in every bin, so the
@@ -276,8 +278,9 @@ are younger than 100 Myr, yet they hold less than 16 % of the stellar mass in ev
 common = (weight=:mass, unit=:K, nbins=40, xrange=(0,Rmax), center=ctr, range_unit=:kpc, xunit=:kpc)
 
 # Profile 1: the built-in statistics. `quantiles=` asks for three percentiles per bin, which come
-# back as a matrix with one column per level, in the order requested.
-pT = profile(gas, :r_cylinder, :T; common..., quantiles=[0.16, 0.5, 0.84])
+# back as a matrix with one column per level, in the order requested. `parts=(4, 4, 1)` divides the
+# disc into 4 x 4 parts by position. How much their means differ gives the error of the mean.
+pT = profile(gas, :r_cylinder, :T; common..., quantiles=[0.16, 0.5, 0.84], parts=(4, 4, 1))
 
 # Profile 2: the same bins, but with our own reduction. Mera calls this once per bin with that
 # bin's temperatures `y` and masses `w`, and stores the result in `pC.custom`.
@@ -293,7 +296,8 @@ q16 = pT.quantiles[ok,1]             # column 1 = the 0.16 level we asked for
 q50 = pT.quantiles[ok,2]             # column 2 = 0.50, the median
 q84 = pT.quantiles[ok,3]             # column 3 = 0.84
 mu  = pT.mean[ok]                    # mass-weighted mean
-sem = pT.sem[ok]                     # uncertainty ON THE MEAN, not the spread of the gas
+err = pT.mean_err[ok]                # uncertainty ON THE MEAN, not the spread of the gas
+println("sem / mean_err, the median of the bins: ", round(median(filter(isfinite, pT.sem ./ pT.mean_err)), digits=1))
 rms = pC.custom[ok]                  # whatever `statistic` returned, here the RMS
 
 # Stars have no temperature, but every star has an age, with a spread in each bin just like T.
@@ -317,10 +321,10 @@ cloud!(ax2, gas, :r_cylinder, :T; yunit=:K, yscale=:log)
 lines!(ax2, x, q50, color=C.navy,   linewidth=2.5, label="median  (50th percentile)")
 lines!(ax2, x, mu,  color=C.orange, label="mean  (mass-weighted)")
 lines!(ax2, x, rms, color=C.red,    linewidth=2.5, label="RMS  (statistic=…)")
-# sem whiskers belong on the mean. Every third bin, and only where the lower whisker stays positive,
+# These whiskers belong on the mean. Every third bin, and only where the lower whisker stays positive,
 # because a log axis cannot draw down to zero.
-se = [i for i in 1:3:length(x) if mu[i]-sem[i] > 0]
-errorbars!(ax2, x[se], mu[se], sem[se], color=C.orange, whiskerwidth=7)
+se = [i for i in 1:3:length(x) if mu[i]-err[i] > 0]
+errorbars!(ax2, x[se], mu[se], err[se], color=C.orange, whiskerwidth=7)
 ylims!(ax2, 1e3, 1e7)                  # zoom on the averages; the full cloud is in the left panel
 axislegend(ax2, position=:rt)
 countsteps!(countaxis(fig, 1, 2, ax2), pT.edges, pT.count, color=C.navy)
@@ -335,7 +339,11 @@ squeeze!(fig)
 fig
 ```
 
-![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_7_1.webp)
+```
+sem / mean_err, the median of the bins: 12.6
+```
+
+![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_7_3.webp)
 
 ## 3. Density and enclosed mass
 
@@ -623,7 +631,7 @@ cells in the plane: 590311   filled bins: 7243   cells in the bins kept for the 
 A mean alone can mislead, for two reasons. First, the same mean can come from very different gas:
 in one bin, all the gas moves at about that speed; in another, most of it is at rest and a few
 cells move very fast. Second, a mean from a limited number of cells is itself uncertain, and a
-difference between two bins may be noise. This section shows three options that answer both. They
+difference between two bins may be noise. This section shows four options that answer both. They
 are off by default and can be combined.
 
 **The shape of each bin: `skewness` and `kurtosis`.** Every profile with a second quantity returns
@@ -653,17 +661,22 @@ and accelerated). `:bca` is more accurate for skewed data, but its cost grows wi
 the cells per bin; use it for bins of a few thousand cells or fewer. The random draws are seeded,
 so a rerun gives the same interval.
 
-**Cells are not independent measurements.** `sem` and `bootstrap` count every cell as a measurement
-of its own. That is fine for clumps. Neighbouring cells hold almost the same gas, and stars that were
-born together move together, so the interval is too narrow for them, often by far. If the intervals
-of two bins overlap, their difference may be noise. If they do not overlap, it may still be noise.
-From Mera 1.16 on, `parts=2` gives a realistic error, `mean_err`. It comes from how much the mean
-differs between parts of the region: see [Profiles & Phase](profiles_phase.md).
+**A realistic error: `parts`.** `sem` and `bootstrap` count every cell as a measurement of its own.
+That is fine for clumps. But neighbouring cells hold almost the same gas, and stars that were born
+together move together, so the interval of the bootstrap is too narrow for them, often by far.
+`parts` divides the region by position and looks at how much the mean of a bin differs between the
+parts. The result gains `mean_err`, the error of the mean, and `nparts`, the number of parts with data
+in the bin. `parts=2` means 2 x 2 x 2 parts. For a disc take `parts=(4, 4, 1)`, so that every part
+holds both of its sides. The parts should be larger than the structures in the gas, and with fewer
+than 4 of them in a bin `mean_err` is `NaN`: see [Profiles & Phase](profiles_phase.md).
 
-**Reading the figure.** Left: the mean vertical velocity with its 95 % interval. Where the band
-includes zero, there is no sign of a net motion. Where it does not, the motion may be real, but this
-band is too narrow to prove it. The band is about how well the mean is known, not about how much the
-gas moves: the spread of `v_z` in each bin (`std`) is 40 to 80 km/s.
+**Reading the figure.** Left: the mean vertical velocity with two bands, the 95 % interval of the
+bootstrap (dark) and the mean ± 2 `mean_err` (light). Where a band includes zero, it shows no sign of
+a net motion. By the dark band the gas moves in 13 of the 18 bins and the stars in 12, by the light
+band only in 7 and in 2. The light band is the realistic one, and in most bins it is wider, up to six
+times. But it comes from only 4 to 14 parts, so it is itself a rough number. To be careful, take the
+wider of the two. Both are about how well the mean is known, not about how much the gas moves: the
+spread of `v_z` in each bin (`std`) is 40 to 80 km/s.
 Middle and right: the skewness reaches about −45 and the kurtosis several thousand. Most gas has a
 small `v_z`, and a few cells move much faster downwards. For such gas, `mean ± std` is a poor
 summary; quantiles (section 2) describe it better.
@@ -671,22 +684,27 @@ summary; quantiles (section 2) describe it better.
 **Stars** (gold) get the same call with `mask=mstars`. Their `v_z` is close to symmetric:
 the skewness stays between −0.8 and 1.3, the kurtosis below 8. Stars do not feel pressure or shocks, so
 they have no tail of fast-moving cells. Their equal-count bins crowd into the inner 6 kpc, where
-most stars are, and each holds about 20,000 particles. This makes their intervals narrow, and too
-narrow for the reason above.
+most stars are, and each holds about 20,000 particles. This makes the intervals of the
+bootstrap narrow, and too narrow for the reason above.
 
 ```julia
-# Equal-count bins inside the disc, with shape statistics and a bootstrap on every bin.
+# Equal-count bins inside the disc, with shape statistics, a bootstrap on every bin and the error of the
+# mean from 4 x 4 parts of the disc.
 kb = (weight=:mass, unit=:km_s, scale=:equal, nbins=18, xrange=(0,Rmax), center=ctr, range_unit=:kpc,
-      xunit=:kpc, bootstrap=800, confidence_level=0.95)
+      xunit=:kpc, bootstrap=800, confidence_level=0.95, parts=(4, 4, 1))
 pb  = profile(gas,   :r_cylinder, :vz; kb...)
 pbs = profile(parts, :r_cylinder, :vz; mask=mstars, kb...)     # the same for the stars
 println("cells per bin (min, max): ", extrema(pb.count), "   stars per bin: ", extrema(pbs.count))
-# Each result holds: x (bin centres), mean, mean_ci (nbins×2: lower and upper end of the interval),
+by_bootstrap(p) = count((p.mean_ci[:,1] .> 0) .| (p.mean_ci[:,2] .< 0))     # bins whose band leaves out zero
+by_parts(p)     = count(abs.(p.mean) .> 2 .* p.mean_err)
+println("bins with a net motion, by the bootstrap: gas ", by_bootstrap(pb), ", stars ", by_bootstrap(pbs),
+        "   by the parts: gas ", by_parts(pb), ", stars ", by_parts(pbs), "   parts per bin (min): ", minimum(pb.nparts), ", ", minimum(pbs.nparts))
+# Each result holds: x (bin centres), mean, mean_ci (nbins×2: lower and upper end of the interval), mean_err,
 # skewness (asymmetry, 0 = symmetric) and kurtosis (EXCESS kurtosis, tail weight, 0 = Gaussian).
 
 # ── figure code from here ──
 fig = Figure(size=(1350,560))
-ax1 = Axis(fig[1,1]; rax..., ylabel="⟨v_z⟩ [km/s]", title="mean with 95 % bootstrap interval")
+ax1 = Axis(fig[1,1]; rax..., ylabel="⟨v_z⟩ [km/s]", title="mean: bootstrap (dark), parts (light)")
 cloud!(ax1, gas, :r_cylinder, :vz; yunit=:km_s, yrange=(-60,60), nbins=(40,30))   # gas cells near zero
 hlines!(ax1, [0.0], color=:gray50, linestyle=:dash, linewidth=1.5)
 ax2 = Axis(fig[1,2]; rax..., ylabel="skewness", title="asymmetry of v_z")
@@ -694,7 +712,9 @@ hlines!(ax2, [0.0], color=:gray50, linestyle=:dash, linewidth=1.5)     # the sym
 ax3 = Axis(fig[1,3]; rax..., logy..., ylabel="excess kurtosis", title="tail weight of v_z")
 cs  = [countaxis(fig, 1, k, ax; ylabel="count", log=false) for (k, ax) in enumerate((ax1, ax2, ax3))]
 for (p, col, lab) in ((pb, C.green, "gas"), (pbs, C.gold, "stars"))
-    band!(ax1, p.x, p.mean_ci[:,1], p.mean_ci[:,2], color=(col,0.30))
+    k = isfinite.(p.mean_err)                              # NaN: fewer than 4 parts have data
+    band!(ax1, p.x[k], (p.mean .- 2 .* p.mean_err)[k], (p.mean .+ 2 .* p.mean_err)[k], color=(col,0.18))
+    band!(ax1, p.x, p.mean_ci[:,1], p.mean_ci[:,2], color=(col,0.40))
     scatterlines!(ax1, p.x, p.mean, color=col, markersize=8, label=lab)
     scatterlines!(ax2, p.x, p.skewness, color=col, markersize=8)
     o = p.kurtosis .> 0                                    # a log axis shows only positive values
@@ -709,9 +729,10 @@ fig
 
 ```
 cells per bin (min, max): (3847, 4754)   stars per bin: (20266, 20267)
+bins with a net motion, by the bootstrap: gas 13, stars 12   by the parts: gas 7, stars 2   parts per bin (min): 4, 4
 ```
 
-![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_15_3.webp)
+![](15_multi_Profiles_Phase_files/15_multi_Profiles_Phase_15_4.webp)
 
 ## More features
 
@@ -809,6 +830,7 @@ ts.M, ts.t                   # nbins × snapshots, and the time of each snapshot
 | gas, stars and dark matter on shared bins | `edges=…`, `mask=getparticlemask(…)` |
 | 2-D phase diagram, coloured by a statistic | `phase(obj, x, y[, c]; cstat)` |
 | distribution shape, equal-count bins, error bars for independent values | `skewness`, `kurtosis`, `scale=:equal`, `bootstrap=N` |
+| error of a mean over cells or stars | `parts=2`, for a disc `parts=(4, 4, 1)` |
 | several quantities in one pass | `profile(obj, x, [y1, y2])`, then `fields` |
 | velocity profiles and dispersions | `profile(obj, :r_cylinder, :vϕ_cylinder)`, `velocitydispersion` |
 | profile or phase diagram of a projected map | `profile(map, var; xvar=:r)`, `phase(map, x, y)` |

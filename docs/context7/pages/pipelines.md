@@ -149,7 +149,8 @@ call `getinfo` or `infodata` yourself.
 ### Two differences to know about
 
 **The spatial selection costs differently.** On a RAMSES output it is applied while reading,
-so the rest is never touched. A MERA file is read whole and then cut. See
+so the rest is never touched. From a MERA file all cells are read and then cut, only
+[quantities can be left out](07_multi_Mera_Files.md#Some-Quantities-Only). See
 [Performance](benchmarks/performance.md) for why, and for when to save the subregion as its
 own file instead.
 

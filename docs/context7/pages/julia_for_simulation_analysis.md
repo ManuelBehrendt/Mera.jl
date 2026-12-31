@@ -25,12 +25,13 @@ stack with `] instantiate`. Start Julia with `julia --project=.` to use it.
 ## 2. Compile-time latency: pay once per session
 
 Julia compiles functions the first time they run with a given argument type. Mera
-precompiles its analysis paths at install time, so the ones you reach first are already
-compiled: in a fresh session, in a script, the REPL or Jupyter, a first `projection` takes
-less than 0.1 s and a first `getvar` about 0.04 s, close to every later call. The first
-`gethydro` and the first `getparticles` take a few tenths of a second, most of it reading.
-The pattern below is worth knowing anyway, because it applies to any function you write
-yourself:
+precompiles its analysis paths at install time, so most of what you reach first is already
+compiled. With the run below (590 000 cells), a first `projection` in a fresh session takes
+0.2 to 0.3 s and a first `getvar` about 0.2 s, in a script as in Jupyter. A first
+`gethydro` or `getparticles` takes 0.3 to 0.4 s, about a third of it reading. Later calls take
+only the time of the work itself. Load Mera before CairoMakie, as below: the other way round,
+the first map takes 0.7 to 1 s. The pattern below is worth knowing anyway, because it applies
+to any function you write yourself:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
@@ -153,19 +154,20 @@ usedmemory(small)
 ## 6. Multithreading, measured
 
 Start Julia with threads (`julia -t 8` or `JULIA_NUM_THREADS=8`) and Mera's heavy paths
-(reading, maps, profiles, selections) use them automatically. The readers and `projection` take
+(reading, quantities, maps, profiles, selections) use them automatically. The readers and `projection` take
 `max_threads=` to throttle a single call. Three rules of thumb:
 
 - results **do not depend on the thread count**. Most are the same to the last digit; off-axis maps,
   maps of particles and volume renderings differ only by rounding
   ([the list](reproducibility.md#Threads));
 - **threading pays where there is something to divide**, and different paths divide different
-  things. An axis-aligned `projection` splits the work **by variable**: internally it takes
-  `min(max_threads, nthreads(), number_of_variables)` threads, so asking for one quantity uses
-  exactly one thread however many you offer it, while several quantities in one call run in
-  parallel. The rotated and off-axis deposit kernels split **by cell** instead, so a single
-  quantity already uses every thread. That is why the off-axis `:exact` example below scales on
-  one variable where an axis-aligned projection of the same quantity would stay flat;
+  things. An axis-aligned `projection` first computes the quantities on all threads, each thread
+  for a part of the cells. Then it adds up the maps **by variable**, with
+  `min(max_threads, nthreads(), number_of_variables)` threads: one thread adds up a single map
+  however many you offer it, while the maps of several quantities are made side by side. The
+  rotated and off-axis deposit kernels split **by cell** instead, so all threads work on a single
+  map. That is why the off-axis `:exact` example below scales on one variable, where an
+  axis-aligned projection of the same quantity gains little;
 - BLAS keeps its own thread pool, keep `Julia threads × BLAS threads` within your core budget.
 
 Measured on whatever this session was started with, and the sweep stops there: asking for
@@ -196,15 +198,15 @@ The dashed line is ideal scaling. The gap to it comes from the parts that run on
 threads that finish before the others and, on a laptop, from cores of different speed.
 
 **Which path you are on decides what to do.** For an axis-aligned projection, ask for the
-quantities you need in one call rather than looping: one call for four variables threads four
-ways, four calls of one variable each thread one way and walk the data four times.
+quantities you need in one call rather than looping: the maps of four variables are then made side
+by side, and Mera sorts the cells into pixels once, not four times.
 
 ```julia
 proj = projection(gas, [:sd, :T, :vx, :vy])    # threads over the four variables
 ```
 
-For off-axis or `:exact` work a single quantity already uses all threads, as the sweep above
-shows, which the axis-aligned path cannot do at any thread count. Nothing extra is needed there.
+For off-axis or `:exact` work all threads already share the map of a single quantity, as the sweep
+above shows. Nothing extra is needed there.
 Throttle individual calls (`max_threads=4`) when you run several analyses at once or share the
 machine.
 The examples throughout these docs use at most 8 threads, treat that as a sensible laptop

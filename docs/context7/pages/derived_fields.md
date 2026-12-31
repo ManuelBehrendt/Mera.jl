@@ -78,7 +78,7 @@ m = projection(gas, :vmag2; verbose=false)         # works in projection too
 
 `compute(dataobject, deps)`:
 
-* `dataobject`, the data object the field is being evaluated on.
+* `dataobject`, the data object the field is being evaluated on (with `rowwise = true` only the rows of one part, see below).
 * `deps`, a `Dict{Symbol,Vector}` holding the arrays named in `depends_on`, already
   evaluated with the **same** centering and masking as the outer `getvar` call.
 * **Return** the field in **code units**; Mera applies the requested `unit` (or this field's
@@ -125,12 +125,27 @@ add_field(:speed, (o, d) -> sqrt.(d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2);
 
 Valid kinds: `:hydro`, `:gravity`, `:rt`, `:particle`, `:clump`.
 
+### On all threads
+
+By default Mera calls your function once, with all rows, on one thread. If each value needs only the numbers of its own row,
+the row of one cell or particle, say so with `rowwise = true`. All threads then compute the field:
+
+```julia
+add_field(:mach_threads, (o, d) -> sqrt.(d[:vx].^2 .+ d[:vy].^2 .+ d[:vz].^2) ./ d[:cs];
+          depends_on = [:vx, :vy, :vz, :cs], rowwise = true)
+```
+
+Mera calls such a function once for each part of 131 072 rows, and several threads do this at the same time. A function that
+looks at other rows does not fit, such as a division by the largest value, a sorted list or a running sum. Mera checks this and
+stops with an error. A function that calls Python does not fit either, and this Mera cannot check.
+[Your own quantities](multi-threading/multi-threading_intro.md#Your-own-quantities) says more.
+
 ## Managing registered fields
 
 ```julia
 list_fields(:hydro)                 # names you added for hydro (custom only)
 list_fields(:hydro; builtin=true)   # built-in derived fields ∪ your custom ones, sorted
-field_info(:vmag2)                  # (; compute, depends_on, unit, description)
+field_info(:vmag2)                  # (; compute, depends_on, optional, variants, unit, rowwise, description)
 delete_field(:vmag2)                # remove it (delete_field(name; datatypes=:all) by default)
 ```
 
