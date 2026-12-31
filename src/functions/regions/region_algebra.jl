@@ -133,12 +133,20 @@ Cuboid(; xrange, yrange, zrange, center=[:bc], range_unit::Symbol=:kpc) =
 # type for anyone who wants to dispatch on it.
 """    sphere(radius; center=[:bc], range_unit=:kpc)
 
-A ball of `radius` (in `range_unit`) about `center`. Returns a [`Mera.Sphere`](@ref)."""
+A ball of `radius` about `center`. Returns a [`Mera.Sphere`](@ref).
+
+`range_unit` is the unit of the radius and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both: `sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
+"""
 sphere(radius::Real; kwargs...) = Sphere(radius; kwargs...)
 
 """    sphericalshell(r_in, r_out; center=[:bc], range_unit=:kpc)
 
-The shell `r_in ≤ |r| ≤ r_out` (in `range_unit`) about `center`.
+The shell `r_in ≤ |r| ≤ r_out` about `center`.
+
+`range_unit` is the unit of the radii and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both:
+`sphericalshell(5, 10; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -148,6 +156,10 @@ sphericalshell(r_in::Real, r_out::Real; kwargs...) = SphericalShell(r_in, r_out;
 
 A cylinder of cylindrical `radius` spanning `±height` along `axis` (`height` is the half-height).
 
+`range_unit` is the unit of the radius, the height and `center`. `:standard` means fractions of the box here, but code
+length in [`center_of_mass`](@ref), so name the unit in both:
+`cylinder(5, 1; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
+
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
 cylinder(radius::Real, height::Real; kwargs...) = Cylinder(radius, height; kwargs...)
@@ -155,6 +167,10 @@ cylinder(radius::Real, height::Real; kwargs...) = Cylinder(radius, height; kwarg
 """    cylindricalshell(r_in, r_out, height; axis=[0,0,1], center=[:bc], range_unit=:kpc)
 
 A cylindrical shell `r_in ≤ r_cyl ≤ r_out` of half-height `height` along `axis`.
+
+`range_unit` is the unit of the radii, the height and `center`. `:standard` means fractions of the box here, but code
+length in [`center_of_mass`](@ref), so name the unit in both:
+`cylindricalshell(5, 10, 1; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -164,6 +180,10 @@ cylindricalshell(r_in::Real, r_out::Real, height::Real; kwargs...) =
 """    cuboid(; xrange, yrange, zrange, center=[:bc], range_unit=:kpc)
 
 An axis-aligned box; `xrange`/`yrange`/`zrange` are `[lo, hi]` offsets from `center`.
+
+`range_unit` is the unit of the ranges and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both:
+`cuboid(xrange=[-5, 5], yrange=[-5, 5], zrange=[-1, 1], center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -670,7 +690,9 @@ gravity, RT, particle, clump and sink data.
 
 # Arguments
 - `data`: the object to select from, or an earlier selection; fractions of repeated cuts multiply.
-- `region`: the region, e.g. `sphere(10; center=[:bc], range_unit=:kpc)`.
+- `region`: the region, e.g. `sphere(10; center=[:bc], range_unit=:kpc)`. In a region `range_unit=:standard` means
+  fractions of the box, but in [`center_of_mass`](@ref) `:standard` means code length. So name the unit in both:
+  `sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 # Keywords
 - `split::Bool = true`: store the fraction inside for cells on the boundary. `false` keeps a cell
