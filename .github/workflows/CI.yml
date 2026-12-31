@@ -66,7 +66,8 @@ jobs:
       - name: Smoke tests (no simulation data)
         env:
           MERA_SMOKE_ONLY: "1"
-          JULIA_NUM_THREADS: "4"   # exercise the threaded code paths (max_threads kwargs)
+          # four threads, so that the code for several threads runs; one with Julia 1.11, as Julia starts by itself
+          JULIA_NUM_THREADS: ${{ matrix.version == '1.11' && '1' || '4' }}
         run: julia --project -e 'using Pkg; Pkg.test("Mera"; coverage = ${{ (matrix.version == '1.12' && matrix.os == 'ubuntu-latest') && 'true' || 'false' }})'
 
       # Coverage from ONE matrix entry only (1.12 on ubuntu). Running it everywhere would

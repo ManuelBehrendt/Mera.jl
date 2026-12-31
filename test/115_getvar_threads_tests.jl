@@ -217,8 +217,8 @@ Base.CoreLogging.handle_message(counter::_MessageCounter, level, message, args..
                 empty!(tasks); map(4)
                 @test length(tasks) > 1 || Threads.nthreads() == 1
             end
-            empty!(tasks); getvar(long, name)
-            @test 2 <= length(tasks) <= 3                                    # the call for the sample, and one task or two for the parts
+            empty!(tasks); getvar(long, name)                                # the call for the sample, and one task or two for the parts
+            @test (Threads.nthreads() == 1 ? 1 : 2) <= length(tasks) <= 3    # `max_threads` is 1 in a Julia with one thread
         end
         # inside of a task that is one of several, the work is not split again
         shares = zeros(Int, 3)
