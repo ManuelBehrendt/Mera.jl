@@ -26,12 +26,11 @@ stack with `] instantiate`. Start Julia with `julia --project=.` to use it.
 
 Julia compiles functions the first time they run with a given argument type. Mera
 precompiles its analysis paths at install time, so most of what you reach first is already
-compiled. With the run below (590 000 cells), a first `projection` in a fresh session takes
-0.2 to 0.3 s and a first `getvar` about 0.2 s, in a script as in Jupyter. A first
-`gethydro` or `getparticles` takes 0.3 to 0.4 s, about a third of it reading. Later calls take
-only the time of the work itself. Load Mera before CairoMakie, as below: the other way round,
-the first map takes 0.7 to 1 s. The pattern below is worth knowing anyway, because it applies
-to any function you write yourself:
+compiled. What is left usually takes a few tenths of a second, once per session, in a script as
+in Jupyter. How long exactly depends on your data. Every later call takes only the time of the
+work itself, which grows with the number of cells. Load Mera before CairoMakie, as below: the
+other way round, the first map takes several times as long. The pattern below is worth knowing
+anyway, because it applies to any function you write yourself:
 
 ```julia
 # Example-data root. Point this at your own simulation folder, or set the
