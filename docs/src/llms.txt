@@ -425,10 +425,10 @@ the SHA-256 of its input files. Given the run folder it also lists every output 
 which the input files changed, i.e. a restart with new settings (`rec["run"]["namelist_changed_at"]`).
 
 Threads: start Julia with `julia -t 8`; a notebook needs a kernel with `JULIA_NUM_THREADS` (`show_threading_info()` says
-how). `getvar`, profiles, phase diagrams and selections (`subregion`, `filterdata`, `getmask`) use all threads and take no
-`max_threads`; the readers, `projection`, `volumerender` and `clumpfind` do. A result repeats bit for bit at the same thread
-count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which differ only at
-round-off.
+how). The readers, `projection`, `volumerender`, `clumpfind` and, from 1.17 on, `getvar`, `profile`, `phase` and the
+selections (`subregion`, `filterdata`, `getmask`) take `max_threads`; all threads by default. A result repeats bit for bit at
+the same thread count. Across thread counts all of these stay identical, except off-axis, particle and volume maps, which
+differ only at round-off.
 
 ## Also in Mera
 

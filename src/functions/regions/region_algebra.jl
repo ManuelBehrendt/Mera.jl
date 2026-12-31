@@ -656,7 +656,7 @@ end
 
 """
     subregion(data, region; split=true, inverse=false, nsub=8, refine=0, refine_to=nothing,
-              verbose=true) -> same type as data
+              verbose=true, max_threads=Threads.nthreads()) -> same type as data
 
 Select the part of `data` inside a region, counting cells cut by the boundary by the part that
 lies inside. This is the recommended form.
@@ -689,6 +689,7 @@ gravity, RT, particle, clump and sink data.
   than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not
   fit into the memory, either keyword is an error before any work.
 - `verbose::Bool = true`: print what is selected.
+- `max_threads::Int = Threads.nthreads()`: the most threads to use.
 
 # Returns
 An object of the same type as `data`, holding only the selected rows; cell data with `split=true`
@@ -699,7 +700,7 @@ fixed sign, and whole cells by +12 %. For small regions the centre test is off b
 cent; the table is on the Computation Reference page.
 
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+the same with any number of threads, bit for bit.
 
 # Examples
 ```julia
@@ -718,8 +719,12 @@ See also [`shellregion`](@ref), [`msum`](@ref), [`getmask`](@ref), [`filterdata`
 """
 function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                    inverse::Bool=false, nsub::Int=8, refine::Int=0,
-                   refine_to::Union{Nothing,Real,AbstractVector}=nothing, verbose::Bool=true)
-    verbose = checkverbose(verbose)
+                   refine_to::Union{Nothing,Real,AbstractVector}=nothing, verbose::Bool=true,
+                   max_threads::Int=Threads.nthreads())
+    return @with_threads max_threads _cells_inside(obj, region; split, inverse, nsub, refine, refine_to,
+                                                   verbose=checkverbose(verbose))
+end
+function _cells_inside(obj, region; split::Bool, inverse::Bool, nsub::Int, refine::Int, refine_to, verbose::Bool)
     refine > 0 && refine_to !== nothing &&
         error("subregion: give either `refine` (fixed depth) or `refine_to` (target size), not both.")
     # target child size in the normalised [0,1] frame (same frame as cellsize = 1/2^level)
@@ -790,10 +795,14 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
 end
 
 function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
-                   inverse::Bool=false, nsub::Int=8, verbose::Bool=true)
+                   inverse::Bool=false, nsub::Int=8, verbose::Bool=true, max_threads::Int=Threads.nthreads())
     verbose = checkverbose(verbose)
-    split || return _points_inside(obj, region, "particles"; inverse, verbose)
+    split && return @with_threads max_threads _balls_inside(obj, region; inverse, nsub, verbose)
+    return @with_threads max_threads _points_inside(obj, region, "particles"; inverse, verbose)
+end
 
+# the gas cells of a moving mesh, each taken as a ball of its volume
+function _balls_inside(obj, region; inverse::Bool, nsub::Int, verbose::Bool)
     # `split` needs a cell size: only gas cells carry :volume. Point particles (DM, stars) have no
     # extent, so the in/out test on their position is already exact and split is meaningless.
     cols = IndexedTables.columns(obj.data)
@@ -816,10 +825,12 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
 end
 
 # clumps lie at their peak
-subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
-    _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
-subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
-    _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
+subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true,
+          max_threads::Int=Threads.nthreads()) =
+    @with_threads max_threads _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
+subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true,
+          max_threads::Int=Threads.nthreads()) =
+    @with_threads max_threads _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
 
 # points have no extent, they are inside or outside
 function _points_inside(obj, region, what::AbstractString; inverse::Bool, verbose::Bool)

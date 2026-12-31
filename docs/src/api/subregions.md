@@ -27,8 +27,8 @@ symbols shown here (`:sphere`, `:cylinder`, `:cuboid`) keep the whole-or-nothing
 **What the fraction is applied to** below.
 
 Both share their work among all threads of Julia, and the result is the same with any number of threads.
-[Multi-Threading](../multi-threading/multi-threading_intro.md) says how to start Julia with more, also in
-a notebook.
+`max_threads=N` limits a single call. [Multi-Threading](../multi-threading/multi-threading_intro.md) says
+how to start Julia with more, also in a notebook.
 
 ### What the fraction is applied to
 

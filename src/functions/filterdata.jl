@@ -124,17 +124,20 @@ A condition inherits [`getvar`](@ref)'s defaults, so give it the same frame you 
 for one measured in a velocity frame. Without `center`, a radius such as `:r_cylinder` is
 measured from the box corner. Without `vcenter`, `:mach` and the other velocity-derived
 quantities are in the box frame, which on a rotating disc is not the number you want.
+
+The quantity is computed on all threads of Julia, or on `max_threads` of them, as in [`getvar`](@ref). One thread tests
+the condition, so a `predicate` of yours need not be ready for threads.
 """
 getmask(obj, c::FilterCondition; center=nothing, center_unit::Symbol=:standard,
-        vcenter=nothing) =
-    BitVector(_mask(c, obj; center=center, center_unit=center_unit, vcenter=vcenter))
+        vcenter=nothing, max_threads::Int=Threads.nthreads()) =
+    BitVector(@with_threads max_threads _mask(c, obj; center=center, center_unit=center_unit, vcenter=vcenter))
 getmask(obj, quantity::Symbol, pred; unit::Symbol=:standard, center=nothing,
-        center_unit::Symbol=:standard, vcenter=nothing) =
-    BitVector(pred.(_qvals(obj, quantity, unit; center=center, center_unit=center_unit,
-                           vcenter=vcenter)))
+        center_unit::Symbol=:standard, vcenter=nothing, max_threads::Int=Threads.nthreads()) =
+    BitVector(@with_threads max_threads pred.(_qvals(obj, quantity, unit; center=center, center_unit=center_unit,
+                                                     vcenter=vcenter)))
 
 """
-    getmask(obj, region::AbstractRegion) -> BitVector
+    getmask(obj, region::AbstractRegion; max_threads=Threads.nthreads()) -> BitVector
 
 A **geometric** selection mask: `true` for the rows inside `region`
 ([`sphere`](@ref), [`cylinder`](@ref), [`cuboid`](@ref), the shells, and anything built from
@@ -158,10 +161,13 @@ Cells straddling the boundary are **in or out** by their centre; a mask has no r
 fractional membership that `subregion(obj, region)` computes with its default `split=true`. Use
 `subregion` when the edge matters.
 
-The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. `max_threads`
+is the most threads that this call may use. The result is the same with any number of them, bit for bit.
 """
-function getmask(obj, region::AbstractRegion)
+getmask(obj, region::AbstractRegion; max_threads::Int=Threads.nthreads()) =
+    @with_threads max_threads _rows_inside(obj, region)
+
+function _rows_inside(obj, region)
     prepared = _prepare(region, obj)
     # Cells: the loop of `subregion`, so that the two can never diverge. `split=false` gives the
     # centre-inside test that a mask needs.
@@ -202,18 +208,20 @@ filterdata(gas, InRange(:r_cylinder, 0, 10; unit=:kpc), center=[:bc])   # about 
 filterdata(gas, Above(:mach, 1), vcenter=:auto)                        # in the gas rest frame
 ```
 
-One thread tests the condition, so a `predicate` of yours need not be ready for threads. The chosen rows are
-copied on all threads of Julia; the result does not depend on their number.
+The quantity is computed, and the chosen rows are copied, on all threads of Julia, or on `max_threads` of them. The result
+does not depend on their number. One thread tests the condition, so a `predicate` of yours need not be ready for threads.
 """
 function filterdata(obj, c::FilterCondition; center=nothing, center_unit::Symbol=:standard,
-                    vcenter=nothing, verbose::Bool=true)
+                    vcenter=nothing, verbose::Bool=true, max_threads::Int=Threads.nthreads())
     verbose = checkverbose(verbose)
-    mask = _mask(c, obj; center=center, center_unit=center_unit, vcenter=vcenter)
-    if verbose
-        println("Filter: ", nameof(typeof(obj)))
-        println("Selected rows: ", count(mask), " / ", length(obj.data))
+    @with_threads max_threads begin
+        mask = _mask(c, obj; center=center, center_unit=center_unit, vcenter=vcenter)
+        if verbose
+            println("Filter: ", nameof(typeof(obj)))
+            println("Selected rows: ", count(mask), " / ", length(obj.data))
+        end
+        return _copy_with_data(obj, obj.data[mask])
     end
-    return _copy_with_data(obj, obj.data[mask])
 end
 filterdata(obj, c1::FilterCondition, c2::FilterCondition, rest::FilterCondition...; kw...) =
     filterdata(obj, foldl(&, (c1, c2, rest...)); kw...)

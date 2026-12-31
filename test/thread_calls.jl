@@ -3,6 +3,7 @@
 #     julia -t 5 --project=. test/thread_calls.jl
 # prints one line for each call. 90_thread_reproducibility_tests.jl runs this file with several numbers of threads: every
 # line must be the same. A function that newly uses threads gets a line in `CALLS`. No simulation files are needed.
+# The calls with `limit...` are made again with `max_threads=1` and `2`. If that changes a result, its line says so.
 
 using Mera, Random
 using Mera: IndexedTables
@@ -101,46 +102,54 @@ function ramses_gas()
 end
 
 const CALLS = Pair{String,Function}[
-    "getvar, gas" => () -> getvar(GAS, [:rho, :T, :mach, :entropy_specific, :vϕ_cylinder, :lz, :jeanslength],
-                                  [:nH, :K, :standard, :standard, :km_s, :standard, :pc]; center=[:bc]),
-    "getvar, one quantity" => () -> (getvar(GAS, :level), getvar(GAS, :r_sphere, :kpc; center=[:bc]), getvar(PARTICLES, :id)),
-    "getvar, masked" => () -> getvar(GAS, [:x, :vr_sphere, :T]; center=[:bc], mask=getmask(GAS, BALL)),
-    "getvar about another axis" => () -> getvar(GAS, [:vϕ_cylinder, :x]; center=[:bc], direction=:x),
-    "getvar in the frame of the gas" => () -> getvar(GAS, :vr_sphere, :km_s; center=[:bc], vcenter=:auto),
-    "getvar, gravity" => () -> (getvar(GRAVITY, [:ar_sphere, :epot]; center=[:bc]),
-                                getvar(GRAVITY, GAS, [:gravitational_energy, :Fg], [:erg, :standard])),
-    "getvar, particles" => () -> getvar(PARTICLES, [:r_cylinder, :vϕ_cylinder, :ekin]; center=[:bc]),
-    "getvar, a moving mesh" => () -> getvar(MESH, [:rho, :cellsize, :volume, :v]),
-    "getvar, own fields" => () -> (getvar(GAS, [:speed_ratio, :share, :p]), getvar(PARTICLES, :share)),
-    "profile" => () -> profile(GAS, :r_sphere, :T; nbins=40, xunit=:kpc, unit=:K, center=[:bc]),
-    "profile, logarithmic bins" => () -> profile(GAS, :rho, :p; scale=:log, nbins=60),
-    "profile, resampled errors" => () -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc], bootstrap=5),
-    "profile, errors from parts" => () -> profile(GAS, :r_sphere, [:T, :vx]; nbins=20, center=[:bc], mask=getmask(GAS, BALL), parts=(3, 2, 2)),
-    "profile, errors from parts, particles" => () -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc], parts=2),
-    "profile, own statistic" => () -> profile(GAS, :r_cylinder, :vz; nbins=20, center=[:bc], statistic=(v, w) -> sum(v .* w)),
-    "phase" => () -> phase(GAS, :rho, :T; xscale=:log, yscale=:log, nbins=(60, 60), xunit=:nH, yunit=:K),
-    "phase, a third quantity" => () -> phase(GAS, :rho, :T, :vx; xscale=:log, yscale=:log, nbins=(30, 30)),
-    "phase, median of a third quantity" => () -> phase(PARTICLES, :x, :y, :vz; nbins=(30, 30), cstat=:median),
+    "getvar, gas" => (; limit...) -> getvar(GAS, [:rho, :T, :mach, :entropy_specific, :vϕ_cylinder, :lz, :jeanslength],
+                                            [:nH, :K, :standard, :standard, :km_s, :standard, :pc]; center=[:bc], limit...),
+    "getvar, one quantity" => (; limit...) -> (getvar(GAS, :level; limit...), getvar(PARTICLES, :id; limit...),
+                                               getvar(GAS, :r_sphere, :kpc; center=[:bc], limit...)),
+    "getvar, masked" => (; limit...) -> getvar(GAS, [:x, :vr_sphere, :T]; center=[:bc], mask=getmask(GAS, BALL), limit...),
+    "getvar about another axis" => (; limit...) -> getvar(GAS, [:vϕ_cylinder, :x]; center=[:bc], direction=:x, limit...),
+    "getvar in the frame of the gas" => (; limit...) -> getvar(GAS, :vr_sphere, :km_s; center=[:bc], vcenter=:auto, limit...),
+    "getvar, gravity" => (; limit...) -> (getvar(GRAVITY, [:ar_sphere, :epot]; center=[:bc], limit...),
+                                          getvar(GRAVITY, GAS, [:gravitational_energy, :Fg], [:erg, :standard]; limit...)),
+    "getvar, particles" => (; limit...) -> getvar(PARTICLES, [:r_cylinder, :vϕ_cylinder, :ekin]; center=[:bc], limit...),
+    "getvar, a moving mesh" => (; limit...) -> getvar(MESH, [:rho, :cellsize, :volume, :v]; limit...),
+    "getvar, own fields" => (; limit...) -> (getvar(GAS, [:speed_ratio, :share, :p]; limit...),
+                                             getvar(PARTICLES, :share; limit...)),
+    "profile" => (; limit...) -> profile(GAS, :r_sphere, :T; nbins=40, xunit=:kpc, unit=:K, center=[:bc], limit...),
+    "profile, logarithmic bins" => (; limit...) -> profile(GAS, :rho, :p; scale=:log, nbins=60, limit...),
+    "profile, resampled errors" => (; limit...) -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc],
+                                                           bootstrap=5, limit...),
+    "profile, errors from parts" => (; limit...) -> profile(GAS, :r_sphere, [:T, :vx]; nbins=20, center=[:bc],
+                                                            mask=getmask(GAS, BALL), parts=(3, 2, 2), limit...),
+    "profile, errors from parts, particles" => (; limit...) -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc],
+                                                                       parts=2, limit...),
+    "profile, own statistic" => (; limit...) -> profile(GAS, :r_cylinder, :vz; nbins=20, center=[:bc],
+                                                        statistic=(v, w) -> sum(v .* w), limit...),
+    "phase" => (; limit...) -> phase(GAS, :rho, :T; xscale=:log, yscale=:log, nbins=(60, 60), xunit=:nH, yunit=:K, limit...),
+    "phase, a third quantity" => (; limit...) -> phase(GAS, :rho, :T, :vx; xscale=:log, yscale=:log, nbins=(30, 30), limit...),
+    "phase, median of a third quantity" => (; limit...) -> phase(PARTICLES, :x, :y, :vz; nbins=(30, 30), cstat=:median,
+                                                                 limit...),
     "profile3d" => () -> profile3d(GAS, :x, :y, :z, :vx; nbins=(12, 12, 12)),
     "velocitydispersion" => () -> velocitydispersion(GAS; nbins=20),
     "localdispersion" => () -> localdispersion(GAS; patchsize=[100.0, :pc], thermal=false),
     "pdf" => () -> pdf(GAS, :rho; bins=60),
 
-    ("$name of $kind" => () -> subregion(data, shape) for (name, shape) in SHAPES,
+    ("$name of $kind" => (; limit...) -> subregion(data, shape; limit...) for (name, shape) in SHAPES,
         (kind, data) in ("gas" => GAS, "particles" => PARTICLES))...,
-    "sphere, whole cells" => () -> subregion(GAS, BALL; split=false),
-    "outside of a disc" => () -> subregion(GAS, DISC; inverse=true),
-    "cut twice" => () -> subregion(subregion(GAS, BALL), DISC),
-    "sphere, edge refined" => () -> subregion(GAS, BALL; refine=1),
-    "tilted disc, edge refined to a size" => () -> subregion(GAS, DISC; refine_to=0.004, inverse=true),
-    "sphere of a moving mesh" => () -> subregion(MESH, BALL; split=true),
-    ("$how(:$shape) of $kind" => () -> how(data, shape; MIDDLE..., size...) for (how, shape, size) in NAMED_SHAPES,
-        (kind, data) in ("gas" => GAS, "particles" => PARTICLES))...,
+    "sphere, whole cells" => (; limit...) -> subregion(GAS, BALL; split=false, limit...),
+    "outside of a disc" => (; limit...) -> subregion(GAS, DISC; inverse=true, limit...),
+    "cut twice" => (; limit...) -> subregion(subregion(GAS, BALL), DISC; limit...),
+    "sphere, edge refined" => (; limit...) -> subregion(GAS, BALL; refine=1, limit...),
+    "tilted disc, edge refined to a size" => (; limit...) -> subregion(GAS, DISC; refine_to=0.004, inverse=true, limit...),
+    "sphere of a moving mesh" => (; limit...) -> subregion(MESH, BALL; split=true, limit...),
+    ("$how(:$shape) of $kind" => (; limit...) -> how(data, shape; MIDDLE..., size..., limit...)
+        for (how, shape, size) in NAMED_SHAPES, (kind, data) in ("gas" => GAS, "particles" => PARTICLES))...,
 
-    "getmask, region" => () -> (getmask(GAS, BALL ∪ DISC), getmask(PARTICLES, !BALL)),
-    "getmask, condition" => () -> getmask(GAS, Above(:rho, 2.0) & !Below(:T, 1e3; unit=:K)),
-    "filterdata" => () -> (filterdata(GAS, InRange(:rho, 0.5, 2.0)), filterdata(PARTICLES, Below(:r_sphere, 0.3); center=[:bc])),
-    "filterdata, own function" => () -> filterdata(GAS, :rho, x -> x > 1.5),
+    "getmask, region" => (; limit...) -> (getmask(GAS, BALL ∪ DISC; limit...), getmask(PARTICLES, !BALL; limit...)),
+    "getmask, condition" => (; limit...) -> getmask(GAS, Above(:rho, 2.0) & !Below(:T, 1e3; unit=:K); limit...),
+    "filterdata" => (; limit...) -> (filterdata(GAS, InRange(:rho, 0.5, 2.0); limit...),
+                                     filterdata(PARTICLES, Below(:r_sphere, 0.3); center=[:bc], limit...)),
+    "filterdata, own function" => (; limit...) -> filterdata(GAS, :rho, x -> x > 1.5; limit...),
     "rows of a table" => () -> (GAS.data[1:2:end], PARTICLES.data[sortperm(PARTICLES.data.columns.mass)]),
 
     "maps of several quantities" => () -> projection(GAS, [:sd, :T, :vx, :σ, :p]; res=100, show_progress=false),
@@ -165,9 +174,14 @@ const CALLS = Pair{String,Function}[
     "writeramses" => () -> files(dir -> writeramses(3; hydro=ramses_gas(), outpath=dir, verbose=false)),
 ]
 
+takes_limit(call) = !isempty(Base.kwarg_decl(only(methods(call))))
+
 if abspath(PROGRAM_FILE) == @__FILE__
     verbose(false)
     for (name, call) in CALLS
-        println(rpad(name, 45), string(fingerprint(call()); base=16, pad=16))
+        result = fingerprint(call())
+        limits = takes_limit(call) ? filter(<(Threads.nthreads()), 1:2) : Int[]
+        others = [n for n in limits if fingerprint(call(; max_threads=n)) != result]
+        println(rpad(name, 45), string(result; base=16, pad=16), isempty(others) ? "" : ", not so with max_threads=$others")
     end
 end

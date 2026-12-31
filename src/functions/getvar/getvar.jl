@@ -248,6 +248,9 @@ Selection:
 Particles:
 - `ref_time = info.time`: the time from which stellar ages are counted, in code units.
 
+Threads:
+- `max_threads::Int = Threads.nthreads()`: the most threads to use.
+
 # Returns
 A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, for several.
 
@@ -295,9 +298,9 @@ A `Vector{Float64}` for one quantity, a `Dict` of vectors, keyed by quantity, fo
     `:T` assumes a constant one. All formulas are in the RT section of the Computation Reference.
 
 !!! note "Threads"
-    A table with more than 131 072 rows is computed on all threads of Julia. The values are the same,
-    to the last digit, with any number of threads. A field of your own takes part if you add it with
-    `rowwise=true`, see [`add_field`](@ref).
+    A table with more than 131 072 rows is computed on all threads of Julia, or on `max_threads` of them.
+    The values are the same, to the last digit, with any number of threads. A field of your own takes part
+    if you add it with `rowwise=true`, see [`add_field`](@ref).
 
 # Examples
 ```julia
@@ -329,14 +332,16 @@ function getvar(dataobject::DataSetType, vars::Array{Symbol,1}, units::Array{Sym
                 vcenter=nothing,
                 vunit::Symbol=:standard,
                 mask::MaskType=[false],
-                ref_time::Real=dataobject.info.time)
+                ref_time::Real=dataobject.info.time,
+                max_threads::Int=Threads.nthreads())
 
     dataobject = _with_table(dataobject, filtered_db)
     center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
     _vframe_hint(dataobject, vars, vcenter)
-    dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
-
-    return _get_quantities(dataobject, vars, units, direction, center, mask, ref_time)
+    return @with_threads max_threads begin
+        dataobject = _apply_vframe(dataobject, _vframe_vector(dataobject, vcenter, vunit, mask, center))
+        _get_quantities(dataobject, vars, units, direction, center, mask, ref_time)
+    end
 end
 
 # Gravity and radiation data can borrow from the gas of the same cells: the mass for energies and
@@ -350,13 +355,15 @@ function getvar(dataobject::Union{GravDataType, RtDataType}, vars::Array{Symbol,
                 center_unit::Symbol=:standard,
                 direction::Symbol=:z,
                 mask::MaskType=[false],
-                ref_time::Real=dataobject.info.time)
+                ref_time::Real=dataobject.info.time,
+                max_threads::Int=Threads.nthreads())
 
     dataobject = _with_table(dataobject, filtered_db)
     hydro_data === nothing || _check_same_cells(dataobject, hydro_data)
     center = center === _CORNER ? _CORNER : center_in_standardnotation(dataobject.info, center, center_unit)
 
-    return _get_quantities(dataobject, vars, units, direction, center, mask, ref_time; hydro_data=hydro_data)
+    return @with_threads max_threads _get_quantities(dataobject, vars, units, direction, center, mask, ref_time;
+                                                     hydro_data=hydro_data)
 end
 
 getvar(dataobject::Union{GravDataType, RtDataType}, hydro_data::HydroDataType, args...; kwargs...) =
