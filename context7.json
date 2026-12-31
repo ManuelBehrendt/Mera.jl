@@ -16,6 +16,7 @@
     "Limit a read while loading with xrange, yrange, zrange together with center=[:bc] and range_unit=:kpc, instead of trimming afterwards.",
     "Left out, range_unit, center_unit, data_center_unit and fov_unit mean fractions of the box (0 to 1), not code units, and center means the box corner. Only the region constructors default to kpc; they, profile and phase take the box centre.",
     "Means in projection, profile and phase are mass-weighted unless weighting or weight is given. :T and :nH assume X = 0.76 and a mean molecular weight of 1.32; state another one with setcomposition!(info; X_frac=0.711, mu=0.614).",
+    "The error of a mean over cells is not sem or bootstrap of profile: both take cells as independent, often ten times too small. From 1.16 on parts=2 adds a realistic mean_err, from 2 x 2 x 2 parts of the region; nbins=1 for all cells.",
     "Regions are values built with the lowercase constructors sphere, cuboid, cylinder, sphericalshell and cylindricalshell. Combine them with ∩ ∪ \\ ! (ASCII: &, |, setdiff, !) and apply them with subregion(obj, region).",
     "Select by value with filterdata(obj, Above(:T, 1e4, unit=:K)); Below and InRange work the same way and combine with & | !.",
     "The table gas.data holds the stored columns in code units. Its functions (select, filter, sort, transform) come with using Mera.IndexedTables, never with using IndexedTables, a package that Mera does not use any more since 1.14.",

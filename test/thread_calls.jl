@@ -115,6 +115,8 @@ const CALLS = Pair{String,Function}[
     "profile" => () -> profile(GAS, :r_sphere, :T; nbins=40, xunit=:kpc, unit=:K, center=[:bc]),
     "profile, logarithmic bins" => () -> profile(GAS, :rho, :p; scale=:log, nbins=60),
     "profile, resampled errors" => () -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc], bootstrap=5),
+    "profile, errors from parts" => () -> profile(GAS, :r_sphere, [:T, :vx]; nbins=20, center=[:bc], mask=getmask(GAS, BALL), parts=(3, 2, 2)),
+    "profile, errors from parts, particles" => () -> profile(PARTICLES, :r_cylinder, :vz; nbins=20, center=[:bc], parts=2),
     "profile, own statistic" => () -> profile(GAS, :r_cylinder, :vz; nbins=20, center=[:bc], statistic=(v, w) -> sum(v .* w)),
     "phase" => () -> phase(GAS, :rho, :T; xscale=:log, yscale=:log, nbins=(60, 60), xunit=:nH, yunit=:K),
     "phase, a third quantity" => () -> phase(GAS, :rho, :T, :vx; xscale=:log, yscale=:log, nbins=(30, 30)),

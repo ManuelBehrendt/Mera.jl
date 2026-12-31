@@ -328,8 +328,8 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 ### Profiles and phase diagrams
 - **`profile` / `profile3d` / `profiletimeseries`**: weighted 1-D profiles of any quantity vs. any
   axis (radius, height, density…), with per-bin mean/std/sem/quantiles/extrema/shape-moments,
-  equal-count binning and bootstrap CIs; works on 3-D data **or** on a projected 2-D map, and can
-  be run across a whole run
+  equal-count binning, bootstrap CIs, and an error of the mean that is realistic for cells; works on
+  3-D data **or** on a projected 2-D map, and can be run across a whole run
 - **`phase`**: 2-D weighted histograms (the classic ρ–T diagram, position–velocity, …)
 - **`pdf`**: mass- or volume-weighted probability density functions of any quantity
 
