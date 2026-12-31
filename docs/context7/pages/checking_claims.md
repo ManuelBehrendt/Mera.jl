@@ -133,12 +133,13 @@ Pages: [First Steps](00_multi_FirstSteps.md), [Test Simulations](test_simulation
 > It selects regions, derives quantities in any unit […].
 
 The same quantity in two units differs by the unit's factor, and a mass is the same in grams and
-in solar masses:
+in solar masses. `:SI` and `:cgs` stand for the unit of each quantity in that system:
 
 ```julia
 rho_code = getvar(gas, :rho)                # code units
 rho_cgs  = getvar(gas, :rho, :g_cm3)
 rho_cgs ≈ rho_code .* info.scale.g_cm3 &&
+    getvar(gas, :rho, :SI) ≈ 1000 .* rho_cgs &&                                   # in kg/m³
     isapprox(msum(gas, :Msol) * info.constants.Msol, msum(gas, :g); rtol=1e-12)   # true
 ```
 
@@ -257,11 +258,29 @@ isapprox(volume(box), 0.2^3; rtol=1e-12) &&
     isapprox(volume(ball), 4/3 * π * 0.1^3; rtol=1e-3)   # true
 ```
 
+The parts also add up when regions are combined. Here a second ball overlaps the first:
+
+```julia
+other = sphere(0.1; center=[0.35, 0.25, 0.25], range_unit=:cm)
+isapprox(volume(ball ∪ other) + volume(ball ∩ other), volume(ball) + volume(other); rtol=1e-12) &&
+    isapprox(volume(ball \ other) + volume(ball ∩ other), volume(ball); rtol=1e-12)   # true
+```
+
+And they add up when a region is filtered. The edge of this ball cuts the dense shell of the blast:
+
+```julia
+blast = subregion(gas, sphere(0.15; center=[0, 0, 0], range_unit=:cm))
+above = Above(:rho, 1; unit=:g_cm3)
+isapprox(msum(filterdata(blast, above), :g) + msum(filterdata(blast, !above), :g),
+         msum(blast, :g); rtol=1e-12)   # true
+```
+
 Tests [55](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/55_region_algebra_tests.jl)
 (every shape against its analytic volume, combinations, complements) and
 [75](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/75_mask_equivalence_tests.jl).
 Pages: [How the numbers are computed](computation_reference.md),
-[Subregions cheatsheet](subregions_cheatsheet.md).
+[Joined regions](api/subregions.md#Joined-regions), with the accuracy of the joint part and three
+exceptions, and [Subregions cheatsheet](subregions_cheatsheet.md).
 
 ### 2.10 Selections return a complete dataset, the same for any thread count
 
@@ -281,8 +300,10 @@ four = projection(gas, :sd, :g_cm2; pxsize=[0.005, :cm], max_threads=4)
 one.maps[:sd] == four.maps[:sd]   # true
 ```
 
-Tests [56](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/56_filterdata_tests.jl) and
-[90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl).
+Test [56](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/56_filterdata_tests.jl) checks
+the selections. Test
+[90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl)
+compares one thread with several for quantities, profiles, phase diagrams, regions, filters and maps.
 Pages: [Masking and Filtering](05_multi_Masking_Filtering.md), [Reproducibility](reproducibility.md).
 
 ### 2.11 Each kind of data has its own type
@@ -458,6 +479,7 @@ but not rerun them; the public checks in section 2 cover the same functions.
 | [Clump finding on synthetic data](clumpfind_synthetic.md) | a field whose clumps are known; every finder scored on how well it recovers them, and an unbound hot clump that the boundedness check must reject |
 | [Magnetic Fields](magnetic_fields.md#Checking-the-reader-against-a-known-answer) | a shock tube in which `Bx` must stay constant to machine precision, a check of how the reader turns the face values of RAMSES into cell values |
 | [Gas subregions, step 8](03_hydro_Get_Subregions.md#Step-8.-A-mass-budget-that-balances) | zones of a real galaxy that add up to the mass of the disc |
+| [Joined regions](api/subregions.md#Joined-regions) | two overlapping shapes whose joint volume has a formula, at 300 random places each, on cells from as wide as the shapes to 16 times smaller |
 | [Gravity subregions](03_gravity_Get_Subregions.md) | a combined region (a slab minus a sphere) against its analytic volume, to 0.02 %, and a box to ``10^{-15}`` |
 | [Off-axis projections](06_offaxis_Projection.md#Where-the-guarantees-are-measured) | the stellar mass in the frame over a full camera orbit, and a table of the guarantees of the page with the tests that hold them |
 | [Particle projections](06_particles_Projection.md) | a surface density map whose pixels times their area give the particle mass |
