@@ -21,9 +21,10 @@ Shape:
 Position:
 - `center = [0, 0, 0]`: in `range_unit`. The default is the box corner, which is rarely meant
   for a shell; give `[:bc]` for the box centre, a point `[x, y, z]`, or mix them, e.g.
-  `[:bc, :bc, 12.0]`. Mera reminds you once per shape when the corner is used.
-- `range_unit::Symbol = :standard`: `:standard` means fractions of the box; any length unit
-  works, e.g. `:kpc`, or `:SI` for metres.
+  `[:bc, :bc, 12.0]`. Mera reminds you once per shape when the corner is used. A measured centre has to
+  be a vector in the same unit: `center=collect(center_of_mass(gas, :kpc)), range_unit=:kpc`.
+- `range_unit::Symbol = :standard`: `:standard` means fractions of the box, not code length as in
+  [`center_of_mass`](@ref); any length unit works, e.g. `:kpc`, or `:SI` for metres.
 - `periodic = false`: wrap the shell around the faces of a periodic box, `true` for all axes or
   per axis as `(x=true, y=true, z=false)`.
 
@@ -36,12 +37,13 @@ Selection:
 - `verbose::Bool = true`: print what is selected.
 - `myargs::ArgumentsType`: set `radius`, `height`, `direction`, `center`, `range_unit` and
   `verbose` in one object. A keyword given directly takes precedence.
+- `max_threads::Int = Threads.nthreads()`: the most threads to use.
 
 # Returns
 An object of the same type as `data`, holding only the selected rows.
 
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+the same with any number of threads, bit for bit.
 
 # Examples
 ```julia
@@ -63,7 +65,8 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
     inverse::Bool=false,                    # all
     periodic=false,                         # all
     verbose::Bool=true,                     # all
-    myargs::ArgumentsType=ArgumentsType() ) # all
+    myargs::ArgumentsType=ArgumentsType(),  # all
+    max_threads::Int=Threads.nthreads())    # all
 
     # take values from myargs if given
     if !(myargs.direction === missing) && isequal(direction, :z) direction = myargs.direction end
@@ -86,9 +89,9 @@ function shellregion(dataobject::DataSetType, shape::Symbol=:cylinder;
         "shellregion: unknown shape :$shape. Use :cylinder or :sphere."))
     common = (; radius, center, range_unit, inverse, periodic, verbose)
     dataobject isa _CellData && (common = (; common..., cell))      # points take no `cell`
-    shape == :sphere && return shellregionsphere(dataobject; common...)
+    shape == :sphere && return @with_threads max_threads shellregionsphere(dataobject; common...)
     # `direction` is not yet implemented for cylindrical shells (radial test always on x,y, height
     # on z). Reject :x/:y rather than silently returning a z-oriented shell.
     direction === :z || error("shellregion :cylinder currently supports only direction=:z; direction=:$(direction) is not implemented.")
-    return shellregioncylinder(dataobject; height, direction, common...)
+    return @with_threads max_threads shellregioncylinder(dataobject; height, direction, common...)
 end

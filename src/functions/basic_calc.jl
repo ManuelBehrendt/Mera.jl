@@ -86,6 +86,11 @@ Given a vector of objects, e.g. gas, stars and dark matter, it returns their joi
   all three axes, or per axis as `(x=true, y=true, z=false)` or a 3-tuple. `getinfo` reports
   whether a run is periodic (`info.boundaries`). Single objects only.
 
+!!! note "As the centre of a region, name the unit"
+    `:standard` means code length here, but fractions of the box in the `range_unit` of a region. With the name of a
+    unit in both places the numbers fit: `sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)`. The functions
+    that take `center` themselves need a vector: `center=collect(center_of_mass(gas, :kpc))`.
+
 # Examples
 ```julia
 julia> center_of_mass(gas, :kpc)
@@ -93,9 +98,11 @@ julia> center_of_mass(gas, :kpc)
 julia> center_of_mass([gas, part], :kpc)              # gas and particles together
 
 julia> center_of_mass(clump, :kpc; periodic=true)     # an object on the box boundary
+
+julia> ball = subregion(gas, sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc));   # 5 kpc about it
 ```
 
-See also [`bulk_velocity`](@ref), [`msum`](@ref).
+See also [`bulk_velocity`](@ref), [`msum`](@ref), [`center_of`](@ref).
 """
 function center_of_mass(dataobject::ContainMassDataSetType; unit::Symbol=:standard, mask::MaskType=[false],
                         periodic=false)

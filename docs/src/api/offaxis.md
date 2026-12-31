@@ -257,7 +257,8 @@ mass.
 share over its whole footprint, so the edge is still a staircase. `refine=N` subdivides the cells
 the `fov` sphere crosses, as an octree, so the boundary is placed to `cellsize/2^N` and the edge
 sharpens; `refine_to=[length, unit]` subdivides until the boundary cells reach a target size.
-Both need `fov` and `split=true`, and both conserve: refining moves mass, it does not create any.
+Both need `fov` and `split=true`. Refining moves mass, it does not create any: the total stays the
+same within the accuracy of the fractions, which are found again for the smaller cells.
 The cost grows with the boundary area, at most a factor ``8^N`` per boundary cell. For a region
 you select yourself, [`subregion`](@ref) takes the same `split`, `refine` and `refine_to`.
 

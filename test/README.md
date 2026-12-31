@@ -7,7 +7,7 @@ without reading all of them.
 ## Quick start
 
 ```bash
-# 1. What everyone can run: no simulation data needed, about six minutes on a laptop
+# 1. What everyone can run: no simulation data needed, about ten minutes on a laptop
 julia --project -e 'using Pkg; Pkg.test("Mera")'
 
 # 2. Same thing, forced (what CI runs on every push)
@@ -28,13 +28,13 @@ external drive. GitHub Actions runs form 2 on Linux, macOS and Windows (`CI.yml`
 public simulations on Linux (`fixtures.yml`). So a fault that shows only with the maintainer's research
 simulations, or only with real data on Windows, is found on no other machine.
 
-Measured for Mera 1.13.0, Julia 1.13 on an Apple M2 Pro:
+Measured for Mera 1.17.0, Julia 1.13 on an Apple M2 Pro:
 
 | run | tests that pass | wall time |
 |---|---|---|
-| no simulation data (form 1 or 2) | about 7300 | 6 min, one thread |
-| with the public simulations only (`download_testdata()`) | about 9400 | 11 min, one thread |
-| full local run, all data | about 14400 | 18 min, four threads |
+| no simulation data (form 1 or 2) | about 8300 | 10 min, one thread |
+| with the public simulations only (`download_testdata()`) | about 10500 | 14 min, one thread |
+| full local run, all data | about 15600 | 12 min, in two halves side by side with two threads each |
 
 No test fails. Julia counts a skipped test (`@test_skip`) under "Broken": 24 without data and 8 with the
 public simulations, because their simulations are not there, and none in the full run.
@@ -96,6 +96,10 @@ Key files:
 | `30_doc_codeblocks.jl` | the `julia` blocks in `docs/src`: syntax, Mera's functions and keywords, the `using` lines they need |
 | `111_shown_text_tests.jl` | names, formulas and tables in the pages and help texts are shown as they are written |
 | `112_table_tests.jl` | the table behind `gas.data` gives what the package IndexedTables gave, on the screen and in files too |
+| `113_loaddata_vars_tests.jl` | a Mera file read with `vars` gives what the RAMSES readers give with the same `vars` |
+| `114_binning_tests.jl` | `profile`, `phase` and `profile3d` give the same bits as a plain search and sum, bin by bin |
+| `90_thread_reproducibility_tests.jl`, `115_getvar_threads_tests.jl`, `117_max_threads_tests.jl` | a result does not depend on the number of threads (off-axis, particle and volume maps to rounding), and no call uses more than `max_threads` |
+| `116_error_from_parts_tests.jl` | `mean_err` of `profile(...; parts=2)` against made-up data with a known error |
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 
@@ -146,6 +150,7 @@ RAMSES's own test configurations checked against the developers' published refer
 |---|---|
 | `76_public_fixtures_tests.jl` | every public fixture against its oracle; the RAMSES reference solutions; baseline regression |
 | `77_sinks_tests.jl` | the sink reader, data-free (a hand-written catalogue IS the oracle) |
+| `93_checking_claims_tests.jl` | every code block of [Checking Mera's Claims](../docs/src/checking_claims.md) runs on the public simulations, and every check there is true |
 
 ### Tier 3, optional extras
 

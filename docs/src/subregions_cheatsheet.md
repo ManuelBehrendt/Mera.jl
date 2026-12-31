@@ -103,6 +103,14 @@ shellregion(gas, :cylinder; radius=[6., 10.], height=2., center=[:bc], range_uni
 `range_unit=` is the unit of the centre and of every size: `:kpc`, `:pc`, `:Mpc`, `:Au`, … or
 `:standard` for fractions of the box, 0 to 1. `info.scale` lists them all.
 
+In `center_of_mass` `:standard` means code length instead. So name the unit in both places. A region value
+takes the result as it is, the classic call needs `collect`:
+
+```julia
+subregion(gas, sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc))
+subregion(gas, :sphere; radius=5, center=collect(center_of_mass(gas, :kpc)), range_unit=:kpc)
+```
+
 A classic sphere, cylinder or shell without `center` sits on the box corner and keeps only the
 part inside the box. Mera prints a note once per shape when this happens.
 
@@ -112,7 +120,7 @@ Only cell data (hydro, gravity, RT) have boundary cells. Particles, clumps and s
 
 | treatment | how to ask | the mass you get |
 |---|---|---|
-| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; spheres and tilted cylinders to a few parts in a million |
+| split | region value, default `split=true` | exact for boxes and cylinders along a box axis; close for spheres and tilted cylinders, about one part in 100 000 for a radius of ten cells |
 | centre test | `split=false`, or classic `cell=false` | an estimate; can be too high or too low |
 | whole cells | classic `cell=true` (the classic default) | always too high: an upper bound |
 
@@ -122,7 +130,7 @@ region.
 | keyword (region values) | default | does |
 |---|---|---|
 | `nsub` | `8` | spheres and tilted cylinders cut each boundary cell into at least `2nsub` columns per axis; in a cell cut by two combined regions, `nsub^3` points are spread over it. Boxes and cylinders along a box axis are computed exactly |
-| `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps, same numbers |
+| `refine` | `0` | replace boundary cells by their children, down to `refine` levels. Sharper edge in maps; the totals stay the same within the accuracy of the fractions |
 | `refine_to` | `nothing` | `[length, unit]`: each boundary cell picks its own depth so its children are no larger than this. Set it to the map's `pxsize`. Not together with `refine` |
 
 The errors of whole cells and of the centre test grow with the size of the cells at the
@@ -157,6 +165,10 @@ The fractions flip (`1 − fraction`), so a region and its inverse add up to the
 
 Each part can have its own centre, and combinations nest freely. Type `∪` as `\cup` TAB and `∩`
 as `\cap` TAB.
+
+The parts add up to rounding, on cells of any size: `A ∪ B` and `A ∩ B` together hold what `A` and `B`
+hold, `A \ B` and `A ∩ B` together hold `A`. Write `A \ B` for this, not `A ∩ !B`:
+[Joined regions](api/subregions.md#Joined-regions) says why, and how good the common part is.
 
 ```julia
 shape = @region unit=:kpc center=[:bc] begin

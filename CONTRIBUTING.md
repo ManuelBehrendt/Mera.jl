@@ -52,7 +52,7 @@ registry and are archived on [Zenodo](https://doi.org/10.5281/zenodo.3675254).
 
 ## Running Tests
 
-### Quick Test Run (no data needed, about six minutes)
+### Quick Test Run (no data needed, about ten minutes)
 
 ```bash
 julia --project -e 'using Pkg; Pkg.test("Mera")'
@@ -64,7 +64,7 @@ Or with multiple threads:
 JULIA_NUM_THREADS=4 julia --project -e 'using Pkg; Pkg.test("Mera")'
 ```
 
-### Test with Coverage (up to 45 minutes with all data)
+### Test with Coverage (15 minutes without data, an hour with all data)
 
 ```bash
 JULIA_NUM_THREADS=4 julia --project -e 'using Pkg; Pkg.test("Mera"; coverage=true)'
@@ -76,7 +76,7 @@ The suite is tiered, and the tier decides whether you need simulation data:
 
 | tier | what it is | data needed | runtime |
 |---|---|---|---|
-| **1, data-free** | analytic oracles, kernels, package hygiene (Aqua), unit scales, type system, reader contracts, IO layer | none | 6 min |
+| **1, data-free** | analytic oracles, kernels, package hygiene (Aqua), unit scales, type system, reader contracts, IO layer | none | 10 min |
 | **2, data-backed** | integration against real RAMSES output: readers, projections, regions, conservation, round-trips | the public simulations, see below | 5 min more |
 
 Tier 1 is the one that matters for a pull request: it runs anywhere, and it holds every analytic

@@ -167,7 +167,7 @@ fn = joinpath(out, "output_" * lpad(nout, 5, '0') * ".jld2")
   speed, so there is no need to push work into vectorised library calls to make it quick.
   Julia compiles on first use, but Mera precompiles its analysis paths at install time, so
   in practice you do not wait for them: the first `gethydro`, `getvar` and `projection` of a
-  session take a fraction of a second on a small snapshot, close to every later call. See
+  session take a few tenths of a second on a small snapshot. Every later call is faster still. See
   [Julia for Simulation Analysis](julia_for_simulation_analysis.md).
 - **Units are explicit, not attached.** Quantities are plain arrays; units enter as scale
   factors or unit symbols. This keeps everything zero-overhead but means *you* choose the unit

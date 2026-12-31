@@ -108,7 +108,7 @@ same calls work on particles and clumps.
 > [mera@manuelbehrendt.com](mailto:mera@manuelbehrendt.com). I am happy to collaborate on
 > extensions.
 
-On this `multicode` branch, version 1.16.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
+On this `multicode` branch, version 1.17.0+multicode, Mera also reads **AREPO, GADGET, PLUTO, Athena++,
 FLASH**, **Chombo** and **AMReX/Quokka** through the same API. The AMReX/Quokka reader was
 contributed by [ChongChong He](https://github.com/chongchonghe). The branch is never registered, so
 it is installed by URL; the released 1.x line reads RAMSES only:
@@ -271,9 +271,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   `cylinder`, `sphericalshell`, `cylindricalshell`) that preserve AMR structure. Regions are values: combine them with `∩ ∪ \ !`, that is intersection, union,
   difference and complement. If you would rather not type Unicode, `&`, `|`, `intersect`,
   `union`, `setdiff` and `!` do the same. Tilt a cylinder's
-  axis, and boundary cells keep the fraction of themselves inside. `refine` / `refine_to`
-  subdivide those edge cells for rendering, which sharpens a drawn boundary without changing
-  any total, since the fraction already made the totals exact
+  axis, and boundary cells keep the fraction of themselves inside, so the parts add up to the
+  whole. `refine` / `refine_to` subdivide those edge cells for rendering, which sharpens a drawn
+  boundary. A total does not need this: it stays the same within the accuracy of the fractions
 - **`filterdata` / `getmask`**: select by physical value on anything `getvar` computes, with
   `Above`, `Below`, `InRange`, `AbovePercentile`, `Satisfies` and friends composed by `& | !`.
   Returns the same kind of object, so calls chain
@@ -348,8 +348,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
 - **`getvar`**: derived quantities by name (`:T`, `:cs`, `:mach`, `:jeanslength`,
   `:vr_cylinder`, `:ekin`, `:jeansmass`, …); `getvar()` prints the full list
 - **`add_field`**: register a custom derived field once; it then works inside `projection`,
-  `profile` and `phase`. `list_fields`, `field_tree`, `field_info` and `getvar_requirements` show
-  what exists and what each field needs, which also drives selective I/O
+  `profile` and `phase`, and with `rowwise=true` it is computed on all threads. `list_fields`,
+  `field_tree`, `field_info` and `getvar_requirements` show what exists and what each field needs,
+  which also drives selective I/O
 - **`setcomposition!`**: set the hydrogen mass fraction and the mean molecular weight, the two
   numbers behind `:nH` and `:T`
 - **More than 150 units and 41 constants**; `:SI` and `:cgs` give every quantity in its unit of that
@@ -410,8 +411,9 @@ heatmap(log10.(proj.maps[:sd]), colormap=:inferno)
   differs only at round-off
 
 ### While you work
-- **Threads** on reads, selections, profiles, off-axis projections and multi-quantity projections;
-  `reading_sweep` finds where your storage stops rewarding more of them
+- **Threads** on reads, quantities, selections, profiles, phase diagrams, maps and volume renderings;
+  `max_threads` limits a single call, and `reading_sweep` finds where your storage stops rewarding
+  more of them
 - **`notifyme` / `bell` / `send_results`**: mail or Zulip when a long run finishes, with plots
   attached, or just a sound
 - **Quiet when you want it**: `verbose(false)`, `showprogress(false)`, or `output_mode(false)` for
@@ -450,13 +452,13 @@ using Mera
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.16.0+multicode | Julia 1.13.5 | 8 threads
+Mera v1.17.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
 `show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
-`[ Info: Mera v1.16.0+multicode` line, and `MERA_QUIET=1` turns it off.
+`[ Info: Mera v1.17.0+multicode` line, and `MERA_QUIET=1` turns it off.
 
 For collaborators, the readers for other codes (see the note at the top) are installed from the
 branch, noting the `#multicode` suffix in the `pkg>` form:
@@ -626,10 +628,10 @@ The badges above report two different measurements, not one number twice.
 | **coverage: CI** | the data-free tier only | GitHub Actions | every push |
 | **coverage: full** | the whole suite, data-backed tier included | maintainer's machine, Julia 1.13 on macOS (Apple Silicon), with the simulation data mounted | before a release, uploaded by `scripts/run_local_coverage.sh` or `scripts/run_coverage_with_notebooks.sh` |
 
-Measured for Mera 1.13.0: the full suite covers **94.8%**, meaning 18 155 of 19 157 lines across 124
-source files, while the CI tests alone cover **70.6%**. The tutorial notebooks add about one percentage
-point to the full suite. The data-free tier that CI runs is about 7 300 tests in six minutes on a laptop, 10 to
-25 minutes on GitHub Actions.
+Measured for Mera 1.17.0: the full suite covers **95.3%**, meaning 17 525 of 18 393 lines across 117
+source files, while the CI tests alone cover **73.7%**. The tutorial notebooks add about one percentage
+point to the full suite. The data-free tier that CI runs is about 8 300 tests in ten minutes on a laptop, 10 to
+30 minutes on GitHub Actions.
 
 They differ because the data-backed tier reads real RAMSES output, and that data is far larger than
 a hosted runner can hold. The data-free tests use the small output that comes with Mera and files that

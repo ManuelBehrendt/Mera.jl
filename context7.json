@@ -23,7 +23,7 @@
     "In projection use pxsize=[value, :unit] rather than res. There :standard counts in code units, not in fractions of the box.",
     "savedata writes nothing without :write or :append. Reload with loaddata, since 1.15 also in part: vars=[:rho, :p] reads only these columns and the positions. For a folder of Mera files use infodata, not getinfo.",
     "Since 1.13 :etherm is the thermal energy p*V/(gamma-1), before it was p*V, and data_center without a unit counts in fractions of the box, before in code units. Trap 18 of llms.txt lists the numbers of 1.12.1 and older to compute again.",
-    "The current release is Mera 1.16.0 (pkg> add Mera). It needs Julia 1.10 or newer, Julia 1.13 is recommended. Version numbers in docstring examples are illustrations.",
+    "The current release is Mera 1.17.0 (pkg> add Mera). It needs Julia 1.10 or newer, Julia 1.13 is recommended. Version numbers in docstring examples are illustrations.",
     "The registered release reads RAMSES only; RAMSES particles have no temperature. Readers for GADGET/AREPO, PLUTO, Athena++, FLASH, Chombo and AMReX/Quokka are in development on the multicode branch.",
     "The compact grounding for assistants is https://manuelbehrendt.github.io/Mera.jl/stable/llms.txt; llms-functions.txt next to it lists every function with the defaults of its keywords."
   ]

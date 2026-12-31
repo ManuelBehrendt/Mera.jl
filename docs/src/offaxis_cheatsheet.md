@@ -184,7 +184,8 @@ These are two different jobs and they need two different keywords.
 
 `split` alone gives the right number with a staircase edge, because a half-in cell still deposits
 its (reduced) mass over its whole footprint. `refine` cuts that cell into children so the mass
-sits where it belongs. Both conserve: the total is unchanged by refining, it just moves.
+sits where it belongs. The mass only moves: refining changes the total by no more than the accuracy
+of the fractions, about one part in 100 000 for a window with a radius of ten cells.
 
 ```julia
 projection(gas, :sd; center=[:bc], fov=5, fov_unit=:kpc, split=true, refine=2, los=[1,2,3])

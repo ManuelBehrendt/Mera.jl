@@ -13,7 +13,7 @@ have never seen and it reports what is there and draws it.
 Coverage is deepest for RAMSES: it is the only code with dedicated `getgravity`, `getrt` and `getclumps` readers, because it writes those to separate files. Where another code stores the same physics inside its snapshot, Athena++ `phi`, FLASH `gpot`, Chombo `gravitational-potential`, Athena++ six-ray radiation, the reader maps it to the canonical field, so `getvar(gas, :gpot)` works there too. AREPO, GADGET, PLUTO and AMReX/Quokka also provide particles, and AREPO and GADGET group catalogues (`getgroups`; subhalos are not read).
 
 !!! warning "You are reading the multi-code development docs"
-    This is the `multicode` branch, version 1.16.0+multicode. It is `master` plus the frontends for
+    This is the `multicode` branch, version 1.17.0+multicode. It is `master` plus the frontends for
     **AREPO, GADGET, PLUTO, Athena++, FLASH**, **Chombo** and **AMReX/Quokka**, and it is never
     registered, so it is installed by URL:
 
@@ -60,13 +60,13 @@ In the REPL, `using Mera` greets you with:
 |       |    ___|    __  |       |
 | ||_|| |   |___|   |  | |   _   |
 |_|   |_|_______|___|  |_|__| |__|
-Mera v1.16.0+multicode | Julia 1.13.5 | 8 threads
+Mera v1.17.0+multicode | Julia 1.13.5 | 8 threads
 ```
 
 It shows the Mera version, the Julia version and how many threads Mera can use. With one thread,
 Mera adds a hint: start Julia with `julia -t 8` (or set `JULIA_NUM_THREADS=8`) to use eight of them.
 `show_threading_info()` says more, also about notebooks. In scripts the greeting is a single
-`[ Info: Mera v1.16.0+multicode` line, and `MERA_QUIET=1` turns it off.
+`[ Info: Mera v1.17.0+multicode` line, and `MERA_QUIET=1` turns it off.
 
 Then run something on a real RAMSES simulation. `download_testdata` fetches one of Mera's public
 test simulations and hands you the path:
@@ -266,8 +266,9 @@ question, so you do not need to know which case you are in.
 That is the arithmetic. The **picture** is a separate question: a projection spreads each edge
 cell's fraction-weighted mass over its whole footprint, so a boundary drawn on a coarse patch looks
 soft. `subregion(..., refine_to=[0.05, :kpc])` subdivides the straddling cells until their children
-are no larger than that, and the rendered edge sharpens to the scale you set. It changes no total,
-because `:fraction` already made the totals exact; it is a rendering tool, not an accuracy one.
+are no larger than that, and the rendered edge sharpens to the scale you set. It is a rendering tool,
+not an accuracy one: `:fraction` already counts the part of each cell inside, so a total moves only
+by the accuracy of this fraction, about one part in 100 000 for a sphere with a radius of ten cells.
 
 Only the region values do this, `sphere(10.)` and the other shapes, and `projection` with
 `split=true` on its `depth` or `fov` cut. The `xrange`/`yrange`/`zrange`

@@ -542,6 +542,79 @@ using Mera.IndexedTables, Random   # used below; do not rely on another test fil
               msum(subregion(gas, !cu; verbose=false), :Msol) ≈ msum(gas, :Msol) rtol=1e-12
     end
 
+    # The part of a cell that lies in both regions is counted with points, and only where both edges cut the cell. All of
+    # `∪`, `∩` and `\` use this same number, so the rules hold to rounding, however coarse the cells are.
+    @testset "|a ∪ b| + |a ∩ b| = |a| + |b| and |a \\ b| + |a ∩ b| = |a| on coarse cells" begin
+        rng = MersenneTwister(42)
+        # a box of cells on level 2, with its middle on level 3 and 4; the density is the number of the row
+        gas = synthetic_clumps(lmax=5).gas
+        cells = NTuple{4,Int}[]
+        function add(level, x...)
+            level == 4 || !all(c -> 2^level < 4c <= 3 * 2^level, x) ? push!(cells, (level, x...)) :
+                foreach(half -> add(level + 1, (2 .* x .- half)...), Iterators.product(0:1, 0:1, 0:1))
+        end
+        foreach(x -> add(2, x...), Iterators.product(1:4, 1:4, 1:4))
+        sort!(cells)
+        columns = (level=getindex.(cells, 1), cx=getindex.(cells, 2), cy=getindex.(cells, 3), cz=getindex.(cells, 4))
+        gas.data = table((; columns..., rho=Float64.(1:length(cells)), p=ones(length(cells))); pkey=collect(keys(columns)))
+        gas.lmin, gas.lmax = gas.info.levelmin, gas.info.levelmax = 2, 4
+        @test sum(getvar(gas, :volume)) ≈ gas.boxlen^3
+        # the gas of a moving mesh, whose cells are taken as balls
+        mesh = synthetic_clumps(lmax=5).particles; n = 2000
+        mesh.data = table((id=collect(1:n), level=fill(4, n), x=rand(rng, n), y=rand(rng, n), z=rand(rng, n), mass=ones(n),
+                           rho=Float64.(1:n), volume=exp.(randn(rng, n)) ./ n); pkey=[:id])
+
+        # shapes from a tenth of a cell to the whole box, the second one in the first, across its edge or beside it
+        size() = 0.45 * exp(-3rand(rng))
+        function shape(center, r)
+            place = (; center, range_unit=:standard); kind = rand(rng, 1:3)
+            kind == 1 && return sphere(r; place...)
+            kind == 2 && return cylinder(r, size(); axis=randn(rng, 3), place...)
+            return cuboid(; xrange=[-r, size()], yrange=[-size(), r], zrange=[-size(), size()], place...)
+        end
+        function pair()
+            c = 0.2 .+ 0.6 .* rand(rng, 3); r = size(); d = randn(rng, 3)
+            return shape(c, r), shape(clamp.(c .+ 1.2r * rand(rng) .* d ./ sqrt(sum(abs2, d)), 0.05, 0.95), size())
+        end
+        # the volume in each cell; the pieces of a refined cell are added up
+        function parts(data, region; kw...)
+            cut = subregion(data, region; verbose=false, kw...)
+            v = zeros(length(data.data))
+            foreach((row, piece) -> v[round(Int, row)] += piece, cut.data.columns.rho, getvar(cut, :volume))
+            return v
+        end
+        # the largest deviation from the first and the second rule for a cell, in units of its volume, that for the whole
+        # volume, and the number of cells that both edges cut
+        function deviations(data, samples; without=(a, b) -> a \ b, kw...)
+            whole = getvar(data, :volume)
+            first_rule = second_rule = overall = 0.0; both = 0
+            for (a, b) in samples
+                A, B = parts(data, a; kw...), parts(data, b; kw...)
+                sum(A) > 0 && sum(B) > 0 || continue
+                U, I, D = (parts(data, r; kw...) for r in (a ∪ b, a ∩ b, without(a, b)))
+                first_rule = max(first_rule, maximum(abs, (U .+ I .- A .- B) ./ whole))
+                second_rule = max(second_rule, maximum(abs, (D .+ I .- A) ./ whole))
+                overall = max(overall, abs(sum(U) + sum(I) - sum(A) - sum(B)) / (sum(A) + sum(B)),
+                              abs(sum(D) + sum(I) - sum(A)) / sum(A))
+                both += count((0 .< A .< whole) .& (0 .< B .< whole))
+            end
+            return (; first_rule, second_rule, overall, both)
+        end
+        samples = [pair() for _ in 1:40]
+        for (data, kw) in ((gas, (;)), (gas, (nsub=2,)), (gas, (split=false,)), (mesh, (;)))
+            off = deviations(data, samples; kw...)
+            @test max(off.first_rule, off.second_rule) < 1e-15 && off.overall < 1e-14
+            @test (off.both > 200) == (data === gas && get(kw, :split, true))              # there are cells that both cut
+        end
+        # A ball counts as full when the cube around it is read as full, so `∪` may miss a point or two outside of both.
+        off = deviations(mesh, samples; split=true)
+        @test off.second_rule < 1e-15 && off.first_rule < 0.02 && off.both > 200
+        # The pieces of a refined cell are counted again, and `a ∩ !b` counts other points than `a \ b`.
+        off = deviations(gas, samples[1:20]; refine=1)
+        @test max(off.first_rule, off.second_rule) < 0.02
+        @test deviations(gas, samples[1:20]; without=(a, b) -> a ∩ !b).second_rule < 0.05
+    end
+
     # From 1.12.0 to 1.13.1 each further region doubled the work, and 17 of them ended in an error.
     @testset "long lists of regions" begin
         gas = synthetic_clumps(background=:galaxy, lmax=5).gas      # fills the box, cells of 1/32

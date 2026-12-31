@@ -68,6 +68,31 @@ using Statistics
         @test getvar(gas, :v) == getvar(gas, :v; vcenter=[0., 0., 0.]) != getvar(gas, :v; vcenter=:auto)
     end
 
+    # `center_of_mass` without a unit gives code units, a region counts in fractions of the box: with the name of a unit in
+    # both places a measured centre fits. This is the example in the help of both.
+    @testset "a measured centre for a region" begin
+        c = center_of_mass(gas, :kpc)
+        @test collect(c) ≈ 2 .* collect(center_of_mass(gas)) ≈ 20 .* center_of(gas) ≈ center_of(gas; unit=:kpc)
+        x, y, z = (getvar(gas, q, :kpc) for q in (:x, :y, :z))
+        near = (x .- c[1]).^2 .+ (y .- c[2]).^2 .+ (z .- c[3]).^2 .<= 5^2
+        ball = sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)
+        @test 0 < msum(subregion(gas, ball; split=false, verbose=false)) ≈ msum(gas; mask=near) < msum(gas)
+        same(a, b) = subregion(gas, a; verbose=false).data == subregion(gas, b; verbose=false).data
+        @test msum(subregion(gas, ball; verbose=false)) ≈
+              msum(subregion(gas, sphere(0.25; center=center_of(gas), range_unit=:standard); verbose=false))
+        k, v = (center=c, range_unit=:kpc), (center=collect(c), range_unit=:kpc)
+        sides = (xrange=[-5, 5], yrange=[-5, 5], zrange=[-1, 1])
+        @test same(sphere(5; k...), sphere(5; v...)) && same(cylinder(5, 1; k...), cylinder(5, 1; v...)) &&
+              same(cuboid(; sides..., k...), cuboid(; sides..., v...)) &&
+              same(sphericalshell(5, 9; k...), sphericalshell(5, 9; v...)) &&
+              same(cylindricalshell(5, 9, 1; k...), cylindricalshell(5, 9, 1; v...))
+        # the functions that take the centre themselves need a vector
+        @test ncells(subregion(gas, :sphere; radius=5, cell=false, v..., verbose=false)) == count(near)
+        @test getmask(gas, Below(:r_sphere, 5; unit=:kpc); center=collect(c), center_unit=:kpc) ==
+              (getvar(gas, :r_sphere, :kpc; center=collect(c), center_unit=:kpc) .< 5)
+        @test ncells(shellregion(gas, :sphere; radius=[5, 9], v..., verbose=false)) > 0
+    end
+
     @testset "a centre means the same in every form" begin
         same(f) = all(isequal(f(c), f(middle)) for c in (:bc, [:bc], :boxcenter, [:boxcenter], [:bc, 0.5, :boxcenter]))
         window = (xrange=[-0.2, 0.2], res=16)

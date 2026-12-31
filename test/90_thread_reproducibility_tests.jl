@@ -63,20 +63,19 @@ end
     # both at the same time, where the memory allows it: each takes up to 2 GB, and the Macs of GitHub have only 7
     one, many = asyncmap(calls, (1, 5); ntasks=(Sys.total_memory() > 10 * 2^30 ? 2 : 1))
     @test length(one) == length(many) > 40
-    for (a, b) in zip(one, many)
-        @test a == b                                                    # the name of a call and the fingerprint of its result
+    for (a, b) in zip(one, many)                                        # the name of a call and the fingerprint of its result,
+        @test a == b                                                    # which must be the same with max_threads=1 and 2 of 5
     end
 end
 
 @testset "the help on threads is right" begin
     text = capture_stdout(show_threading_info)
     takes_limit(f) = any(m -> :max_threads in Base.kwarg_decl(m), methods(f))
-    for f in (gethydro, getgravity, getparticles, getrt, projection, volumerender, clumpfind)
+    for f in (gethydro, getgravity, getparticles, getrt, getvar, projection, volumerender, profile, phase, subregion,
+              shellregion, getmask, filterdata, clumpfind)
         @test occursin(string(nameof(f)), text) && takes_limit(f)
     end
-    for f in (getvar, profile, phase, profile3d, subregion, shellregion, getmask, filterdata)
-        @test occursin(string(nameof(f)), text) && !takes_limit(f)
-    end
+    @test occursin("only profile3d has no such keyword", text) && !takes_limit(profile3d)
 end
 
 # same NaN pattern, and the finite values within `rtol` of each other

@@ -663,7 +663,8 @@ _wprov(weight) = weight isa AbstractVector ? :vector : weight
             edges=nothing, geometry=:none, cumulative=:none, normalize=:none, statistic=nothing,
             xunit=:standard, unit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
             quantiles=[0.16, 0.5, 0.84], mask=[false], parts=0,
-            bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601) -> NamedTuple
+            bootstrap=0, ci=:percentile, confidence_level=0.95, bootstrap_seed=20240601,
+            max_threads=Threads.nthreads()) -> NamedTuple
 
 **1D profile from 3D data.** Bin by `xvar` and reduce `yvar` (or the weight itself) per bin. Any
 `getvar` fields, for hydro / gravity / RT / particle data; the classic use is a radial profile with
@@ -732,8 +733,8 @@ Every result also carries the names and units it was made with (`xvar`, `yvar`, 
 `weight`, `weight_unit`, where `:count` means that `sum` counts rows and `:unknown` that the weights
 were a vector of yours) and the snapshot's `info`, so [`provenance`](@ref) and [`exportdata`](@ref) work on it.
 
-The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. `max_threads`
+is the most threads that this call may use. The result is the same with any number of them, bit for bit.
 """
 function profile(dataobject, xvar::Symbol, yvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins::Int=50, xrange=nothing, scale::Symbol=:linear,
@@ -741,7 +742,8 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
         xunit::Symbol=:standard, unit::Symbol=:standard, weight_unit::Symbol=:standard, center=[:bc],
         range_unit::Symbol=:standard, center_unit=nothing, quantiles=[0.16, 0.5, 0.84], mask=[false], binsize=nothing,
         parts=0,
-        bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
+        bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601,
+        max_threads::Int=Threads.nthreads())
     _check_binning_not_empty(dataobject, "profile")
     xunit, weight_unit = _unit_name(xvar, xunit), _weight_unit(weight, weight_unit)
     if yvar === nothing                                      # the sum is the result, and `unit` its unit
@@ -750,32 +752,34 @@ function profile(dataobject, xvar::Symbol, yvar=nothing;
     cu  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     bsz = _resolve_binsize(binsize, dataobject.info, xvar, xunit, scale)   # physical bin width → xunit scalar (overrides nbins)
-    rows = _chosen_rows(dataobject, mask)
-    quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
-    x = quantity(xvar, xunit)
-    w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
-    weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
-    parts = _parts_per_axis(parts, 3, yvar)
-    parts === nothing || (parts = _parts_of_data(dataobject, parts, rows))
-    if yvar isa AbstractVector || yvar isa Tuple             # multiple value fields in one pass
-        yvars = Symbol.(collect(yvar))
-        units = [_unit_name(yv, unit) for yv in yvars]       # :SI and :cgs are a unit of its own for each field
-        ys = [quantity(yv, u) for (yv, u) in zip(yvars, units)]
-        res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
+    @with_threads max_threads begin
+        rows = _chosen_rows(dataobject, mask)
+        quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
+        x = quantity(xvar, xunit)
+        w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
+        weight_unit = weight isa AbstractVector ? :unknown : weight === :none ? :count : weight_unit
+        parts = _parts_per_axis(parts, 3, yvar)
+        parts === nothing || (parts = _parts_of_data(dataobject, parts, rows))
+        if yvar isa AbstractVector || yvar isa Tuple             # multiple value fields in one pass
+            yvars = Symbol.(collect(yvar))
+            units = [_unit_name(yv, unit) for yv in yvars]       # :SI and :cgs are a unit of its own for each field
+            ys = [quantity(yv, u) for (yv, u) in zip(yvars, units)]
+            res = _profileNd(x, w, ys, yvars, nbins, xrange, scale, quantiles;
+                             edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
+                             binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
+                             xname=xvar, verbose=checkverbose(true))
+            return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvars, xunit=xunit,
+                               unit=allequal(units) ? first(units) : units, source=:data, info=dataobject.info))
+        end
+        yvar === nothing || (unit = _unit_name(yvar, unit))
+        y = yvar === nothing ? nothing : quantity(yvar, unit)
+        res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
                          edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
                          binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
                          xname=xvar, verbose=checkverbose(true))
-        return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvars, xunit=xunit,
-                           unit=allequal(units) ? first(units) : units, source=:data, info=dataobject.info))
+        return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvar, xunit=xunit,
+                           unit=unit, source=:data, info=dataobject.info))
     end
-    yvar === nothing || (unit = _unit_name(yvar, unit))
-    y = yvar === nothing ? nothing : quantity(yvar, unit)
-    res = _profile1d(x, w, y, nbins, xrange, scale, quantiles;
-                     edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
-                     xname=xvar, verbose=checkverbose(true))
-    return merge(res, (weight=_wprov(weight), weight_unit=weight_unit, xvar=xvar, yvar=yvar, xunit=xunit,
-                       unit=unit, source=:data, info=dataobject.info))
 end
 
 # validate the bootstrap request and build a seeded RNG (deterministic), or `nothing` when off.
@@ -792,8 +796,8 @@ _unit_of_map(m::DataMapsType, var::Symbol) = isdefined(m, :maps_unit) ? get(m.ma
 """
     profile(m::DataMapsType, var; xvar=:r, weight=:none, nbins=50, xrange=nothing, scale=:linear,
             edges=nothing, geometry=:none, cumulative=:none, statistic=nothing,
-            xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84], parts=0)
-        -> NamedTuple
+            xunit=:standard, center=nothing, range_unit=:standard, quantiles=[0.16,0.5,0.84], parts=0,
+            max_threads=Threads.nthreads()) -> NamedTuple
 
 **1D profile from a projected 2D map** (a [`projection`](@ref) result). Bin the pixels of `m.maps[var]`
 by `xvar` and reduce per bin with the same statistics as the data method. `xvar` is
@@ -809,6 +813,7 @@ via the map's `scale`). `edges`, `geometry`
 (`:cylindrical` annulus area for a 2-D map), `cumulative` and `statistic` work as in the data method.
 So does `parts`, which divides the image: `parts=4` into 4 x 4 parts, `parts=(4, 2)` into 4 along x and 2
 along y. Neighbouring pixels are not independent either, so `mean_err` is their realistic error and `sem` is not.
+`max_threads` is the most threads to use, as in the data method.
 
 # Returns
 The same per-bin statistic fields as the data [`profile`](@ref) method, plus `var` (the binned map
@@ -820,7 +825,8 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
         edges=nothing, geometry::Symbol=:none, cumulative::Symbol=:none, normalize::Symbol=:none, statistic=nothing,
         xunit::Symbol=:standard, center=nothing, range_unit::Symbol=:standard, center_unit=nothing,
         quantiles=[0.16, 0.5, 0.84], binsize=nothing, parts=0,
-        bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601)
+        bootstrap::Int=0, ci::Symbol=:percentile, confidence_level::Float64=0.95, bootstrap_seed::Int=20240601,
+        max_threads::Int=Threads.nthreads())
     ru  = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     rng = _bootstrap_rng(bootstrap, ci, bootstrap_seed)
     haskey(m.maps, var) || throw(ArgumentError("map has no variable :$var (have $(collect(keys(m.maps))))"))
@@ -854,10 +860,10 @@ function profile(m::DataMapsType, var::Symbol; xvar::Symbol=:r, weight::Union{Sy
     fin = isfinite.(xv) .& isfinite.(yv) .& isfinite.(wv)
     parts = _parts_per_axis(parts, 2, var)
     parts === nothing || (parts = _parts_of_map(A, parts, fin))
-    res = _profile1d(xv[fin], wv[fin], yv[fin], nbins, xrange, scale, quantiles;
-                     edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
-                     binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
-                     xname=xvar, verbose=checkverbose(true))
+    res = @with_threads max_threads _profile1d(xv[fin], wv[fin], yv[fin], nbins, xrange, scale, quantiles;
+        edges=edges, geometry=geometry, cumulative=cumulative, statistic=statistic, normalize=normalize,
+        binsize=bsz, nboot=bootstrap, ci_level=confidence_level, ci_method=ci, rng=rng, parts=parts,
+        xname=xvar, verbose=checkverbose(true))
     # `unit` is the unit of the map, as the data method reports that of its yvar
     return merge(res, (var=var, xvar=xvar, weight=_wprov(weight), xunit=xunit, unit=_unit_of_map(m, var), source=:map,
                        info=m.info))
@@ -867,7 +873,7 @@ end
     phase(dataobject, xvar, yvar [, cvar]; weight=:mass, nbins=(100,100), xrange=nothing,
           yrange=nothing, xscale=:linear, yscale=:linear, xunit=:standard, yunit=:standard,
           cunit=:standard, weight_unit=:standard, center=[:bc], range_unit=:standard,
-          mask=[false], verbose=true) -> NamedTuple
+          mask=[false], verbose=true, max_threads=Threads.nthreads()) -> NamedTuple
 
 **2D phase diagram**: the summed `weight` in bins of (`xvar`, `yvar`) (e.g. a mass-weighted
 density–temperature diagram, `phase(gas, :rho, :T; xscale=:log, yscale=:log)`). With a third field
@@ -906,8 +912,8 @@ A `NamedTuple` with `xedges`, `yedges` (bin edges), `H` (the `nbx × nby` summed
 `range_unit` and `center_unit` are two names for the unit of `center` (`:standard` means
 fractions of the box); when both are given, `center_unit` is used.
 
-The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. `max_threads`
+is the most threads that this call may use. The result is the same with any number of them, bit for bit.
 """
 function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Union{Symbol,AbstractVector}=:mass,
         nbins=(100,100), xrange=nothing, yrange=nothing, xscale::Symbol=:linear, yscale::Symbol=:linear,
@@ -915,7 +921,8 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
         xunit::Symbol=:standard, yunit::Symbol=:standard, cunit::Symbol=:standard,
         center=[:bc], range_unit::Symbol=:standard, center_unit=nothing, mask=[false],
         xbinsize=nothing, ybinsize=nothing, weight_unit::Symbol=:standard,
-        verbose::Bool=true)    # nothing to print, accepted as in the other Mera functions
+        verbose::Bool=true,    # nothing to print, accepted as in the other Mera functions
+        max_threads::Int=Threads.nthreads())
     _check_binning_not_empty(dataobject, "phase")
     cu = center_unit === nothing ? range_unit : center_unit  # `center_unit` is the clearer alias of `range_unit`
     xunit, yunit, weight_unit = _unit_name(xvar, xunit), _unit_name(yvar, yunit), _weight_unit(weight, weight_unit)
@@ -923,18 +930,20 @@ function phase(dataobject, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Uni
     xbsz = _resolve_binsize(xbinsize, dataobject.info, xvar, xunit, xscale)   # physical bin widths → axis units
     ybsz = _resolve_binsize(ybinsize, dataobject.info, yvar, yunit, yscale)
     nbx, nby = nbins isa Tuple ? (nbins[1], nbins[2]) : (nbins, nbins)
-    rows = _chosen_rows(dataobject, mask)
-    quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
-    x, y = quantity(xvar, xunit), quantity(yvar, yunit)
-    w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
-    cv = cvar === nothing ? nothing : quantity(cvar, cunit)
-    res = _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
-                   xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
-                   xbinsize=xbsz, ybinsize=ybsz,
-                   weight=_wprov(weight), weight_unit=weight_unit,
-                   xname=xvar, yname=yvar, verbose=checkverbose(verbose))
-    return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, xunit=xunit, yunit=yunit, cunit=cunit,
-                       source=:data, info=dataobject.info))
+    @with_threads max_threads begin
+        rows = _chosen_rows(dataobject, mask)
+        quantity(name, u) = _binned_values(getvar(dataobject, name, u, center=center, center_unit=cu), rows)
+        x, y = quantity(xvar, xunit), quantity(yvar, yunit)
+        w = _binned_values(_weights(dataobject, weight, length(dataobject.data), weight_unit), rows)
+        cv = cvar === nothing ? nothing : quantity(cvar, cunit)
+        res = _phase2d(x, y, w, cv, nbx, nby, xrange, yrange, xscale, yscale;
+                       xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
+                       xbinsize=xbsz, ybinsize=ybsz,
+                       weight=_wprov(weight), weight_unit=weight_unit,
+                       xname=xvar, yname=yvar, verbose=checkverbose(verbose))
+        return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, xunit=xunit, yunit=yunit, cunit=cunit,
+                           source=:data, info=dataobject.info))
+    end
 end
 
 """
@@ -942,6 +951,7 @@ end
 
 **2D phase diagram from a projected map**: bin two map variables against each other, weighted by
 `:none`/`:area` or another map key, optionally colouring by the weighted mean of a third map `cvar`.
+`max_threads` is the most threads to use, as in the data method.
 
 # Returns
 The same fields as the data [`phase`](@ref) method (`xedges`, `yedges`, `H`, the `cstat` grids when
@@ -953,7 +963,7 @@ does not record.
 function phase(m::DataMapsType, xvar::Symbol, yvar::Symbol, cvar=nothing; weight::Union{Symbol,AbstractVector}=:none,
         nbins=(100,100), xrange=nothing, yrange=nothing, xscale::Symbol=:linear, yscale::Symbol=:linear,
         xedges=nothing, yedges=nothing, normalize::Symbol=:none, cstat=:mean, quantiles=[0.16,0.5,0.84],
-        xbinsize=nothing, ybinsize=nothing)
+        xbinsize=nothing, ybinsize=nothing, max_threads::Int=Threads.nthreads())
     # map-phase axes are map variables in their own units → binsize is a plain scalar (no unit tuple)
     _mapbs(b) = b === nothing ? nothing :
         ((b isa Tuple || b isa AbstractVector) ? throw(ArgumentError("map-phase binsize must be a scalar in the map variable's unit (no (value,:unit) tuple)")) : Float64(b))
@@ -970,12 +980,12 @@ function phase(m::DataMapsType, xvar::Symbol, yvar::Symbol, cvar=nothing; weight
     # `:area` weights pixels equally, exactly like `:none` → H is a pixel count. Any other map key
     # carries the map's own unit, which the map does not record → :unknown rather than a wrong guess.
     wu = (weight === :none || weight === :area) ? :count : :unknown
-    res = _phase2d(x[fin], y[fin], w[fin], cv === nothing ? nothing : cv[fin],
-                   nbx, nby, xrange, yrange, xscale, yscale;
-                   xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
-                   xbinsize=_mapbs(xbinsize), ybinsize=_mapbs(ybinsize),
-                   weight=_wprov(weight), weight_unit=wu,
-                   xname=xvar, yname=yvar, verbose=checkverbose(true))
+    res = @with_threads max_threads _phase2d(x[fin], y[fin], w[fin], cv === nothing ? nothing : cv[fin],
+        nbx, nby, xrange, yrange, xscale, yscale;
+        xedges=xedges, yedges=yedges, normalize=normalize, cstat=cstat, quantiles=quantiles,
+        xbinsize=_mapbs(xbinsize), ybinsize=_mapbs(ybinsize),
+        weight=_wprov(weight), weight_unit=wu,
+        xname=xvar, yname=yvar, verbose=checkverbose(true))
     return merge(res, (xvar=xvar, yvar=yvar, cvar=cvar, source=:map, info=m.info))
 end
 
@@ -1487,7 +1497,7 @@ weights)`) adds per-bin statistics, and `quantiles` sets the levels returned wit
 fractions of the box); when both are given, `center_unit` is used.
 
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+the same with any number of threads, bit for bit.
 """
 function profile3d(dataobject, xvar::Symbol, yvar::Symbol, zvar::Symbol, cvar=nothing;
         weight::Union{Symbol,AbstractVector}=:mass, nbins=(50,50,50),

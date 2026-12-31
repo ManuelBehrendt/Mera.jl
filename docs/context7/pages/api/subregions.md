@@ -27,8 +27,8 @@ symbols shown here (`:sphere`, `:cylinder`, `:cuboid`) keep the whole-or-nothing
 **What the fraction is applied to** below.
 
 Both share their work among all threads of Julia, and the result is the same with any number of threads.
-[Multi-Threading](../multi-threading/multi-threading_intro.md) says how to start Julia with more, also in
-a notebook.
+`max_threads=N` limits a single call. [Multi-Threading](../multi-threading/multi-threading_intro.md) says
+how to start Julia with more, also in a notebook.
 
 ### What the fraction is applied to
 
@@ -252,7 +252,7 @@ How the inside-fraction of a boundary cell is found depends on the shape:
 | `sphere`, `sphericalshell` | columns through the cell, each with its exact length inside the sphere | about 10⁻⁵ for a radius of 10 cells, 10⁻⁶ at 40 cells; ~1 % for a sphere of a quarter cell |
 | tilted `cylinder`, `cylindricalshell` | columns along the grid axis closest to the cylinder axis, each cut exactly by the mantle and the caps | a few 10⁻⁴ or better |
 | `!A` | one minus the fraction of `A` | as `A` |
-| `A ∩ B`, `A ∪ B`, `A \ B` | inclusion and exclusion; in cells that both boundaries cut, `nsub^3` points tell which share of the smaller part lies in the other one | about 10⁻⁵ for regions of many cells, a few 10⁻³ for those of a few cells or thinner than one. The parts always add up: `A∩B` and `A\B` give `A`, `A` and `!A` give the whole box |
+| `A ∩ B`, `A ∪ B`, `A \ B` | inclusion and exclusion; in cells that both boundaries cut, `nsub^3` points tell which share of the smaller part lies in the other one | about 10⁻⁵ for regions of many cells, a few 10⁻³ for those of a few cells or thinner than one, see [Joined regions](#Joined-regions) |
 
 A cell is taken as fully inside or outside from its nearest and farthest point, not from its
 corners, so a region smaller or thinner than one cell is still found. Splitting is much more
@@ -264,6 +264,40 @@ error is orders of magnitude smaller and falls smoothly as the cells shrink:
 of columns per axis for spheres and tilted cylinders (twice `nsub`). Only boundary cells cost more than an O(1)
 test. The figure is made by `docs/make_region_figures.jl`; `test/55_region_algebra_tests.jl` checks
 the volumes against the analytic values.
+
+### Joined regions
+
+The parts add up. For any two regions, and on cells of any size, these rules hold to rounding, about
+10⁻¹⁵ of the volume:
+
+```math
+|A \cup B| + |A \cap B| = |A| + |B| \qquad\qquad |A \setminus B| + |A \cap B| = |A|
+```
+
+A region and its complement `!A` give the whole box. The reason is that `∪`, `∩` and `\` take the same number
+for the part of a cell that lies in both regions. So the rules say nothing about how good this number is.
+That was measured with exact formulas, for two balls, two boxes, a ball cut by a plane and half a cylinder
+at 300 random places each. The volume of `A ∩ B` is off by:
+
+| width of the shapes | typical error | largest error |
+|---|---|---|
+| 1 cell | 1 to 4 % | 23 % |
+| 2 cells | 0.4 to 0.9 % | 5 % |
+| 4 cells | 0.1 to 0.3 % | 1 % |
+| 8 cells | 0.02 to 0.06 % | 0.8 % |
+| 16 cells | 0.004 to 0.014 % | 0.06 % |
+
+The largest errors belong to pairs that hardly overlap. `nsub=16` instead of 8 mostly makes the errors 2 to 4
+times smaller, at 8 times the work in the cells that both edges cut.
+
+In three cases the rules hold less exactly, up to about 0.03 of a cell in each cell that both edges cut. For a
+region much smaller than a cell this can be all of it:
+
+- `A ∩ !B` is the same region as `A \ B`, but it is counted with other points. Write `A \ B` where the
+  parts have to add up.
+- With `refine` or `refine_to` the pieces of a cell are counted again.
+- The gas cells of a moving mesh are taken as balls, and a ball counts as full when the cube around it
+  does. So now and then `A ∪ B` is too large by up to 0.01 of a cell.
 
 ### Projections of split regions
 

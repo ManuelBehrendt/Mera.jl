@@ -119,16 +119,21 @@ Everything later on this page is one of these:
 | `gethydro`    | Parallel across files/levels with dynamic load balancing; final table creation parallel by column | `Threads.nthreads()`   | ✓             |
 | `getgravity`, `getrt` | Same strategy as `gethydro`                      | `Threads.nthreads()`   | ✓             |
 | `getparticles`| Same strategy as `gethydro`                               | `Threads.nthreads()`   | ✓             |
-| `getvar`      | The rows are split; a thread computes all quantities of the call for its part of the rows | `Threads.nthreads()` | ✗ |
+| `getvar`      | The rows are split; a thread computes all quantities of the call for its part of the rows | `Threads.nthreads()` | ✓ |
 | `projection` (cells) | The quantities as in `getvar`, then one task per variable (bounded by available/max_threads); dynamic queueing if variables > threads | `Threads.nthreads()`   | ✓             |
 | `projection` (particles) | Threaded *inside* one map: `:voronoi` splits the pixels, the deposition schemes split the particles | `Threads.nthreads()`   | ✓             |
-| `profile`, `phase`, `profile3d`, and `velocitydispersion` and `profiletimeseries`, which call `profile` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✗             |
-| `subregion`, `shellregion`, `getmask` with a region | The rows are split to test them, to refine the cells at the edge, and to copy the chosen ones | `Threads.nthreads()` | ✗             |
-| `filterdata` | The chosen rows are copied on all threads; one thread tests the condition | `Threads.nthreads()` | ✗             |
+| `profile`, `phase`, and `profiletimeseries`, which calls `profile` | The rows are split to find their bins, then the bins to compute their statistics | `Threads.nthreads()`   | ✓             |
+| `profile3d`, and `velocitydispersion`, which calls `profile` | As `profile` | `Threads.nthreads()`   | ✗             |
+| `subregion`, `shellregion`, `getmask` with a region | The rows are split to test them, to refine the cells at the edge, and to copy the chosen ones | `Threads.nthreads()` | ✓             |
+| `filterdata`, `getmask` with a condition | The quantity as in `getvar`, one thread tests the condition, then the chosen rows are copied on all threads | `Threads.nthreads()` | ✓             |
 | `export_vtk` (cells) | Only the corners of the cells; the file is written on one thread | `Threads.nthreads()`   | ✗             |
 
 `volumerender`, `clumpfind`, `batch_convert_mera` and the RAMSES writer (`writeramses`, `repartition`)
 use threads as well.
+
+`max_threads` limits one call and all that it does: with `projection(gas, :T; max_threads=2)` or
+`profile(gas, :r_sphere, :T; max_threads=2)` the quantities are computed on two threads as well. `getvar`,
+`profile`, `phase` and the selections take it from Mera 1.17 on.
 
 ### What to expect from more threads
 
@@ -303,8 +308,9 @@ end
 proj = projection(gas, [:sd, :T, :vx, :vy])
 ```
 
-`profile`, `phase`, `subregion` and the others without `max_threads` need no budget: they do not read
-files, and inside your loop they share the threads that Julia has.
+`getvar`, `profile`, `phase`, `subregion`, `filterdata` and the other selections need no budget: they do not
+read files, and inside your loop they share the threads that Julia has. If you want a call to stay on the
+thread of your loop, give it `max_threads=1` as well. The result is the same.
 
 ### For reading many snapshots: threads or processes
 

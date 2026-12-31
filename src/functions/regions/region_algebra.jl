@@ -133,12 +133,20 @@ Cuboid(; xrange, yrange, zrange, center=[:bc], range_unit::Symbol=:kpc) =
 # type for anyone who wants to dispatch on it.
 """    sphere(radius; center=[:bc], range_unit=:kpc)
 
-A ball of `radius` (in `range_unit`) about `center`. Returns a [`Mera.Sphere`](@ref)."""
+A ball of `radius` about `center`. Returns a [`Mera.Sphere`](@ref).
+
+`range_unit` is the unit of the radius and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both: `sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
+"""
 sphere(radius::Real; kwargs...) = Sphere(radius; kwargs...)
 
 """    sphericalshell(r_in, r_out; center=[:bc], range_unit=:kpc)
 
-The shell `r_in ≤ |r| ≤ r_out` (in `range_unit`) about `center`.
+The shell `r_in ≤ |r| ≤ r_out` about `center`.
+
+`range_unit` is the unit of the radii and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both:
+`sphericalshell(5, 10; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -148,6 +156,10 @@ sphericalshell(r_in::Real, r_out::Real; kwargs...) = SphericalShell(r_in, r_out;
 
 A cylinder of cylindrical `radius` spanning `±height` along `axis` (`height` is the half-height).
 
+`range_unit` is the unit of the radius, the height and `center`. `:standard` means fractions of the box here, but code
+length in [`center_of_mass`](@ref), so name the unit in both:
+`cylinder(5, 1; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
+
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
 cylinder(radius::Real, height::Real; kwargs...) = Cylinder(radius, height; kwargs...)
@@ -155,6 +167,10 @@ cylinder(radius::Real, height::Real; kwargs...) = Cylinder(radius, height; kwarg
 """    cylindricalshell(r_in, r_out, height; axis=[0,0,1], center=[:bc], range_unit=:kpc)
 
 A cylindrical shell `r_in ≤ r_cyl ≤ r_out` of half-height `height` along `axis`.
+
+`range_unit` is the unit of the radii, the height and `center`. `:standard` means fractions of the box here, but code
+length in [`center_of_mass`](@ref), so name the unit in both:
+`cylindricalshell(5, 10, 1; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -164,6 +180,10 @@ cylindricalshell(r_in::Real, r_out::Real, height::Real; kwargs...) =
 """    cuboid(; xrange, yrange, zrange, center=[:bc], range_unit=:kpc)
 
 An axis-aligned box; `xrange`/`yrange`/`zrange` are `[lo, hi]` offsets from `center`.
+
+`range_unit` is the unit of the ranges and of `center`. `:standard` means fractions of the box here, but code length in
+[`center_of_mass`](@ref), so name the unit in both:
+`cuboid(xrange=[-5, 5], yrange=[-5, 5], zrange=[-1, 1], center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 Returns a region value, for [`subregion`](@ref) and the region operators `∩`, `∪`, `\\` and `!`.
 """
@@ -656,7 +676,7 @@ end
 
 """
     subregion(data, region; split=true, inverse=false, nsub=8, refine=0, refine_to=nothing,
-              verbose=true) -> same type as data
+              verbose=true, max_threads=Threads.nthreads()) -> same type as data
 
 Select the part of `data` inside a region, counting cells cut by the boundary by the part that
 lies inside. This is the recommended form.
@@ -670,7 +690,9 @@ gravity, RT, particle, clump and sink data.
 
 # Arguments
 - `data`: the object to select from, or an earlier selection; fractions of repeated cuts multiply.
-- `region`: the region, e.g. `sphere(10; center=[:bc], range_unit=:kpc)`.
+- `region`: the region, e.g. `sphere(10; center=[:bc], range_unit=:kpc)`. In a region `range_unit=:standard` means
+  fractions of the box, but in [`center_of_mass`](@ref) `:standard` means code length. So name the unit in both:
+  `sphere(5; center=center_of_mass(gas, :kpc), range_unit=:kpc)`.
 
 # Keywords
 - `split::Bool = true`: store the fraction inside for cells on the boundary. `false` keeps a cell
@@ -683,12 +705,13 @@ gravity, RT, particle, clump and sink data.
   a cylinder or ring along a box axis, are computed exactly.
 - `refine::Int = 0`: cell data only. Subdivide the boundary cells, as an octree, up to this many
   levels, so the boundary is placed to `cellsize/2^refine` and maps of the selection have sharper
-  edges. Totals do not change. The cost grows with the boundary area, at most ``8^{refine}`` per
-  boundary cell; 2 or 3 is usually enough.
+  edges. Totals stay the same within the accuracy of the fractions. The cost grows with the boundary
+  area, at most ``8^{refine}`` per boundary cell; 2 or 3 is usually enough.
 - `refine_to = [length, unit]`: subdivide each boundary cell until its children are no larger
   than this, e.g. the `pxsize` of a later map. Not together with `refine`. When the cells would not
   fit into the memory, either keyword is an error before any work.
 - `verbose::Bool = true`: print what is selected.
+- `max_threads::Int = Threads.nthreads()`: the most threads to use.
 
 # Returns
 An object of the same type as `data`, holding only the selected rows; cell data with `split=true`
@@ -698,8 +721,11 @@ On a 10 kpc sphere the split volume is off by -3·10⁻⁶ %, the centre test by
 fixed sign, and whole cells by +12 %. For small regions the centre test is off by several per
 cent; the table is on the Computation Reference page.
 
+Joined regions add up to rounding, on cells of any size: `a ∪ b` and `a ∩ b` together hold what `a` and `b`
+hold, `a \\ b` and `a ∩ b` together hold `a`.
+
 The work is shared by all threads of Julia, and [`show_threading_info`](@ref) says how to get more of them. The result is
-the same with one thread and with many, bit for bit.
+the same with any number of threads, bit for bit.
 
 # Examples
 ```julia
@@ -709,7 +735,7 @@ julia> msum(s, :Msol)                                         # the mass inside 
 
 julia> disc = cylinder(15, 2; center=[:bc], range_unit=:kpc);
 
-julia> ring = subregion(gas, disc ∩ !sphere(5; center=[:bc], range_unit=:kpc));
+julia> ring = subregion(gas, disc \\ sphere(5; center=[:bc], range_unit=:kpc));
 
 julia> stars = subregion(part, sphere(10; center=[:bc], range_unit=:kpc));
 ```
@@ -718,8 +744,12 @@ See also [`shellregion`](@ref), [`msum`](@ref), [`getmask`](@ref), [`filterdata`
 """
 function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
                    inverse::Bool=false, nsub::Int=8, refine::Int=0,
-                   refine_to::Union{Nothing,Real,AbstractVector}=nothing, verbose::Bool=true)
-    verbose = checkverbose(verbose)
+                   refine_to::Union{Nothing,Real,AbstractVector}=nothing, verbose::Bool=true,
+                   max_threads::Int=Threads.nthreads())
+    return @with_threads max_threads _cells_inside(obj, region; split, inverse, nsub, refine, refine_to,
+                                                   verbose=checkverbose(verbose))
+end
+function _cells_inside(obj, region; split::Bool, inverse::Bool, nsub::Int, refine::Int, refine_to, verbose::Bool)
     refine > 0 && refine_to !== nothing &&
         error("subregion: give either `refine` (fixed depth) or `refine_to` (target size), not both.")
     # target child size in the normalised [0,1] frame (same frame as cellsize = 1/2^level)
@@ -790,10 +820,14 @@ function subregion(obj::_CellData, region::AbstractRegion; split::Bool=true,
 end
 
 function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
-                   inverse::Bool=false, nsub::Int=8, verbose::Bool=true)
+                   inverse::Bool=false, nsub::Int=8, verbose::Bool=true, max_threads::Int=Threads.nthreads())
     verbose = checkverbose(verbose)
-    split || return _points_inside(obj, region, "particles"; inverse, verbose)
+    split && return @with_threads max_threads _balls_inside(obj, region; inverse, nsub, verbose)
+    return @with_threads max_threads _points_inside(obj, region, "particles"; inverse, verbose)
+end
 
+# the gas cells of a moving mesh, each taken as a ball of its volume
+function _balls_inside(obj, region; inverse::Bool, nsub::Int, verbose::Bool)
     # `split` needs a cell size: only gas cells carry :volume. Point particles (DM, stars) have no
     # extent, so the in/out test on their position is already exact and split is meaningless.
     cols = IndexedTables.columns(obj.data)
@@ -816,10 +850,12 @@ function subregion(obj::PartDataType, region::AbstractRegion; split::Bool=false,
 end
 
 # clumps lie at their peak
-subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
-    _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
-subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true) =
-    _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
+subregion(obj::ClumpDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true,
+          max_threads::Int=Threads.nthreads()) =
+    @with_threads max_threads _points_inside(obj, region, "clumps"; inverse, verbose=checkverbose(verbose))
+subregion(obj::SinkDataType, region::AbstractRegion; inverse::Bool=false, verbose::Bool=true,
+          max_threads::Int=Threads.nthreads()) =
+    @with_threads max_threads _points_inside(obj, region, "sinks"; inverse, verbose=checkverbose(verbose))
 
 # points have no extent, they are inside or outside
 function _points_inside(obj, region, what::AbstractString; inverse::Bool, verbose::Bool)
