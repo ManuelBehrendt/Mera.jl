@@ -205,8 +205,9 @@ Memory used: 484.425 KB
 ## 6. Multithreading, measured
 
 Start Julia with threads (`julia -t 8` or `JULIA_NUM_THREADS=8`) and Mera's heavy paths
-(reading, quantities, maps, profiles, selections) use them automatically. The readers and `projection` take
-`max_threads=` to throttle a single call. Three rules of thumb:
+(reading, quantities, maps, profiles, selections) use them automatically. `max_threads=` throttles a
+single call: in the readers and `projection`, and from Mera 1.17 on also in `getvar`, `profile`,
+`phase` and the selections. Three rules of thumb:
 
 - results **do not depend on the thread count**. Most are the same to the last digit; off-axis maps,
   maps of particles and volume renderings differ only by rounding

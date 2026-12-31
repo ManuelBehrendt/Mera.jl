@@ -300,6 +300,20 @@ four = projection(gas, :sd, :g_cm2; pxsize=[0.005, :cm], max_threads=4)
 one.maps[:sd] == four.maps[:sd]   # true
 ```
 
+So are quantities, profiles, regions and filters. This check needs a run with more cells, because
+Mera uses one thread for a small table:
+
+```julia
+many    = gethydro(getinfo(2, download_testdata("sinks3d")))   # 262 144 cells of gas that falls inwards
+region  = sphere(0.3; center=[:bc], range_unit=:standard)      # 0.3 of the box, around its centre
+fast    = Below(:vr_sphere, -0.1; unit=:km_s)
+same(f) = isequal(f(1), f(4))                                  # with one thread and with four
+same(n -> getvar(many, [:T, :vr_sphere]; center=[:bc], max_threads=n)) &&
+    same(n -> profile(many, :r_sphere, :rho; center=[:bc], max_threads=n).mean) &&
+    same(n -> subregion(many, region; max_threads=n).data) &&
+    same(n -> filterdata(many, fast; center=[:bc], max_threads=n).data)   # true
+```
+
 Test [56](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/56_filterdata_tests.jl) checks
 the selections. Test
 [90](https://github.com/ManuelBehrendt/Mera.jl/blob/master/test/90_thread_reproducibility_tests.jl)
