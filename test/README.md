@@ -96,6 +96,10 @@ Key files:
 | `30_doc_codeblocks.jl` | the `julia` blocks in `docs/src`: syntax, Mera's functions and keywords, the `using` lines they need |
 | `111_shown_text_tests.jl` | names, formulas and tables in the pages and help texts are shown as they are written |
 | `112_table_tests.jl` | the table behind `gas.data` gives what the package IndexedTables gave, on the screen and in files too |
+| `113_loaddata_vars_tests.jl` | a Mera file read with `vars` gives what the RAMSES readers give with the same `vars` |
+| `114_binning_tests.jl` | `profile`, `phase` and `profile3d` give the same bits as a plain search and sum, bin by bin |
+| `90_thread_reproducibility_tests.jl`, `115_getvar_threads_tests.jl`, `117_max_threads_tests.jl` | a result does not depend on the number of threads (off-axis, particle and volume maps to rounding), and no call uses more than `max_threads` |
+| `116_error_from_parts_tests.jl` | `mean_err` of `profile(...; parts=2)` against made-up data with a known error |
 | `78_download_testdata_tests.jl` | the fixture fetcher: catalogue, on-disk layout, already-present short-circuit |
 | `22_types_tests.jl`, `69_config_tests.jl`, `65_io_coverage_tests.jl` | type system, config resolution, IO layer |
 
@@ -146,6 +150,7 @@ RAMSES's own test configurations checked against the developers' published refer
 |---|---|
 | `76_public_fixtures_tests.jl` | every public fixture against its oracle; the RAMSES reference solutions; baseline regression |
 | `77_sinks_tests.jl` | the sink reader, data-free (a hand-written catalogue IS the oracle) |
+| `93_checking_claims_tests.jl` | every code block of [Checking Mera's Claims](../docs/src/checking_claims.md) runs on the public simulations, and every check there is true |
 
 ### Tier 3, optional extras
 
