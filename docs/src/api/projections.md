@@ -137,8 +137,8 @@ projection(dataobject::PartDataType, vars::Array{Symbol,1}, unit::Symbol)
   real mass map: `projection(part, :mass, :Msol; mode=:sum)`. The default `:standard` returns
   the mass-weighted mean particle mass, because a particle has no volume to make `:mass`
   extensive.
-- `parttypes=[:stars]` or `[:dm]` selects a family, and it sets the camera too, so
-  `parttypes=[:dm], direction=:faceon` orients on the dark matter alone
+- `parttypes=[:stars]` or `[:dm]` selects a family, `[:stars, :dm]` both of them and nothing else. The
+  choice sets the camera too, so `parttypes=[:dm], direction=:faceon` orients on the dark matter alone
 
 **Common variables**: `:mass`, `:age`, `:sd`, `:v`, `:birth`, `:metal`, `:id`, `:family`, and
 off-axis `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:npart`

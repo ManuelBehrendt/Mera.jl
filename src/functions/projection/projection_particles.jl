@@ -483,27 +483,14 @@ end
     return true
 end
 
-# Convert `parttypes` (e.g. [:stars], [:dm]) into a boolean particle selection that is combined with the
-# `mask` of the call, for views along a box axis and off-axis. Family-aware:
-# the star and DM :family values come from `_family_codes`; legacy outputs fall back to :birth (≠0 ⇒ star,
-# ==0 ⇒ DM). Returns `nothing` for [:all] or [:stars,:dm] (no filtering). Errors loudly on an
-# unsupported request rather than silently projecting all particles.
+# The particles of all types in `parttypes` (e.g. [:stars, :dm]) as a mask, which is combined with the `mask`
+# of the call, for views along a box axis and off-axis. `getparticlemask` knows the types and gives an
+# error for any other name. `nothing` means every particle.
 function _parttype_select(dataobject::PartDataType, parttypes::Array{Symbol,1})
-    (isempty(parttypes) || in(:all, parttypes)) && return nothing
-    want_star = in(:stars, parttypes); want_dm = in(:dm, parttypes)
-    (want_star || want_dm) || throw(ArgumentError("projection parttypes=$(parttypes) unsupported; use [:all], [:stars], or [:dm]."))
-    (want_star && want_dm) && return nothing
-    cols = colnames(dataobject.data)
-    if in(:family, cols)
-        fam = select(dataobject.data, :family)
-        fc = _family_codes(dataobject.info)    # the codes' own numbers, not RAMSES's 1 and 2
-        return in.(fam, Ref(want_star ? fc.stars : fc.dm))
-    elseif in(:birth, cols)
-        b = select(dataobject.data, :birth)
-        return want_star ? (b .!= 0) : (b .== 0)
-    else
-        throw(ArgumentError("projection parttypes=$(parttypes) needs a :family or :birth column to separate stars from DM; this dataset has neither."))
-    end
+    (isempty(parttypes) || :all in parttypes) && return nothing
+    # without families (the old format of RAMSES) every particle is a star or dark matter
+    :family in colnames(dataobject.data) || !issetequal(parttypes, (:stars, :dm)) || return nothing
+    return reduce(.|, getparticlemask(dataobject, type; verbose=false) for type in parttypes)
 end
 
 
@@ -546,8 +533,9 @@ the output, with these differences:
   `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region.
   Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with
   `thickness` has the same depth everywhere.
-- `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the
-  orientation of `:faceon`/`:edgeon`.
+- `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, `[:stars, :dm]` both of them and nothing
+  else (no gas, tracers or clouds of sinks). The names are those of [`getparticlemask`](@ref). The
+  choice also sets the orientation of `:faceon`/`:edgeon`.
 - `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about
   `center` (without one, about the middle of the box or of the ranges), moved along the line of
   sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no
@@ -755,7 +743,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     data_centerm = Mera.prepdatacenter(dataobject.info, center, range_unit, data_center, data_center_unit)
 
     # `parttypes` (stars or dark matter) becomes a mask, combined with the one the user gave
-    ptsel = _parttype_select(dataobject, parttypes)
+    ptsel = @with_threads max_threads _parttype_select(dataobject, parttypes)
     if ptsel !== nothing
         if length(mask) > 1
             length(mask) == length(ptsel) || error("[Mera] ", now(), " : array-mask length: $(length(mask)) does not match with data-table length: $(length(ptsel))")

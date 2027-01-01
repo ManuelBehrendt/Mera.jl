@@ -2640,11 +2640,11 @@ getparticlemask(dataobject::PartDataType, select; verbose=true) -> Vector{Bool}
 
 Boolean mask selecting a subset of particles, for use as the `mask=` argument of [`profile`](@ref), [`phase`](@ref) (and `projection`, `getvar`, …). `select` may be
 
-  * a **named type**: `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`), `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (gas tracer, family 0);
+  * a **named type**: `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`), `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (family 0, in RAMSES the gas tracers);
   * a **family code** `Int`, or a vector of codes (matched against the RAMSES `:family` column);
   * a **`NamedTuple`** combining `family` and/or `tag`, e.g. `(family=2,)`, `(tag=3,)`, `(family=2, tag=1)`.
 
-On the **new** RAMSES particle format the `:family`/`:tag` columns are used (DM=1, star=2, cloud=3, debris=4, other=5, tracers ≤ 0). `:stars` and `:dm` follow the family numbers of the code that wrote the data, so they also work for a reader that numbers its families differently; the other names are RAMSES families and raise an error there. On the **legacy** format (no `:family` column) only `:stars` (`birth ≠ 0`) and `:dm` (`birth == 0`) are available via the `:birth` field; other selections raise an error. The required column must be among the loaded particle variables.
+On the **new** RAMSES particle format the `:family`/`:tag` columns are used (DM=1, star=2, cloud=3, debris=4, other=5, tracers ≤ 0). `:stars` and `:dm` follow the family numbers of the code that wrote the data, so they also work for a reader that numbers its families differently; `:clouds`, `:debris`, `:other` and `:tracer` are RAMSES families and raise an error there. On the **legacy** format (no `:family` column) only `:stars` (`birth ≠ 0`) and `:dm` (`birth == 0`) are available via the `:birth` field; other selections raise an error. The required column must be among the loaded particle variables.
 
 ```julia
 parts = getparticles(getinfo(1, "spiral_ugrid"))
@@ -4908,6 +4908,8 @@ View keywords are those of the off-axis [`projection`](@ref): `direction`, `los`
 
 The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opacity`, `opacity_gamma`, `iso`, `iso_width`, `iso_alpha`, `exposure`, `tone`, `tau_unit_length`, `tau_target` and `background` are those of [`volumelook`](@ref); with `look=` they are not used. `supersample=:auto` renders at up to four times finer pixels where cells are smaller than a pixel and averages them back, within about 1.5 GB of memory; an integer sets the factor.
 
+`interpolate=true` (off by default) draws a smooth field in place of one flat colour for each cell, so that large cells do not show as squares. A corner of a cell gets the mean of the cells of its level that touch it, and inside the cell the value follows its eight corners. Small steps remain where the level changes and at the edge of the box. It needs `lmax` of 19 or less.
+
 This is an illustration, not a measurement: the colours and opacity are choices. For physical maps, such as a surface density or an optical depth, use [`projection`](@ref). Mera's hints about velocity frames and centres are silenced while a picture is made, since they are about physics rather than about drawing; call [`getvar`](@ref) yourself to see them.
 
 ### `volumelook`
@@ -5192,7 +5194,7 @@ The keywords of the grid method above apply, for the map grid, the region, the v
   * `sph_neighbours::Int = 32`: how many neighbours set the length of particles that carry none.
   * `mode::Symbol = :standard`: the weighted mean per pixel; `:sum` adds up the particles, so `projection(part, :mass, :Msol; mode=:sum)` is a mass map (not with `:voronoi`).
   * `:rho` of particles that carry no density is `:sd` divided by the depth of the region, which `zrange`, `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region. Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with `thickness` has the same depth everywhere.
-  * `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the orientation of `:faceon`/`:edgeon`.
+  * `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, `[:stars, :dm]` both of them and nothing else (no gas, tracers or clouds of sinks). The names are those of [`getparticlemask`](@ref). The choice also sets the orientation of `:faceon`/`:edgeon`.
   * `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about `center` (without one, about the middle of the box or of the ranges), moved along the line of sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no `depth`, `split`, `refine` or `nmax`.
   * `ref_time = info.time`: the time from which stellar ages are counted, in code units.
 

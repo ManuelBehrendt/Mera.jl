@@ -981,10 +981,16 @@ end
             @test getparticlemask(p, :stars, verbose=false) == (fam .== 4)
             @test getparticlemask(p, :dm, verbose=false) == in.(fam, Ref([1, 2, 3]))
             @test_throws ArgumentError getparticlemask(p, :debris, verbose=false)   # RAMSES's family 4
+            @test_throws ArgumentError getparticlemask(p, :tracer, verbose=false)   # family 0 is the gas here
+            @test getparticlemask(p, :gas, verbose=false) == (fam .== 0)
             sd(pt) = sum(projection(p, :sd; parttypes=pt, res=4, verbose=false,
                                     show_progress=false).maps[:sd])
             @test sd([:stars]) / sd([:all]) ≈ 24 / 63
             @test sd([:dm]) / sd([:all]) ≈ 7 / 63
+            @test sd([:stars, :dm]) / sd([:all]) ≈ 31 / 63                         # without the gas
+            @test sd([:dm, :gas]) / sd([:all]) ≈ 39 / 63
+            @test sd([:all, :dm]) == sd([:all])
+            @test_throws ArgumentError sd([:stars, :bogus])
             # every way to name the quantity takes the choice
             stars = (parttypes=[:stars], res=4, verbose=false, show_progress=false)
             maps = [projection(p, :sd; stars...), projection(p, :sd, :standard; stars...), projection(p, [:sd]; stars...),

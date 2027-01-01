@@ -668,14 +668,14 @@ Boolean mask selecting a subset of particles, for use as the `mask=` argument of
 [`phase`](@ref) (and `projection`, `getvar`, …). `select` may be
 
 * a **named type**: `:all`, `:dm` (`:dark_matter`), `:stars` (`:star`), `:clouds` (`:sink`),
-  `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (gas tracer, family 0);
+  `:debris`, `:other`, `:tracer` (family ≤ 0), `:gas` (family 0, in RAMSES the gas tracers);
 * a **family code** `Int`, or a vector of codes (matched against the RAMSES `:family` column);
 * a **`NamedTuple`** combining `family` and/or `tag`, e.g. `(family=2,)`, `(tag=3,)`, `(family=2, tag=1)`.
 
 On the **new** RAMSES particle format the `:family`/`:tag` columns are used (DM=1, star=2, cloud=3,
 debris=4, other=5, tracers ≤ 0). `:stars` and `:dm` follow the family numbers of the code that
-wrote the data, so they also work for a reader that numbers its families differently; the other
-names are RAMSES families and raise an error there. On the **legacy** format (no `:family` column) only `:stars`
+wrote the data, so they also work for a reader that numbers its families differently; `:clouds`, `:debris`,
+`:other` and `:tracer` are RAMSES families and raise an error there. On the **legacy** format (no `:family` column) only `:stars`
 (`birth ≠ 0`) and `:dm` (`birth == 0`) are available via the `:birth` field; other selections raise
 an error. The required column must be among the loaded particle variables.
 
@@ -712,22 +712,20 @@ function getparticlemask(dataobject::PartDataType, select; verbose::Bool=true)
     elseif select isa Symbol
         if havefam
             fam = getvar(dataobject, :family)
-            if select in (:tracer, :tracers)
-                result = fam .<= 0
-            elseif select === :gas
+            if select === :gas
                 result = fam .== 0
             elseif select in (:stars, :star)
                 result = in.(fam, Ref(_family_codes(dataobject.info).stars))
             elseif select in (:dm, :dark_matter, :darkmatter)
                 result = in.(fam, Ref(_family_codes(dataobject.info).dm))
-            elseif haskey(_RAMSES_PARTICLE_FAMILY, select)
-                # clouds, debris and other are RAMSES's own families; another code numbers its
+            elseif select in (:tracer, :tracers) || haskey(_RAMSES_PARTICLE_FAMILY, select)
+                # tracers, clouds, debris and other are RAMSES's own families; another code numbers its
                 # families differently, so the RAMSES number would pick the wrong particles
                 code = string(dataobject.info.simcode)
                 (code == "RAMSES" || !haskey(_FAMILY_CODES, code)) || throw(ArgumentError(
                     ":$select is a RAMSES particle family. On $code data select by number, " *
                     "e.g. getparticlemask(part, (family=4,))."))
-                result = fam .== _RAMSES_PARTICLE_FAMILY[select]
+                result = select in (:tracer, :tracers) ? fam .<= 0 : fam .== _RAMSES_PARTICLE_FAMILY[select]
             else
                 throw(ArgumentError("unknown particle type :$select (try :dm, :stars, :clouds, :debris, :other, :tracer, :gas, :all)"))
             end
