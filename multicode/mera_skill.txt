@@ -462,8 +462,8 @@ differ only at round-off.
   the ionised-fraction or `|B|` map of an RT or MHD run) and renders them as text or to a file.
 - (1.10) `projection(part, :sd; weighting=:sph)` smooths any particles, also those without a stored
   smoothing length (RAMSES stars and dark matter), from their nearest neighbours.
-  (1.12) The particle default is `weighting=:auto`: `:sph` for gas with an `:hsml` or `:volume` column,
-  `:mass` (point deposit) for all other particles. `sph_kernel` (`:cubic`, `:quintic`, `:wendland2/4/6`,
+  (1.12) The particle default is `weighting=:auto`: `:sph` if gas with an `:hsml` or `:volume` is on the map,
+  `:mass` (point deposit) for a map of other particles alone. `sph_kernel` (`:cubic`, `:quintic`, `:wendland2/4/6`,
   or your own `SPHKernel` subtype with a `kernel_shape` method), `sph_scale` (multiplies every
   smoothing length) and `sph_neighbours` (default 32) tune `:sph`, which deposits the column
   through each kernel along the line of sight.
@@ -558,7 +558,7 @@ the same columns, units and cell convention, so every function and every tutoria
    `setcomposition!(info; X_frac=..., mu=...)`.
 4. **GADGET, GIZMO and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
    `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
-   (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower than `:sph`, more for large maps).
+   (`weighting=:auto` picks `:sph`, but not for a map of stars or dark matter alone), `weighting=:voronoi` gives sharp cells (about 10x slower than `:sph`, more for large maps).
    `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs,
    and `getparticles(info; halo=0)` one FoF group (not for GIZMO, whose particles are not sorted).
    A run without a box (`BoxSize = 0`) sits in a cube around its origin: `[:bc]` is that origin and
