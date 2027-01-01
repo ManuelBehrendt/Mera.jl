@@ -32,11 +32,12 @@ end
 
 # write a GADGET HDF5 with gas (PartType0: Density/InternalEnergy/ElectronAbundance) + DM, and
 # base CGS units in the Header, exercises the AREPO/TNG gas-cell path (Phase 1a).
-function _write_gadget_gas(fn)
+# `stars`: masses of star particles to add.
+function _write_gadget_gas(fn; stars=Float32[])
     h5open(fn, "w") do f
         hg = create_group(f, "Header")
         attributes(hg)["BoxSize"] = 100.0
-        attributes(hg)["NumPart_Total"] = UInt32[3, 2, 0, 0, 0, 0]      # 3 gas + 2 DM
+        attributes(hg)["NumPart_Total"] = UInt32[3, 2, 0, 0, length(stars), 0]      # 3 gas + 2 DM
         attributes(hg)["MassTable"] = [0.0, 2.0, 0.0, 0.0, 0.0, 0.0]    # DM mass 2.0
         attributes(hg)["Time"] = 1.0                                    # h defaults to 1 (no a/h folding here)
         attributes(hg)["UnitLength_in_cm"] = 3.085678e21               # kpc: reader auto-reads these
@@ -54,11 +55,38 @@ function _write_gadget_gas(fn)
         g1["Coordinates"] = Float32[20 80; 20 80; 20 80]
         g1["Velocities"]  = Float32[0 0; 0 0; 0 0]
         g1["ParticleIDs"] = UInt32[4, 5]
+        isempty(stars) && return
+        g4 = create_group(f, "PartType4"); n = length(stars)
+        g4["Coordinates"] = fill(30f0, 3, n)
+        g4["Velocities"]  = zeros(Float32, 3, n)
+        g4["Masses"]      = stars
+        g4["ParticleIDs"] = UInt32.(5 .+ (1:n))
     end
 end
 
 @testset verbose=true "GADGET reader (HDF5 particles, data-free contract)" begin
     dir = mktempdir()
+
+    @testset "a map shows the particle types that were asked for" begin
+        snap = mktempdir(); _write_gadget_gas(joinpath(snap, "snap_000.hdf5"); stars=Float32[8, 16])      # gas 1 + 2 + 4, dark matter 2 + 2
+        part = getparticles(getinfo(0, snap; verbose=false); verbose=false, show_progress=false)
+        map(types; kw...) = projection(part, :mass; parttypes=types, mode=:sum, res=8, verbose=false, show_progress=false, kw...).maps[:mass]
+        mass(types) = sum(map(types; weighting=:mass))
+        @test mass([:all]) ≈ 35
+        @test mass([:stars]) ≈ 24
+        @test mass([:dm]) ≈ 4
+        @test mass([:stars, :dm]) ≈ 28                          # no gas
+        @test mass([:gas]) ≈ 7
+        @test_throws ArgumentError mass([:stars, :nothing_of_this_name])
+        @test_throws ArgumentError getparticlemask(part, :tracer; verbose=false)      # family 0 is the gas here
+        # without `weighting`: stars and dark matter alone stay points, a map with gas on it is smoothed as a whole
+        for types in ([:stars], [:dm], [:stars, :dm])
+            @test map(types) == map(types; weighting=:mass)
+        end
+        for types in ([:all], [:gas], [:stars, :gas])
+            @test map(types) == map(types; weighting=:sph) != map(types; weighting=:mass)
+        end
+    end
 
     @testset "PartType groups → PartDataType (+ MassTable fallback)" begin
         fn = joinpath(dir, "snap_000.hdf5")

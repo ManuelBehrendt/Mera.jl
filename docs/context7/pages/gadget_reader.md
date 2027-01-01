@@ -385,7 +385,9 @@ field to get its per-bin weighted mean as well.
 
 Maps come from the particle projection. Gas that carries its own size (`:volume` for AREPO cells,
 `:hsml` for SPH particles) is smoothed over it by default (`weighting=:auto` picks `:sph`; Mera
-says so once per session), all other particles are deposited at their position. **Extensive**
+says so once per session), all other particles are deposited at their position. What the map shows
+decides: `parttypes=[:stars]` gives the stars at their positions, also if the gas stands in the same
+table, and a map of both together is smoothed as a whole. **Extensive**
 maps (surface density) are mass-conserving to machine precision (`Σ pixel·area == msum`); **intensive**
 maps (temperature, metallicity) take a `weighting`:
 

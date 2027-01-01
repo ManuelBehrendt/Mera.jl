@@ -249,7 +249,9 @@ volume-weighted but `1.01` mass-weighted. Neither approximates the other.
 Two separate traps.
 
 **Dark matter and stars are not smoothed by default.** They have no volume, so a map deposits each
-particle in its pixel, which is shot noise where particles are sparse. `weighting=:sph` smooths them.
+particle in its pixel, which is shot noise where particles are sparse. This also holds for
+`parttypes=[:stars]` or `[:dm]` if the gas stands in the same table; only a map of gas and stars
+together is smoothed as a whole. `weighting=:sph` smooths them.
 The smoothing length is SUBFIND's, `:subfind_hsml`, where the run wrote `SubfindHsml`, and half the
 distance to the 32nd nearest neighbour for all other particles (`sph_neighbours`):
 

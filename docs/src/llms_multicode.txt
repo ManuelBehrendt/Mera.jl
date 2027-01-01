@@ -41,7 +41,7 @@ the same columns, units and cell convention, so every function and every tutoria
    `setcomposition!(info; X_frac=..., mu=...)`.
 4. **GADGET, GIZMO and AREPO gas is particles.** Load it with `getparticles(info; families=[0])`, not
    `gethydro`. AREPO cells carry `:volume`, SPH gas `:hsml`; `projection` smooths such gas by default
-   (`weighting=:auto` picks `:sph`), `weighting=:voronoi` gives sharp cells (about 10x slower than `:sph`, more for large maps).
+   (`weighting=:auto` picks `:sph`, but not for a map of stars or dark matter alone), `weighting=:voronoi` gives sharp cells (about 10x slower than `:sph`, more for large maps).
    `getgroups` reads the FoF/SUBFIND catalogue (subhalos are not read), `getlogs` the run-time logs,
    and `getparticles(info; halo=0)` one FoF group (not for GIZMO, whose particles are not sorted).
    A run without a box (`BoxSize = 0`) sits in a cube around its origin: `[:bc]` is that origin and
