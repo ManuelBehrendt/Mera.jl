@@ -6,9 +6,18 @@
 # point deposition leaves such gas speckled. Everything else (stars, dark matter, all RAMSES
 # particles) stays a point deposit, so maps of those do not change. `:voronoi` is never chosen
 # automatically: it is about ten times slower.
-function _auto_particle_weighting(dataobject; verbose::Bool=true)
-    cols = propertynames(dataobject.data.columns)
-    (:hsml in cols || :volume in cols) || return :mass
+#
+# The particles that `parttypes` and `mask` choose decide, not the table: stars that stand in one table with
+# such gas have its columns too, without a value in them. The window does not count, so every zoom into a map
+# is drawn in the same way. A map of this gas together with stars is smoothed as a whole.
+function _auto_particle_weighting(dataobject, parttypes=[:all], mask=[false]; verbose::Bool=true)
+    data  = dataobject.data
+    sizes = intersect((:hsml, :volume), colnames(data))
+    isempty(sizes) && return :mass
+    types  = something(_parttype_select(dataobject, parttypes), trues(length(data)))
+    masked = length(mask) == length(data) > 1                       # a mask of another length is an error further on
+    chosen = masked ? types .& Bool.(mask) : types
+    any(name -> _any_size(select(data, name), chosen), sizes) || return :mass
     hint(:particle_auto_sph,
          "projection: the gas carries its own size, so it is smoothed (weighting=:sph).",
          "Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.",
@@ -17,6 +26,9 @@ function _auto_particle_weighting(dataobject; verbose::Bool=true)
          verbose=verbose)
     return :sph
 end
+
+# Has one of the chosen particles a size? Stars and dark matter have NaN or 0 in the columns of the gas.
+_any_size(size, chosen) = any(i -> chosen[i] && isfinite(size[i]) && size[i] > 0, eachindex(size, chosen))
 
 # The smallest length the run resolves, for the "Simulation min." line of the projection, in code
 # units, with a note on where it comes from. Gas that carries its own size resolves down to its
@@ -511,7 +523,9 @@ the output, with these differences:
 - `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own
   size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all
   other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
-  once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its
+  once per session when it picks `:sph`. The particles that `parttypes` and `mask` choose decide, so a
+  map of stars alone is not smoothed, also if gas stands in the same table. A map of such gas
+  together with stars is smoothed as a whole. `:mass` or `:volume` deposit each particle at its
   position and weight the mean with that column; `:volume` needs particles that have one. For
   gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
   kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of
@@ -637,6 +651,9 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     units = _check_projection_units(dataobject, vars, units)
     _check_projection_not_empty(dataobject, "particles")
 
+    weighting === :auto &&
+        (weighting = @with_threads max_threads _auto_particle_weighting(dataobject, parttypes, mask; verbose=verbose))
+
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
     # is not rotation-invariant, so `fov` selects a SPHERE instead and the frame is fixed at every
     # viewing angle. Points carry no footprint, so only the framing differs here, not the deposit.
@@ -708,7 +725,6 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
              "    sum(p.maps[:sd]) * (p.pixsize * p.scale.pc)^2   # Msol, from :Msol_pc2";
              verbose=verbose)
     end
-    weighting === :auto && (weighting = _auto_particle_weighting(dataobject; verbose=verbose))
     weighting in (:mass, :volume, :sph, :voronoi) || throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :auto (default), :mass, :volume, :sph, or :voronoi."))
     (isfinite(sph_alpha) && sph_alpha > 0) || throw(ArgumentError("projection (particles): sph_alpha must be a positive number, got $(sph_alpha)."))
     (isfinite(sph_scale) && sph_scale > 0) || throw(ArgumentError("projection (particles): sph_scale must be a positive number, got $(sph_scale)."))

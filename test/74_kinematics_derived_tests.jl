@@ -563,6 +563,44 @@ end
         @test map(gas; weighting=:mass) != map(gas)
     end
 
+    # The stars of a moving mesh stand in one table with its gas. They have the column :volume too, without a value.
+    @testset "weighting=:auto asks the particles on the map, not the table" begin
+        info = _zoom_info(boxlen=1.0); info.simcode = "MESHTOY"
+        Mera._FAMILY_CODES["MESHTOY"] = (stars=[4], dm=[1])
+        try
+            rng = Random.MersenneTwister(11); ng, ns, nd = 600, 400, 300; n = ng + ns + nd
+            part(rows; kw...) = _zoom_particles(info; map(c -> c[rows], columns)..., kw...)
+            place() = clamp.(0.5 .+ 0.1 .* randn(rng, n), 0.01, 0.99)
+            columns = (x=place(), y=place(), z=place(), vx=randn(rng, n), vy=randn(rng, n), vz=randn(rng, n), mass=rand(rng, n),
+                       family=[fill(0, ng); fill(4, ns); fill(1, nd)])
+            volume = [fill(1e-5, ng); fill(NaN, ns); zeros(nd)]                       # no value: NaN in one case, 0 in the other
+            all_of_them = part(1:n; volume=volume, rho=columns.mass ./ 1e-5)
+            gas, stars, dm = columns.family .== 0, columns.family .== 4, columns.family .== 1
+            only_stars, only_dm = part(findall(stars)), part(findall(dm))             # tables without gas have no column :volume
+            maps(p, vars=[:sd, :vz, :rho]; kw...) = projection(p, vars; res=32, verbose=false, show_progress=false, kw...).maps
+            same(a, b) = all(isequal(a[v], b[v]) for v in keys(b))
+
+            for view in ((;), (direction=:x,), (theta=30, phi=40), (fov=0.3, center=[:bc]), (xrange=[-0.1, 0.1], center=[:bc]))
+                @test same(maps(all_of_them; parttypes=[:stars], view...), maps(only_stars; view...))
+                @test same(maps(all_of_them; parttypes=[:dm], view...), maps(only_dm; view...))
+                @test same(maps(all_of_them; mask=stars, view...), maps(only_stars; view...))
+                @test same(maps(all_of_them; mask=stars .| gas, parttypes=[:stars], view...), maps(only_stars; view...))
+                # as soon as gas is on the map, all of it is smoothed
+                for which in ((;), (parttypes=[:gas],), (parttypes=[:stars, :gas],), (mask=gas,))
+                    @test same(maps(all_of_them; which..., view...), maps(all_of_them; weighting=:sph, which..., view...))
+                end
+            end
+            @test same(maps(filterdata(all_of_them, :family, ==(4)), [:sd]), maps(only_stars, [:sd]))     # the column stays in the table
+            # the window does not decide: gas outside of it counts, so all zooms of a map are drawn in the same way
+            corner = (xrange=[0.0, 0.02], yrange=[0.0, 0.02], zrange=[0.0, 0.02])
+            @test same(maps(all_of_them, [:sd]; corner...), maps(all_of_them, [:sd]; weighting=:sph, corner...))
+            @test_throws Exception maps(all_of_them; mask=trues(3))
+            @test maps(all_of_them, [:sd]; mask=falses(n)) == maps(all_of_them, [:sd]; mask=falses(n), weighting=:sph)
+        finally
+            delete!(Mera._FAMILY_CODES, "MESHTOY")
+        end
+    end
+
     # "Simulation min." used to print boxlen/2^levelmax for every particle object. Particle codes
     # have no grid (levelmax 1), so a GADGET or AREPO map reported half the box as the finest scale.
     @testset "Simulation min. of a particle projection" begin
