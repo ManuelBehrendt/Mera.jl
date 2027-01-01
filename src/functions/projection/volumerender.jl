@@ -326,6 +326,11 @@ The look keywords `unit`, `scale`, `colorrange`, `percentiles`, `colormap`, `opa
 used. `supersample=:auto` renders at up to four times finer pixels where cells are smaller than a
 pixel and averages them back, within about 1.5 GB of memory; an integer sets the factor.
 
+`interpolate=true` (off by default) draws a smooth field in place of one flat colour for each cell, so that
+large cells do not show as squares. A corner of a cell gets the mean of the cells of its level that
+touch it, and inside the cell the value follows its eight corners. Small steps remain where the level
+changes and at the edge of the box. It needs `lmax` of 19 or less.
+
 This is an illustration, not a measurement: the colours and opacity are choices. For physical
 maps, such as a surface density or an optical depth, use [`projection`](@ref). Mera's hints about
 velocity frames and centres are silenced while a picture is made, since they are about physics
@@ -826,11 +831,9 @@ function _cell_corners(data, xv, level, boxlen, lmax)
     3 * bits + 5 <= 63 || throw(ArgumentError(
         "volumerender: interpolate=true needs lmax <= 19, got $lmax"))
     cx = select(data, :cx); cy = select(data, :cy); cz = select(data, :cz)
-    keys = Vector{UInt64}(undef, n)
-    @inbounds for i in 1:n
-        keys[i] = (UInt64(level[i]) << (3bits)) | (UInt64(cx[i]) << (2bits)) |
-                  (UInt64(cy[i]) << bits) | UInt64(cz[i])
-    end
+    # Cells count from 1 to 2^level. In a key they count from 0, because 2^lmax does not fit into `bits`.
+    key(l, x, y, z) = (UInt64(l) << (3bits)) | (UInt64(x - 1) << (2bits)) | (UInt64(y - 1) << bits) | UInt64(z - 1)
+    keys = [key(level[i], cx[i], cy[i], cz[i]) for i in 1:n]
     # the table is keyed on (level, cx, cy, cz), so this is normally already in order
     perm = issorted(keys) ? nothing : sortperm(keys)
     sorted = perm === nothing ? keys : keys[perm]
@@ -838,7 +841,7 @@ function _cell_corners(data, xv, level, boxlen, lmax)
     corners = zeros(Float32, 8, n)
     Threads.@threads for i in 1:n
         @inbounds begin
-            base = UInt64(level[i]) << (3bits)
+            inbox = 1:_cells_across(level[i])
             # Walk the 3x3x3 block around the cell. Each neighbour that exists contributes to
             # the corners it touches; where there is none, at a level change or at the edge of
             # the data, the cell's own value stands in, which keeps the mean well defined.
@@ -846,8 +849,8 @@ function _cell_corners(data, xv, level, boxlen, lmax)
                 val = xv[i]
                 if !(dx == 0 && dy == 0 && dz == 0)
                     X = cx[i] + dx; Y = cy[i] + dy; Z = cz[i] + dz
-                    if X >= 1 && Y >= 1 && Z >= 1
-                        k = base | (UInt64(X) << (2bits)) | (UInt64(Y) << bits) | UInt64(Z)
+                    if X in inbox && Y in inbox && Z in inbox
+                        k = key(level[i], X, Y, Z)
                         j = searchsortedfirst(sorted, k)
                         if j <= n && sorted[j] == k
                             jj = perm === nothing ? j : perm[j]

@@ -6,9 +6,18 @@
 # point deposition leaves such gas speckled. Everything else (stars, dark matter, all RAMSES
 # particles) stays a point deposit, so maps of those do not change. `:voronoi` is never chosen
 # automatically: it is about ten times slower.
-function _auto_particle_weighting(dataobject; verbose::Bool=true)
-    cols = propertynames(dataobject.data.columns)
-    (:hsml in cols || :volume in cols) || return :mass
+#
+# The particles that `parttypes` and `mask` choose decide, not the table: stars that stand in one table with
+# such gas have its columns too, without a value in them. The window does not count, so every zoom into a map
+# is drawn in the same way. A map of this gas together with stars is smoothed as a whole.
+function _auto_particle_weighting(dataobject, parttypes=[:all], mask=[false]; verbose::Bool=true)
+    data  = dataobject.data
+    sizes = intersect((:hsml, :volume), colnames(data))
+    isempty(sizes) && return :mass
+    types  = something(_parttype_select(dataobject, parttypes), trues(length(data)))
+    masked = length(mask) == length(data) > 1                       # a mask of another length is an error further on
+    chosen = masked ? types .& Bool.(mask) : types
+    any(name -> _any_size(select(data, name), chosen), sizes) || return :mass
     hint(:particle_auto_sph,
          "projection: the gas carries its own size, so it is smoothed (weighting=:sph).",
          "Each cell or SPH particle is spread over its :hsml or :volume; the map keeps the mass.",
@@ -17,6 +26,9 @@ function _auto_particle_weighting(dataobject; verbose::Bool=true)
          verbose=verbose)
     return :sph
 end
+
+# Has one of the chosen particles a size? Stars and dark matter have NaN or 0 in the columns of the gas.
+_any_size(size, chosen) = any(i -> chosen[i] && isfinite(size[i]) && size[i] > 0, eachindex(size, chosen))
 
 # The smallest length the run resolves, for the "Simulation min." line of the projection, in code
 # units, with a note on where it comes from. Gas that carries its own size resolves down to its
@@ -491,27 +503,14 @@ end
     return true
 end
 
-# Convert `parttypes` (e.g. [:stars], [:dm]) into a boolean particle selection that is combined with the
-# `mask` of the call, for views along a box axis and off-axis. Family-aware:
-# the star and DM :family values come from `_family_codes`; legacy outputs fall back to :birth (≠0 ⇒ star,
-# ==0 ⇒ DM). Returns `nothing` for [:all] or [:stars,:dm] (no filtering). Errors loudly on an
-# unsupported request rather than silently projecting all particles.
+# The particles of all types in `parttypes` (e.g. [:stars, :dm]) as a mask, which is combined with the `mask`
+# of the call, for views along a box axis and off-axis. `getparticlemask` knows the types and gives an
+# error for any other name. `nothing` means every particle.
 function _parttype_select(dataobject::PartDataType, parttypes::Array{Symbol,1})
-    (isempty(parttypes) || in(:all, parttypes)) && return nothing
-    want_star = in(:stars, parttypes); want_dm = in(:dm, parttypes)
-    (want_star || want_dm) || throw(ArgumentError("projection parttypes=$(parttypes) unsupported; use [:all], [:stars], or [:dm]."))
-    (want_star && want_dm) && return nothing
-    cols = colnames(dataobject.data)
-    if in(:family, cols)
-        fam = select(dataobject.data, :family)
-        fc = _family_codes(dataobject.info)    # the codes' own numbers, not RAMSES's 1 and 2
-        return in.(fam, Ref(want_star ? fc.stars : fc.dm))
-    elseif in(:birth, cols)
-        b = select(dataobject.data, :birth)
-        return want_star ? (b .!= 0) : (b .== 0)
-    else
-        throw(ArgumentError("projection parttypes=$(parttypes) needs a :family or :birth column to separate stars from DM; this dataset has neither."))
-    end
+    (isempty(parttypes) || :all in parttypes) && return nothing
+    # without families (the old format of RAMSES) every particle is a star or dark matter
+    :family in colnames(dataobject.data) || !issetequal(parttypes, (:stars, :dm)) || return nothing
+    return reduce(.|, getparticlemask(dataobject, type; verbose=false) for type in parttypes)
 end
 
 
@@ -532,7 +531,9 @@ the output, with these differences:
 - `weighting::Symbol = :auto`: a symbol, not an array. `:auto` smooths gas that carries its own
   size (an `:hsml` or `:volume` column: SPH and moving-mesh codes) with `:sph`, and deposits all
   other particles with `:mass`, so the same call gives a smooth gas map on every code; Mera says
-  once per session when it picks `:sph`. `:mass` or `:volume` deposit each particle at its
+  once per session when it picks `:sph`. The particles that `parttypes` and `mask` choose decide, so a
+  map of stars alone is not smoothed, also if gas stands in the same table. A map of such gas
+  together with stars is smoothed as a whole. `:mass` or `:volume` deposit each particle at its
   position and weight the mean with that column; `:volume` needs particles that have one. For
   gas cells with a `:volume` (moving-mesh and SPH codes), `:sph` smears each over a
   kernel of size `sph_alpha`·(3V/4π)^⅓ (`sph_alpha = 2.5`), and `:voronoi` samples each line of
@@ -554,8 +555,9 @@ the output, with these differences:
   `thickness` or `fov` set. In a tilted view the depth is the path through the middle of the region.
   Towards the edge of a tilted box the path is shorter, so the density is too low there. A slab with
   `thickness` has the same depth everywhere.
-- `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, which also sets the
-  orientation of `:faceon`/`:edgeon`.
+- `parttypes = [:all]`: `[:stars]` or `[:dm]` projects one family, `[:stars, :dm]` both of them and nothing
+  else (no gas, tracers or clouds of sinks). The names are those of [`getparticlemask`](@ref). The
+  choice also sets the orientation of `:faceon`/`:edgeon`.
 - `thickness`, `thickness_unit`, `offset`, `offset_unit`: project a slab of this depth about
   `center` (without one, about the middle of the box or of the ranges), moved along the line of
   sight by `offset`. Lengths are in `range_unit` unless they get their own unit. Particles have no
@@ -657,6 +659,9 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     units = _check_projection_units(dataobject, vars, units)
     _check_projection_not_empty(dataobject, "particles")
 
+    weighting === :auto &&
+        (weighting = @with_threads max_threads _auto_particle_weighting(dataobject, parttypes, mask; verbose=verbose))
+
     # Camera-plane field of view, exactly as for the grid projection: a cubic world-space window
     # is not rotation-invariant, so `fov` selects a SPHERE instead and the frame is fixed at every
     # viewing angle. Points carry no footprint, so only the framing differs here, not the deposit.
@@ -728,7 +733,6 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
              "    sum(p.maps[:sd]) * (p.pixsize * p.scale.pc)^2   # Msol, from :Msol_pc2";
              verbose=verbose)
     end
-    weighting === :auto && (weighting = _auto_particle_weighting(dataobject; verbose=verbose))
     weighting in (:mass, :volume, :sph, :voronoi) || throw(ArgumentError("projection (particles): unsupported weighting=$(weighting); use :auto (default), :mass, :volume, :sph, or :voronoi."))
     (isfinite(sph_alpha) && sph_alpha > 0) || throw(ArgumentError("projection (particles): sph_alpha must be a positive number, got $(sph_alpha)."))
     (isfinite(sph_scale) && sph_scale > 0) || throw(ArgumentError("projection (particles): sph_scale must be a positive number, got $(sph_scale)."))
@@ -763,7 +767,7 @@ function projection(   dataobject::PartDataType, vars::Array{Symbol,1}, units::A
     data_centerm = Mera.prepdatacenter(dataobject.info, center, range_unit, data_center, data_center_unit)
 
     # `parttypes` (stars or dark matter) becomes a mask, combined with the one the user gave
-    ptsel = _parttype_select(dataobject, parttypes)
+    ptsel = @with_threads max_threads _parttype_select(dataobject, parttypes)
     if ptsel !== nothing
         if length(mask) > 1
             length(mask) == length(ptsel) || error("[Mera] ", now(), " : array-mask length: $(length(mask)) does not match with data-table length: $(length(ptsel))")

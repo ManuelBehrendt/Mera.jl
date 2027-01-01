@@ -132,8 +132,8 @@ projection(dataobject::PartDataType, vars::Array{Symbol,1}, unit::Symbol)
   real mass map: `projection(part, :mass, :Msol; mode=:sum)`. The default `:standard` returns
   the mass-weighted mean particle mass, because a particle has no volume to make `:mass`
   extensive.
-- `parttypes=[:stars]` or `[:dm]` selects a family, and it sets the camera too, so
-  `parttypes=[:dm], direction=:faceon` orients on the dark matter alone
+- `parttypes=[:stars]` or `[:dm]` selects a family, `[:stars, :dm]` both of them and nothing else. The
+  choice sets the camera too, so `parttypes=[:dm], direction=:faceon` orients on the dark matter alone
 
 **Common variables**: `:mass`, `:age`, `:sd`, `:v`, `:birth`, `:metal`, `:id`, `:family`, and
 off-axis `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:npart`
@@ -144,7 +144,9 @@ off-axis `:vlos`/`:σlos`, `:vcamx`/`:σcamx`, `:vcamy`/`:σcamy`, `:npart`
 
 `:mass` and `:volume` deposit each particle at its position. For gas cells of moving-mesh and
 SPH codes, which carry a `:volume` or an `:hsml`, two further choices spread them out. The
-default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other particles.
+default, `weighting=:auto`, picks `:sph` for such gas and `:mass` for all other particles. The
+particles that `parttypes` and `mask` choose decide, not what else stands in the table. A map of such
+gas together with stars or dark matter is smoothed as a whole.
 
 - `:sph` spreads each particle over the column through its kernel along the line of sight
   (Monaghan 1992; Price 2007), so the map shows what the particle contributes to a column, not
