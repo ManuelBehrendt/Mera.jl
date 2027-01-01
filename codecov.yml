@@ -14,6 +14,9 @@ codecov:
 # carryforward is essential here. The three are uploaded at different times, so without it a push
 # that reports only ci-smoke would make the local flags look empty, and the project total would
 # sag and recover for no real reason. Every flag that is uploaded must be listed here.
+#
+# It works only if at most 30 commits lie between two measured states: Codecov looks no further back
+# for the one before. After a larger push the two local flags are empty until they are uploaded again.
 flags:
   ci-smoke:
     paths:

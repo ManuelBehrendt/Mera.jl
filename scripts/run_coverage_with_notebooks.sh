@@ -73,7 +73,7 @@ log () { printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$STATE/run.log"; }
 # without editing this script.
 SUITE_FILES=($(grep -o 'tinclude("[^"]*")' test/runtests.jl | sed 's/tinclude("\(.*\)")/\1/'))
 # Some lines run only with several threads. These files test the parallel code, and run once more with four.
-THREAD_FILES="29_parallel_execution_tests.jl,90_thread_reproducibility_tests.jl,98_reader_cells_tests.jl"
+THREAD_FILES="09_determinism.jl,29_parallel_execution_tests.jl,74_kinematics_derived_tests.jl,84_volumerender_tests.jl,90_thread_reproducibility_tests.jl,98_reader_cells_tests.jl,105_reader_particles_tests.jl,115_getvar_threads_tests.jl,117_max_threads_tests.jl"
 SUITE_FILES+=("threads")
 
 # Notebooks. 0-byte / missing ones are skipped.
@@ -99,7 +99,7 @@ TOP_NBS=(
 FEATURE_NBS=(
   first_look pipelines switching_to_mera julia_for_simulation_analysis units_and_constants
   magnetic_fields derived_fields statistics sfr covering_grid galaxyframe
-  clumpfind clumpfind_synthetic provenance exporting_data export_sidecars timeseries movie
+  clumpfind clumpfind_synthetic provenance exporting_data export_sidecars timeseries movie test_simulations
 )
 SUB_NBS=(examples/ExportImportData examples/LoadFromExistingOutputs
          paraview/08_hydro_VTK_export paraview/08_particles_VTK_export paraview/paraview_intro)

@@ -168,6 +168,9 @@ and gathers the results into `coverage.lcov` with `scripts/process_coverage.jl`,
 `src/dev/`, `src/benchmarks/` and `src/visualization/`. With `UPLOAD=1` and a `CODECOV_TOKEN` it
 uploads them; the token can live in `~/.config/mera/codecov.env` (mode 600).
 
+Codecov shows the two local numbers for later commits too, as long as at most 30 commits lie between two
+measured states. After a larger push they are gone until they are uploaded again.
+
 ## Notebook tests
 
 The tutorial notebooks double as end-to-end tests. They live outside this repository, in the
