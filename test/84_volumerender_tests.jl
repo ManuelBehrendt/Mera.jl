@@ -347,6 +347,37 @@ _vmid(m) = (size(m.alpha, 1) ÷ 2, size(m.alpha, 2) ÷ 2)
         @test a.value[fin] ≈ b.value[fin]
         @test all(p -> abs(a.image[p].r - b.image[p].r) < 1e-12, eachindex(a.image))
         @test flat.look === flat.look                     # the look is untouched by interpolation
+        # the ramp depends on x alone, so the rows of pixels are the same, two for each cell, up to the last
+        # cells at the edges: there the cell itself stands in for the neighbours that are missing
+        rows = filter(r -> any(isfinite, r), eachcol(smooth.value))
+        @test length(rows) == 32 && all(r -> isapprox(r, row(smooth); rtol=1e-6, nans=true), rows[3:30])
+    end
+
+    @testset "interpolate: a corner is the mean of the cells that touch it" begin
+        # counted one by one; a cell that is not there is replaced by the cell itself
+        function direct(cells, level, v)
+            at = Dict((level[i], cells[i]...) => v[i] for i in eachindex(v))
+            out = zeros(8, length(v))
+            for i in eachindex(v), corner in 0:7
+                side = (corner & 1, corner >> 1 & 1, corner >> 2)
+                out[corner + 1, i] = mean(get(at, (level[i], (cells[i] .+ side .- step)...), v[i])
+                                          for step in Iterators.product(0:1, 0:1, 0:1))
+            end
+            return out
+        end
+        for finest in 1:4
+            # all cells of the finest level, and the same box with half of it one level coarser
+            whole = [(finest, x, y, z) for x in 1:2^finest for y in 1:2^finest for z in 1:2^finest]
+            mixed = [[(finest - 1, x, y, z) for x in 1:2^finest÷4 for y in 1:2^finest÷2 for z in 1:2^finest÷2];
+                     filter(c -> c[2] > 2 * (2^finest ÷ 4), whole)]
+            for list in (whole, mixed), order in (1:length(list), length(list):-1:1)
+                level = [c[1] for c in list[order]]; cells = [c[2:4] for c in list[order]]
+                v = [sin(5i) + 3 for i in eachindex(cells)]
+                table = (cx=[c[1] for c in cells], cy=[c[2] for c in cells], cz=[c[3] for c in cells])
+                found = Mera._cell_corners(IndexedTables.table(table), v, level, 1.0, finest)
+                @test found ≈ direct(cells, level, v) rtol=1e-6
+            end
+        end
     end
 
     @testset "line-of-sight velocity" begin
